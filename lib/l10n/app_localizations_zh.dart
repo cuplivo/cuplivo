@@ -21479,6 +21479,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPageChatOwnersCreate => '新建';
 
   @override
+  String get backupPageTargetTitle => '备份目标';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '当前版本可恢复的全部内容，含群聊';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote => '可在 Kelivo 中导入，但会丢失群聊数据';
+
+  @override
   String remoteSyncPathDirect(int ms) {
     return '直连 · $ms ms';
   }
@@ -42962,6 +42979,23 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settingsPageChatOwnersCreate => '新建';
+
+  @override
+  String get backupPageTargetTitle => '备份目标';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '当前版本可恢复的全部内容，含群聊';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote => '可在 Kelivo 中导入，但会丢失群聊数据';
 
   @override
   String remoteSyncPathDirect(int ms) {
@@ -64572,6 +64606,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPageChatOwnersCreate => '新增';
+
+  @override
+  String get backupPageTargetTitle => '備份目標';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '目前版本可還原的全部內容，含群組聊天';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote => '可在 Kelivo 中匯入，但會遺失群組聊天資料';
 
   @override
   String remoteSyncPathDirect(int ms) {

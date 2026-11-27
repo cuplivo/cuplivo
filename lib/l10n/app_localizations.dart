@@ -39323,6 +39323,36 @@ abstract class AppLocalizations {
   /// **'Create'**
   String get settingsPageChatOwnersCreate;
 
+  /// Section label above the backup-target choice: which app the archive is written for.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup target'**
+  String get backupPageTargetTitle;
+
+  /// Backup target option: a Cuplivo archive, restorable here with every kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuplivo'**
+  String get backupPageTargetCuplivo;
+
+  /// One-line explanation under the Cuplivo backup target.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything this version can restore, group chats included'**
+  String get backupPageTargetCuplivoNote;
+
+  /// Backup target option: an archive every Kelivo release from {version} on can import.
+  ///
+  /// In en, this message translates to:
+  /// **'Kelivo {version}+'**
+  String backupPageTargetKelivo(String version);
+
+  /// One-line explanation under the Kelivo backup target: it imports there, but group chats are not in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Imports into Kelivo, but group chats are lost'**
+  String get backupPageTargetKelivoNote;
+
   /// Path chip on a paired device's card showing that traffic takes a direct tunnel connection, with the measured latency; ms is the round-trip time in milliseconds.
   ///
   /// In en, this message translates to:

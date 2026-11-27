@@ -6531,6 +6531,11 @@
   "recycleBinKindGroup": "Grup",
   "settingsPageChatOwners": "Asistanlar ve gruplar",
   "settingsPageChatOwnersCreate": "Oluştur",
+  "backupPageTargetTitle": "Yedek hedefi",
+  "backupPageTargetCuplivo": "Cuplivo",
+  "backupPageTargetCuplivoNote": "Bu sürümün geri yükleyebildiği her şey, grup sohbetleri dahil",
+  "backupPageTargetKelivo": "Kelivo {version}+",
+  "backupPageTargetKelivoNote": "Kelivo'ya aktarılabilir, ancak grup sohbetleri kaybolur",
   "remoteSyncPathDirect": "Doğrudan · {ms} ms",
   "remoteSyncPathRelay": "Aktarıcı {region} · {ms} ms"
 }

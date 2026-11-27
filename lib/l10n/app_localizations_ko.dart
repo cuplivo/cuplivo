@@ -22165,6 +22165,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPageChatOwnersCreate => '만들기';
 
   @override
+  String get backupPageTargetTitle => '백업 대상';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '이 버전에서 복원할 수 있는 모든 항목, 그룹 채팅 포함';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote =>
+      'Kelivo에서 가져올 수 있지만 그룹 채팅 데이터는 사라집니다';
+
+  @override
   String remoteSyncPathDirect(int ms) {
     return '직접 · $ms ms';
   }

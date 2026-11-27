@@ -6531,6 +6531,11 @@
   "recycleBinKindGroup": "Группа",
   "settingsPageChatOwners": "Ассистенты и группы",
   "settingsPageChatOwnersCreate": "Создать",
+  "backupPageTargetTitle": "Цель резервной копии",
+  "backupPageTargetCuplivo": "Cuplivo",
+  "backupPageTargetCuplivoNote": "Всё, что эта версия может восстановить, включая групповые чаты",
+  "backupPageTargetKelivo": "Kelivo {version}+",
+  "backupPageTargetKelivoNote": "Импортируется в Kelivo, но групповые чаты теряются",
   "remoteSyncPathDirect": "Напрямую · {ms} мс",
   "remoteSyncPathRelay": "Ретранслятор {region} · {ms} мс"
 }

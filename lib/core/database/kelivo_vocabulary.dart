@@ -1,4 +1,5 @@
 import '../models/backup_target.dart';
+import '../models/conversation.dart';
 import 'business_data.dart';
 
 /// The fork's side of the reverse-import contract: what this build writes that
@@ -58,6 +59,13 @@ typedef UnreadableKindDisposition = ({
 /// row whose link survived is the self-contradicting archive this rule exists to
 /// end — so the sanitizer reads them from here rather than spelling one kind out.
 const unreadableKindDispositions = <String, UnreadableKindDisposition>{
+  'group_chats_v1': (
+    loss:
+        'Group chats have no Kelivo equivalent. A Kelivo-target archive drops '
+        'the rows and the conversation link; the conversations themselves still '
+        'travel, so the topics survive as ordinary chats.',
+    conversationLink: Conversation.groupChatIdKey,
+  ),
   'compression_templates_v1': (
     loss:
         'Compression templates have no Kelivo equivalent. A Kelivo-target '

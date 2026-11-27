@@ -15,10 +15,10 @@ The group-chat unit (`5136e617b`, #1052) added `BusinessEntityKind.groupChat`, a
 `exportSnapshotWithRowIds` writes a key for every kind, so every backup since carries
 `"group_chats_v1": []` — the empty list is not the problem; the key is. Nothing on the compatibility
 axes moved with it, so nothing declined the archive on the way in: archive format stayed 3 and
-`AppDatabase.currentSchemaVersion` stayed 5, which is exactly what Kelivo v1.3.4 (`4a7da9b6f`) reads as
-*its own*. The result was that **no Cuplivo backup could be restored into Kelivo, including for a user
-who had never created a group**, and the failure surfaced as a `FormatException` part-way through a
-restore rather than as a refusal.
+`AppDatabase.currentSchemaVersion` stayed 5, which is exactly what every Kelivo release from v1.3.2 on
+reads as *its own*. The result was that **no Cuplivo backup could be restored into Kelivo, including
+for a user who had never created a group**, and the failure surfaced as a `FormatException` part-way
+through a restore rather than as a refusal.
 
 Two mechanisms existed for exactly this and neither covers it:
 
@@ -38,7 +38,16 @@ all: `flutter test` stays entirely green while the archive is unusable.
    frozen in `KelivoVocabulary.v1_3_10` — one constant per release, never edited in place, generated
    from that release's own tree (`business_data.dart`, `backup_scope.dart`). The earlier pins
    `v1_3_8` and `v1_3_2` stay beside it as history; a later release adds a pin rather than editing
-   the old one.
+   the old one. The label is built from `KelivoVocabulary.release`, not typed beside it.
+
+   The pin's `manifestRootKeys` is the fourth axis, and it is why the writer keeps `skippedEntries`
+   out of an archive written for a foreign reader. That reader stages a candidate before restoring
+   and then compares the manifest's root key set **exactly**; its unknown-key trim only runs for an
+   archive that declares a newer build, which a format-3 archive does not. So a root key its rewrite
+   does not remove and its validator does not expect is refused after the user has already consented
+   to the restore. `skippedEntries` is such a key — a diagnostic upstream added in 1.3.6, newer than
+   the floor — and the source key set is now pinned beside the entity keys, the categories and the
+   format number rather than discovered in a departing user's restore.
 
 2. **One list decides what is unreadable, and three call sites read it.**
    `unreadableEntitySourceKeys(target)` is the difference between `BusinessEntityKind.values` and the
@@ -74,7 +83,9 @@ all: `flutter test` stays entirely green while the archive is unusable.
    the pinned vocabulary nor in `unreadableKindDispositions`, so a new kind — the next #1052 — cannot
    ship without someone writing down what a Kelivo user loses. It also pins the schema axis and the
    release's published schema set: a read-time floor must open every schema the build writes, and the
-   label is derived from the pin rather than restated in the UI.
+   label is derived from the pin rather than restated in the UI. The target stamps every archive with
+   `AppDatabase.currentSchemaVersion`, so a schema bump that leaves the floor behind makes the label
+   false for *every* archive the target writes — the decision point, not a number to raise quietly.
 
 5. **Group chats do not travel backwards, and that is said out loud.** A group has no Kelivo
    equivalent; its rows and the `groupChat.id` link leave with the archive, while the conversations
@@ -102,5 +113,9 @@ all: `flutter test` stays entirely green while the archive is unusable.
   otherwise a sentence about what the older reader loses. This is the check that makes the
   rebase-runbook's rule 17 mechanical.
 - Pinning a later Kelivo release means adding a constant next to `v1_3_10` and re-generating it from
-  that tag — never editing the old one, or archives already written change meaning. `v1_3_8` was
-  frozen when the baseline moved to v1.3.10; no `v1_3_9` pin was added.
+  that tag — never editing the old one, or archives already written change meaning. The floor only
+  moves when the target itself must move (a schema bump past the floor); the label follows the
+  constant, so it cannot be updated on its own. `v1_3_8` was frozen when the baseline moved to
+  v1.3.10; no `v1_3_9` pin was added. A config written before the tokens were unversioned
+  (`kelivoV1_3_4`, shipped in 4.7.0) still reads back as the Kelivo target rather than falling back
+  to Cuplivo, which would put group chats back into a departing user's archive.

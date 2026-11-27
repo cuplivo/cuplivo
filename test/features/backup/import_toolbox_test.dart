@@ -274,6 +274,9 @@ void main() {
           ('kelivo-import-deepseek-sql-v5-20261117T080000Z (1).zip', [], true),
           ('kelivo_backup_2026-01-01T00-00-00.000000.zip', [imported], false),
           ('kelivo-backup-sql-v5-20261117T080000Z.zip', [imported], false),
+          ('cuplivo-import-deepseek-sql-v5-20261117T080000Z.zip', [], true),
+          ('cuplivo_backup_2026-01-01T00-00-00.000000.zip', [imported], false),
+          ('cuplivo-backup-sql-v5-20261117T080000Z.zip', [imported], false),
           (
             'export.zip',
             [

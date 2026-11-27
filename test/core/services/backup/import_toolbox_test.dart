@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cuplivo/core/models/backup_target.dart';
+import 'package:Cuplivo/core/services/backup/backup_archive_naming.dart';
 import 'package:Cuplivo/core/services/backup/import_toolbox.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +36,8 @@ void main() {
         'KELIVO-IMPORT-deepseek-sql-v5-20261117T080000Z (1).ZIP',
         'kelivo-import-deepseek-sql-v5-20261117T080000Z 2.zip',
         'kelivo-import-chatbox.kbackup',
+        'cuplivo-import-deepseek-sql-v5-20261117T080000Z.zip',
+        'CUPLIVO-IMPORT-chatbox.kbackup',
       ]) {
         expect(await isToolboxChatImport(file, fileName: name), isTrue);
       }
@@ -50,9 +54,37 @@ void main() {
       for (final name in [
         'kelivo_backup_2026-01-01T00-00-00.000000.zip',
         'KELIVO-BACKUP-sql-v5-20261117T080000Z.zip',
+        'cuplivo_backup_2026-01-01T00-00-00.000000.zip',
+        'CUPLIVO-BACKUP-sql-v5-20261117T080000Z.zip',
         'private.kbackup',
       ]) {
         expect(await isToolboxChatImport(file, fileName: name), isFalse);
+      }
+    },
+  );
+
+  test(
+    'the archive writer\'s names for both targets stay full backups',
+    () async {
+      final file = zip({
+        'settings.json': assistants(['imported-chatbox-assistant']),
+      });
+      for (final target in BackupTarget.values) {
+        final name = BackupArchiveNaming.fileNameFor(
+          target,
+          '2026-11-19T12-31-05.123456',
+        );
+        expect(
+          name,
+          target == BackupTarget.cuplivo
+              ? startsWith(BackupArchiveNaming.cuplivoPrefix)
+              : startsWith(BackupArchiveNaming.kelivoPrefix),
+        );
+        expect(
+          await isToolboxChatImport(file, fileName: name),
+          isFalse,
+          reason: target.name,
+        );
       }
     },
   );

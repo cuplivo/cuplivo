@@ -19,10 +19,13 @@ import '../../../core/models/chat_input_data.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/models/chat_message.dart';
+import '../../../core/models/group_chat.dart';
+import '../../../core/models/queued_turn.dart';
 import '../../../core/models/compress_context_options.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../core/providers/assistant_provider.dart';
+import '../../../core/providers/group_chat_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/user_provider.dart';
 import '../../../core/database/business_preferences.dart';
@@ -44,6 +47,7 @@ import '../../../core/services/notification_service.dart';
 import '../../../core/services/world_book_store.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../chat/widgets/chat_message_widget.dart' show ToolUIPart;
+import '../../group_chat/services/group_transcript.dart';
 import '../services/context_usage_service.dart';
 import '../services/context_assembly.dart';
 import '../services/message_builder_service.dart';
@@ -147,6 +151,10 @@ class HomeViewModel extends ChangeNotifier {
     _chatActions.onMessagesChanged = _onMessagesChanged;
     _chatActions.onSendPairAppended = () => onScrollToBottom?.call();
     _chatActions.onLoadingChanged = _onLoadingChanged;
+    // Steer: a message that arrives while the turn runs ends it at the next step
+    // boundary and starts the next one, instead of waiting for the reply to end.
+    _chatActions.takeHandoff = _hasHandoffReady;
+    _chatActions.onHandoffRequested = _startHandoffSegment;
     _chatActions.onContentUpdated = _onContentUpdated;
     _chatActions.onStreamError = _onStreamError;
     _chatActions.onContextOverflow = (message, error, originalParts) {
@@ -164,6 +172,21 @@ class HomeViewModel extends ChangeNotifier {
     _chatActions.onAssistantMessageFinished = _onAssistantMessageFinished;
     _chatActions.onFileProcessingStarted = _onFileProcessingStarted;
     _chatActions.onFileProcessingFinished = _onFileProcessingFinished;
+    _chatActions.onGroupRoundFinished = (conversationId) {
+      // The round released the loading guard; whatever the user sent while it
+      // ran is no longer blocked by it.
+      notifyListeners();
+      unawaited(_drainQueuedInputIfReady(conversationId));
+      // A topic is named once, from what the round actually said. Every later
+      // round finds a real title and costs nothing.
+      _onMaybeGenerateTitle(conversationId);
+    };
+    _chatActions.onGroupDirectorFallback = (conversationId) {
+      onWarning?.call('group_director_fallback');
+    };
+    // A group round asks this at every reply boundary: a message the user sent
+    // while the round was speaking gets that boundary, not the round's end.
+    _chatActions.hasQueuedUserInput = _hasQueuedUserInput;
     _chatService.contextCompression.isConversationBusy = _isConversationBusy;
     _chatService.contextCompression.isInputPaused =
         _pausedQueuedInputs.contains;
@@ -174,13 +197,13 @@ class HomeViewModel extends ChangeNotifier {
       _refreshRemovedImage,
     );
     _chatService.contextCompression.onContextChangeFinished = (id, applied) {
-      if (!applied && _queuedInputs.containsKey(id)) {
+      if (!applied && _hasQueued(id)) {
         if (_pausedQueuedInputs.add(id)) {
           _chatService.contextCompression.refreshInputStatus();
         }
       }
       notifyListeners();
-      if (applied || !_queuedInputs.containsKey(id)) {
+      if (applied || !_hasQueued(id)) {
         unawaited(_drainConversationWork(id));
       }
     };
@@ -209,10 +232,21 @@ class HomeViewModel extends ChangeNotifier {
 
   @visibleForTesting
   ChatActions get debugChatActions => _chatActions;
-  final Map<String, QueuedChatInput> _queuedInputs = {};
+
+  /// One FIFO per conversation: a message the user queued and a finished
+  /// delegation's result wait in the same line, in arrival order.
+  final Map<String, List<QueuedTurn>> _queue = {};
+
+  bool _hasQueued(String conversationId) =>
+      _queue[conversationId]?.isNotEmpty ?? false;
   final Set<String> _drainingQueuedInputs = {};
   final Set<String> _pausedQueuedInputs = {};
+
   final Map<String, String> _compressionStates = {};
+
+  /// Conversations whose title request is in flight, so two finishes in a row
+  /// produce one rename instead of two.
+  final Set<String> _titlesInFlight = {};
 
   ContextCompressionTask? get currentCompressionTask =>
       currentConversation == null
@@ -248,7 +282,7 @@ class HomeViewModel extends ChangeNotifier {
     }
     final config = settings.getProviderConfig(model.providerKey!);
     final messages = List<ChatMessage>.of(history);
-    final queued = _queuedInputs[id];
+    final queued = _queue[id]?.whereType<QueuedUserInput>().firstOrNull;
     if (queued != null) {
       messages.add(
         ChatMessage(
@@ -299,11 +333,10 @@ class HomeViewModel extends ChangeNotifier {
             _pausedQueuedInputs.remove(task.conversationId) || queueChanged;
         unawaited(_drainConversationWork(task.conversationId));
       } else if ((task.phase == CompressionPhase.review || !task.active) &&
-          _queuedInputs.containsKey(task.conversationId)) {
+          _hasQueued(task.conversationId)) {
         queueChanged =
             _pausedQueuedInputs.add(task.conversationId) || queueChanged;
-      } else if (!task.active &&
-          !_queuedInputs.containsKey(task.conversationId)) {
+      } else if (!task.active && !_hasQueued(task.conversationId)) {
         unawaited(_chatActions.subagents.drainReports(task.conversationId));
       }
     }
@@ -427,6 +460,10 @@ class HomeViewModel extends ChangeNotifier {
   /// Whether send/regenerate or cancellation teardown owns [conversationId].
   bool isConversationSendInFlight(String conversationId) =>
       _chatActions.isSendInFlight(conversationId);
+
+  /// Whether a whole round owns [conversationId]'s loading flag.
+  bool isGroupRoundLoading(String conversationId) =>
+      _chatActions.isGroupRoundLoading(conversationId);
   Map<String, StreamSubscription<dynamic>> get conversationStreams =>
       _chatController.conversationStreams;
 
@@ -447,8 +484,13 @@ class HomeViewModel extends ChangeNotifier {
         !_chatActions.isStopping(cid);
   }
 
-  QueuedChatInput? get currentQueuedInput =>
-      _queuedInputs[currentConversation?.id];
+  /// The head of the queue, when it is the user's own message: the composer
+  /// shows that one and can cancel it. A delegation's result is never shown in
+  /// the composer — it says so on the strip instead.
+  QueuedUserInput? get currentQueuedInput {
+    final head = _queue[currentConversation?.id]?.firstOrNull;
+    return head is QueuedUserInput ? head : null;
+  }
 
   final FileProcessingIndicatorController _fileProcessingIndicator =
       FileProcessingIndicatorController();
@@ -478,7 +520,7 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<void> _drainConversationWork(String id) async {
     await _drainQueuedInputIfReady(id);
-    if (!_disposed && !_queuedInputs.containsKey(id)) {
+    if (!_disposed && !_hasQueued(id)) {
       await _chatActions.subagents.drainReports(id);
     }
   }
@@ -578,6 +620,10 @@ class HomeViewModel extends ChangeNotifier {
       if (settings.legacyMemoryMode) return;
       final convo = _chatService.getConversation(conversationId);
       if (convo == null) return;
+      // A group topic has no owner: filing a round's messages as one
+      // assistant's memory would replay a whole group in that assistant's 1:1
+      // prompts.
+      if (convo.isGroupConversation) return;
       final assistantProvider = _contextProvider.read<AssistantProvider>();
       final assistant = assistantProvider.resolveConversationAssistant(
         convo.assistantId,
@@ -1037,19 +1083,15 @@ class HomeViewModel extends ChangeNotifier {
     }
 
     final activeConversation = sourceConversation ?? currentConversation!;
-    _queuedInputs.removeWhere(
-      (id, _) => _chatService.getConversation(id) == null,
-    );
-    if (_queuedInputs.containsKey(activeConversation.id)) {
-      return ChatInputSubmissionResult.rejected;
-    }
+    _queue.removeWhere((id, _) => _chatService.getConversation(id) == null);
     if (_isConversationBusy(activeConversation.id) ||
         _chatService.contextCompression.blocksSending(activeConversation.id)) {
-      _queuedInputs[activeConversation.id] = QueuedChatInput(
-        conversationId: activeConversation.id,
-        input: _cloneInput(input),
+      // Queue it behind whatever is already waiting: a second message while the
+      // conversation is busy is an ordinary thing to do, and it takes its turn
+      // after the first rather than replacing it.
+      enqueueQueuedTurn(
+        QueuedUserInput(activeConversation.id, _cloneInput(input)),
       );
-      notifyListeners();
       return ChatInputSubmissionResult.queued;
     }
 
@@ -1059,13 +1101,135 @@ class HomeViewModel extends ChangeNotifier {
         : ChatInputSubmissionResult.rejected;
   }
 
+  /// Puts [turn] at the end of its conversation's queue and tries to drain it.
+  ///
+  /// The only entry point: the user's messages and a delegation's result go
+  /// through the same line, so there is one order and one place that decides
+  /// when a turn may land.
+  void enqueueQueuedTurn(QueuedTurn turn) {
+    (_queue[turn.conversationId] ??= <QueuedTurn>[]).add(turn);
+    // A user message that arrives while a group round is speaking interrupts
+    // it: the round finishes the reply in flight and hands the conversation to
+    // this message, or drops a director decision it is waiting on. A message
+    // that arrives while no round runs is ordinary queue work.
+    if (turn is QueuedUserInput) {
+      _chatActions.requestGroupRoundInterrupt(turn.conversationId);
+    }
+    notifyListeners();
+    unawaited(_drainQueuedInputIfReady(turn.conversationId));
+  }
+
+  /// Whether a user message is waiting in [conversationId]'s queue.
+  ///
+  /// The group round's boundary check. A delegation's result is not a user
+  /// message and never makes a round yield; a paused queue cannot be delivered
+  /// yet, so it does not either. While the drain is taking the head, that head
+  /// is being started as its own turn and must not count as waiting — asking
+  /// would otherwise end the round that head just opened.
+  bool _hasQueuedUserInput(String conversationId) {
+    if (_pausedQueuedInputs.contains(conversationId)) return false;
+    if (_drainingQueuedInputs.contains(conversationId)) return false;
+    if (_chatService.contextCompression.blocksSending(conversationId)) {
+      return false;
+    }
+    return _queue[conversationId]?.firstOrNull is QueuedUserInput;
+  }
+
+  /// Whether the turn running in [conversationId] should end at its next step
+  /// boundary.
+  ///
+  /// Mail comes first: a delegation's message is what the turn exists to serve.
+  /// A queued user message is the same rule from the composer's side. A finished
+  /// delegation's notice is not: it is a result, and a result waits for the turn
+  /// to end rather than interrupting it.
+  bool _hasHandoffReady(String conversationId) {
+    // A handoff ends the running turn, so the next one must be able to start.
+    // A paused queue, a compression review and a group round in flight all make
+    // the follow-up refuse, and the reply would end on its tool results with
+    // nothing after it. These checks cover the mail branch too, which used to
+    // return before them.
+    if (_pausedQueuedInputs.contains(conversationId)) return false;
+    if (_chatService.contextCompression.blocksSending(conversationId)) {
+      return false;
+    }
+    if (_chatActions.isGroupRoundLoading(conversationId)) return false;
+    return _hasQueuedUserInput(conversationId);
+  }
+
+  /// Starts the turn a handoff ended the previous one for.
+  ///
+  /// Returns false when nothing could start, in which case the caller clears the
+  /// loading flag and the waiting message is picked up by the normal drain at the
+  /// end of the turn.
+  Future<bool> _startHandoffSegment(String conversationId) async {
+    if (_drainingQueuedInputs.contains(conversationId)) return false;
+    final conversation = _chatService.getConversation(conversationId);
+    if (conversation == null) return false;
+    _drainingQueuedInputs.add(conversationId);
+    notifyListeners();
+    try {
+      final queue = _queue[conversationId];
+      if (queue == null || queue.isEmpty) return false;
+      final head = queue.first;
+      if (head is! QueuedUserInput) return false;
+      // The head stays in the queue until the turn actually starts. Removing it
+      // up front detaches the list from `_queue`, so a failed start has nowhere
+      // to put the message back: the composer chip disappears and the drain
+      // finds nothing. `_drainingQueuedInputs` keeps the drain off this head for
+      // the length of the await, so it cannot be delivered twice.
+      try {
+        final delivered = await _sendMessageToConversation(
+          head.input,
+          conversation,
+        );
+        if (!delivered) return false;
+        _dropQueuedHead(conversationId, head);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    } finally {
+      _drainingQueuedInputs.remove(conversationId);
+      notifyListeners();
+    }
+  }
+
+  /// Drops [head] from the queue, and only if it is still the head.
+  ///
+  /// A new message may have been appended while the previous one was starting;
+  /// this removes the one that started, not whatever is at the front now.
+  void _dropQueuedHead(String conversationId, QueuedUserInput head) {
+    final queue = _queue[conversationId];
+    if (queue == null || queue.isEmpty || !identical(queue.first, head)) {
+      return;
+    }
+    queue.removeAt(0);
+    if (queue.isEmpty) _queue.remove(conversationId);
+  }
+
+  /// Tries to deliver every conversation's queue head.
+  ///
+  /// Called when the app comes back to the front: a drain that refused while the
+  /// app was backgrounded has no other trigger to return to.
+  void drainAllQueuedTurns() {
+    for (final conversationId in _queue.keys) {
+      unawaited(_drainQueuedInputIfReady(conversationId));
+    }
+  }
+
   ChatInputData? cancelCurrentQueuedInput() {
     final queued = currentQueuedInput;
     if (queued == null ||
         _drainingQueuedInputs.contains(queued.conversationId)) {
       return null;
     }
-    _queuedInputs.remove(queued.conversationId);
+    final queue = _queue[queued.conversationId];
+    if (queue == null) return null;
+    // Only the head: cancelling the chip cancels the message it shows. A second
+    // queued message keeps its place — the queue holds several now, and dropping
+    // the ones the user never saw would lose them silently.
+    queue.remove(queued);
+    if (queue.isEmpty) _queue.remove(queued.conversationId);
     _pausedQueuedInputs.remove(queued.conversationId);
     _chatService.contextCompression.refreshInputStatus();
     notifyListeners();
@@ -1082,6 +1246,13 @@ class HomeViewModel extends ChangeNotifier {
     }
 
     _chatActions.onScheduleImageSanitize = onScheduleImageSanitize;
+
+    // A topic whose group row is gone is not a group any more: it sends as an
+    // ordinary conversation instead of refusing every message.
+    if (conversation.isGroupConversation &&
+        _groupRowExists(conversation.groupChatId)) {
+      return _sendGroupMessageToConversation(input, conversation);
+    }
 
     final sourceAssistant = _contextProvider
         .read<AssistantProvider>()
@@ -1123,6 +1294,123 @@ class HomeViewModel extends ChangeNotifier {
     return true;
   }
 
+  /// Send into a group conversation: one user turn, then a round of replies.
+  ///
+  /// Deliberately the same shape as the 1:1 branch above — the same draft
+  /// submission bookkeeping, the same queued-send outcome — because from the
+  /// composer's side a group send is a send, not a different feature.
+  Future<bool> _sendGroupMessageToConversation(
+    ChatInputData input,
+    Conversation conversation,
+  ) async {
+    final group = _contextProvider.read<GroupChatProvider>().byId(
+      conversation.groupChatId,
+    );
+    final assistants = _contextProvider.read<AssistantProvider>();
+    final members = <Assistant>[];
+    if (group != null) {
+      for (final id in group.memberIds) {
+        final assistant = assistants.getById(id);
+        if (assistant != null) members.add(assistant);
+      }
+    }
+    if (group == null || members.isEmpty) {
+      // The group row is missing (deleted, or restored without its group) or
+      // every member is gone: the conversation is read-only, and a send would
+      // create a user message nothing could answer.
+      onWarning?.call('group_unavailable');
+      return false;
+    }
+    await _clearSuggestionsFor(conversation.id);
+    onHapticFeedback?.call();
+
+    final result = await _chatActions.sendGroupMessage(
+      input: input,
+      conversation: conversation,
+      group: group,
+      members: members,
+    );
+
+    if (input.draftSubmission != null &&
+        _chatService.composerDrafts != null &&
+        await _chatService.composerDrafts!.wasSubmitted(
+          input.draftSubmission!.id,
+        )) {
+      await _chatService.composerDrafts!.finishSubmission(
+        input.draftSubmission!,
+      );
+      return true;
+    }
+    if (!result.success) {
+      if (result.errorMessage == 'in_flight') return false;
+      if (result.errorMessage == 'group_has_no_members') {
+        onWarning?.call('group_unavailable');
+      } else if (result.errorMessage != 'empty_input') {
+        onError?.call(result.errorMessage ?? 'unknown_error');
+      }
+      return false;
+    }
+    return true;
+  }
+
+  /// Re-asks the question [userMessage] already asked, in a group topic.
+  ///
+  /// The user turn re-asks the round (see [ChatActions.restartGroupRound]); a
+  /// member's reply re-asks that member alone, which is
+  /// [regenerateAtMessage] with the group. A group that lost its row or its
+  /// members is read-only here, the same way it is for a send.
+  Future<bool> restartGroupRound({
+    required Conversation conversation,
+    required ChatMessage userMessage,
+  }) async {
+    final group = _contextProvider.read<GroupChatProvider>().byId(
+      conversation.groupChatId,
+    );
+    final assistants = _contextProvider.read<AssistantProvider>();
+    final members = <Assistant>[];
+    if (group != null) {
+      for (final id in group.memberIds) {
+        final assistant = assistants.getById(id);
+        if (assistant != null) members.add(assistant);
+      }
+    }
+    if (group == null || members.isEmpty) {
+      onWarning?.call('group_unavailable');
+      return false;
+    }
+    onHapticFeedback?.call();
+    final result = await _chatActions.restartGroupRound(
+      conversation: conversation,
+      group: group,
+      members: members,
+      userMessage: userMessage,
+    );
+    if (!result.success) {
+      if (result.errorMessage == 'in_flight') return false;
+      if (result.errorMessage == 'group_has_no_members') {
+        onWarning?.call('group_unavailable');
+      } else if (result.errorMessage != 'not_a_user_message') {
+        onError?.call(result.errorMessage ?? 'unknown_error');
+      }
+      return false;
+    }
+    return true;
+  }
+
+  /// Whether the group a conversation claims still exists.
+  ///
+  /// Guarded: reduced trees in tests do not provide the group list, and there
+  /// nothing can be a live group.
+  bool _groupRowExists(String? groupChatId) {
+    if (groupChatId == null) return false;
+    try {
+      return _contextProvider.read<GroupChatProvider>().byId(groupChatId) !=
+          null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   ChatInputData _cloneInput(ChatInputData input) {
     return ChatInputData(
       text: input.text,
@@ -1134,42 +1422,78 @@ class HomeViewModel extends ChangeNotifier {
     );
   }
 
+  /// Delivers the head of [conversationId]'s queue, if it may land now.
+  ///
+  /// Only the head: one turn at a time keeps the order, and a user message that
+  /// fails stays at the head (paused) instead of being skipped or lost. The
+  /// background check belongs here rather than at the delegation: a generation
+  /// that starts while the OS holds the isolate frozen is terminalised by the
+  /// startup sweep, and the user comes back to an extra interrupted reply.
   Future<void> _drainQueuedInputIfReady(String conversationId) async {
     if (_drainingQueuedInputs.contains(conversationId) ||
         _pausedQueuedInputs.contains(conversationId) ||
         _chatService.contextCompression.blocksSending(conversationId)) {
       return;
     }
-    final queued = _queuedInputs[conversationId];
+    final background = MobileBackgroundCoordinator.instance;
+    await background.initialize();
+    // Re-read after the await: the registration below is no longer synchronous
+    // with the guard, so two dispatches in one turn of the event loop would both
+    // take the same head.
+    if (_drainingQueuedInputs.contains(conversationId) ||
+        _pausedQueuedInputs.contains(conversationId)) {
+      return;
+    }
+    // A binding that has not reported its lifecycle yet is not a background
+    // report; known backgrounds still hold their queue.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && !background.isForeground) return;
     final conversation = _chatService.getConversation(conversationId);
-    if (queued == null || conversation == null) return;
+    if (conversation == null) return;
     if (_isConversationBusy(conversationId)) return;
+    final queue = _queue[conversationId];
+    if (queue == null || queue.isEmpty) return;
 
+    final turn = queue.first;
     _drainingQueuedInputs.add(conversationId);
-    _queuedInputs.remove(conversationId);
     notifyListeners();
 
-    final input = queued.input;
     final drafts = _chatService.composerDrafts;
-    drafts?.submitting.add(conversationId);
+    // A queued message submits its own draft snapshot; anything else must leave
+    // the composer exactly as the user left it.
+    if (turn is QueuedUserInput) drafts?.submitting.add(conversationId);
     try {
-      final success = await _sendMessageToConversation(input, conversation);
-      if (!success && _chatService.getConversation(conversationId) != null) {
-        _queuedInputs[conversationId] = queued;
+      final delivered = switch (turn) {
+        QueuedUserInput() => await _sendMessageToConversation(
+          turn.input,
+          conversation,
+        ),
+      };
+      // A delegation's result is dequeued even when its follow-up could not
+      // start: the row is already written, so keeping it at the head would block
+      // every later turn behind something the user cannot see or cancel.
+      if (delivered) {
+        queue.removeAt(0);
+        if (queue.isEmpty) _queue.remove(conversationId);
+      } else if (_chatService.getConversation(conversationId) != null) {
+        // Only the user's own message pauses the queue: it is the one the
+        // composer can show and cancel, so a person can unstick it.
         _pausedQueuedInputs.add(conversationId);
       }
     } catch (_) {
-      final submission = input.draftSubmission;
+      final submission = turn is QueuedUserInput
+          ? turn.input.draftSubmission
+          : null;
       if (drafts != null &&
           submission != null &&
           await drafts.wasSubmitted(submission.id)) {
+        queue.removeAt(0);
         await drafts.finishSubmission(submission);
       } else if (_chatService.getConversation(conversationId) != null) {
-        _queuedInputs[conversationId] = queued;
         _pausedQueuedInputs.add(conversationId);
       }
     } finally {
-      drafts?.submissionIdle(conversationId);
+      if (turn is QueuedUserInput) drafts?.submissionIdle(conversationId);
       _drainingQueuedInputs.remove(conversationId);
       _chatService.contextCompression.refreshInputStatus();
       notifyListeners();
@@ -1182,6 +1506,9 @@ class HomeViewModel extends ChangeNotifier {
     bool assistantAsNewReply = false,
     bool omitImages = false,
     String? expectedContextState,
+    Assistant? assistantOverride,
+    GroupChat? group,
+    List<Assistant> members = const [],
   }) async {
     final conversation = _chatService
         .getConversation(message.conversationId)
@@ -1194,9 +1521,11 @@ class HomeViewModel extends ChangeNotifier {
     _chatActions.onScheduleImageSanitize = onScheduleImageSanitize;
 
     onHapticFeedback?.call();
-    final assistant = _contextProvider
-        .read<AssistantProvider>()
-        .resolveConversationAssistant(conversation.assistantId);
+    final assistant =
+        assistantOverride ??
+        _contextProvider.read<AssistantProvider>().resolveConversationAssistant(
+          conversation.assistantId,
+        );
     await _clearSuggestionsFor(conversation.id);
 
     final result = await _chatActions.regenerateAtMessage(
@@ -1206,6 +1535,8 @@ class HomeViewModel extends ChangeNotifier {
       conversation: conversation,
       assistantOverride: assistant,
       assistantAsNewReply: assistantAsNewReply,
+      group: group,
+      members: members,
     );
 
     if (!result.success) {
@@ -1253,11 +1584,19 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Cancel the active streaming.
   Future<void> cancelStreaming() async {
-    final id = currentConversation?.id;
-    await _chatActions.cancelStreaming(
-      currentConversation,
-      userRequested: true,
-    );
+    final conversation = currentConversation;
+    final id = conversation?.id;
+    if (conversation != null && conversation.isGroupConversation) {
+      // Stop the round, not just the speaker: the loop is what would otherwise
+      // start the next one. The user asked for it, so the tokens the round
+      // already spent are worth a balance refresh, exactly as in the 1:1 stop
+      // below.
+      await _chatActions.cancelGroupRound(conversation.id, userRequested: true);
+      _chatService.contextCompression.resumeIfReady(conversation.id);
+      unawaited(_drainQueuedInputIfReady(conversation.id));
+      return;
+    }
+    await _chatActions.cancelStreaming(conversation, userRequested: true);
     if (id != null) {
       _chatService.contextCompression.resumeIfReady(id);
       unawaited(_drainQueuedInputIfReady(id));
@@ -1577,9 +1916,13 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Returns this request's new or reused entry even if navigation changes
   /// while its preset messages are being persisted.
+  ///
+  /// [groupChatId] creates a topic of that group instead of a 1:1 chat; a group
+  /// topic has no owning assistant, so preset messages are not injected.
   Future<Conversation?> createNewConversation({
     String? assistantId,
     bool fresh = false,
+    String? groupChatId,
   }) async {
     // Flush current conversation progress before creating new
     await _chatActions.flushConversationProgress(currentConversation);
@@ -1596,23 +1939,29 @@ class HomeViewModel extends ChangeNotifier {
       return null;
     }
     if (!_contextProvider.mounted) return null;
-    final targetAssistantId = assistantId ?? ap.currentAssistantId;
+    final targetAssistantId = groupChatId == null
+        ? (assistantId ?? ap.currentAssistantId)
+        : null;
     final a = ap.getById(targetAssistantId ?? '');
 
     final existingEntryId = _chatService.composerDrafts
-        ?.newEntry(targetAssistantId)
+        ?.newEntry(targetAssistantId, groupChatId: groupChatId)
         ?.id;
-    final title = getTitleForLocale(_contextProvider);
+    final title = groupChatId == null
+        ? getTitleForLocale(_contextProvider)
+        : AppLocalizations.of(_contextProvider)!.groupChatNewTopic;
     // A safe launch owns a new history entry, so both its draft and the
     // assistant's previous unsent draft remain reachable.
     final conversation = fresh
         ? await _chatService.createConversation(
             title: title,
             assistantId: targetAssistantId,
+            groupChatId: groupChatId,
           )
         : await _chatService.createDraftConversation(
             title: title,
             assistantId: targetAssistantId,
+            groupChatId: groupChatId,
             reuseNewEntry: true,
           );
 
@@ -1634,7 +1983,9 @@ class HomeViewModel extends ChangeNotifier {
 
     // Inject assistant preset messages into new conversation (ordered)
     try {
-      final presets = ap.getPresetMessagesForAssistant(a?.id);
+      final presets = groupChatId == null
+          ? ap.getPresetMessagesForAssistant(a?.id)
+          : const <Map<String, dynamic>>[];
       if (presets.isNotEmpty && currentConversation != null) {
         final injected = <ChatMessage>[];
         for (final pm in presets) {
@@ -2063,7 +2414,7 @@ class HomeViewModel extends ChangeNotifier {
         request,
       );
       if (task.phase != CompressionPhase.completed) {
-        if (_queuedInputs.containsKey(id) && _pausedQueuedInputs.add(id)) {
+        if (_hasQueued(id) && _pausedQueuedInputs.add(id)) {
           _chatService.contextCompression.refreshInputStatus();
         }
         onError?.call(task.error ?? 'compression_incomplete');
@@ -2260,44 +2611,50 @@ class HomeViewModel extends ChangeNotifier {
   }) async {
     final convo = _chatService.getConversation(conversationId);
     if (convo == null) return;
+    // An untitled conversation and a placeholder-titled one (including a group
+    // topic's `新话题`) are both unnamed, and both get named here.
     final originalTitle = convo.title;
-    if (!force &&
-        originalTitle.isNotEmpty &&
-        originalTitle != getTitleForLocale(_contextProvider)) {
-      return;
-    }
+    if (!force && !_chatService.isPlaceholderTitle(originalTitle)) return;
 
     final settings = _contextProvider.read<SettingsProvider>();
     if (!settings.isTitleGenerationEnabled) return;
-
-    final assistantProvider = _contextProvider.read<AssistantProvider>();
-
-    // Get assistant for this conversation
-    final assistant = assistantProvider.resolveConversationAssistant(
-      convo.assistantId,
-    );
-    final chatModel = resolveChatModel(
-      settings,
-      conversation: convo,
-      assistant: assistant,
-    );
-    final provKey = settings.titleModelProvider ?? chatModel.providerKey;
-    final mdlId = settings.titleModelId ?? chatModel.modelId;
-    if (provKey == null || mdlId == null) return;
-    final cfg = settings.getProviderConfig(provKey);
-    final reasoning = settings.titleGenerationReasoningFor(assistant);
-    final locale = Localizations.localeOf(_contextProvider).toLanguageTag();
-
-    final content = await _chatService.generateTitleSource(
-      convo.id,
-      firstUserText: firstUserText,
-    );
-
-    String prompt = settings.titlePrompt
-        .replaceAll('{locale}', locale)
-        .replaceAll('{content}', content);
+    // One title request per conversation at a time: two rounds that finish
+    // back to back must not race two renames over each other.
+    if (!_titlesInFlight.add(conversationId)) return;
 
     try {
+      final assistantProvider = _contextProvider.read<AssistantProvider>();
+      // A group topic has no conversation assistant — asking for one would
+      // resolve whichever assistant the user happens to have selected.
+      final assistant = convo.isGroupConversation
+          ? null
+          : assistantProvider.resolveConversationAssistant(convo.assistantId);
+      final model = resolveTitleModel(
+        settings,
+        conversation: convo,
+        assistant: assistant,
+      );
+      final provKey = model.providerKey;
+      final mdlId = model.modelId;
+      if (provKey == null || mdlId == null) return;
+      final cfg = settings.getProviderConfig(provKey);
+      final reasoning = settings.titleGenerationReasoningFor(assistant);
+      final locale = Localizations.localeOf(_contextProvider).toLanguageTag();
+
+      final content = await _chatService.generateTitleSource(
+        convo.id,
+        firstUserText: firstUserText,
+        line: convo.isGroupConversation
+            ? GroupTranscript.titleLine(
+                (id) => id == null ? null : assistantProvider.getById(id),
+              )
+            : null,
+      );
+
+      String prompt = settings.titlePrompt
+          .replaceAll('{locale}', locale)
+          .replaceAll('{content}', content);
+
       final title = (await ChatApiService.generateText(
         attribution: UsageAttribution(
           UsagePurpose.title,
@@ -2332,6 +2689,8 @@ class HomeViewModel extends ChangeNotifier {
         tag: 'HomeViewModel',
       );
       onBackgroundTaskError?.call(BackgroundTaskKind.title, e);
+    } finally {
+      _titlesInFlight.remove(conversationId);
     }
   }
 
@@ -2354,6 +2713,9 @@ class HomeViewModel extends ChangeNotifier {
     if (convo == null) return;
     // Summaries only feed past-conversation search; temporary chats are never searchable.
     if (_chatService.isTemporaryConversation(convo.id)) return;
+    // Same reason as memory: the summary would be filed under whichever
+    // assistant happens to be selected, for a conversation it does not own.
+    if (convo.isGroupConversation) return;
 
     final settings = _contextProvider.read<SettingsProvider>();
     if (!_chatService.isMessageCountKnown(conversationId)) return;
@@ -2541,6 +2903,10 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> _maybeGenerateSuggestionsFor(String conversationId) async {
     final convo = _chatService.getConversation(conversationId);
     if (convo == null) return;
+    // A group decides who answers, not an assistant-scoped hint: the generator
+    // would resolve the selected assistant and write its suggestions into a
+    // conversation that assistant does not own.
+    if (convo.isGroupConversation) return;
 
     final settings = _contextProvider.read<SettingsProvider>();
 

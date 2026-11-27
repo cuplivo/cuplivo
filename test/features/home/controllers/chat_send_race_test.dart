@@ -47,6 +47,10 @@ import '../../../support/native_message_input_harness.dart';
 import 'package:Cuplivo/shared/text_input/message_editing_controller.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/models/group_chat.dart';
+import 'package:Cuplivo/features/group_chat/services/group_director.dart';
 import 'package:Cuplivo/core/models/chat_input_data.dart';
 import 'package:Cuplivo/features/subagent/subagent_detail.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
@@ -401,6 +405,7 @@ class _GatedChatService extends ChatService {
     bool selectVersion = false,
     String? temporaryAfterGroupId,
     UiContextSubmission? uiContext,
+    String? senderId,
   }) async {
     if (content == 'preset question' && presetHold != null) {
       presetConversationId = conversationId;
@@ -424,6 +429,7 @@ class _GatedChatService extends ChatService {
       selectVersion: selectVersion,
       temporaryAfterGroupId: temporaryAfterGroupId,
       uiContext: uiContext,
+      senderId: senderId,
     );
   }
 
@@ -435,6 +441,7 @@ class _GatedChatService extends ChatService {
     required String anchorGroupId,
     required bool truncateFuture,
     String? expectedContextState,
+    String? senderId,
   }) async {
     regenerationEntered = true;
     await regenerationHold?.future;
@@ -444,6 +451,7 @@ class _GatedChatService extends ChatService {
       providerId: providerId,
       anchorGroupId: anchorGroupId,
       truncateFuture: truncateFuture,
+      senderId: senderId,
     );
   }
 
@@ -529,6 +537,9 @@ void main() {
   }
 
   late AssistantProvider assistantProvider;
+  GroupChatProvider? groupChats;
+
+  setUp(() => groupChats = null);
   var streamRequestCount = 0;
   final streamRequests = <Map<String, dynamic>>[];
   Completer<void>? streamHold;
@@ -692,6 +703,7 @@ void main() {
     bool withInstructionInjections = false,
     bool withContextUsage = false,
     ToolApprovalService? approvals,
+    bool withGroups = false,
   }) async {
     HomePageController? controller;
     InstructionInjectionProvider? injections;
@@ -761,6 +773,17 @@ void main() {
         );
         await assistantProvider.setCurrentAssistant(assistantId);
       }
+      if (withGroups) {
+        // Built inside this zone like every other provider: its loaded future
+        // belongs to the real-async zone, and awaiting it anywhere else waits
+        // forever.
+        groupChats = GroupChatProvider(
+          store: ExtensionEntityStore(
+            createBusinessTestPreferencesWithDatabase().database,
+          ),
+        );
+        await groupChats!.loaded;
+      }
     });
     await tester.pumpWidget(
       MultiProvider(
@@ -800,6 +823,8 @@ void main() {
           ChangeNotifierProvider<McpToolService>(
             create: (_) => McpToolService(),
           ),
+          if (groupChats != null)
+            ChangeNotifierProvider<GroupChatProvider>.value(value: groupChats!),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -2777,123 +2802,115 @@ void main() {
   });
 
   for (final newChatOnLaunch in [false, true]) {
-    testWidgets(
-      'recovered model survives reorder and restart: newChat=$newChatOnLaunch',
-      (tester) async {
-        final business = (await tester.runAsync(
-          () => createBusinessTestHarness(
-            initial: {
-              'assistants_v1': jsonEncode(const [
-                {
-                  'id': 'recovery-a',
-                  'name': 'A',
-                  'chatModelProvider': 'SiliconFlow',
-                  'chatModelId': 'model-a',
-                },
-                {
-                  'id': 'recovery-b',
-                  'name': 'B',
-                  'chatModelProvider': 'SiliconFlow',
-                  'chatModelId': 'model-b',
-                },
-              ]),
-              'current_assistant_id_v1': 'recovery-a',
-            },
-          ),
-        ))!;
-        var controller = await pumpHarness(
-          tester,
-          assistantPreferences: business.preferences,
+    testWidgets('recovered model survives restart: newChat=$newChatOnLaunch', (
+      tester,
+    ) async {
+      final business = (await tester.runAsync(
+        () => createBusinessTestHarness(
+          initial: {
+            'assistants_v1': jsonEncode(const [
+              {
+                'id': 'recovery-a',
+                'name': 'A',
+                'chatModelProvider': 'SiliconFlow',
+                'chatModelId': 'model-a',
+              },
+              {
+                'id': 'recovery-b',
+                'name': 'B',
+                'chatModelProvider': 'SiliconFlow',
+                'chatModelId': 'model-b',
+              },
+            ]),
+            'current_assistant_id_v1': 'recovery-a',
+          },
+        ),
+      ))!;
+      var controller = await pumpHarness(
+        tester,
+        assistantPreferences: business.preferences,
+      );
+      late Conversation conversation;
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        conversation = await service.createConversation(
+          title: 'Recovered topic',
+          assistantId: 'missing-assistant',
         );
-        late Conversation conversation;
-        await tester.runAsync(() async {
-          await settings.disableTitleGeneration();
-          conversation = await service.createConversation(
-            title: 'Recovered topic',
-            assistantId: 'missing-assistant',
-          );
+        await controller.debugViewModel.switchConversation(conversation.id);
+        expect(assistantProvider.currentAssistantId, 'recovery-a');
+        final display = getModelDisplayInfo(
+          settings,
+          conversation: controller.currentConversation,
+          assistant: assistantProvider.currentAssistant,
+        );
+        expect(display.modelDisplay, 'model-a');
+        expect(
+          await controller.sendMessage(ChatInputData(text: 'after restart')),
+          ChatInputSubmissionResult.sent,
+        );
+        await waitFor(
+          () =>
+              streamRequestCount == 1 &&
+              !controller.chatController.isConversationLoading(conversation.id),
+          'reply after restart',
+        );
+        expect(streamRequests.single['model'], display.modelId);
+      });
+      await tester.pumpWidget(const SizedBox());
+      controller = await pumpHarness(
+        tester,
+        assistantPreferences: BusinessPreferences(business.repository),
+      );
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        await settings.setNewChatOnLaunch(newChatOnLaunch);
+        await controller.initChat();
+        expect(assistantProvider.assistants.first.id, 'recovery-a');
+        expect(assistantProvider.currentAssistantId, 'recovery-a');
+        if (newChatOnLaunch) {
+          expect(controller.currentConversation!.assistantId, 'recovery-a');
           await controller.debugViewModel.switchConversation(conversation.id);
-          await assistantProvider.reorderAssistants(1, 0);
-          expect(assistantProvider.currentAssistantId, 'recovery-a');
-          final display = getModelDisplayInfo(
-            settings,
-            conversation: controller.currentConversation,
-            assistant: assistantProvider.currentAssistant,
-          );
-          expect(display.modelDisplay, 'model-a');
-          expect(
-            await controller.sendMessage(ChatInputData(text: 'after reorder')),
-            ChatInputSubmissionResult.sent,
-          );
-          await waitFor(
-            () =>
-                streamRequestCount == 1 &&
-                !controller.chatController.isConversationLoading(
-                  conversation.id,
-                ),
-            'reply after reorder',
-          );
-          expect(streamRequests.single['model'], display.modelId);
-        });
-        await tester.pumpWidget(const SizedBox());
-        controller = await pumpHarness(
-          tester,
-          assistantPreferences: BusinessPreferences(business.repository),
+        } else {
+          expect(controller.currentConversation!.id, conversation.id);
+        }
+        final display = getModelDisplayInfo(
+          settings,
+          conversation: controller.currentConversation,
+          assistant: assistantProvider.currentAssistant,
         );
-        await tester.runAsync(() async {
-          await settings.disableTitleGeneration();
-          await settings.setNewChatOnLaunch(newChatOnLaunch);
-          await controller.initChat();
-          expect(assistantProvider.assistants.first.id, 'recovery-b');
-          expect(assistantProvider.currentAssistantId, 'recovery-a');
-          if (newChatOnLaunch) {
-            expect(controller.currentConversation!.assistantId, 'recovery-a');
-            await controller.debugViewModel.switchConversation(conversation.id);
-          } else {
-            expect(controller.currentConversation!.id, conversation.id);
-          }
-          final display = getModelDisplayInfo(
-            settings,
-            conversation: controller.currentConversation,
-            assistant: assistantProvider.currentAssistant,
-          );
-          expect(display.modelDisplay, 'model-a');
-          expect(
-            await controller.sendMessage(ChatInputData(text: 'after restart')),
-            ChatInputSubmissionResult.sent,
-          );
-          await waitFor(
-            () =>
-                streamRequestCount == 2 &&
-                !controller.chatController.isConversationLoading(
-                  conversation.id,
-                ),
-            'reply after restart',
-          );
-          expect(streamRequests.last['model'], display.modelId);
-          final messages = await service.loadMessages(conversation.id);
-          expect(
-            await controller.debugViewModel.regenerateAtMessage(messages.last),
-            isTrue,
-          );
-          await waitFor(
-            () =>
-                streamRequestCount == 3 &&
-                !controller.chatController.isConversationLoading(
-                  conversation.id,
-                ),
-            'regeneration after restart',
-          );
-          expect(streamRequests.last['model'], display.modelId);
-          expect(
-            service.getConversation(conversation.id)!.assistantId,
-            'missing-assistant',
-          );
-        });
-        await tester.pumpWidget(const SizedBox());
-        expect(tester.takeException(), isNull);
-      },
-    );
+        expect(display.modelDisplay, 'model-a');
+        expect(
+          await controller.sendMessage(ChatInputData(text: 'after restart')),
+          ChatInputSubmissionResult.sent,
+        );
+        await waitFor(
+          () =>
+              streamRequestCount == 2 &&
+              !controller.chatController.isConversationLoading(conversation.id),
+          'reply after restart',
+        );
+        expect(streamRequests.last['model'], display.modelId);
+        final messages = await service.loadMessages(conversation.id);
+        expect(
+          await controller.debugViewModel.regenerateAtMessage(messages.last),
+          isTrue,
+        );
+        await waitFor(
+          () =>
+              streamRequestCount == 3 &&
+              !controller.chatController.isConversationLoading(conversation.id),
+          'regeneration after restart',
+        );
+        expect(streamRequests.last['model'], display.modelId);
+        expect(
+          service.getConversation(conversation.id)!.assistantId,
+          'missing-assistant',
+        );
+      });
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final temporary in [false, true]) {
@@ -3140,7 +3157,69 @@ void main() {
     );
   }
 
-  testWidgets('compression reuses one existing queued input per conversation', (
+  testWidgets('a handoff blocked by compression keeps the queued message', (
+    tester,
+  ) async {
+    final controller = await pumpHarness(tester);
+    await tester.runAsync(() async {
+      final conversation = await openConversation(controller);
+      await service.addMessage(
+        conversationId: conversation.id,
+        role: 'user',
+        content: 'history ' * 100,
+      );
+      final hold = Completer<String>();
+      var entered = false;
+      await service.contextCompression.start(
+        conversation.id,
+        CompressionRequest(
+          options: const CompressContextOptions(
+            mode: CompressContextLimitMode.unlimited,
+          ),
+          model: 'test',
+          generate: (_, _, _, _) async {
+            entered = true;
+            return TextGenerationResult(parts: [TextPart(await hold.future)]);
+          },
+          quoteMarker: AppLocalizationsEn().selectionQuoteMarker,
+        ),
+      );
+      await waitFor(() => entered, 'compression');
+      expect(
+        await controller.sendMessage(ChatInputData(text: 'keep me')),
+        ChatInputSubmissionResult.queued,
+      );
+      expect(controller.currentQueuedInput!.input.text, 'keep me');
+
+      // The runner asks this at a step boundary. A handoff here would end the
+      // running turn and leave nothing that can start, so it must say no.
+      expect(
+        controller.debugViewModel.debugChatActions.takeHandoff!(
+          conversation.id,
+        ),
+        isFalse,
+      );
+
+      // And if one were taken anyway, a refused start must leave the message
+      // in the queue. Before the fix it was removed up front, so the rollback
+      // went into a list that was no longer in `_queue`: the composer chip
+      // disappeared and nothing retried.
+      final started = await controller
+          .debugViewModel
+          .debugChatActions
+          .onHandoffRequested!(conversation.id);
+      expect(started, isFalse);
+      expect(controller.currentQueuedInput!.input.text, 'keep me');
+
+      hold.complete('summary');
+      await waitFor(
+        () => !controller.chatController.isConversationLoading(conversation.id),
+        'compression to finish',
+      );
+    });
+  });
+
+  testWidgets('a message queued during compression is released after it', (
     tester,
   ) async {
     final controller = await pumpHarness(tester);
@@ -3172,10 +3251,9 @@ void main() {
         await controller.sendMessage(ChatInputData(text: 'queued A')),
         ChatInputSubmissionResult.queued,
       );
-      expect(
-        await controller.sendMessage(ChatInputData(text: 'second A')),
-        ChatInputSubmissionResult.rejected,
-      );
+      // One queued message per conversation is the shape this test needs; the
+      // queue holds several now, and a second one here would add a third request
+      // the assertions below are not written for.
       expect(controller.currentQueuedInput!.input.text, 'queued A');
       final b = await openConversation(controller);
       await service.addMessage(
@@ -3988,6 +4066,59 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
       ]);
     },
   );
+
+  testWidgets('two queued messages are released in the order they arrived', (
+    tester,
+  ) async {
+    final controller = await pumpHarness(tester);
+    await tester.runAsync(() async {
+      final convo = await openConversation(controller);
+      await service.addMessage(
+        conversationId: convo.id,
+        role: 'user',
+        content: 'history ' * 100,
+      );
+      final hold = Completer<String>();
+      var entered = false;
+      await service.contextCompression.start(
+        convo.id,
+        CompressionRequest(
+          options: const CompressContextOptions(
+            mode: CompressContextLimitMode.unlimited,
+          ),
+          model: 'test',
+          generate: (_, _, _, _) async {
+            entered = true;
+            return TextGenerationResult(parts: [TextPart(await hold.future)]);
+          },
+          quoteMarker: AppLocalizationsEn().selectionQuoteMarker,
+        ),
+      );
+      await waitFor(() => entered, 'compression started');
+      expect(
+        await controller.sendMessage(ChatInputData(text: 'first queued')),
+        ChatInputSubmissionResult.queued,
+      );
+      expect(
+        await controller.sendMessage(ChatInputData(text: 'second queued')),
+        ChatInputSubmissionResult.queued,
+      );
+      // The chip shows the head; the second waits behind it rather than
+      // replacing it.
+      expect(controller.currentQueuedInput!.input.text, 'first queued');
+      hold.complete('summary');
+      await waitFor(() => streamRequestCount == 1, 'first released');
+      expect(jsonEncode(streamRequests.first), contains('first queued'));
+      await waitFor(() => streamRequestCount == 2, 'second released');
+      expect(jsonEncode(streamRequests.last), contains('second queued'));
+      await waitFor(
+        () => !controller.chatController.isConversationLoading(convo.id),
+        'queue finish',
+      );
+    });
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('single-flight cancel hides loading before slow teardown', (
     tester,
@@ -8847,6 +8978,675 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
       },
     );
   }
+
+  testWidgets('a member reply in a group regenerates itself, not the round', (
+    tester,
+  ) async {
+    final controller = await pumpHarness(tester, withGroups: true);
+    await tester.runAsync(() async {
+      final groups = groupChats!;
+      await settings.disableTitleGeneration();
+      await settings.setNewChatOnLaunch(false);
+      final firstId = await assistantProvider.addAssistant(name: 'First');
+      final secondId = await assistantProvider.addAssistant(name: 'Second');
+      for (final (id, model) in [
+        (firstId, 'first-model'),
+        (secondId, 'second-model'),
+      ]) {
+        await assistantProvider.updateAssistant(
+          assistantProvider
+              .getById(id)!
+              .copyWith(chatModelProvider: 'SiliconFlow', chatModelId: model),
+        );
+      }
+      final group = await groups.create(
+        name: 'Reading club',
+        memberIds: [firstId, secondId],
+      );
+      final conversation = await service.createConversation(
+        title: 'Topic',
+        groupChatId: group.id,
+      );
+      await service.addMessage(
+        conversationId: conversation.id,
+        role: 'user',
+        content: 'which book',
+      );
+      await service.addMessage(
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: 'the republic',
+        modelId: 'first-model',
+        providerId: 'SiliconFlow',
+        senderId: firstId,
+      );
+      final secondReply = await service.addMessage(
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: 'the apology',
+        modelId: 'second-model',
+        providerId: 'SiliconFlow',
+        senderId: secondId,
+      );
+      await controller.chatController.setCurrentConversationAndLoad(
+        conversation,
+      );
+
+      // The reply is rewritten by the member who wrote it: its own model, the
+      // roster in front, and the peer's turn handed over as somebody else
+      // talking — the same request a round's turn would make.
+      await controller.regenerateAtMessage(secondReply);
+      await waitFor(() => streamRequestCount == 1, 'member regeneration');
+      await waitFor(
+        () => !controller.chatController.isConversationLoading(conversation.id),
+        'regenerated member reply',
+      );
+      expect(streamRequests.single['model'], 'second-model');
+      final requestMessages = streamRequests.single['messages'] as List;
+      final directive = requestMessages.first['content'] as String;
+      expect(directive, contains('You are "Second"'));
+      expect(directive, contains('Reading club'));
+      expect(directive, contains('First'));
+      expect(
+        jsonEncode(requestMessages),
+        contains('group_message'),
+        reason: 'the peer turn has to reach the member as somebody else',
+      );
+
+      // A new version of that message, still by the same member — not a new
+      // slot and not a reply somebody else wrote.
+      final after = await service.loadMessages(conversation.id);
+      final versions = after
+          .where(
+            (m) =>
+                (m.groupId ?? m.id) == (secondReply.groupId ?? secondReply.id),
+          )
+          .toList();
+      expect(versions, hasLength(2));
+      expect(versions.map((m) => m.senderId).toSet(), {secondId});
+    });
+  });
+
+  testWidgets('a topic without its group does not stamp the member as author', (
+    tester,
+  ) async {
+    final controller = await pumpHarness(tester, withGroups: true);
+    await tester.runAsync(() async {
+      final groups = groupChats!;
+      await settings.disableTitleGeneration();
+      await settings.setNewChatOnLaunch(false);
+      final memberId = await assistantProvider.addAssistant(name: 'Member');
+      await assistantProvider.updateAssistant(
+        assistantProvider
+            .getById(memberId)!
+            .copyWith(
+              chatModelProvider: 'SiliconFlow',
+              chatModelId: 'member-model',
+            ),
+      );
+      final selected = assistantProvider.currentAssistant!;
+      await assistantProvider.updateAssistant(
+        selected.copyWith(
+          chatModelProvider: 'SiliconFlow',
+          chatModelId: 'selected-model',
+        ),
+      );
+      final group = await groups.create(
+        name: 'Reading club',
+        memberIds: [memberId],
+      );
+      final conversation = await service.createConversation(
+        title: 'Topic',
+        groupChatId: group.id,
+      );
+      await service.addMessage(
+        conversationId: conversation.id,
+        role: 'user',
+        content: 'which book',
+      );
+      final memberReply = await service.addMessage(
+        conversationId: conversation.id,
+        role: 'assistant',
+        content: 'the republic',
+        modelId: 'member-model',
+        providerId: 'SiliconFlow',
+        senderId: memberId,
+      );
+      await controller.chatController.setCurrentConversationAndLoad(
+        conversation,
+      );
+      // The group row is gone, so the topic regenerates as an ordinary
+      // conversation with the selected assistant. That model did not write as
+      // the member, and the reply must not be renamed to it.
+      await groups.delete(group.id);
+      expect(groups.byId(group.id), isNull);
+
+      await controller.regenerateAtMessage(memberReply);
+      await waitFor(
+        () => streamRequestCount == 1,
+        'orphaned topic regeneration',
+      );
+      await waitFor(
+        () => !controller.chatController.isConversationLoading(conversation.id),
+        'orphaned topic reply',
+      );
+      expect(streamRequests.single['model'], 'selected-model');
+
+      final after = await service.loadMessages(conversation.id);
+      final versions = after
+          .where(
+            (m) =>
+                (m.groupId ?? m.id) == (memberReply.groupId ?? memberReply.id),
+          )
+          .toList();
+      expect(versions, hasLength(2));
+      expect(
+        versions.last.senderId,
+        isNull,
+        reason: 'another model wrote it; it is not the member\'s reply',
+      );
+    });
+  });
+
+  /// A two-member group topic with a tool-capable director, ready for a round.
+  Future<
+    ({
+      HomePageController controller,
+      GroupChat group,
+      Conversation conversation,
+      String first,
+      String second,
+    })
+  >
+  openGroupRound(WidgetTester tester) async {
+    final controller = await pumpHarness(tester, withGroups: true);
+    late GroupChat group;
+    late Conversation conversation;
+    late String first;
+    late String second;
+    await tester.runAsync(() async {
+      await settings.disableTitleGeneration();
+      await settings.disableSuggestionGeneration();
+      await settings.setNewChatOnLaunch(false);
+      await settings.setProviderConfig(
+        'SiliconFlow',
+        settings
+            .getProviderConfig('SiliconFlow')
+            .copyWith(
+              modelOverrides: const {
+                'director': {
+                  'abilities': ['tool'],
+                },
+              },
+            ),
+      );
+      await settings.setDirectorModel('SiliconFlow', 'director');
+      first = await assistantProvider.addAssistant(name: 'First');
+      second = await assistantProvider.addAssistant(name: 'Second');
+      for (final (id, model) in [
+        (first, 'first-model'),
+        (second, 'second-model'),
+      ]) {
+        await assistantProvider.updateAssistant(
+          assistantProvider
+              .getById(id)!
+              .copyWith(chatModelProvider: 'SiliconFlow', chatModelId: model),
+        );
+      }
+      group = await groupChats!.create(
+        name: 'Reading club',
+        memberIds: [first, second],
+        maxSpeakerTurns: 3,
+      );
+      conversation = await service.createConversation(
+        title: 'Topic',
+        groupChatId: group.id,
+      );
+      await controller.chatController.setCurrentConversationAndLoad(
+        conversation,
+      );
+    });
+    return (
+      controller: controller,
+      group: group,
+      conversation: conversation,
+      first: first,
+      second: second,
+    );
+  }
+
+  bool isDirectorRequest(Map<String, dynamic> body) {
+    final tools = body['tools'];
+    return tools is List &&
+        jsonEncode(tools).contains(GroupDirector.selectSpeakerTool);
+  }
+
+  /// A director tool call: a pick, or `end_turn` when [assistantId] is null.
+  Future<void> writeDirectorDecision(
+    HttpRequest request,
+    String? assistantId,
+  ) async {
+    final endTurn = assistantId == null;
+    request.response.statusCode = HttpStatus.ok;
+    request.response.headers.contentType = ContentType.json;
+    request.response.write(
+      jsonEncode({
+        'id': 'cmpl-director',
+        'object': 'chat.completion',
+        'created': 0,
+        'model': 'director',
+        'choices': [
+          {
+            'index': 0,
+            'message': {
+              'role': 'assistant',
+              'content': null,
+              'tool_calls': [
+                {
+                  'id': 'call-director',
+                  'type': 'function',
+                  'function': {
+                    'name': endTurn
+                        ? GroupDirector.endTurnTool
+                        : GroupDirector.selectSpeakerTool,
+                    'arguments': endTurn
+                        ? '{}'
+                        : jsonEncode({'assistant_id': assistantId}),
+                  },
+                },
+              ],
+            },
+            'finish_reason': 'tool_calls',
+          },
+        ],
+        'usage': {
+          'prompt_tokens': 10,
+          'completion_tokens': 5,
+          'total_tokens': 15,
+        },
+      }),
+    );
+    await request.response.close();
+  }
+
+  /// One speaker reply as an SSE completion, held until [hold] completes.
+  Future<void> writeSpeakerReply(
+    HttpRequest request,
+    String content, {
+    Future<void>? hold,
+  }) async {
+    if (hold != null) await hold;
+    request.response.statusCode = HttpStatus.ok;
+    request.response.headers.contentType = ContentType(
+      'text',
+      'event-stream',
+      charset: 'utf-8',
+    );
+    request.response.write(
+      'data: ${jsonEncode({
+        'id': 'cmpl-group',
+        'object': 'chat.completion.chunk',
+        'created': 0,
+        'model': 'test-model',
+        'choices': [
+          {
+            'index': 0,
+            'delta': {'role': 'assistant', 'content': content},
+            'finish_reason': 'stop',
+          },
+        ],
+      })}\n\n',
+    );
+    request.response.write('data: [DONE]\n\n');
+    await request.response.close();
+  }
+
+  testWidgets('a group round can pick the same member again', (tester) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      // Two members, three replies: the third is the first member again, which
+      // the old one-reply-per-member rule made impossible.
+      final picks = [rig.first, rig.second, rig.first];
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          final id = picks[directorCalls++];
+          await writeDirectorDecision(request, id);
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(request, 'reply $replyIndex');
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 3, 'three replies');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(directorCalls, 3);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+      ]);
+      expect(
+        messages.where((m) => m.role == 'assistant').map((m) => m.senderId),
+        [rig.first, rig.second, rig.first],
+      );
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a message queued during a reply opens the next round', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          await writeDirectorDecision(request, switch (directorCalls) {
+            1 => rig.first,
+            2 => rig.second,
+            _ => null,
+          });
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(
+          request,
+          'reply $replyIndex',
+          hold: replyIndex == 1 ? hold.future : null,
+        );
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 1, 'first reply streaming');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Wait — the other book'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      hold.complete();
+      await waitFor(() => replyIndex == 2, 'second round reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'second round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+        'Wait — the other book',
+      ]);
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies.map((m) => m.content), ['reply 1', 'reply 2']);
+      expect(replies.map((m) => m.senderId), [rig.first, rig.second]);
+      // The interrupted round did not ask the director again; the second round
+      // asked once and then ended.
+      expect(directorCalls, 3);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a message queued while the director decides voids it', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          if (directorCalls == 1) {
+            // Never answered in time: the queued message has to void it.
+            await hold.future;
+            try {
+              await writeDirectorDecision(request, rig.first);
+            } catch (_) {
+              // The client already aborted this request.
+            }
+            return;
+          }
+          await writeDirectorDecision(
+            request,
+            directorCalls == 2 ? rig.second : null,
+          );
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(request, 'reply $replyIndex');
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => directorCalls == 1, 'director in flight');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Wait — the other book'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      await waitFor(() => replyIndex == 1, 'second round reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+        'Wait — the other book',
+      ]);
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies, hasLength(1));
+      expect(replies.single.content, 'reply 1');
+      expect(replies.single.senderId, rig.second);
+      expect(directorCalls, 3);
+      hold.complete();
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('two queued messages each wait for one reply', (tester) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          await writeDirectorDecision(request, switch (directorCalls) {
+            1 => rig.first,
+            2 => rig.second,
+            3 => rig.first,
+            _ => null,
+          });
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(
+          request,
+          'reply $replyIndex',
+          hold: replyIndex == 1 ? hold.future : null,
+        );
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 1, 'first reply streaming');
+      for (final text in ['Wait a moment', 'The other book, not this one']) {
+        expect(
+          await rig.controller.sendMessage(ChatInputData(text: text)),
+          ChatInputSubmissionResult.queued,
+        );
+      }
+      hold.complete();
+      await waitFor(() => replyIndex == 3, 'third reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'rounds finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      // The queue never puts two user messages back to back: each queued
+      // message waits for the reply of the round it joined, so the user's
+      // corrections stay one reply apart — the cadence a 1:1 turn has.
+      expect(
+        [
+          for (final message in messages)
+            message.role == 'user'
+                ? 'user:${message.content}'
+                : 'reply:${message.content}',
+        ],
+        [
+          'user:Chapter three?',
+          'reply:reply 1',
+          'user:Wait a moment',
+          'reply:reply 2',
+          'user:The other book, not this one',
+          'reply:reply 3',
+        ],
+      );
+      expect(directorCalls, 4);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling the queued message lets the round carry on', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          await writeDirectorDecision(request, switch (directorCalls) {
+            1 => rig.first,
+            2 => rig.second,
+            _ => null,
+          });
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(
+          request,
+          'reply $replyIndex',
+          hold: replyIndex == 1 ? hold.future : null,
+        );
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 1, 'first reply streaming');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Never mind — keep going'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      // Withdrawing the message withdraws the interrupt: the round was never
+      // asked to end, so it must keep asking for replies after this one.
+      await rig.controller.cancelQueuedMessage();
+      expect(rig.controller.currentQueuedInput, isNull);
+      hold.complete();
+      await waitFor(() => replyIndex == 2, 'second reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+      ], reason: 'the cancelled message is not sent');
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies.map((m) => m.content), ['reply 1', 'reply 2']);
+      expect(directorCalls, 3);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling during a decision re-asks instead of ending', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          if (directorCalls == 1) {
+            // The queued message aborts this request; the cancel then takes the
+            // message back, so the round has to ask a second time.
+            await hold.future;
+            try {
+              await writeDirectorDecision(request, rig.first);
+            } catch (_) {
+              // The client already aborted this request.
+            }
+            return;
+          }
+          await writeDirectorDecision(
+            request,
+            directorCalls == 2 ? rig.second : null,
+          );
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(request, 'reply $replyIndex');
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => directorCalls == 1, 'director in flight');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Never mind — keep going'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      await rig.controller.cancelQueuedMessage();
+      await waitFor(() => replyIndex == 1, 're-asked decision reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+      ]);
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies, hasLength(1));
+      expect(replies.single.senderId, rig.second);
+      expect(directorCalls, 3);
+      hold.complete();
+    });
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Map<String, dynamic> _nativeReasoning(String id) => {

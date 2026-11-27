@@ -119,6 +119,13 @@ void main() {
         'allowPastConversationRecall',
         'generateConversationSummary',
         'recentChatsSummaryMessageCount',
+        // Cuplivo-only assistant settings stay in the assistant editor: the
+        // suggestions opt-out and proactive-care schedule/prompt fields.
+        'suggestionsEnabled',
+        'enableProactiveCare',
+        'proactiveCarePrompt',
+        'proactiveCareDecisionPrompt',
+        'proactiveCareDecisionHistoryMessageLimit',
         // Presentation and advanced prompt composition.
         'avatar',
         'useAssistantAvatar',

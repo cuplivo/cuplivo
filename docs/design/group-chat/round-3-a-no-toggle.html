@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 A · 不加开关</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1f2328; --muted: #6b7280;
+    --line: #e5e3de; --accent: #2f6f62; --accent-soft: #e8f1ee;
+    --fill: #f4f3ef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    padding: 20px 14px 40px;
+  }
+  .page { max-width: 430px; margin: 0 auto; }
+  .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  h1 { font-size: 21px; line-height: 1.3; margin: 0 0 8px; font-weight: 650; }
+  .lede { margin: 0 0 14px; color: #444; font-size: 14px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; margin-bottom: 10px; }
+  .phone { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 12px 10px; margin: 0 0 16px; }
+  .nav { display: flex; align-items: center; gap: 8px; padding: 0 2px 12px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .nav b { color: var(--ink); font-size: 15px; font-weight: 650; }
+  .section { font-size: 11.5px; font-weight: 700; color: #8a8f96; padding: 14px 4px 6px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 12px; background: var(--fill); margin: 0 0 8px; }
+  .icon { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #e7e5df; font-size: 14px; flex: 0 0 30px; }
+  .row .text { min-width: 0; flex: 1; }
+  .row .label { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .row .sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .row .value { font-size: 12.5px; color: var(--muted); text-align: right; }
+  .stepper { display: flex; align-items: center; gap: 2px; }
+  .step { width: 26px; height: 26px; border-radius: 8px; background: rgba(0,0,0,.05); display: grid; place-items: center; font-size: 15px; color: #555; }
+  .step.disabled { opacity: .35; }
+  .num { width: 22px; text-align: center; font-size: 14px; font-weight: 600; }
+  .absent { margin: 12px 4px 0; padding: 10px 12px; border: 1px dashed #d8d5ce; border-radius: 10px; font-size: 12.5px; color: #8a8f96; text-align: center; }
+  h2 { font-size: 13px; letter-spacing: .02em; margin: 22px 0 8px; color: #333; font-weight: 700; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 0 0 6px; font-size: 13.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 13px; margin: 0 0 12px; }
+  .cost { background: #fffaf0; border-color: #f0e2c0; }
+  .cost li { font-size: 13px; }
+  .foot { font-size: 11px; color: var(--muted); text-align: right; margin-top: 18px; }
+  .small { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">群聊 · 插话行为要不要可关</p>
+  <h1>方案 A：不加开关</h1>
+  <p class="lede">插话永远生效。群设置里没有新增行；这次唯一改动的设置文案是「每轮最多发言」的副标题，因为它原来写的是「由几位成员回复」。</p>
+  <span class="badge">推荐</span>
+
+  <div class="phone">
+    <div class="nav"><span>‹</span><b>读书会</b></div>
+
+    <div class="section">谁来说</div>
+    <div class="row">
+      <div class="icon">✦</div>
+      <div class="text">
+        <div class="label">导演模型</div>
+        <div class="sub">决定下一个发言人。选快而便宜的模型。</div>
+      </div>
+      <div class="value">默认模型 ›</div>
+    </div>
+    <div class="row">
+      <div class="icon">💬</div>
+      <div class="text">
+        <div class="label">每轮最多发言</div>
+        <div class="sub">一轮最多可以产生几条回复（旧文案：一条消息最多由几位成员回复）</div>
+      </div>
+      <div class="stepper">
+        <div class="step">−</div><div class="num">3</div><div class="step">＋</div>
+      </div>
+    </div>
+
+    <div class="absent">没有「排队消息」这一行 —— 插话没有开关</div>
+  </div>
+
+  <h2>行为</h2>
+  <div class="card">
+    <ul>
+      <li>轮次进行中发送 → 当前回复说完后插入，本轮结束，开新一轮。</li>
+      <li>导演正在决策 → 作废这次决定，立刻插入。</li>
+      <li>队列里还有第二条 → 每条回复后让一条（本轮采纳的方案 B）。</li>
+      <li>想「等这一轮说完再发」的用户：等本轮结束再发送，或者现在发送并在排队条上取消。</li>
+    </ul>
+  </div>
+
+  <h2>改动</h2>
+  <div class="card">
+    <ul>
+      <li>群 payload 不变，不新增字段。</li>
+      <li>群设置页不加行，不新增开关文案（5 种语言都不用动）。</li>
+      <li>只有「每轮最多发言」副标题需要按新语义改写。</li>
+    </ul>
+  </div>
+
+  <h2>代价</h2>
+  <div class="card cost">
+    <ul>
+      <li>没有「这一轮先别插话」的开关；用户只能自己控制发送时机。</li>
+      <li>如果以后真需要两种时序，得再加字段与设置行。</li>
+    </ul>
+  </div>
+
+  <p class="foot">round-3 · 方案 A · 不加开关</p>
+</div>
+</body>
+</html>

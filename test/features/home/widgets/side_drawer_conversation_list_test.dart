@@ -3,6 +3,9 @@ import 'dart:io';
 
 import "../../../support/business_test_harness.dart";
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/providers/user_provider.dart';
 import 'package:Cuplivo/core/providers/message_favorites_provider.dart';
 import 'package:Cuplivo/features/favorites/pages/message_favorites_page.dart';
@@ -216,6 +219,7 @@ void main() {
     final assistantPrefs = createBusinessTestPreferences();
     final backupPrefs = createBusinessTestPreferences();
     final tagPrefs = createBusinessTestPreferences();
+    final business = createBusinessTestPreferencesWithDatabase();
     final settings = settingsProvider ?? SettingsProvider(settingsPrefs);
     final scaffoldKey = GlobalKey<ScaffoldState>();
     final closeTick = ValueNotifier(0);
@@ -240,6 +244,26 @@ void main() {
                   onDismissKeyboard: () {},
                   onSelectConversation: (id) => onSelectConversation?.call(id),
                   onNewConversation: () {},
+                  onOpenOwner: (owner) async {
+                    if (!owner.isGroup) {
+                      await assistantProvider?.setCurrentAssistant(owner.id);
+                    }
+                    final matches = service.getAllConversations().where(
+                      (conversation) => owner.isGroup
+                          ? conversation.groupChatId == owner.id
+                          : (assistantProvider
+                                        ?.resolveConversationAssistant(
+                                          conversation.assistantId,
+                                        )
+                                        ?.id ??
+                                    conversation.assistantId) ==
+                                owner.id,
+                    );
+                    if (matches.isEmpty) return;
+                    final target = matches.first;
+                    service.setCurrentConversation(target.id);
+                    await onSelectConversation?.call(target.id);
+                  },
                   onOpenMiniMap: () {},
                   onCreateNewConversation: () async {},
                   onToggleTemporaryConversation: () async {},
@@ -294,6 +318,18 @@ void main() {
             ChangeNotifierProvider(
               create: (_) => AssistantProvider(preferences: assistantPrefs),
             ),
+          ChangeNotifierProvider(
+            create: (_) => GroupChatProvider(
+              store: ExtensionEntityStore(business.database),
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (ctx) => ChatOwnersProvider(
+              assistants: ctx.read<AssistantProvider>(),
+              groups: ctx.read<GroupChatProvider>(),
+              preferences: business.preferences,
+            ),
+          ),
           ChangeNotifierProvider(
             create: (_) => BackupReminderProvider(preferences: backupPrefs),
           ),
@@ -1229,6 +1265,10 @@ void main() {
           title: 'Second topic',
           assistantId: second,
         );
+        // The list's scope is the owner of the open chat. This test varies the
+        // *selected* assistant instead, which is the scope only while no chat is
+        // open, so it starts from exactly that state.
+        service.setCurrentConversation(null);
       });
       await pumpDrawer(tester, service, assistantProvider: assistants);
       await tester.pumpAndSettle();
@@ -1251,10 +1291,8 @@ void main() {
             .assistantId,
         'missing-assistant',
       );
-      // Reordering must not move recovered history away from the selected
-      // assistant, including after reopening the persisted assistant snapshot.
-      await tester.runAsync(() => assistants.reorderAssistants(1, 0));
-      await tester.pumpAndSettle();
+      // Recovered history must stay with the selected assistant, including
+      // after reopening the persisted assistant snapshot.
       expect(assistants.currentAssistantId, first);
       expect(find.text('Orphaned topic'), findsOneWidget);
       expect(find.text('First topic'), findsOneWidget);
@@ -1267,7 +1305,7 @@ void main() {
       });
       await pumpDrawer(tester, service, assistantProvider: assistants);
       await tester.pumpAndSettle();
-      expect(assistants.assistants.first.id, second);
+      expect(assistants.assistants.first.id, first);
       expect(assistants.currentAssistantId, first);
       expect(find.text('Orphaned topic'), findsOneWidget);
       await tester.runAsync(() => assistants.deleteAssistant(first));

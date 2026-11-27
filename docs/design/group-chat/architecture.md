@@ -89,8 +89,8 @@ visibleInTopics(c, owner) =
   ├─ 创建 user message（不创建 assistant 占位）
   ├─ 追加到 timeline；整轮结束后若标题仍是占位标题，交给标题模型命名
   │
-  ├─ loop speakerTurns < group.maxSpeakerTurns:
-  │    ├─ 取消/离开？→ 退出 loop
+  ├─ loop replies < group.maxSpeakerTurns:
+  │    ├─ 取消/被插话？→ 退出 loop
   │    ├─ Director.decide(群、公开转写、成员名、上限)
   │    │    ├─ end_turn(reason)        → 退出 loop
   │    │    └─ select_speaker(id)      → speaker = roster[id]
@@ -102,7 +102,8 @@ visibleInTopics(c, owner) =
   │    │    ├─ 复用流式、工具、重试、checkpoint、取消
   │    │    └─ 结束后返回 assistantMessage
   │    ├─ anchor = assistantMessage
-  │    └─ speakerTurns++
+  │    ├─ 队列里还有用户消息？       → 退出 loop（回复边界让位）
+  │    └─ replies++
   │
   └─ 释放 claim；触发一次列表刷新/滚动
 ```
@@ -128,9 +129,9 @@ runAssistantTurn({conversation, anchor, speaker, append, senderId}):
 
 ### 每轮上限与锚点
 
-- `maxSpeakerTurns` 是**用户一条消息触发的助手消息数**，不是全群上限。
-- `speakerTurns` 只在成功创建一个助手占位后自增，避免 director 连续返回同一个无效 id 时无限循环。
-- 同一轮里每位成员最多发言一次：director 不会被邀请选一个已经说过话的人，全员发过言就 `end_turn`。轮次上限按 `min(maxSpeakerTurns, 成员数)` 夹紧，不向 director 许诺兑不了的轮数。
+- `maxSpeakerTurns` 是**用户一条消息触发的助手回复总数**，不是全群上限，也不按成员数夹紧。
+- 同一轮里同一位成员可以多次发言：director 每一步都能从全员里选。提示词要求「如无特殊需要，应当换人」，但不硬性驳回连续同一人。
+- 回合在 director 主动 `end_turn` 或回复数达到 `maxSpeakerTurns` 时结束；没有「全员发过言」这个结束条件。
 - `anchor` 初始为用户消息；后续为上一名助手的消息。若该消息没有 `groupId`（不会发生，消息构造器总会填），用 `id`。
 
 ## 3. Director
@@ -142,7 +143,7 @@ decide(group, transcript, members):
       return fallbackFirstSpeaker(reason: noDirector)
 
   messages = [
-    system(directorPrompt(group, members)),   # 只含名字与轮次上限
+    system(directorPrompt(group, members)),   # 群名、成员名/描述、固定规则
     ...flattenPublicTranscript(transcript),   # 最近 N 条，压掉工具卡/推理
   ]
   tools = [
@@ -163,10 +164,11 @@ decide(group, transcript, members):
 - **只做主选择，不写正文。** Director 的自由文本被丢弃；只接受工具调用。
 - 第一次有效工具调用立即产生决定并取消流，避免模型继续生成下一轮工具调用。
 - Director 的上下文只来自公开转写 + 成员名字，不读任何助手的 system prompt、memory、world book。这是隐私边界，也是成本边界。
+- **提示词不携带每步状态**：没有 `already_replied`、没有「还剩 N 条」。谁说过话在转写里，回复预算由 runner 执行；这样整轮请求前缀稳定，provider 的 prompt cache 能命中。
 - Director 请求固定 `stream=false` 或“流式但只取第一个工具调用”，`maxTokens` 小，`temperature` 低。
-- **没有 director 也要能用**：缺模型/模型不支持工具/两次调用失败 → 本轮由成员列表第一个（或“上一个发言者之外的下一个”）回复一次，并在 composer 上方给一次可关闭的提示，链接到默认模型设置。绝不静默让群聊不回复。
+- **没有 director 也要能用**：缺模型/模型不支持工具/两次调用失败 → 本轮由成员列表第一个回复一次，并在 composer 上方给一次可关闭的提示，链接到默认模型设置。绝不静默让群聊不回复。
 - Director 的选择不落库。它不是一个对话参与者，不产生消息行；不做“导演日志”持久化（v3 的日志是运行时投影，v4 先不做，避免第二份状态）。
-- 每轮最多调用 `maxSpeakerTurns + 1` 次 director；到上限直接结束，不再调用。
+- 每轮最多调用 `maxSpeakerTurns` 次 director；到上限直接结束，不再调用。
 
 ### 转写压平
 
@@ -278,6 +280,8 @@ desktop: showDialog(GroupMemberList)          // 不用 bottom sheet
 8. **取消是整轮取消**：`onStop` 先置 `roundCancelled`，再取消当前 speaker 的流；循环不再调用 director。
 9. **工具不跨助手回放**：群聊上下文只保留文本和用户附件，其他助手的 ToolCallPart 全部压平。
 10. **删除群不留下孤儿**：见 §7。
+11. **回复预算只有一个来源**：一轮的助手消息数只由 `maxSpeakerTurns` 决定，不按成员数夹紧；同一成员可以在同一轮多次发言，director 决定什么时候停。
+12. **插话是轮次级事件**：一轮进行中用户发送的消息不会插进正在生成的回复；当前回复结束后本轮收尾，消息由既有队列开新一轮。导演决策正在路上时，作废该请求并立即收轮。插话是否成立以「消息仍在队列里」为准：用户取消排队消息即撤回插话，本轮继续。
 
 ## 7. 删除、回收与备份
 

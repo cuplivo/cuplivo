@@ -316,7 +316,7 @@ void main() {
       );
       final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
       expect(find.byTooltip(l.contextManagement), findsNothing);
-      await tester.tap(find.byTooltip(l.chatInputBarMoreTooltip).first);
+      await tester.tap(find.byTooltip(l.chatInputBarOverflowTooltip));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.contextManagement));
       await tester.pumpAndSettle();

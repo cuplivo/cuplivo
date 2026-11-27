@@ -5,6 +5,8 @@ import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/database/media_repository.dart';
 import 'package:Cuplivo/core/providers/asr_provider.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
 import 'package:Cuplivo/core/providers/backup_reminder_provider.dart';
 import 'package:Cuplivo/core/providers/instruction_injection_provider.dart';
 import 'package:Cuplivo/core/providers/mcp_provider.dart';
@@ -136,6 +138,17 @@ Future<SettingsProvider> pumpHomePage(
       providers: [
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: assistants),
+        ChangeNotifierProvider(
+          create: (_) =>
+              GroupChatProvider(store: ExtensionEntityStore(harness.database)),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) => ChatOwnersProvider(
+            assistants: ctx.read<AssistantProvider>(),
+            groups: ctx.read<GroupChatProvider>(),
+            preferences: harness.preferences,
+          ),
+        ),
         ChangeNotifierProvider.value(value: chat),
         if (media != null)
           ChangeNotifierProvider<MediaCreationController>.value(value: media!),

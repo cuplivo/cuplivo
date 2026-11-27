@@ -6,7 +6,7 @@
 
 1. **群会话的 `assistant_id` 保持 null，群归属只走 `extras['groupChat.id']`。** 这是影响面更小、语义更干净的一侧；`assistant_id = groupId` 看似少一个字段，实际要把 24 个助手解析点和 290+ 个 `assistantId` 读写点都改成“可能是助手、可能是群”，还要处理伪造助手/删除/备份，改动更大。
 2. **不要软删除。** 群作为 `BusinessEntityKind.groupChat` 走现有业务实体通道；删除群 = 用同一个 `RecycleGroup` 把群实体和它所有会话一起 stage 进回收站，然后删 live 行。恢复走现有回收站，群和会话可以整组恢复。没有 90 天扫描，没有 `deletedAt`。
-3. **群聊的一轮是会话级占用，队列沿用 1:1 的单槽队列。** 从用户消息到最后一个 speaker 结束，整个 round 持有 conversation claim；期间再次发送只入队，不插入轮次中间。round 结束或取消后，由同一个 `_drainQueuedInputIfReady` 排空。
+3. **群聊的一轮是会话级占用，队列沿用 1:1 的单槽队列。** 从用户消息到本轮最后一个 speaker 结束，整个 round 持有 conversation claim；期间再次发送只入队，不插入正在生成的回复。插话是轮次级：当前回复结束就收轮，导演决策正在路上则作废，消息由同一个 `_drainQueuedInputIfReady` 开下一轮（见 §3）。
 
 ## 1. `assistant_id` 方案对比（问题一）
 
@@ -126,7 +126,12 @@ if (_isConversationBusy(id) || compression.blocksSending(id)) {
 
 - 轮次进行中发送 → 入队，composer 显示排队条；不会出现“第三条回复还没说完，用户的新消息已经插进去”的错序。
 - 排队的是完整的 `ChatInputData`（文字、图片、文件、引用），取消排队仍回到 composer。
-- round 结束（正常、上限、fallback、取消）→ `onGroupRoundFinished` → `_drainQueuedInputIfReady` → 下一条作为新的一轮开始。
+- **插话默认开启，没有开关。** 排队消息到达时：
+  - 如果本轮正在生成某位成员的回复，回复先说完；该回复结束的边界上本轮收尾。
+  - 如果导演决策正在路上，`ChatActions.requestGroupRoundInterrupt` 作废这次请求（`ChatApiService.cancelRequest` 同一个 conversation id），决策被丢弃，本轮立即收尾。
+  - 收尾后仍由 `onGroupRoundFinished` → `_drainQueuedInputIfReady` 发一条排队消息，并开新一轮；新一轮预算重新计算。
+- 队列里还有第二条用户消息时，新一轮在产生一条回复后让位（`hasQueuedUserInput` 谓词），每条消息只等一条回复，和 1:1 的“一条消息一个 turn”节奏一致。
+- 插话标记是「本轮」的属性：入队时置位，round 结束时清除；没有 round 在跑时入队不会影响下一轮。判定的真正依据是「队列里还有没有这条消息」：用户在排队条上取消后，本轮不再让位、继续产生回复；如果导演请求已经被中止，round 会重问一次而不是直接结束。
 - 用户切换会话：round 继续，队列仍按 conversation id 保留；回到该会话时 busy 状态还在，队列不会被误排空。
 - 用户停止：`cancelGroupRound` 先置 `roundCancelled`，再取消当前 speaker 的流；loop 退出，`whenComplete` 释放 claim 并触发排空。排队中的下一条会开始，和 1:1 停止后继续队列一致。
 - 群被删除：先 `cancelGroupRound`，再走 §2 的删除，避免 round 继续写已删除的行。
@@ -143,8 +148,8 @@ if (_isConversationBusy(id) || compression.blocksSending(id)) {
 2. 群会话 `assistant_id` 永远 null；`isGroupConversation` 是唯一判据。
 3. 群实体是 `BusinessEntityKind.groupChat`；备份、同步、回收站走同一条业务实体通道。
 4. 删除群 = 一个 `RecycleGroup` 内的群实体 + 全部会话；没有软删除字段。
-5. 整个 round 持有一个 conversation claim；loading 在 round 期间保持 true；队列只在 round 结束后排空。
-6. director 不产生消息行；每轮最多 `maxSpeakerTurns` 个助手消息。
+5. 整个 round 持有一个 conversation claim；loading 在 round 期间保持 true；队列只在 round 结束后排空（插话本身会让 round 在回复边界提前结束）。
+6. director 不产生消息行；每轮最多 `maxSpeakerTurns` 个助手消息，不按成员数夹紧，同一成员可多次发言。
 7. 群聊助手消息的 `senderId` 非空；插入时写入。
 8. 跨助手的工具卡不回放；群上下文只保留文本和用户附件。
 
@@ -153,7 +158,9 @@ if (_isConversationBusy(id) || compression.blocksSending(id)) {
 - 删除群 → 回收站出现一组（群 + N 个会话）→ 整组恢复 → 群、会话、作者都在。
 - 单独恢复一个会话 → 只读提示、composer 禁用、回收站入口可用；恢复群实体后恢复发送。
 - 删除群时正在生成 → round 取消，未完成的 assistant 消息按现有取消路径收尾。
-- 队列：round 中连发两条 → 两条都排队，按顺序在新一轮开始；停止 round 后队列继续；取消排队恢复文字/图片。
+- 队列：round 中连发两条 → 当前回复结束后第 1 条插入并开新一轮；新一轮产生一条回复后让位给第 2 条；两条都落地后才开始回应最后一条。停止 round 后队列继续；取消排队恢复文字/图片。
+- 插话与导演：导演决策正在路上时发消息 → 请求被中止，本轮不产生回复，消息开启新一轮。
+- 续聊：两名成员的群、上限 3 → 可以产生 A、B、A 三条回复，`senderId` 依次对应。
 - 切走再切回：round 仍在跑，队列未被提前排空。
 - 备份只选 chats：群实体与会话一起导出/恢复；不选 chats：本地群实体保留。
 - `assistant_id` 回归：普通全局会话仍出现在每个助手的话题里；群会话不出现在任何助手的话题里。

@@ -10,6 +10,14 @@ import 'package:Cuplivo/shared/widgets/sliding_segmented_tabs.dart'
     show SlidingSegmentedTabs;
 
 void main() {
+  Widget host(Widget child, {double width = 320}) => MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: SizedBox(width: width, child: child),
+      ),
+    ),
+  );
+
   testWidgets(
     'renders three tabs, reports tap index, and centers selected primary label',
     (tester) async {
@@ -141,5 +149,43 @@ void main() {
         reason: label,
       );
     }
+  });
+
+  List<SegmentedTab> longTabs() => const [
+    SegmentedTab(label: 'Чат'),
+    SegmentedTab(label: 'Изображение'),
+    SegmentedTab(label: 'Эмбеддинг'),
+    SegmentedTab(label: 'Решение'),
+  ];
+
+  testWidgets('a shrinking label is scaled, never ellipsized', (tester) async {
+    await tester.pumpWidget(
+      host(
+        SegmentedTabs(
+          shrinkLabels: true,
+          tabs: longTabs(),
+          index: 0,
+          onChanged: (_) {},
+        ),
+      ),
+    );
+
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.text('Изображение'),
+    );
+    expect(paragraph.didExceedMaxLines, isFalse);
+  });
+
+  testWidgets('the default still ellipsizes rather than shrinking', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(SegmentedTabs(tabs: longTabs(), index: 0, onChanged: (_) {})),
+    );
+
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.text('Изображение'),
+    );
+    expect(paragraph.didExceedMaxLines, isTrue);
   });
 }

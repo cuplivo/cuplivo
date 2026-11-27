@@ -5805,6 +5805,48 @@ ORDER BY message_order
     );
   }
 
+  /// Appends one user turn and nothing else.
+  ///
+  /// A group conversation's reply is chosen after the user message is already
+  /// visible (the round asks who speaks next), so it cannot use
+  /// [beginSendGeneration]: that method's contract is "one user turn plus the
+  /// reply it is already waiting for".
+  Future<({Conversation conversation, ChatMessage userMessage})>
+  beginUserMessage({
+    required Conversation conversation,
+    required ChatMessage userMessage,
+    DraftSubmission? draftSubmission,
+    UiContextSubmission? uiContext,
+  }) {
+    if (draftSubmission != null &&
+        (draftSubmission.conversationId != conversation.id ||
+            draftSubmission.id != userMessage.id ||
+            draftSubmission.editMessageId != null)) {
+      throw StateError('composer_submission_mismatch');
+    }
+    if (userMessage.conversationId != conversation.id ||
+        userMessage.role != 'user' ||
+        userMessage.isStreaming) {
+      throw ArgumentError.value(userMessage, 'userMessage');
+    }
+    return _observer.measure(
+      ChatDatabaseOperation.commandAppendMessage,
+      () => _writeTransaction(() async {
+        final resolvedUser = await _withUiContext(userMessage, uiContext);
+        final persisted = await _appendLinearMessageToConversation(
+          conversation: conversation,
+          message: resolvedUser,
+          selectVersion: false,
+          touchUpdatedAt: true,
+        );
+        if (draftSubmission != null) {
+          await composerDrafts.consumeInTransaction(draftSubmission);
+        }
+        return (conversation: persisted, userMessage: resolvedUser);
+      }),
+    );
+  }
+
   Future<GenerationBeginResult> beginRegeneration({
     required Conversation conversation,
     required ChatMessage assistantMessage,
@@ -5964,6 +6006,11 @@ WHERE g.conversation_id=? AND g.anchor_order>?
     }
   }
 
+  /// A missing conversation row is materialised: this is how a draft becomes
+  /// real. A write that lost its row to a deletion cannot resurrect it — the
+  /// message it appends is ordered after an anchor that the deletion cascaded
+  /// away, and that lookup throws inside this transaction (see
+  /// `test/core/database/linear_message_behavior_matrix_test.dart`).
   Future<Conversation> _appendLinearMessageToConversation({
     required Conversation conversation,
     required ChatMessage message,
@@ -6261,6 +6308,7 @@ WHERE g.conversation_id=? AND g.anchor_order>?
           role: original.role,
           parts: resolvedParts,
           quotes: quotes ?? original.quotes,
+          senderId: original.senderId,
           conversationId: original.conversationId,
           modelId: original.modelId,
           providerId: original.providerId,
@@ -10786,6 +10834,7 @@ FROM json_each(?2) s WHERE NOT EXISTS (
       reasoningSegmentsJson: row.reasoningSegmentsJson,
       groupId: row.groupId,
       version: row.version,
+      senderId: row.senderId,
       promptTokens: row.promptTokens,
       completionTokens: row.completionTokens,
       cachedTokens: row.cachedTokens,
@@ -11135,6 +11184,7 @@ FROM json_each(?2) s WHERE NOT EXISTS (
         ),
       ),
       messageOrder: messageOrder,
+      senderId: Value(message.senderId),
     );
   }
 
@@ -11162,6 +11212,11 @@ FROM json_each(?2) s WHERE NOT EXISTS (
       completionTokens: Value(message.completionTokens),
       cachedTokens: Value(message.cachedTokens),
       durationMs: Value(message.durationMs),
+      // A snapshot without an author must not erase one: the column is written
+      // only when the caller carries an id.
+      senderId: message.senderId == null
+          ? const Value.absent()
+          : Value(message.senderId),
     );
   }
 

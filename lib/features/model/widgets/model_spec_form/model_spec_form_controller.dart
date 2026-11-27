@@ -24,6 +24,7 @@ import '../../../../core/models/request_budget.dart';
 import '../../../../core/models/media_pricing.dart';
 import '../../../../core/services/model_catalog/model_catalog_service.dart';
 import '../../../../core/models/avatar_config.dart';
+import '../../../../core/services/decision/decision_dialect.dart';
 import '../../../../utils/avatar_files.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/api/builtin_tools.dart';
@@ -106,6 +107,10 @@ class ModelSpecFormController extends ChangeNotifier {
         text: _formatInt(draft.reasoning?.budgets?[level]),
       );
     }
+    _decisionDialect = DecisionDialectSetting.of(config, modelKey);
+    decisionUrlController = TextEditingController(
+      text: DecisionDialectSetting.urlOverride(config, modelKey) ?? '',
+    );
   }
 
   final ProviderConfig _config;
@@ -481,6 +486,47 @@ class ModelSpecFormController extends ChangeNotifier {
         draft.apiProtocol != null;
     draft = draft.copyWith(type: type, clearApiProtocol: reset);
     if (reset) _reresolveBase();
+    _changed();
+  }
+
+  /// Which decision protocol a decision model speaks. Only meaningful when the
+  /// type is [ModelType.decision]; stored beside the other per-model options.
+  late DecisionDialect _decisionDialect;
+
+  DecisionDialect get decisionDialect => _decisionDialect;
+
+  void setDecisionDialect(DecisionDialect dialect) {
+    _decisionDialect = dialect;
+    draft = draft.copyWith(
+      extra: {
+        ...draft.extra,
+        DecisionDialectSetting.overrideKey: DecisionDialectSetting.encode(
+          dialect,
+        ),
+      },
+    );
+    _changed();
+  }
+
+  /// Full address of the decision endpoint. Empty means "the dialect's own
+  /// path under the provider's base URL"; a gateway that serves decisions
+  /// elsewhere (OpenRouter's `/api/alpha/decisions`) needs it filled in.
+  late final TextEditingController decisionUrlController;
+
+  /// Host of the provider this model belongs to, for the "current provider"
+  /// hint in the help sheet. Not used to decide anything.
+  String get providerHost =>
+      (Uri.tryParse(_config.baseUrl)?.host ?? '').toLowerCase();
+
+  void setDecisionUrl(String value) {
+    final trimmed = value.trim();
+    final extra = Map<String, dynamic>.from(draft.extra);
+    if (trimmed.isEmpty) {
+      extra.remove(DecisionDialectSetting.urlOverrideKey);
+    } else {
+      extra[DecisionDialectSetting.urlOverrideKey] = trimmed;
+    }
+    draft = draft.copyWith(extra: extra);
     _changed();
   }
 
@@ -1041,6 +1087,7 @@ class ModelSpecFormController extends ChangeNotifier {
       fields.dispose();
     }
     currencyController.dispose();
+    decisionUrlController.dispose();
     for (final controller in budgetControllers.values) {
       controller.dispose();
     }
@@ -1226,6 +1273,12 @@ class ModelSpecFormController extends ChangeNotifier {
         json['apiProtocol'] = previous['apiProtocol'];
       }
     }
+    if (spec.type != ModelType.decision) {
+      // A model that stopped being a decision model keeps none of its decision
+      // configuration: the next decision model must not inherit an endpoint.
+      json.remove(DecisionDialectSetting.overrideKey);
+      json.remove(DecisionDialectSetting.urlOverrideKey);
+    }
     if (previous is Map) {
       final prev = Map<String, dynamic>.from(previous);
       for (final entry in prev.entries) {
@@ -1265,6 +1318,10 @@ class ModelSpecFormController extends ChangeNotifier {
     'builtInTools',
     'tools',
     'built_in_tools',
+    // Owned here too: otherwise the previous override's value is copied back
+    // over the one just chosen, and the dialect silently never changes.
+    DecisionDialectSetting.overrideKey,
+    DecisionDialectSetting.urlOverrideKey,
   };
 
   static String _initialDisplayModelId(

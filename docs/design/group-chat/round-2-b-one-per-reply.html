@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 B · 每条回复让一条</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1f2328; --muted: #6b7280;
+    --line: #e5e3de; --user: #2f6f62; --user-ink: #ffffff;
+    --accent: #2f6f62; --accent-soft: #e8f1ee; --warn: #8a4b4b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    padding: 20px 14px 40px;
+  }
+  .page { max-width: 430px; margin: 0 auto; }
+  .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  h1 { font-size: 21px; line-height: 1.3; margin: 0 0 8px; font-weight: 650; }
+  .lede { margin: 0 0 14px; color: #444; font-size: 14px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; margin-bottom: 10px; }
+  .compare { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 16px; font-size: 12.5px; color: #444; }
+  .compare b { color: var(--ink); }
+  .phone { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 12px; margin: 0 0 18px; }
+  .topic { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .topic b { color: var(--ink); font-size: 14px; }
+  .msg { display: flex; gap: 8px; margin: 10px 0; }
+  .msg.user { justify-content: flex-end; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; flex: 0 0 26px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; margin-top: 2px; }
+  .a1 { background: #8a6fb0; } .a2 { background: #c07a4e; }
+  .bubble { border-radius: 14px; padding: 8px 11px; font-size: 14px; background: #f1f0ec; max-width: 84%; }
+  .bubble .name { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; font-weight: 600; }
+  .msg.user .bubble { background: var(--user); color: var(--user-ink); border-bottom-right-radius: 5px; }
+  .msg.assistant .bubble { border-bottom-left-radius: 5px; }
+  .queued { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; border: 1px dashed #c9d8d3; background: #f4f8f6; font-size: 12px; color: #2f5d52; }
+  .queued b { font-weight: 700; }
+  .boundary { margin: 12px 0; padding: 6px 8px; border-radius: 8px; background: #f3f2ee; color: #6b7280; font-size: 11.5px; text-align: center; }
+  .soon { color: var(--accent); font-weight: 700; }
+  h2 { font-size: 13px; letter-spacing: .02em; margin: 22px 0 8px; color: #333; font-weight: 700; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 0 0 6px; font-size: 13.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 13px; margin: 0 0 12px; }
+  .cost { background: #fffaf0; border-color: #f0e2c0; }
+  .cost li { font-size: 13px; }
+  .foot { font-size: 11px; color: var(--muted); text-align: right; margin-top: 18px; }
+  .small { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="eyebrow">群聊 · 排队消息的插话节奏 · 修订版</p>
+  <h1>方案 B：每条回复让一条</h1>
+  <p class="lede">A 的两处之外再加一个判断：每条回复之后，只要队列里还有用户消息，本轮就让位。每条排队消息都只等一条回复，节奏和 1:1 对齐。</p>
+  <span class="badge">推荐</span>
+
+  <div class="compare">
+    <b>1:1 对照：</b>一条消息一个 turn；一条排队消息最多等一条回复。群聊里把「一轮」换成「一条回复」的边界，
+    就是和 1:1 相同的节奏。
+  </div>
+
+  <div class="phone">
+    <div class="topic"><b>读书会</b><span>林夏 · 陈默</span></div>
+
+    <div class="msg user"><div class="bubble">第三章谁读过？里面那个比喻怎么理解？</div></div>
+    <div class="msg assistant">
+      <div class="avatar a1">林</div>
+      <div class="bubble"><span class="name">林夏</span>我读过。那个比喻把时间写成一条河……（回复中）</div>
+    </div>
+    <div class="queued"><b>排队 2 条</b>：等一下 · 我说的不是这本，是第三章那本。</div>
+
+    <div class="boundary">林夏这条回复完成 → 本轮结束，第 1 条落地</div>
+    <div class="msg user"><div class="bubble">等一下</div></div>
+
+    <div class="boundary">新一轮开始（回应「等一下」）；第 2 条仍在队列里</div>
+    <div class="msg assistant">
+      <div class="avatar a2">陈</div>
+      <div class="bubble"><span class="name">陈默</span>好，那我先停一下。</div>
+    </div>
+
+    <div class="boundary"><span class="soon">这条回复完成 → 队列还有第 2 条 → 本轮让位，第 2 条落地</span></div>
+    <div class="msg user"><div class="bubble">我说的不是这本，是第三章那本。</div></div>
+
+    <div class="boundary">再开一轮，回应更正</div>
+    <div class="msg assistant">
+      <div class="avatar a1">林</div>
+      <div class="bubble"><span class="name">林夏</span>明白，是第三章那本。那我说说我的看法……</div>
+    </div>
+  </div>
+
+  <h2>规则</h2>
+  <div class="card">
+    <ul>
+      <li>轮次进行中，用户消息进入队列；当前回复先说完，不打断。</li>
+      <li>当前回复结束：有排队消息 → 本轮结束。</li>
+      <li>导演决策正在路上时收到消息：作废这次决定（中止请求），本轮立即结束。</li>
+      <li>一条排队消息开新一轮；这一轮产生<b>一条</b>回复后，若队列里还有用户消息，就再让位。</li>
+      <li>每条排队消息各得一轮回应，每一轮的「每轮最多发言」预算重新计算。</li>
+    </ul>
+  </div>
+
+  <h2>改动</h2>
+  <div class="card">
+    <ul>
+      <li><code>ChatActions</code>：同 A 的标记与作废导演请求；外加在每条回复后查一次「队列里还有没有用户消息」。</li>
+      <li><code>HomeViewModel</code>：把「队首是用户消息」的谓词交给 <code>ChatActions</code>（和现有的 <code>takeHandoff</code> 同一种接线），并在入队时通知。</li>
+      <li>排空入口仍只有 <code>_drainQueuedInputIfReady</code>，不新增队列。</li>
+    </ul>
+  </div>
+
+  <h2>代价</h2>
+  <div class="card cost">
+    <ul>
+      <li>比 A 多一个谓词和一处检查。</li>
+      <li>一轮可能只产生一条回复就让位，本轮预算没用完（剩余预算不结转到下一轮）。</li>
+      <li>如果用户持续连发，对话会呈现「一条回复、一条用户消息」交替的节奏，直到队列排空。</li>
+    </ul>
+  </div>
+
+  <p class="foot">round-2 · 修订 · 方案 B · 每条回复让一条</p>
+</div>
+</body>
+</html>

@@ -607,9 +607,21 @@ class ToolHandlerService {
     ToolCallPermission permissionFor(String name, String? toolCallId) {
       final calendarChange = CalendarEventChange.handles(name);
       final chat = permissionChat;
-      final owner = calendarChange && chat != null && conversationId != null
-          ? chat.getConversation(conversationId)?.assistantId
-          : assistant?.id;
+      final permissions = chat == null
+          ? null
+          : ConversationToolPermissions.forChat(chat);
+      // A call is checked against the conversation's owner, never against the
+      // assistant speaking this round. A group topic owns no assistant — its
+      // speaker is a member chosen per message — so the two disagree by
+      // construction, and every MCP call in a group died as `context_changed`
+      // (#1144). In a 1:1 they name the same assistant, so an owner change while
+      // a call waits still invalidates it. The owner is read per call, so a move
+      // mid-round lets later calls continue against the new owner (re-approving
+      // when they need it), while the workspace tools keep their round-start
+      // context and refuse.
+      final owner = permissions == null || conversationId == null
+          ? assistant?.id
+          : permissions.read(conversationId)?.assistantId;
       return ToolCallPermission(
         toolName: name,
         toolCallId: approvalIdFor(name, toolCallId),
@@ -636,7 +648,7 @@ class ToolHandlerService {
                           null)
             : null,
         readState: () => chat != null && conversationId != null
-            ? ConversationToolPermissions.forChat(chat).read(conversationId)
+            ? permissions!.read(conversationId)
             : ToolPermissionState(assistantId: assistant?.id),
       );
     }

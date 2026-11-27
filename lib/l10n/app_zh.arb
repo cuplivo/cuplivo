@@ -7721,5 +7721,10 @@
   "recycleBinFilterGroups": "群聊",
   "recycleBinKindGroup": "群聊",
   "settingsPageChatOwners": "助手与群聊",
-  "settingsPageChatOwnersCreate": "新建"
+  "settingsPageChatOwnersCreate": "新建",
+  "backupPageTargetTitle": "备份目标",
+  "backupPageTargetCuplivo": "Cuplivo",
+  "backupPageTargetCuplivoNote": "当前版本可恢复的全部内容，含群聊",
+  "backupPageTargetKelivo": "Kelivo {version}+",
+  "backupPageTargetKelivoNote": "可在 Kelivo 中导入，但会丢失群聊数据"
 }

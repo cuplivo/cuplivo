@@ -21748,4 +21748,23 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsPageChatOwnersCreate => 'Oluştur';
+
+  @override
+  String get backupPageTargetTitle => 'Yedek hedefi';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote =>
+      'Bu sürümün geri yükleyebildiği her şey, grup sohbetleri dahil';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote =>
+      'Kelivo\'ya aktarılabilir, ancak grup sohbetleri kaybolur';
 }

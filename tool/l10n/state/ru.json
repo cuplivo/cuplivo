@@ -6235,5 +6235,10 @@
   "recycleBinFilterGroups": "f4a06ad7ed8e2414ae78076517a6725f0dd227231ccd28f719542038addf6c3c",
   "recycleBinKindGroup": "2a729d576e6e9a40735a580aa7a140befd51f1c59d934c43af51dee253649422",
   "settingsPageChatOwners": "d60e51927c24a92987b045de6f60ff4c0da03362eaa973dd0515103ea5eb15b6",
-  "settingsPageChatOwnersCreate": "c62cb58491a49af25899a49118a8cf5378ab81b22ad2896c986c74834ab649c0"
+  "settingsPageChatOwnersCreate": "c62cb58491a49af25899a49118a8cf5378ab81b22ad2896c986c74834ab649c0",
+  "backupPageTargetTitle": "c08e13584ab395373cf1cff7be4a6e7eb7c5359f42293416849a377a4d882e91",
+  "backupPageTargetCuplivo": "8c0d76ed63d7dc8fdd434c99d91379c5469e1b4cc61eba15ca05efeeabd9ff96",
+  "backupPageTargetCuplivoNote": "702f61ccc2ff8d6de2340da7f7a48ad68443e2780f5af84ad7cc8a61f2dd1599",
+  "backupPageTargetKelivo": "6a8c58a986569fa59e01dd31f17754326b002f37bacd12ff337b303fe89cdbd7",
+  "backupPageTargetKelivoNote": "92b44f787622baa063e4206436ae6cb7612be21b7f82399565f488e71cba975e"
 }

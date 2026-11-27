@@ -135,6 +135,78 @@ final class KelivoVocabulary {
       'minimumReadableFormatVersion',
     },
   );
+
+  /// Kelivo v1.3.8 (`885be3b2e`), the release this build is based on: the
+  /// current floor of the Kelivo target.
+  ///
+  /// Read from that tag's own tree, as the class doc describes, rather than
+  /// derived from [v1_3_2]. Three axes moved and two did not:
+  ///
+  /// * `schemaVersion` 5 → 8. This is the axis that forces the floor to move
+  ///   with the baseline: the target stamps every archive with the schema this
+  ///   build writes, so a floor below it can never restore one.
+  /// * `categories` gains `creations` — v1.3.8's new manifest category, whose
+  ///   asset root is `generations`. A reader on this release knows both, which
+  ///   is why nothing about them is dropped for a Kelivo target.
+  /// * `archiveFormatVersion` stays 3, `entitySourceKeys` stays the same fifteen
+  ///   keys and `manifestRootKeys` stays the same fourteen: v1.3.8's restore code
+  ///   rewrites and requires exactly the set [v1_3_2] names.
+  static const v1_3_8 = KelivoVocabulary._(
+    release: '1.3.8',
+    archiveFormatVersion: 3,
+    schemaVersion: 8,
+    entitySourceKeys: {
+      'assistants_v1',
+      'provider_configs_v1',
+      'provider_groups_v1',
+      'mcp_servers_v1',
+      'world_books_v1',
+      'assistant_memories_v1',
+      'quick_phrases_v1',
+      'search_services_v1',
+      'tts_services_v1',
+      'instruction_injections_v1',
+      'assistant_tags_v1',
+      'memory_entries_v1',
+      'workspaces_v1',
+      'skills_v1',
+      'user_profile_fields_v1',
+    },
+    categories: {
+      'chats',
+      'files',
+      'creations',
+      'assistants',
+      'providers',
+      'mcp',
+      'environmentVariables',
+      'skills',
+      'worldBooks',
+      'memories',
+      'quickPhrases',
+      'instructions',
+      'workspaces',
+      'searchServices',
+      'speechServices',
+      'settings',
+    },
+    manifestRootKeys: {
+      'format',
+      'formatVersion',
+      'payloadKind',
+      'createdAtUtc',
+      'appVersion',
+      'includeChats',
+      'includeFiles',
+      'assetRoots',
+      'database',
+      'entries',
+      'scope',
+      'secretsIncluded',
+      'businessEntityRowIds',
+      'minimumReadableFormatVersion',
+    },
+  );
 }
 
 /// Which build a backup archive is written *for*.
@@ -147,9 +219,15 @@ enum BackupTarget {
   /// This build: every kind, and the current archive format.
   cuplivo(null),
 
-  /// The Kelivo line, written for the floor release [KelivoVocabulary.v1_3_2]
-  /// names — and therefore readable by every release from there on.
-  kelivo(KelivoVocabulary.v1_3_2);
+  /// The Kelivo line: written for the release this build is based on,
+  /// [KelivoVocabulary.v1_3_8].
+  ///
+  /// The pin moves with the baseline, because the target stamps every archive
+  /// with the schema this build writes and a floor release has to be able to
+  /// open that schema. v1.3.8 is the release that shares it; the frozen [v1_3_2]
+  /// entry stays beside it as history, since a constant that named a release
+  /// once must keep meaning it.
+  kelivo(KelivoVocabulary.v1_3_8);
 
   const BackupTarget(this.vocabulary);
 

@@ -6235,5 +6235,10 @@
   "recycleBinFilterGroups": "群組",
   "recycleBinKindGroup": "群組",
   "settingsPageChatOwners": "助手與群組",
-  "settingsPageChatOwnersCreate": "新增"
+  "settingsPageChatOwnersCreate": "新增",
+  "backupPageTargetTitle": "備份目標",
+  "backupPageTargetCuplivo": "Cuplivo",
+  "backupPageTargetCuplivoNote": "目前版本可還原的全部內容，含群組聊天",
+  "backupPageTargetKelivo": "Kelivo {version}+",
+  "backupPageTargetKelivoNote": "可在 Kelivo 中匯入，但會遺失群組聊天資料"
 }

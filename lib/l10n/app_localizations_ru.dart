@@ -22007,4 +22007,23 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsPageChatOwnersCreate => 'Создать';
+
+  @override
+  String get backupPageTargetTitle => 'Цель резервной копии';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote =>
+      'Всё, что эта версия может восстановить, включая групповые чаты';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote =>
+      'Импортируется в Kelivo, но групповые чаты теряются';
 }

@@ -27678,5 +27678,213 @@
   "lanSyncPhasePreparing": "Preparing…",
   "@lanSyncPhasePreparing": {
     "description": "Progress line during a sync while this device reads its own rows and packs them into pages; no traffic is on the wire yet."
+  },
+  "chatInputBarOverflowTooltip": "More actions",
+  "@chatInputBarOverflowTooltip": {
+    "description": "Tooltip of the composer's overflow button, which holds the actions that did not fit."
+  },
+  "chatOwnerCreateAssistant": "New assistant",
+  "@chatOwnerCreateAssistant": {
+    "description": "Create action that makes a new assistant from the assistants-and-groups list."
+  },
+  "chatOwnersSectionAssistants": "Assistants",
+  "@chatOwnersSectionAssistants": {
+    "description": "Section header for assistants in the assistants-and-groups list."
+  },
+  "chatOwnersSectionGroups": "Groups",
+  "@chatOwnersSectionGroups": {
+    "description": "Section header for group chats in the assistants-and-groups list."
+  },
+  "chatOwnersSeparate": "Show separately",
+  "@chatOwnersSeparate": {
+    "description": "Switch that lists assistants and group chats in separate sections instead of one mixed order."
+  },
+  "chatToolsEmptyModelCannotUseTools": "This member's model cannot call tools.",
+  "@chatToolsEmptyModelCannotUseTools": {
+    "description": "Shown in the tools panel when the member on show runs a model that cannot call tools."
+  },
+  "chatToolsEmptyNoToolsEnabled": "This member has no tools switched on.",
+  "@chatToolsEmptyNoToolsEnabled": {
+    "description": "Shown in the tools panel when the member on show has no tools switched on."
+  },
+  "defaultModelPageDirectorModelSubtitle": "Picks who speaks next in a group chat. A fast, low-cost model is the best fit.",
+  "@defaultModelPageDirectorModelSubtitle": {
+    "description": "Subtitle of the director model card: what the model does and which model suits it."
+  },
+  "defaultModelPageDirectorModelTitle": "Director model",
+  "@defaultModelPageDirectorModelTitle": {
+    "description": "Title of the director model card in Default Models."
+  },
+  "groupChatBack": "Back",
+  "@groupChatBack": {
+    "description": "Back action in the group settings page."
+  },
+  "groupChatCancel": "Cancel",
+  "@groupChatCancel": {
+    "description": "Cancel action in the group editor."
+  },
+  "groupChatChangeAvatar": "Change group avatar",
+  "@groupChatChangeAvatar": {
+    "description": "Row that opens the avatar picker for the group."
+  },
+  "groupChatCreate": "New group chat",
+  "@groupChatCreate": {
+    "description": "Entry that starts creating a group chat."
+  },
+  "groupChatCreateHint": "Pick at least one assistant",
+  "@groupChatCreateHint": {
+    "description": "Helper line under the group name field: a group needs at least one assistant."
+  },
+  "groupChatDelete": "Delete group chat",
+  "@groupChatDelete": {
+    "description": "Action that deletes the group chat."
+  },
+  "groupChatDeleteContent": "The group and all of its topics move to the recycle bin together.",
+  "@groupChatDeleteContent": {
+    "description": "Body of the delete confirmation: the group and its topics move to the recycle bin together."
+  },
+  "groupChatDeleteTitle": "Delete this group chat?",
+  "@groupChatDeleteTitle": {
+    "description": "Title of the confirmation that deletes a group chat."
+  },
+  "groupChatDeleted": "Group chat moved to the recycle bin",
+  "@groupChatDeleted": {
+    "description": "Snackbar after a group chat moved to the recycle bin."
+  },
+  "groupChatDirectorFallbackWarning": "The director model is unavailable, so the first member replied once. Check the default model settings.",
+  "@groupChatDirectorFallbackWarning": {
+    "description": "Notice after a round fell back because the director model is unavailable: the first member replied once."
+  },
+  "groupChatDirectorFollowDefault": "Follows default model",
+  "@groupChatDirectorFollowDefault": {
+    "description": "Value shown when the director model follows the default model instead of a pinned one."
+  },
+  "groupChatDirectorSubtitle": "The model that picks who speaks next. A fast, low-cost model is the right choice.",
+  "@groupChatDirectorSubtitle": {
+    "description": "Explanation under the director model setting."
+  },
+  "groupChatDirectorTitle": "Director model",
+  "@groupChatDirectorTitle": {
+    "description": "Setting label: the model that picks the next speaker in a group round."
+  },
+  "groupChatInvite": "Invite assistants",
+  "@groupChatInvite": {
+    "description": "Action that opens the roster picker to add assistants to the group."
+  },
+  "groupChatMaxTurnsSubtitle": "How many members may reply to one message",
+  "@groupChatMaxTurnsSubtitle": {
+    "description": "Explanation under the replies-per-round setting."
+  },
+  "groupChatMaxTurnsTitle": "Replies per round",
+  "@groupChatMaxTurnsTitle": {
+    "description": "Setting label: the most member replies one round may produce."
+  },
+  "groupChatMembers": "Members",
+  "@groupChatMembers": {
+    "description": "Section label listing the assistants in a group."
+  },
+  "groupChatMembersEmpty": "No members yet",
+  "@groupChatMembersEmpty": {
+    "description": "Empty state of a group's member list."
+  },
+  "groupChatNameHint": "Group name",
+  "@groupChatNameHint": {
+    "description": "Placeholder in the group name field."
+  },
+  "groupChatNewTopic": "New topic",
+  "@groupChatNewTopic": {
+    "description": "Placeholder title of a group topic before it is named, and the action that starts one."
+  },
+  "groupChatNoAssistantToInvite": "Every assistant is already in this group",
+  "@groupChatNoAssistantToInvite": {
+    "description": "Shown when every assistant is already a member of the group."
+  },
+  "groupChatOrchestration": "Who speaks",
+  "@groupChatOrchestration": {
+    "description": "Section label for the settings that decide who speaks next in a group round."
+  },
+  "groupChatRemoveMember": "Remove",
+  "@groupChatRemoveMember": {
+    "description": "Action that removes an assistant from the group."
+  },
+  "groupChatRemoveMemberContent": "This assistant will no longer take part in this group.",
+  "@groupChatRemoveMemberContent": {
+    "description": "Body of the confirmation that removes an assistant from the group."
+  },
+  "groupChatRemoveMemberTitle": "Remove assistant",
+  "@groupChatRemoveMemberTitle": {
+    "description": "Title of the confirmation that removes an assistant from the group."
+  },
+  "groupChatRemovedMember": "Deleted assistant",
+  "@groupChatRemovedMember": {
+    "description": "Author label for a reply whose member was deleted from the group."
+  },
+  "groupChatSave": "Save",
+  "@groupChatSave": {
+    "description": "Save action in the group editor."
+  },
+  "groupChatSettingsTitle": "Group settings",
+  "@groupChatSettingsTitle": {
+    "description": "Title of the group settings page."
+  },
+  "groupChatTitle": "Group chat",
+  "@groupChatTitle": {
+    "description": "Name of the group-chat feature, used as a page title and fallback label."
+  },
+  "groupChatUnavailable": "This group chat's settings are not available. Restore it from the recycle bin.",
+  "@groupChatUnavailable": {
+    "description": "Shown when a conversation belongs to a group chat that no longer exists, with the recycle-bin hint."
+  },
+  "groupChatUnavailableWarning": "This group chat has no available members.",
+  "@groupChatUnavailableWarning": {
+    "description": "Notice when a group chat has no available members."
+  },
+  "modelDetailSheetDecisionDialectLabel": "Decision API",
+  "@modelDetailSheetDecisionDialectLabel": {
+    "description": "Label of the segmented control that picks which decision protocol a decision model speaks (System One or OpenAI decisions)."
+  },
+  "modelDetailSheetDecisionType": "Decision",
+  "@modelDetailSheetDecisionType": {
+    "description": "Model type segment and model tag for a decision model: it answers typed yes/no or choice questions with probabilities and never generates chat text."
+  },
+  "modelDetailSheetDecisionUrlBailian": "Bailian",
+  "@modelDetailSheetDecisionUrlBailian": {
+    "description": "Name of Alibaba's Bailian model platform, used as the provider name of a decision address example."
+  },
+  "modelDetailSheetDecisionUrlCurrent": "Current",
+  "@modelDetailSheetDecisionUrlCurrent": {
+    "description": "Small tag in the decision address help sheet marking the example row that matches the current provider's host."
+  },
+  "modelDetailSheetDecisionUrlFill": "Fill",
+  "@modelDetailSheetDecisionUrlFill": {
+    "description": "Button in the decision address help sheet that writes the shown example path into the address field."
+  },
+  "modelDetailSheetDecisionUrlHelp": "Some providers serve decision models on their own endpoint; enter the path to override the default address.",
+  "@modelDetailSheetDecisionUrlHelp": {
+    "description": "First paragraph of the help sheet behind the info icon next to the decision address field: some providers serve decision models on a separate endpoint, so the default address has to be overridden."
+  },
+  "modelDetailSheetDecisionUrlHint": "Empty: appended to the provider URL",
+  "@modelDetailSheetDecisionUrlHint": {
+    "description": "Placeholder of the decision address field: leaving it empty appends the dialect's default path to the provider URL."
+  },
+  "modelDetailSheetDecisionUrlLabel": "Decision URL",
+  "@modelDetailSheetDecisionUrlLabel": {
+    "description": "Label of the optional field that overrides the endpoint address of a decision model."
+  },
+  "recycleBinFilterGroups": "Groups",
+  "@recycleBinFilterGroups": {
+    "description": "Recycle bin filter that shows only group chats."
+  },
+  "recycleBinKindGroup": "Group",
+  "@recycleBinKindGroup": {
+    "description": "Recycle bin entry kind: a deleted group chat."
+  },
+  "settingsPageChatOwners": "Assistants and groups",
+  "@settingsPageChatOwners": {
+    "description": "Settings row that opens the list of assistants and group chats."
+  },
+  "settingsPageChatOwnersCreate": "Create",
+  "@settingsPageChatOwnersCreate": {
+    "description": "Label of the create action in the assistants-and-groups list."
   }
 }

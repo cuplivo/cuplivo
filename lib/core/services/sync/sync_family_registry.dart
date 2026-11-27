@@ -608,6 +608,14 @@ const List<SyncFamily> kSyncFamilies = [
     blobColumns: ['payload'],
   ),
   SyncFamily(
+    name: 'groupChats',
+    table: 'extension_entity_rows',
+    kind: 'groupChat',
+    ownership: SyncFamilyOwnership.synced,
+    scope: SyncFamilyScope.business,
+    blobColumns: ['payload'],
+  ),
+  SyncFamily(
     name: 'preferences',
     table: 'preference_rows',
     ownership: SyncFamilyOwnership.synced,

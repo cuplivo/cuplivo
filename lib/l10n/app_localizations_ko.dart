@@ -20818,4 +20818,164 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncPhasePreparing => '준비 중…';
+
+  @override
+  String get chatInputBarOverflowTooltip => '더 많은 작업';
+
+  @override
+  String get chatOwnerCreateAssistant => '새 어시스턴트';
+
+  @override
+  String get chatOwnersSectionAssistants => '어시스턴트';
+
+  @override
+  String get chatOwnersSectionGroups => '그룹';
+
+  @override
+  String get chatOwnersSeparate => '별도로 표시';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '이 멤버의 모델은 도구를 호출할 수 없습니다.';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '이 멤버는 활성화된 도구가 없습니다.';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '그룹 채팅에서 다음 발언자를 선택합니다. 빠르고 저렴한 모델이 가장 적합합니다.';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '디렉터 모델';
+
+  @override
+  String get groupChatBack => '뒤로';
+
+  @override
+  String get groupChatCancel => '취소';
+
+  @override
+  String get groupChatChangeAvatar => '그룹 아바타 변경';
+
+  @override
+  String get groupChatCreate => '새 그룹 채팅';
+
+  @override
+  String get groupChatCreateHint => '어시스턴트를 하나 이상 선택하세요';
+
+  @override
+  String get groupChatDelete => '그룹 채팅 삭제';
+
+  @override
+  String get groupChatDeleteContent => '그룹과 모든 토픽이 함께 휴지통으로 이동합니다.';
+
+  @override
+  String get groupChatDeleteTitle => '이 그룹 채팅을 삭제할까요?';
+
+  @override
+  String get groupChatDeleted => '그룹 채팅이 휴지통으로 이동했습니다';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '디렉터 모델을 사용할 수 없어 첫 번째 멤버가 한 번 답변했습니다. 기본 모델 설정을 확인하세요.';
+
+  @override
+  String get groupChatDirectorFollowDefault => '기본 모델을 따름';
+
+  @override
+  String get groupChatDirectorSubtitle =>
+      '다음 발언자를 선택하는 모델입니다. 빠르고 비용이 낮은 모델을 권장합니다.';
+
+  @override
+  String get groupChatDirectorTitle => '디렉터 모델';
+
+  @override
+  String get groupChatInvite => '어시스턴트 초대';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '한 메시지에 최대 몇 명의 멤버가 답변할 수 있는지';
+
+  @override
+  String get groupChatMaxTurnsTitle => '라운드당 최대 답변 수';
+
+  @override
+  String get groupChatMembers => '멤버';
+
+  @override
+  String get groupChatMembersEmpty => '아직 멤버가 없습니다';
+
+  @override
+  String get groupChatNameHint => '그룹 이름';
+
+  @override
+  String get groupChatNewTopic => '새 토픽';
+
+  @override
+  String get groupChatNoAssistantToInvite => '모든 어시스턴트가 이미 이 그룹에 있습니다';
+
+  @override
+  String get groupChatOrchestration => '발언자 선택';
+
+  @override
+  String get groupChatRemoveMember => '내보내기';
+
+  @override
+  String get groupChatRemoveMemberContent => '이 어시스턴트는 더 이상 이 그룹에 참여하지 않습니다.';
+
+  @override
+  String get groupChatRemoveMemberTitle => '어시스턴트 내보내기';
+
+  @override
+  String get groupChatRemovedMember => '삭제된 어시스턴트';
+
+  @override
+  String get groupChatSave => '저장';
+
+  @override
+  String get groupChatSettingsTitle => '그룹 설정';
+
+  @override
+  String get groupChatTitle => '그룹 채팅';
+
+  @override
+  String get groupChatUnavailable => '이 그룹 채팅의 설정을 찾을 수 없습니다. 휴지통에서 복원하세요.';
+
+  @override
+  String get groupChatUnavailableWarning => '이 그룹 채팅에 사용 가능한 멤버가 없습니다.';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '결정 API';
+
+  @override
+  String get modelDetailSheetDecisionType => '결정';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '바이리안';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '현재';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '채우기';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp =>
+      '일부 공급자의 결정 모델은 별도 인터페이스를 사용하므로 기본 주소를 덮어써야 합니다.';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '비워 두면 provider 주소 뒤에 붙습니다';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '결정 주소';
+
+  @override
+  String get recycleBinFilterGroups => '그룹';
+
+  @override
+  String get recycleBinKindGroup => '그룹';
+
+  @override
+  String get settingsPageChatOwners => '어시스턴트 및 그룹';
+
+  @override
+  String get settingsPageChatOwnersCreate => '만들기';
 }

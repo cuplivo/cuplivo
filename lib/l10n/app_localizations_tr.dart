@@ -21580,4 +21580,172 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPhasePreparing => 'Hazırlanıyor…';
+
+  @override
+  String get chatInputBarOverflowTooltip => 'Daha fazla işlem';
+
+  @override
+  String get chatOwnerCreateAssistant => 'Yeni asistan';
+
+  @override
+  String get chatOwnersSectionAssistants => 'Asistanlar';
+
+  @override
+  String get chatOwnersSectionGroups => 'Gruplar';
+
+  @override
+  String get chatOwnersSeparate => 'Ayrı göster';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools =>
+      'Bu üyenin modeli araçları çağıramıyor.';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled =>
+      'Bu üyede etkinleştirilmiş araç yok.';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      'Grup sohbetinde sıradaki konuşmacıyı belirler. Hızlı ve düşük maliyetli bir model en uygun seçimdir.';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => 'Yönetmen modeli';
+
+  @override
+  String get groupChatBack => 'Geri';
+
+  @override
+  String get groupChatCancel => 'İptal';
+
+  @override
+  String get groupChatChangeAvatar => 'Grup avatarını değiştir';
+
+  @override
+  String get groupChatCreate => 'Yeni grup sohbeti';
+
+  @override
+  String get groupChatCreateHint => 'En az bir asistan seçin';
+
+  @override
+  String get groupChatDelete => 'Grup sohbetini sil';
+
+  @override
+  String get groupChatDeleteContent =>
+      'Grup ve tüm konuları birlikte geri dönüşüm kutusuna taşınır.';
+
+  @override
+  String get groupChatDeleteTitle => 'Bu grup sohbeti silinsin mi?';
+
+  @override
+  String get groupChatDeleted => 'Grup sohbeti geri dönüşüm kutusuna taşındı';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      'Yönetmen modeli kullanılamıyor, bu yüzden ilk üye bir kez yanıtladı. Varsayılan model ayarlarını kontrol edin.';
+
+  @override
+  String get groupChatDirectorFollowDefault => 'Varsayılan modeli izler';
+
+  @override
+  String get groupChatDirectorSubtitle =>
+      'Sırada kimin konuşacağını seçen model. Hızlı ve düşük maliyetli bir model doğru seçimdir.';
+
+  @override
+  String get groupChatDirectorTitle => 'Yönetmen modeli';
+
+  @override
+  String get groupChatInvite => 'Asistan davet et';
+
+  @override
+  String get groupChatMaxTurnsSubtitle =>
+      'Bir mesaja en fazla kaç üye yanıt verebilir';
+
+  @override
+  String get groupChatMaxTurnsTitle => 'Tur başına yanıt';
+
+  @override
+  String get groupChatMembers => 'Üyeler';
+
+  @override
+  String get groupChatMembersEmpty => 'Henüz üye yok';
+
+  @override
+  String get groupChatNameHint => 'Grup adı';
+
+  @override
+  String get groupChatNewTopic => 'Yeni konu';
+
+  @override
+  String get groupChatNoAssistantToInvite => 'Tüm asistanlar zaten bu grupta';
+
+  @override
+  String get groupChatOrchestration => 'Kim konuşacak';
+
+  @override
+  String get groupChatRemoveMember => 'Kaldır';
+
+  @override
+  String get groupChatRemoveMemberContent =>
+      'Bu asistan artık bu grupta yer almayacak.';
+
+  @override
+  String get groupChatRemoveMemberTitle => 'Asistanı kaldır';
+
+  @override
+  String get groupChatRemovedMember => 'Silinmiş asistan';
+
+  @override
+  String get groupChatSave => 'Kaydet';
+
+  @override
+  String get groupChatSettingsTitle => 'Grup ayarları';
+
+  @override
+  String get groupChatTitle => 'Grup sohbeti';
+
+  @override
+  String get groupChatUnavailable =>
+      'Bu grup sohbetinin ayarları bulunamadı. Geri dönüşüm kutusundan geri yükleyin.';
+
+  @override
+  String get groupChatUnavailableWarning =>
+      'Bu grup sohbetinde kullanılabilir üye yok.';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => 'Karar API\'si';
+
+  @override
+  String get modelDetailSheetDecisionType => 'Karar';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => 'Bailian';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => 'Geçerli';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => 'Doldur';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp =>
+      'Bazı sağlayıcılar karar modellerini ayrı bir adreste sunar; varsayılan adresi geçersiz kılmak için yolu girin.';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint =>
+      'Boşsa sağlayıcı adresinin sonuna eklenir';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => 'Karar adresi';
+
+  @override
+  String get recycleBinFilterGroups => 'Gruplar';
+
+  @override
+  String get recycleBinKindGroup => 'Grup';
+
+  @override
+  String get settingsPageChatOwners => 'Asistanlar ve gruplar';
+
+  @override
+  String get settingsPageChatOwnersCreate => 'Oluştur';
 }

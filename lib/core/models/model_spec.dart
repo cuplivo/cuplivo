@@ -5,7 +5,8 @@ enum ModelType {
   embedding,
   image,
   video,
-  other;
+  other,
+  decision;
 
   bool get isMedia => this == image || this == video;
 }
@@ -96,7 +97,9 @@ List<ModelAbility> _normalizeAbilities(
   Iterable<ModelAbility> abilities,
   ModelType type,
 ) {
-  if (type == ModelType.embedding) return const <ModelAbility>[];
+  if (type == ModelType.embedding || type == ModelType.decision) {
+    return const <ModelAbility>[];
+  }
   return _uniqueSortedByIndex(abilities);
 }
 
@@ -648,6 +651,10 @@ class ModelSpec {
 
   bool get supportsReasoning => abilities.contains(ModelAbility.reasoning);
 
+  /// Answers one typed decision question instead of generating text. A model of
+  /// this type never holds a chat and never appears in a chat model picker.
+  bool get isDecision => type == ModelType.decision;
+
   bool get supportsImageInput => input.contains(Modality.image);
 
   bool get supportsAudioInput => input.contains(Modality.audio);
@@ -1007,7 +1014,9 @@ class ModelSpecOverride {
     final outputMods = effectiveType == ModelType.embedding
         ? const [Modality.text]
         : _nonEmptyModalities(output ?? base.output);
-    final nextAbilities = effectiveType == ModelType.embedding
+    final nextAbilities =
+        effectiveType == ModelType.embedding ||
+            effectiveType == ModelType.decision
         ? const <ModelAbility>[]
         : (abilities ?? base.abilities);
     final next = base.copyWith(
@@ -1039,6 +1048,7 @@ class ModelSpecOverride {
     if (s == 'chat') return ModelType.chat;
     if (s == 'image') return ModelType.image;
     if (s == 'video') return ModelType.video;
+    if (s == 'decision') return ModelType.decision;
     return null;
   }
 

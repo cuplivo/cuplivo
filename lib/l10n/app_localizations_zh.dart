@@ -20228,6 +20228,164 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanSyncPhasePreparing => '正在准备…';
+
+  @override
+  String get chatInputBarOverflowTooltip => '更多操作';
+
+  @override
+  String get chatOwnerCreateAssistant => '新建助手';
+
+  @override
+  String get chatOwnersSectionAssistants => '助手';
+
+  @override
+  String get chatOwnersSectionGroups => '群聊';
+
+  @override
+  String get chatOwnersSeparate => '分别显示';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '这位成员的模型不能调用工具。';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '这位成员没有启用任何工具。';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '决定群聊里下一位发言者，建议选择快速且低成本的模型';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '导演模型';
+
+  @override
+  String get groupChatBack => '返回';
+
+  @override
+  String get groupChatCancel => '取消';
+
+  @override
+  String get groupChatChangeAvatar => '更换群头像';
+
+  @override
+  String get groupChatCreate => '新建群聊';
+
+  @override
+  String get groupChatCreateHint => '至少选择一位助手';
+
+  @override
+  String get groupChatDelete => '删除群聊';
+
+  @override
+  String get groupChatDeleteContent => '群聊及其全部话题会一起移入回收站。';
+
+  @override
+  String get groupChatDeleteTitle => '删除这个群聊？';
+
+  @override
+  String get groupChatDeleted => '群聊已移入回收站';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '导演模型不可用，已由首位成员回复一次。请检查默认模型设置。';
+
+  @override
+  String get groupChatDirectorFollowDefault => '跟随默认模型';
+
+  @override
+  String get groupChatDirectorSubtitle => '选择下一个谁来发言的模型，建议选择快速且低成本的模型';
+
+  @override
+  String get groupChatDirectorTitle => '导演模型';
+
+  @override
+  String get groupChatInvite => '邀请助手';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+
+  @override
+  String get groupChatMaxTurnsTitle => '每轮最多发言';
+
+  @override
+  String get groupChatMembers => '成员';
+
+  @override
+  String get groupChatMembersEmpty => '还没有成员';
+
+  @override
+  String get groupChatNameHint => '群聊名称';
+
+  @override
+  String get groupChatNewTopic => '新话题';
+
+  @override
+  String get groupChatNoAssistantToInvite => '所有助手都已在这个群聊里';
+
+  @override
+  String get groupChatOrchestration => '发言编排';
+
+  @override
+  String get groupChatRemoveMember => '移出';
+
+  @override
+  String get groupChatRemoveMemberContent => '该助手将不再参与这个群聊。';
+
+  @override
+  String get groupChatRemoveMemberTitle => '移出助手';
+
+  @override
+  String get groupChatRemovedMember => '已删除的助手';
+
+  @override
+  String get groupChatSave => '保存';
+
+  @override
+  String get groupChatSettingsTitle => '群聊设置';
+
+  @override
+  String get groupChatTitle => '群聊';
+
+  @override
+  String get groupChatUnavailable => '找不到这个群聊的设置，请到回收站恢复。';
+
+  @override
+  String get groupChatUnavailableWarning => '这个群聊没有可用的成员。';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '决策接口';
+
+  @override
+  String get modelDetailSheetDecisionType => '决策';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '百炼';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '当前';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '填入';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp => '部分供应商的决策模型使用独立接口，需要覆盖默认请求网址。';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '留空则拼在 provider 地址后';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '决策地址';
+
+  @override
+  String get recycleBinFilterGroups => '群聊';
+
+  @override
+  String get recycleBinKindGroup => '群聊';
+
+  @override
+  String get settingsPageChatOwners => '助手与群聊';
+
+  @override
+  String get settingsPageChatOwnersCreate => '新建';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -40454,6 +40612,164 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get lanSyncPhasePreparing => '正在准备…';
+
+  @override
+  String get chatInputBarOverflowTooltip => '更多操作';
+
+  @override
+  String get chatOwnerCreateAssistant => '新建助手';
+
+  @override
+  String get chatOwnersSectionAssistants => '助手';
+
+  @override
+  String get chatOwnersSectionGroups => '群聊';
+
+  @override
+  String get chatOwnersSeparate => '分别显示';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '这位成员的模型不能调用工具。';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '这位成员没有启用任何工具。';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '决定群聊里下一位发言者，建议选择快速且低成本的模型';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '导演模型';
+
+  @override
+  String get groupChatBack => '返回';
+
+  @override
+  String get groupChatCancel => '取消';
+
+  @override
+  String get groupChatChangeAvatar => '更换群头像';
+
+  @override
+  String get groupChatCreate => '新建群聊';
+
+  @override
+  String get groupChatCreateHint => '至少选择一位助手';
+
+  @override
+  String get groupChatDelete => '删除群聊';
+
+  @override
+  String get groupChatDeleteContent => '群聊及其全部话题会一起移入回收站。';
+
+  @override
+  String get groupChatDeleteTitle => '删除这个群聊？';
+
+  @override
+  String get groupChatDeleted => '群聊已移入回收站';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '导演模型不可用，已由首位成员回复一次。请检查默认模型设置。';
+
+  @override
+  String get groupChatDirectorFollowDefault => '跟随默认模型';
+
+  @override
+  String get groupChatDirectorSubtitle => '选择下一个谁来发言的模型，建议选择快速且低成本的模型';
+
+  @override
+  String get groupChatDirectorTitle => '导演模型';
+
+  @override
+  String get groupChatInvite => '邀请助手';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+
+  @override
+  String get groupChatMaxTurnsTitle => '每轮最多发言';
+
+  @override
+  String get groupChatMembers => '成员';
+
+  @override
+  String get groupChatMembersEmpty => '还没有成员';
+
+  @override
+  String get groupChatNameHint => '群聊名称';
+
+  @override
+  String get groupChatNewTopic => '新话题';
+
+  @override
+  String get groupChatNoAssistantToInvite => '所有助手都已在这个群聊里';
+
+  @override
+  String get groupChatOrchestration => '发言编排';
+
+  @override
+  String get groupChatRemoveMember => '移出';
+
+  @override
+  String get groupChatRemoveMemberContent => '该助手将不再参与这个群聊。';
+
+  @override
+  String get groupChatRemoveMemberTitle => '移出助手';
+
+  @override
+  String get groupChatRemovedMember => '已删除的助手';
+
+  @override
+  String get groupChatSave => '保存';
+
+  @override
+  String get groupChatSettingsTitle => '群聊设置';
+
+  @override
+  String get groupChatTitle => '群聊';
+
+  @override
+  String get groupChatUnavailable => '找不到这个群聊的设置，请到回收站恢复。';
+
+  @override
+  String get groupChatUnavailableWarning => '这个群聊没有可用的成员。';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '决策接口';
+
+  @override
+  String get modelDetailSheetDecisionType => '决策';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '百炼';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '当前';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '填入';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp => '部分供应商的决策模型使用独立接口，需要覆盖默认请求网址。';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '留空则拼在 provider 地址后';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '决策地址';
+
+  @override
+  String get recycleBinFilterGroups => '群聊';
+
+  @override
+  String get recycleBinKindGroup => '群聊';
+
+  @override
+  String get settingsPageChatOwners => '助手与群聊';
+
+  @override
+  String get settingsPageChatOwnersCreate => '新建';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -60748,4 +61064,162 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lanSyncPhasePreparing => '正在準備…';
+
+  @override
+  String get chatInputBarOverflowTooltip => '更多操作';
+
+  @override
+  String get chatOwnerCreateAssistant => '新增助手';
+
+  @override
+  String get chatOwnersSectionAssistants => '助手';
+
+  @override
+  String get chatOwnersSectionGroups => '群組';
+
+  @override
+  String get chatOwnersSeparate => '分開顯示';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '這位成員的模型無法呼叫工具。';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '這位成員沒有啟用任何工具。';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '決定群組聊天中下一位發言者，建議選擇快速且低成本的模型';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '導演模型';
+
+  @override
+  String get groupChatBack => '返回';
+
+  @override
+  String get groupChatCancel => '取消';
+
+  @override
+  String get groupChatChangeAvatar => '更換群組頭像';
+
+  @override
+  String get groupChatCreate => '新增群組聊天';
+
+  @override
+  String get groupChatCreateHint => '至少選擇一位助手';
+
+  @override
+  String get groupChatDelete => '刪除群組聊天';
+
+  @override
+  String get groupChatDeleteContent => '群組及其全部話題會一起移入回收站。';
+
+  @override
+  String get groupChatDeleteTitle => '刪除此群組聊天？';
+
+  @override
+  String get groupChatDeleted => '群組聊天已移入回收站';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '導演模型無法使用，已由首位成員回覆一次。請檢查預設模型設定。';
+
+  @override
+  String get groupChatDirectorFollowDefault => '跟隨預設模型';
+
+  @override
+  String get groupChatDirectorSubtitle => '選擇下一位發言者的模型，建議選擇快速且低成本的模型';
+
+  @override
+  String get groupChatDirectorTitle => '導演模型';
+
+  @override
+  String get groupChatInvite => '邀請助手';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '一則訊息最多由幾位成員回覆';
+
+  @override
+  String get groupChatMaxTurnsTitle => '每輪最多發言';
+
+  @override
+  String get groupChatMembers => '成員';
+
+  @override
+  String get groupChatMembersEmpty => '尚無成員';
+
+  @override
+  String get groupChatNameHint => '群組名稱';
+
+  @override
+  String get groupChatNewTopic => '新話題';
+
+  @override
+  String get groupChatNoAssistantToInvite => '所有助手都已在此群組中';
+
+  @override
+  String get groupChatOrchestration => '發言編排';
+
+  @override
+  String get groupChatRemoveMember => '移出';
+
+  @override
+  String get groupChatRemoveMemberContent => '該助手將不再參與此群組。';
+
+  @override
+  String get groupChatRemoveMemberTitle => '移出助手';
+
+  @override
+  String get groupChatRemovedMember => '已刪除的助手';
+
+  @override
+  String get groupChatSave => '儲存';
+
+  @override
+  String get groupChatSettingsTitle => '群組設定';
+
+  @override
+  String get groupChatTitle => '群組聊天';
+
+  @override
+  String get groupChatUnavailable => '找不到此群組聊天的設定，請到回收站還原。';
+
+  @override
+  String get groupChatUnavailableWarning => '此群組聊天沒有可用的成員。';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '決策介面';
+
+  @override
+  String get modelDetailSheetDecisionType => '決策';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '百煉';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '目前';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '填入';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp => '部分供應商的決策模型使用獨立介面，需要覆寫預設請求網址。';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '留空則接在 provider 位址後';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '決策位址';
+
+  @override
+  String get recycleBinFilterGroups => '群組';
+
+  @override
+  String get recycleBinKindGroup => '群組';
+
+  @override
+  String get settingsPageChatOwners => '助手與群組';
+
+  @override
+  String get settingsPageChatOwnersCreate => '新增';
 }

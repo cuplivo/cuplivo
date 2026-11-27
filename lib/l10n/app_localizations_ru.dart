@@ -21838,4 +21838,173 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPhasePreparing => 'Подготовка…';
+
+  @override
+  String get chatInputBarOverflowTooltip => 'Другие действия';
+
+  @override
+  String get chatOwnerCreateAssistant => 'Новый ассистент';
+
+  @override
+  String get chatOwnersSectionAssistants => 'Ассистенты';
+
+  @override
+  String get chatOwnersSectionGroups => 'Группы';
+
+  @override
+  String get chatOwnersSeparate => 'Показывать отдельно';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools =>
+      'Модель этого участника не поддерживает вызов инструментов.';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled =>
+      'У этого участника не включено ни одного инструмента.';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      'Определяет, кто говорит следующим в групповом чате. Лучше всего подойдёт быстрая и недорогая модель.';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => 'Модель режиссёра';
+
+  @override
+  String get groupChatBack => 'Назад';
+
+  @override
+  String get groupChatCancel => 'Отмена';
+
+  @override
+  String get groupChatChangeAvatar => 'Сменить аватар группы';
+
+  @override
+  String get groupChatCreate => 'Новый групповой чат';
+
+  @override
+  String get groupChatCreateHint => 'Выберите хотя бы одного ассистента';
+
+  @override
+  String get groupChatDelete => 'Удалить групповой чат';
+
+  @override
+  String get groupChatDeleteContent =>
+      'Группа и все её темы вместе переместятся в корзину.';
+
+  @override
+  String get groupChatDeleteTitle => 'Удалить этот групповой чат?';
+
+  @override
+  String get groupChatDeleted => 'Групповой чат перемещён в корзину';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      'Модель-режиссёр недоступна, поэтому первый участник ответил один раз. Проверьте настройки модели по умолчанию.';
+
+  @override
+  String get groupChatDirectorFollowDefault =>
+      'Используется модель по умолчанию';
+
+  @override
+  String get groupChatDirectorSubtitle =>
+      'Модель, которая выбирает следующего говорящего. Лучше выбрать быструю и недорогую модель.';
+
+  @override
+  String get groupChatDirectorTitle => 'Модель-режиссёр';
+
+  @override
+  String get groupChatInvite => 'Пригласить ассистентов';
+
+  @override
+  String get groupChatMaxTurnsSubtitle =>
+      'Сколько участников могут ответить на одно сообщение';
+
+  @override
+  String get groupChatMaxTurnsTitle => 'Ответов за раунд';
+
+  @override
+  String get groupChatMembers => 'Участники';
+
+  @override
+  String get groupChatMembersEmpty => 'Участников пока нет';
+
+  @override
+  String get groupChatNameHint => 'Название группы';
+
+  @override
+  String get groupChatNewTopic => 'Новая тема';
+
+  @override
+  String get groupChatNoAssistantToInvite => 'Все ассистенты уже в этой группе';
+
+  @override
+  String get groupChatOrchestration => 'Кто говорит';
+
+  @override
+  String get groupChatRemoveMember => 'Удалить';
+
+  @override
+  String get groupChatRemoveMemberContent =>
+      'Этот ассистент больше не будет участвовать в этой группе.';
+
+  @override
+  String get groupChatRemoveMemberTitle => 'Удалить ассистента';
+
+  @override
+  String get groupChatRemovedMember => 'Удалённый ассистент';
+
+  @override
+  String get groupChatSave => 'Сохранить';
+
+  @override
+  String get groupChatSettingsTitle => 'Настройки группы';
+
+  @override
+  String get groupChatTitle => 'Групповой чат';
+
+  @override
+  String get groupChatUnavailable =>
+      'Настройки этого группового чата недоступны. Восстановите его из корзины.';
+
+  @override
+  String get groupChatUnavailableWarning =>
+      'В этом групповом чате нет доступных участников.';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => 'API решений';
+
+  @override
+  String get modelDetailSheetDecisionType => 'Решение';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => 'Байлянь';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => 'Текущий';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => 'Заполнить';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp =>
+      'Некоторые провайдеры дают доступ к моделям решений по отдельному адресу — укажите путь, чтобы переопределить адрес по умолчанию.';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint =>
+      'Пусто — дополняется к адресу провайдера';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => 'Адрес решений';
+
+  @override
+  String get recycleBinFilterGroups => 'Группы';
+
+  @override
+  String get recycleBinKindGroup => 'Группа';
+
+  @override
+  String get settingsPageChatOwners => 'Ассистенты и группы';
+
+  @override
+  String get settingsPageChatOwnersCreate => 'Создать';
 }

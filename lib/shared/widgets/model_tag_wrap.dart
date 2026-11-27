@@ -84,6 +84,7 @@ class ModelTagWrap extends StatelessWidget {
     final toolsLabel = l10n?.modelDetailSheetToolsAbility ?? 'Tools';
     final reasoningLabel =
         l10n?.modelDetailSheetReasoningAbility ?? 'Reasoning';
+    final decisionLabel = l10n?.modelDetailSheetDecisionType ?? 'Decision';
     final contextLabel = l10n?.modelSpecFormContextWindow ?? 'Context window';
 
     final chips = <Widget>[];
@@ -101,20 +102,36 @@ class ModelTagWrap extends StatelessWidget {
           ),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Text(
-          switch (model.type) {
-            ModelType.embedding => embeddingLabel,
-            ModelType.image => imageTypeLabel,
-            ModelType.video => videoLabel,
-            ModelType.other =>
-              l10n?.providerDetailPageOtherModelsGroupTitle ?? 'Other',
-            ModelType.chat => chatLabel,
-          },
-          style: TextStyle(
-            fontSize: 11,
-            color: isDark ? cs.primary : cs.primary.withValues(alpha: 0.9),
-            fontWeight: AppFontWeights.medium,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (model.type == ModelType.decision) ...[
+              Icon(
+                // A decision model points a direction; the compass is the
+                // marker a picker shows in front of its name.
+                Lucide.Compass,
+                size: 11,
+                color: isDark ? cs.primary : cs.primary.withValues(alpha: 0.9),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              switch (model.type) {
+                ModelType.embedding => embeddingLabel,
+                ModelType.image => imageTypeLabel,
+                ModelType.video => videoLabel,
+                ModelType.decision => decisionLabel,
+                ModelType.other =>
+                  l10n?.providerDetailPageOtherModelsGroupTitle ?? 'Other',
+                ModelType.chat => chatLabel,
+              },
+              style: TextStyle(
+                fontSize: 11,
+                color: isDark ? cs.primary : cs.primary.withValues(alpha: 0.9),
+                fontWeight: AppFontWeights.medium,
+              ),
+            ),
+          ],
         ),
       ),
     );

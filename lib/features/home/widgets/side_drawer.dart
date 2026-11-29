@@ -73,6 +73,8 @@ import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
 import '../../../core/services/conversation_link.dart';
 import '../../subagent/services/subagent_rules.dart' show SubagentExtrasKeys;
+import '../../plugins/pages/plugins_page.dart';
+import '../../plugins/widgets/plugin_footer_slot.dart';
 
 class SideDrawer extends StatefulWidget {
   const SideDrawer({
@@ -2926,6 +2928,12 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 }(),
               ),
 
+              // Plugin footers close the assistant/topic column (U-Footer).
+              // Mounted outside the bottom-bar branches: the desktop layout
+              // builds no user bar at all, and the slot must not disappear
+              // with it.
+              const PluginFooterSlot(),
+
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
                 switchInCurve: Curves.easeOutCubic,
@@ -4258,6 +4266,17 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             label: tool.label(l10n),
             onTap: () => tool.push(context),
           ),
+        // Plugins sit last in the same menu: one more thing this rail can open,
+        // not a second navigation model.
+        ActionSheetItem(
+          icon: Lucide.Box,
+          label: l10n.settingsPlugins,
+          onTap: () {
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const PluginsPage()));
+          },
+        ),
       ],
     );
   }

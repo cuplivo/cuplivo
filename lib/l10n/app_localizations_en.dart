@@ -19882,4 +19882,152 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get worldBookGroupClearSelection => 'Clear group selection';
+
+  @override
+  String get settingsPlugins => 'Plugins';
+
+  @override
+  String get pluginsGroupInstalled => 'Installed';
+
+  @override
+  String get pluginsGroupAvailable => 'Built-in · available';
+
+  @override
+  String get pluginsInstall => 'Install';
+
+  @override
+  String get pluginsEmpty => 'No plugins yet.';
+
+  @override
+  String get pluginRetry => 'Retry';
+
+  @override
+  String get pluginStateRunning => 'Running';
+
+  @override
+  String get pluginStateDisabled => 'Stopped';
+
+  @override
+  String get pluginStateNotInstalled => 'Not installed';
+
+  @override
+  String get pluginStateBroken => 'Needs attention';
+
+  @override
+  String get pluginActionEnable => 'Enable';
+
+  @override
+  String get pluginActionDisable => 'Disable';
+
+  @override
+  String get pluginActionUninstall => 'Uninstall';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return 'Uninstall “$name”?';
+  }
+
+  @override
+  String get pluginUninstallBody =>
+      'It is removed from this device. Its saved data stays unless you delete it.';
+
+  @override
+  String get pluginUninstallKeepData => 'Uninstall, keep data';
+
+  @override
+  String get pluginUninstallDeleteData => 'Uninstall and delete data';
+
+  @override
+  String get pluginCancel => 'Cancel';
+
+  @override
+  String get pluginErrorNotInstalled => 'This plugin is not installed';
+
+  @override
+  String get pluginErrorBroken => 'This plugin\'s manifest cannot be read';
+
+  @override
+  String get pluginErrorDisabled => 'This plugin is switched off';
+
+  @override
+  String get pluginErrorFailed => 'This plugin stopped';
+
+  @override
+  String get pluginErrorNotGenUi => 'This plugin did not return a page';
+
+  @override
+  String get pluginDetailCapabilities => 'What it may do';
+
+  @override
+  String get pluginDetailData => 'Data';
+
+  @override
+  String get pluginDetailOpenPanel => 'Open panel';
+
+  @override
+  String get pluginGranted => 'Granted';
+
+  @override
+  String get pluginDetailDataNote =>
+      'Stored on this device; not part of a backup export.';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '$files files · $size';
+  }
+
+  @override
+  String get pluginCapChatRead => 'Read usage counts';
+
+  @override
+  String get pluginCapChatWrite => 'Write into chats';
+
+  @override
+  String get pluginCapEvents => 'Receive events';
+
+  @override
+  String get pluginCapUsage => 'Receive token counts';
+
+  @override
+  String get pluginCapStorage => 'Keep its own data';
+
+  @override
+  String get pluginCapTools => 'Offer tools to the model';
+
+  @override
+  String get pluginCapFooter => 'Appear in the footer';
+
+  @override
+  String get pluginCapPanel => 'Have its own panel';
+
+  @override
+  String get pluginCapSettings => 'Add a settings section';
+
+  @override
+  String get pluginCapWorkspace => 'Open a workspace page';
+
+  @override
+  String get pluginCapHttp => 'Reach allowed sites';
+
+  @override
+  String get pluginCapProviders => 'Read provider list and balances';
+
+  @override
+  String get pluginCapBackground => 'Run in the background';
+
+  @override
+  String get pluginCapNotify => 'Send notifications';
+
+  @override
+  String get pluginCapSecrets => 'Use stored secrets';
+
+  @override
+  String get pluginCapTheme => 'Override theme tokens';
+
+  @override
+  String get pluginManageLabel => 'Manage plugin';
+
+  @override
+  String get pluginConsentFootnote =>
+      'Permissions can be turned off at any time after installing; data can be deleted separately.';
 }

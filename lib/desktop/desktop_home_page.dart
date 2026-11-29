@@ -201,6 +201,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         case DesktopSettingsNavigationTarget.topicPosition:
         case DesktopSettingsNavigationTarget.backup:
         case DesktopSettingsNavigationTarget.mcp:
+        case DesktopSettingsNavigationTarget.plugins:
           setState(() {
             _tab = DesktopTab.settings;
             _globalSearchActive = false;

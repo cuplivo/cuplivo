@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import '../../../core/services/plugins/plugin_catalog.dart';
+import '../../../core/services/plugins/plugin_creator.dart';
+import '../../../core/services/plugins/plugin_host.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../core/services/plugins/plugin_data_store.dart';
+import '../../../core/services/plugins/plugin_events.dart';
+import '../../../core/services/plugins/plugin_summary.dart';
+import '../../../core/services/plugins/plugin_usage_ledger.dart';
+
+/// Owns the plugin services for the whole app: one catalog, one host, one
+/// creator, created on first use.
+///
+/// The kernel is ~600 KB, so it is loaded once and kept; the host is only built
+/// when a slot or a tool actually needs it.
+class PluginProvider extends ChangeNotifier {
+  PluginProvider({
+    required this.directoryLoader,
+    this.locale = 'en',
+    Future<ByteData> Function(String key)? assets,
+  }) : _assets = assets ?? rootBundle.load;
+
+  final Future<Directory> Function() directoryLoader;
+
+  /// Follows the UI: the page sets it before each refresh.
+  String locale;
+  final Future<ByteData> Function(String key) _assets;
+
+  Directory? _directory;
+  PluginCatalog? _catalog;
+  PluginHost? _host;
+  PluginCreator? _creator;
+  Future<void>? _preparing;
+  bool _disposed = false;
+
+  List<PluginSummary> installed = const <PluginSummary>[];
+  List<PluginSummary> available = const <PluginSummary>[];
+  bool loading = false;
+  String? error;
+
+  /// Plugin ids that asked for usage events and are switched on. Recomputed
+  /// on every refresh, so a plugin installed mid-session starts receiving
+  /// without waiting for a restart.
+  List<String> _usageRecipients = const <String>[];
+  StreamSubscription<PluginUsageEvent>? _eventsSub;
+
+  /// One ledger per plugin, kept for the process lifetime: `PluginDataStore`
+  /// serialises per instance, so a fresh store per event would let two
+  /// read-modify-writes of the same day file interleave and drop a record.
+  final Map<String, PluginUsageLedger> _ledgers = <String, PluginUsageLedger>{};
+
+  /// Per plugin, not one global day: with one shared field only the first
+  /// recipient's ledger would ever be pruned.
+  final Map<String, String> _prunedDay = <String, String>{};
+
+  PluginCatalog get catalog {
+    final directory = _directory;
+    if (directory == null) {
+      throw StateError('PluginProvider is not prepared yet');
+    }
+    return _catalog ??= PluginCatalog(directory: directory);
+  }
+
+  PluginHost? get host => _host;
+
+  /// `plugin_check` / `plugin_try`; both need the kernel but no catalog.
+  PluginCreator? get creator => _creator;
+
+  /// Loads the kernel and fills the two lists. Safe to call repeatedly.
+  void _listenToGenerationEvents() {
+    _eventsSub ??= PluginEvents.instance.generated.listen(_recordUsage);
+  }
+
+  PluginUsageLedger _ledgerFor(String pluginId) {
+    return _ledgers.putIfAbsent(pluginId, () {
+      return PluginUsageLedger(
+        store: PluginDataStore(
+          root: p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
+        ),
+      );
+    });
+  }
+
+  /// The documented 90-day retention, enforced at most once a day.
+  Future<void> _pruneOnce(
+    String pluginId,
+    PluginUsageLedger ledger,
+    DateTime at,
+  ) async {
+    final day = PluginUsageLedger.keyFor(at);
+    if (_prunedDay[pluginId] == day) return;
+    _prunedDay[pluginId] = day;
+    await ledger.prune();
+  }
+
+  Future<void> _recordUsage(PluginUsageEvent event) async {
+    final directory = _directory;
+    if (directory == null) return;
+    for (final pluginId in _usageRecipients) {
+      final ledger = _ledgerFor(pluginId);
+      try {
+        await ledger.append(event);
+        await _pruneOnce(pluginId, ledger, event.at);
+      } catch (failure) {
+        // A plugin that cannot take the record must not break the others.
+        debugPrint('plugin $pluginId: usage append failed: $failure');
+      }
+    }
+  }
+
+  Future<void> refresh() async {
+    loading = true;
+    _notify();
+    try {
+      await _prepare();
+      final entries = await catalog.scan();
+      final builtins = await _builtinManifests();
+      final installedIds = {for (final entry in entries) entry.id};
+
+      final installedList = <PluginSummary>[
+        for (final entry in entries)
+          PluginSummary.fromEntry(
+            entry,
+            root: _directory!,
+            enabled: await catalog.isEnabled(entry.id),
+            availableBuiltin: builtins.any((m) => m.id == entry.id),
+            locale: locale,
+          ),
+      ];
+      final availableList = <PluginSummary>[
+        for (final manifest in builtins)
+          if (!installedIds.contains(manifest.id))
+            PluginSummary.fromBuiltin(
+              manifest,
+              root: _directory!,
+              locale: locale,
+            ),
+      ];
+      installed = installedList;
+      available = availableList;
+      await _refreshUsageRecipients();
+      _listenToGenerationEvents();
+      error = null;
+    } catch (failure) {
+      error = '$failure';
+    } finally {
+      loading = false;
+      _notify();
+    }
+  }
+
+  Future<void> install(PluginSummary summary) async {
+    await _prepare();
+    if (summary.availableBuiltin) {
+      await catalog.installBuiltin(summary.id);
+    }
+    await refresh();
+  }
+
+  Future<void> setEnabled(PluginSummary summary, bool enabled) async {
+    await _prepare();
+    await catalog.setEnabled(summary.id, enabled);
+    if (!enabled) await _host?.stop(summary.id);
+    await refresh();
+  }
+
+  Future<void> remove(PluginSummary summary, {bool keepData = true}) async {
+    await _prepare();
+    await _host?.stop(summary.id);
+    await catalog.remove(summary.id, keepData: keepData);
+    await refresh();
+  }
+
+  /// The plugin ids that contribute [slot], enabled only, in install order.
+  ///
+  /// Answers from the directory first: a user with no plugins never pays for
+  /// the 575 KB kernel, and the composer stays cheap on every cold start.
+  Future<List<String>> pluginsForSlot(String slot) async {
+    await _ensureCatalog();
+    final entries = await catalog.scan();
+    final contributors = <String>[];
+    for (final entry in entries) {
+      final manifest = entry.manifest;
+      if (manifest == null) continue;
+      if (!manifest.slots.any((spec) => spec.slot == slot)) continue;
+      if (!await catalog.isEnabled(entry.id)) continue;
+      contributors.add(entry.id);
+    }
+    if (contributors.isEmpty) return contributors;
+    await _prepare();
+    return contributors;
+  }
+
+  /// A failed prepare is not memoized: the next ask retries it, so a locked
+  /// folder or a transient read failure does not disable plugins for the
+  /// whole process.
+  Future<void> _ensureCatalog() async {
+    if (_directory != null) return;
+    _directory = await directoryLoader();
+    await _refreshUsageRecipients();
+    _listenToGenerationEvents();
+    // Slots read their cadence from `installed`; a session that never opens
+    // Settings must still get it, or every footer renders once and freezes.
+    await refresh();
+  }
+
+  /// Recomputes which plugins asked for usage events. Also the moment the
+  /// subscriber is installed: the event stream is broadcast, so a listener that
+  /// only appears after the user opens Settings would miss this session.
+  Future<void> _refreshUsageRecipients() async {
+    final entries = await catalog.scan();
+    _usageRecipients = [
+      for (final entry in entries)
+        if (entry.manifest != null &&
+            entry.manifest!.has(PluginCapabilities.events) &&
+            entry.manifest!.has(PluginCapabilities.usage) &&
+            await catalog.isEnabled(entry.id))
+          entry.id,
+    ];
+  }
+
+  Future<void> _prepare() {
+    final existing = _preparing;
+    if (existing != null) return existing;
+    final attempt = _prepareOnce().catchError((Object error) {
+      _preparing = null;
+      throw error;
+    });
+    _preparing = attempt;
+    return attempt;
+  }
+
+  /// The exact bytes of a bundled asset.
+  ///
+  /// `ByteData.buffer.asUint8List()` ignores the view's offset, and a desktop
+  /// asset bundle returns a view into a larger buffer — passing that to the
+  /// wasm interpreter handed it misaligned bytes and the runtime crashed on
+  /// first render, while every test (which reads the file) passed.
+  @visibleForTesting
+  static Uint8List assetBytes(ByteData data) =>
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+
+  Future<void> _prepareOnce() async {
+    _directory = await directoryLoader();
+    final kernel = await _assets('assets/plugins/lua.wasm');
+    final bytes = assetBytes(kernel);
+    _creator = PluginCreator(kernel: bytes);
+    _host = PluginHost(catalog: catalog, kernel: bytes);
+  }
+
+  /// The samples shipped with the app, read from `builtin/index.json` so the
+  /// list can show them before they are installed.
+  Future<List<PluginManifest>> _builtinManifests() async {
+    final manifests = <PluginManifest>[];
+    try {
+      final raw = await _assets(PluginCatalog.builtinIndexAsset);
+      final decoded = jsonDecode(utf8.decode(assetBytes(raw)));
+      if (decoded is! Map || decoded['plugins'] is! List) return manifests;
+      for (final entry in decoded['plugins'] as List) {
+        if (entry is! Map || entry['id'] is! String) continue;
+        final id = entry['id'] as String;
+        try {
+          final bytes = await _assets(
+            '${PluginCatalog.builtinRoot}$id/${PluginCatalog.manifestName}',
+          );
+          final manifest = jsonDecode(utf8.decode(assetBytes(bytes)));
+          if (manifest is! Map) continue;
+          manifests.add(
+            PluginManifest.fromJson(manifest.cast<String, dynamic>()),
+          );
+        } on FormatException {
+          // A sample that stopped being valid is skipped here; installing it
+          // still fails loudly through installBuiltin.
+        }
+      }
+    } catch (_) {
+      // No samples bundled, or one asset missing (`rootBundle` reports a
+      // missing asset as an Error, not an Exception): the list simply has
+      // none instead of losing the installed plugins too.
+    }
+    return manifests;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _eventsSub?.cancel();
+    _host?.dispose();
+    super.dispose();
+  }
+
+  void _notify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
+}

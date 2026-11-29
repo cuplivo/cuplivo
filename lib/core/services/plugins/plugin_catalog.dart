@@ -1,0 +1,360 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import 'plugin_manifest.dart';
+import 'package:flutter/foundation.dart';
+
+/// One directory under `<appData>/plugins`, whether or not it is a valid plugin.
+///
+/// A broken manifest stays visible: the list shows what is wrong instead of the
+/// plugin silently disappearing (see U5's "清单有误" row).
+class PluginEntry {
+  const PluginEntry({required this.id, this.manifest, this.error});
+
+  final String id;
+  final PluginManifest? manifest;
+
+  /// The first problem found while reading `plugin.json`, if any.
+  final String? error;
+
+  bool get isInstalled => manifest != null;
+}
+
+/// `<appData>/plugins` — the whole install face of the plugin system.
+///
+/// Layout per plugin:
+/// ```
+/// <id>/plugin.json      the manifest (validated on every read)
+/// <id>/main.lua         the entry (path from the manifest)
+/// <id>/ui/*.html        optional workspace surface
+/// <id>/data/**          the plugin's own storage (PluginDataStore)
+/// <id>/disabled         marker: present means "installed but not running"
+/// ```
+/// Nothing here ever appears in a Kelivo-compatible export (bottom line 1).
+class PluginCatalog {
+  PluginCatalog({required this.directory});
+
+  final Directory directory;
+
+  static const String manifestName = 'plugin.json';
+  static const String disabledMarker = 'disabled';
+  static const String dataDirName = 'data';
+
+  Future<List<PluginEntry>> scan() async {
+    if (!await directory.exists()) return const <PluginEntry>[];
+    await _recoverAll();
+    final entries = <String, PluginEntry>{};
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final id = p.basename(entity.path);
+      if (id.startsWith('.') || _suffixed(id)) continue;
+      final manifestFile = File(p.join(entity.path, manifestName));
+      if (!await manifestFile.exists()) continue;
+      try {
+        final decoded = jsonDecode(await manifestFile.readAsString());
+        if (decoded is! Map) {
+          throw const FormatException('plugin.json must be an object');
+        }
+        final manifest = PluginManifest.fromJson(
+          decoded.cast<String, dynamic>(),
+        );
+        if (manifest.id != id) {
+          throw FormatException(
+            'plugin.json id "${manifest.id}" does not match its folder "$id"',
+          );
+        }
+        entries[id] = PluginEntry(id: id, manifest: manifest);
+      } on FormatException catch (error) {
+        entries[id] = PluginEntry(id: id, error: error.message);
+      } catch (error) {
+        entries[id] = PluginEntry(id: id, error: '$error');
+      }
+    }
+    final list = entries.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    return list;
+  }
+
+  Future<PluginEntry?> read(String id) async {
+    final dir = _dir(id);
+    final manifestFile = File(p.join(dir.path, manifestName));
+    if (!await manifestFile.exists()) return null;
+    try {
+      final decoded = jsonDecode(await manifestFile.readAsString());
+      if (decoded is! Map) {
+        throw const FormatException('plugin.json must be an object');
+      }
+      final manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
+      if (manifest.id != id) {
+        throw FormatException(
+          'plugin.json id "${manifest.id}" does not match its folder "$id"',
+        );
+      }
+      return PluginEntry(id: id, manifest: manifest);
+    } on FormatException catch (error) {
+      return PluginEntry(id: id, error: error.message);
+    }
+  }
+
+  /// The entry script exactly as the plugin shipped it.
+  ///
+  /// Nothing is prepended: the table→GenUI serializer is compiled into
+  /// `lua.wasm` (round 2d), so `cuplivo.genui` already exists in the sandbox.
+  Future<String> readScript(String id) async {
+    final entry = await read(id);
+    final manifest = entry?.manifest;
+    if (manifest == null) {
+      throw StateError('plugin $id is not installed');
+    }
+    final file = File(p.join(_dir(id).path, manifest.entry));
+    if (!await file.exists()) {
+      throw StateError('plugin $id has no ${manifest.entry}');
+    }
+    return file.readAsString();
+  }
+
+  Future<bool> isEnabled(String id) async {
+    final marker = File(p.join(_dir(id).path, disabledMarker));
+    return !await marker.exists();
+  }
+
+  Future<void> setEnabled(String id, bool enabled) async {
+    final marker = File(p.join(_dir(id).path, disabledMarker));
+    if (enabled) {
+      if (await marker.exists()) await marker.delete();
+      return;
+    }
+    await marker.parent.create(recursive: true);
+    await marker.writeAsString('');
+  }
+
+  /// Copies a plugin folder in, replacing any previous install of the same id.
+  ///
+  /// Validation happens before anything is written, so a bad manifest leaves the
+  /// previous install untouched.
+  Future<PluginManifest> install(Directory source) async {
+    final manifestFile = File(p.join(source.path, manifestName));
+    if (!await manifestFile.exists()) {
+      throw const FormatException('the folder has no plugin.json');
+    }
+    final decoded = jsonDecode(await manifestFile.readAsString());
+    if (decoded is! Map) {
+      throw const FormatException('plugin.json must be an object');
+    }
+    final manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
+    if (!await File(p.join(source.path, manifest.entry)).exists()) {
+      throw FormatException('the folder has no ${manifest.entry}');
+    }
+
+    final target = _dir(manifest.id);
+    await directory.create(recursive: true);
+
+    // Built beside the target and swapped in with one rename: until the swap,
+    // the installed copy is untouched, and a kill mid-copy leaves a complete
+    // `.new` that `_recover()` promotes on the next launch.
+    final staging = _staging(manifest.id);
+    if (await staging.exists()) await staging.delete(recursive: true);
+    await staging.create(recursive: true);
+    await for (final entity in source.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.relative(entity.path, from: source.path);
+      final destination = File(p.join(staging.path, relative));
+      await destination.parent.create(recursive: true);
+      await entity.copy(destination.path);
+    }
+    await _swapIn(manifest.id, staging, target);
+    return manifest;
+  }
+
+  /// Loads one of the samples shipped in `assets/plugins/builtin/`.
+  ///
+  /// The asset bundle cannot enumerate a folder, so `builtin/index.json` lists
+  /// each sample's files. Writing goes through the same validation as a
+  /// downloaded plugin: a sample that stopped being valid does not install.
+  Future<PluginManifest> installBuiltin(
+    String id, {
+    String indexAsset = builtinIndexAsset,
+    Future<ByteData> Function(String key)? load,
+  }) async {
+    final read = load ?? rootBundle.load;
+    final indexRaw = await read(indexAsset);
+    final index = jsonDecode(utf8.decode(_bytesOf(indexRaw)));
+    if (index is! Map || index['plugins'] is! List) {
+      throw const FormatException('builtin/index.json is malformed');
+    }
+    Map<String, dynamic>? entry;
+    for (final raw in index['plugins'] as List) {
+      if (raw is Map && raw['id'] == id) {
+        entry = raw.cast<String, dynamic>();
+        break;
+      }
+    }
+    if (entry == null) {
+      throw FormatException('no builtin plugin named "$id"');
+    }
+    final files = entry['files'];
+    if (files is! List || files.isEmpty) {
+      throw FormatException('builtin plugin "$id" lists no files');
+    }
+
+    final base = '$builtinRoot$id/';
+    final manifestBytes = await read('$base$manifestName');
+    final decoded = jsonDecode(utf8.decode(_bytesOf(manifestBytes)));
+    if (decoded is! Map) {
+      throw const FormatException('plugin.json must be an object');
+    }
+    final manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
+    if (manifest.id != id) {
+      throw FormatException('builtin "$id" declares id "${manifest.id}"');
+    }
+
+    final target = _dir(id);
+    await directory.create(recursive: true);
+    final staging = _staging(id);
+    if (await staging.exists()) await staging.delete(recursive: true);
+    await staging.create(recursive: true);
+    for (final file in files) {
+      final name = '$file';
+      if (name.contains('..')) {
+        throw FormatException('builtin "$id" lists an unsafe file: $name');
+      }
+      final data = await read('$base$name');
+      final destination = File(p.join(staging.path, name));
+      await destination.parent.create(recursive: true);
+      await destination.writeAsBytes(data.buffer.asUint8List());
+    }
+    await _swapIn(id, staging, target);
+    return manifest;
+  }
+
+  /// The exact bytes of a bundled asset.
+  ///
+  /// A desktop asset bundle hands back a view into a larger buffer;
+  /// `buffer.asUint8List()` would include that leading region.
+  static Uint8List _bytesOf(ByteData data) =>
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+
+  static const String builtinRoot = 'assets/plugins/builtin/';
+  static const String builtinIndexAsset = '${builtinRoot}index.json';
+
+  static const List<String> _workingSuffixes = ['.new', '.old', '.data-stash'];
+
+  static bool _suffixed(String name) =>
+      _workingSuffixes.any((suffix) => name.endsWith(suffix));
+
+  /// Repairs every id that an interrupted install left a working folder for.
+  Future<void> _recoverAll() async {
+    final bases = <String>{};
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final name = p.basename(entity.path);
+      for (final suffix in _workingSuffixes) {
+        if (name.endsWith(suffix) && name.length > suffix.length) {
+          bases.add(name.substring(0, name.length - suffix.length));
+        }
+      }
+    }
+    for (final base in bases) {
+      try {
+        await _recover(base);
+      } catch (error) {
+        debugPrint('plugin catalog: recovery for "$base" failed: $error');
+      }
+    }
+  }
+
+  Directory _staging(String id) => Directory('${_dir(id).path}.new');
+  Directory _previous(String id) => Directory('${_dir(id).path}.old');
+
+  /// Copies [staging] over the installed folder, **never touching `data/`**.
+  ///
+  /// The earlier design moved `data/` into the staging folder and renamed the
+  /// staged tree in. That is atomic, but it puts the user's data inside a folder
+  /// the recovery path deletes when the target still exists — so an interrupted
+  /// *reinstall* silently destroyed data the uninstall dialog had promised to
+  /// keep. Here the code files are replaced file by file and `data/` simply
+  /// never moves: an interruption leaves a half-updated file set (the next
+  /// install fixes it) and the data intact.
+  Future<void> _swapIn(String id, Directory staging, Directory target) async {
+    await target.create(recursive: true);
+    await for (final entity in staging.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.relative(entity.path, from: staging.path);
+      if (p.split(relative).first == dataDirName) continue;
+      final destination = File(p.join(target.path, relative));
+      await destination.parent.create(recursive: true);
+      await entity.copy(destination.path);
+    }
+    await staging.delete(recursive: true);
+  }
+
+  /// Repairs whatever an interrupted install left behind.
+  ///
+  /// Only one case is recoverable and only one is safe to delete:
+  /// a complete staged tree with no target is a first install to promote; a
+  /// staged tree beside an existing target is leftover code (it never holds
+  /// `data/`), so it goes.
+  Future<void> _recover(String id) async {
+    final target = _dir(id);
+    final staging = _staging(id);
+    final previous = _previous(id);
+    if (!await target.exists() && await staging.exists()) {
+      await staging.rename(target.path);
+    } else if (await staging.exists()) {
+      await staging.delete(recursive: true);
+    }
+    if (await previous.exists()) await previous.delete(recursive: true);
+    // Legacy suffix from the pre-atomic installer.
+    final legacy = Directory('${target.path}.data-stash');
+    if (await legacy.exists()) {
+      final data = Directory(p.join(target.path, dataDirName));
+      if (!await data.exists() && await target.exists()) {
+        await legacy.rename(data.path);
+      } else {
+        await legacy.delete(recursive: true);
+      }
+    }
+  }
+
+  /// Removes the plugin. `keepData` leaves `<id>/data` behind for a reinstall.
+  Future<void> remove(String id, {bool keepData = true}) async {
+    final dir = _dir(id);
+    if (!await dir.exists()) return;
+    if (!keepData) {
+      await dir.delete(recursive: true);
+      return;
+    }
+    await for (final entity in dir.list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (name == dataDirName) continue;
+      await entity.delete(recursive: true);
+    }
+  }
+
+  /// True when the plugin left data behind after being removed.
+  Future<bool> hasKeptData(String id) async {
+    final dir = _dir(id);
+    if (!await dir.exists()) return false;
+    final data = Directory(p.join(dir.path, dataDirName));
+    if (!await data.exists()) return false;
+    await for (final _ in data.list(recursive: true)) {
+      return true;
+    }
+    return false;
+  }
+
+  Directory _dir(String id) {
+    if (id.isEmpty || id.contains('..') || p.basename(id) != id) {
+      throw FormatException('unsafe plugin id: $id');
+    }
+    return Directory(p.join(directory.path, id));
+  }
+}

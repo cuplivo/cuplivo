@@ -19271,4 +19271,149 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get worldBookGroupClearSelection => '그룹 선택 해제';
+
+  @override
+  String get settingsPlugins => '플러그인';
+
+  @override
+  String get pluginsGroupInstalled => '설치됨';
+
+  @override
+  String get pluginsGroupAvailable => '내장 · 설치 가능';
+
+  @override
+  String get pluginsInstall => '설치';
+
+  @override
+  String get pluginsEmpty => '아직 플러그인이 없습니다.';
+
+  @override
+  String get pluginRetry => '다시 시도';
+
+  @override
+  String get pluginStateRunning => '실행 중';
+
+  @override
+  String get pluginStateDisabled => '중지됨';
+
+  @override
+  String get pluginStateNotInstalled => '설치되지 않음';
+
+  @override
+  String get pluginStateBroken => '확인 필요';
+
+  @override
+  String get pluginActionEnable => '사용';
+
+  @override
+  String get pluginActionDisable => '사용 중지';
+
+  @override
+  String get pluginActionUninstall => '삭제';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '“$name”을(를) 삭제할까요?';
+  }
+
+  @override
+  String get pluginUninstallBody => '이 기기에서 제거됩니다. 저장된 데이터는 직접 삭제하지 않는 한 남습니다.';
+
+  @override
+  String get pluginUninstallKeepData => '삭제하고 데이터 유지';
+
+  @override
+  String get pluginUninstallDeleteData => '삭제하고 데이터도 삭제';
+
+  @override
+  String get pluginCancel => '취소';
+
+  @override
+  String get pluginErrorNotInstalled => '이 플러그인이 설치되어 있지 않습니다';
+
+  @override
+  String get pluginErrorBroken => '이 플러그인의 매니페스트를 읽을 수 없습니다';
+
+  @override
+  String get pluginErrorDisabled => '이 플러그인은 사용 중지되었습니다';
+
+  @override
+  String get pluginErrorFailed => '이 플러그인이 멈췄습니다';
+
+  @override
+  String get pluginErrorNotGenUi => '이 플러그인이 화면을 반환하지 않았습니다';
+
+  @override
+  String get pluginDetailCapabilities => '할 수 있는 일';
+
+  @override
+  String get pluginDetailData => '데이터';
+
+  @override
+  String get pluginDetailOpenPanel => '패널 열기';
+
+  @override
+  String get pluginGranted => '허용됨';
+
+  @override
+  String get pluginDetailDataNote => '이 기기에 저장되며 백업에 포함되지 않습니다.';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '파일 $files개 · $size';
+  }
+
+  @override
+  String get pluginCapChatRead => '사용량 집계 읽기';
+
+  @override
+  String get pluginCapChatWrite => '대화에 쓰기';
+
+  @override
+  String get pluginCapEvents => '이벤트 받기';
+
+  @override
+  String get pluginCapUsage => '토큰 수치 받기';
+
+  @override
+  String get pluginCapStorage => '자체 데이터 저장';
+
+  @override
+  String get pluginCapTools => '모델에 도구 제공';
+
+  @override
+  String get pluginCapFooter => '바닥글에 표시';
+
+  @override
+  String get pluginCapPanel => '자체 패널 사용';
+
+  @override
+  String get pluginCapSettings => '설정 섹션 추가';
+
+  @override
+  String get pluginCapWorkspace => '워크스페이스 페이지 열기';
+
+  @override
+  String get pluginCapHttp => '허용된 사이트 접속';
+
+  @override
+  String get pluginCapProviders => '제공자와 잔액 읽기';
+
+  @override
+  String get pluginCapBackground => '백그라운드 실행';
+
+  @override
+  String get pluginCapNotify => '알림 보내기';
+
+  @override
+  String get pluginCapSecrets => '저장된 비밀 사용';
+
+  @override
+  String get pluginCapTheme => '테마 색상 덮어쓰기';
+
+  @override
+  String get pluginManageLabel => '플러그인 관리';
+
+  @override
+  String get pluginConsentFootnote => '설치 후 권한은 언제든 끌 수 있고 데이터는 따로 삭제할 수 있습니다.';
 }

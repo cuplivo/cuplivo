@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "cpl-token-ratio",
+  "name": {
+    "zh": "用量统计",
+    "en": "Usage monitor"
+  },
+  "description": {
+    "zh": "按供应商与助手看 token 用量、缓存比例与峰谷",
+    "en": "Token usage, cache ratio and billing window"
+  },
+  "version": "0.1.1",
+  "api": 1,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "icon": "icon.svg",
+  "capabilities": [
+    "workspace",
+    "events",
+    "usage",
+    "footer",
+    "storage"
+  ],
+  "contributes": {
+    "slots": [
+      {
+        "slot": "chat.footer",
+        "refresh": {
+          "visibleEverySec": 30
+        }
+      }
+    ]
+  },
+  "ui": "ui/index.html",
+  "sync": {
+    "merge": [
+      {
+        "path": "data/ledger/**",
+        "mode": "union",
+        "recordKey": [
+          "at",
+          "provider",
+          "model",
+          "conversation"
+        ]
+      }
+    ]
+  }
+}

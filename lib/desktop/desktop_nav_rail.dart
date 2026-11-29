@@ -12,6 +12,7 @@ import '../shared/navigation/app_tools.dart';
 import 'desktop_tab.dart';
 import '../theme/app_font_weights.dart';
 import 'widgets/desktop_pane_surface.dart';
+import 'desktop_settings_navigation_bus.dart';
 
 /// A compact left rail for desktop with avatar, primary actions, and bottom system toggles.
 class DesktopNavRail extends StatelessWidget {
@@ -90,6 +91,20 @@ class DesktopNavRail extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
+            // Plugins join the tool row: same shape and spacing as the AppTool
+            // buttons, and a desktop destination (the settings pane), not a
+            // pushed full-screen page.
+            _CircleAction(
+              tooltip: l10n.settingsPlugins,
+              icon: lucide.Lucide.Puzzle,
+              onTap: () {
+                onTapSettings();
+                DesktopSettingsNavigationBus.instance.openPlugins();
+              },
+              size: 40,
+              iconSize: 18,
+            ),
+            const SizedBox(height: 8),
             const Spacer(),
             _ThemeCycleButton(),
             const SizedBox(height: 8),

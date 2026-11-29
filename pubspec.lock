@@ -2300,6 +2300,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  wasd:
+    dependency: "direct main"
+    description:
+      name: wasd
+      sha256: "6fa724497d811dc20097c4a8f5ba51ea01ba6fcb429f5be80dfbe6aa1c00e98d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.2"
   watcher:
     dependency: transitive
     description:

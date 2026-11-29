@@ -61,6 +61,7 @@ import '../../../utils/app_directories.dart';
 import '../mcp/mcp_image_snapshot.dart';
 import '../storage/storage_attachment_usage.dart';
 import '../storage/attachment_file_lock.dart';
+import '../plugins/plugin_events.dart';
 import '../workspace/workspace_session_sync.dart'
     show deleteSessionAttachmentCopies;
 
@@ -3493,6 +3494,9 @@ class ChatService extends ChangeNotifier {
     }
 
     _bumpContextRevision(conversationId);
+    // No plugin event here: this path is restore/fork/subagent rows, not a
+    // finished generation. Emitting from it counted restored rows and missed
+    // real replies.
     notifyListeners();
   }
 
@@ -4546,6 +4550,20 @@ class ChatService extends ChangeNotifier {
     errorCode: errorCode,
   );
 
+  /// Message ids already handed to the plugin layer, so a retried finalisation
+  /// cannot double-count one reply.
+  final Set<String> _pluginUsageEmitted = <String>{};
+
+  void _emitPluginUsage(ChatMessage message) {
+    if (message.role != 'assistant') return;
+    if (!_pluginUsageEmitted.add(message.id)) return;
+    if (_pluginUsageEmitted.length > 512) _pluginUsageEmitted.clear();
+    PluginEvents.instance.emitMessage(
+      message,
+      conversation: _conversationsCache[message.conversationId],
+    );
+  }
+
   Future<GenerationRun?> finalizeGenerationRunSilent({
     required ChatMessage message,
     required List<Map<String, dynamic>> toolEvents,
@@ -4556,6 +4574,10 @@ class ChatService extends ChangeNotifier {
     int? checkpointSeq,
     String? errorCode,
   }) async {
+    // A terminal state is the one moment the usage of this reply is final.
+    // Plugins that asked for usage events learn about it here; nothing else in
+    // ChatService knows the plugin layer exists.
+    _emitPluginUsage(message);
     if (!_initialized) {
       message.hydrateGenerationState(terminalState);
       return null;

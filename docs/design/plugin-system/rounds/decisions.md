@@ -1,0 +1,294 @@
+# 决策记录：插件系统
+
+> 每一轮一个决定，按轮次追加。目标书是输入，本文件是**已定的**结果。
+> 目标书：`docs/design/plugin-system/architecture.md`
+
+| 轮 | 决定 | 结论 | 落下的东西 |
+| --- | --- | --- | --- |
+| 1 | 沙箱后端 | **A｜真 WASM**，引擎用 `wasd`（纯 Dart 解释器），不是 `wasm_run` | 直接继承试验分支的 `lua.wasm`（Lua 5.4.7 + `bridge.c`，580 381 B）与 ABI；不再评估 `wasm_run` / `lua_dart` |
+| 2 | 插件界面词汇 | **B｜统一到消息 GenUI**（判 revise 后选定） | 插件界面 = GenUI 组件；试验分支的 11 节点树方案作废 |
+| 2b | Lua 怎么产界面 | **B｜写表 + 前置库生成 DSL**（判 revise 后选定） | 作者写 table，前置库拼 DSL；**前置库随宿主发布、不编译进 `lua.wasm`** |
+| 2c | 重渲染保状态与焦点 | **A｜宿主替插件保住输入值与焦点** | `updateSource` 前取 inputs、之后 `setInputs` 回填；`GenUiInteractions` 加 `requestFocus(id)` |
+| 3 | 插件数据是否同步 | **A｜跟着设备走**，且每个插件一个「仅本机」开关（判 revise 后选定） | 复用 MCP 的 `localOnly` 三层机制；默认同步、逐个可退出 |
+| 3b | 同步的默认值 | **A｜默认同步 + 每插件「仅本机」** | 新装插件默认同步；开关写入同一套 `readLocalOnlyKeys` / `setLocalOnly` |
+| 2d | 前置库放哪 | **A｜序列化器编进 `lua.wasm`** | 实测 249 ms/次；乙案（常驻）实测 30 ms 但需改 ABI，用户选隔离优先 |
+| 4+5 | 冻结清单与槽位 | **A｜16 个能力全开 + 11 槽位 + 三种形状** | 9 个示例能力上全部可行；页脚 44 px 预算随槽位一起定 |
+| U1 | 插件列表样式 | **紧凑列表（rev3 定稿）** | 插件自带 `icon.svg`、一句话短描述、错误用 MCP 式单行 |
+| U-Locale | 插件清单里的语言标签 | **按 tag/语言/脚本三级回退** | `zh-Hans-CN` 能匹配到 `zh`，不再把中文插件显示成英文 |
+| U-Creator | 创造套件入口 | **本地工具开关**，不是页面 | 4 个工具 + 提示注入；关掉就不污染上下文 |
+| U-Samples | 第一批样例 | **6 个 `cpl-` 样例** | 用量统计即原 token-ratio 的重做 |
+| U-Panel | 面板页数 | **B｜管理页 + 面板页两页** | 行 → 面板，行尾 ⚙ → 管理 |
+| U-Usage-1 | 统计口径 | **删额度、删「需关注」、峰谷用比例** | 面板只讲用了多少 token |
+| U-Usage-2 | 数据来源 | **增量事件，不查库** | 生成结束推送用量，删消息不丢统计 |
+| U-Usage-3 | 事件权限 | **两档**：基础档给用量+名称，内容档加正文（要 `chat.read`） | 名称算标签，基础档就给 |
+| U-Usage-4 | 峰谷与账本 | **插件自己算峰谷；账本按天、留 90 天** | 宿主只给时间字段，不给 `peak` |
+| U-Footer | 常驻 footer | **侧栏底部两行**：今日总量 / 峰谷+倒计时 | 桌面侧栏保持紧凑，不放比例 |
+| U-Tone | GenUI 彩色文字 | **给 `Text` 加 `tone`** | 语义色与 `Badge` 同一套（success/warning/error/primary） |
+| U-Consent | 安装同意 | **一次性同意 + 能力清单**，无小字说明 | 能力名复用详情页的 16 条；新增 1 条脚注 |
+| U-Sync-1 | 同步范围 | **代码与数据都同步**；「仅本机」关整个插件 | 正因为默认全同步，才需要那个开关 |
+| U-Sync-2 | 合并语义 | **逐文件 LWW + 按路径声明 union** | 账本按整条记录求并集；去重比全部字段；输出规范顺序 |
+| U-Sync-3 | 接线 | **暂不接引擎**，核心独立可测 | 引擎按表行驱动，插件无表行；加表违反底线 1 |
+
+## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
+
+- 选项（我先给的）：A `wasm_run` + 自建 `lua.wasm`；B `lua_dart`（native FFI）先跑闭环。
+- 结论：**A 的方向，换引擎**。用户指向试验分支
+  `D:\Projects\.worktrees\089wkfcf\cuplivo-feat-exp-plugin`（`feat/exp-plugin`），
+  那里已经在 Windows 上跑通，并且测出了性能结论。
+- 为什么这推翻了 A 的代价表：`wasd` 是**纯 Dart** 的 WebAssembly 运行时，
+  所以 A 卡片上列的四项代价里，三项不存在——
+  - 没有原生二进制：Android/macOS/Linux/Windows/iOS 都不加体积；
+  - 没有 build hook 下载：`pub get` 不联网拉运行时；
+  - web 端同样能跑（同一份 Dart 代码）。
+  剩下的唯一代价是**解释器速度**，而这正是试验分支量过的。
+- 实测（AOT，`dart compile exe`，试验分支记录）：
+  - `lua.wasm` 580 381 B；实例化 14–22 ms；`_initialize` 0.003 ms；
+  - 一次 dispatch 固定成本 ≈ **70 ms**（1 行脚本 72–84 ms，14 行 107–124 ms）；
+  - 同步 `host_call` +11–15 ms；异步 +75–90 ms；
+  - `for i=1,1e6` 19.8–21.6 s；纯 Lua JSON 500 行往返 540–600 ms；
+  - 死循环 `while true do end`：`Isolate.kill` 62 ms 返回、764 ms 结束；
+  - **JIT（`dart run`）每次 dispatch 3.2–5.9 s**——所以「只要不是 debug 构建就满足要求」。
+- 因此新增一条不变量：**运行时性能只在 AOT 下成立**；debug 构建的卡顿不是缺陷，
+  CI 不得把性能基准跑在 debug 上。
+- 被否掉的：`wasm_run`（+2.6~9.9 MB/平台、构建期从 GitHub Releases 下载、
+  web 无执行预算）；`lua_dart`（native FFI，没有 WASM 沙箱，与 issue 原文不符）。
+  两者都不再评估。
+
+### 轮 1 复测（本机，AOT）
+
+试验分支的 70 ms 是另一台机器的数字。我在本机用一次性探针复测（`runtime-measurements.md`）：
+
+- ABI 完全正确（`panel_state` / `list_tools` / `call_tool` 都返回预期 JSON）；
+- 新实例首次 dispatch **≈145 ms**，加 isolate 与实例化后按 **160–200 ms** 预算；
+- 同一实例累计十几次后退化到 ~290 ms——**反过来证明"一次 dispatch 一个 isolate"是对的**；
+- **前置库大小被证伪为瓶颈**：带 5.7 KB 前置库与 1 行脚本同档，R2b 的设计可保留；
+- JIT 下 9–11 s 一次，I10 必须保留。
+
+后果：目标书 I10 与伪代码里的成本数字、事件节流（≥1 s → ≥2 s）全部按实测改过。
+
+## 轮 1 附录｜试验分支带来的既成事实
+
+读代码得到，不是转述：分支上有可运行的实现，本文件后续所有轮次以它为起点，
+不再从零设计。
+
+- **运行时**：`lib/core/services/plugins/plugin_runtime.dart`（265 行）——
+  一次 dispatch 一个 isolate，`wasd` 实例化 `lua.wasm`，WASI 桩内联，
+  `cuplivo.host_call` 走 RPC，内存越界有检查，超时 `Isolate.kill`。
+- **Lua 侧**：`.scratch/lua-authoring-spike/lua/bootstrap.lua`（311 行）——
+  自带 JSON 编解码、沙箱环境（无 io/os/package/debug）、
+  `cuplivo.{log,http,store,ui.footer,providers,usage,clock}`、
+  dispatch 四个 op：`panel_state` / `call_tool` / `list_tools` / `on_tick`。
+- **构建**：`.scratch/lua-authoring-spike/build.ps1` 可复现（wasi-sdk 25.0，
+  `-mllvm -wasm-enable-sjlj`，只编 core + base/string/table/math/utf8/coroutine）。
+- **宿主能力**：manifest 校验、能力冻结、`PluginDataStore`、
+  11 节点面板渲染器、工具发布名 `plg__<id>__<tool>`、workspace WebView 隔离、
+  `providers.list/balance`、`usage.summary`（密钥不进沙箱）。
+- **试验分支自己写的交接书**列出了要替换的部分：拆 `PluginService`（>1000 行）、
+  去掉宿主里的插件 id、把 `Timer.periodic` 换成真后台、面板别做第二套 schema。
+
+## 轮 2｜插件界面统一到消息 GenUI
+
+- 选项（我给的）：A 保留试验分支的 11 节点原生树；B 统一到消息 GenUI 的 21 个组件。
+- 结论：**B**。用户第一次判 revise，明确"更倾向于这个方案"。
+- 理由：一套词汇、一套主题，插件白拿图表与数据表；`UiCatalog.version` 不变时加组件是加法，
+  旧消息照旧解析。
+- 我上一轮写的一条代价被用户当场纠正：**"输入框/表单/滑块在槽位里没意义"是错的**。
+  它们的意义是"攒一组值、一次提交"——`Ask` 会把 `read.inputs` 一起交给插件。
+  这条写进了修订轮 §4，并在 `follow-ups.md` §2 留下 `onChange` 的接缝。
+
+## 轮 2b｜作者写表，前置库生成源
+
+- 选项（我给的修订）：一 直接产 DSL 字符串；二 写表 + 序列化器生成。
+- 结论：**二**。用户再判 revise，选定它，并要求两件事：
+  1. 回答"重渲染能不能不丢焦点"（→ 轮 2c）；
+  2. 把后续工作与接缝写成文档（→ `follow-ups.md`）。
+- 关键设计改动（相对我最初的方案二）：**序列化器不编译进 `lua.wasm`**，
+  而是作为随宿主发布的 Lua 前置库。否则"加一个 GenUI 组件"就变成"重编内核 + 升 ABI +
+  换资产 sha"，那是长期的坑。
+- 理由：样例里真会出现循环生成的列表（生词本、面板），写表比拼字符串干净一个量级。
+
+## 轮 2c｜重渲染由宿主替插件保状态与焦点
+
+- 触发：我在代码里查实两件事——源一变就 `_epoch++`（节点 key 含 epoch，元素重建），
+  且 `_state = UiSurfaceState.normalize(parsed.program)` 没把旧输入值传进去。
+  合起来就是：页脚放个开关，宿主每 60 秒 invalidate 一次，开关每分钟弹回去一次。
+- 选项：A 宿主回填 + 按 id 恢复焦点；B 每次当新面，插件自己从 store 读回。
+- 结论：**A**。
+- 落下的东西：
+  - 状态：`updateSource` 前取 `controller.state.inputs`，之后用**新 token** 调
+    `setInputs` 回填（新文档里已删掉的输入捕获忽略）；
+  - 焦点：`GenUiInteractions` 内部已有按 id 的焦点注册表（`registerFocus`），
+    加一个公开的 `requestFocus(id)`（约 10 行），宿主记住重渲染前的焦点 id；
+  - 前提：交互节点 id 稳定——由前置库保证（作者写的 `id` 优先，否则路径派生）。
+- 被否掉的：B（把宿主该做的事摊派给每个插件作者；写错的插件看起来像功能 bug）。
+
+## 轮 2d｜改成乙：每插件一个常驻运行时
+
+- 背景：轮 2b 定的"前置库随每次 dispatch 送"被实测推翻（每次多付 233 ms）。
+- 选项：甲 每次 dispatch 新建 Lua 状态（序列化器编进内核）；乙 常驻运行时，只加载一次。
+- **第一次结论是甲**（用户按"隔离优先"选的）。随后补测乙：
+  首次 218 ms、稳态 **≈95 ms（6 节点）**（前 50 次约 33 ms），连续 10 次无退化，插件报错也不毁状态。
+- **用户改判：先做乙，甲以后再考虑。** 记录这次反复，因为它同时改了三处设计：
+  1. **失败隔离的粒度变了**：从"一次 dispatch 一个 isolate"改成"**每插件一个常驻 isolate**，
+     超时即杀、下次调用重建"。插件之间仍然互不影响，但同一插件两次调用共享内存。
+  2. **插件语义变正常了**：甲案下模块级变量每次调用都被销毁——`local cache = {}`、
+     一个"专注计时"的协程、任何内存态都活不过一次调用。乙案下 Lua 就是 Lua。
+  3. **序列化器不必再拆表**：没有逐次成本，组件名表直接编进内核；
+     加一个 GenUI 组件要重编 `lua.wasm`（一条命令 + 一条守卫测试比对 catalog）。
+- 代价：常驻 isolate 的生命周期（空闲回收、进后台、卸载、超时后重建）、每插件一份内存；
+  另外**实例跑久了会从 33 ms 掉到 95 ms 一档**（实测；不是 GC、不是 Lua 状态，换实例才回到快档），
+  所以要按调用次数回收 isolate。
+- 落地：`bridge.c` 静态持有 `lua_State`（硬错误才丢弃重建）+ 新增 `op:'load'`；
+  序列化器仍编进 `bootstrap.lua`（内核 580 957 → 587 092 B）；构建配方入仓
+  （`wasi-sdk 25.0` + `bridge.c` + `bootstrap.lua` + `build.ps1`）。
+- 留门：甲是"调用后关掉状态"，与乙只差 `bridge.c` 的几行，随时可以切回。
+
+## 轮 U3｜页脚落位
+
+- 结论：**A｜输入框正上方**。页脚属于"底部工具区"，讲的是这轮对话的状态。
+- 预算沿用冻结：44 px 高、行内组件（Text/Badge/Progress/Metric 紧凑态），错误态单行。
+- B（贴屏幕底）不采用：与手势条/安全区挤，键盘弹起时要额外处理。
+
+## 轮 U-Creator｜插件创造：本地工具里的一个开关
+
+- 第一版画错了：我画成"设置里的入口 + 专属对话"，被否——"是作为本地工具的一个入口，开启之后提供提示词注入
+  + 插件管理工具，关闭时不污染上下文，实现对主体的完全复用"。
+- 第二版又两处不实：单独分组（"没必要单独分出来"）、自造授权卡（"有这种基建吗？用户不在这个会话怎么办？"）。
+- **定稿 A（rev3）**：本地工具列表里一行；输入框工具箱是另一个入口；`plugin_install` 走既有 `ToolApprovalService`，
+  权限与 √ / × 渲染在工具卡的展开态；`plugin_try` 的返回值是宿主拍平后的一行文本，不在聊天里渲染 GenUI。
+
+## 轮 U1｜插件列表：紧凑列表
+
+- 选项：A 紧凑列表（一行一个）vs B 卡片分组。
+- 结论：**A**，两轮 revise 后定稿。
+- 第一轮 revise 的九条：描述改成 skill 那种一句话；错误行改成 MCP 服务器卡片的单行样式
+  （警告图标 + 一句 + 详情）；四条文案重写；**样例名是跳棋不是五子棋**（`cpl-chinese-checkers`）。
+- 第二轮 revise 的两条：**图标不由宿主打包**——清单的 `icon` 改成插件自带的相对 `.svg`
+  （`flutter_svg` 渲染，没有就画通用方块）；小手机描述改成「AI 的小手机」。
+- 落进代码的三件事：清单 `description` 必填且 ≤80 字符（并有测试）；`icon` 必须是安全相对 `.svg`；
+  Creator Mode 的提示词里加了"description 要短"的正例反例。
+
+## 轮 6b｜v1 发六个内置插件
+
+- 结论：**A 通过**——`cpl-hello`、`cpl-token-ratio`、`cpl-new-words`、`cpl-abyss`、
+  `cpl-chinese-checkers`、`cpl-mini-phone`；接口在 P1 全部开到位（16 个能力），示例只是第一批用户。
+- `cpl-mini-phone` 的形态**确认**：按 `jiuyi777/xiao-shouji` 那种虚拟手机做
+  （桌面/锁屏/通知中心 + 聊天/角色卡/日记），不是"只要一个手机形状的页面"。
+- 押后到 v1.1：`cpl-personal-track`、`cpl-pyrun`、`cpl-qqbot`——押后的是示例，不是接口。
+- 用户附带要求：**UI 轮必须覆盖所有用户可见部分**（见 `ui-inventory.md`）。
+
+## 轮 6｜阅读模式：留在宿主，不做成插件
+
+- 线索：用户提示"有个 `archive/v3.2.1` 的分支"。确实存在
+  `origin/archive/v3.2.1:lib/features/chat/pages/reading_mode_page.dart`。
+- 读源码得到的事实：它是**独立全屏页面**（AppBar 带返回/复制/字号 −＋），字号 14–24 步长 2
+  默认 18 且持久化在 `reader_font_size_v1`；正文把系统缩放乘以 `字号/18`、行高 1.75、
+  内容限宽 720、居中；正文用 `MarkdownWithCodeHighlight` 渲染与气泡同一份"去思考"内容。
+- 选项：A 留在宿主并移植该页；B 用 `panel.page` + GenUI 近似；C 用 workspace WebView 复刻。
+- 结论：**A**（用户选）。
+- 理由：全屏路由、AppBar 字号控件、720 限宽与 1.75 行高都不是 `chat.message.actions` 能表达的；
+  做成插件仿制品只会降低体验。
+- 后果：`cpl-reading-mode` **不再占插件示例名额**；示例位置让给更能压接口的插件
+  （见 `r6b-v1-builtin-plugins.md`）。
+
+## 轮 4+5｜冻结清单与槽位契约
+
+- 选项：A 能力一次开到底（16 个，9 个示例全能落地）；B 先 14 个，砍掉 `chat.write` 与 `theme`。
+- 结论：**A**。
+- 冻结的东西：
+  - 清单只加 `contributes`（`slots` / `actions` / `refresh`）、`prompt`、`theme` 三个字段；
+  - **能力 16 个**：原有 10 个 + `chat.read` / `chat.write` / `events` / `notify` / `secrets` / `theme`；
+  - **槽位 11 个**，三种返回形状（GenUI 源 / 动作列表 / Web 页）；
+  - 动作表静态声明在清单里，菜单不用叫醒插件就能组装；
+  - 页脚高度预算 44 px（行内组件），`Metric` 这类卡片不往里放。
+- 影响：可玩性按 issue 的口径保住——`cpl-qqbot`（需要 `chat.write`）与 `cpl-abyss`（需要 `theme`）
+  都能在首发范围里竞争名额，不用等下一个 api 版本。
+
+## 轮 3 之前：一个已核实的硬约束
+
+Kelivo 兼容归档是 `chatbox-backup` 格式（`BackupArchiveFormat`，当前格式 4），
+资产根是 `upload/images/avatars/fonts/skills/workspaces/sessions` + `database/kelivo.db`。
+**加一个 `plugins` 根就是给 Kelivo 看见未知条目**，违反 B1。
+所以插件数据**永远不进归档**；能不能跨设备，只能走同步协议。
+
+## 轮 3｜插件数据跟着设备走，但可逐个退出
+
+- 选项：A 新增一个同步 family，目录与数据都跟着设备走；B 纯本地，插件自己导出。
+- 结论：**A**，但用户判 revise：要一个「有些插件只想装在电脑上」的开关，
+  并提示"效仿 MCP stdio 服务器的不同步开关原则"。
+- 查证：仓里已有这套机制，三层——
+  - `sync_store.dart` 的 `readLocalOnlyKeys` / `mutateLocalOnlyKeys`（持久集合）；
+  - `SyncHello.localOnly` + `sync_engine` 两边取并集（对端不会把缺失当删除）；
+  - `mcp_local_only_form.dart` + 编辑页开关（`mcpServerEditSheetLocalOnlyLabel` = 仅本机）。
+- 落下的东西：插件照抄这三层，键用 `syncBusinessKey('plugin', id)`；
+  `kSyncFamilies` 加一条（`wireKey: 'plugins'`），目录走 blob 平面（对齐 `kindSkillDir`）。
+
+## 轮 3b｜默认同步，逐插件可退出
+
+- 选项：A 默认同步 + 每个插件一个「仅本机」开关；B 默认仅本机 + 逐个打开同步。
+- 结论：**A**。
+- 理由：用户已经为 MCP 服务器理解过一次这个开关，插件沿用同一套语义就不会多出一条要背的规则；
+  而 issue 第 4 条要的同步基建，默认关着等于没做。
+- 被否掉的：B（同一台设备上两套默认值；多数用户不会逐个打开，同步等于不存在）。
+- 诚实边界：**「仅本机」是"以后不传"，不是"撤回"**——对端已有的副本不会因此消失，
+  界面上要说清楚。
+
+## 轮 2d 之前：一次复测推翻了我自己的结论
+
+我在轮 2b 的卡片上写"前置库大小不是瓶颈"，那是**被同一实例的退化污染**的错误读数。
+干净对照（每次全新实例、各两轮）：单行脚本 143/146 ms；同一棵树 + 5.3 KB 前置库
+378/379 ms。**前置库每次多付 ≈233 ms**，比单次成本还高。
+所以"前置库随每次 dispatch 送进去"不能保留，需要重开一轮（R2d）。
+
+## 轮 U-Usage｜用量统计从"查库"改成"增量事件"
+
+第一版我提的是"插件查询宿主聚合"（`usage.query`），被否掉：
+
+> 如果只是复刻统计查询的话是毫无必要的，因为本身现在已经有一套统计系统。
+> 我们要解决的是已有统计系统与数据库现查强绑定的问题，删除消息后统计数据就没了。
+
+于是口径变成：宿主在**每次生成结束**把那一轮的用量推给插件，插件自己留账本；消息删了账本还在。
+连带定下的四件事：
+
+- **两档事件**：基础档给用量 + 供应商/模型/助手名/会话标题；内容档再给正文，要 `chat.read`。
+- **名称算标签不算内容**：否则统计页只能显示 `会话 c3d4`，没法用。
+- **峰谷由插件自己算**（宿主给 `clock` 的时间字段，不给 `peak`），避免宿主与某个供应商计费规则耦合。
+- **账本按天一个文件，保留 90 天**。
+
+## 轮 U-Footer｜常驻 footer 放侧栏底部
+
+原定在输入框上方（U3-A），改为**助手/话题栏底部**，两行：
+
+```
+今日 16.2M tokens
+峰价 · 2h 14m 后切换
+```
+
+桌面侧保持紧凑：**不放比例**，比例只在面板里看。行内三段比例改两行式
+（大字彩色数字 + 同色文字标签，不用色块），标签与数字上下对齐。
+
+## 轮 U-Tone｜GenUI 的彩色文字
+
+`Text` 原本只有 `text` 与 `variant`，没有颜色，而 footer 与面板都要给数字上色。
+结论：**给 `Text` 加 `tone`**，取值复用主题里已有的语义色
+（`success` / `warning` / `error` / `primary`），组件总数仍是 21。
+
+写实现时踩到一处：我先把取值写成 `danger`，而主题里的名字是 `error`——
+目录里写错的枚举值不会报错，只会在渲染时静默退回默认色，靠测试才看见。
+
+## 轮 U-Sync｜同步口径与两次被测试纠正的语义
+
+口径（用户四次纠正后定稿）：
+
+- **代码也同步**。我原本写"代码不同步"，被明确否掉：正因为默认全同步，
+  才需要那个逐插件关闭的开关。
+- **union 去重比全部字段**，不是只比 `recordKey`——按 key 比会拿旧值盖新值。
+- **合并按路径声明**（`sync.merge: [{path, mode, recordKey}]`），默认 LWW，
+  否则以后加路径又要改 schema。
+- **union 的输出必须规范排序**：这是测试逼出来的。两台设备各自把本地记录放前面，
+  合并后集合相同、字节不同 → 哈希不同 → 会**永远重发**。
+  合并结果必须是记录集合的纯函数。
+
+还有一处被证伪推翻的实现：我最初照技能包的形状做"整目录换入"，
+测试 `the enclosing device keeps its newer copy when the peer is older` 立刻失败——
+整目录换入会把对端更旧的副本盖上去。LWW 必须**逐文件**判定。

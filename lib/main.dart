@@ -14,6 +14,7 @@ import 'l10n/app_localizations.dart';
 import 'features/chat/utils/placeholder_titles.dart';
 import 'features/group_chat/services/group_transcript.dart';
 import 'features/home/pages/home_page.dart';
+import 'features/plugins/providers/plugin_provider.dart';
 import 'features/migration/hive_to_sqlite_migration_page.dart';
 import 'features/migration/hive_to_sqlite_migration_service.dart';
 import 'desktop/desktop_home_page.dart';
@@ -1029,6 +1030,13 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => McpToolService()),
         ChangeNotifierProvider(create: (_) => ToolApprovalService()),
         ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
+        // Plugin services are built on first use: the Lua kernel is only read
+        // when a slot or a creator tool actually asks for it.
+        ChangeNotifierProvider(
+          create: (_) => PluginProvider(
+            directoryLoader: AppDirectories.getPluginsDirectory,
+          ),
+        ),
         ChangeNotifierProvider(
           create: (ctx) => AssistantProvider(
             preferences: businessPreferences,

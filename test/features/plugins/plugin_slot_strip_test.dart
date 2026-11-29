@@ -1,0 +1,87 @@
+import 'package:Cuplivo/features/plugins/widgets/plugin_slot_strip.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _TextRenderer implements PluginRenderer {
+  int calls = 0;
+
+  @override
+  Future<String> render(String pluginId, {String op = 'panel_state'}) async {
+    calls++;
+    return '''
+ui 1 catalog "kelivo.native/1"
+root = Text(text="$pluginId")
+''';
+  }
+}
+
+Widget wrap(Widget child) {
+  return MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: const Locale('zh'),
+    home: Scaffold(body: child),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('stacks one line per plugin, with a hairline between', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        PluginSlotStrip(
+          renderer: _TextRenderer(),
+          pluginIds: const ['cpl-a', 'cpl-b'],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(find.text('cpl-a'), findsOneWidget);
+    expect(find.text('cpl-b'), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+  });
+
+  testWidgets('an empty slot leaves no gap', (tester) async {
+    await tester.pumpWidget(
+      wrap(PluginSlotStrip(renderer: _TextRenderer(), pluginIds: const [])),
+    );
+    await tester.pump();
+    expect(find.byType(SizedBox), findsWidgets);
+    expect(tester.getSize(find.byType(PluginSlotStrip)).height, 0);
+  });
+
+  testWidgets('a declared cadence re-asks the plugin; no cadence asks once', (
+    tester,
+  ) async {
+    final ticking = _TextRenderer();
+    await tester.pumpWidget(
+      wrap(
+        PluginSlotStrip(
+          renderer: ticking,
+          pluginIds: const ['cpl-tick'],
+          refreshSeconds: const {'cpl-tick': 30},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(ticking.calls, 1);
+
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(ticking.calls, greaterThan(1));
+
+    // The timer must be gone once the strip is unmounted.
+    await tester.pumpWidget(wrap(const SizedBox.shrink()));
+    final settled = ticking.calls;
+    await tester.pump(const Duration(seconds: 61));
+    expect(ticking.calls, settled);
+  });
+}

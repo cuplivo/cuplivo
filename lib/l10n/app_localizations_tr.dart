@@ -19985,4 +19985,152 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get worldBookGroupClearSelection => 'Grup seçimini temizle';
+
+  @override
+  String get settingsPlugins => 'Eklentiler';
+
+  @override
+  String get pluginsGroupInstalled => 'Yüklü';
+
+  @override
+  String get pluginsGroupAvailable => 'Yerleşik · yüklenebilir';
+
+  @override
+  String get pluginsInstall => 'Yükle';
+
+  @override
+  String get pluginsEmpty => 'Henüz eklenti yok.';
+
+  @override
+  String get pluginRetry => 'Yeniden dene';
+
+  @override
+  String get pluginStateRunning => 'Çalışıyor';
+
+  @override
+  String get pluginStateDisabled => 'Durduruldu';
+
+  @override
+  String get pluginStateNotInstalled => 'Yüklenmedi';
+
+  @override
+  String get pluginStateBroken => 'İlgi gerekiyor';
+
+  @override
+  String get pluginActionEnable => 'Etkinleştir';
+
+  @override
+  String get pluginActionDisable => 'Devre dışı bırak';
+
+  @override
+  String get pluginActionUninstall => 'Kaldır';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '“$name” kaldırılsın mı?';
+  }
+
+  @override
+  String get pluginUninstallBody =>
+      'Bu cihazdan kaldırılır. Kaydedilen veriler siz silmedikçe kalır.';
+
+  @override
+  String get pluginUninstallKeepData => 'Kaldır, veriler kalsın';
+
+  @override
+  String get pluginUninstallDeleteData => 'Kaldır ve verileri sil';
+
+  @override
+  String get pluginCancel => 'Vazgeç';
+
+  @override
+  String get pluginErrorNotInstalled => 'Bu eklenti yüklü değil';
+
+  @override
+  String get pluginErrorBroken => 'Bu eklentinin bildirimi okunamıyor';
+
+  @override
+  String get pluginErrorDisabled => 'Bu eklenti devre dışı';
+
+  @override
+  String get pluginErrorFailed => 'Bu eklenti durdu';
+
+  @override
+  String get pluginErrorNotGenUi => 'Bu eklenti bir arayüz döndürmedi';
+
+  @override
+  String get pluginDetailCapabilities => 'Neler yapabilir';
+
+  @override
+  String get pluginDetailData => 'Veriler';
+
+  @override
+  String get pluginDetailOpenPanel => 'Paneli aç';
+
+  @override
+  String get pluginGranted => 'İzinli';
+
+  @override
+  String get pluginDetailDataNote =>
+      'Bu cihazda saklanır, yedeklemeye dahil olmaz.';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '$files dosya · $size';
+  }
+
+  @override
+  String get pluginCapChatRead => 'Kullanım sayılarını oku';
+
+  @override
+  String get pluginCapChatWrite => 'Sohbetlere yaz';
+
+  @override
+  String get pluginCapEvents => 'Olayları al';
+
+  @override
+  String get pluginCapUsage => 'Token sayılarını al';
+
+  @override
+  String get pluginCapStorage => 'Kendi verisini sakla';
+
+  @override
+  String get pluginCapTools => 'Modele araç sun';
+
+  @override
+  String get pluginCapFooter => 'Altbilgide görün';
+
+  @override
+  String get pluginCapPanel => 'Kendi paneline sahip ol';
+
+  @override
+  String get pluginCapSettings => 'Ayar bölümü ekle';
+
+  @override
+  String get pluginCapWorkspace => 'Çalışma alanı sayfası aç';
+
+  @override
+  String get pluginCapHttp => 'İzinli sitelere eriş';
+
+  @override
+  String get pluginCapProviders => 'Sağlayıcı ve bakiyeleri oku';
+
+  @override
+  String get pluginCapBackground => 'Arka planda çalış';
+
+  @override
+  String get pluginCapNotify => 'Bildirim gönder';
+
+  @override
+  String get pluginCapSecrets => 'Kayıtlı gizli anahtarları kullan';
+
+  @override
+  String get pluginCapTheme => 'Tema renklerini geçersiz kıl';
+
+  @override
+  String get pluginManageLabel => 'Eklentiyi yönet';
+
+  @override
+  String get pluginConsentFootnote =>
+      'Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir.';
 }

@@ -1,0 +1,208 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:path/path.dart' as p;
+
+import '../skills/skill_archive.dart' show encodeSkillZip, safeZipEntryName;
+import 'plugin_data_merge.dart';
+import 'plugin_manifest.dart';
+
+/// Plugin directory carriage for LAN sync (U-Sync).
+///
+/// Shaped like `SkillDirectorySync` on purpose: a plugin travels as a zip keyed
+/// by a content hash over the sorted `relpath\0digest` lines, lands in staging,
+/// and is swapped in. Unpacking reuses `extractSkillArchive`, so zip-slip and
+/// size caps are the same code the import flow trusts.
+///
+/// The one thing it does that the skill plane does not: a file matched by a
+/// `union` rule is **merged** with the local copy instead of replaced, so two
+/// devices writing the same day's ledger keep both sets of records.
+class PluginDirectorySync {
+  PluginDirectorySync(this.root, {this.scratchRoot});
+
+  /// The plugins root (`<appData>/plugins`).
+  final Directory root;
+
+  /// Where staging lives; defaults to the root itself with a dot prefix, so a
+  /// leftover is visible in a directory listing rather than hidden elsewhere.
+  final Directory? scratchRoot;
+
+  static const String _scratchPrefix = '.sync-new-';
+
+  Directory _scratch(String pluginId) {
+    final base = scratchRoot ?? root;
+    return Directory(p.join(base.path, '$_scratchPrefix$pluginId'));
+  }
+
+  /// The whole plugin folder as one zip, plus the hash that names its content.
+  ///
+  /// `.sync-*` scratch never travels: it is this plane's own bookkeeping.
+  Future<({String hash, List<int> bytes})> exportZip(String pluginId) async {
+    final folder = _pluginDir(pluginId);
+    if (!await folder.exists()) {
+      throw FormatException('no plugin "$pluginId"');
+    }
+    final files = <String, List<int>>{};
+    final digests = <String>[];
+    await for (final entity in folder.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.posix.joinAll(
+        p.split(p.relative(entity.path, from: folder.path)),
+      );
+      if (_isScratch(relative)) continue;
+      final bytes = await entity.readAsBytes();
+      files[relative] = bytes;
+      digests.add('$relative\u0000${sha256.convert(bytes)}');
+    }
+    digests.sort();
+    final hash = sha256.convert(utf8.encode(digests.join('\n'))).toString();
+    return (hash: hash, bytes: encodeSkillZip(files));
+  }
+
+  /// Applies a peer's zip. Returns the files it merged rather than replaced.
+  ///
+  /// [remoteIsNewer] decides plain files; a merged file does not need it.
+  Future<List<String>> applyZip(
+    String pluginId,
+    List<int> bytes, {
+    required bool remoteIsNewer,
+    List<PluginMergeRule> rules = const <PluginMergeRule>[],
+  }) async {
+    final target = _pluginDir(pluginId);
+    final staging = _scratch(pluginId);
+    if (await staging.exists()) await staging.delete(recursive: true);
+    await staging.create(recursive: true);
+
+    await _extract(bytes, staging);
+
+    final merged = <String>[];
+    final written = <String>[];
+    await for (final entity in staging.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.posix.joinAll(
+        p.split(p.relative(entity.path, from: staging.path)),
+      );
+      final local = File(p.join(target.path, relative));
+      final rule = _ruleFor(rules, relative);
+      final isUnion = rule != null && rule.mode == PluginMergeMode.union;
+
+      // LWW is decided per file, not per folder: swapping the whole tree in
+      // would replace a newer local file with an older peer copy.
+      if (!isUnion && await local.exists() && !remoteIsNewer) continue;
+
+      await local.parent.create(recursive: true);
+      if (isUnion && await local.exists()) {
+        try {
+          final mergedText = PluginDataMerge.merge(
+            rule: rule,
+            local: await local.readAsString(),
+            remote: await entity.readAsString(),
+            remoteIsNewer: remoteIsNewer,
+          );
+          if (mergedText is String) {
+            await local.writeAsString(mergedText);
+            merged.add(relative);
+            written.add(relative);
+            continue;
+          }
+        } catch (error) {
+          // Unreadable or unparseable: fall through to the peer's copy, the
+          // same outcome as LWW. One bad file must not block the rest.
+          debugPrint(
+            'plugin sync: merge of $pluginId/$relative failed: $error',
+          );
+        }
+      }
+      await entity.copy(local.path);
+      written.add(relative);
+    }
+
+    await staging.delete(recursive: true);
+    return merged;
+  }
+
+  static const int maxZipBytes = 64 * 1024 * 1024;
+  static const int maxExtractedBytes = 128 * 1024 * 1024;
+
+  /// Unpacks a peer's zip into [staging].
+  ///
+  /// The skill archive's unpacker cannot be reused verbatim: it narrows the tree
+  /// to a skill root and insists on `SKILL.md`, which a plugin does not have.
+  /// What is reused is the part that matters — `safeZipEntryName` refuses
+  /// zip-slip — plus the same size discipline.
+  Future<void> _extract(List<int> bytes, Directory staging) async {
+    if (bytes.length > maxZipBytes) {
+      throw const FormatException('plugin zip exceeds 64 MB');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final entries = <String, ArchiveFile>{};
+    for (final file in archive) {
+      if (!file.isFile || file.isSymbolicLink) continue;
+      final name = safeZipEntryName(file.name);
+      if (name == null) continue;
+      entries[name] = file;
+    }
+    if (entries.isEmpty) {
+      throw const FormatException('plugin zip contains no files');
+    }
+    final total = entries.values.fold<int>(0, (sum, file) => sum + file.size);
+    if (total > maxExtractedBytes) {
+      throw const FormatException('extracted plugin exceeds 128 MB');
+    }
+    final root = p.canonicalize(staging.path);
+    for (final entry in entries.entries) {
+      final destination = File(p.join(staging.path, entry.key));
+      // `safeZipEntryName` rejects `..` and leading `/`, but `C:/x` is an
+      // absolute path on Windows: joining it would leave the staging folder.
+      if (!p.isWithin(root, p.canonicalize(destination.path))) {
+        throw const FormatException('zip-slip');
+      }
+      await destination.parent.create(recursive: true);
+      await destination.writeAsBytes(entry.value.content as List<int>);
+    }
+  }
+
+  /// Clears scratch left by an interrupted apply. Safe to call every launch.
+  Future<void> sweep() async {
+    if (!await root.exists()) return;
+    await for (final entity in root.list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (!name.startsWith(_scratchPrefix)) {
+        continue;
+      }
+      if (entity is! Directory) continue;
+      try {
+        await entity.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin sync: sweep failed for ${entity.path}: $error');
+      }
+    }
+  }
+
+  PluginMergeRule? _ruleFor(List<PluginMergeRule> rules, String relative) {
+    for (final rule in rules) {
+      if (rule.matches(relative)) return rule;
+    }
+    return null;
+  }
+
+  bool _isScratch(String relative) {
+    return relative.split('/').any((segment) => segment.startsWith('.sync-'));
+  }
+
+  Directory _pluginDir(String id) {
+    if (id.isEmpty || id.contains('..') || p.basename(id) != id) {
+      throw FormatException('unsafe plugin id: $id');
+    }
+    return Directory(p.join(root.path, id));
+  }
+}

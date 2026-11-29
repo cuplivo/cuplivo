@@ -15,6 +15,7 @@ class Lucide {
       lucide.LucideIcons.messageCircleDashed;
   static const IconData HatGlasses = lucide.LucideIcons.hatGlasses;
   static const IconData Box = lucide.LucideIcons.box;
+  static const IconData Puzzle = lucide.LucideIcons.puzzle;
   static const IconData Globe = lucide.LucideIcons.earth;
   static const IconData Earth = lucide.LucideIcons.earth;
   static const IconData Plus = lucide.LucideIcons.plus;

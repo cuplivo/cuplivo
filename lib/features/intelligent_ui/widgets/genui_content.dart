@@ -27,15 +27,28 @@ class _GenUiSelectableText extends StatelessWidget {
 }
 
 class GenUiText extends StatelessWidget {
-  const GenUiText({super.key, required this.text, this.variant});
+  const GenUiText({super.key, required this.text, this.variant, this.tone});
   final String text;
   final String? variant;
+
+  /// Semantic colour (`success`/`warning`/`error`/`primary`); null keeps
+  /// the plain text colour. Same palette as `Badge`, so a coloured word and
+  /// a coloured chip in one card agree.
+  final String? tone;
+
   @override
-  Widget build(BuildContext context) => _GenUiSelectableText(
-    text,
-    style: GenUiTheme.of(context).text(variant),
-    textDirection: variant == 'mono' ? TextDirection.ltr : null,
-  );
+  Widget build(BuildContext context) {
+    final theme = GenUiTheme.of(context);
+    final style = theme.text(variant);
+    final tone = this.tone;
+    return _GenUiSelectableText(
+      text,
+      style: tone == null || tone == 'none'
+          ? style
+          : style.copyWith(color: theme.tone(tone).ink),
+      textDirection: variant == 'mono' ? TextDirection.ltr : null,
+    );
+  }
 }
 
 /// A deliberately isolated Markdown renderer. Nested kelivo-ui/kelivo-web

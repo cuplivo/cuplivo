@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_host.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+Future<void> writePlugin(
+  Directory root,
+  String id, {
+  required String script,
+  List<String> capabilities = const [],
+}) async {
+  final dir = Directory(p.join(root.path, id));
+  await dir.create(recursive: true);
+  await File(p.join(dir.path, 'plugin.json')).writeAsString(
+    jsonEncode(<String, Object?>{
+      'schema': 1,
+      'id': id,
+      'name': id,
+      'description': '测试插件',
+      'version': '0.1.0',
+      'api': 1,
+      'runtime': 'lua',
+      'entry': 'main.lua',
+      'capabilities': capabilities,
+    }),
+  );
+  await File(p.join(dir.path, 'main.lua')).writeAsString(script);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Uint8List kernel;
+  late Directory temp;
+  late Directory plugins;
+
+  setUpAll(() async {
+    final data = await rootBundle.load('assets/plugins/lua.wasm');
+    kernel = data.buffer.asUint8List();
+  });
+
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('host_test');
+    plugins = Directory(p.join(temp.path, 'plugins'));
+    await plugins.create(recursive: true);
+  });
+
+  tearDown(() async {
+    if (await temp.exists()) await temp.delete(recursive: true);
+  });
+
+  test(
+    'renders a slot, and the second render reuses the same Lua state',
+    () async {
+      await writePlugin(
+        plugins,
+        'cpl-counter',
+        script: '''
+local calls = 0
+function panel_state()
+  calls = calls + 1
+  return cuplivo.genui({
+    type = 'Row',
+    children = {
+      { type = 'Text', text = 'call ' .. calls },
+      { type = 'Badge', text = '1.2M tok', tone = 'neutral' },
+    },
+  })
+end
+''',
+      );
+      final host = PluginHost(
+        catalog: PluginCatalog(directory: plugins),
+        kernel: kernel,
+        timeout: const Duration(minutes: 3),
+      );
+      addTearDown(host.dispose);
+
+      final first = await host.render('cpl-counter');
+      expect(first.split('\n').first, 'ui 1 catalog "kelivo.native/1"');
+      expect(first, contains('call 1'));
+      expect(first, contains('1.2M tok'));
+
+      // Same isolate, same globals: a fresh state would render "call 1" again.
+      expect(await host.render('cpl-counter'), contains('call 2'));
+    },
+    timeout: const Timeout(Duration(minutes: 4)),
+  );
+
+  test('a denied call surfaces as a plugin-side error', () async {
+    await writePlugin(
+      plugins,
+      'cpl-nostore',
+      script: '''
+function panel_state()
+  local value = cuplivo.store('get', 'k')
+  return cuplivo.genui({ type = 'Text', text = tostring(value) })
+end
+''',
+    );
+    final host = PluginHost(
+      catalog: PluginCatalog(directory: plugins),
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+    );
+    addTearDown(host.dispose);
+
+    await expectLater(
+      host.render('cpl-nostore'),
+      throwsA(
+        isA<PluginHostException>()
+            .having((e) => e.code, 'code', PluginHostErrorCode.failed)
+            .having(
+              (e) => e.detail,
+              'detail',
+              contains('requires the "storage" capability'),
+            ),
+      ),
+    );
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('a broken manifest is reported without starting a runtime', () async {
+    final dir = Directory(p.join(plugins.path, 'cpl-broken'));
+    await dir.create(recursive: true);
+    await File(p.join(dir.path, 'plugin.json')).writeAsString(
+      jsonEncode({
+        'schema': 1,
+        'id': 'cpl-broken',
+        'name': 'Broken',
+        'description': '测试插件',
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'wasm',
+        'entry': 'main.lua',
+        'capabilities': <String>[],
+      }),
+    );
+    final host = PluginHost(
+      catalog: PluginCatalog(directory: plugins),
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+    );
+    addTearDown(host.dispose);
+
+    await expectLater(
+      host.render('cpl-broken'),
+      throwsA(
+        isA<PluginHostException>()
+            .having((e) => e.code, 'code', PluginHostErrorCode.brokenManifest)
+            .having(
+              (e) => e.detail,
+              'detail',
+              contains('runtime must be "lua"'),
+            ),
+      ),
+    );
+  });
+
+  test('a disabled plugin refuses to render', () async {
+    await writePlugin(
+      plugins,
+      'cpl-off',
+      script: '''
+function panel_state()
+  return cuplivo.genui({ type = 'Text', text = 'on' })
+end
+''',
+    );
+    final catalog = PluginCatalog(directory: plugins);
+    final host = PluginHost(catalog: catalog, kernel: kernel);
+    addTearDown(host.dispose);
+    await catalog.setEnabled('cpl-off', false);
+    await expectLater(
+      host.render('cpl-off'),
+      throwsA(
+        isA<PluginHostException>().having(
+          (e) => e.code,
+          'code',
+          PluginHostErrorCode.disabled,
+        ),
+      ),
+    );
+  });
+
+  test('the shipped usage sample renders from its own ledger', () async {
+    final catalog = PluginCatalog(directory: plugins);
+    await catalog.installBuiltin('cpl-token-ratio');
+
+    // The host appends to <id>/data/ledger/; seed one record and its summary.
+    final now = DateTime.now();
+    final day =
+        '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final ledger = Directory(
+      p.join(plugins.path, 'cpl-token-ratio', 'data', 'ledger'),
+    );
+    await ledger.create(recursive: true);
+    await File(p.join(ledger.path, '$day.json')).writeAsString(
+      '[{"at":1,"input":40,"output":20,"cacheRead":60,'
+      '"cacheWrite":5,"total":125}]',
+    );
+    // The footer reads the host-written summary, not the growing day file.
+    await File(p.join(ledger.path, '$day.sum.json')).writeAsString(
+      '{"count":1,"input":40,"output":20,"cacheRead":60,'
+      '"cacheWrite":5,"total":125}',
+    );
+
+    final host = PluginHost(
+      catalog: catalog,
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+    );
+    addTearDown(host.dispose);
+
+    final source = await host.render('cpl-token-ratio');
+    expect(source, contains('125 tokens'));
+    expect(source, contains('后切换'));
+    // U-Footer: one line, no ratio.
+    expect(source, isNot(contains('命中')));
+    expect(source, isNot(contains('Row(')));
+  }, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('a failed render drops the runtime, so the next one rebuilds', () async {
+    await writePlugin(
+      plugins,
+      'cpl-flaky',
+      script: 'function panel_state() error("boom") end',
+    );
+    final host = PluginHost(
+      catalog: PluginCatalog(directory: plugins),
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+    );
+    addTearDown(host.dispose);
+
+    await expectLater(
+      host.render('cpl-flaky'),
+      throwsA(isA<PluginHostException>()),
+    );
+
+    // Fixing the script must be enough: a kept runtime would still hold the
+    // broken one and fail for the rest of the session.
+    await File(p.join(plugins.path, 'cpl-flaky', 'main.lua')).writeAsString(
+      'function panel_state() return cuplivo.genui({type="Text", text="ok"}) end',
+    );
+    final source = await host.render('cpl-flaky');
+    expect(source, contains('Text'));
+    expect(source, contains('ok'));
+  }, timeout: const Timeout(Duration(minutes: 5)));
+}

@@ -1,0 +1,186 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'plugin_data_store.dart';
+import 'plugin_manifest.dart';
+
+/// One host call a plugin may make.
+typedef PluginCallHandler =
+    Future<Map<String, Object?>> Function(Map<String, dynamic> payload);
+
+/// A single kind a plugin can reach, and the capability it needs.
+final class PluginOperation {
+  const PluginOperation(this.capability, this.handler);
+
+  /// `null` for calls that need no grant (`log`, `clock`).
+  final String? capability;
+  final PluginCallHandler handler;
+}
+
+/// The one place a plugin call is answered (I4).
+///
+/// Every kind the kernel can emit is in [operations]; a kind that is not listed
+/// is refused rather than falling through to some other service. A listed kind
+/// without its grant gets a denial the plugin can catch and show — never a
+/// crash, never a silent empty result.
+class PluginCapabilityGate {
+  PluginCapabilityGate({
+    required this.pluginId,
+    required this.manifest,
+    required this.store,
+    void Function(String message)? log,
+  }) : _log = log ?? debugPrint;
+
+  final String pluginId;
+  final PluginManifest manifest;
+  final PluginDataStore store;
+  final void Function(String message) _log;
+
+  static const String _notImplemented = 'not implemented yet';
+
+  /// kind → operation. Ordered by the Lua surface in `bootstrap.lua`, then the
+  /// six capabilities frozen in round 4+5 whose Lua side lands next.
+  late final Map<String, PluginOperation>
+  operations = <String, PluginOperation>{
+    'log': PluginOperation(null, (payload) async {
+      _log('[$pluginId] ${payload['level']}: ${payload['message']}');
+      return <String, Object?>{'ok': true, 'result': true};
+    }),
+    'clock': PluginOperation(null, (payload) async {
+      final now = DateTime.now();
+      final beijing = now.toUtc().add(const Duration(hours: 8));
+      return <String, Object?>{
+        'ok': true,
+        'result': <String, Object?>{
+          'now': now.toUtc().toIso8601String(),
+          'epochMs': now.millisecondsSinceEpoch,
+          // The sandbox has no `os`, so the host does the calendar maths:
+          // a plugin that needs a day bucket or a billing hour never has to.
+          'localDate':
+              '${now.year.toString().padLeft(4, '0')}-'
+              '${now.month.toString().padLeft(2, '0')}-'
+              '${now.day.toString().padLeft(2, '0')}',
+          'localOffsetMinutes': now.timeZoneOffset.inMinutes,
+          'beijingHour': beijing.hour,
+          'beijingMinute': beijing.minute,
+          'beijingWeekday': beijing.weekday,
+        },
+      };
+    }),
+    'store': PluginOperation(PluginCapabilities.storage, _storeCall),
+    'http': PluginOperation(PluginCapabilities.http, _todo('http')),
+    'ui': PluginOperation(PluginCapabilities.footer, _todo('ui')),
+    'ui.footer': PluginOperation(PluginCapabilities.footer, _todo('ui.footer')),
+    'providers.list': PluginOperation(
+      PluginCapabilities.providers,
+      _todo('providers.list'),
+    ),
+    'providers.balance': PluginOperation(
+      PluginCapabilities.providers,
+      _todo('providers.balance'),
+    ),
+    'usage.summary': PluginOperation(
+      PluginCapabilities.usage,
+      _todo('usage.summary'),
+    ),
+
+    // Frozen in round 4+5; the Lua side is added next, the gate is here first so
+    // nothing else can start answering these kinds in the meantime.
+    'chat.count': PluginOperation(
+      PluginCapabilities.chatRead,
+      _todo('chat.count'),
+    ),
+    'chat.send': PluginOperation(
+      PluginCapabilities.chatWrite,
+      _todo('chat.send'),
+    ),
+    'chat.rewrite': PluginOperation(
+      PluginCapabilities.chatWrite,
+      _todo('chat.rewrite'),
+    ),
+    'events.subscribe': PluginOperation(
+      PluginCapabilities.events,
+      _todo('events.subscribe'),
+    ),
+    'notify.show': PluginOperation(
+      PluginCapabilities.notify,
+      _todo('notify.show'),
+    ),
+    'secret.has': PluginOperation(
+      PluginCapabilities.secrets,
+      _todo('secret.has'),
+    ),
+    'secret.set': PluginOperation(
+      PluginCapabilities.secrets,
+      _todo('secret.set'),
+    ),
+    'theme.tokens': PluginOperation(
+      PluginCapabilities.theme,
+      _todo('theme.tokens'),
+    ),
+  };
+
+  /// Answers one `cuplivo.host_call`. Never throws for a plugin-side reason.
+  Future<Map<String, Object?>> call(
+    String kind,
+    Map<String, dynamic> payload,
+  ) async {
+    final operation = operations[kind];
+    if (operation == null) {
+      return <String, Object?>{'ok': false, 'error': 'unknown call "$kind"'};
+    }
+    final capability = operation.capability;
+    if (capability != null && !manifest.has(capability)) {
+      return <String, Object?>{
+        'ok': false,
+        'error': 'denied: "$kind" requires the "$capability" capability',
+      };
+    }
+    try {
+      return await operation.handler(payload);
+    } catch (error) {
+      return <String, Object?>{'ok': false, 'error': 'failed: $error'};
+    }
+  }
+
+  /// The `storage` capability: JSON documents under the plugin's data folder.
+  Future<Map<String, Object?>> _storeCall(Map<String, dynamic> payload) async {
+    final op = payload['op'];
+    switch (op) {
+      case 'get':
+        final key = _key(payload);
+        return <String, Object?>{'ok': true, 'result': await store.read(key)};
+      case 'set':
+        final key = _key(payload);
+        await store.write(key, payload['value']);
+        return <String, Object?>{'ok': true, 'result': true};
+      case 'delete':
+        final key = _key(payload);
+        await store.delete(key);
+        return <String, Object?>{'ok': true, 'result': true};
+      case 'list':
+        return <String, Object?>{'ok': true, 'result': await store.list()};
+      default:
+        return <String, Object?>{
+          'ok': false,
+          'error': 'store needs op get|set|delete|list',
+        };
+    }
+  }
+
+  static String _key(Map<String, dynamic> payload) {
+    final key = payload['key'];
+    if (key is! String || key.isEmpty) {
+      throw const FormatException('store needs a key');
+    }
+    return key;
+  }
+
+  static PluginCallHandler _todo(String kind) {
+    return (payload) async => <String, Object?>{
+      'ok': false,
+      'error': '$_notImplemented: $kind',
+    };
+  }
+}

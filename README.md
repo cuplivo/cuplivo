@@ -164,7 +164,7 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 
 ### 🔍 Search, Voice and Vision
 
-- **Web search** with 29 services: Bing, DuckDuckGo, SearXNG, Brave, Exa, Tavily, Jina, Perplexity, Serper, Firecrawl, You.com, LinkUp, Parallel, Querit, TinyFish, AnySearch, Kagi, Kimi, 4get, Keenable, Grok, Ollama, Bocha, Metaso, Zhipu, Doubao and StepFun. Multiple API keys are rotated automatically, and answers show their cited sources.
+- **Web search** with 29 services, including Bing, DuckDuckGo, SearXNG, Brave, Exa, Tavily, Jina, Perplexity, Serper, Firecrawl, You.com, LinkUp, Parallel, Querit, TinyFish, AnySearch, Kagi, Kimi, 4get, Keenable, Grok, Ollama, Bocha, Metaso, Zhipu, Doubao and StepFun. Multiple API keys are rotated automatically, and answers show their cited sources.
 - **Text-to-speech**: the system voice, or OpenAI, Gemini, Azure, ElevenLabs, MiniMax, Qwen, Groq, xAI, MiMo, StepFun and Fish Audio.
 - **Speech recognition**: the system recognizer, offline on-device models, or cloud services from OpenAI (Realtime), DashScope, Volcengine, MiMo and StepFun.
 - **Multimodal input**: images, PDF and Word documents, text and code files, and audio for models that accept it. OCR with a dedicated vision model, and configurable image compression.

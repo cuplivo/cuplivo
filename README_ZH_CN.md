@@ -162,7 +162,7 @@ Cuplivo 4.0 把代码基线整体搬到 **Kelivo v1.3.0**，并在其上重新�
 
 ### 🔍 搜索、语音与视觉
 
-- **联网搜索**：支持 29 种搜索服务，包括 Bing、DuckDuckGo、SearXNG、Brave、Exa、Tavily、Jina、Perplexity、Serper、Firecrawl、You.com、LinkUp、Parallel、Querit、TinyFish、AnySearch、Kagi、Kimi、4get、Keenable、Grok、Ollama、博查、秘塔、智谱、豆包和阶跃星辰。多个 API Key 自动轮换，回答附带引用来源。
+- **联网搜索**：支持 29 种搜索服务，其中包括 Bing、DuckDuckGo、SearXNG、Brave、Exa、Tavily、Jina、Perplexity、Serper、Firecrawl、You.com、LinkUp、Parallel、Querit、TinyFish、AnySearch、Kagi、Kimi、4get、Keenable、Grok、Ollama、博查、秘塔、智谱、豆包和阶跃星辰。多个 API Key 自动轮换，回答附带引用来源。
 - **文本转语音**：系统 TTS，或 OpenAI、Gemini、Azure、ElevenLabs、MiniMax、通义千问、Groq、xAI、MiMo、阶跃星辰和 Fish Audio。
 - **语音识别**：系统识别、离线本地模型，或 OpenAI Realtime、阿里云 DashScope、火山引擎、MiMo、阶跃星辰等云端服务。
 - **多模态输入**：图片、PDF 和 Word 文档、文本与代码文件，以及模型支持时的音频；可以指定视觉模型进行 OCR，图片上传压缩质量可调。

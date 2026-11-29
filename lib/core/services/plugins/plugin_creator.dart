@@ -4,6 +4,9 @@ import 'plugin_manifest.dart';
 import 'plugin_runtime.dart';
 
 /// What `plugin_check` answers: the problems it found, and what it saw.
+/// Results carry **data, not prose**: the tool that surfaces them formats the
+/// sentence in the user's language, and these strings go to a model, not to a
+/// screen. Anything user-visible is an ARB key.
 class PluginCheckResult {
   const PluginCheckResult({
     required this.manifest,
@@ -74,11 +77,11 @@ class PluginCreator {
       await runtime.load(script);
       final result = await runtime.call('panel_state');
       if (result['ok'] != true) {
-        problems.add('${result['error'] ?? '渲染失败'}');
+        problems.add('${result['error'] ?? 'panel_state failed'}');
       } else if (parsed.slots.isNotEmpty) {
         final preview = result['result'];
         if (preview is! String) {
-          problems.add('槽位返回的不是 GenUI 源');
+          problems.add('panel_state returned no GenUI source');
         } else {
           return PluginCheckResult(
             manifest: parsed,
@@ -124,7 +127,7 @@ class PluginCreator {
       final result = await runtime.call(op);
       final preview = result['result'];
       if (result['ok'] != true || preview is! String) {
-        problems.add('${result['error'] ?? '返回的不是 GenUI 源'}');
+        problems.add('${result['error'] ?? 'no GenUI source'}');
         return PluginCheckResult(manifest: parsed, problems: problems);
       }
       return PluginCheckResult(

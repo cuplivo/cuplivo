@@ -135,24 +135,6 @@ class PluginHost implements PluginRenderer {
     return source;
   }
 
-  /// Installed, enabled plugins that declared [slot], in install order.
-  ///
-  /// A broken manifest is skipped here on purpose: the slot must still render
-  /// for the plugins that work, and the broken one shows up in the plugin list
-  /// with its error (U5) instead of blocking the surface.
-  Future<List<PluginManifest>> pluginsForSlot(String slot) async {
-    final entries = await catalog.scan();
-    final manifests = <PluginManifest>[];
-    for (final entry in entries) {
-      final manifest = entry.manifest;
-      if (manifest == null) continue;
-      if (!manifest.slots.any((spec) => spec.slot == slot)) continue;
-      if (!await catalog.isEnabled(entry.id)) continue;
-      manifests.add(manifest);
-    }
-    return manifests;
-  }
-
   /// The last lines a plugin logged (newest last), for `plugin_logs` and the
   /// plugin's detail page. Absent plugin means no lines, never null-stream.
   List<String> logsFor(String pluginId) =>

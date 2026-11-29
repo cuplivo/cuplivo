@@ -149,3 +149,20 @@
   （`selection.actions`、`chat.webview`、`theme.tokens`、`workspace`）目前**只有 `chat.footer`
   与面板被挂进界面**——样例做出来会渲染不到任何地方。
 - **先决条件**：把对应槽位挂进宿主界面（这是"槽位契约"那半边的活），样例才有意义。
+
+## 14. 三轮评审仍未修完的（按严重度，每条都有出处）
+
+第三轮评审（提交前）留下的，post-v1：
+
+| 严重度 | 问题 | 为什么没做 |
+| --- | --- | --- |
+| 7 | guest 内存没有上限（wasm memory 无 max），请求/响应也不设界 | 要改 `bridge.c` 并重编内核；本机没有 wasi-sdk |
+| 5 | 账本 60 KiB 上限，约 350 条/天之后**静默**停止记录 | 同上游根因（内核 64 KiB 回复缓冲）；目前用每日汇总兜住读侧，写侧是数组重写 |
+| 5 | append 是 read-then-write，store 的锁是 per-call，两条并发会丢一条 | 需要 store 提供事务式 read-modify-write |
+| 4 | R2c 的焦点半边未实现（输入值带了，焦点/光标没带） | 需要 `GenUiInteractions.requestFocus(id)` 公开接口 |
+| 3 | 详情页用 Material 的 `SwitchListTile`/`ListTile` | 纯粹没用 app 自己的组件，不影响行为 |
+| 2 | `recordKey` 声明了但合并器不读（整条记录去重已经够） | 是设计问题不是 bug：要么删字段，要么让它可以按 key 覆盖旧值 |
+| 3 | `.tmp`/`.bak` 会被导出但接收端读不到 | 与 store 的原子写有关，接线同步时一起处理 |
+
+已验证但**没有生产调用方**（接线前必修）：删除不会传播（墓碑）、LWW 是整体而非逐文件、
+合并结果无上限、I8 的版本化读只没实现、`stop()` 与启动中的 `_starting` 竞争。

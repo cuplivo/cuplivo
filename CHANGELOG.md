@@ -4,6 +4,14 @@
 
 ## [5.0.1] - 2026-11-29
 
+### Added
+
+- **What 5.0.0 previewed ships for real**: the previous version was a preview; if you skipped it, these arrive with this one
+  - **Remote sync, experimental**: devices sync even when they are not on the same network — NAT traversal first, the official relay as the fallback, with no account
+  - **DSH remote control, experimental**: a remote DeepSeek Harness instance can act as an assistant
+  - **A subagent can name its target**: delegation to another assistant, mail in both directions, depth 1–3
+  - **A group chat regenerates one reply**
+
 ### Changed
 
 - **Re-based on Kelivo v1.3.7**: everything the upstream line has shipped since v1.3.6 (by @Chevey339)
@@ -21,6 +29,8 @@
   - Image recall in a conversation is off by default
   - WebDAV and S3 backup settings and file exclusions survive a restart
   - Other upstream features and fixes
+
+- **Upgrading straight from 4.8**: LAN sync protocol 11 needs every device updated together, macOS 13.0 is the new minimum, and a message sent during a reply is inserted when the next tool call ends instead of waiting for the whole turn
 
 ### Fixed
 

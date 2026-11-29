@@ -59,6 +59,14 @@ on:
         default: false
         type: boolean
 
+      # 是否要求所有平台都成功才发布。默认 false：Android 成功即发布，
+      # 其余平台失败时在正文顶部点名，并把 run 链接一起写进去。
+      require_all:
+        description: '所有平台都成功才发布'
+        required: false
+        default: false
+        type: boolean
+
 jobs:
   # Android 构建
   android:
@@ -119,14 +127,6 @@ jobs:
             abi=$(echo "$file" | sed -E 's/app-(.*)-release\.apk/\1/')
             mv "$file" "Cuplivo_android_${VERSION}_${abi}.apk"
           done
-      - name: 🚀 发布到 Release
-        if: ${{ github.event.inputs.publish_release == 'true' && github.event.inputs.release_tag != '' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.release_tag }}
-          name: ${{ github.event.inputs.release_tag }}
-          prerelease: ${{ github.event.inputs.prerelease }}
-          files: build/app/outputs/flutter-apk/Cuplivo_android_*.apk
 
       - name: 📤 上传构建产物 (arm64-v8a)
         uses: actions/upload-artifact@v4
@@ -200,14 +200,6 @@ jobs:
           mkdir Payload
           cp -r Runner.app Payload/
           zip -r ../../../Cuplivo_ios_${VERSION}.ipa Payload
-      - name: 🚀 发布到 Release
-        if: ${{ github.event.inputs.publish_release == 'true' && github.event.inputs.release_tag != '' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.release_tag }}
-          name: ${{ github.event.inputs.release_tag }}
-          prerelease: ${{ github.event.inputs.prerelease }}
-          files: Cuplivo_ios_*.ipa
 
       - name: 📤 上传构建产物
         uses: actions/upload-artifact@v4
@@ -281,14 +273,6 @@ jobs:
       - name: 🧾 公证并验证 DMG
         run: bash tool/macos_sign_and_notarize.sh notarize-dmg "Cuplivo_macos_${VERSION}.dmg" "build/macos/Build/Products/Release/cuplivo.app"
 
-      - name: 🚀 发布到 Release
-        if: ${{ github.event.inputs.publish_release == 'true' && github.event.inputs.release_tag != '' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.release_tag }}
-          name: ${{ github.event.inputs.release_tag }}
-          prerelease: ${{ github.event.inputs.prerelease }}
-          files: Cuplivo_macos_*.dmg
 
       - name: 📤 上传构建产物
         uses: actions/upload-artifact@v4
@@ -428,16 +412,6 @@ jobs:
 
           # 编译安装程序
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer.iss"
-      - name: 🚀 发布到 Release
-        if: ${{ github.event.inputs.publish_release == 'true' && github.event.inputs.release_tag != '' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.release_tag }}
-          name: ${{ github.event.inputs.release_tag }}
-          prerelease: ${{ github.event.inputs.prerelease }}
-          files: |
-            Cuplivo_windows_*.zip
-            Cuplivo_windows_*_setup.exe
       - name: 📤 上传构建产物 (ZIP)
         uses: actions/upload-artifact@v4
         with:
@@ -658,18 +632,6 @@ jobs:
           set -euxo pipefail
           RPM_FILE="Cuplivo_linux_${VERSION}.rpm"
           docker run --rm -v "${PWD}:/work" -w /work fedora:43 bash -lc "dnf -y install ./${RPM_FILE}"
-      - name: 🚀 发布到 Release
-        if: ${{ github.event.inputs.publish_release == 'true' && github.event.inputs.release_tag != '' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.release_tag }}
-          name: ${{ github.event.inputs.release_tag }}
-          prerelease: ${{ github.event.inputs.prerelease }}
-          files: |
-            Cuplivo_linux_*.tar.gz
-            Cuplivo-*-x86_64.AppImage
-            Cuplivo_linux_*_amd64.deb
-            Cuplivo_linux_*.rpm
       - name: 📤 上传构建产物 (tar.gz)
         uses: actions/upload-artifact@v4
         with:
@@ -694,24 +656,75 @@ jobs:
           name: Linux-RPM
           path: Cuplivo_linux_*.rpm
 
-  # softprops/action-gh-release 没有传 body，所以每次发布都会得到空 body。
-  # 这里在所有平台产物上传完成后补写一次：从两份 changelog 里各取本版本块，
-  # 中文块在前、英文块在后（AGENTS.md 的发布说明约定）。
-  release-notes:
-    name: 补写 Release 说明
+  # 所有平台构建完成后由一个 job 组装发布：先建草稿、上传全部资产、写好正文，最后一次
+  # 转为已发布。GitHub 只在草稿转为已发布时通知，所以通知到达时资产与正文都已齐备——
+  # 让每个平台各自发布，通知就会先于资产和正文发出。
+  #
+  # 放行条件：Android 成功是硬门槛（它占下载量的绝大多数）；其余平台默认尽力而为，
+  # 缺席的会在正文顶部点名并附本次 run 链接。require_all=true 时改为五腿全绿才发布。
+  # 补跑：早已发布的 Release 只追加资产、更新正文，不会再发通知。
+  release:
+    name: 组装并发布
     needs: [android, ios, macos, windows, linux]
-    # 选中的平台被 if 跳过时也要运行，故用 always()
+    # 选中平台被 if 跳过时也要运行，故用 always()
     if: ${{ always() && github.event.inputs.publish_release == 'true' && github.event.inputs.release_tag != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.event.inputs.release_tag }}
+      WANT_PRERELEASE: ${{ github.event.inputs.prerelease }}
+      REQUIRE_ALL: ${{ github.event.inputs.require_all }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      ANDROID: ${{ needs.android.result }}
+      IOS: ${{ needs.ios.result }}
+      MACOS: ${{ needs.macos.result }}
+      WINDOWS: ${{ needs.windows.result }}
+      LINUX: ${{ needs.linux.result }}
+      ASK_ANDROID: ${{ github.event.inputs.build_android }}
+      ASK_IOS: ${{ github.event.inputs.build_ios }}
+      ASK_MACOS: ${{ github.event.inputs.build_mac }}
+      ASK_WINDOWS: ${{ github.event.inputs.build_windows }}
+      ASK_LINUX: ${{ github.event.inputs.build_linux }}
     steps:
-      - uses: actions/checkout@v4
-      - name: 组装并写入 Release 说明
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.release_tag }}
+      - name: 检查放行条件
+        id: gate
+        run: |
+          set -euo pipefail
+          failed=()
+          check() {  # $1 平台名, $2 是否请求构建, $3 该腿结果
+            if [ "$2" != "true" ]; then return 0; fi
+            if [ "$3" = "success" ]; then return 0; fi
+            failed+=("$1")
+          }
+          check "Android" "$ASK_ANDROID" "$ANDROID"
+          check "iOS" "$ASK_IOS" "$IOS"
+          check "macOS" "$ASK_MACOS" "$MACOS"
+          check "Windows" "$ASK_WINDOWS" "$WINDOWS"
+          check "Linux" "$ASK_LINUX" "$LINUX"
+
+          if [ "${#failed[@]}" -eq 0 ]; then
+            echo "missing=" >> "$GITHUB_OUTPUT"
+            echo "所有请求的平台都成功了"
+            exit 0
+          fi
+          if [ "$ASK_ANDROID" = "true" ] && [ "$ANDROID" != "success" ]; then
+            echo "::error::Android 没有成功，不发布：资产里下载量最大的一份缺席"
+            exit 1
+          fi
+          if [ "$REQUIRE_ALL" = "true" ]; then
+            echo "::error::require_all 要求每个平台都成功，失败：${failed[*]}"
+            exit 1
+          fi
+          joined="$(IFS=,; echo "${failed[*]}")"
+          printf 'missing=%s\n' "${joined//,/, }" >> "$GITHUB_OUTPUT"
+          echo "本次未包含：${joined}"
+      - name: 检出标签
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag }}
+      - name: 组装正文
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
@@ -726,13 +739,89 @@ jobs:
           CN="$(extract CHANGELOG_CN.md)"
           EN="$(extract CHANGELOG.md)"
           if [ -z "$CN" ] && [ -z "$EN" ]; then
-            echo "::error::CHANGELOG_CN.md / CHANGELOG.md have no block for $VERSION"
+            echo "::error::CHANGELOG_CN.md / CHANGELOG.md 里没有 $VERSION 的段落"
             exit 1
           fi
+          MISSING='${{ steps.gate.outputs.missing }}'
           {
+            if [ -n "$MISSING" ]; then
+              printf '> **本次未包含** / **Not included**: %s — [构建记录 / run](%s)\n\n' "$MISSING" "$RUN_URL"
+            fi
             [ -n "$CN" ] && printf '%s\n' "$CN"
             [ -n "$CN" ] && [ -n "$EN" ] && printf '\n---\n\n'
             [ -n "$EN" ] && printf '%s\n' "$EN"
           } > release_notes.md
-          echo "release_notes.md:"; wc -l release_notes.md
-          gh release edit "$TAG" --notes-file release_notes.md
+          wc -l release_notes.md
+      # 只收各平台的产物；Linux-RPM-Metadata 是调试用，不进 Release。
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.android.result == 'success' }}
+        with:
+          pattern: Android-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.ios.result == 'success' }}
+        with:
+          pattern: iOS-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.macos.result == 'success' }}
+        with:
+          pattern: macOS-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.windows.result == 'success' }}
+        with:
+          pattern: Windows-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.linux.result == 'success' }}
+        with:
+          pattern: Linux-tar.gz
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.linux.result == 'success' }}
+        with:
+          pattern: Linux-AppImage
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.linux.result == 'success' }}
+        with:
+          pattern: Linux-DEB
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.linux.result == 'success' }}
+        with:
+          pattern: Linux-RPM
+          path: dist
+          merge-multiple: true
+      - name: 建草稿、上传资产、一次性发布
+        run: |
+          set -euo pipefail
+          if ! compgen -G 'dist/*' > /dev/null; then
+            echo "::error::dist/ 里没有任何可发布的资产，不创建 Release"
+            exit 1
+          fi
+          ls -lh dist
+          draft=true
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            draft="$(gh release view "$TAG" --json isDraft --jq '.isDraft')"
+            gh release edit "$TAG" --notes-file release_notes.md
+          elif [ "$WANT_PRERELEASE" = "true" ]; then
+            gh release create "$TAG" --verify-tag --draft --prerelease --title "$TAG" --notes-file release_notes.md
+          else
+            gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes-file release_notes.md
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          if [ "$draft" = "true" ]; then
+            gh release edit "$TAG" --draft=false
+            echo "已一次性发布：资产与正文在通知之前就位"
+          else
+            echo "Release 早已发布过，本次只追加资产并更新正文，不再发通知"
+          fi

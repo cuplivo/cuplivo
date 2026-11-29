@@ -74,14 +74,16 @@ the same commit as any `pubspec.yaml` change, or the next CI run fails on `--enf
   both in the version-bump commit.
 - **Build**: `.github/workflows/release.yml` is the only build workflow (Flutter 3.47.6;
   `workflow_dispatch` with the `build_android` … `build_linux` toggles, `publish_release`,
-  `release_tag` and `prerelease`; artifacts `Cuplivo_<platform>_*`). Every platform job publishes its
-  own files, so with `publish_release` true the release appears as soon as the first platform
-  finishes and stays partial until the last one does; the notification mail therefore goes out
-  before the asset set and the body are complete. Do not re-add per-Flutter-version copies.
-- **Release body**: the `release-notes` job runs after every platform and writes it with
-  `gh release edit` — the Chinese block first, then the English one, taken from the two changelogs.
-  It checks out the **dispatch** SHA, not the tag, so a changelog edited after publishing is
-  overwritten the next time that job runs, and rerunning a failed platform job re-runs it.
+  `release_tag`, `prerelease` and `require_all`). The platform jobs only build and upload artifacts;
+  a single `release` job assembles them — it gates on Android (the largest download), collects every
+  artifact, builds the body from the **tag's** changelogs, creates a draft, uploads, then flips the
+  draft to published once. GitHub notifies only on that flip, so the mail cannot precede the asset
+  set or the body. `require_all` makes the gate all-five; otherwise a failed leg is named at the top
+  of the body with the run link, and re-running that leg only appends assets to the published
+  release. Do not re-add per-Flutter-version copies, and do not let a platform job publish on its
+  own.
+- **Release body**: the Chinese block first, then the English one, taken from the two changelogs at
+  the tag.
 - **Branch protection**: `master` requires a pull request and the `Analyze / Test / L10n / Format`
   check. Release commits and documentation fix-ups land with an admin bypass (that is how 5.0.0 and
   5.0.1 shipped); code changes should arrive as a PR.

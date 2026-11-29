@@ -138,7 +138,7 @@ Cuplivo 4.0 把代码基线整体搬到 **Kelivo v1.3.0**，并在其上重新�
 
 ### 🤖 智能体与工作区
 
-- **工作区**：为对话绑定工作区后，模型可以使用 `shell`、`read_file`、`write_file`、`edit_file`、`list_dir`、`glob` 和 `grep` 七个工具。命令输出实时显示，文件修改以 diff 呈现；Shell 命令可以设为需要审批，按单条命令批准或在本次会话中全部允许。
+- **工作区**：为对话绑定工作区后，模型可以使用 `shell`、`read_file`、`view_image`、`write_file`、`edit_file`、`list_dir`、`glob` 和 `grep` 八个工具。命令输出实时显示，文件修改以 diff 呈现；Shell 命令可以设为需要审批，按单条命令批准或在本次会话中全部允许。
 - **手机上的 Linux 沙盒**：Android 通过 PRoot 运行 Ubuntu、Debian 或 Alpine Linux，也可以导入自己的 rootfs 镜像；iOS 内置基于 iSH 的 Alpine Linux，无需额外下载。可在应用内安装 Python、Node.js、Git、SSH 等常用工具，并通过测速为 apt/apk、pip 和 npm 选择最快的镜像源。
 - **桌面端原生运行**：在 macOS、Windows 和 Linux 上，工具直接在系统 Shell 中运行，工作区可以是应用托管的文件夹，也可以链接电脑上的任意文件夹。
 - **文件与终端**：内置文件浏览器，可预览 Markdown、HTML、CSV、图片和文本。手机端提供应用内终端，桌面端可在系统终端中打开工作区。手机端还可以把最多 10 个外部文件夹以只读或读写方式挂载到沙盒中。
@@ -162,7 +162,7 @@ Cuplivo 4.0 把代码基线整体搬到 **Kelivo v1.3.0**，并在其上重新�
 
 ### 🔍 搜索、语音与视觉
 
-- **联网搜索**：支持 24 种搜索服务，包括 Bing、DuckDuckGo、SearXNG、Brave、Exa、Tavily、Jina、Perplexity、Serper、Firecrawl、You.com、LinkUp、Parallel、Querit、TinyFish、AnySearch、Grok、Ollama、博查、秘塔、智谱、豆包和阶跃星辰。多个 API Key 自动轮换，回答附带引用来源。
+- **联网搜索**：支持 29 种搜索服务，包括 Bing、DuckDuckGo、SearXNG、Brave、Exa、Tavily、Jina、Perplexity、Serper、Firecrawl、You.com、LinkUp、Parallel、Querit、TinyFish、AnySearch、Kagi、Kimi、4get、Keenable、Grok、Ollama、博查、秘塔、智谱、豆包和阶跃星辰。多个 API Key 自动轮换，回答附带引用来源。
 - **文本转语音**：系统 TTS，或 OpenAI、Gemini、Azure、ElevenLabs、MiniMax、通义千问、Groq、xAI、MiMo、阶跃星辰和 Fish Audio。
 - **语音识别**：系统识别、离线本地模型，或 OpenAI Realtime、阿里云 DashScope、火山引擎、MiMo、阶跃星辰等云端服务。
 - **多模态输入**：图片、PDF 和 Word 文档、文本与代码文件，以及模型支持时的音频；可以指定视觉模型进行 OCR，图片上传压缩质量可调。
@@ -181,14 +181,14 @@ Cuplivo 4.0 把代码基线整体搬到 **Kelivo v1.3.0**，并在其上重新�
 - 浅色与深色模式、Android 12+ 动态取色、内置调色板，以及可通过 JSON 分享的自定义主题。
 - 聊天壁纸和渐变背景。消息气泡可选默认、毛玻璃或纯色样式，颜色、边框、圆角和模糊程度均可调整。
 - 可使用系统字体、导入本地字体，或按需下载 Google Fonts，界面字体与代码字体分别设置。
-- 界面支持简体中文、繁体中文和英文。
+- 界面支持简体中文、繁体中文、英文、俄语、韩语和土耳其语。
 
 ### 🔒 数据与隐私
 
 - **本地存储**：对话、设置和附件都保存在你的设备上。
 - **备份与恢复**：支持 WebDAV、S3 兼容存储和本地文件，恢复时可选择完全覆盖或合并。
 - **本地副本**：自动在设备上保存数据快照，并额外保留上周和上个月各一份；每次恢复前也会先保存一份。
-- **导入**：支持从 Cherry Studio 和 Chatbox 导入。
+- **导入**：Cherry Studio、Chatbox，以及 ChatGPT、Claude、DeepSeek、Gemini、Grok、Open WebUI、NextChat、LobeChat 的导出——由官方导入工具箱在浏览器里转换，文件不会上传。
 - **诊断**：请求日志、上下文日志（记录实际发送给模型的完整内容），以及存储空间占用明细。
 
 ### 🔄 同步
@@ -277,7 +277,7 @@ flutter test
 
 ## ⚠️ 说明
 
-Cuplivo 是 [Kelivo](https://github.com/Chevey339/kelivo) 的社区分支，自 4.0 起持续 rebase 到上游，当前基准为上游 `master` 的 `a02ee457a`（2026-10-26）——上游最新的 `v1.3.1` 标签已落后于它。对外身份统一为 Cuplivo；属于协议、持久化数据或上游基础设施的名称（`kelivo://` 内容链接、`kelivo-file://` URI、`kelivo_*` MCP 工具名、`kelivo.db` 等）为兼容已导入的对话与已记录的工具调用而有意保留。社区入口：QQ 群 `1101061750`、[Discord](https://discord.gg/kaTf8CXG4)。
+Cuplivo 是 [Kelivo](https://github.com/Chevey339/kelivo) 的社区分支，自 4.0 起持续 rebase 到上游，当前基准为上游 `master` 的 `e0832d2b4`（2026-11-22，即上游 `v1.3.7`）。对外身份统一为 Cuplivo；属于协议、持久化数据或上游基础设施的名称（`kelivo://` 内容链接、`kelivo-file://` URI、`kelivo_*` MCP 工具名、`kelivo.db` 等）为兼容已导入的对话与已记录的工具调用而有意保留。社区入口：QQ 群 `1101061750`、[Discord](https://discord.gg/kaTf8CXG4)。
 
 ## 📄 许可证
 

@@ -54,7 +54,7 @@ fresh one. That is the baseline's policy as of `199647a5d`; the `e15df5485` repl
 stale local lock pinning `drift 2.34.3` while CI took `2.35.3` (7 deprecation infos in the committed
 `app_database.g.dart`, invisible locally) and CI's fresh `sqlite3 3.8.0` breaking the recycle bin's
 staging (13 cases). Neither is a `pubspec.yaml` ceiling any more: `199647a5d` pins `drift 2.35.3` and
-the lock pins `sqlite3 3.5.2`, so a bump is now a commit that changes the lock, never a silent
+the lock pins `sqlite3 3.9.1`, so a bump is now a commit that changes the lock, never a silent
 resolution. This fork adds packages upstream does not have (`pdf`, `basic_utils`,
 `device_info_plus`), so it cannot inherit upstream's lock verbatim: seed ours from the baseline's and
 run **one** `flutter pub get` — that kept upstream's pins and added only ours. Check the lock into
@@ -73,9 +73,18 @@ the same commit as any `pubspec.yaml` change, or the next CI run fails on `--enf
   newest first, with keep-a-changelog headings (`Added` / `Changed` / `Removed` / `Fixed`). Update
   both in the version-bump commit.
 - **Build**: `.github/workflows/release.yml` is the only build workflow (Flutter 3.47.6;
-  `workflow_dispatch` with `publish_release` + `release_tag`; artifacts `Cuplivo_<platform>_*`). It
-  is the workflow that uploads to a GitHub Release — do not re-add per-Flutter-version copies.
-- **Release body**: the Chinese block first, then the English one, taken from the two changelogs.
+  `workflow_dispatch` with the `build_android` … `build_linux` toggles, `publish_release`,
+  `release_tag` and `prerelease`; artifacts `Cuplivo_<platform>_*`). Every platform job publishes its
+  own files, so with `publish_release` true the release appears as soon as the first platform
+  finishes and stays partial until the last one does; the notification mail therefore goes out
+  before the asset set and the body are complete. Do not re-add per-Flutter-version copies.
+- **Release body**: the `release-notes` job runs after every platform and writes it with
+  `gh release edit` — the Chinese block first, then the English one, taken from the two changelogs.
+  It checks out the **dispatch** SHA, not the tag, so a changelog edited after publishing is
+  overwritten the next time that job runs, and rerunning a failed platform job re-runs it.
+- **Branch protection**: `master` requires a pull request and the `Analyze / Test / L10n / Format`
+  check. Release commits and documentation fix-ups land with an admin bypass (that is how 5.0.0 and
+  5.0.1 shipped); code changes should arrive as a PR.
 
 ## Upstream policy
 
@@ -92,9 +101,10 @@ code, vendored by path; a defect found there is filed on upstream and waited for
 locally — a local patch is the first thing the next re-base silently drops, and it makes the
 package's own gate meaningless. The 4.4 re-base deferred the hand-cursor fix (#1014) this way
 (Chevey339/kelivo#1269) and recorded the gap in `docs/markstream-delta-audit.md`. That issue was
-closed `NOT_PLANNED` upstream on 2026-10-20 and both defects are still in the vendored package at
-`199647a5d`, so the gap is now permanent rather than pending: re-check it per re-base, keep it
-documented, and do not patch it locally.
+closed `NOT_PLANNED` upstream on 2026-10-20, so the gap is permanent rather than pending: re-check it
+per re-base, keep it documented, and do not patch it locally. The last measurement was at `199647a5d`;
+the v1.3.7 re-base moved 14 files in the vendored package and `docs/markstream-delta-audit.md` has not
+been re-measured against `e0832d2b4`, so re-measure before relying on that entry.
 
 ## History normalization (rewrite pass)
 

@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-11-29
+
+### Changed
+
+- **Re-based on Kelivo v1.3.7**: everything the upstream line has shipped since v1.3.6 (by @Chevey339)
+  - **World books can be arranged in groups**
+  - **A full-width chat layout on desktop**
+  - **Desktop starts faster and uses less memory for pictures and background chats**
+  - A workspace tool can open pictures at a public URL
+  - With workspace file writing on, an assistant can install skills
+  - Models can be reordered by dragging on desktop
+  - Provider balance can refresh on a timer or after a reply, per provider
+  - 4get and Keenable join the web search options, and a search service's icon can be changed
+  - A conversation's title stays current, and switching conversations shows the right reply state
+  - Text stays selected while scrolling, and part of an inline code span can now be selected
+  - Markdown table columns fit their content, and inline code keeps a readable colour on chat backgrounds
+  - Image recall in a conversation is off by default
+  - WebDAV and S3 backup settings and file exclusions survive a restart
+  - Other upstream features and fixes
+
+### Fixed
+
+- **Markdown as a picture behaves like a chat message**: the preview no longer scales, Mermaid diagrams render properly, and selected text can be translated or copied (#1128 by @cup113)
+
 ## [5.0.0] - 2026-11-26
 
 ### Added

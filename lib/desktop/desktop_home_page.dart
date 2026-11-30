@@ -48,6 +48,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
   DesktopTab _tab = DesktopTab.chat;
   bool _storageVisited = false;
   bool _lanSyncVisited = false;
+  bool _mediaVisited = false;
   bool _navigationOpen = false;
   bool _globalSearchActive = false;
   StreamSubscription<HotkeyAction>? _hotkeySub;
@@ -224,6 +225,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
       _navigationOpen = false;
       if (tab == DesktopTab.storage) _storageVisited = true;
       if (tab == DesktopTab.lanSync) _lanSyncVisited = true;
+      if (tab == DesktopTab.media) _mediaVisited = true;
     });
     ChatActionBus.instance.fire(
       search ? ChatAction.enterGlobalSearch : ChatAction.exitGlobalSearch,
@@ -237,11 +239,13 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
   /// rail's targets and the stack's order are the same list.
   Widget _pageFor(DesktopTab tab) => switch (tab) {
     DesktopTab.chat => const DesktopChatPage(),
-    // v1.3.8's creation surface; the rail does not offer it yet, but the stack
-    // builds every tab it is given.
-    DesktopTab.media => const DesktopMediaCreationPage(
-      key: ValueKey('media_creation_page'),
-    ),
+    // v1.3.8's creation surface. Built on first visit like the other panes the
+    // stack would otherwise build at launch: it watches a controller that only
+    // `main.dart` installs, so building it for a shell that never opens the tab
+    // is both wasted work and a dependency on a surface nobody asked for.
+    DesktopTab.media => _mediaVisited
+        ? const DesktopMediaCreationPage(key: ValueKey('media_creation_page'))
+        : const SizedBox.shrink(),
     DesktopTab.translate => const DesktopTranslatePage(
       key: ValueKey('translate_page'),
     ),

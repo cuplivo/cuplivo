@@ -2,9 +2,9 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/core/services/update/update_manifest.dart';
-import 'package:Kelivo/core/services/update/update_downloader.dart';
-import 'package:Kelivo/core/services/update/update_source.dart';
+import 'package:Cuplivo/core/services/update/update_manifest.dart';
+import 'package:Cuplivo/core/services/update/update_downloader.dart';
+import 'package:Cuplivo/core/services/update/update_source.dart';
 
 void main() {
   test('only the packaged Linux runner can claim the outer AppImage', () async {

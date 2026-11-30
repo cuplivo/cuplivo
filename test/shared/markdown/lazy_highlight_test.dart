@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/shared/markdown/highlight_languages.g.dart';
-import 'package:Kelivo/shared/markdown/lazy_highlight.dart';
+import 'package:Cuplivo/shared/markdown/highlight_languages.g.dart';
+import 'package:Cuplivo/shared/markdown/lazy_highlight.dart';
 import 'package:re_highlight/languages/all.dart';
 import 'package:re_highlight/re_highlight.dart';
 

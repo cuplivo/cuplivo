@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/core/services/browser/browser_workspace_resources.dart';
-import 'package:Kelivo/core/services/browser/browser_service.dart';
-import 'package:Kelivo/core/services/browser/browser_tools_service.dart';
+import 'package:Cuplivo/core/services/browser/browser_workspace_resources.dart';
+import 'package:Cuplivo/core/services/browser/browser_service.dart';
+import 'package:Cuplivo/core/services/browser/browser_tools_service.dart';
 
 void main() {
   late Directory root;

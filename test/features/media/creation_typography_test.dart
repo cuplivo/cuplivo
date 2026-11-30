@@ -1,11 +1,11 @@
 import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/desktop/desktop_context_menu.dart';
-import 'package:Kelivo/features/media/widgets/creation_menu.dart';
-import 'package:Kelivo/features/media/widgets/creation_picker.dart';
-import 'package:Kelivo/shared/widgets/snackbar.dart';
-import 'package:Kelivo/shared/widgets/plain_text_input.dart';
+import 'package:Cuplivo/desktop/desktop_context_menu.dart';
+import 'package:Cuplivo/features/media/widgets/creation_menu.dart';
+import 'package:Cuplivo/features/media/widgets/creation_picker.dart';
+import 'package:Cuplivo/shared/widgets/snackbar.dart';
+import 'package:Cuplivo/shared/widgets/plain_text_input.dart';
 
 void main() {
   testWidgets(

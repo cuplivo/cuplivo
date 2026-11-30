@@ -11,14 +11,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Kelivo/core/providers/update_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/update/update_installer.dart';
-import 'package:Kelivo/core/services/update/update_manifest.dart';
-import 'package:Kelivo/features/update/widgets/update_card.dart';
-import 'package:Kelivo/features/update/pages/update_details.dart';
-import 'package:Kelivo/features/update/widgets/update_settings_section.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/providers/update_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/update/update_installer.dart';
+import 'package:Cuplivo/core/services/update/update_manifest.dart';
+import 'package:Cuplivo/features/update/widgets/update_card.dart';
+import 'package:Cuplivo/features/update/pages/update_details.dart';
+import 'package:Cuplivo/features/update/widgets/update_settings_section.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 
 class _Installer extends UpdateInstaller {
   int permissions = 0;

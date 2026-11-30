@@ -9,7 +9,7 @@ import 'stats_labels.dart';
 import 'stats_model_card.dart';
 import 'stats_section_card.dart';
 import 'stats_segmented.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// The colour of the slice in [slot]. Slots past the theme's palette step
 /// around the hue wheel by the golden angle, so neighbours stay apart.

@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:Kelivo/core/database/private_data_storage.dart';
+import 'package:Cuplivo/core/database/private_data_storage.dart';
 import '../../support/recovery_fault_durability.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -9,15 +9,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import '../../support/recovery_snapshot_fixture.dart';
-import 'package:Kelivo/core/database/database_installation_gate.dart';
-import 'package:Kelivo/core/database/empty_database_recovery_guard.dart';
-import 'package:Kelivo/theme/theme_factory.dart';
-import 'package:Kelivo/theme/palettes.dart';
-import 'package:Kelivo/core/services/backup/local_snapshot_schedule.dart';
-import 'package:Kelivo/core/services/backup/restore_diagnostic_exception.dart';
-import 'package:Kelivo/shared/widgets/restore_failure_screen.dart';
+import 'package:Cuplivo/core/database/database_installation_gate.dart';
+import 'package:Cuplivo/core/database/empty_database_recovery_guard.dart';
+import 'package:Cuplivo/theme/theme_factory.dart';
+import 'package:Cuplivo/theme/palettes.dart';
+import 'package:Cuplivo/core/services/backup/local_snapshot_schedule.dart';
+import 'package:Cuplivo/core/services/backup/restore_diagnostic_exception.dart';
+import 'package:Cuplivo/shared/widgets/restore_failure_screen.dart';
 
 /// Stands in for the platform channel, which never answers under `flutter
 /// test` and would otherwise leave a pending timeout timer behind.

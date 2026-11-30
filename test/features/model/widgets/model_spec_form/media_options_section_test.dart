@@ -1,9 +1,9 @@
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/media/media_model_overrides.dart';
-import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
-import 'package:Kelivo/features/model/widgets/model_spec_form/media_options_section.dart';
-import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/media/media_model_overrides.dart';
+import 'package:Cuplivo/desktop/widgets/desktop_select_dropdown.dart';
+import 'package:Cuplivo/features/model/widgets/model_spec_form/media_options_section.dart';
+import 'package:Cuplivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';

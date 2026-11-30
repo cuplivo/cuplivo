@@ -1,21 +1,21 @@
 import '../../../../support/business_test_harness.dart';
 import '../../../../support/fal_catalog_fixture.dart';
 import 'dart:convert';
-import 'package:Kelivo/core/services/media/adapters/fal_media.dart';
-import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Cuplivo/core/services/media/adapters/fal_media.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
 import 'package:flutter/material.dart';
-import 'package:Kelivo/core/services/media/fal_model_discovery.dart';
+import 'package:Cuplivo/core/services/media/fal_model_discovery.dart';
 import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/core/models/model_spec.dart';
-import 'package:Kelivo/core/models/request_budget.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/api/builtin_tools.dart';
-import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
-import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/models/model_spec.dart';
+import 'package:Cuplivo/core/models/request_budget.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/api/builtin_tools.dart';
+import 'package:Cuplivo/core/services/model_spec/model_spec_resolver.dart';
+import 'package:Cuplivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 
 ProviderConfig _cfg({
   String id = 'Test',

@@ -177,6 +177,12 @@ class ProactiveCareMessageFlow {
       maxTokens: maxTokens,
       requestId: requestId,
       conversationId: conversationId,
+      // The decision is infrastructure, not a chat: the only tools it may
+      // offer are the two decision tools, with no search and no image routing.
+      // Same contract as the group-chat director.
+      builtInToolMode: BuiltInToolMode.none,
+      skipImageParsing: true,
+      allowImagesApiRouting: false,
     );
   }
 
@@ -464,6 +470,10 @@ class ProactiveCareMessageFlow {
   /// Silently asks the decision model for the next care time via tool calls.
   /// Returns null when the model keeps the current time, declines, fails, or
   /// returns an invalid/past time.
+  ///
+  /// A recognized decision tool ends the request: the tool call is the whole
+  /// answer, so no follow-up completion is sent (see [ProactiveCareDecisionTools]
+  /// and the group-chat director's contract).
   Future<DateTime?> decideNextCareTime({
     required ProviderConfig config,
     required String modelId,
@@ -546,7 +556,8 @@ class ProactiveCareMessageFlow {
   }
 
   /// One decision attempt. `decided == true` means a recognized tool call
-  /// settled the outcome (`time` may still be null = keep current time).
+  /// settled the outcome (`time` may still be null = keep current time) and
+  /// ended the request.
   Future<({bool decided, DateTime? time})> _callDecisionOnce({
     required ProviderConfig config,
     required String modelId,
@@ -572,6 +583,9 @@ class ProactiveCareMessageFlow {
           args,
           now: DateTime.now(),
         );
+        // An invalid/past time is still a decision: it keeps the current time.
+        // Ending the request here cannot lose a correction — the guard above
+        // already ignores every later call.
       }
       // Unknown tool names stay undecided.
     }
@@ -584,7 +598,16 @@ class ProactiveCareMessageFlow {
         tools: tools,
         onToolCall: (name, args, {toolCallId}) async {
           maybeDecide(name, args);
-          // Keep the result neutral — never 'ignored' (models retry-loop).
+          if (decided) {
+            // The decision is the whole request: answering the tool would
+            // only buy another completion, and that completion cannot change
+            // the outcome. Throwing ends the request before the tool loop
+            // sends its follow-up.
+            throw const _DecisionMade();
+          }
+          // A name this flow does not know is not a decision: answer it
+          // neutrally so the round can still reach one (models retry-loop on
+          // 'ignored').
           return jsonEncode({'ok': true});
         },
         reasoning: selectReasoningRequest(
@@ -598,8 +621,16 @@ class ProactiveCareMessageFlow {
         requestId: requestId,
         conversationId: conversationId,
       ).timeout(decisionTimeout);
+    } on _DecisionMade {
+      // Expected: the tool handler ended the request once the decision was
+      // captured.
     } catch (e) {
-      debugPrint('[ProactiveCare] Decision call failed: $e');
+      // Some provider paths surface that throw as a request error (OpenAI's
+      // non-stream catch-all wraps it). A failure after a captured decision
+      // cannot change it; only a failure before one is worth a line.
+      if (!decided) {
+        debugPrint('[ProactiveCare] Decision call failed: $e');
+      }
     }
     return (decided: decided, time: decisionTime);
   }
@@ -927,6 +958,14 @@ class ProactiveCareMessageFlow {
     final fresh = chatService.getConversation(conversationId);
     return fresh ?? claimed;
   }
+}
+
+/// Thrown from the decision tool handler to end the request once the decision
+/// is captured. The tool result is never needed, and a follow-up completion
+/// cannot change the outcome (the handler ignores later calls), so it would
+/// only cost a second round trip.
+final class _DecisionMade implements Exception {
+  const _DecisionMade();
 }
 
 /// Resolves the assistant avatar path for the notification large icon.

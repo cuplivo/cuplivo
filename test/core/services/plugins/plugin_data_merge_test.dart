@@ -8,6 +8,7 @@ const unionRule = PluginMergeRule(
   path: 'data/ledger/**',
   mode: PluginMergeMode.union,
   recordKey: ['at', 'conversation'],
+  recordClock: 'updatedAt',
 );
 
 String ledger(List<Map<String, Object?>> records) => jsonEncode(records);
@@ -55,9 +56,62 @@ void main() {
     expect(merged, hasLength(1));
   });
 
-  test('union compares whole records, not just the declared key', () {
-    // Same key, different content: both survive. Losing one would be the silent
-    // overwrite the key-based rule would cause.
+  test('one record, two versions: the newer clock wins, not both', () {
+    // Same key, different content — the case that used to produce two records
+    // and therefore two logical entries in the plugin's own list.
+    final merged =
+        jsonDecode(
+              PluginDataMerge.merge(
+                    rule: unionRule,
+                    local: ledger([
+                      {
+                        'at': 1,
+                        'conversation': 'a',
+                        'input': 10,
+                        'updatedAt': 100,
+                      },
+                    ]),
+                    remote: ledger([
+                      {
+                        'at': 1,
+                        'conversation': 'a',
+                        'input': 99,
+                        'updatedAt': 200,
+                      },
+                    ]),
+                    remoteIsNewer: false,
+                  )!
+                  as String,
+            )
+            as List<Object?>;
+
+    expect(merged, hasLength(1));
+    expect((merged.single! as Map)['input'], 99, reason: 'the newer clock won');
+  });
+
+  test('the winner does not depend on which side is asked', () {
+    // Symmetry is what a merge cannot do without: asymmetric "keep mine" leaves
+    // two files, two hashes, and two devices syncing forever.
+    String mergeAs({required bool localIsA}) {
+      final a = jsonEncode([
+        {'at': 1, 'conversation': 'a', 'input': 10, 'updatedAt': 100},
+      ]);
+      final b = jsonEncode([
+        {'at': 1, 'conversation': 'a', 'input': 99, 'updatedAt': 200},
+      ]);
+      final result = PluginDataMerge.merge(
+        rule: unionRule,
+        local: localIsA ? a : b,
+        remote: localIsA ? b : a,
+        remoteIsNewer: true,
+      );
+      return result! as String;
+    }
+
+    expect(mergeAs(localIsA: true), mergeAs(localIsA: false));
+  });
+
+  test('an unstamped record loses to a stamped one', () {
     final merged =
         jsonDecode(
               PluginDataMerge.merge(
@@ -66,15 +120,48 @@ void main() {
                       {'at': 1, 'conversation': 'a', 'input': 10},
                     ]),
                     remote: ledger([
-                      {'at': 1, 'conversation': 'a', 'input': 99},
+                      {
+                        'at': 1,
+                        'conversation': 'a',
+                        'input': 99,
+                        'updatedAt': '2026-01-01T00:00:00.000Z',
+                      },
                     ]),
-                    remoteIsNewer: true,
+                    remoteIsNewer: false,
                   )!
                   as String,
             )
             as List<Object?>;
 
-    expect(merged, hasLength(2));
+    expect(merged, hasLength(1));
+    expect(
+      (merged.single! as Map)['input'],
+      99,
+      reason: 'a record with no clock cannot claim to be newer',
+    );
+  });
+
+  test('the clock may be an ISO string or a number', () {
+    String winnerOf(Object older, Object newer) {
+      final result = PluginDataMerge.merge(
+        rule: unionRule,
+        local: ledger([
+          {'at': 1, 'conversation': 'a', 'input': 10, 'updatedAt': older},
+        ]),
+        remote: ledger([
+          {'at': 1, 'conversation': 'a', 'input': 99, 'updatedAt': newer},
+        ]),
+        remoteIsNewer: false,
+      );
+      final records = jsonDecode(result! as String) as List<Object?>;
+      return '${(records.single! as Map)['input']}';
+    }
+
+    expect(winnerOf(100, 200), '99');
+    expect(
+      winnerOf('2026-01-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z'),
+      '99',
+    );
   });
 
   test('key order does not defeat the duplicate check', () {

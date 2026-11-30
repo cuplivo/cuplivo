@@ -5618,8 +5618,17 @@ void main() {
     // receiver's own scan would adopt as new.
     final (a, b) = await pair();
     await a.putPlugin('cpl-wordbook', {
-      'plugin.json':
-          '{\"schema\": 1, \"id\": \"cpl-wordbook\", \"name\": {\"zh\": \"生词本\", \"en\": \"Word book\"}, \"description\": {\"zh\": \"存词并复述\", \"en\": \"Save words and review them\"}, \"version\": \"0.1.0\", \"api\": 1, \"runtime\": \"lua\", \"entry\": \"main.lua\", \"capabilities\": [\"storage\"]}',
+      'plugin.json': jsonEncode({
+        'schema': 1,
+        'id': 'cpl-wordbook',
+        'name': {'zh': '生词本', 'en': 'Word book'},
+        'description': {'zh': '存词并复述', 'en': 'Save words and review them'},
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'lua',
+        'entry': 'main.lua',
+        'capabilities': ['storage'],
+      }),
       'main.lua':
           "function panel_state() return cuplivo.genui({type='Text',text='hi'}) end",
       'data/words.json': '[{"text":"serendipity"}]',

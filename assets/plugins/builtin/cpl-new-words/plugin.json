@@ -41,9 +41,9 @@
         "path": "data/words.json",
         "mode": "union",
         "recordKey": [
-          "text",
-          "at"
-        ]
+          "text"
+        ],
+        "recordClock": "updatedAt"
       }
     ]
   },

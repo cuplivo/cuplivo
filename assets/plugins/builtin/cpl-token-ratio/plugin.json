@@ -42,7 +42,8 @@
           "provider",
           "model",
           "conversation"
-        ]
+        ],
+        "recordClock": "updatedAt"
       }
     ]
   }

@@ -320,6 +320,7 @@ void main() {
               'path': 'data/ledger/**',
               'mode': 'union',
               'recordKey': ['at', 'conversation'],
+              'recordClock': 'updatedAt',
             },
             {'path': 'data/config.json'},
           ],
@@ -438,6 +439,47 @@ void main() {
             'title': {'en': 'B'},
           },
         ]),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('union without a record clock is refused', () {
+    Map<String, Object?> manifest(Map<String, Object?> rule) =>
+        <String, Object?>{
+          'schema': 1,
+          'id': 'cpl-ledger',
+          'name': 'Ledger',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'lua',
+          'entry': 'main.lua',
+          'sync': {
+            'merge': [rule],
+          },
+        };
+
+    expect(
+      PluginManifest.fromJson(
+        manifest({
+          'path': 'data/ledger/**',
+          'mode': 'union',
+          'recordKey': ['at'],
+          'recordClock': 'updatedAt',
+        }),
+      ).mergeRules.single.recordClock,
+      'updatedAt',
+    );
+    // Without a clock there is no rule between two versions of one record; the
+    // merge would keep both and call it a merge.
+    expect(
+      () => PluginManifest.fromJson(
+        manifest({
+          'path': 'data/ledger/**',
+          'mode': 'union',
+          'recordKey': ['at'],
+        }),
       ),
       throwsA(isA<FormatException>()),
     );

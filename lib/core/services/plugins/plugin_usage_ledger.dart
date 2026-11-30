@@ -72,7 +72,12 @@ class PluginUsageLedger {
   }
 
   Map<String, Object?> _record(PluginUsageEvent event) => <String, Object?>{
+    // The record's identity is (at, provider, model, conversation); its clock
+    // is when the row was written. A record is appended once and never
+    // rewritten, so the two agree — and a merge that sees the same identity
+    // twice keeps one, which is the point of declaring the key.
     'at': event.at.millisecondsSinceEpoch,
+    'updatedAt': DateTime.now().millisecondsSinceEpoch,
     'provider': event.providerId,
     'model': event.modelId,
     'assistant': event.assistantId,

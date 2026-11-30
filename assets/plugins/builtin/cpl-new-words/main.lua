@@ -100,6 +100,8 @@ local function remember(text, today)
     records[index].reviews = reviews
     records[index].lastAt = today
     records[index].sentence = sentenceAround(text, word)
+    -- 同步合并按这条时间裁决同一词的两次复习，谁新听谁的。
+    records[index].updatedAt = cuplivo.clock().epochMs
     cuplivo.store('set', STORE, records)
     return word, nil, reviews
   end
@@ -109,6 +111,8 @@ local function remember(text, today)
     at = today,
     lastAt = today,
     reviews = 0,
+    -- 合并的时钟：同一条记录在另一台设备上被改过时，这个数大的那份留下。
+    updatedAt = cuplivo.clock().epochMs,
   }
   cuplivo.store('set', STORE, records)
   return word, nil, 0

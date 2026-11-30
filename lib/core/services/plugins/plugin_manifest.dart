@@ -223,6 +223,7 @@ final class PluginMergeRule {
     required this.path,
     this.mode = PluginMergeMode.lww,
     this.recordKey = const <String>[],
+    this.recordClock = '',
   });
 
   /// Glob relative to the plugin folder, e.g. `data/ledger/**`.
@@ -231,6 +232,12 @@ final class PluginMergeRule {
 
   /// Fields that identify one record inside the file; required for [union].
   final List<String> recordKey;
+
+  /// The field that decides which of two versions of *the same record* is
+  /// newer, e.g. `updatedAt`. Required for [union]: without it, two devices
+  /// holding one record with different fields would have no rule between
+  /// them, which is the whole reason this is declared rather than guessed.
+  final String recordClock;
 
   bool matches(String relativePath) =>
       _globMatches(path, relativePath.replaceAll('\\', '/'));
@@ -658,8 +665,25 @@ class PluginManifest {
             errors.add('sync.merge union needs a recordKey: $path');
             continue;
           }
+          final rawClock = raw['recordClock'];
+          if (rawClock != null && rawClock is! String) {
+            errors.add('sync.merge recordClock must be a string: $path');
+            continue;
+          }
+          final recordClock = (rawClock is String ? rawClock : '').trim();
+          // Union without a clock has no rule between two versions of one
+          // record: it would keep both and call it a merge.
+          if (mode == PluginMergeMode.union && recordClock.isEmpty) {
+            errors.add('sync.merge union needs a recordClock: $path');
+            continue;
+          }
           mergeRules.add(
-            PluginMergeRule(path: path, mode: mode, recordKey: recordKey),
+            PluginMergeRule(
+              path: path,
+              mode: mode,
+              recordKey: recordKey,
+              recordClock: recordClock,
+            ),
           );
         }
       }

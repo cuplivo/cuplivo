@@ -31,6 +31,7 @@ import 'package:Cuplivo/core/services/world_book_activation.dart';
 import 'package:Cuplivo/features/home/services/message_builder_service.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/features/world_book/utils/world_book_import.dart';
+import 'package:Cuplivo/core/services/sync/sync_merge.dart';
 
 import '../../../support/business_test_harness.dart';
 
@@ -430,9 +431,11 @@ void main() {
           await preview();
         }
         expect(chat.extrasWrites, 0);
-        expect((await repository.getConversation('one'))!.extras, {
-          'keep': true,
-        });
+        expect(
+          {...(await repository.getConversation('one'))!.extras}
+            ..remove(syncClockExtrasKey),
+          {'keep': true},
+        );
 
         // A real request still records activation; later previews leave it alone.
         await generation.assembleUnprocessedRequestContext(

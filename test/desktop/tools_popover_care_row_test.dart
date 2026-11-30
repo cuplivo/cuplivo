@@ -4,6 +4,7 @@ import 'package:Cuplivo/core/models/assistant.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
 import 'package:Cuplivo/core/providers/mcp_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/desktop/tools_popover.dart';
 import 'package:Cuplivo/features/home/widgets/conversation_proactive_care_sheet.dart';
@@ -83,6 +84,11 @@ void main() {
         providers: [
           ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
           ChangeNotifierProvider<McpProvider>.value(value: mcp),
+          // The popover reads settings for its tool switches; these cases only
+          // care about the care row, but the content needs the provider to build.
+          ChangeNotifierProvider<SettingsProvider>(
+            create: (_) => SettingsProvider(createBusinessTestPreferences()),
+          ),
           ChangeNotifierProvider<ChatService>.value(
             value: _FakeChatService(conversation),
           ),

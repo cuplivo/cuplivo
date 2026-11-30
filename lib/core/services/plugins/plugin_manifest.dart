@@ -154,6 +154,30 @@ final class PluginActionSpec {
 }
 
 /// One slot a plugin contributes to.
+/// One model role a plugin declares: what it uses a model *for*.
+///
+/// A plugin never names a provider or a model — it names a purpose, and the
+/// user points that purpose at a model. That is what keeps "which model pays
+/// for this" a decision the person with the bill makes.
+final class PluginModelRole {
+  const PluginModelRole({
+    required this.id,
+    required this.titles,
+    required this.hint,
+  });
+
+  final String id;
+  final Map<String, String> titles;
+
+  /// One line about how often it is called, in the plugin's own words.
+  final Map<String, String> hint;
+
+  String title([String locale = 'en']) =>
+      PluginManifest._lookup(titles, locale) ?? id;
+  String hintFor([String locale = 'en']) =>
+      PluginManifest._lookup(hint, locale) ?? '';
+}
+
 final class PluginSlotSpec {
   const PluginSlotSpec({
     required this.slot,
@@ -282,6 +306,7 @@ class PluginManifest {
     required this.prompts,
     this.mergeRules = const <PluginMergeRule>[],
     required this.themeTokens,
+    this.modelRoles = const <PluginModelRole>[],
     required this.raw,
   });
 
@@ -316,6 +341,10 @@ class PluginManifest {
   /// Slots this plugin contributes to (`contributes.slots`). Empty means the
   /// plugin only answers tool calls.
   final List<PluginSlotSpec> slots;
+
+  /// The model roles this plugin declares under `llm.roles`. Empty for every
+  /// plugin that does not use a model.
+  final List<PluginModelRole> modelRoles;
 
   /// Prompt fragments injected while the plugin is installed (`prompt`).
   final List<PluginPromptSpec> prompts;
@@ -673,6 +702,57 @@ class PluginManifest {
 
     final slots = <PluginSlotSpec>[];
     final prompts = <PluginPromptSpec>[];
+    final modelRoles = <PluginModelRole>[];
+    final rawLlm = json['llm'];
+    if (rawLlm != null && rawLlm is! Map) {
+      errors.add('llm must be an object');
+    }
+    if (rawLlm is Map) {
+      final rawRoles = rawLlm['roles'];
+      if (rawRoles != null && rawRoles is! List) {
+        errors.add('llm.roles must be an array');
+      }
+      if (rawRoles is List) {
+        final seen = <String>{};
+        for (final rawRole in rawRoles) {
+          if (rawRole is! Map) {
+            errors.add('llm.roles entries must be objects');
+            continue;
+          }
+          final role = rawRole.cast<String, dynamic>();
+          final roleId = _string(role['id']);
+          if (roleId.isEmpty) {
+            errors.add('llm.roles: every role needs an id');
+            continue;
+          }
+          if (!RegExp(r'^[a-z][a-z0-9_]{0,31}$').hasMatch(roleId)) {
+            errors.add('llm.roles: "$roleId" must be lowercase snake_case');
+            continue;
+          }
+          if (!seen.add(roleId)) {
+            errors.add('llm.roles: duplicate role "$roleId"');
+            continue;
+          }
+          final titles = _localeMap(role['title']);
+          if (titles.isEmpty) {
+            errors.add('llm.roles: role "$roleId" needs a title');
+            continue;
+          }
+          modelRoles.add(
+            PluginModelRole(
+              id: roleId,
+              titles: titles,
+              hint: _localeMap(role['hint']),
+            ),
+          );
+        }
+      }
+    }
+    // Declaring the capability without saying what for leaves the user unable
+    // to answer "which model pays"; the manifest says, or it is not accepted.
+    if (modelRoles.isEmpty && rawLlm != null) {
+      errors.add('llm.roles needs at least one role');
+    }
     final themeTokens = <String, Object>{};
     final rawContributes = json['contributes'];
     if (rawContributes != null && rawContributes is! Map) {
@@ -821,6 +901,7 @@ class PluginManifest {
       prompts: prompts,
       mergeRules: mergeRules,
       themeTokens: themeTokens,
+      modelRoles: modelRoles,
       raw: json,
     );
   }

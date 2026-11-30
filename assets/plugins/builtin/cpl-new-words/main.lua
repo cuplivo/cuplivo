@@ -126,7 +126,7 @@ local function defineWithModel(word, sentence)
     '2) 中文释义 | English definition (one short line each)',
     '3) 词源助记: one sentence on the origin or a memory hook',
   }, '\n')
-  local ok, answer = pcall(cuplivo.llm, prompt)
+  local ok, answer = pcall(cuplivo.llm, prompt, 'define')
   if not ok or type(answer) ~= 'string' then return nil end
   local lines = {}
   for line in answer:gmatch('[^\r\n]+') do

@@ -46,5 +46,20 @@
         ]
       }
     ]
+  },
+  "llm": {
+    "roles": [
+      {
+        "id": "define",
+        "title": {
+          "zh": "释义与词源",
+          "en": "Definition & origin"
+        },
+        "hint": {
+          "zh": "每存一个词调用一次",
+          "en": "one call per saved word"
+        }
+      }
+    ]
   }
 }

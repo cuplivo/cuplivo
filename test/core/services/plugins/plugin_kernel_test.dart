@@ -13,12 +13,12 @@ void main() {
     expect(file.existsSync(), isTrue, reason: 'the kernel asset is missing');
 
     final bytes = file.readAsBytesSync();
-    expect(bytes.length, 588480);
+    expect(bytes.length, 588880);
 
     final digest = sha256.convert(bytes).toString();
     expect(
       digest,
-      '857fbeea4a3e71368043fc0ca81c96a29d3110f062a2ac35029ffff179b00f3a',
+      '3347ddda381de79dfb461c1ef2a68fac166fa2597a1f06013e34a547045583cf',
     );
 
     // A wasm module starts with the magic and version a decoder will demand.

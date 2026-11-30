@@ -295,6 +295,40 @@ end
     expect(again, contains('ui 1'));
   }, timeout: const Timeout(Duration(minutes: 6)));
 
+  test('the word book uses the model when one is wired', () async {
+    final catalog = PluginCatalog(directory: plugins);
+    await catalog.installBuiltin('cpl-new-words');
+    final prompts = <String>[];
+    final host = PluginHost(
+      catalog: catalog,
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+      // Stands in for the app: the gate only knows the shape of the answer.
+      complete: (pluginId, prompt, role) async {
+        prompts.add(prompt);
+        return '1) serendipity\n'
+            '2) 意外发现美好事物的能力 | the occurrence of a happy discovery\n'
+            '3) 词源助记：源自《锡兰三王子》的童话\n';
+      },
+    );
+    addTearDown(host.dispose);
+
+    final source = await host.render(
+      'cpl-new-words',
+      slot: 'selection.actions',
+      inputs: const <String, Object?>{
+        'text': 'Serendipity is a happy accident.',
+      },
+    );
+
+    // The prompt reached the model, and the plugin drew the three lines it was
+    // designed around rather than the two-line fallback.
+    expect(prompts, hasLength(1));
+    expect(prompts.single, contains('Serendipity'));
+    expect(source, contains('意外发现美好事物的能力'));
+    expect(source, contains('词源助记'));
+  }, timeout: const Timeout(Duration(minutes: 6)));
+
   test('a failed render drops the runtime, so the next one rebuilds', () async {
     await writePlugin(
       plugins,

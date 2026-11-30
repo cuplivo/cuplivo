@@ -15,11 +15,11 @@ commit a change to it without the recipe below.
 
 ## Reproducing it
 
-Requires wasi-sdk 25.0:
+Requires wasi-sdk 25.0 (the build is reproducible: the same sources produce the
+same hash):
 
 ```powershell
-$env:WASI_SDK = 'D:\Tools\wasi-sdk-25.0-x86_64-windows'
-pwsh tool/lua-plugin-runtime/build.ps1
+pwsh tool/lua-plugin-runtime/build.ps1 -WasiSdk '<path to wasi-sdk-25.0-x86_64-windows>'
 ```
 
 The script regenerates `c/bootstrap_lua.h` from `lua/bootstrap.lua`, compiles,
@@ -29,8 +29,8 @@ is not the binary this app was tested against.
 ## The shipped binary
 
 ```
-sha256  857fbeea4a3e71368043fc0ca81c96a29d3110f062a2ac35029ffff179b00f3a
-bytes   588480
+sha256  3347ddda381de79dfb461c1ef2a68fac166fa2597a1f06013e34a547045583cf
+bytes   588880
 ```
 
 `test/core/services/plugins/plugin_kernel_test.dart` asserts both, so a rebuilt

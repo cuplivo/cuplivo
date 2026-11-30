@@ -39,11 +39,12 @@ class PluginCapabilityGate {
   final PluginDataStore store;
   final void Function(String message) _log;
 
-  /// Asks the model the user configured. Injected because the gate must not
-  /// know how a request is made — and because a test can answer without a
-  /// network. Null means this build has no model wired, which the plugin sees
-  /// as a refusal rather than an empty answer.
-  final Future<String> Function(String prompt)? complete;
+  /// Asks the model behind one of the plugin's declared roles. Injected
+  /// because the gate must not know how a request is made — and because a test
+  /// can answer without a network. Null means this build has no model wired,
+  /// which the plugin sees as a refusal rather than an empty answer.
+  final Future<String?> Function(String pluginId, String prompt, String? role)?
+  complete;
 
   /// Opens the plugin's own page, for an action that produced something worth
   /// looking at. Null in a surface with nowhere to push a page.
@@ -117,11 +118,23 @@ class PluginCapabilityGate {
       _todo('usage.summary'),
     ),
     // The first capability that spends the user's tokens: one prompt in, one
-    // answer out, and a refusal when this build has no model wired.
+    // answer out, on the model the user bound to the role the plugin names.
     'llm.generate': PluginOperation(PluginCapabilities.llm, (payload) async {
       final prompt = payload['prompt'];
       if (prompt is! String || prompt.trim().isEmpty) {
         return <String, Object?>{'ok': false, 'error': 'prompt is empty'};
+      }
+      // A role the manifest never declared cannot be bound to a model, so
+      // refusing it here is what keeps `llm.roles` the one authority.
+      final role = payload['role']?.toString();
+      if (role == null || role.isEmpty) {
+        return <String, Object?>{'ok': false, 'error': 'role is required'};
+      }
+      if (!manifest.modelRoles.any((spec) => spec.id == role)) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'role "$role" is not declared in llm.roles',
+        };
       }
       final model = complete;
       if (model == null) {
@@ -131,7 +144,14 @@ class PluginCapabilityGate {
         };
       }
       try {
-        return <String, Object?>{'ok': true, 'result': await model(prompt)};
+        final answer = await model(pluginId, prompt, role);
+        if (answer == null) {
+          return <String, Object?>{
+            'ok': false,
+            'error': 'the "$role" role has no model',
+          };
+        }
+        return <String, Object?>{'ok': true, 'result': answer};
       } catch (error) {
         return <String, Object?>{'ok': false, 'error': '$error'};
       }

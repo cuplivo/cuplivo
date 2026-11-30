@@ -15,6 +15,7 @@ import '../../../core/services/plugins/plugin_events.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
+import '../../../core/services/plugins/plugin_llm.dart';
 
 /// Owns the plugin services for the whole app: one catalog, one host, one
 /// creator, created on first use.
@@ -88,9 +89,9 @@ class PluginProvider extends ChangeNotifier {
   /// push needs a context and the provider has none.
   void Function(String pluginId)? openPanel;
 
-  /// Asks the model the user configured — set by the app once a provider is
-  /// available, null in a test or a build with none.
-  Future<String> Function(String prompt)? complete;
+  /// Resolves a plugin's model role and asks it. Set by the app once settings
+  /// exist; null in a test, which the gate reports as "no model".
+  PluginLlm? llm;
 
   /// The plugin's display name in the current locale, or null when it is not
   /// installed. Sync: it answers from the last refresh.
@@ -194,6 +195,13 @@ class PluginProvider extends ChangeNotifier {
             ),
       ];
       installed = installedList;
+      // Rows are the peer's view of what exists, and a plugin's folder moves
+      // whenever it writes its own data. One write per enabled plugin per
+      // refresh keeps that view honest without a watcher.
+      for (final summary in installedList) {
+        if (!summary.enabled || summary.broken) continue;
+        await _publishRow(summary);
+      }
       selectionActions = [
         for (final summary in installedList)
           if (summary.enabled && summary.slots.contains('selection.actions'))
@@ -245,7 +253,7 @@ class PluginProvider extends ChangeNotifier {
     if (refreshed.isNotEmpty) {
       await writeSyncRow?.call(summary.id, null);
     }
-    await _publishRow(summary.id);
+    await _publishRow(summary);
     return staged;
   }
 
@@ -255,7 +263,8 @@ class PluginProvider extends ChangeNotifier {
       await catalog.installBuiltin(summary.id);
     }
     await refresh();
-    await _publishRow(summary.id);
+    final published = installed.where((e) => e.id == summary.id);
+    if (published.isNotEmpty) await _publishRow(published.first);
   }
 
   Future<void> setEnabled(PluginSummary summary, bool enabled) async {
@@ -277,19 +286,26 @@ class PluginProvider extends ChangeNotifier {
   /// for its identity, the folder hash for its content clock. Written on
   /// install, and once per refresh for an enabled plugin so a folder edit
   /// reaches the peer as a changed hash rather than as silence.
-  Future<void> _publishRow(String id) async {
+  Future<void> _publishRow(
+    PluginSummary summary, {
+    PluginManifest? manifest,
+  }) async {
     final sink = writeSyncRow;
     if (sink == null) return;
-    final entries = await catalog.scan();
-    final entry = entries.where((entry) => entry.id == id).firstOrNull;
-    final manifest = entry?.manifest;
-    if (manifest == null) return;
-    final hash = await PluginDirectorySync(await directoryLoader()).hashOf(id);
-    await sink(id, {
-      'id': id,
-      'version': manifest.version,
-      'api': '${manifest.api}',
-      'enabled': await catalog.isEnabled(id),
+    final resolved = manifest ?? (await catalog.read(summary.id))?.manifest;
+    if (resolved == null) return;
+    // The folder hash is content-addressed over the whole folder, data
+    // included: that is what the peer compares, and it moves whenever the
+    // plugin writes anything. Re-deriving it here is what keeps the row from
+    // describing yesterday's folder.
+    final hash = await PluginDirectorySync(
+      await directoryLoader(),
+    ).hashOf(summary.id);
+    await sink(summary.id, {
+      'id': summary.id,
+      'version': resolved.version,
+      'api': '${resolved.api}',
+      'enabled': summary.enabled,
       'installedAt': DateTime.now().toUtc().toIso8601String(),
       'updatedAt': DateTime.now().toUtc().toIso8601String(),
       'dirHash': hash ?? '',
@@ -373,7 +389,15 @@ class PluginProvider extends ChangeNotifier {
     _host = PluginHost(
       catalog: catalog,
       kernel: bytes,
-      complete: complete,
+      complete: (pluginId, prompt, role) {
+        final service = llm;
+        if (service == null || role == null) return Future<String?>.value();
+        return service.complete(
+          pluginId: pluginId,
+          roleId: role,
+          prompt: prompt,
+        );
+      },
       openPanel: (pluginId) => openPanel?.call(pluginId),
     );
   }

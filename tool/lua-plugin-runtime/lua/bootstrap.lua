@@ -240,6 +240,15 @@ local function make_cuplivo(plugin_id)
   api.usage = {
     summary = function(opts) return rpc('usage.summary', opts or {}) end,
   }
+  -- One prompt in, one answer out, on the model the user configured. The gate
+  -- refuses unless the manifest declares the `llm` capability, and a build with
+  -- no model wired answers 'no model is configured' instead of an empty string.
+  function api.llm(prompt, role)
+    return rpc('llm.generate', {
+      prompt = tostring(prompt or ''),
+      role = role == nil and '' or tostring(role),
+    })
+  end
   api.clock = function() return rpc('clock', {}) end
   api.id = plugin_id
   function api.genui(tree) return __cpl_genui(tree) end

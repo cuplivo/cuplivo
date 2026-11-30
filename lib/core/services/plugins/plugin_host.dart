@@ -33,7 +33,8 @@ class PluginHost implements PluginRenderer {
 
   /// Asks the model the user configured — the `llm` capability's only door.
   /// The app injects this; the host never resolves a provider itself.
-  final Future<String> Function(String prompt)? complete;
+  final Future<String?> Function(String pluginId, String prompt, String? role)?
+  complete;
 
   /// Opens one plugin's page. The app decides what "open" means on its
   /// surface (a dialog on desktop, a page on mobile).

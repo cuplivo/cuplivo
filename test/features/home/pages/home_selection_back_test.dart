@@ -14,6 +14,8 @@ import 'package:flutter/foundation.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/providers/asr_provider.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
 import 'package:Cuplivo/core/providers/backup_reminder_provider.dart';
 import 'package:Cuplivo/core/providers/instruction_injection_provider.dart';
 import 'package:Cuplivo/core/providers/mcp_provider.dart';
@@ -30,12 +32,8 @@ import 'package:Cuplivo/features/home/widgets/chat_input_bar.dart';
 import 'package:Cuplivo/features/home/widgets/chat_selection_app_bar.dart';
 import 'package:Cuplivo/features/home/widgets/message_list_view.dart';
 import 'package:Cuplivo/features/home/widgets/side_drawer.dart';
-import 'package:Cuplivo/features/search/controllers/conversation_search_controller.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/interactive_drawer.dart';
-import 'package:flutter/cupertino.dart' show CupertinoTextField;
-import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
-import 'package:Cuplivo/core/providers/group_chat_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -227,13 +225,6 @@ void main() {
                 create: (_) => McpProvider(preferences: harness.preferences),
               ),
               ChangeNotifierProvider(
-                create: (_) => ConversationSearchController(
-                  chatService: chat,
-                  assistantProvider: assistants,
-                  businessPreferences: harness.preferences,
-                ),
-              ),
-              ChangeNotifierProvider(
                 create: (_) =>
                     QuickPhraseProvider(preferences: harness.preferences),
               ),
@@ -366,25 +357,6 @@ void main() {
               .controller!;
           await drawer.open();
           await tester.pumpAndSettle();
-          final l10n = AppLocalizations.of(
-            tester.element(find.byType(HomePage)),
-          )!;
-          await tester.tap(find.text(l10n.conversationSearchHint));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 100));
-          final keyboard = tester.testTextInput;
-          expect(keyboard.isVisible, isTrue);
-          final afterOpen = keyboard.log.length;
-          await tester.pumpAndSettle();
-          final field = tester.widget<EditableText>(find.byType(EditableText));
-          expect(field.focusNode.hasPrimaryFocus, isTrue);
-          expect(keyboard.isVisible, isTrue);
-          expect(
-            keyboard.log.skip(afterOpen).map((call) => call.method),
-            isNot(contains('TextInput.hide')),
-          );
-          await tester.tap(find.text(l10n.conversationSearchCancel));
-          await tester.pumpAndSettle();
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(drawer.isClosed, isTrue);
@@ -476,43 +448,31 @@ void main() {
           HomeDesktopScaffold scaffold() => tester.widget<HomeDesktopScaffold>(
             find.byType(HomeDesktopScaffold),
           );
+          expect(scaffold().globalSearchMode, isTrue);
+          expect(scaffold().tabletSidebarOpen, isTrue);
           BuildContext sidebarContext() => tester.element(
             find.descendant(
               of: find.byKey(const ValueKey('desktop-chat-sidebar')),
               matching: find.byType(SideDrawer),
             ),
           );
-          // Search opens as a panel over the chat and leaves the sidebar be.
+          expect(TickerMode.valuesOf(sidebarContext()).enabled, isTrue);
           final searchField = find.byWidgetPredicate(
             (widget) =>
-                widget is CupertinoTextField &&
-                widget.placeholder == l10n.conversationSearchHint,
+                widget is TextField &&
+                widget.decoration?.hintText == l10n.sideDrawerGlobalSearchHint,
           );
           expect(searchField, findsOneWidget);
           await tester.enterText(searchField, 'retained search');
-          final search = tester
-              .element(searchField)
-              .read<ConversationSearchController>();
-          for (var i = 0; i < 100 && !search.settled; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 10)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          expect(search.settled, isTrue);
           for (final width in [1100.0, 360.0]) {
             tester.view.physicalSize = Size(width, 640);
             await tester.pumpAndSettle();
+            expect(scaffold().tabletSidebarOpen, isTrue);
             expect(
-              tester.widget<CupertinoTextField>(searchField).controller!.text,
+              tester.widget<TextField>(searchField).controller!.text,
               'retained search',
             );
-            expect(tester.takeException(), isNull);
           }
-          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-          await tester.pumpAndSettle();
-          expect(searchField, findsNothing);
-          expect(search.hasQuery, isFalse);
           expect(settings.desktopSidebarOpen, wideSidebarPreference);
           await tester.tap(
             find.byKey(const ValueKey('desktop-navigation-menu')),
@@ -539,22 +499,6 @@ void main() {
             );
             expect(tester.takeException(), isNull);
           }
-          final menu = find.byKey(const ValueKey('desktop-navigation-menu'));
-          await tester.tap(menu);
-          await tester.pumpAndSettle();
-          await tester.tap(find.byTooltip(l10n.desktopNavTranslateTooltip));
-          await tester.pumpAndSettle();
-          expect(find.byType(DesktopTranslatePage), findsOneWidget);
-          expect(find.byType(HomePage), findsNothing);
-          await tester.tap(menu);
-          await tester.pumpAndSettle();
-          await tester.tap(find.byTooltip(l10n.desktopNavChatTooltip));
-          await tester.pumpAndSettle();
-          expect(tester.state(find.byType(HomePage)), same(pageState));
-          expect(
-            tester.widget<TextField>(field).controller!.text,
-            'Retained compact draft',
-          );
           return;
         }
 

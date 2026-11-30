@@ -195,6 +195,7 @@ class HomePageController extends ChangeNotifier {
 
   McpProvider? _mcpProvider;
   StreamSubscription<ChatAction>? _chatActionSub;
+  StreamSubscription<ChatNavigationAction>? _chatNavigationSub;
   StreamSubscription<String>? _notificationTapSub;
 
   // ============================================================================
@@ -1299,6 +1300,35 @@ class HomePageController extends ChangeNotifier {
           break;
         case ChatAction.exitGlobalSearch:
           exitGlobalSearchMode(clearQuery: true);
+          break;
+      }
+    });
+    // Destinations that carry data (a message to reveal, an image to prefill)
+    // arrive on their own stream; the page is what knows how to open them.
+    _chatNavigationSub = ChatActionBus.instance.navigationStream.listen((
+      action,
+    ) {
+      final ctx = _context;
+      if (!ctx.mounted) return;
+      switch (action) {
+        case OpenConversationMessage(
+          :final conversationId,
+          :final messageId,
+          :final selectVersion,
+        ):
+          unawaited(
+            openGlobalSearchResult(
+              conversationId: conversationId,
+              messageId: selectVersion ? '' : messageId,
+            ),
+          );
+        // Two destinations belong to surfaces this page does not own: the
+        // composer's attachment slot (a picture handed over from creation) and
+        // the creation lightbox itself. The shell that has those tabs consumes
+        // them; naming them here keeps the switch exhaustive so a new
+        // destination cannot be added without a decision.
+        case PrefillChatImage():
+        case OpenCreationArtwork():
           break;
       }
     });
@@ -4917,6 +4947,7 @@ class HomePageController extends ChangeNotifier {
     _scrollCtrl.dispose();
     try {
       _chatActionSub?.cancel();
+    _chatNavigationSub?.cancel();
     } catch (_) {}
     try {
       _notificationTapSub?.cancel();

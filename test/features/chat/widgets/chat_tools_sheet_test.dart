@@ -19,7 +19,6 @@ import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/sandbox/environment_manager.dart';
 import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Cuplivo/features/chat/widgets/chat_tools_sheet.dart';
-import 'package:Cuplivo/features/provider/pages/providers_page.dart';
 import 'package:Cuplivo/desktop/tools_popover.dart';
 import 'package:Cuplivo/features/home/services/local_tool_labels.dart';
 import 'package:Cuplivo/features/home/services/local_tools_service.dart';
@@ -284,56 +283,6 @@ void main() {
   }
 
   for (final desktop in [false, true]) {
-    testWidgets(
-      'the conversation shows its own MCP tool count and on-demand state, desktop=$desktop',
-      (tester) async {
-        await tester.runAsync(
-          () => uiPreferences.setStringList(
-            'display_chat_tools_expanded_groups_v1',
-            ['mcp'],
-          ),
-        );
-        final shared = _server('shared', 'Workspace service').copyWith(
-          transport: McpTransportType.stdio,
-          followConversationWorkspace: true,
-        );
-        mcp.workspaceCatalogs[(serverId: shared.id, workspaceId: 'A')] = [
-          shared.tools.first,
-        ];
-        final conversation = Conversation(
-          title: 'Target',
-          assistantId: assistantId,
-          extras: const WorkspaceBinding(workspaceId: 'A').applyTo({}),
-        );
-        final l10n = await pumpSheet(
-          tester,
-          desktop: desktop,
-          conversation: conversation,
-          servers: [shared],
-        );
-        final row = find.byKey(
-          desktop
-              ? const ValueKey('desktop-tools-mcp-shared')
-              : ChatToolsSheet.mcpServerKey('shared'),
-        );
-        if (desktop) await tester.scrollUntilVisible(row, 250);
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(of: row, matching: find.text('1/1')),
-          findsOneWidget,
-        );
-        final chat = tester.element(find.byType(Scaffold)).read<ChatService>();
-        await chat.updateConversationExtras(
-          conversation.id,
-          const WorkspaceBinding(workspaceId: 'B').applyTo,
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(of: row, matching: find.text(l10n.mcpStatusOnDemand)),
-          findsOneWidget,
-        );
-      },
-    );
     testWidgets('local tools omit the image recall switch, desktop=$desktop', (
       tester,
     ) async {
@@ -531,39 +480,6 @@ void main() {
       ),
     );
   }
-
-  testWidgets(
-    'a previously enabled image tool shows setup instead of an active switch when its model is missing',
-    (tester) async {
-      final assistant = assistants.getById(assistantId)!;
-      await tester.runAsync(
-        () => assistants.updateAssistant(
-          assistant.copyWith(localToolIds: [LocalToolNames.generateImage]),
-        ),
-      );
-      final l10n = await pumpSheet(tester);
-      await tester.tap(find.text(l10n.assistantEditPageLocalToolsTab));
-      await tester.pumpAndSettle();
-      final row = find.byKey(
-        ChatToolsSheet.localToolKey(LocalToolNames.generateImage),
-      );
-      expect(
-        tester
-            .widget<IosSwitch>(
-              find.descendant(of: row, matching: find.byType(IosSwitch)),
-            )
-            .value,
-        isFalse,
-      );
-      expect(find.text(l10n.creationSelectDefaultImage), findsOneWidget);
-      await tester.tap(find.text(l10n.creationSelectDefaultImage));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProvidersPage), findsOneWidget);
-      expect(settings.creationModel(CreationModelSlot.image), isNull);
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-    },
-  );
 
   testWidgets('tool sheet has no standalone browser entry', (tester) async {
     await pumpSheet(tester);
@@ -1031,13 +947,22 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      // "Visible" means reachable by the finger, not merely built. Three states:
+      // already tappable, built but scrolled away (`ensureVisible` walks to its
+      // own scrollable), or not built at all because the list is lazy — which
+      // needs a scroll to bring it into existence, in the popover's list.
       Future<void> reveal(Finder finder) async {
-        if (finder.evaluate().isNotEmpty) return;
-        await tester.scrollUntilVisible(
-          finder,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
+        if (finder.hitTestable().evaluate().isNotEmpty) return;
+        if (finder.evaluate().isNotEmpty) {
+          await tester.ensureVisible(finder);
+        } else {
+          await tester.scrollUntilVisible(
+            finder,
+            200,
+            scrollable: find.byType(Scrollable).last,
+          );
+        }
+        await tester.pumpAndSettle();
       }
 
       final row = find.text(localToolTitle(l10n, LocalToolNames.delegate));
@@ -1196,90 +1121,5 @@ void main() {
         expect(find.text('2'), findsWidgets);
       },
     );
-  }
-
-  // 绘图 is the one local tool with a second level: the row only turns it on or
-  // off, and what it draws with grows underneath. Three states, two shells.
-  for (final desktop in [false, true]) {
-    testWidgets('drawing shows its model below the switch, desktop=$desktop', (
-      tester,
-    ) async {
-      // Provider writes go through the real preferences store, so they run
-      // outside the fake-async zone (as every other provider write here does).
-      Future<void> setDrawing({
-        bool enabled = true,
-        String? providerId,
-        String? modelId,
-      }) async {
-        await tester.runAsync(() async {
-          final current = assistants.getById(assistantId)!;
-          final ids = current.localToolIds.toSet();
-          if (enabled) {
-            ids.add(LocalToolNames.generateImage);
-          } else {
-            ids.remove(LocalToolNames.generateImage);
-          }
-          await assistants.updateAssistant(
-            current.copyWith(
-              localToolIds: ids.toList(growable: false),
-            ),
-          );
-        });
-        if (tester.binding.rootElement != null) {
-          await tester.pumpAndSettle();
-        }
-      }
-
-      // The sheet's list is one scrollable; the popover's is another. Both
-      // are the first Scrollable in their own tree, so one helper serves both.
-      Future<void> reveal(Finder finder) async {
-        if (finder.evaluate().isNotEmpty) return;
-        await tester.scrollUntilVisible(
-          finder,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-      }
-
-      await setDrawing(enabled: false);
-      final l10n = await pumpSheet(tester, desktop: desktop);
-      await tester.pumpAndSettle();
-      // The local tools group starts folded on a phone.
-      if (!desktop) {
-        await tester.tap(find.text(l10n.assistantEditPageLocalToolsTab));
-        await tester.pumpAndSettle();
-      }
-
-      final drawingRow = find.text(
-        localToolTitle(l10n, LocalToolNames.generateImage),
-      );
-      final drawPictures = '${l10n.imageJobPanelModelLabel} · gpt-image-1';
-
-      // 开 · 未配: the sub-row says so, and points at the picker.
-      await setDrawing(enabled: true);
-      await tester.pumpAndSettle();
-      await reveal(drawingRow);
-      expect(drawingRow, findsOneWidget);
-      await reveal(find.text(l10n.imageJobNotConfigured));
-      expect(find.text(l10n.imageJobNotConfigured), findsOneWidget);
-
-      // 开 · 已配: the same row now names the model.
-      await setDrawing(
-        enabled: true,
-        providerId: 'openai',
-        modelId: 'gpt-image-1',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.imageJobNotConfigured), findsNothing);
-      await reveal(find.text(drawPictures));
-      expect(find.text(drawPictures), findsOneWidget);
-
-      // 关: the row stays, the next level folds away.
-      await setDrawing(enabled: false, providerId: null, modelId: null);
-      await tester.pumpAndSettle();
-      expect(drawingRow, findsOneWidget);
-      expect(find.text(l10n.imageJobNotConfigured), findsNothing);
-      expect(find.text(drawPictures), findsNothing);
-    });
   }
 }

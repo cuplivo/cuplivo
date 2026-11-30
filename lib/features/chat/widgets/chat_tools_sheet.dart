@@ -10,6 +10,8 @@ import 'package:Cuplivo/core/models/conversation_mcp_settings.dart';
 import '../utils/ensure_conversation.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
 import 'package:Cuplivo/core/providers/mcp_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/features/home/utils/model_display_helper.dart';
 import 'package:Cuplivo/core/providers/workspace_provider.dart';
 import 'package:Cuplivo/core/models/workspace_binding.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
@@ -18,6 +20,7 @@ import 'package:Cuplivo/features/home/services/local_tool_labels.dart';
 import 'package:Cuplivo/features/home/services/local_tool_toggle.dart';
 import 'package:Cuplivo/features/home/services/local_tools_service.dart';
 import 'package:Cuplivo/features/workspace/widgets/workspace_section.dart';
+import '../utils/tools_summary.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/ios_switch.dart';
@@ -25,7 +28,6 @@ import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/ios_text_button.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
-import '../utils/tools_summary.dart';
 
 import 'tools_sheet_row.dart';
 import '../../group_chat/widgets/group_member_strip.dart';
@@ -34,7 +36,9 @@ import '../../mcp/widgets/mcp_server_avatar.dart';
 import '../../mcp/widgets/mcp_tool_connection_status.dart';
 import '../../mcp/utils/mcp_tool_groups.dart';
 
-/// Opens the composer's controls for local tools, MCP servers, and the workspace.
+/// Everything the model can call in this chat: device-local tools, connected
+/// MCP servers, and the workspace binding. Replaces the MCP-only sheet that
+/// used to sit behind the composer's tool button.
 Future<void> showChatToolsSheet(
   BuildContext context, {
   required String assistantId,
@@ -147,6 +151,23 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     return context.read<ChatService>().getConversation(id);
   }
 
+  /// Whether the member on show can call tools at all. A 1:1 chat only opens
+  /// this sheet for such a model; a group opens it for the roster, so it asks
+  /// per selected member — the same gate the desktop popover applies.
+  bool _toolsAllowed() {
+    final supportsTools = widget.modelSupportsTools;
+    if (supportsTools == null) return true;
+    final settings = context.watch<SettingsProvider>();
+    final member = context.select<AssistantProvider, Assistant?>(
+      (provider) => provider.getById(_targetId),
+    );
+    if (member == null) return false;
+    final model = resolveChatModel(settings, assistant: member);
+    final providerKey = model.providerKey;
+    final modelId = model.modelId;
+    if (providerKey == null || (modelId ?? '').isEmpty) return false;
+    return supportsTools(providerKey, modelId!);
+  }
 
   Set<_ToolsGroupId> _readExpanded() {
     final stored = _preferences.getStringList(_expandedGroupsKey);
@@ -175,6 +196,10 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
+    final toolsAllowed = _toolsAllowed();
+    final hasToolRows =
+        availableLocalToolIds().isNotEmpty ||
+        context.watch<McpProvider>().connectedServers.isNotEmpty;
 
     return SafeArea(
       top: false,
@@ -244,22 +269,41 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       sliver: SliverMainAxisGroup(
                         slivers: [
-                          SliverToBoxAdapter(
-                            child: _LocalToolsGroup(
-                              assistantId: widget.assistantId,
-                              conversationId: widget.conversationId,
-                              expanded: _expanded.contains(_ToolsGroupId.local),
-                              onToggle: () => _toggleGroup(_ToolsGroupId.local),
+                          // A model that cannot call tools offers none — the
+                          // same gate the desktop popover applies to the member
+                          // it shows. The workspace group below is the
+                          // conversation's, not the member's.
+                          if (!toolsAllowed)
+                            SliverToBoxAdapter(
+                              child: _EmptyToolsNote(
+                                text: l10n.chatToolsEmptyModelCannotUseTools,
+                              ),
+                            )
+                          else if (!hasToolRows)
+                            SliverToBoxAdapter(
+                              child: _EmptyToolsNote(
+                                text: l10n.chatToolsEmptyNoToolsEnabled,
+                              ),
+                            )
+                          else ...[
+                            SliverToBoxAdapter(
+                              child: _LocalToolsGroup(
+                                assistantId: _targetId,
+                                conversationId: widget.conversationId,
+                                expanded: _expanded.contains(
+                                  _ToolsGroupId.local,
+                                ),
+                                onToggle: () =>
+                                    _toggleGroup(_ToolsGroupId.local),
+                              ),
                             ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: _McpGroup(
+                            _McpGroup(
                               assistantId: _targetId,
                               conversationId: widget.conversationId,
                               expanded: _expanded.contains(_ToolsGroupId.mcp),
                               onToggle: () => _toggleGroup(_ToolsGroupId.mcp),
                             ),
-                          ),
+                          ],
                           SliverToBoxAdapter(
                             child: _WorkspaceGroup(
                               assistantId: _targetId,
@@ -280,6 +324,31 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One line where a group of rows would be: the member on show has nothing to
+/// switch on, and an empty panel would not say whether that is the model or the
+/// configuration.
+class _EmptyToolsNote extends StatelessWidget {
+  const _EmptyToolsNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.35,
+          color: cs.onSurface.withValues(alpha: 0.6),
         ),
       ),
     );
@@ -462,8 +531,9 @@ class _LocalToolsGroup extends StatelessWidget {
       children: [
         for (final id in ids)
           if (id == LocalToolNames.delegate)
-            // 子代理 is a switch with a second line: the summary underneath is
-            // the way into the dialog while it is on, and folds away with it.
+            // 子代理 is the one entry with a next level: the row is a switch,
+            // and the summary underneath is the way into the dialog while it
+            // is on. With it off the second line folds away.
             Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -497,16 +567,17 @@ class _LocalToolsGroup extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: enabled.contains(id)
-                      ? ToolsSheetRow(
-                          key: const ValueKey('chat-tools-subagent-config'),
-                          icon: Lucide.Settings2,
-                          label: subagentSummary(context, l10n, assistant),
-                          selected: false,
-                          onTap: () => unawaited(
-                            showSubagentConfig(
-                              context,
-                              assistantId: assistant.id,
-                              conversationId: conversationId,
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: _ToolsSubRow(
+                            label: subagentSummary(context, l10n, assistant),
+                            configured: true,
+                            onTap: () => unawaited(
+                              showSubagentConfig(
+                                context,
+                                assistantId: assistant.id,
+                                conversationId: conversationId,
+                              ),
                             ),
                           ),
                         )
@@ -549,6 +620,62 @@ class _LocalToolsGroup extends StatelessWidget {
   }
 }
 
+/// The second line a two-level tool row grows: a quiet label with a chevron.
+///
+/// Not a second switch and not a chevron on the main row: the main row says
+/// on/off, and *what it does it with* is the next level down. Collapsed, a phone
+/// shows nothing extra and a desktop keeps the summary in the row's detail.
+class _ToolsSubRow extends StatelessWidget {
+  const _ToolsSubRow({
+    required this.label,
+    required this.configured,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool configured;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final color = configured
+        ? cs.onSurface.withValues(alpha: 0.6)
+        : context.appColors.warning;
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 34,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 42, right: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: color),
+                  ),
+                ),
+                Icon(
+                  Lucide.ChevronRight,
+                  size: 14,
+                  color: cs.onSurface.withValues(alpha: 0.35),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _McpGroup extends StatelessWidget {
   const _McpGroup({
     required this.assistantId,
@@ -572,9 +699,9 @@ class _McpGroup extends StatelessWidget {
     if (assistant == null) return const SliverToBoxAdapter();
     final conversationScoped =
         assistant.allowConversationMcp && conversationId != null;
-    final conversation = conversationId != null
-        ? context.select<ChatService?, Conversation?>(
-            (chat) => chat?.getConversation(conversationId!),
+    final conversation = conversationScoped
+        ? context.select<ChatService, Conversation?>(
+            (chat) => chat.getConversation(conversationId!),
           )
         : null;
     final inherited = !ConversationMcpSettings.isOverridden(conversation);
@@ -716,13 +843,6 @@ class _McpGroup extends StatelessWidget {
                   ),
                 );
               }
-              final scope = server.scopeFor(conversation);
-              final status = scope == null
-                  ? mcp.statusFor(server.id)
-                  : mcp.statusForScope(scope);
-              final tools = scope == null
-                  ? server.declaredTools
-                  : mcp.cachedWorkspaceTools(scope);
               return Padding(
                 padding: EdgeInsets.only(
                   top: index == 0 || rows[index - 1].server == null ? 0 : 8,
@@ -737,15 +857,14 @@ class _McpGroup extends StatelessWidget {
                         size: 20,
                         radius: 7,
                         showBackground: false,
-                        status: status == McpStatus.connected ? null : status,
+                        status: mcp.statusFor(server.id) == McpStatus.connected
+                            ? null
+                            : mcp.statusFor(server.id),
                       ),
                       label: server.name,
                       selected: selected.contains(server.id),
-                      detail: status == McpStatus.onDemand
-                          ? l10n.mcpStatusOnDemand
-                          : scope != null && status != McpStatus.connected
-                          ? null
-                          : '${tools.where((tool) => tool.enabled).length}/${tools.length}',
+                      detail:
+                          '${server.tools.where((tool) => tool.enabled).length}/${server.tools.length}',
                       onTap: () => unawaited(
                         setSelected(server.id, !selected.contains(server.id)),
                       ),
@@ -756,7 +875,7 @@ class _McpGroup extends StatelessWidget {
                             unawaited(setSelected(server.id, value)),
                       ),
                     ),
-                    McpToolConnectionStatus(serverId: server.id, scope: scope),
+                    McpToolConnectionStatus(serverId: server.id),
                   ],
                 ),
               );

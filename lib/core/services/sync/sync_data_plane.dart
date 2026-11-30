@@ -16,6 +16,7 @@ import 'sync_family_registry.dart';
 import 'sync_merge.dart';
 import 'sync_models.dart';
 import 'workspace_content_sync.dart';
+import '../plugins/plugin_directory_sync.dart';
 
 /// Everything sync needs from the stores, in one place: manifest building,
 /// subtree and business-row reading, transactional apply, and the reload tail
@@ -31,6 +32,7 @@ class SyncDataPlane {
     this.businessPreferences,
     this.reloader,
     this.skillDirectories,
+    this.pluginDirectories,
     this.workspaceContent,
     this.recycle,
     BlobFileHasher? fileHasher,
@@ -55,6 +57,12 @@ class SyncDataPlane {
   /// record still converges on its own but no body is transferred.
   final SkillDirectorySync? skillDirectories;
 
+  /// Plugin folders, the same carriage as skill bodies one kind over: a
+  /// plugin's record says it exists, its folder hash says which folder it is.
+  /// Null in tests with no plugin support, where records still converge and
+  /// no folder ever moves.
+  final PluginDirectorySync? pluginDirectories;
+
   /// Managed workspace *content* (slice 18): the folder behind a workspace row.
   /// Null in conversation-only tests, where the records still travel and no
   /// file ever moves.
@@ -76,6 +84,9 @@ class SyncDataPlane {
   /// Wire name of the skill entity kind — the single authority for it lives on
   /// `BusinessEntityKind`.
   static String get skillWire => BusinessEntityKind.skill.wireName;
+
+  /// Wire name of the plugin entity kind, same single authority.
+  static String get pluginWire => BusinessEntityKind.plugin.wireName;
 
   /// The two families this class still reads by name: the preference rows, which
   /// travel beside the entity map rather than inside it, and the part rows, which
@@ -136,15 +147,27 @@ class SyncDataPlane {
       for (final ref in entityRefs)
         if (ref.kindWire == skillWire) ref.id,
     };
+    final pluginIds = {
+      for (final ref in entityRefs)
+        if (ref.kindWire == pluginWire) ref.id,
+    };
     final dirHashes = await _directoryHashes(skillIds);
+    final pluginDirHashes = await _pluginDirectoryHashes(pluginIds);
     final entities = <String, Map<String, SyncManifestEntry>>{};
     for (final ref in entityRefs) {
-      final digest = ref.kindWire == skillWire
-          ? combineSkillDigest(
-              ref.digest,
-              dirHashes[ref.id] ?? missingSkillBody,
-            )
-          : ref.digest;
+      // A folder edit does not move the record's clock, so the folder hash is
+      // the only thing that can make it visible to the plan — for a skill
+      // body and a plugin folder alike.
+      final diskHash = switch (ref.kindWire) {
+        final kind when kind == skillWire =>
+          dirHashes[ref.id] ?? missingSkillBody,
+        final kind when kind == pluginWire =>
+          pluginDirHashes[ref.id] ?? missingSkillBody,
+        _ => null,
+      };
+      final digest = diskHash == null
+          ? ref.digest
+          : combineSkillDigest(ref.digest, diskHash);
       (entities[ref.kindWire] ??=
           <String, SyncManifestEntry>{})[ref.id] = SyncManifestEntry(
         updatedAtUs: ref.updatedAtUs,
@@ -1003,6 +1026,62 @@ class SyncDataPlane {
     return _directoryHashes(ids);
   }
 
+  /// Folder hashes for [ids], or an empty map when this device has no plugin
+  /// support (conversation-only tests).
+  Future<Map<String, String>> _pluginDirectoryHashes(Set<String> ids) async {
+    final dirs = pluginDirectories;
+    if (dirs == null || ids.isEmpty) return const {};
+    await dirs.sweep();
+    return dirs.hashesOf(ids);
+  }
+
+  /// Every installed plugin's folder hash — the manifest's plugin table.
+  Future<Map<String, String>> pluginDirHashes() async {
+    final ids = await businessRepository.syncEntityIds(pluginWire);
+    return _pluginDirectoryHashes(ids);
+  }
+
+  /// Extracts a received plugin zip and merges it into the installed folder.
+  /// False means nothing was installed.
+  Future<bool> applyPluginBlob({
+    required String pluginId,
+    required String dirHash,
+    required File zip,
+  }) async {
+    final dirs = pluginDirectories;
+    if (dirs == null) return false;
+    final current = await dirs.hashOf(pluginId);
+    // Already this content: nothing to do, and re-extracting would rewrite the
+    // folder for no reason.
+    if (current == dirHash) return true;
+    await dirs.applyZip(pluginId, await zip.readAsBytes(), remoteIsNewer: true);
+    return true;
+  }
+
+  /// The zip for one plugin when its folder still hashes to [dirHash]; null
+  /// when it moved on since the manifest was published.
+  Future<File?> pluginBlobForHash({
+    required String pluginId,
+    required String dirHash,
+  }) async {
+    final dirs = pluginDirectories;
+    if (dirs == null) return null;
+    return dirs.zipToCache(pluginId: pluginId, dirHash: dirHash);
+  }
+
+  /// The zip for whichever local plugin currently hashes to [contentHash],
+  /// after a restart cleared the published set.
+  Future<File?> pluginBlobForContentHash(String contentHash) async {
+    final dirs = pluginDirectories;
+    if (dirs == null) return null;
+    for (final entry in (await pluginDirHashes()).entries) {
+      if (entry.value == contentHash) {
+        return dirs.zipToCache(pluginId: entry.key, dirHash: contentHash);
+      }
+    }
+    return null;
+  }
+
   /// The blob manifest for exactly the rows about to travel: every
   /// `kelivo-file` URI they reference that this device can serve, plus one
   /// directory entry per skill record being sent.
@@ -1050,6 +1129,22 @@ class SyncDataPlane {
       for (final row in business.entities[skillWire] ?? const [])
         if (row['id'] is String) row['id'] as String,
     };
+    final sentPluginIds = {
+      for (final row in business.entities[pluginWire] ?? const [])
+        if (row['id'] is String) row['id'] as String,
+    };
+    if (sentPluginIds.isNotEmpty && pluginDirectories != null) {
+      final hashes = await _pluginDirectoryHashes(sentPluginIds);
+      for (final entry in hashes.entries) {
+        entries.add(
+          SyncBlobEntry(
+            kind: SyncBlobEntry.kindPluginDir,
+            key: entry.key,
+            contentHash: entry.value,
+          ),
+        );
+      }
+    }
     if (sentSkillIds.isNotEmpty && skillDirectories != null) {
       final hashes = await _directoryHashes(sentSkillIds);
       for (final entry in hashes.entries) {
@@ -1063,6 +1158,27 @@ class SyncDataPlane {
       }
     }
     return entries;
+  }
+
+  /// The plugin folders this device must still fetch from the peer's manifest.
+  ///
+  /// The peer advertises one `plugin-dir` entry per plugin it is sending; a
+  /// folder this device already holds at that hash needs nothing. Unlike a
+  /// skill body there is no adoption arc — [PluginDirectorySync.applyZip] merges
+  /// the peer's copy into the local one, so "fetch it" is always safe.
+  Future<List<SyncBlobEntry>> neededPluginBlobs(
+    List<SyncBlobEntry> entries,
+  ) async {
+    final dirs = pluginDirectories;
+    if (dirs == null) return const [];
+    final needed = <SyncBlobEntry>[];
+    for (final entry in entries) {
+      if (entry.kind != SyncBlobEntry.kindPluginDir) continue;
+      final mine = await dirs.hashOf(entry.key);
+      if (mine == entry.contentHash) continue;
+      needed.add(entry);
+    }
+    return needed;
   }
 
   /// Which of the peer's file entries this device must still fetch.

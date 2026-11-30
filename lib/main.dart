@@ -89,6 +89,7 @@ import 'core/database/private_data_storage.dart';
 import 'core/database/app_database.dart';
 import 'core/database/business_migration_engine.dart';
 import 'core/database/business_preferences.dart';
+import 'core/database/business_data.dart';
 import 'core/database/business_repository.dart';
 import 'core/database/business_startup_gate.dart';
 import 'core/database/chat_database_gateway.dart';
@@ -1035,6 +1036,17 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => PluginProvider(
             directoryLoader: AppDirectories.getPluginsDirectory,
+            // The row is what tells a paired device the plugin exists; the
+            // folder rides sync on its own schedule, as a skill body does.
+            writeSyncRow: (id, row) async {
+              final store = databaseLease.extensionEntityStore;
+              final kind = BusinessEntityKind.plugin.extensionKind!;
+              if (row == null) {
+                await store.delete(kind, id);
+              } else {
+                await store.upsert(kind, id, row);
+              }
+            },
           ),
         ),
         ChangeNotifierProvider(

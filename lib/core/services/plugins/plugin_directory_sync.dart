@@ -21,7 +21,13 @@ import 'plugin_manifest.dart';
 /// `union` rule is **merged** with the local copy instead of replaced, so two
 /// devices writing the same day's ledger keep both sets of records.
 class PluginDirectorySync {
-  PluginDirectorySync(this.root, {this.scratchRoot});
+  PluginDirectorySync(this.root, {this.scratchRoot, this.preserveBody});
+
+  /// Called with a folder about to be overwritten by a peer's copy, so the
+  /// losing content reaches the recycle bin instead of vanishing. Returning
+  /// false means this device keeps no copy of what was displaced.
+  final Future<bool> Function(String pluginId, Directory displaced)?
+  preserveBody;
 
   /// The plugins root (`<appData>/plugins`).
   final Directory root;
@@ -75,6 +81,12 @@ class PluginDirectorySync {
     List<PluginMergeRule> rules = const <PluginMergeRule>[],
   }) async {
     final target = _pluginDir(pluginId);
+    final preserve = preserveBody;
+    if (preserve != null && await target.exists()) {
+      // Everything the merge replaces is staged to the bin *before* a byte of
+      // it changes: a copy taken afterwards would already be the peer's.
+      await preserve(pluginId, target);
+    }
     final staging = _scratch(pluginId);
     if (await staging.exists()) await staging.delete(recursive: true);
     await staging.create(recursive: true);

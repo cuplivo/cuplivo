@@ -14,6 +14,7 @@ import '../../../core/services/plugins/plugin_data_store.dart';
 import '../../../core/services/plugins/plugin_events.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
+import '../../../core/services/plugins/plugin_directory_sync.dart';
 
 /// Owns the plugin services for the whole app: one catalog, one host, one
 /// creator, created on first use.
@@ -25,7 +26,14 @@ class PluginProvider extends ChangeNotifier {
     required this.directoryLoader,
     this.locale = 'en',
     Future<ByteData> Function(String key)? assets,
+    this.writeSyncRow,
   }) : _assets = assets ?? rootBundle.load;
+
+  /// Writes or removes the business row that tells a peer this plugin exists
+  /// — the row is immediate; the folder travels on the next sync cycle. A
+  /// null row means "this plugin is gone". Null hook: local-only build.
+  final Future<void> Function(String id, Map<String, Object?>? row)?
+  writeSyncRow;
 
   final Future<Directory> Function() directoryLoader;
 
@@ -162,6 +170,7 @@ class PluginProvider extends ChangeNotifier {
       await catalog.installBuiltin(summary.id);
     }
     await refresh();
+    await _publishRow(summary.id);
   }
 
   Future<void> setEnabled(PluginSummary summary, bool enabled) async {
@@ -176,6 +185,30 @@ class PluginProvider extends ChangeNotifier {
     await _host?.stop(summary.id);
     await catalog.remove(summary.id, keepData: keepData);
     await refresh();
+    await writeSyncRow?.call(summary.id, null);
+  }
+
+  /// The row a peer reads, built from what is on disk right now: the manifest
+  /// for its identity, the folder hash for its content clock. Written on
+  /// install, and once per refresh for an enabled plugin so a folder edit
+  /// reaches the peer as a changed hash rather than as silence.
+  Future<void> _publishRow(String id) async {
+    final sink = writeSyncRow;
+    if (sink == null) return;
+    final entries = await catalog.scan();
+    final entry = entries.where((entry) => entry.id == id).firstOrNull;
+    final manifest = entry?.manifest;
+    if (manifest == null) return;
+    final hash = await PluginDirectorySync(await directoryLoader()).hashOf(id);
+    await sink(id, {
+      'id': id,
+      'version': manifest.version,
+      'api': '${manifest.api}',
+      'enabled': await catalog.isEnabled(id),
+      'installedAt': DateTime.now().toUtc().toIso8601String(),
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      'dirHash': hash ?? '',
+    });
   }
 
   /// The plugin ids that contribute [slot], enabled only, in install order.

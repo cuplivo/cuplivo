@@ -107,7 +107,7 @@ import 'sync_limits.dart';
 /// v10 peer would read one page as the whole conversation and delete every row
 /// the other pages carried, which is why this is a refusal and not a field a
 /// reader may ignore.
-const int kSyncProtocolVersion = 11;
+const int kSyncProtocolVersion = 12;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons

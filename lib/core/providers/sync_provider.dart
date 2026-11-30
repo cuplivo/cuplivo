@@ -29,6 +29,7 @@ import '../services/sync/tailcat_pair_qr.dart';
 import '../services/sync/tailcat_remote_service.dart';
 import '../services/sync/windows_firewall.dart';
 import '../services/sync/workspace_content_sync.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `unreachable`, `no_certificate`,
@@ -651,6 +652,22 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           if (recycle == null) return false;
           final entry = await recycle.stageSkillBody(
             skillId: skillId,
+            source: displaced,
+            origin: RecycleOrigin.remote,
+            reason: RecycleReason.overwritten,
+          );
+          return entry != null;
+        },
+      ),
+      // Plugin folders ride the same carriage one kind over: the row says the
+      // plugin exists, the folder blob makes it run. A folder a peer's version
+      // overwrites is handed to the recycle bin, like a skill body.
+      pluginDirectories: PluginDirectorySync(
+        await AppDirectories.getPluginsDirectory(),
+        preserveBody: (pluginId, displaced) async {
+          if (recycle == null) return false;
+          final entry = await recycle.stageSkillBody(
+            skillId: pluginId,
             source: displaced,
             origin: RecycleOrigin.remote,
             reason: RecycleReason.overwritten,

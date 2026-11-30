@@ -23,7 +23,6 @@ void main() {
       containsAll(const ['create_memory', 'edit_memory', 'delete_memory']),
     );
     expect(LocalToolNames.all, [
-      LocalToolNames.generateImage,
       LocalToolNames.timeInfo,
       LocalToolNames.clipboard,
       LocalToolNames.textToSpeech,
@@ -40,6 +39,11 @@ void main() {
       LocalToolNames.remindersQuery,
       LocalToolNames.remindersCreate,
       LocalToolNames.remindersComplete,
+      LocalToolNames.generateImage,
+      LocalToolNames.delegate,
+      LocalToolNames.awaitJob,
+      LocalToolNames.sendMessage,
+      LocalToolNames.interrupt,
     ]);
   });
 }

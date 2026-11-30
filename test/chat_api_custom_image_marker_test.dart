@@ -323,7 +323,7 @@ void main() {
     });
 
     test(
-      'assistant ImagePart has no image_url; media moves to following user',
+      'assistant ImagePart has no image_url and does not move to the following user',
       () async {
         final body = await _sendAndCaptureRequestBody((baseUrl) async {
           final dir = await Directory.systemTemp.createTemp(
@@ -375,26 +375,19 @@ void main() {
           expect(assistantContent, 'here is an image');
         }
 
+        // Cuplivo's rule, not upstream's: a picture the assistant made never
+        // goes back on the wire, so it does not move to the following user
+        // either. The model read its own old work as a fresh upload and kept
+        // discussing pictures from hours ago, attributing them to the user.
+        // `view_image` is the way back to it.
         final user = messages.last;
         expect(user['role'], 'user');
-        final userParts = (user['content'] as List)
-            .cast<Map<String, dynamic>>();
-        expect(userParts.any((part) => part['type'] == 'image_url'), isTrue);
-        expect(
-          userParts.any(
-            (part) =>
-                part['type'] == 'image_url' &&
-                ((part['image_url'] as Map)['url'] as String).startsWith(
-                  'data:image/png;base64,',
-                ),
-          ),
-          isTrue,
-        );
+        expect(user['content'], 'what do you see?');
       },
     );
 
     test(
-      'assistant List image_url without sidecar moves to following user',
+      'assistant List image_url without sidecar is stripped, not moved',
       () async {
         const dataUrl =
             'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -445,20 +438,11 @@ void main() {
           expect(assistantContent, 'here is an image');
         }
 
+        // Same rule as above: the assistant's List image is stripped and not
+        // handed to the last user — the request carries its text only.
         final user = messages.last;
         expect(user['role'], 'user');
-        final userParts = (user['content'] as List)
-            .cast<Map<String, dynamic>>();
-        expect(
-          userParts.any(
-            (part) =>
-                part['type'] == 'image_url' &&
-                ((part['image_url'] as Map)['url'] as String) == dataUrl,
-          ),
-          isTrue,
-          reason:
-              'embedded assistant List image_url must move to the last user',
-        );
+        expect(user['content'], 'what do you see?');
       },
     );
 
@@ -623,7 +607,7 @@ void main() {
     );
 
     test(
-      'tool follow-up keeps historical assistant media on last user',
+      'tool follow-up keeps the assistant picture off the wire',
       () async {
         final dir = await Directory.systemTemp.createTemp(
           'kelivo_tool_asst_media_',
@@ -730,16 +714,12 @@ void main() {
         expect(requestBodies, hasLength(2));
         final secondMessages = (requestBodies[1]['messages'] as List)
             .cast<Map>();
+        // Cuplivo does not hand the assistant's own picture to the user turn:
+        // the text is the only thing that travels, and `view_image` recalls the
+        // bytes. Upstream moves the media instead, which made the model treat
+        // its old work as a fresh upload.
         final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
-        expect(userMsg['content'], isA<List>());
-        final parts = (userMsg['content'] as List).cast<Map<String, dynamic>>();
-        expect(
-          parts.any((part) => part['type'] == 'image_url'),
-          isTrue,
-          reason:
-              'second request must keep stashed assistant ImagePart on the '
-              'last user even when that user is no longer array-tail',
-        );
+        expect(userMsg['content'], 'use a tool about that image');
       },
     );
 
@@ -855,7 +835,7 @@ void main() {
     });
 
     test(
-      'List-shaped user content still receives stashed assistant media',
+      'List-shaped user content receives no stashed assistant media',
       () async {
         final dir = await Directory.systemTemp.createTemp(
           'kelivo_list_user_asst_',
@@ -969,23 +949,23 @@ void main() {
         expect(requestBodies, hasLength(2));
         final secondMessages = (requestBodies[1]['messages'] as List)
             .cast<Map>();
+        // Same rule one shape over: list-shaped user content keeps its text and
+        // receives no stashed assistant media. The fixture's user turn is a
+        // list already, so the text is read out of it.
         final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
-        expect(userMsg['content'], isA<List>());
-        final parts = (userMsg['content'] as List).cast<Map<String, dynamic>>();
+        final content = userMsg['content'];
+        final text = content is List
+            ? [
+                for (final part in content.cast<Map>())
+                  if (part['type'] == 'text') part['text'] as String,
+              ].join()
+            : content as String;
+        expect(text, 'use a tool about that image');
         expect(
-          parts.any(
-            (part) =>
-                part['type'] == 'text' &&
-                part['text'] == 'use a tool about that image',
-          ),
+          content is! List ||
+              content.cast<Map>().every((part) => part['type'] != 'image_url'),
           isTrue,
-        );
-        expect(
-          parts.any((part) => part['type'] == 'image_url'),
-          isTrue,
-          reason:
-              'List-shaped user content must still receive stashed assistant '
-              'ImagePart media on tool follow-up',
+          reason: 'the assistant picture must not ride on the user turn',
         );
       },
     );

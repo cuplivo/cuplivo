@@ -13,6 +13,85 @@ class ApiKeyManager {
   factory ApiKeyManager() => _instance;
   ApiKeyManager._internal();
 
+  static const _builtInKeyMask = 'kelivo';
+  static const _kelivoPayload = <int>[
+    24,
+    14,
+    65,
+    2,
+    69,
+    3,
+    2,
+    19,
+    92,
+    54,
+    41,
+    12,
+    3,
+    81,
+    91,
+    54,
+    41,
+    9,
+    25,
+    86,
+    95,
+  ];
+
+  static const _seanTrialPayload = <int>[
+    24,
+    14,
+    65,
+    36,
+    33,
+    23,
+    62,
+    31,
+    31,
+    63,
+    50,
+    9,
+    92,
+    8,
+    40,
+    30,
+    24,
+    3,
+    32,
+    20,
+    89,
+    34,
+    21,
+    27,
+    4,
+    41,
+    45,
+    15,
+    78,
+    38,
+    40,
+    40,
+    93,
+    43,
+    58,
+    9,
+    40,
+    82,
+    47,
+    81,
+    70,
+    14,
+    14,
+    39,
+    57,
+    6,
+    37,
+    1,
+    29,
+    6,
+    27,
+  ];
+
   final Map<String, int> _roundRobinIndexMap = {}; // providerId -> index
   final Map<String, int> _keyUsageMap = {}; // keyId -> total uses (ephemeral)
 
@@ -24,7 +103,28 @@ class ApiKeyManager {
         if (selected.key != null) return selected.key!.key;
       }
     } catch (_) {}
-    return provider.apiKey;
+    if (provider.apiKey.trim().isNotEmpty) return provider.apiKey;
+    final uri = Uri.tryParse(provider.baseUrl);
+    if (uri == null || uri.scheme != 'https' || uri.port != 443) {
+      return provider.apiKey;
+    }
+    final payload = switch (uri.host) {
+      'api.psycheas.top' => _kelivoPayload,
+      'speed.toter.me'
+          when provider.id == 'Sean AI' &&
+              provider.providerType == ProviderKind.openai &&
+              (uri.path == '/v1' || uri.path == '/v1/') =>
+        _seanTrialPayload,
+      _ => null,
+    };
+    if (payload == null) return provider.apiKey;
+
+    // Decode only for requests; keep built-in keys out of saved settings.
+    final mask = _builtInKeyMask.codeUnits;
+    return String.fromCharCodes([
+      for (var i = 0; i < payload.length; i++)
+        payload[i] ^ mask[i % mask.length],
+    ]);
   }
 
   KeySelectionResult selectForProvider(ProviderConfig provider) {

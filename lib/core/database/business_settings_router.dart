@@ -158,6 +158,14 @@ final class BusinessKeyRegistry {
       PolicyReason.syncCompanionOfEntity,
       'The sidebar\'s mixed assistant/group order. The owners are rows, but their own sort_order no longer carries this order.',
     ),
+    'creation_composer_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'creation_topic_view_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
     'instruction_injections_active_ids_by_assistant_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.syncCompanionOfEntity,
@@ -685,6 +693,18 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
+    'display_text_attachment_limit_mib_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_token_footer_items_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_token_footer_placement_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
     'display_app_font_is_google_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
@@ -729,11 +749,23 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
+    'display_chat_image_info_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_chat_image_link_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
     'display_chat_input_background_opacity_light_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
     'display_chat_message_background_style_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_chat_math_font_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
@@ -1003,6 +1035,10 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
+    'display_use_legacy_details_block_style_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
     'display_use_new_assistant_avatar_ux_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
@@ -1016,6 +1052,14 @@ final class BusinessKeyRegistry {
       PolicyReason.deviceViewState,
     ),
     'mobile_assistant_detail_outline_enabled_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_entries_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_show_customize_in_more_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
@@ -1170,6 +1214,10 @@ final class BusinessKeyRegistry {
     'context_log_enabled_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.runtimeDiagnostics,
+    ),
+    'conversation_search_recent_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
     ),
     'log_auto_delete_days_v1': KeyRule(
       KeyPolicy.backupOnly,

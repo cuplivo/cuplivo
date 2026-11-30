@@ -1321,10 +1321,11 @@ Widget _iosNavRow(
   final interactive = onTap != null;
   return Padding(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-    child: Row(
-      children: [
-        Expanded(
-          child: _TactileRow(
+    child: LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(
+            child: _TactileRow(
             onTap: onTap,
             haptics: true,
             builder: (pressed) {
@@ -1378,37 +1379,43 @@ Widget _iosNavRow(
           ),
         ),
         if (tip != null) TipIcon(message: tip),
-        // The trailing group stays a non-flex child: the label's Expanded
-        // absorbs the surplus, which is what keeps the value and the chevron
-        // flush right. Bounding what goes in here is the value's own job — a
-        // row whose value is too wide to fit belongs to a different shape, not
-        // to a shared helper that would re-lay out every other row.
-        GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (detailText != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Text(
-                    detailText,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: cs.onSurface.withValues(alpha: 0.6),
+        // The trailing group keeps its natural width so the value and the
+        // chevron stay flush right, but it is bounded to half the row: past
+        // that the value ellipsizes instead of squeezing the label to a sliver.
+        // Both halves are needed — an unbounded group starves the label, a
+        // flexible one leaves a gap between the value and the row's edge.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.5),
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (detailText != null)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text(
+                        detailText,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: cs.onSurface.withValues(alpha: 0.6),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              if (accessory != null) accessory,
-              if (interactive)
-                Icon(Lucide.ChevronRight, size: 16, color: cs.onSurface),
-            ],
+                if (accessory != null) accessory,
+                if (interactive)
+                  Icon(Lucide.ChevronRight, size: 16, color: cs.onSurface),
+              ],
+            ),
           ),
         ),
-      ],
+        ],
+      ),
     ),
   );
 }

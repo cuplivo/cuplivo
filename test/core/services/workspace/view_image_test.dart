@@ -58,6 +58,18 @@ void main() {
   late Directory skills;
   late WorkspaceToolsService service;
 
+  // The downloader refuses when the machine routes through a proxy. These cases
+  // are about downloading, not about detection, and a developer with
+  // HTTP_PROXY exported would otherwise see them fail for the environment.
+  late String Function(Uri) previousFindProxy;
+  setUp(() {
+    previousFindProxy = workspaceImageFindProxy;
+    workspaceImageFindProxy = (_) => 'DIRECT';
+  });
+  tearDown(() {
+    workspaceImageFindProxy = previousFindProxy;
+  });
+
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('view_image_');
     workspace = Directory(p.join(tmp.path, 'workspace'))..createSync();

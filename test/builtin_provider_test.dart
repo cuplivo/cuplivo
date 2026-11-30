@@ -139,9 +139,27 @@ void main() {
         );
         await request.response.close();
       });
-      final config = ProviderConfig.defaultsFor('KelivoIN').copyWith(
+      // An OpenAI-compatible provider whose `auto` model reasons through the
+      // effort dialect. Built here rather than borrowed from a retired
+      // built-in: the point of the case is the request shape, not the vendor.
+      final config = ProviderConfig(
+        id: 'auto-provider',
+        enabled: true,
+        name: 'auto-provider',
         apiKey: 'user-key',
         baseUrl: 'http://${server.address.address}:${server.port}/v1',
+        providerType: ProviderKind.openai,
+        chatPath: '/chat/completions',
+        models: const ['auto'],
+        modelOverrides: const {
+          'auto': {
+            'type': 'chat',
+            'input': ['text'],
+            'output': ['text'],
+            'abilities': ['tool', 'reasoning'],
+            'reasoning': {'dialect': 'openaiReasoningEffort'},
+          },
+        },
       );
       const tools = [
         {

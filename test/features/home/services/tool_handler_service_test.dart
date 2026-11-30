@@ -1,34 +1,81 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:Kelivo/core/models/conversation_mcp_settings.dart';
-import 'package:Kelivo/core/models/conversation.dart';
-import 'package:Kelivo/core/models/tool_permission_mode.dart';
-import 'package:Kelivo/core/models/image_context.dart';
-import 'package:Kelivo/core/services/api/request_image_context.dart';
-import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/core/models/conversation_mcp_settings.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/models/tool_permission_mode.dart';
+import 'package:Cuplivo/core/models/image_context.dart';
+import 'package:Cuplivo/core/services/api/request_image_context.dart';
+import 'package:Cuplivo/core/services/api/tool_call_cancellation.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcp_client/mcp_client.dart' as mcp;
 import 'package:provider/provider.dart';
 
-import 'package:Kelivo/core/models/assistant.dart';
-import 'package:Kelivo/core/models/tool_schema_override.dart';
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/providers/mcp_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/mcp/mcp_tool_service.dart';
-import 'package:Kelivo/core/services/search/search_tool_service.dart';
-import 'package:Kelivo/utils/mcp_structured_image.dart';
-import 'package:Kelivo/features/home/services/local_tools_service.dart';
-import 'package:Kelivo/features/home/services/tool_approval_service.dart';
-import 'package:Kelivo/features/home/services/tool_handler_service.dart';
+import 'package:Cuplivo/core/models/assistant.dart';
+import 'package:Cuplivo/core/models/tool_schema_override.dart';
+import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/mcp_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/mcp/mcp_tool_service.dart';
+import 'package:Cuplivo/core/services/search/search_tool_service.dart';
+import 'package:Cuplivo/utils/mcp_structured_image.dart';
+import 'package:Cuplivo/features/home/services/local_tools_service.dart';
+import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
+import 'package:Cuplivo/features/home/services/tool_handler_service.dart';
 
 import '../../../support/business_test_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'a drawing call reaches the image service rather than the unhandled error',
+    (tester) async {
+      // `generate_image` is offered by the catalog and by LocalToolNames.all,
+      // so a handler without a branch for it answers `tool_disabled` — which is
+      // what a model reports as "the system says the tool is disabled" while the
+      // user sees nothing at all. The branch must answer as the image service.
+      final chat = _RecallChat();
+      final assistants = AssistantProvider(
+        preferences: createBusinessTestPreferences(),
+      );
+      final mcpProvider = McpProvider(
+        preferences: createBusinessTestPreferences(),
+      );
+      final toolSvc = McpToolService();
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(chat.dispose);
+      addTearDown(assistants.dispose);
+      addTearDown(mcpProvider.dispose);
+      addTearDown(toolSvc.dispose);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await assistants.loaded;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ChatService>.value(value: chat),
+            ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+            ChangeNotifierProvider<McpProvider>.value(value: mcpProvider),
+            ChangeNotifierProvider<McpToolService>.value(value: toolSvc),
+          ],
+          child: const SizedBox.shrink(),
+        ),
+      );
+      final handler = ToolHandlerService(
+        contextProvider: tester.element(find.byType(SizedBox)),
+      ).buildToolCallHandler(settings, null, conversationId: 'chat')!;
+      final result = ClientToolResult.fromHandler(
+        await handler('generate_image', {'prompt': 'a cat'}),
+      );
+      final decoded = jsonDecode(result.content) as Map;
+      expect(decoded['error'], isNot('tool_disabled'));
+      expect(decoded['error'], isNot('unknown_tool'));
+      expect(result.content, contains('image generation tool is unavailable'));
+    },
+  );
 
   testWidgets(
     'image recall checks the current switch during an existing request',

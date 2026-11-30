@@ -1,5 +1,5 @@
-import 'package:Kelivo/core/models/sidebar_layout.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/models/sidebar_layout.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/business_test_harness.dart';
@@ -53,10 +53,22 @@ void main() {
       encodeSidebarEntries(entries),
       defaultDesktopSidebarEntries,
     );
-    expect(restored.keys, orderedEquals(entries.keys));
+    // Decoding fills anything the stored layout does not name, so the two
+    // entries added after it was written arrive in their default position —
+    // after it — instead of being dropped.
+    expect(
+      restored.keys,
+      orderedEquals([
+        ...entries.keys,
+        SidebarEntry.markdownImage,
+        SidebarEntry.lanSync,
+      ]),
+    );
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.more), [
       SidebarEntry.storage,
       SidebarEntry.search,
+      SidebarEntry.markdownImage,
+      SidebarEntry.lanSync,
     ]);
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.hidden), [
       SidebarEntry.history,

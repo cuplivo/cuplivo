@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/models/media_creation.dart';
-import 'package:Kelivo/core/models/provider_oauth.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/media/adapters/openai_images.dart';
-import 'package:Kelivo/core/services/media/media_adapter.dart';
-import 'package:Kelivo/core/services/media/media_request.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
+import 'package:Cuplivo/core/models/provider_oauth.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/media/adapters/openai_images.dart';
+import 'package:Cuplivo/core/services/media/media_adapter.dart';
+import 'package:Cuplivo/core/services/media/media_request.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

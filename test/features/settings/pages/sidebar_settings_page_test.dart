@@ -1,9 +1,9 @@
-import 'package:Kelivo/core/models/sidebar_layout.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/features/settings/pages/sidebar_settings_page.dart';
-import 'package:Kelivo/features/settings/widgets/sidebar_entries_editor.dart';
-import 'package:Kelivo/icons/lucide_adapter.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/models/sidebar_layout.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/features/settings/pages/sidebar_settings_page.dart';
+import 'package:Cuplivo/features/settings/widgets/sidebar_entries_editor.dart';
+import 'package:Cuplivo/icons/lucide_adapter.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

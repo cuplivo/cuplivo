@@ -2758,7 +2758,7 @@ class SettingsProvider extends ChangeNotifier {
     final services = List<SearchServiceOptions>.from(_searchServices);
     final common = _searchCommonOptions;
     for (final s in services) {
-      if (s is BingLocalOptions || s is KelivoOptions) {
+      if (s is BingLocalOptions) {
         _searchConnection[s.id] = null;
         continue;
       }
@@ -6838,15 +6838,6 @@ Requirements:
   }
 
   // Search service settings
-  Future<bool> unlockKelivoSearch() async {
-    if (_searchServices.any((s) => s is KelivoOptions)) return false;
-    await setSearchServices([
-      ..._searchServices,
-      KelivoOptions(id: KelivoOptions.builtInId),
-    ]);
-    return true;
-  }
-
   Future<void> updateSearchService(
     SearchServiceOptions service, {
     required AvatarConfig? avatar,

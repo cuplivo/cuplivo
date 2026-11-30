@@ -7,11 +7,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Kelivo/core/providers/update_provider.dart';
-import 'package:Kelivo/core/services/update/update_manifest.dart';
-import 'package:Kelivo/core/services/update/update_downloader.dart';
-import 'package:Kelivo/core/services/update/update_installer.dart';
-import 'package:Kelivo/core/services/update/update_source.dart';
+import 'package:Cuplivo/core/providers/update_provider.dart';
+import 'package:Cuplivo/core/services/update/update_manifest.dart';
+import 'package:Cuplivo/core/services/update/update_downloader.dart';
+import 'package:Cuplivo/core/services/update/update_installer.dart';
+import 'package:Cuplivo/core/services/update/update_source.dart';
 
 final manifestJson = {
   'version': '1.3.7',

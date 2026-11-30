@@ -225,7 +225,7 @@ class UpdateManifest {
   }
 
   Uri get releasePage =>
-      Uri.https('github.com', '/Chevey339/kelivo/releases/tag/v$version');
+      Uri.https('github.com', '/cuplivo/cuplivo/releases/tag/v$version');
   static final downloadPage = Uri.https('kelivo.psycheas.top', '/downloads');
   static final appStore = Uri.https('apps.apple.com', '/app/id6752122930');
   List<Uri> packageUrls(UpdatePlatform platform) {
@@ -236,7 +236,7 @@ class UpdateManifest {
       if (!platform.target.isLinuxManualPackage)
         Uri.https(
           'github.com',
-          '/Chevey339/kelivo/releases/download/v$version/$name',
+          '/cuplivo/cuplivo/releases/download/v$version/$name',
         ),
     ];
   }

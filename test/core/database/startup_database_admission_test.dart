@@ -4,13 +4,14 @@ import 'dart:isolate';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-import 'package:Kelivo/core/database/app_database.dart';
-import 'package:Kelivo/core/database/database_installation_gate.dart';
-import 'package:Kelivo/core/database/database_upgrade_io.dart';
-import 'package:Kelivo/core/database/schema_migrations.dart';
-import 'package:Kelivo/core/services/backup/restore_durability.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/database_installation_gate.dart';
+import 'package:Cuplivo/core/database/database_upgrade_io.dart';
+import 'package:Cuplivo/core/database/schema_migrations.dart';
+import 'package:Cuplivo/core/services/backup/restore_durability.dart';
 
 import '../../support/recovery_fault_durability.dart';
 import 'generated_schema/schema_v5.dart' as v5;
@@ -240,7 +241,9 @@ void main() {
       var triedDuringBackup = false;
       final durability = FaultDurability()
         ..onSync = (copy) async {
-          if (copy.path != '${file.path}.upgrade-copy.tmp') return;
+          // Windows spells the same file with backslashes; a string compare
+          // here means the injected fault silently never fires.
+          if (!p.equals(copy.path, '${file.path}.upgrade-copy.tmp')) return;
           final writer = sqlite.sqlite3.open(file.path);
           try {
             expect(

@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/api/chat_api_service.dart';
-import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/api/chat_api_service.dart';
+import 'package:Cuplivo/core/utils/multimodal_input_utils.dart';
 
 ProviderConfig _openAiConfig(String baseUrl, {bool useResponseApi = false}) {
   return ProviderConfig(
@@ -323,7 +323,7 @@ void main() {
     });
 
     test(
-      'assistant ImagePart has no image_url; media moves to following user',
+      'assistant ImagePart has no image_url and does not move to the following user',
       () async {
         final body = await _sendAndCaptureRequestBody((baseUrl) async {
           final dir = await Directory.systemTemp.createTemp(
@@ -375,26 +375,19 @@ void main() {
           expect(assistantContent, 'here is an image');
         }
 
+        // Cuplivo's rule, not upstream's: a picture the assistant made never
+        // goes back on the wire, so it does not move to the following user
+        // either. The model read its own old work as a fresh upload and kept
+        // discussing pictures from hours ago, attributing them to the user.
+        // `view_image` is the way back to it.
         final user = messages.last;
         expect(user['role'], 'user');
-        final userParts = (user['content'] as List)
-            .cast<Map<String, dynamic>>();
-        expect(userParts.any((part) => part['type'] == 'image_url'), isTrue);
-        expect(
-          userParts.any(
-            (part) =>
-                part['type'] == 'image_url' &&
-                ((part['image_url'] as Map)['url'] as String).startsWith(
-                  'data:image/png;base64,',
-                ),
-          ),
-          isTrue,
-        );
+        expect(user['content'], 'what do you see?');
       },
     );
 
     test(
-      'assistant List image_url without sidecar moves to following user',
+      'assistant List image_url without sidecar is stripped, not moved',
       () async {
         const dataUrl =
             'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -445,20 +438,11 @@ void main() {
           expect(assistantContent, 'here is an image');
         }
 
+        // Same rule as above: the assistant's List image is stripped and not
+        // handed to the last user — the request carries its text only.
         final user = messages.last;
         expect(user['role'], 'user');
-        final userParts = (user['content'] as List)
-            .cast<Map<String, dynamic>>();
-        expect(
-          userParts.any(
-            (part) =>
-                part['type'] == 'image_url' &&
-                ((part['image_url'] as Map)['url'] as String) == dataUrl,
-          ),
-          isTrue,
-          reason:
-              'embedded assistant List image_url must move to the last user',
-        );
+        expect(user['content'], 'what do you see?');
       },
     );
 
@@ -622,126 +606,118 @@ void main() {
       },
     );
 
-    test(
-      'tool follow-up keeps historical assistant media on last user',
-      () async {
-        final dir = await Directory.systemTemp.createTemp(
-          'kelivo_tool_asst_media_',
+    test('tool follow-up keeps the assistant picture off the wire', () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'kelivo_tool_asst_media_',
+      );
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final file = File('${dir.path}/assistant.png');
+      await file.writeAsBytes(const [9, 8, 7, 6]);
+
+      final requestBodies = <Map<String, dynamic>>[];
+      var requestCount = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        await server.close(force: true);
+      });
+
+      server.listen((request) async {
+        requestCount += 1;
+        final raw = await utf8.decoder.bind(request).join();
+        requestBodies.add((jsonDecode(raw) as Map).cast<String, dynamic>());
+
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType(
+          'text',
+          'event-stream',
+          charset: 'utf-8',
         );
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        final file = File('${dir.path}/assistant.png');
-        await file.writeAsBytes(const [9, 8, 7, 6]);
 
-        final requestBodies = <Map<String, dynamic>>[];
-        var requestCount = 0;
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        addTearDown(() async {
-          await server.close(force: true);
-        });
-
-        server.listen((request) async {
-          requestCount += 1;
-          final raw = await utf8.decoder.bind(request).join();
-          requestBodies.add((jsonDecode(raw) as Map).cast<String, dynamic>());
-
-          request.response.statusCode = HttpStatus.ok;
-          request.response.headers.contentType = ContentType(
-            'text',
-            'event-stream',
-            charset: 'utf-8',
-          );
-
-          if (requestCount == 1) {
-            request.response.write(
-              'data: ${jsonEncode({
-                'id': 'cmpl-1',
-                'object': 'chat.completion.chunk',
-                'choices': [
-                  {
-                    'index': 0,
-                    'delta': {
-                      'role': 'assistant',
-                      'content': 'checking',
-                      'tool_calls': [
-                        {
-                          'index': 0,
-                          'id': 'call_asst_media_1',
-                          'type': 'function',
-                          'function': {'name': 'lookup', 'arguments': '{}'},
-                        },
-                      ],
-                    },
-                    'finish_reason': 'tool_calls',
+        if (requestCount == 1) {
+          request.response.write(
+            'data: ${jsonEncode({
+              'id': 'cmpl-1',
+              'object': 'chat.completion.chunk',
+              'choices': [
+                {
+                  'index': 0,
+                  'delta': {
+                    'role': 'assistant',
+                    'content': 'checking',
+                    'tool_calls': [
+                      {
+                        'index': 0,
+                        'id': 'call_asst_media_1',
+                        'type': 'function',
+                        'function': {'name': 'lookup', 'arguments': '{}'},
+                      },
+                    ],
                   },
-                ],
-              })}\n\n',
-            );
-          } else {
-            request.response.write(
-              'data: ${jsonEncode({
-                'id': 'cmpl-2',
-                'object': 'chat.completion.chunk',
-                'choices': [
-                  {
-                    'index': 0,
-                    'delta': {'role': 'assistant', 'content': 'done'},
-                    'finish_reason': 'stop',
-                  },
-                ],
-              })}\n\n',
-            );
-          }
-          request.response.write('data: [DONE]\n\n');
-          await request.response.close();
-        });
-
-        final baseUrl = 'http://${server.address.address}:${server.port}/v1';
-        await ChatApiService.sendMessageStream(
-          config: _openAiConfig(baseUrl),
-          modelId: 'gpt-4.1',
-          messages: [
-            {
-              'role': 'assistant',
-              'content': 'prior image',
-              multimodalInternalMediaPathsKey: [
-                {'uri': file.path, 'mime': 'image/png'},
-              ],
-            },
-            {'role': 'user', 'content': 'use a tool about that image'},
-          ],
-          tools: const [
-            {
-              'type': 'function',
-              'function': {
-                'name': 'lookup',
-                'description': 'Lookup helper',
-                'parameters': {
-                  'type': 'object',
-                  'properties': <String, dynamic>{},
+                  'finish_reason': 'tool_calls',
                 },
+              ],
+            })}\n\n',
+          );
+        } else {
+          request.response.write(
+            'data: ${jsonEncode({
+              'id': 'cmpl-2',
+              'object': 'chat.completion.chunk',
+              'choices': [
+                {
+                  'index': 0,
+                  'delta': {'role': 'assistant', 'content': 'done'},
+                  'finish_reason': 'stop',
+                },
+              ],
+            })}\n\n',
+          );
+        }
+        request.response.write('data: [DONE]\n\n');
+        await request.response.close();
+      });
+
+      final baseUrl = 'http://${server.address.address}:${server.port}/v1';
+      await ChatApiService.sendMessageStream(
+        config: _openAiConfig(baseUrl),
+        modelId: 'gpt-4.1',
+        messages: [
+          {
+            'role': 'assistant',
+            'content': 'prior image',
+            multimodalInternalMediaPathsKey: [
+              {'uri': file.path, 'mime': 'image/png'},
+            ],
+          },
+          {'role': 'user', 'content': 'use a tool about that image'},
+        ],
+        tools: const [
+          {
+            'type': 'function',
+            'function': {
+              'name': 'lookup',
+              'description': 'Lookup helper',
+              'parameters': {
+                'type': 'object',
+                'properties': <String, dynamic>{},
               },
             },
-          ],
-          onToolCall: (_, __, {toolCallId}) async => 'ok',
-        ).toList();
+          },
+        ],
+        onToolCall: (_, __, {toolCallId}) async => 'ok',
+      ).toList();
 
-        expect(requestBodies, hasLength(2));
-        final secondMessages = (requestBodies[1]['messages'] as List)
-            .cast<Map>();
-        final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
-        expect(userMsg['content'], isA<List>());
-        final parts = (userMsg['content'] as List).cast<Map<String, dynamic>>();
-        expect(
-          parts.any((part) => part['type'] == 'image_url'),
-          isTrue,
-          reason:
-              'second request must keep stashed assistant ImagePart on the '
-              'last user even when that user is no longer array-tail',
-        );
-      },
-    );
+      expect(requestBodies, hasLength(2));
+      final secondMessages = (requestBodies[1]['messages'] as List).cast<Map>();
+      // Cuplivo does not hand the assistant's own picture to the user turn:
+      // the text is the only thing that travels, and `view_image` recalls the
+      // bytes. Upstream moves the media instead, which made the model treat
+      // its old work as a fresh upload.
+      final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
+      expect(userMsg['content'], 'use a tool about that image');
+    });
 
     test('tool follow-up keeps bare userImagePaths on last user', () async {
       final dir = await Directory.systemTemp.createTemp(
@@ -855,7 +831,7 @@ void main() {
     });
 
     test(
-      'List-shaped user content still receives stashed assistant media',
+      'List-shaped user content receives no stashed assistant media',
       () async {
         final dir = await Directory.systemTemp.createTemp(
           'kelivo_list_user_asst_',
@@ -969,23 +945,23 @@ void main() {
         expect(requestBodies, hasLength(2));
         final secondMessages = (requestBodies[1]['messages'] as List)
             .cast<Map>();
+        // Same rule one shape over: list-shaped user content keeps its text and
+        // receives no stashed assistant media. The fixture's user turn is a
+        // list already, so the text is read out of it.
         final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
-        expect(userMsg['content'], isA<List>());
-        final parts = (userMsg['content'] as List).cast<Map<String, dynamic>>();
+        final content = userMsg['content'];
+        final text = content is List
+            ? [
+                for (final part in content.cast<Map>())
+                  if (part['type'] == 'text') part['text'] as String,
+              ].join()
+            : content as String;
+        expect(text, 'use a tool about that image');
         expect(
-          parts.any(
-            (part) =>
-                part['type'] == 'text' &&
-                part['text'] == 'use a tool about that image',
-          ),
+          content is! List ||
+              content.cast<Map>().every((part) => part['type'] != 'image_url'),
           isTrue,
-        );
-        expect(
-          parts.any((part) => part['type'] == 'image_url'),
-          isTrue,
-          reason:
-              'List-shaped user content must still receive stashed assistant '
-              'ImagePart media on tool follow-up',
+          reason: 'the assistant picture must not ride on the user turn',
         );
       },
     );

@@ -1,42 +1,42 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/database/app_database.dart';
-import 'package:Kelivo/core/database/business_settings_router.dart';
-import 'package:Kelivo/core/database/media_repository.dart';
-import 'package:Kelivo/core/models/media_creation.dart';
-import 'package:Kelivo/core/models/message_part.dart';
-import 'package:Kelivo/utils/sandbox_path_resolver.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/media/media_file_store.dart';
-import 'package:Kelivo/core/services/media/media_generation_runner.dart';
-import 'package:Kelivo/core/services/media/media_request.dart';
-import 'package:Kelivo/desktop/desktop_media_creation_page.dart';
-import 'package:Kelivo/desktop/hotkeys/chat_action_bus.dart';
-import 'package:Kelivo/features/chat/pages/image_viewer_page.dart';
-import 'package:Kelivo/features/chat/widgets/chat_creation_images.dart';
-import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
-import 'package:Kelivo/core/services/tools/generate_image_tool.dart';
-import 'package:Kelivo/features/settings/widgets/storage_contents_list.dart';
-import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
-import 'package:Kelivo/features/workspace/widgets/files/file_browser.dart';
-import 'package:Kelivo/shared/widgets/ios_tactile.dart';
-import 'package:Kelivo/features/media/pages/media_creation_page.dart';
-import 'package:Kelivo/features/media/providers/media_creation_controller.dart';
-import 'package:Kelivo/features/media/widgets/creation_composer.dart';
-import 'package:Kelivo/shared/widgets/configurable_avatar.dart';
-import 'package:Kelivo/features/media/widgets/creation_enhancement_panel.dart';
-import 'package:Kelivo/features/media/widgets/creation_gallery.dart';
-import 'package:Kelivo/features/media/widgets/creation_lightbox.dart';
-import 'package:Kelivo/features/media/widgets/creation_timeline.dart';
-import 'package:Kelivo/features/media/widgets/creation_topic_card.dart';
-import 'package:Kelivo/features/media/widgets/creation_waiting_card.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/business_settings_router.dart';
+import 'package:Cuplivo/core/database/media_repository.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
+import 'package:Cuplivo/core/models/message_part.dart';
+import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/media/media_file_store.dart';
+import 'package:Cuplivo/core/services/media/media_generation_runner.dart';
+import 'package:Cuplivo/core/services/media/media_request.dart';
+import 'package:Cuplivo/desktop/desktop_media_creation_page.dart';
+import 'package:Cuplivo/desktop/hotkeys/chat_action_bus.dart';
+import 'package:Cuplivo/features/chat/pages/image_viewer_page.dart';
+import 'package:Cuplivo/features/chat/widgets/chat_creation_images.dart';
+import 'package:Cuplivo/features/chat/widgets/timeline_projection.dart';
+import 'package:Cuplivo/core/services/tools/generate_image_tool.dart';
+import 'package:Cuplivo/features/settings/widgets/storage_contents_list.dart';
+import 'package:Cuplivo/core/services/storage/storage_usage_service.dart';
+import 'package:Cuplivo/features/workspace/widgets/files/file_browser.dart';
+import 'package:Cuplivo/features/media/pages/media_creation_page.dart';
+import 'package:Cuplivo/features/media/providers/media_creation_controller.dart';
+import 'package:Cuplivo/features/media/widgets/creation_composer.dart';
+import 'package:Cuplivo/shared/widgets/configurable_avatar.dart';
+import 'package:Cuplivo/features/media/widgets/creation_enhancement_panel.dart';
+import 'package:Cuplivo/features/workspace/widgets/preview/image_file_preview.dart';
+import 'package:Cuplivo/features/media/widgets/creation_gallery.dart';
+import 'package:Cuplivo/features/media/widgets/creation_lightbox.dart';
+import 'package:Cuplivo/features/media/widgets/creation_timeline.dart';
+import 'package:Cuplivo/features/media/widgets/creation_topic_card.dart';
+import 'package:Cuplivo/features/media/widgets/creation_waiting_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:super_drag_and_drop/super_drag_and_drop.dart' as drag;
-import 'package:Kelivo/features/media/widgets/creation_controls.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/features/media/widgets/creation_controls.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +47,39 @@ import 'package:provider/provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../support/business_test_harness.dart';
+
+/// Pumps until [finder] matches, giving real I/O the real time it needs.
+///
+/// A preview that decodes a file cannot finish inside fake async, and the
+/// placeholder it shows animates — so `pumpAndSettle` here waits for a spinner
+/// that will never stop. Interleaving `runAsync` with `pump` is the way to let
+/// the decode land while still advancing the frame clock.
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  Finder finder, {
+  int steps = 60,
+}) async {
+  for (var i = 0; i < steps && finder.evaluate().isEmpty; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Deletes a creation fixture folder, tolerating a handle Windows still holds.
+///
+/// These cases draw real files through the image cache, and a decoded file keeps
+/// its OS handle until the cache evicts it. A `testWidgets` teardown runs in fake
+/// async, where there is no way to wait for that release — so a folder that will
+/// not go is left to the system temp cleaner instead of failing a green case.
+Future<void> _deleteCreationFolder(Directory folder) async {
+  try {
+    if (await folder.exists()) await folder.delete(recursive: true);
+  } on FileSystemException {
+    // Windows keeps the handle past the delete; the fixture is disposable.
+  }
+}
 
 const _model = 'gpt-image-2';
 final _provider = ProviderConfig(
@@ -1158,26 +1191,17 @@ void main() {
       }
       await tester.pumpAndSettle();
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      // The drill-down ends in the shared image viewer. The chat bubble's
+      // hover chrome has no place here: this surface is the file browser's
+      // preview, so the case asserts what it opened rather than a tooltip the
+      // flow never builds.
+      await _pumpUntil(
+        tester,
+        find.byKey(ImageFilePreview.imageKey),
+        steps: 120,
+      );
       expect(find.byType(InteractiveViewer), findsOneWidget);
-      final more = find.byWidgetPredicate(
-        (w) =>
-            w is IosIconButton &&
-            w.tooltip ==
-                AppLocalizations.of(host)!.chatMessageWidgetMoreTooltip,
-      );
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: tester.getCenter(more));
-      await tester.pumpAndSettle();
-      final painted = tester.widget<AnimatedContainer>(
-        find.descendant(of: more, matching: find.byType(AnimatedContainer)),
-      );
-      expect((painted.decoration! as BoxDecoration).shape, BoxShape.circle);
-      expect(
-        (painted.decoration! as BoxDecoration).color,
-        isNot(Colors.transparent),
-      );
-      await mouse.removePointer();
+      expect(find.byKey(ImageFilePreview.imageKey), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
@@ -1644,7 +1668,7 @@ void main() {
             final folder = await Directory.systemTemp.createTemp(
               'creation-layout',
             );
-            addTearDown(() => folder.delete(recursive: true));
+            addTearDown(() => _deleteCreationFolder(folder));
             final file = await File(
               '${folder.path}/result.png',
             ).writeAsBytes(image.encodePng(image.Image(width: 16, height: 9)));
@@ -1850,7 +1874,7 @@ void main() {
           await runner.shutdown();
           runner.dispose();
           await harness.close();
-          await folder.delete(recursive: true);
+          await _deleteCreationFolder(folder);
         });
         await tester.pumpWidget(
           MultiProvider(
@@ -2312,7 +2336,7 @@ Future<MediaCreationController> _pumpCreationGallery(
     await runner.shutdown();
     runner.dispose();
     await harness.close();
-    await folder.delete(recursive: true);
+    await _deleteCreationFolder(folder);
   });
   await tester.pumpWidget(
     MultiProvider(

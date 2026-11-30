@@ -7,7 +7,7 @@ import '../models/stats_models.dart';
 import '../utils/stats_format.dart';
 import 'stats_labels.dart';
 import 'stats_section_card.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// Per-model usage. A wide card is a table; a narrow one is a list.
 class StatsModelCard extends StatefulWidget {

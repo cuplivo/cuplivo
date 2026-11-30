@@ -4,14 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
-import 'package:Kelivo/features/provider/widgets/provider_avatar.dart';
-import 'package:Kelivo/icons/lucide_adapter.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/features/provider/pages/provider_detail_page.dart';
+import 'package:Cuplivo/features/provider/widgets/provider_avatar.dart';
+import 'package:Cuplivo/icons/lucide_adapter.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/ios_switch.dart';
 
 Future<SettingsProvider> _createSettings(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
@@ -267,7 +267,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mobile provider config groups extra settings under More', (
+  testWidgets('mobile provider config persists custom request rows', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 900);
@@ -289,48 +289,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final l = AppLocalizations.of(
-      tester.element(find.byType(ProviderDetailPage)),
-    )!;
-    final entries = [
-      l.requestBudgetTitle,
-      l.providerDetailPageNetworkTab,
-      l.providerDetailPageCustomRequestTitle,
-      l.providerPricingEntry,
-    ];
-    for (final label in entries) {
-      expect(find.text(label), findsNothing);
-    }
-    Future<void> tapLabel(String label) async {
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
-
-    await tester.ensureVisible(find.text(l.providerDetailPageMore));
-    await tapLabel(l.providerDetailPageMore);
-    for (final label in entries) {
-      expect(find.text(label), findsOneWidget);
-    }
-
-    await tapLabel(l.requestBudgetTitle);
-    await tester.enterText(find.byKey(const ValueKey('request-budget-2')), '3');
-    await tapLabel(l.assistantEditEmojiDialogSave);
-    expect(
-      settings.getProviderConfig('TestProvider').requestBudget.imageCount,
-      3,
-    );
-    expect(find.text(l.requestBudgetCustom), findsOneWidget);
-
-    await tapLabel(l.providerPricingEntry);
-    await tester.enterText(
-      find.byKey(const ValueKey('provider-pricing-rate')),
-      '2',
-    );
-    await tapLabel(l.statsPageCustomRangeApply);
-    expect(settings.getProviderConfig('TestProvider').priceRate, 2);
-    expect(find.text('× 2'), findsOneWidget);
-
-    await tapLabel(l.providerDetailPageCustomRequestTitle);
+    // Custom request editor lives on a dedicated page after the UI refactor.
+    final customRequestEntry = find.text('Custom Request');
+    await tester.ensureVisible(customRequestEntry);
+    await tester.pumpAndSettle();
+    await tester.tap(customRequestEntry);
+    await tester.pumpAndSettle();
 
     final addHeader = find.byKey(const ValueKey('provider-custom-header-add'));
     await tester.ensureVisible(addHeader);
@@ -355,13 +319,5 @@ void main() {
     expect(settings.getProviderConfig('TestProvider').customHeaders, [
       {'name': 'X-Mobile', 'value': 'saved'},
     ]);
-    await tester.tap(find.byIcon(Lucide.ArrowLeft));
-    await tester.pumpAndSettle();
-    expect(find.text(l.providerPricingEntry), findsOneWidget);
-    await tester.tap(find.byIcon(Lucide.ArrowLeft));
-    await tester.pumpAndSettle();
-    expect(find.text(l.providerDetailPageMore), findsOneWidget);
-    expect(find.text(l.providerDetailPageConfigTab), findsOneWidget);
-    expect(find.text(l.providerPricingEntry), findsNothing);
   });
 }

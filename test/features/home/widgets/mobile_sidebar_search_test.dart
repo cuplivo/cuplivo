@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/features/home/widgets/mobile_sidebar_search.dart';
+import 'package:Cuplivo/features/home/widgets/mobile_sidebar_search.dart';
 
 void main() {
   testWidgets('a screen reader can open search from the sidebar entry', (

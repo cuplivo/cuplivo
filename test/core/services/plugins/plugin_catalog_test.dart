@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
 
 Future<void> writePlugin(
   Directory root,
@@ -290,5 +291,86 @@ void main() {
 
     await catalog.install(pluginDir);
     expect(await data.readAsString(), '["kept"]');
+  });
+
+  group('the install record', () {
+    test('a plugin reads as unmodified until a code file changes', () async {
+      await writePlugin(plugins, 'cpl-x');
+      await catalog.read('cpl-x');
+      // The record is written by an install; stand one in for the fixture.
+      await File(
+        p.join(plugins.path, 'cpl-x', 'plugin.json'),
+      ).writeAsString('{"changed":true}');
+      expect(await catalog.isModified('cpl-x'), isFalse);
+
+      await PluginInstallRecord.write(
+        Directory(p.join(plugins.path, 'cpl-x')),
+        PluginInstallRecord(
+          source: 'builtin',
+          version: '0.1.0',
+          installedAt: DateTime.utc(2026, 11, 30),
+          codeHash: (await PluginInstallRecord.codeHashOf(
+            Directory(p.join(plugins.path, 'cpl-x')),
+          ))!,
+        ),
+      );
+      expect(await catalog.isModified('cpl-x'), isFalse);
+
+      await File(
+        p.join(plugins.path, 'cpl-x', 'main.lua'),
+      ).writeAsString('function panel_state() return {} end -- mine');
+      expect(await catalog.isModified('cpl-x'), isTrue);
+    });
+
+    test('writing the plugin own data does not count as editing it', () async {
+      await writePlugin(plugins, 'cpl-x');
+      final dir = Directory(p.join(plugins.path, 'cpl-x'));
+      await PluginInstallRecord.write(
+        dir,
+        PluginInstallRecord(
+          source: 'builtin',
+          version: '0.1.0',
+          installedAt: DateTime.utc(2026, 11, 30),
+          codeHash: (await PluginInstallRecord.codeHashOf(dir))!,
+        ),
+      );
+
+      // The ledger changes every day and the record itself sits beside the
+      // code; neither may read as "the user edited this plugin".
+      await File(
+        p.join(dir.path, 'data', 'ledger', '2026-11-30.json'),
+      ).create(recursive: true);
+      await File(
+        p.join(dir.path, 'data', 'ledger', '2026-11-30.json'),
+      ).writeAsString('[{"at":1}]');
+      expect(await catalog.isModified('cpl-x'), isFalse);
+    });
+
+    test('an update stages the edited copy and keeps the data', () async {
+      // A builtin id, because an update is only ever "the bundled version of
+      // something this device already has".
+      await catalog.installBuiltin('cpl-hello');
+      final dir = Directory(p.join(plugins.path, 'cpl-hello'));
+      final original = File(p.join(dir.path, 'main.lua')).readAsStringSync();
+      await File(p.join(dir.path, 'main.lua')).writeAsString('-- mine');
+      await File(
+        p.join(dir.path, 'data', 'notes.json'),
+      ).create(recursive: true);
+      await File(p.join(dir.path, 'data', 'notes.json')).writeAsString('[]');
+
+      final staged = await catalog.updateBuiltin('cpl-hello');
+
+      // The edited copy is somewhere the user can find it, the plugin's own data
+      // survived, and the code went back to what ships.
+      expect(staged, isNotNull);
+      expect(
+        File(p.join(staged!.path, 'main.lua')).readAsStringSync(),
+        '-- mine',
+      );
+      expect(File(p.join(dir.path, 'data', 'notes.json')).existsSync(), isTrue);
+      expect(File(p.join(dir.path, 'main.lua')).readAsStringSync(), original);
+      // And the version record now describes the new install, not the old one.
+      expect(await catalog.isModified('cpl-hello'), isFalse);
+    });
   });
 }

@@ -20083,6 +20083,22 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => 'Yalnızca bu cihazda';
 
   @override
+  String get pluginUpdateAction => 'Güncelle';
+
+  @override
+  String get pluginUpdateModifiedTitle => 'Bu eklentiyi değiştirdiniz';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      'Güncelleme dosyalarınızı yeni sürümle değiştirir. Sizin kopyanız eklenti klasöründeki `.trash` içine taşınır, kaybolmaz.';
+
+  @override
+  String get pluginUpdateKeepMine => 'Benimki kalsın';
+
+  @override
+  String get pluginUpdateOverwrite => 'Yeni sürümü kullan';
+
+  @override
   String get pluginCapChatRead => 'Kullanım sayılarını oku';
 
   @override

@@ -20312,6 +20312,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => 'Только на этом устройстве';
 
   @override
+  String get pluginUpdateAction => 'Обновить';
+
+  @override
+  String get pluginUpdateModifiedTitle => 'Вы изменили этот плагин';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      'Обновление заменит ваши файлы новой версией. Ваша копия переместится в `.trash` в папке плагинов и не потеряется.';
+
+  @override
+  String get pluginUpdateKeepMine => 'Оставить моё';
+
+  @override
+  String get pluginUpdateOverwrite => 'Взять новую версию';
+
+  @override
   String get pluginCapChatRead => 'Читать счётчики';
 
   @override

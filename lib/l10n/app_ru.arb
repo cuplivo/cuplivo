@@ -5784,6 +5784,26 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "Надпись на переключателе: код и данные плагина не синхронизируются, остаются на устройстве."
   },
+  "pluginUpdateAction": "Обновить",
+  "@pluginUpdateAction": {
+    "description": "Кнопка на строке плагина: установить новую версию, поставляемую с приложением."
+  },
+  "pluginUpdateModifiedTitle": "Вы изменили этот плагин",
+  "@pluginUpdateModifiedTitle": {
+    "description": "Вы изменили этот плагин"
+  },
+  "pluginUpdateModifiedBody": "Обновление заменит ваши файлы новой версией. Ваша копия переместится в `.trash` в папке плагинов и не потеряется.",
+  "@pluginUpdateModifiedBody": {
+    "description": "Текст диалога: обновление заменяет изменённые файлы, копия пользователя сохраняется."
+  },
+  "pluginUpdateKeepMine": "Оставить моё",
+  "@pluginUpdateKeepMine": {
+    "description": "Кнопка диалога: отменить обновление и оставить версию пользователя."
+  },
+  "pluginUpdateOverwrite": "Взять новую версию",
+  "@pluginUpdateOverwrite": {
+    "description": "Кнопка диалога: принять обновление, заменив изменённые пользователем файлы."
+  },
   "pluginCapChatRead": "Читать счётчики",
   "pluginCapChatWrite": "Писать в чаты",
   "pluginCapEvents": "Получать события",

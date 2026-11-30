@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'plugin_manifest.dart';
 import 'package:flutter/foundation.dart';
+import 'plugin_install_record.dart';
 
 /// One directory under `<appData>/plugins`, whether or not it is a valid plugin.
 ///
@@ -168,6 +169,11 @@ class PluginCatalog {
       await entity.copy(destination.path);
     }
     await _swapIn(manifest.id, staging, target);
+    await _recordInstall(
+      manifest.id,
+      source: 'builtin',
+      version: manifest.version,
+    );
     return manifest;
   }
 
@@ -226,9 +232,10 @@ class PluginCatalog {
       final data = await read('$base$name');
       final destination = File(p.join(staging.path, name));
       await destination.parent.create(recursive: true);
-      await destination.writeAsBytes(data.buffer.asUint8List());
+      await destination.writeAsBytes(_bytesOf(data));
     }
     await _swapIn(id, staging, target);
+    await _recordInstall(id, source: 'zip', version: manifest.version);
     return manifest;
   }
 
@@ -325,6 +332,90 @@ class PluginCatalog {
   }
 
   /// Removes the plugin. `keepData` leaves `<id>/data` behind for a reinstall.
+  /// Writes the `.install.json` baseline: the version this device now has, and
+  /// the hash its code files had the moment they landed.
+  Future<void> _recordInstall(
+    String id, {
+    required String source,
+    required String version,
+  }) async {
+    final dir = _dir(id);
+    final hash = await PluginInstallRecord.codeHashOf(dir);
+    if (hash == null) return;
+    await PluginInstallRecord.write(
+      dir,
+      PluginInstallRecord(
+        source: source,
+        version: version,
+        installedAt: DateTime.now().toUtc(),
+        codeHash: hash,
+      ),
+    );
+  }
+
+  /// The version this device installed, without reading the whole manifest.
+  Future<String?> installedVersion(String id) async {
+    final dir = _dir(id);
+    if (!await dir.exists()) return null;
+    final record = await PluginInstallRecord.read(dir);
+    if (record != null) return record.version;
+    final entry = await read(id);
+    return entry?.manifest?.version;
+  }
+
+  /// True when the folder no longer matches what was installed — the user
+  /// edited it. A plugin with no record counts as unmodified: there is nothing
+  /// to compare against, and refusing to update forever would be worse.
+  Future<bool> isModified(String id) async {
+    final dir = _dir(id);
+    if (!await dir.exists()) return false;
+    final record = await PluginInstallRecord.read(dir);
+    if (record == null) return false;
+    final current = await PluginInstallRecord.codeHashOf(dir);
+    return current != null && current != record.codeHash;
+  }
+
+  /// Where a replaced folder goes: `<plugins>/.trash/<id>-<stamp>/`.
+  ///
+  /// Not the recycle bin service: that one stages typed bodies (a skill body, a
+  /// conversation) and a plugin folder is not one of its kinds yet. A folder the
+  /// user can rename back is the honest minimum, and it is visible in a listing
+  /// rather than buried.
+  Future<Directory?> _stageForUpdate(String id) async {
+    final dir = _dir(id);
+    if (!await dir.exists()) return null;
+    final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
+    final trash = Directory(p.join(directory.path, '.trash', '$id-$stamp'));
+    await trash.create(recursive: true);
+    // Code only: `data/` is the user's, and an update keeps it where it is.
+    await for (final entity in dir.list(followLinks: false)) {
+      if (p.basename(entity.path) == dataDirName) continue;
+      await entity.rename(p.join(trash.path, p.basename(entity.path)));
+    }
+    return trash;
+  }
+
+  /// Installs [id], replacing whatever is there and keeping `data/`.
+  ///
+  /// Returns the folder a modified copy was moved to, or null when nothing had
+  /// been edited. An update never merges: a new version's files are the whole
+  /// program, and half of one is not a program (U-Versioning B).
+  Future<Directory?> updateBuiltin(String id) async {
+    final modified = await isModified(id);
+    final staged = modified ? await _stageForUpdate(id) : null;
+    final target = _dir(id);
+    // Whatever the old version left behind goes, except the user's data: a file
+    // the new version dropped must not survive as a surprise import.
+    if (await target.exists()) {
+      await for (final entity in target.list(followLinks: false)) {
+        if (p.basename(entity.path) == dataDirName) continue;
+        await entity.delete(recursive: true);
+      }
+    }
+    await installBuiltin(id);
+    return staged;
+  }
+
   Future<void> remove(String id, {bool keepData = true}) async {
     final dir = _dir(id);
     if (!await dir.exists()) return;

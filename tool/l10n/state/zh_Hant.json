@@ -5798,5 +5798,10 @@
   "pluginCapTheme": "d92f564d4d7966725d9aaea503ea782180ca9c3ca9ff2332761fbe4dd92ed379",
   "pluginManageLabel": "23abd4daa3f35c129ba74d72376d1bec39f7b197ef56f09f9532371c3d027982",
   "pluginConsentFootnote": "c0feb476516932a755be93708d625841e0d69208dad04c26713f3e1c11a2d7b3",
-  "pluginDetailThisDeviceOnly": "693591bc3e7ffd7678e13ce9991d21d3e933104490c35c03aa936d5b39e60052"
+  "pluginDetailThisDeviceOnly": "693591bc3e7ffd7678e13ce9991d21d3e933104490c35c03aa936d5b39e60052",
+  "pluginUpdateAction": "ad97744f100d994921e9a7c304300e7cad67d9a5fa2cf24684d1cf38a246cf51",
+  "pluginUpdateModifiedTitle": "921f9a5b61c67c31e4c3f1445ff5ee7773b12426228675d146c2cac5ab929209",
+  "pluginUpdateModifiedBody": "4bd8f387c62d023d43fc1342b19dd72f6b3ebc7376d2859f1e58814b4d1edef2",
+  "pluginUpdateKeepMine": "62f36edfa4123578411cd12cec0f194fdb4444422ff955cfccac3e1142f5e241",
+  "pluginUpdateOverwrite": "3d9a3a4a40cebbddda28d9661b1ac51f123444e8e6dfd0cc9eae98e4bfda1967"
 }

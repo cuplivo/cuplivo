@@ -19980,6 +19980,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => 'Keep on this device';
 
   @override
+  String get pluginUpdateAction => 'Update';
+
+  @override
+  String get pluginUpdateModifiedTitle => 'You changed this plugin';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      'Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.';
+
+  @override
+  String get pluginUpdateKeepMine => 'Keep mine';
+
+  @override
+  String get pluginUpdateOverwrite => 'Use new version';
+
+  @override
   String get pluginCapChatRead => 'Read usage counts';
 
   @override

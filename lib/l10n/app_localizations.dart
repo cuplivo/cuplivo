@@ -34818,6 +34818,36 @@ abstract class AppLocalizations {
   /// **'Keep on this device'**
   String get pluginDetailThisDeviceOnly;
 
+  /// Button on a plugin row that installs the newer version bundled with the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get pluginUpdateAction;
+
+  /// You changed this plugin
+  ///
+  /// In en, this message translates to:
+  /// **'You changed this plugin'**
+  String get pluginUpdateModifiedTitle;
+
+  /// Dialog body explaining that updating replaces the user's edited files, and where their copy goes. Keep it concrete.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.'**
+  String get pluginUpdateModifiedBody;
+
+  /// Dialog button that cancels the update and keeps the user's version.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep mine'**
+  String get pluginUpdateKeepMine;
+
+  /// Dialog button that accepts the update, replacing the user's edited files.
+  ///
+  /// In en, this message translates to:
+  /// **'Use new version'**
+  String get pluginUpdateOverwrite;
+
   /// Capability label shown on a plugin's detail page.
   ///
   /// In en, this message translates to:

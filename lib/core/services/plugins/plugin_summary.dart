@@ -23,6 +23,9 @@ class PluginSummary {
     this.hasPanel = false,
     this.slotRefreshSeconds = const <String, int>{},
     this.capabilities = const <String>[],
+    this.version,
+    this.updateVersion,
+    this.modified = false,
   });
 
   final String id;
@@ -53,7 +56,20 @@ class PluginSummary {
   /// is absent renders once.
   final Map<String, int> slotRefreshSeconds;
 
+  /// The bundled version when it is newer than [version], else null. A row
+  /// shows an update affordance exactly when this is set.
+  final String? updateVersion;
+
+  /// The folder no longer matches what was installed — the user edited it.
+  /// Only ever consulted when [updateVersion] is set: an edit is not news by
+  /// itself, and saying so on a plugin that will never update is noise.
+  final bool modified;
+
+  /// The version this device has, as the install record knows it.
+  final String? version;
+
   bool get broken => error != null;
+  bool get canUpdate => updateVersion != null;
 
   static PluginSummary fromEntry(
     PluginEntry entry, {
@@ -61,12 +77,18 @@ class PluginSummary {
     required bool enabled,
     required bool availableBuiltin,
     String locale = 'en',
+    String? version,
+    String? updateVersion,
+    bool modified = false,
   }) {
     final manifest = entry.manifest;
     final iconPath = manifest == null || manifest.icon.isEmpty
         ? null
         : p.join(root.path, entry.id, manifest.icon);
     return PluginSummary(
+      version: version ?? manifest?.version,
+      updateVersion: updateVersion,
+      modified: modified,
       id: entry.id,
       name: manifest?.displayName(locale) ?? entry.id,
       description: manifest?.displayDescription(locale) ?? '',

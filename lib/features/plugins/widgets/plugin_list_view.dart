@@ -7,6 +7,8 @@ import '../pages/plugin_panel_page.dart';
 import '../providers/plugin_provider.dart';
 import 'plugin_consent_card.dart';
 import 'plugin_list.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../features/settings/widgets/custom_theme_widgets.dart';
 
 /// The list body, shared by the mobile page and the desktop settings pane.
 ///
@@ -36,6 +38,34 @@ class _PluginListViewState extends State<PluginListView> {
     );
     if (!agreed || !mounted) return;
     await _report(provider.install(summary));
+  }
+
+  /// Applies a newer bundled version. A plugin the user edited is asked
+  /// about first — the update replaces the folder, and their copy moves to
+  /// `.trash` rather than disappearing (U-Versioning B).
+  Future<void> _update(PluginProvider provider, PluginSummary summary) async {
+    if (summary.modified) {
+      final l10n = AppLocalizations.of(context)!;
+      final go = await showAppDialog<bool>(
+        context,
+        child: AlertDialog(
+          title: Text(l10n.pluginUpdateModifiedTitle),
+          content: Text(l10n.pluginUpdateModifiedBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.pluginUpdateKeepMine),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.pluginUpdateOverwrite),
+            ),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
+    await _report(provider.update(summary));
   }
 
   Future<void> _refresh() async {
@@ -106,6 +136,7 @@ class _PluginListViewState extends State<PluginListView> {
           onInstall: (tile) => _install(provider, tile.summary),
           onToggle: (tile, enabled) =>
               _report(provider.setEnabled(tile.summary, enabled)),
+          onUpdate: (tile) => _update(provider, tile.summary),
         );
       },
     );

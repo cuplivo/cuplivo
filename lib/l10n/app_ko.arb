@@ -5784,6 +5784,26 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "플러그인의 코드와 데이터를 동기화하지 않고 이 기기에만 두게 하는 스위치의 라벨."
   },
+  "pluginUpdateAction": "업데이트",
+  "@pluginUpdateAction": {
+    "description": "앱에 포함된 새 버전 플러그인을 설치하는 버튼."
+  },
+  "pluginUpdateModifiedTitle": "이 플러그인을 수정했습니다",
+  "@pluginUpdateModifiedTitle": {
+    "description": "이 플러그인을 수정했습니다"
+  },
+  "pluginUpdateModifiedBody": "업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 `.trash`로 옮겨집니다.",
+  "@pluginUpdateModifiedBody": {
+    "description": "업데이트가 사용자가 수정한 파일을 대체하며 원본이 어디로 가는지 설명하는 대화 상자 본문."
+  },
+  "pluginUpdateKeepMine": "내 것 유지",
+  "@pluginUpdateKeepMine": {
+    "description": "업데이트를 취소하고 사용자 버전을 유지하는 대화 상자 버튼."
+  },
+  "pluginUpdateOverwrite": "새 버전 사용",
+  "@pluginUpdateOverwrite": {
+    "description": "업데이트를 수락해 사용자가 수정한 파일을 대체하는 대화 상자 버튼."
+  },
   "pluginCapChatRead": "사용량 집계 읽기",
   "pluginCapChatWrite": "대화에 쓰기",
   "pluginCapEvents": "이벤트 받기",

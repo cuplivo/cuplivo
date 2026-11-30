@@ -7218,6 +7218,26 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "开关文案：让插件的代码和数据不参与同步，只留在当前设备。"
   },
+  "pluginUpdateAction": "更新",
+  "@pluginUpdateAction": {
+    "description": "按钮：把随应用一起提供的新版插件装上。"
+  },
+  "pluginUpdateModifiedTitle": "你改过这个插件",
+  "@pluginUpdateModifiedTitle": {
+    "description": "你改过这个插件"
+  },
+  "pluginUpdateModifiedBody": "更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。",
+  "@pluginUpdateModifiedBody": {
+    "description": "对话框正文：说明更新会替换用户改过的文件，以及那份副本去了哪里。"
+  },
+  "pluginUpdateKeepMine": "保留我的",
+  "@pluginUpdateKeepMine": {
+    "description": "对话框按钮：取消更新，保留用户的版本。"
+  },
+  "pluginUpdateOverwrite": "用新版覆盖",
+  "@pluginUpdateOverwrite": {
+    "description": "对话框按钮：接受更新，替换用户改过的文件。"
+  },
   "pluginCapChatRead": "读取用量计数",
   "pluginCapChatWrite": "写入对话",
   "pluginCapEvents": "接收事件",

@@ -1,0 +1,36 @@
+# TODO
+
+## 版本与更新
+
+- [x] 安装时写 `.install.json`（来源、版本、代码摘要）
+- [x] `PluginCatalog.isModified` / `installedVersion`
+- [x] 列表行「更新」按钮 + 有改动时的确认对话框
+- [x] ARB 文案（7 语种）
+- [x] 测试：改过 / 没改过 / 改 data 不算改
+- [ ] 详情页显示可更新
+
+## 样例插件
+
+- [x] `cpl-hello`、`cpl-token-ratio`
+- [ ] `selection.actions` 槽位挂进快捷工具条（U 已定：直接放入）
+- [ ] `cpl-new-words` 生词本（选中 → 记录 → 面板复习）
+- [ ] `cpl-chinese-checkers` / `cpl-abyss` / `cpl-mini-phone`（各自槽位先挂）
+
+## 同步
+
+- [x] 实体 kind、family、`plugin-dir` blob、行写入、仅本机、协议 12
+- [ ] 两引擎端到端测试（接线唯一的空白证明）
+- [ ] 确认业务行删除的传播语义
+- [ ] 行里的 `dirHash` 会变旧，改由实时哈希或刷新时更新
+
+## 已知缺陷
+
+- [ ] `stop()` 与启动中的 `_starting` 竞争（评审 L8）
+- [ ] 账本 60 KiB 上限后静默停记（需重编内核）
+- [ ] guest 内存无上限（需重编内核）
+- [ ] `recordKey` 声明了但合并器不读
+
+## 收尾
+
+- [ ] 推送 `feat/plugin`
+- [ ] `CONTEXT.md` 补插件一节

@@ -25751,6 +25751,26 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "Label of the switch that stops a plugin's code and data from syncing to paired devices. On the plugin's detail page."
   },
+  "pluginUpdateAction": "Update",
+  "@pluginUpdateAction": {
+    "description": "Button on a plugin row that installs the newer version bundled with the app."
+  },
+  "pluginUpdateModifiedTitle": "You changed this plugin",
+  "@pluginUpdateModifiedTitle": {
+    "description": "You changed this plugin"
+  },
+  "pluginUpdateModifiedBody": "Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.",
+  "@pluginUpdateModifiedBody": {
+    "description": "Dialog body explaining that updating replaces the user's edited files, and where their copy goes. Keep it concrete."
+  },
+  "pluginUpdateKeepMine": "Keep mine",
+  "@pluginUpdateKeepMine": {
+    "description": "Dialog button that cancels the update and keeps the user's version."
+  },
+  "pluginUpdateOverwrite": "Use new version",
+  "@pluginUpdateOverwrite": {
+    "description": "Dialog button that accepts the update, replacing the user's edited files."
+  },
   "pluginCapChatRead": "Read usage counts",
   "@pluginCapChatRead": {
     "description": "Capability label shown on a plugin's detail page."

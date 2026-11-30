@@ -18871,6 +18871,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => '只保存在这台设备';
 
   @override
+  String get pluginUpdateAction => '更新';
+
+  @override
+  String get pluginUpdateModifiedTitle => '你改过这个插件';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。';
+
+  @override
+  String get pluginUpdateKeepMine => '保留我的';
+
+  @override
+  String get pluginUpdateOverwrite => '用新版覆盖';
+
+  @override
   String get pluginCapChatRead => '读取用量计数';
 
   @override
@@ -37790,6 +37806,22 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginDetailThisDeviceOnly => '只保存在这台设备';
+
+  @override
+  String get pluginUpdateAction => '更新';
+
+  @override
+  String get pluginUpdateModifiedTitle => '你改过这个插件';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。';
+
+  @override
+  String get pluginUpdateKeepMine => '保留我的';
+
+  @override
+  String get pluginUpdateOverwrite => '用新版覆盖';
 
   @override
   String get pluginCapChatRead => '读取用量计数';
@@ -56761,6 +56793,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginDetailThisDeviceOnly => '只儲存在這台裝置';
+
+  @override
+  String get pluginUpdateAction => '更新';
+
+  @override
+  String get pluginUpdateModifiedTitle => '你改過這個外掛';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '更新會用新版取代你的檔案。你那份會移到外掛目錄的 `.trash` 裡，不會丟。';
+
+  @override
+  String get pluginUpdateKeepMine => '保留我的';
+
+  @override
+  String get pluginUpdateOverwrite => '用新版取代';
 
   @override
   String get pluginCapChatRead => '讀取用量計數';

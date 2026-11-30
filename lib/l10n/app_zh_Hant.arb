@@ -5784,6 +5784,26 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "開關文案：讓外掛的程式碼與資料不參與同步，只留在目前裝置。"
   },
+  "pluginUpdateAction": "更新",
+  "@pluginUpdateAction": {
+    "description": "按鈕：安裝隨應用程式提供的新版外掛。"
+  },
+  "pluginUpdateModifiedTitle": "你改過這個外掛",
+  "@pluginUpdateModifiedTitle": {
+    "description": "你改過這個外掛"
+  },
+  "pluginUpdateModifiedBody": "更新會用新版取代你的檔案。你那份會移到外掛目錄的 `.trash` 裡，不會丟。",
+  "@pluginUpdateModifiedBody": {
+    "description": "對話框主體：說明更新會取代使用者改過的檔案，以及那份副本去了哪裡。"
+  },
+  "pluginUpdateKeepMine": "保留我的",
+  "@pluginUpdateKeepMine": {
+    "description": "對話框按鈕：取消更新，保留使用者的版本。"
+  },
+  "pluginUpdateOverwrite": "用新版取代",
+  "@pluginUpdateOverwrite": {
+    "description": "對話框按鈕：接受更新，取代使用者改過的檔案。"
+  },
   "pluginCapChatRead": "讀取用量計數",
   "pluginCapChatWrite": "寫入對話",
   "pluginCapEvents": "接收事件",

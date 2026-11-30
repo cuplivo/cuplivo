@@ -5784,6 +5784,26 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "Eklentinin kodu ve verisinin eşitlenmesini durduran, yalnızca bu cihazda kalmasını sağlayan anahtarın etiketi."
   },
+  "pluginUpdateAction": "Güncelle",
+  "@pluginUpdateAction": {
+    "description": "Uygulamayla gelen yeni eklenti sürümünü kuran düğme."
+  },
+  "pluginUpdateModifiedTitle": "Bu eklentiyi değiştirdiniz",
+  "@pluginUpdateModifiedTitle": {
+    "description": "Bu eklentiyi değiştirdiniz"
+  },
+  "pluginUpdateModifiedBody": "Güncelleme dosyalarınızı yeni sürümle değiştirir. Sizin kopyanız eklenti klasöründeki `.trash` içine taşınır, kaybolmaz.",
+  "@pluginUpdateModifiedBody": {
+    "description": "Güncellemenin kullanıcının değiştirdiği dosyaları değiştirdiğini ve kopyasının nereye gittiğini açıklayan iletişim kutusu metni."
+  },
+  "pluginUpdateKeepMine": "Benimki kalsın",
+  "@pluginUpdateKeepMine": {
+    "description": "Güncellemeyi iptal edip kullanıcının sürümünü koruyan iletişim kutusu düğmesi."
+  },
+  "pluginUpdateOverwrite": "Yeni sürümü kullan",
+  "@pluginUpdateOverwrite": {
+    "description": "Kullanıcının değiştirdiği dosyaları değiştirerek güncellemeyi kabul eden düğme."
+  },
   "pluginCapChatRead": "Kullanım sayılarını oku",
   "pluginCapChatWrite": "Sohbetlere yaz",
   "pluginCapEvents": "Olayları al",

@@ -19367,6 +19367,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => '이 기기에만 보관';
 
   @override
+  String get pluginUpdateAction => '업데이트';
+
+  @override
+  String get pluginUpdateModifiedTitle => '이 플러그인을 수정했습니다';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 `.trash`로 옮겨집니다.';
+
+  @override
+  String get pluginUpdateKeepMine => '내 것 유지';
+
+  @override
+  String get pluginUpdateOverwrite => '새 버전 사용';
+
+  @override
   String get pluginCapChatRead => '사용량 집계 읽기';
 
   @override

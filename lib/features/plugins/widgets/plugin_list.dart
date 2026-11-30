@@ -37,6 +37,7 @@ class PluginsList extends StatelessWidget {
     this.onManage,
     this.onInstall,
     this.onToggle,
+    this.onUpdate,
   });
 
   final List<PluginTileData> installed;
@@ -48,6 +49,10 @@ class PluginsList extends StatelessWidget {
   final void Function(PluginTileData tile)? onManage;
   final void Function(PluginTileData tile)? onInstall;
   final void Function(PluginTileData tile, bool enabled)? onToggle;
+
+  /// Applies a newer bundled version. Present only while one is available,
+  /// so the row shows the button exactly when it can do something.
+  final void Function(PluginTileData tile)? onUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +81,9 @@ class PluginsList extends StatelessWidget {
                 onToggle: onToggle == null
                     ? null
                     : (value) => onToggle!(tile, value),
+                onUpdate: onUpdate == null || !tile.summary.canUpdate
+                    ? null
+                    : () => onUpdate!(tile),
               ),
             ),
         ],
@@ -134,12 +142,14 @@ class PluginCard extends StatelessWidget {
     this.onManage,
     this.onInstall,
     this.onToggle,
+    this.onUpdate,
   });
 
   final PluginTileData tile;
   final VoidCallback? onTap;
   final VoidCallback? onManage;
   final VoidCallback? onInstall;
+  final VoidCallback? onUpdate;
   final ValueChanged<bool>? onToggle;
 
   @override
@@ -229,6 +239,13 @@ class PluginCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 _InstallButton(onPressed: onInstall!),
               ],
+              if (onUpdate != null && summary.canUpdate) ...[
+                const SizedBox(width: 8),
+                _UpdateButton(
+                  label: AppLocalizations.of(context)!.pluginUpdateAction,
+                  onPressed: onUpdate!,
+                ),
+              ],
               if (onManage != null)
                 IconButton(
                   tooltip: AppLocalizations.of(context)!.pluginManageLabel,
@@ -277,6 +294,28 @@ class _InstallButton extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(AppLocalizations.of(context)!.pluginsInstall),
+    );
+  }
+}
+
+/// The update affordance: a small text button, the same weight as Install —
+/// an update is an action the row offers, not a state it announces.
+class _UpdateButton extends StatelessWidget {
+  const _UpdateButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(label),
     );
   }
 }

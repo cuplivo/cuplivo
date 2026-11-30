@@ -132,16 +132,28 @@ class PluginProvider extends ChangeNotifier {
       final builtins = await _builtinManifests();
       final installedIds = {for (final entry in entries) entry.id};
 
-      final installedList = <PluginSummary>[
-        for (final entry in entries)
+      final installedList = <PluginSummary>[];
+      for (final entry in entries) {
+        final bundled = builtins.where((m) => m.id == entry.id).firstOrNull;
+        final version = await catalog.installedVersion(entry.id);
+        final update = _isNewer(bundled?.version, version)
+            ? bundled!.version
+            : null;
+        installedList.add(
           PluginSummary.fromEntry(
             entry,
             root: _directory!,
             enabled: await catalog.isEnabled(entry.id),
-            availableBuiltin: builtins.any((m) => m.id == entry.id),
+            availableBuiltin: bundled != null,
             locale: locale,
+            version: version,
+            updateVersion: update,
+            // Only asked when there *is* an update: an edit alone is not
+            // news, and hashing every folder on every refresh is not free.
+            modified: update != null && await catalog.isModified(entry.id),
           ),
-      ];
+        );
+      }
       final availableList = <PluginSummary>[
         for (final manifest in builtins)
           if (!installedIds.contains(manifest.id))
@@ -162,6 +174,44 @@ class PluginProvider extends ChangeNotifier {
       loading = false;
       _notify();
     }
+  }
+
+  /// True when [available] is a strictly newer version than [installed].
+  ///
+  /// Numeric comparison per dotted segment, so `0.10.0` beats `0.9.0` (string
+  /// comparison would not). A missing or unparseable side means "no update":
+  /// claiming one would offer the user a change that does not exist.
+  static bool _isNewer(String? available, String? installed) {
+    if (available == null || installed == null) return false;
+    final a = available.split('.').map(int.tryParse).toList();
+    final b = installed.split('.').map(int.tryParse).toList();
+    if (a.any((part) => part == null) || b.any((part) => part == null)) {
+      return false;
+    }
+    for (var i = 0; i < a.length || i < b.length; i++) {
+      final left = i < a.length ? a[i]! : 0;
+      final right = i < b.length ? b[i]! : 0;
+      if (left != right) return left > right;
+    }
+    return false;
+  }
+
+  /// Applies the bundled version of [summary], replacing what is installed.
+  ///
+  /// Returns the folder a modified copy was moved to, so the page can say where
+  /// it went. The caller has already asked the user when [PluginSummary.modified];
+  /// this method does not prompt.
+  Future<Directory?> update(PluginSummary summary) async {
+    await _prepare();
+    await _host?.stop(summary.id);
+    final staged = await catalog.updateBuiltin(summary.id);
+    await refresh();
+    final refreshed = installed.where((entry) => entry.id == summary.id);
+    if (refreshed.isNotEmpty) {
+      await writeSyncRow?.call(summary.id, null);
+    }
+    await _publishRow(summary.id);
+    return staged;
   }
 
   Future<void> install(PluginSummary summary) async {

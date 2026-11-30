@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -25,6 +26,7 @@ import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/ios_checkbox.dart';
 import 'package:Cuplivo/shared/widgets/ios_tile_button.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
+import 'package:Cuplivo/utils/app_directories.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
 
@@ -586,7 +588,14 @@ void main() {
         );
         await filter('头像与背景');
         expect(find.text('共 2 项'), findsOneWidget);
-        final activeTile = find.byKey(ValueKey('storage-image-${active.path}'));
+        final avatars = await AppDirectories.getAvatarsDirectory();
+        // The directory itself may spell '/', so the row the page keys by is
+        // the normalised path (AppDirectories builds '<root>/avatars').
+        final activeTile = find.byKey(
+          ValueKey(
+            'storage-image-${p.normalize(p.join(avatars.path, 'active.png'))}',
+          ),
+        );
         expect(
           find.descendant(of: activeTile, matching: find.byType(IosCheckbox)),
           findsNothing,
@@ -600,7 +609,21 @@ void main() {
         await tester.tap(find.text('删除'));
         await tester.pumpAndSettle();
         expect(find.textContaining('仍在使用的文件会保留'), findsOneWidget);
-        await tester.tap(find.widgetWithText(IosTileButton, '删除').last);
+        // The page has a 删除 of its own behind the barrier, so the confirm is
+        // scoped to the dialog that carries the message rather than to whichever
+        // 删除 happens to come last in tree order.
+        await tester.tap(
+          find
+              .descendant(
+                of: find.ancestor(
+                  of: find.textContaining('仍在使用的文件会保留'),
+                  matching: find.byType(Column),
+                ),
+                matching: find.widgetWithText(IosTileButton, '删除'),
+              )
+              .last,
+        );
+        await tester.pumpAndSettle();
         await _until(
           tester,
           () => find.text('已删除 1 个项目').evaluate().isNotEmpty,

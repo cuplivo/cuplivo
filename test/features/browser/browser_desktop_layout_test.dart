@@ -11,7 +11,6 @@ import 'package:Cuplivo/features/browser/widgets/browser_glass.dart';
 import 'package:Cuplivo/features/browser/models/browser_models.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-
 import '../../support/business_test_harness.dart';
 
 void main() {
@@ -113,6 +112,10 @@ void main() {
         windowChannel,
         (call) async {
           calls.add(call.method);
+          // window_manager 0.5.2's `startDragging` asks `isFullScreen` first on
+          // Windows hosts; an unanswered channel hands back null and the await
+          // then throws instead of starting the drag.
+          if (call.method == 'isFullScreen') return false;
           return null;
         },
       );

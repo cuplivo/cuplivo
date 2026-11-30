@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/update_provider.dart';
 import '../../../core/services/update/update_manifest.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/markdown/markdown_with_code_highlight.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../pages/update_install_action.dart';
 import 'update_controls.dart';
@@ -126,9 +127,12 @@ class UpdateDetailBody extends StatelessWidget {
         alpha: dark ? .09 : .07,
       ),
     );
-    final notes = release.notes[locale.languageCode == 'zh' ? 'zh' : 'en']!;
+    final notes = release.notesFor(locale.languageCode);
     final lineHeight = desktop ? 20.0 : 22.0;
     final textSize = desktop ? 14.0 : 15.0;
+    final markdown = release.notesAreMarkdown && notes.isNotEmpty
+        ? notes.first.items.join('\n')
+        : null;
     final bulletTop =
         (MediaQuery.textScalerOf(context).scale(textSize) *
                 lineHeight /
@@ -136,55 +140,73 @@ class UpdateDetailBody extends StatelessWidget {
             4) /
         2;
     final sections = <WidgetBuilder>[
-      for (final section in notes) ...[
-        (_) => const SizedBox(height: 16),
-        if (section.title?.isNotEmpty == true)
-          (_) => Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
-            child: Semantics(
-              header: true,
-              child: Text(
-                section.title!,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 16 / 12,
-                  fontWeight: FontWeight.w600,
-                  color: tertiary,
-                ),
+      if (markdown != null)
+        (_) => Padding(
+          padding: EdgeInsets.fromLTRB(inset, 16, inset, 0),
+          child: DefaultTextStyle(
+            style: DefaultTextStyle.of(
+              context,
+            ).style.copyWith(color: cs.onSurface),
+            child: MarkdownWithCodeHighlight(
+              text: markdown,
+              baseStyle: TextStyle(
+                fontSize: textSize,
+                height: lineHeight / textSize,
+                color: cs.onSurface,
               ),
             ),
           ),
-        for (final (index, item) in section.items.indexed)
-          (_) => Padding(
-            padding: EdgeInsets.fromLTRB(inset, index == 0 ? 0 : 8, inset, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(4, bulletTop, 8, 0),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: tertiary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const SizedBox.square(dimension: 4),
+        )
+      else
+        for (final section in notes) ...[
+          (_) => const SizedBox(height: 16),
+          if (section.title?.isNotEmpty == true)
+            (_) => Padding(
+              padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  section.title!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 16 / 12,
+                    fontWeight: FontWeight.w600,
+                    color: tertiary,
                   ),
                 ),
-                Expanded(
-                  child: Text(
-                    item,
-                    style: TextStyle(
-                      fontSize: textSize,
-                      height: lineHeight / textSize,
-                      fontWeight: FontWeight.w400,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-      ],
+          for (final (index, item) in section.items.indexed)
+            (_) => Padding(
+              padding: EdgeInsets.fromLTRB(inset, index == 0 ? 0 : 8, inset, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(4, bulletTop, 8, 0),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tertiary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const SizedBox.square(dimension: 4),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      item,
+                      style: TextStyle(
+                        fontSize: textSize,
+                        height: lineHeight / textSize,
+                        fontWeight: FontWeight.w400,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
     ];
     final footer = Padding(
       padding: EdgeInsets.fromLTRB(inset, 16, inset, desktop ? 20 : 8),

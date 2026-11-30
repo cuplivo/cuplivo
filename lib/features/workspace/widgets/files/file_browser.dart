@@ -28,6 +28,7 @@ import 'package:Cuplivo/shared/widgets/option_sheet.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
+import 'package:Cuplivo/shared/utils/file_name.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -571,7 +572,10 @@ class FileBrowserState extends State<FileBrowser> {
     Directory dir, {
     required String name,
   }) async {
-    final zipName = _safeFileName(name.isEmpty ? widget.rootLabel : name);
+    final zipName = safeFileName(
+      name.isEmpty ? widget.rootLabel : name,
+      fallback: 'folder',
+    );
     final tempDir = await Directory.systemTemp.createTemp('kelivo_export_');
     final temp = File(p.join(tempDir.path, '$zipName.zip'));
     try {
@@ -1849,15 +1853,6 @@ String _relativeMtime(
   if (diff.inDays < 1) return l10n.workspaceFilesHoursAgo(diff.inHours);
   if (diff.inDays < 7) return l10n.workspaceFilesDaysAgo(diff.inDays);
   return loc.formatMediumDate(local);
-}
-
-String _safeFileName(String name) {
-  final cleaned = name
-      .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-  if (cleaned.isEmpty) return 'folder';
-  return cleaned.length > 80 ? cleaned.substring(0, 80) : cleaned;
 }
 
 Rect _shareAnchor(BuildContext context) {

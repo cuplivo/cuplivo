@@ -19205,4 +19205,2104 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       '반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다.';
+
+  @override
+  String get assistantEditDescriptionTitle => '설명';
+
+  @override
+  String get assistantEditDescriptionTip =>
+      '그룹 채팅과 하위 에이전트 조정 시에만 참고됩니다. 이 기능을 쓰지 않으면 비워 두세요.';
+
+  @override
+  String get assistantEditDescriptionHint => '예: 요구 사항을 SQL로 작성하고 실행 계획 설명';
+
+  @override
+  String get assistantEditDescriptionSet => '작성됨';
+
+  @override
+  String get toolsMenuTooltip => '도구';
+
+  @override
+  String get markdownExportTitle => 'Markdown 이미지';
+
+  @override
+  String get markdownExportEditTab => '편집';
+
+  @override
+  String get markdownExportPreviewTab => '미리보기';
+
+  @override
+  String get markdownExportHint => 'Markdown을 붙여넣거나 .md 파일을 가져오세요';
+
+  @override
+  String get markdownExportPreviewEmpty => '아직 미리 볼 내용이 없습니다';
+
+  @override
+  String get markdownExportImport => '가져오기';
+
+  @override
+  String get markdownExportPaste => '붙여넣기';
+
+  @override
+  String get markdownExportTextSize => '글자 크기';
+
+  @override
+  String get markdownExportTextSizeSmall => '작게';
+
+  @override
+  String get markdownExportTextSizeStandard => '표준';
+
+  @override
+  String get markdownExportTextSizeLarge => '크게';
+
+  @override
+  String get markdownExportHideSource => '소스 숨기기';
+
+  @override
+  String get markdownExportShowSource => '소스 표시';
+
+  @override
+  String get markdownExportReducedResolution =>
+      '문서가 길어 한 장의 이미지에 담기도록 해상도를 낮췄습니다';
+
+  @override
+  String get markdownExportExportImage => '이미지 내보내기';
+
+  @override
+  String get markdownExportDropHint => '놓아서 Markdown 가져오기';
+
+  @override
+  String get markdownExportUnsupportedFile => 'Markdown 텍스트 파일만 지원합니다';
+
+  @override
+  String get markdownExportReadFailed => '이 파일을 읽을 수 없습니다';
+
+  @override
+  String get markdownExportNothingToPaste => '클립보드에 이 도구에서 사용할 수 있는 내용이 없습니다';
+
+  @override
+  String get backupPageTargetTitle => '백업 대상';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '이 버전에서 복원할 수 있는 모든 항목, 그룹 채팅 포함';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote =>
+      'Kelivo에서 가져올 수 있지만 그룹 채팅 데이터는 사라집니다';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '이 멤버의 모델은 도구를 호출할 수 없습니다.';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '이 멤버는 활성화된 도구가 없습니다.';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '서브에이전트 파견: $label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '$assistant에게 위임: $label';
+  }
+
+  @override
+  String get subagentResultCompleted => '서브에이전트 완료';
+
+  @override
+  String get subagentResultFailed => '서브에이전트 실패';
+
+  @override
+  String get subagentResultCancelled => '서브에이전트 취소됨';
+
+  @override
+  String get subagentResultInterrupted => '서브에이전트 중단됨';
+
+  @override
+  String get subagentMailLabel => '서브에이전트 메시지';
+
+  @override
+  String get subagentMailDelegatorLabel => '위임자 메시지';
+
+  @override
+  String get subagentMailOpenConversation => '대화 열기';
+
+  @override
+  String get subagentMailCopy => '복사';
+
+  @override
+  String get subagentMailCopied => '복사됨';
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '서브에이전트 실행 중 ($elapsed) $label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '서브에이전트 $count개 실행 중';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '서브에이전트가 답변을 기다립니다 · $label';
+  }
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '서브에이전트 $count개 ($running개 실행 중)';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '서브에이전트가 승인을 기다립니다 · $label';
+  }
+
+  @override
+  String get subagentPanelTitle => '서브에이전트';
+
+  @override
+  String get subagentPanelEmpty => '이 대화에는 아직 서브에이전트가 없습니다.';
+
+  @override
+  String get subagentTag => '서브에이전트';
+
+  @override
+  String get subagentPanelRunning => '실행 중';
+
+  @override
+  String get subagentPanelWaitingAnswer => '답변 대기';
+
+  @override
+  String get subagentPanelWaitingApproval => '승인 대기';
+
+  @override
+  String get subagentPanelCompleted => '완료';
+
+  @override
+  String get subagentPanelFailed => '실패';
+
+  @override
+  String get subagentPanelCancelled => '취소됨';
+
+  @override
+  String get subagentPanelInterrupted => '중단됨';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes분 $seconds초';
+  }
+
+  @override
+  String get chatInputBarOverflowTooltip => '더 많은 작업';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '이 기기에서만';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      '저장했지만 이 서버를 이 기기에서만 쓰도록 설정하지 못했습니다.';
+
+  @override
+  String get modelDetailSheetDecisionType => '결정';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '결정 API';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '결정 주소';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '비워 두면 provider 주소 뒤에 붙습니다';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp =>
+      '일부 공급자의 결정 모델은 별도 인터페이스를 사용하므로 기본 주소를 덮어써야 합니다.';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '채우기';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '현재';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '바이리안';
+
+  @override
+  String get imageViewerPageZoomInButton => '확대';
+
+  @override
+  String get imageViewerPageZoomOutButton => '축소';
+
+  @override
+  String get imageViewerPageResetZoomButton => '확대/축소 초기화';
+
+  @override
+  String get imageViewerPageFlipHorizontalButton => '좌우 반전';
+
+  @override
+  String get imageViewerPageFlipVerticalButton => '상하 반전';
+
+  @override
+  String get imageViewerPageRotateLeftButton => '왼쪽으로 회전';
+
+  @override
+  String get imageViewerPageRotateRightButton => '오른쪽으로 회전';
+
+  @override
+  String tokenDetailFirstToken(String value) {
+    return '$value초 (첫 토큰)';
+  }
+
+  @override
+  String get backgroundCareLetter => '편지 작성 중';
+
+  @override
+  String get backgroundCareWorking => '편지를 준비하는 중';
+
+  @override
+  String get browserAgentTimedOut => '작업 시간 초과, AI 일시 중지됨';
+
+  @override
+  String get imageJobTitle => '일러스트';
+
+  @override
+  String get imageJobFailed => '일러스트 생성 실패';
+
+  @override
+  String get imageJobInterrupted => '일러스트 중단됨';
+
+  @override
+  String get assistantEditLocalToolImageTitle => '그리기';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '서브에이전트';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '작업 대기';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '메시지 보내기';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '하위 에이전트 중지';
+
+  @override
+  String get defaultModelPageImageModelTitle => '이미지 모델';
+
+  @override
+  String get defaultModelPageImageModelSubtitle =>
+      '답변 안에서 그림을 그리는 모델입니다. 설정하지 않으면 그리기가 꺼집니다.';
+
+  @override
+  String get imageJobPanelCopy => '복사';
+
+  @override
+  String get imageJobPanelPromptLabel => '프롬프트';
+
+  @override
+  String get imageJobPanelModelLabel => '모델';
+
+  @override
+  String get imageJobPanelSizeLabel => '크기';
+
+  @override
+  String get imageJobPanelElapsedLabel => '소요 시간';
+
+  @override
+  String get imageJobPanelUsageLabel => '사용량';
+
+  @override
+  String get imageJobPanelAuto => '자동';
+
+  @override
+  String get imageJobPanelOneImage => '이미지 1장';
+
+  @override
+  String get imageJobNotConfigured => '설정되지 않음 · 선택';
+
+  @override
+  String get imageModelFollowGlobal => '기본 이미지 모델 사용';
+
+  @override
+  String get storageSpaceCategoryAssistantData => '어시스턴트';
+
+  @override
+  String get storageSpaceSubAssistantAvatars => '아바타';
+
+  @override
+  String get storageSpaceSubAssistantImages => '이미지';
+
+  @override
+  String get storageSpaceSourceLabel => '출처';
+
+  @override
+  String get storageSpaceSourceAll => '전체';
+
+  @override
+  String get storageSpaceSourceUserUpload => '사용자 업로드';
+
+  @override
+  String get storageSpaceSourceAssistant => '어시스턴트';
+
+  @override
+  String get languageDisplayPortuguese => '포르투갈어';
+
+  @override
+  String get languageDisplayHindi => '힌디어';
+
+  @override
+  String get languageDisplayThai => '태국어';
+
+  @override
+  String get languageDisplayVietnamese => '베트남어';
+
+  @override
+  String get languageDisplayBengali => '벵골어';
+
+  @override
+  String get translateLanguageManagerTitle => '언어 관리';
+
+  @override
+  String get translateLanguageManagerSubtitle => '번역 대상 목록에 표시할 언어를 선택하세요.';
+
+  @override
+  String get translateLanguageManagerAtLeastOne => '언어를 하나 이상 표시해야 해요.';
+
+  @override
+  String get assistantEditChatSuggestionsTitle => '채팅 제안';
+
+  @override
+  String get assistantEditChatSuggestionsTip =>
+      '답변마다 요청을 한 번 더 보내 최대 세 가지 후속 질문을 제안해요. 끄면 요청하지 않아요.';
+
+  @override
+  String get assistantEditChatSuggestionsGlobalOff =>
+      '비활성 — 먼저 \'기본 모델\'에서 채팅 제안을 켜세요.';
+
+  @override
+  String get hotkeyFocusInput => '입력창 포커스';
+
+  @override
+  String get hotkeyCopySelectionMarkdown => '선택 영역을 Markdown으로 복사';
+
+  @override
+  String get hotkeyReplySelection => '선택 영역에 답장';
+
+  @override
+  String get compressingContext => '컨텍스트 압축 중...';
+
+  @override
+  String compressContextReadoutRounds(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds라운드',
+      one: '1라운드',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String compressContextReadoutKeptRounds(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds라운드',
+      one: '1라운드',
+    );
+    return '$_temp0 + 요약';
+  }
+
+  @override
+  String compressContextReadoutTokens(String tokens) {
+    return '~$tokens 토큰';
+  }
+
+  @override
+  String compressContextReadoutTokensBand(String min, String max) {
+    return '~$min–$max 토큰';
+  }
+
+  @override
+  String compressContextReadoutReduction(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String get messageQuotePreviewRemove => '답장 해제';
+
+  @override
+  String get messageQuoteTargetMissing => '원본 메시지를 볼 수 없어요';
+
+  @override
+  String get messageMoreSheetReply => '답장';
+
+  @override
+  String get messageMoreSheetCopyLink => '링크 복사';
+
+  @override
+  String reasoningBudgetSheetCurrentLevel(String level) {
+    return '현재 단계: $level';
+  }
+
+  @override
+  String get chatMessageWidgetReplySelection => '답장';
+
+  @override
+  String get messageExportSheetUser => '사용자';
+
+  @override
+  String get messageExportSheetPdf => 'PDF';
+
+  @override
+  String get messageExportSheetBatchPdfSubtitle => '선택한 메시지를 PDF 문서로 내보내기';
+
+  @override
+  String get pdfExportDialogTitle => 'PDF 내보내기';
+
+  @override
+  String get pdfExportDialogCancel => '취소';
+
+  @override
+  String get pdfExportDialogExport => 'PDF 내보내기';
+
+  @override
+  String get pdfExportDialogSectionContent => '내용';
+
+  @override
+  String get pdfExportDialogSectionFonts => '글꼴';
+
+  @override
+  String get pdfExportFontRoleBody => '본문 글꼴';
+
+  @override
+  String get pdfExportFontRoleMono => '코드 글꼴';
+
+  @override
+  String get pdfExportFontRoleEmoji => '이모지 글꼴';
+
+  @override
+  String get pdfExportFontCheck => '글꼴 확인';
+
+  @override
+  String get pdfExportFontChecking => '확인 중…';
+
+  @override
+  String get pdfExportFontMissing =>
+      '삽입 가능한 CJK 글꼴을 찾지 못했어요. CJK 문자가 빈칸으로 인쇄될 수 있어요.';
+
+  @override
+  String get pdfExportFontUnusable => '선택한 글꼴을 사용할 수 없어 다른 글꼴로 대체했어요.';
+
+  @override
+  String get pdfExportFontBuiltIn => '기본 제공 글꼴';
+
+  @override
+  String get pdfExportFontNone => '삽입 안 함';
+
+  @override
+  String get pdfExportFontNeedsDownload => '다운로드 필요';
+
+  @override
+  String get pdfExportFontAuto => '자동';
+
+  @override
+  String get pdfExportFontGroupSystem => '시스템 글꼴';
+
+  @override
+  String get pdfExportFontGroupDownload => '다운로드';
+
+  @override
+  String get pdfExportFontGroupOther => '기타';
+
+  @override
+  String get pdfExportFontNoteCjk => 'CJK 포함';
+
+  @override
+  String get pdfExportFontNoteColour => '컬러';
+
+  @override
+  String get pdfExportFontNoteMonochrome => '모노';
+
+  @override
+  String get pdfExportFontBuiltInNote => '글꼴을 삽입하지 않아 CJK가 빈칸으로 인쇄돼요';
+
+  @override
+  String get pdfExportFontDownloadNote => 'CJK 포함, 약 10 MB';
+
+  @override
+  String get pdfExportFontListFailed => '글꼴 목록을 읽을 수 없어요';
+
+  @override
+  String get pdfExportResultTitle => '내보내기 완료';
+
+  @override
+  String pdfExportResultSummary(Object pages, Object size) {
+    return '$pages페이지 · $size';
+  }
+
+  @override
+  String pdfExportResultDegraded(Object count) {
+    return '$count개 항목이 완전히 내보내지지 않았어요';
+  }
+
+  @override
+  String pdfExportResultDegradedMath(Object count) {
+    return '$count개 수식이 일반 텍스트로 표시됐어요';
+  }
+
+  @override
+  String pdfExportResultDegradedDiagram(Object count) {
+    return '$count개 다이어그램이 코드로 표시됐어요';
+  }
+
+  @override
+  String pdfExportResultDegradedImage(Object count) {
+    return '$count개 이미지를 읽지 못해 링크로 표시했어요';
+  }
+
+  @override
+  String get pdfExportResultDone => '완료';
+
+  @override
+  String get pdfExportResultSave => 'PDF 저장';
+
+  @override
+  String get sideDrawerMenuCopyLink => '링크 복사';
+
+  @override
+  String get conversationLinkCopied => '링크를 복사했어요';
+
+  @override
+  String get conversationLinkMissing => '이 대화는 이 기기에 없어요.';
+
+  @override
+  String modelDetailSheetModelIdDisabledHint(String modelId) {
+    return '$modelId';
+  }
+
+  @override
+  String get modelDetailSheetSearchTool => '검색';
+
+  @override
+  String get modelDetailSheetSearchToolDescription => 'Google 검색 연동 사용';
+
+  @override
+  String get modelDetailSheetModelIdExistsError => '모델 ID가 이미 있어요';
+
+  @override
+  String get draftImageCropAction => '자르기';
+
+  @override
+  String get draftImageCropFailed => '이미지를 자르지 못했어요. 원본은 그대로예요.';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleTitle => '자동 하단 복귀 지연';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleSubtitle =>
+      '스크롤을 멈춘 뒤 맨 아래로 돌아가기까지 기다리는 시간';
+
+  @override
+  String get memorySettingsFullInjectionTypesTitle => '항상 삽입할 유형';
+
+  @override
+  String get memorySettingsFullInjectionTypesSubtitle =>
+      '하나 이상 선택하면 현재 어시스턴트가 볼 수 있는 해당 유형의 유효한 기억을 모두 삽입해요. 이 유형은 개수 제한을 무시해 컨텍스트와 토큰을 더 사용해요.';
+
+  @override
+  String get toolApprovalApprove => '승인';
+
+  @override
+  String get imageSettingsPageModeTitle => '압축 모드';
+
+  @override
+  String get imageSettingsPageModeManual => '수동';
+
+  @override
+  String get imageSettingsPageModeAuto => '자동';
+
+  @override
+  String get imageSettingsPageModeOff => '끔';
+
+  @override
+  String get imageSettingsPageModeManualSubtitle =>
+      '이미지는 원본 그대로 첨부되며, 미리보기에서 직접 압축할 수 있어요';
+
+  @override
+  String get imageSettingsPageModeAutoSubtitle => '첨부할 때 아래 프리셋으로 다시 인코딩해요';
+
+  @override
+  String get imageSettingsPageModeOffSubtitle => '이미지를 압축하지 않아요';
+
+  @override
+  String get compressEditorTitle => '이미지 압축';
+
+  @override
+  String get compressEditorFormatJpeg => 'JPEG';
+
+  @override
+  String get compressEditorFormatPng => 'PNG';
+
+  @override
+  String get compressEditorFormatOriginal => '원본';
+
+  @override
+  String get compressEditorLongEdgeLabel => '긴 변';
+
+  @override
+  String get compressEditorLongEdgeFull => '100%';
+
+  @override
+  String get compressEditorLongEdgeHalf => '50%';
+
+  @override
+  String get compressEditorLongEdgeQuarter => '25%';
+
+  @override
+  String get compressEditorQualityLabel => '품질';
+
+  @override
+  String get compressEditorOriginalSide => '원본';
+
+  @override
+  String get compressEditorEstimating => '크기 계산 중…';
+
+  @override
+  String get compressEditorEstimateFailed => '크기를 계산할 수 없어요';
+
+  @override
+  String compressEditorSavings(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String compressEditorGrowth(int percent) {
+    return '+$percent%';
+  }
+
+  @override
+  String get compressEditorNoReencode => '재인코딩 없음';
+
+  @override
+  String get compressEditorDecodeFailed => '이 이미지는 미리볼 수 없어 다시 압축할 수 없어요.';
+
+  @override
+  String get compressEditorTooLarge =>
+      '이미지가 너무 커서 편집기에서 열 수 없어 여기서 다시 압축할 수 없어요. 원본 그대로 첨부돼요.';
+
+  @override
+  String compressEditorWorkingScale(String source, int percent) {
+    return '원본 $source, 메모리 한도 내로 $percent%로 불러옴';
+  }
+
+  @override
+  String get compressEditorCancel => '취소';
+
+  @override
+  String get compressEditorApply => '적용';
+
+  @override
+  String get compressEditorApplyAll => '모두에 적용';
+
+  @override
+  String get compressEditorDone => '완료';
+
+  @override
+  String get workspaceToolAllowAll => '이 세션에서 모두 허용';
+
+  @override
+  String get workspaceEntryAllowAll => '이 세션에서 모두 허용';
+
+  @override
+  String get workspaceEntryAllowAllSubtitle => '이 대화의 셸 명령은 승인 없이 실행돼요.';
+
+  @override
+  String get recycleBinTitle => '휴지통';
+
+  @override
+  String get recycleBinManage => '휴지통 관리';
+
+  @override
+  String get recycleBinStorageHint => '이 기기에만 보관되며 동기화되거나 백업에 포함되지 않아요.';
+
+  @override
+  String get recycleBinEntriesLabel => '개';
+
+  @override
+  String get recycleBinEmptyTitle => '휴지통이 비어 있어요';
+
+  @override
+  String get recycleBinEmptyBody =>
+      '삭제한 대화와 어시스턴트, 동기화 병합으로 대체된 설정이 여기에 보관되어 언제든 되살릴 수 있어요.';
+
+  @override
+  String get recycleBinUntitled => '제목 없음';
+
+  @override
+  String get recycleBinKindConversation => '대화';
+
+  @override
+  String get recycleBinKindAssistant => '어시스턴트';
+
+  @override
+  String get recycleBinKindProvider => '공급자';
+
+  @override
+  String get recycleBinKindWorldBook => '로어북';
+
+  @override
+  String get recycleBinKindMemory => '기억';
+
+  @override
+  String get recycleBinKindPreference => '설정 항목';
+
+  @override
+  String get recycleBinKindWorkspaceFile => '작업 공간 파일';
+
+  @override
+  String get recycleBinKindSkill => '스킬';
+
+  @override
+  String get recycleBinKindCompressionHistory => '압축 기록';
+
+  @override
+  String get recycleBinKindImageContext => '이미지 컨텍스트';
+
+  @override
+  String get recycleBinKindCompressionSettings => '압축 설정';
+
+  @override
+  String get recycleBinKindConfig => '구성';
+
+  @override
+  String get recycleBinOriginLocal => '이 기기에서 삭제';
+
+  @override
+  String get recycleBinOriginRemote => '동기화로 삭제';
+
+  @override
+  String get recycleBinReasonOverwritten => '최신 사본으로 대체됨';
+
+  @override
+  String get recycleBinRestore => '복원';
+
+  @override
+  String get recycleBinDeleteForever => '영구 삭제';
+
+  @override
+  String get recycleBinDeleteForeverBody => '이 항목은 영구 삭제되어 복구할 수 없어요.';
+
+  @override
+  String get recycleBinClearAll => '휴지통 비우기';
+
+  @override
+  String get recycleBinClearAllBody => '휴지통의 모든 항목이 영구 삭제되어 복구할 수 없어요.';
+
+  @override
+  String get recycleBinRestored => '복원했어요';
+
+  @override
+  String get recycleBinRestoreSkipped => '이미 있는 항목이라 변경하지 않았어요';
+
+  @override
+  String get recycleBinRestoreUnreadable => '보관된 사본이 손상되어 복원할 수 없어요';
+
+  @override
+  String get recycleBinRestoreUnsupported => '이 버전에서는 이 항목을 복원할 수 없어요';
+
+  @override
+  String get recycleBinRestoreNoWorkspace => '이 파일의 작업 공간이 삭제되어 되돌릴 폴더가 없어요.';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      '이 항목의 대화가 삭제되어 되돌려 놓을 곳이 없습니다.';
+
+  @override
+  String get recycleBinRestoreFailed => '이 항목을 복원하지 못했어요';
+
+  @override
+  String get recycleBinFilterAll => '전체';
+
+  @override
+  String get recycleBinFilterConversation => '대화';
+
+  @override
+  String get recycleBinFilterAssistants => '어시스턴트';
+
+  @override
+  String get recycleBinFilterSettings => '설정';
+
+  @override
+  String get recycleBinFilterFiles => '파일';
+
+  @override
+  String get recycleBinCancel => '취소';
+
+  @override
+  String get recycleBinInfoTitle => '휴지통 정보';
+
+  @override
+  String get recycleBinInfoBody =>
+      '여기서 삭제한 것 — 대화, 어시스턴트, 공급자, 기억, 설정 항목 — 은 이 기기에 보관되어 언제든 되살릴 수 있어요.\n\n휴지통은 동기화되지 않고 백업에도 들어가지 않아요. 항목은 90일 동안 보관되며, 256 MB나 1000개를 넘으면 오래된 것부터 지워져요.\n\n복원하면 현재 시각으로 기록되므로, 지난번에 이긴 버전으로 곧바로 대체되지는 않아요.';
+
+  @override
+  String get recycleBinInfoClose => '확인';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '$name 삭제 시 함께 지워진 대화 $count개';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => '모두 복원';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '$restored개를 복원했고 $skipped개는 이미 있어요';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '$restored개를 복원했고 $failed개는 복원하지 못했어요';
+  }
+
+  @override
+  String get recycleBinOpenDetail => '상세 보기';
+
+  @override
+  String get recycleBinDetailKey => '식별자';
+
+  @override
+  String get recycleBinDetailOrigin => '출처';
+
+  @override
+  String get recycleBinDetailWhen => '삭제 시각';
+
+  @override
+  String get recycleBinDetailReplacedWhen => '대체 시각';
+
+  @override
+  String get recycleBinDetailSize => '용량';
+
+  @override
+  String get recycleBinDetailModified => '파일 수정 시각';
+
+  @override
+  String get recycleBinDetailContent => '내용';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count행';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return '내용이 너무 커서 앞부분 $shown만 표시해요';
+  }
+
+  @override
+  String get recycleBinDetailBinary => '바이너리 파일 — 미리보기 없음';
+
+  @override
+  String get recycleBinDetailUnreadable => '보관된 사본이 손상되어 내용을 읽을 수 없어요';
+
+  @override
+  String get recycleBinDetailCopyJson => 'JSON 복사';
+
+  @override
+  String get recycleBinDetailCopyText => '텍스트 복사';
+
+  @override
+  String get recycleBinDetailCopied => '복사했어요';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return '이 대화의 어시스턴트인 $name이(가) 더 이상 이 기기에 없어요. 복원한 뒤에는 어시스턴트를 다시 지정해야 해요.';
+  }
+
+  @override
+  String get settingsPageSync => '편리한 동기화';
+
+  @override
+  String get lanSyncThisDevice => '이 기기';
+
+  @override
+  String get lanSyncListenerStarting => '수신 대기 시작 중…';
+
+  @override
+  String get lanSyncListenerNotRunning => '수신 대기가 꺼져 있어요';
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return '수신 대기를 시작하지 못했어요: $error';
+  }
+
+  @override
+  String get lanSyncPairSectionTitle => '기기 페어링';
+
+  @override
+  String get lanSyncPairIntro => '같은 LAN의 두 기기에서 한쪽이 QR 코드를 보여주고 다른 쪽이 스캔해요.';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      '페어링 후 첫 동기화가 자동으로 시작되며 시간이 걸릴 수 있어요. 데스크톱 앱은 계속 실행하고, 모바일에서는 이 앱을 앞에 두세요.';
+
+  @override
+  String get lanSyncShowCode => '페어링 QR 표시';
+
+  @override
+  String get lanSyncEnterCode => '코드 스캔 또는 입력';
+
+  @override
+  String get lanSyncPairingCode => '페어링 코드';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return '$time 후 만료';
+  }
+
+  @override
+  String get lanSyncPairingEndpointHint => '다른 기기에 이 주소를 입력하세요';
+
+  @override
+  String get lanSyncPairingNoIpHint =>
+      'LAN 주소를 찾지 못했어요. 다른 기기에서 이 기기의 IP나 호스트 이름으로 연결할 수는 있어요.';
+
+  @override
+  String get lanSyncHostLabel => '주소';
+
+  @override
+  String get lanSyncPortLabel => '포트';
+
+  @override
+  String get lanSyncPairButton => '페어링';
+
+  @override
+  String get lanSyncPairAgain => '다시 페어링';
+
+  @override
+  String get lanSyncPairingBusy => '페어링 중…';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return '$name과 페어링했어요';
+  }
+
+  @override
+  String get lanSyncPairErrorInvalidPin => '페어링 코드가 틀렸거나 상대 기기의 페어링 창이 닫혔어요.';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress => '상대 기기의 주소와 포트를 입력하세요.';
+
+  @override
+  String get lanSyncPairErrorUnreachable =>
+      '기기에 연결하지 못했어요. 주소와 포트, 두 기기가 같은 네트워크에 있는지 확인하세요.';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      '다른 기기에서 다른 페어링 요청을 처리 중입니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get lanSyncPairErrorNoCertificate => '상대 기기가 신원을 제시하지 않아 페어링을 중단했어요.';
+
+  @override
+  String get lanSyncPairErrorIdMismatch => '상대 기기의 신원을 확인할 수 없어 페어링을 중단했어요.';
+
+  @override
+  String get lanSyncPairErrorNoListener => '이 기기의 동기화 수신 대기가 아직 시작되지 않았어요.';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return '페어링 실패: $error';
+  }
+
+  @override
+  String get lanSyncScanQr => '페어링 QR 스캔';
+
+  @override
+  String get lanSyncPairQrCaption => '스캔해서 페어링하거나, 다른 기기에 아래 정보를 입력하세요';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return '$name과의 페어링을 업데이트했어요';
+  }
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch =>
+      '기기 인증서가 스캔한 코드와 맞지 않아 페어링을 중단했어요.';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr =>
+      '코드에 주소가 없어요. 아래에 주소를 입력해 페어링하세요.';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr => 'Cuplivo 페어링 코드가 아니에요.';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => '페어링 코드를 읽을 수 없어요.';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion =>
+      '최신 버전에서 만든 페어링 코드예요. 앱을 업데이트한 뒤 다시 시도하세요.';
+
+  @override
+  String get lanSyncClosePairing => '페어링 창 닫기';
+
+  @override
+  String get lanSyncPairedDevices => '페어링된 기기';
+
+  @override
+  String get lanSyncWorkspaces => '작업 공간';
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      '시간을 아끼려고 버전 관리와 의존성/빌드 폴더는 건너뛰어요. 파일이 2,000개를 넘는 작업 공간은 파일을 동기화하지 않아요. 작업 공간 기록은 항상 동기화되며 스위치는 파일만 제어해요. 스위치가 꺼진 폴더는 전송되지 않고 동기화로 삭제되지도 않아요.';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count개 파일 동기화 중';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => '동기화 중';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => '너무 큼';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => '읽을 수 없음';
+
+  @override
+  String get lanSyncWorkspaceStatusOff => '꺼짐';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count개 파일';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count개 이상';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncNoDevices => '아직 페어링된 기기가 없어요. 페어링하면 동기화를 시작할 수 있어요.';
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformUnknown => '알 수 없는 기기';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return '마지막 동기화 $time';
+  }
+
+  @override
+  String get lanSyncNeverSynced => '동기화한 적 없음';
+
+  @override
+  String get lanSyncJustSynced => '방금 동기화됨';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n분 전';
+  }
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n시간 전';
+  }
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n일 전';
+  }
+
+  @override
+  String get lanSyncSyncNow => '지금 동기화';
+
+  @override
+  String get lanSyncOnline => '온라인';
+
+  @override
+  String get lanSyncOnlineFromSession => '온라인 — 마지막 동기화에서 연결됨';
+
+  @override
+  String get lanSyncOfflineFromSession => '오프라인 — 마지막 동기화에서 연결하지 못함';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return '$address에 연결 중…';
+  }
+
+  @override
+  String get lanSyncOffline => '오프라인';
+
+  @override
+  String get lanSyncUpToDate => '최신 상태';
+
+  @override
+  String get lanSyncPhaseConnecting => '연결 중…';
+
+  @override
+  String get lanSyncPhaseExchanging => '데이터 비교 중…';
+
+  @override
+  String get lanSyncPhasePreparing => '준비 중…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return '보내는 중 $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return '받는 중 $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => '변경 사항 보내는 중…';
+
+  @override
+  String get lanSyncPhaseReceiving => '변경 사항 받는 중…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return '파일 다운로드 중… ($done/$total)';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => '파일 다운로드 중…';
+
+  @override
+  String get lanSyncPhaseApplying => '변경 사항 적용 중…';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      '첫 동기화가 진행 중이에요. 끝날 때까지 두 기기를 켜 두고 Cuplivo를 열어 두세요(모바일은 앞에 두세요).';
+
+  @override
+  String get lanSyncRename => '이름 변경';
+
+  @override
+  String get lanSyncRenameTitle => '기기 이름';
+
+  @override
+  String get lanSyncEditAddress => '주소 편집';
+
+  @override
+  String get lanSyncAddressCopied => '주소를 복사했어요';
+
+  @override
+  String get lanSyncUnpair => '페어링 해제';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return '$name 페어링을 해제할까요?';
+  }
+
+  @override
+  String get lanSyncUnpairConfirmBody =>
+      '대화는 두 기기에 그대로 남고, 다시 페어링할 때까지 이 기기와는 동기화하지 않아요.';
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '$n개 보냄';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '$n개 받음';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n개 메시지';
+  }
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n개 메시지';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n개 대화';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n개 보류';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n개 항목';
+  }
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n개 설정';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n개 파일 · $size';
+  }
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n개 파일';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n개 스킬';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n건의 스킬 수정이 대체됨';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return '상대 기기에 $n개 파일이 없음';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '작업 공간 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '작업 공간 파일 $count개 · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-작업 공간 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '작업 공간 파일 $count건의 수정이 대체됨';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '작업 공간 파일 $count개를 적용하지 못했어요';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '파일을 동기화하지 않는 작업 공간 $count개';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '작업 공간 폴더 $count개를 디스크에 유지했습니다(동기화가 꺼져 있거나 동기화되지 않은 파일 포함)';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '삭제 $count건을 건너뛰었습니다(로컬 사본이 변경됨)';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '상대 기기의 최신 버전으로 대체된 로컬 기록 $n개(휴지통에서 복원 가능)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '상대 기기의 최신 버전으로 대체된 대화 $n개의 압축 기록, 이미지 컨텍스트 설정 또는 압축 설정';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return '두 기기의 시계가 약 $n분 차이 나요. 기기 시계를 맞춘 뒤 다시 동기화하세요';
+  }
+
+  @override
+  String get lanSyncReportUnreachable =>
+      '동기화 실패: 상대 기기에 연결하지 못했어요. 오프라인이거나 다른 네트워크일 수 있어요. QR 코드를 다시 스캔하거나 카드에서 주소를 수정하세요.';
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      '동기화 실패: 상대 기기의 주소가 저장되어 있지 않아요. QR 코드를 다시 스캔하거나 카드에서 주소를 입력하세요.';
+
+  @override
+  String get lanSyncReportTimeout => '동기화 실패: 상대 기기가 응답을 멈췄어요.';
+
+  @override
+  String get lanSyncReportPeerError => '동기화 실패: 상대 기기가 오류를 보고했어요.';
+
+  @override
+  String get lanSyncReportInternal => '동기화에 실패했어요. 자세한 내용은 로그를 확인하세요.';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer =>
+      '상대 기기의 데이터베이스가 더 최신이에요. 이 기기를 먼저 업데이트한 뒤 다시 동기화하세요.';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown =>
+      '상대 기기가 다른 동기화 프로토콜을 사용해요. 두 기기의 앱을 모두 업데이트하세요.';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      '이 기기와 상대 기기의 페어링 기록이 일치하지 않아요. 상대에서 페어링을 해제했거나 양쪽에서 재페어링이 끝나지 않았어요. 두 기기에서 다시 페어링하세요.';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch =>
+      '상대 기기의 신원이 일치하지 않아요. 두 기기에서 다시 페어링하세요.';
+
+  @override
+  String get lanSyncRefusedBusy => '다른 동기화 세션이 진행 중이에요. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows 방화벽';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return '포트 $port의 인바운드 규칙에 관리자 승인이 한 번 필요해요.';
+  }
+
+  @override
+  String get lanSyncFirewallFix => '액세스 허용(UAC)';
+
+  @override
+  String get lanSyncFirewallFixed => '인바운드 액세스를 허용했어요.';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return '$name과 동기화했어요';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => '상세';
+
+  @override
+  String get lanSyncNever => '없음';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => '지금은 연결할 수 없음';
+
+  @override
+  String get lanSyncListening => '수신 대기 중';
+
+  @override
+  String get lanSyncCopy => '복사';
+
+  @override
+  String get lanSyncMoreActions => '추가 작업';
+
+  @override
+  String get lanSyncEndpointTip =>
+      '주소마다 타일이 하나씩 있어요. 이름을 눌러 바꾸고, 지연을 눌러 상세 정보(마지막 측정 시각, 동기화 횟수, 추가 시각)를 보세요. 주소는 거기서 수정하거나 삭제할 수 있어요.';
+
+  @override
+  String get lanSyncJustNow => '방금';
+
+  @override
+  String get lanSyncShowAddresses => '주소';
+
+  @override
+  String get lanSyncPairTrustTip =>
+      '코드는 신뢰하는 네트워크에서만 사용하세요. 수동 도청은 막지만 중간자 기기는 막지 못해요. QR은 상대 기기의 인증서 지문을 함께 담기 때문에 더 안전해요.';
+
+  @override
+  String get lanSyncNoAddress => '이 기기의 주소가 저장되어 있지 않아요.';
+
+  @override
+  String get lanSyncAddAddress => '주소 추가';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return '이 기기는 그 기기의 주소를 이미 $count개 기억하고 있어요. 하나를 삭제한 뒤 추가하세요.';
+  }
+
+  @override
+  String get lanSyncRenameEndpointTitle => '주소 이름';
+
+  @override
+  String get lanSyncRenameEndpointHint => '예: 집 네트워크';
+
+  @override
+  String get lanSyncEndpointLatency => '지연 시간';
+
+  @override
+  String get lanSyncEndpointLastMeasured => '마지막 측정';
+
+  @override
+  String get lanSyncEndpointLastReached => '마지막 연결';
+
+  @override
+  String get lanSyncEndpointSuccessCount => '동기화 횟수';
+
+  @override
+  String get lanSyncEndpointAddedAt => '추가 시각';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n회';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => '이 주소 삭제';
+
+  @override
+  String get lanSyncEndpointUnreachable => '연결할 수 없음';
+
+  @override
+  String get lanSyncSupersededByPeer => '이번 동기화는 상대 기기가 시작했어요.';
+
+  @override
+  String get assistantEditProactiveCareEnableTitle => '능동 케어';
+
+  @override
+  String get assistantEditProactiveCareDefaultDescription =>
+      '개별 설정이 없는 대화의 기본값';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
+      '시간 결정에 쓰는 메시지 수';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
+      '다음 능동 메시지 시간을 정할 때 모델에 보내는 최근 대화 메시지의 최대 개수';
+
+  @override
+  String get assistantEditProactiveCareConversationTimesTitle => '대화별 다음 편지 시간';
+
+  @override
+  String get assistantEditProactiveCareNoEligibleConversations =>
+      '이 어시스턴트의 대화 중 켜진 대화가 없어요';
+
+  @override
+  String assistantEditProactiveCareConversationTimeFuture(String time) {
+    return '예정 · $time';
+  }
+
+  @override
+  String assistantEditProactiveCareConversationTimeExpired(String time) {
+    return '만료됨 · $time';
+  }
+
+  @override
+  String get assistantEditProactiveCareConversationTimeUnset => '설정 안 됨';
+
+  @override
+  String get assistantEditProactiveCarePermissionsTitle => 'Android 준비 상태';
+
+  @override
+  String get assistantEditProactiveCareNotificationsTitle => '알림';
+
+  @override
+  String get assistantEditProactiveCareExactAlarmTitle => '정확한 알람';
+
+  @override
+  String get assistantEditProactiveCareAutoStartTitle => '자동 시작';
+
+  @override
+  String get assistantEditProactiveCareBatteryTitle => '배터리 최적화 예외';
+
+  @override
+  String get assistantEditProactiveCarePermissionRequired => '필수';
+
+  @override
+  String get assistantEditProactiveCarePermissionRecommended => '권장';
+
+  @override
+  String get assistantEditProactiveCarePermissionReady => '준비됨';
+
+  @override
+  String get assistantEditProactiveCarePermissionMissing => '눌러서 허용';
+
+  @override
+  String get assistantEditProactiveCarePermissionManual => '직접 설정';
+
+  @override
+  String get assistantEditProactiveCarePermissionUnknown => '알 수 없음';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeTitle => '다음 능동 메시지 시간';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeUnset => '설정 안 됨';
+
+  @override
+  String get assistantEditProactiveCarePromptTitle => '능동 케어 프롬프트';
+
+  @override
+  String get assistantEditProactiveCarePromptHint =>
+      '어시스턴트가 먼저 메시지를 보낼 때 쓰는 프롬프트';
+
+  @override
+  String get assistantEditProactiveCarePromptDefault =>
+      '어시스턴트의 캐릭터 설정과 대화 컨텍스트, 현재 시간을 바탕으로 사용자에게 메시지를 보내세요.';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptTitle => '시간 결정 안내 프롬프트';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptDefault =>
+      '당신은 역할극 시나리오의 감독으로, 어시스턴트가 다음에 언제 사용자에게 먼저 메시지를 보낼지 판단합니다.\n\n[기능 설명]\n· 능동 메시지: 어시스턴트는 사용자가 먼저 말하지 않아도 정해진 시간에 사용자에게 메시지를 보낼 수 있습니다.\n· 능동 메시지 시간을 설정하지 않으면, 어시스턴트는 사용자가 말하지 않는 동안 어떤 메시지도 보낼 수 없습니다.\n· 현재 설정된 다음 메시지 시간을 평가하세요. 조정이 필요 없다고 보면 그대로 두고, 아니면 변경하세요.\n\n[주의]\n· 사용자의 관점이 아니라 어시스턴트의 관점에서 보이는 정보만 고려하세요.\n\n[고려할 각도]\n1. 어시스턴트는 잠에서 깨어났을 때, 어떤 일을 마쳤을 때, 기숙사에 무사히 도착했을 때 등에 먼저 사용자에게 알리거나 인사해야 합니다.\n2. 컨텍스트에 어시스턴트가 잠들거나 바빠서 사용자의 메시지를 제때 확인하지 못했다는 내용이 있으면, 어시스턴트가 깨어나거나 일이 끝난 뒤 먼저 메시지를 보내도록 시간을 설정하세요.\n3. 컨텍스트에 어시스턴트가 특정 시각에 사용자를 감독하거나 알려 줘야 한다는 내용이 있으면, 그 시각으로 메시지 시간을 설정하세요.\n4. 대화 주제가 아직 끝나지 않았을 때는 어시스턴트의 마지막 메시지 이후 사용자가 끝내 답하지 않는다고 가정하고, 어시스턴트가 언제 먼저 이어 물어야 할지 정하세요.\n\n[예시]\n1. 채팅 기록에서 사용자가 새벽에 불면증을 겪는다며 10:30에 일어날 예정이라고 했지만, 어시스턴트는 불면증이 없어 평소처럼 8:30에 일어납니다. 이때 능동 메시지 시간을 어시스턴트가 일어나는 시간으로 설정합니다.\n2. 채팅 기록에서 사용자와 어시스턴트가 시험 이야기를 하고 있습니다. 8:30에 마지막으로 보이는 메시지는 어시스턴트가 보낸 질문입니다. 규칙 4에 따라 사용자가 계속 답하지 않는 경우를 고려해, 어시스턴트는 10분 안에 먼저 메시지를 보내 이어 물어야 합니다.';
+
+  @override
+  String get assistantEditProactiveCareDateTimePickerTitle => '날짜와 시간 선택';
+
+  @override
+  String get assistantEditProactiveCareTimeMustBeFuture => '미래의 시간을 선택하세요.';
+
+  @override
+  String get conversationProactiveCareTitle => '대화 능동 케어';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOn => '어시스턴트 설정 따름: 켜짐';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOff =>
+      '어시스턴트 설정 따름: 꺼짐';
+
+  @override
+  String get conversationProactiveCareExplicitOn => '대화 설정: 켜짐';
+
+  @override
+  String get conversationProactiveCareExplicitOff => '대화 설정: 꺼짐';
+
+  @override
+  String get conversationProactiveCareRestoreFollowing => '어시스턴트 설정 따르기';
+
+  @override
+  String get conversationProactiveCareClearTime => '다음 메시지 시간 지우기';
+
+  @override
+  String get conversationProactiveCareUpdateFailed =>
+      '대화 능동 케어 설정을 업데이트하지 못했어요.';
+
+  @override
+  String get defaultModelPageProactiveCareModelTitle => 'Ta의 편지 결정 모델';
+
+  @override
+  String get defaultModelPageProactiveCareModelSubtitle =>
+      '어시스턴트가 언제 먼저 메시지를 보낼지 결정하는 모델';
+
+  @override
+  String get proactiveCareFailedNotificationBody =>
+      '능동 케어 메시지를 만들지 못했어요. 앱을 열어 모델 설정과 네트워크를 확인하세요.';
+
+  @override
+  String get proactiveCareLetterArrivalBody => '편지가 도착했어요. 앱을 열어 확인하세요.';
+
+  @override
+  String get assistantEditPageRoleplayTab => '역할극';
+
+  @override
+  String get assistantEditProactiveCareFeatureTitle => 'Ta의 편지';
+
+  @override
+  String get settingsPageChatOwners => '어시스턴트 및 그룹';
+
+  @override
+  String get settingsPageChatOwnersCreate => '만들기';
+
+  @override
+  String get chatOwnersSeparate => '별도로 표시';
+
+  @override
+  String get chatOwnersSectionAssistants => '어시스턴트';
+
+  @override
+  String get chatOwnersSectionGroups => '그룹';
+
+  @override
+  String get chatOwnerCreateAssistant => '새 어시스턴트';
+
+  @override
+  String get recycleBinKindGroup => '그룹';
+
+  @override
+  String get recycleBinFilterGroups => '그룹';
+
+  @override
+  String get groupChatTitle => '그룹 채팅';
+
+  @override
+  String get groupChatCreate => '새 그룹 채팅';
+
+  @override
+  String get groupChatCreateHint => '어시스턴트를 하나 이상 선택하세요';
+
+  @override
+  String get groupChatNameHint => '그룹 이름';
+
+  @override
+  String get groupChatChangeAvatar => '그룹 아바타 변경';
+
+  @override
+  String get groupChatMembers => '멤버';
+
+  @override
+  String get groupChatMembersEmpty => '아직 멤버가 없습니다';
+
+  @override
+  String get groupChatInvite => '어시스턴트 초대';
+
+  @override
+  String get groupChatNoAssistantToInvite => '모든 어시스턴트가 이미 이 그룹에 있습니다';
+
+  @override
+  String get groupChatSave => '저장';
+
+  @override
+  String get groupChatCancel => '취소';
+
+  @override
+  String get groupChatSettingsTitle => '그룹 설정';
+
+  @override
+  String get groupChatBack => '뒤로';
+
+  @override
+  String get groupChatOrchestration => '발언자 선택';
+
+  @override
+  String get groupChatDirectorTitle => '디렉터 모델';
+
+  @override
+  String get groupChatDirectorSubtitle =>
+      '다음 발언자를 선택하는 모델입니다. 빠르고 비용이 낮은 모델을 권장합니다.';
+
+  @override
+  String get groupChatDirectorFollowDefault => '기본 모델을 따름';
+
+  @override
+  String get groupChatMaxTurnsTitle => '라운드당 최대 답변 수';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '한 메시지에 최대 몇 명의 멤버가 답변할 수 있는지';
+
+  @override
+  String get groupChatRemoveMember => '내보내기';
+
+  @override
+  String get groupChatRemoveMemberTitle => '어시스턴트 내보내기';
+
+  @override
+  String get groupChatRemoveMemberContent => '이 어시스턴트는 더 이상 이 그룹에 참여하지 않습니다.';
+
+  @override
+  String get groupChatDelete => '그룹 채팅 삭제';
+
+  @override
+  String get groupChatDeleteTitle => '이 그룹 채팅을 삭제할까요?';
+
+  @override
+  String get groupChatDeleteContent => '그룹과 모든 토픽이 함께 휴지통으로 이동합니다.';
+
+  @override
+  String get groupChatDeleted => '그룹 채팅이 휴지통으로 이동했습니다';
+
+  @override
+  String get groupChatUnavailable => '이 그룹 채팅의 설정을 찾을 수 없습니다. 휴지통에서 복원하세요.';
+
+  @override
+  String get groupChatNewTopic => '새 토픽';
+
+  @override
+  String get groupChatRemovedMember => '삭제된 어시스턴트';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '디렉터 모델을 사용할 수 없어 첫 번째 멤버가 한 번 답변했습니다. 기본 모델 설정을 확인하세요.';
+
+  @override
+  String get groupChatUnavailableWarning => '이 그룹 채팅에 사용 가능한 멤버가 없습니다.';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '디렉터 모델';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '그룹 채팅에서 다음 발언자를 선택합니다. 빠르고 저렴한 모델이 가장 적합합니다.';
+
+  @override
+  String get subagentConfigSubtitle => '이 대화의 복제본에서 같은 작업 공간으로 한 가지 작업을 실행합니다.';
+
+  @override
+  String get subagentConfigDepth => '깊이';
+
+  @override
+  String get subagentConfigDepthDescription => '하위 에이전트가 다시 위임할 수 있는 단계 수';
+
+  @override
+  String get subagentConfigDepthOne => '서브에이전트는 더 이상 위임할 수 없습니다';
+
+  @override
+  String get subagentConfigDepthTwo => '서브에이전트가 한 단계 더 위임할 수 있습니다';
+
+  @override
+  String get subagentConfigDepthThree => '서브에이전트가 최대 두 단계 더 위임할 수 있습니다';
+
+  @override
+  String get subagentConfigModel => '모델';
+
+  @override
+  String get subagentConfigModelDescription => '하위 에이전트를 실행할 모델';
+
+  @override
+  String get subagentConfigModelInherit => '이 어시스턴트 따르기';
+
+  @override
+  String get subagentConfigTargets => '위임 대상';
+
+  @override
+  String get subagentConfigTargetsDescription => '하위 에이전트로 활동할 수 있는 어시스턴트';
+
+  @override
+  String get subagentConfigTargetsSelf => '이 어시스턴트';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '이 어시스턴트 + $count개';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '이 어시스턴트에게 맡기는 것은 항상 가능합니다';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '같은 어시스턴트, 같은 모델, 같은 도구';
+
+  @override
+  String get subagentConfigTargetsAlways => '항상';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '이름으로 지정할 수도 있음';
+
+  @override
+  String get subagentConfigTargetsFooter => '아무도 선택하지 않으면 이 어시스턴트에게만 맡깁니다.';
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 대상 $targets개 · 깊이 $depth';
+  }
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 깊이 $depth';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '상위 대화 보기 · $label';
+  }
+
+  @override
+  String get subagentEscalation => '하위 에이전트 권한 위임';
+
+  @override
+  String get subagentEscalationAsk => '묻기';
+
+  @override
+  String get subagentEscalationDeny => '항상 거부';
+
+  @override
+  String get subagentEscalationAllow => '항상 허용';
+
+  @override
+  String get remoteSyncTabLan => 'LAN 동기화';
+
+  @override
+  String get remoteSyncTabRemote => '원격 동기화(실험적)';
+
+  @override
+  String get remoteSyncThisDevice => '이 기기';
+
+  @override
+  String get remoteSyncStatusRunning => '실행 중';
+
+  @override
+  String get remoteSyncStatusStarting => '시작 중…';
+
+  @override
+  String get remoteSyncStatusStopped => '실행 안 됨';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return '시작 실패: $error';
+  }
+
+  @override
+  String get remoteSyncPairSectionTitle => '기기 페어링';
+
+  @override
+  String get remoteSyncPairIntro =>
+      '어느 네트워크에서나 두 기기를 페어링할 수 있어요. 한 기기가 원격 페어링 QR 코드를 보여주면 다른 기기가 스캔하거나 주소를 붙여넣습니다.';
+
+  @override
+  String get remoteSyncShowCode => '원격 페어링 QR 표시';
+
+  @override
+  String get remoteSyncEnterCode => '코드 스캔 또는 붙여넣기';
+
+  @override
+  String get remoteSyncPairingCode => '원격 페어링 코드';
+
+  @override
+  String get remoteSyncAddressLabel => '원격 주소';
+
+  @override
+  String get remoteSyncAddressHint => '다른 기기에 표시된 원격 주소를 붙여넣으세요';
+
+  @override
+  String get remoteSyncAddressNote =>
+      '원격 주소는 긴 문자열이라 스캔하는 것이 더 간편해요. 스캔할 수 없으면 다른 기기에서 복사해 여기에 붙여넣으세요.';
+
+  @override
+  String get remoteSyncShowAddress => '주소 표시';
+
+  @override
+  String get remoteSyncCopyAddress => '주소 복사';
+
+  @override
+  String get remoteSyncAddressCopied => '원격 주소를 복사했어요';
+
+  @override
+  String get remoteSyncAddressEmpty =>
+      '아직 이 기기의 원격 주소를 가져올 수 없어요. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get remoteSyncPhaseConnecting => '원격 터널로 연결하는 중…';
+
+  @override
+  String get remoteSyncPairedDevices => '페어링된 기기';
+
+  @override
+  String get remoteSyncNoDevices => '아직 원격 동기화로 페어링한 기기가 없어요.';
+
+  @override
+  String get remoteSyncEndpointRemote => '원격(tailcat)';
+
+  @override
+  String get remoteSyncKeySection => '원격 키';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      '원격 동기화는 고정된 원격 신원을 사용하므로 이 기기의 원격 주소는 앱을 다시 시작해도 바뀌지 않습니다. 키를 재설정하면 이 주소가 바뀌며, 원격으로 페어링한 기기를 다시 페어링해야 합니다. LAN 동기화에는 영향이 없습니다.';
+
+  @override
+  String get remoteSyncResetKey => '키 재설정';
+
+  @override
+  String get remoteSyncResetTitle => '원격 키를 재설정할까요?';
+
+  @override
+  String get remoteSyncResetBody =>
+      '이 기기에 새 원격 주소가 발급됩니다. 원격으로 페어링한 기기는 다시 페어링해야 하며, LAN 동기화에는 영향이 없습니다.';
+
+  @override
+  String get remoteSyncResetDone => '원격 키를 재설정했어요';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return '원격 키를 재설정하지 못했어요: $error';
+  }
+
+  @override
+  String get remoteSyncAboutSection => '원격 동기화 정보';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      '원격 동기화는 tailcat을 사용하며, 기기 간에 전송되는 데이터는 WireGuard로 암호화됩니다.';
+
+  @override
+  String get remoteSyncLearnMore => '자세히 알아보기';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      '대부분의 경우 기기가 P2P 홀 펀칭으로 직접 연결되어 LAN 동기화와 거의 차이가 없습니다. 연결에 실패하면 데이터가 Tailscale 공식 DERP 서버를 거쳐 중계되지만 여전히 WireGuard로 암호화됩니다. Cuplivo는 아직 자체 DERP 서버를 운영하지 않습니다. 규정을 준수하는 DERP 서버를 제공해 주실 수 있다면 문의해 주세요.';
+
+  @override
+  String get remoteSyncContactUs => '문의하기';
+
+  @override
+  String get remoteSyncMetadataNote =>
+      'DERP 중계 서버는 연결 메타데이터만 볼 수 있으며 동기화 내용은 복호화할 수 없습니다.';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress => '올바른 원격 주소를 입력하세요.';
+
+  @override
+  String get remoteSyncPairErrorUnavailable =>
+      '지금은 원격 동기화를 사용할 수 없어요. 잠시 후 다시 시도하세요.';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return '원격 페어링에 실패했어요: $error';
+  }
+
+  @override
+  String get remoteSyncQrErrorNotTailcat => '원격 페어링 QR 코드가 아니에요.';
+
+  @override
+  String get remoteSyncQrErrorBadVersion =>
+      '이 원격 페어링 QR 코드는 더 새로운 버전에서 만들어졌어요. 앱을 업데이트한 후 다시 시도하세요.';
+
+  @override
+  String get remoteSyncQrErrorMalformed => '원격 페어링 QR 코드를 읽을 수 없어요.';
+
+  @override
+  String get assistantHarnessDefaultName => 'DeepSeek Harness';
+
+  @override
+  String get assistantHarnessRemoteSubtitle => '원격 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessWebUiUrlLabel =>
+      'DeepSeek Harness WebUI 접속 링크를 입력하세요';
+
+  @override
+  String get assistantHarnessWebUiUrlHint => 'https://dsh-e2e.example.com';
+
+  @override
+  String get assistantHarnessWebUiUrlHelper =>
+      'DeepSeek Harness가 같은 LAN에 있거나 인터넷에서 접근할 수 있을 때 사용하세요.';
+
+  @override
+  String get assistantHarnessConfirm => '확인';
+
+  @override
+  String get assistantHarnessConnected => '연결됨';
+
+  @override
+  String get assistantHarnessChecking => '연결 중…';
+
+  @override
+  String get assistantHarnessConnectionFailed =>
+      '연결에 실패했습니다. 링크와 네트워크를 확인한 후 다시 시도하세요.';
+
+  @override
+  String get assistantHarnessInvalidUrl => '유효한 WebUI 접속 링크를 입력하세요.';
+
+  @override
+  String get assistantHarnessMissingToken =>
+      '링크에 토큰이 없습니다. dsh web이 출력한 전체 접속 링크를 붙여넣으세요.';
+
+  @override
+  String get assistantHarnessRejected =>
+      'DeepSeek Harness가 이 링크를 거부했습니다. 토큰이 아직 유효한지 확인하세요.';
+
+  @override
+  String get assistantHarnessUnreachable =>
+      '해당 링크에 접속할 수 없습니다. 주소와 네트워크를 확인하세요.';
+
+  @override
+  String get assistantHarnessApiUnavailable =>
+      'DeepSeek Harness의 API가 응답하지 않았습니다.';
+
+  @override
+  String get assistantHarnessLoadFailed => 'DeepSeek Harness를 불러오지 못했습니다.';
+
+  @override
+  String get assistantHarnessUnsupportedPlatform =>
+      '이 플랫폼에서는 내장 WebView를 지원하지 않습니다.';
+
+  @override
+  String get assistantHarnessOpenInBrowser => '브라우저에서 열기';
+
+  @override
+  String get assistantHarnessRetry => '다시 시도';
+
+  @override
+  String get assistantHarnessConnectionMethodLabel => '연결 방식';
+
+  @override
+  String get assistantHarnessMethodLink => '공용 링크';
+
+  @override
+  String get assistantHarnessMethodTailcat => 'ds-hu 플러그인';
+
+  @override
+  String get assistantHarnessTailcatAddressLabel => 'tailcat 주소 입력';
+
+  @override
+  String get assistantHarnessTailcatAddressHint =>
+      'tailcat forward tc… 18080:13080';
+
+  @override
+  String get assistantHarnessTailcatAddressHelper =>
+      'DeepSeek Harness 사이드바에서 \'원격 액세스\'를 열고 tailcat 주소 또는 페어링 명령을 복사하세요.';
+
+  @override
+  String get assistantHarnessTailcatInvalidAddress =>
+      '\'원격 액세스\'에 표시된 tailcat 주소 또는 페어링 명령을 입력하세요.';
+
+  @override
+  String get assistantHarnessTailcatUnavailable =>
+      'tailcat 터널을 열지 못했습니다. 주소와 네트워크를 확인하세요.';
+
+  @override
+  String get assistantHarnessTailcatUnsupported =>
+      '이 플랫폼은 tailcat 연결을 지원하지 않습니다.';
+
+  @override
+  String get assistantHarnessTailcatOpening => 'tailcat 터널을 여는 중…';
+
+  @override
+  String get assistantHarnessTailcatScanButton => 'QR 코드 스캔';
+
+  @override
+  String get assistantHarnessTailcatKeyLabel => '이 기기의 공개 키 (허용 목록)';
+
+  @override
+  String get assistantHarnessTailcatKeyHelper =>
+      'DeepSeek Harness의 \"Remote access → Security\"에서 이 공개 키를 추가하면 목록에 있는 기기만 연결할 수 있습니다. 허용 목록을 비워 두면 주소만으로도 연결됩니다.';
+
+  @override
+  String get assistantHarnessTailcatKeyPreparing => '이 기기의 키를 준비하는 중…';
+
+  @override
+  String get assistantHarnessTailcatKeyFailed => '이 기기의 키를 준비하지 못했습니다.';
+
+  @override
+  String get assistantHarnessTailcatKeyCopied => '공개 키를 복사했습니다';
+
+  @override
+  String get assistantHarnessTailcatPluginNote =>
+      '플러그인을 통한 원격 접속입니다. DeepSeek Harness에 @ds-hu/dsh-tailcat-remote를 설치하면 포트를 열지 않고도 Cuplivo에서 WebUI를 열 수 있습니다.';
 }

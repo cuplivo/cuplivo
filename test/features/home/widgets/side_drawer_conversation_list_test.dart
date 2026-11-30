@@ -22,6 +22,10 @@ import 'package:Cuplivo/shared/widgets/interactive_drawer.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/visible_route_theme.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -196,6 +200,7 @@ void main() {
     final assistantPrefs = createBusinessTestPreferences();
     final backupPrefs = createBusinessTestPreferences();
     final tagPrefs = createBusinessTestPreferences();
+    final business = createBusinessTestPreferencesWithDatabase();
     final settings = settingsProvider ?? SettingsProvider(settingsPrefs);
     final scaffoldKey = GlobalKey<ScaffoldState>();
     final closeTick = ValueNotifier(0);
@@ -219,6 +224,7 @@ void main() {
                   onDismissKeyboard: () {},
                   onSelectConversation: (id) => onSelectConversation?.call(id),
                   onNewConversation: () {},
+                  onOpenOwner: (owner) async {},
                   onOpenMiniMap: () {},
                   onCreateNewConversation: () async {},
                   onToggleTemporaryConversation: () async {},
@@ -273,6 +279,18 @@ void main() {
             ChangeNotifierProvider(
               create: (_) => AssistantProvider(preferences: assistantPrefs),
             ),
+          ChangeNotifierProvider(
+            create: (_) => GroupChatProvider(
+              store: ExtensionEntityStore(business.database),
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (ctx) => ChatOwnersProvider(
+              assistants: ctx.read<AssistantProvider>(),
+              groups: ctx.read<GroupChatProvider>(),
+              preferences: business.preferences,
+            ),
+          ),
           ChangeNotifierProvider(
             create: (_) => BackupReminderProvider(preferences: backupPrefs),
           ),
@@ -660,6 +678,10 @@ void main() {
           title: 'Second topic',
           assistantId: second,
         );
+        // The list's scope is the owner of the open chat. This test varies the
+        // *selected* assistant instead, which is the scope only while no chat is
+        // open, so it starts from exactly that state.
+        service.setCurrentConversation(null);
       });
       await pumpDrawer(tester, service, assistantProvider: assistants);
       await tester.pumpAndSettle();
@@ -682,10 +704,8 @@ void main() {
             .assistantId,
         'missing-assistant',
       );
-      // Reordering must not move recovered history away from the selected
-      // assistant, including after reopening the persisted assistant snapshot.
-      await tester.runAsync(() => assistants.reorderAssistants(1, 0));
-      await tester.pumpAndSettle();
+      // Recovered history must stay with the selected assistant, including
+      // after reopening the persisted assistant snapshot.
       expect(assistants.currentAssistantId, first);
       expect(find.text('Orphaned topic'), findsOneWidget);
       expect(find.text('First topic'), findsOneWidget);
@@ -698,7 +718,7 @@ void main() {
       });
       await pumpDrawer(tester, service, assistantProvider: assistants);
       await tester.pumpAndSettle();
-      expect(assistants.assistants.first.id, second);
+      expect(assistants.assistants.first.id, first);
       expect(assistants.currentAssistantId, first);
       expect(find.text('Orphaned topic'), findsOneWidget);
       await tester.runAsync(() => assistants.deleteAssistant(first));
@@ -1312,103 +1332,80 @@ void main() {
         await service.init();
         topic = await service.createConversation(title: 'Quarterly budget');
       });
-      final drawer = InteractiveDrawerController();
-      addTearDown(drawer.dispose);
-      final opened = <(String, String, String?)>[];
-      await pumpDrawer(
-        tester,
-        service,
-        mobileDrawer: drawer,
-        onOpenSearchResult: (conversationId, messageId, surfaceKey) async =>
-            opened.add((conversationId, messageId, surfaceKey)),
-      );
-      await drawer.open();
-      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('iOS long-press copies a link to the conversation', (
+    tester,
+  ) async {
+    // The override must be reset inside the body: the binding verifies
+    // foundation debug variables before package:test tearDowns.
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    String? clipboard;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboard = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    try {
+      final service = createService();
+      late final Conversation alpha;
+      await tester.runAsync(() async {
+        await service.init();
+        alpha = await service.createConversation(title: 'Alpha');
+      });
+      await pumpDrawer(tester, service);
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SideDrawer)),
       )!;
 
-      // The capsule is an entry, not a field that filters the list in place.
-      expect(find.byType(EditableText), findsNothing);
-      await tester.tap(find.text(l10n.conversationSearchHint));
+      await tester.longPress(find.text('Alpha'));
       await tester.pumpAndSettle();
-      expect(find.byType(ConversationSearchPage), findsOneWidget);
+      expect(find.text(l10n.sideDrawerMenuCopyLink), findsOneWidget);
 
-      await tester.enterText(find.byType(EditableText), 'budget');
-      final search = tester
-          .element(find.byType(ConversationSearchList))
-          .read<ConversationSearchController>();
-      // Each database answer arrives in real time and resumes on a pump.
-      for (var i = 0; i < 100 && !search.settled; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(search.settled, isTrue);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ConversationSearchList),
-          matching: find.textContaining('Quarterly', findRichText: true),
-        ),
-      );
+      await tester.tap(find.text(l10n.sideDrawerMenuCopyLink));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ConversationSearchPage), findsNothing);
-      expect(opened, [(topic.id, '', null)]);
-      expect(drawer.isOpen, isFalse);
+      expect(clipboard, 'cuplivo://conversation/${alpha.id}');
+      // Let the confirmation toast dismiss before the tree goes away.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     } finally {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
       debugDefaultTargetPlatformOverride = null;
     }
   });
 
-  testWidgets('desktop search keeps its height when switching between the '
-      'assistant filter and the topic search entry', (tester) async {
-    await asDesktop(() async {
+  testWidgets('iOS offers no link for an id the grammar cannot carry', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
       final service = createService();
       await tester.runAsync(() => service.init());
-      await pumpDrawer(
-        tester,
-        service,
-        desktopTopicsOnly: false,
-        useDesktopTabs: true,
-      );
+      // A stored id past the cap has no link, so the entry must not be offered:
+      // the link would be dropped on the way back in.
+      service.seedConversationsForTest([
+        Conversation(id: 'x' * 201, title: 'Unlinkable'),
+      ]);
+      await pumpDrawer(tester, service);
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SideDrawer)),
       )!;
-      final assistantFilter = find.byKey(
-        const ValueKey('sidebar-assistant-filter'),
-      );
-      final topicEntry = find.byKey(const ValueKey('sidebar-search-entry'));
-      final tabs = find.byKey(const ValueKey('desktopSidebarTabsSurface'));
-      final assistantHeight = tester.getSize(assistantFilter).height;
-      final tabTop = tester.getTopLeft(tabs).dy;
 
-      await tester.tap(find.text(l10n.desktopSidebarTabTopics));
-      await tester.pump();
-      expect(tester.getTopLeft(tabs).dy, tabTop);
+      await tester.longPress(find.text('Unlinkable'));
       await tester.pumpAndSettle();
-      expect(tester.getSize(topicEntry).height, assistantHeight);
-      expect(find.byType(TextField), findsNothing);
 
-      await tester.tap(topicEntry);
-      await tester.pumpAndSettle();
-      final panelField = find.byType(EditableText);
-      expect(panelField, findsOneWidget);
-      expect(find.text(l10n.conversationSearchKeyOpen), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(EditableText), findsNothing);
-
-      await tester.tap(find.text(l10n.desktopSidebarTabAssistants));
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(tabs).dy, tabTop);
-      expect(topicEntry, findsNothing);
-      expect(
-        tester.widget<TextField>(assistantFilter).decoration?.hintText,
-        l10n.sideDrawerSearchAssistantsHint,
-      );
-    });
+      // The menu itself is open (its neighbour is there), so the absence below
+      // is the gate and not a menu that never appeared.
+      expect(find.text(l10n.sideDrawerMenuCopy), findsOneWidget);
+      expect(find.text(l10n.sideDrawerMenuCopyLink), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

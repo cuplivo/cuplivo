@@ -1,41 +1,26 @@
 # TODO
 
-## 版本与更新
+## 运行时转向 WebView + JS
 
-- [x] 安装时写 `.install.json`（来源、版本、代码摘要）
-- [x] `PluginCatalog.isModified` / `installedVersion`
-- [x] 列表行「更新」按钮 + 有改动时的确认对话框
-- [x] ARB 文案（7 语种）
-- [x] 测试：改过 / 没改过 / 改 data 不算改
-- [x] 详情页显示可更新
+- [ ] 备份 Lua 现状并把 `feat/plugin` 上的运行时代码下线
+      （留档：`backup/plugins-lua-03056757f`）
+- [ ] 桥接协议过目：消息形状、一次调用几次往返、批处理
+- [ ] 清单改成 `runtime: "js"` + 入口与资源加载方式
+- [ ] 一插件一 WebView 的生命周期：启动、超时、崩溃、卸载、更新回收
+- [ ] 能力门控接到 JS 桥（同一套 `PluginCapabilityGate`，不新开一条）
+- [ ] GenUI 不变，改由 JS 生成同一棵树
+- [ ] 两个已发布样例按 JS 重写：`cpl-token-ratio`、`cpl-new-words`
+- [ ] 性能复测：同一张表，用 JS 重跑，与 Lua 的数字并列记录
+- [ ] Linux：插件入口在这些平台上关闭并说明
 
-## 样例插件
+## 保留不动
 
-- [x] `cpl-hello`、`cpl-token-ratio`
-- [x] `selection.actions` 槽位挂进快捷工具条（U 已定：直接放入）
-- [x] `cpl-new-words` 生词本（选中 → 记录 → 面板复习）
-- [x] 结果浮层：桌面对话框 / 移动端底部卡片（U 已定）
-- [x] 第 17 个能力 `llm`：宿主侧与门控就位
-- [x] 重编 `lua.wasm`（wasi-sdk 25，已用另一 worktree 里的工具链编好并钉住哈希）
-- [x] 模型按角色声明 + 用户绑定 + 插件管理页 UI
-- [x] 安装同意卡补一行“会使用模型：<角色>”
-- [ ] `cpl-chinese-checkers` / `cpl-abyss` / `cpl-mini-phone`（各自槽位先挂）
+- [x] 清单、能力（17 个）、GenUI、槽位、存储、模型角色与绑定
+- [x] 同步：kind/family/`plugin-dir` blob/两引擎测试/删除语义
+- [x] 安装记录与更新（`.install.json`、`.trash`、data 保留）
+- [x] 账本分片、guest 内存看门狗（Lua 侧，随备份一起封存）
 
-## 同步
+## 已知取舍
 
-- [x] 实体 kind、family、`plugin-dir` blob、行写入、仅本机、协议 12
-- [x] 两引擎端到端测试（并修出三处发送端未带 `pluginHashes` 的真实缺口）
-- [x] 确认业务行删除的传播语义（对端卸载不会删除本机文件夹，已加测试钉住）
-- [x] 行里的 `dirHash` 会变旧，改由刷新时重算并重发行
-
-## 已知缺陷
-
-- [x] `stop()` 与启动中的 `_starting` 竞争（代际计数 + 测试）
-- [x] 账本 60 KiB 上限后静默停记（改为按天分片，摘要累加）
-- [x] guest 内存无上限（wasd 不提供上限，改为每次派发后的 64 MiB 看门狗）
-- [x] `recordKey` 声明了但合并器不读（按 key 合并 + `recordClock` 决胜，对称）
-
-## 收尾
-
-- [x] 推送 `feat/plugin`（origin/feat/plugin，PR 待开）
-- [x] `CONTEXT.md` 补插件一节
+- 失控脚本**不可中断**：只能销毁整个 WebView 再重建。卸载/重建的代价要进测试。
+- 沙箱从"默认禁止"变成"默认允许、逐条禁止"：CSP、不透明源、消息桥三条都要对。

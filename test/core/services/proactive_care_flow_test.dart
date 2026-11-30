@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/database/app_database.dart';
@@ -33,6 +34,87 @@ class _FakePathProvider extends PathProviderPlatform {
   Future<String?> getApplicationSupportPath() async => root;
 }
 
+/// One OpenAI Chat Completions completion that asks the model to call [name].
+Map<String, dynamic> _toolCallCompletion(
+  String name,
+  Map<String, dynamic> args,
+) {
+  return {
+    'choices': [
+      {
+        'index': 0,
+        'finish_reason': 'tool_calls',
+        'message': {
+          'role': 'assistant',
+          'content': null,
+          'tool_calls': [
+            {
+              'id': 'call_1',
+              'type': 'function',
+              'function': {'name': name, 'arguments': jsonEncode(args)},
+            },
+          ],
+        },
+      },
+    ],
+    'usage': {'prompt_tokens': 1, 'completion_tokens': 1, 'total_tokens': 2},
+  };
+}
+
+/// One OpenAI Chat Completions completion that answers with plain text.
+Map<String, dynamic> _textCompletion(String text) {
+  return {
+    'choices': [
+      {
+        'index': 0,
+        'finish_reason': 'stop',
+        'message': {'role': 'assistant', 'content': text},
+      },
+    ],
+    'usage': {'prompt_tokens': 1, 'completion_tokens': 1, 'total_tokens': 2},
+  };
+}
+
+/// A local OpenAI-shaped endpoint that answers one request per call and records
+/// every request body it received.
+///
+/// [reply] gets the 1-based request number, so a test can answer the first
+/// request with a tool call and count whether a second one ever arrives.
+Future<({List<Map<String, dynamic>> requests, ProviderConfig config})>
+_serveDecisionReplies(
+  FutureOr<Map<String, dynamic>> Function(int requestNumber) reply, {
+  String providerId = 'care-decision-test',
+  Map<String, dynamic>? modelOverride,
+}) async {
+  final requests = <Map<String, dynamic>>[];
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  addTearDown(() async {
+    await server.close(force: true);
+  });
+  server.listen((request) async {
+    final body = (jsonDecode(await utf8.decoder.bind(request).join()) as Map)
+        .cast<String, dynamic>();
+    requests.add(body);
+    request.response.headers.contentType = ContentType.json;
+    request.response.write(jsonEncode(await reply(requests.length)));
+    await request.response.close();
+  });
+  return (
+    requests: requests,
+    config: ProviderConfig(
+      id: providerId,
+      enabled: true,
+      name: providerId,
+      apiKey: 'test-key',
+      baseUrl: 'http://${server.address.address}:${server.port}/v1',
+      providerType: ProviderKind.openai,
+      modelOverrides: modelOverride == null
+          ? const <String, dynamic>{}
+          : {'gpt-test': modelOverride},
+    ),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -42,6 +124,9 @@ void main() {
   late SettingsProvider settings;
 
   setUp(() async {
+    // The test binding answers every HttpClient with a 400 of its own; the
+    // local decision endpoint below is only reachable with that override gone.
+    HttpOverrides.global = null;
     tempDir = await Directory.systemTemp.createTemp('kelivo_care_flow_');
     PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
     SandboxPathResolver.debugSetDirs(
@@ -235,6 +320,209 @@ void main() {
       currentNextCareTime: null,
     );
     expect(next, isNull);
+  });
+
+  test('a recognized decision tool ends the request', () async {
+    var followUpRounds = 0;
+    final flow = ProactiveCareMessageFlow(
+      chatService: chatService,
+      settings: settings,
+      decisionSender:
+          ({
+            required config,
+            required modelId,
+            required messages,
+            required tools,
+            onToolCall,
+            reasoning = ReasoningRequest.auto,
+            topP,
+            maxTokens,
+            requestId,
+            conversationId,
+          }) async {
+            // The tool loop's continuation point: a real sender sends one more
+            // completion after the tool result, so reaching this line is that
+            // follow-up being paid for.
+            await onToolCall?.call(
+              ProactiveCareDecisionTools.keepTime,
+              const <String, dynamic>{},
+            );
+            followUpRounds++;
+            return null;
+          },
+    );
+    final next = await flow.decideNextCareTime(
+      config: settings.getProviderConfig('openai'),
+      modelId: 'gpt-x',
+      assistant: Assistant(id: 'a', name: 'A'),
+      userNickname: 'User',
+      history: [
+        {'role': 'user', 'content': 'hi'},
+      ],
+      decisionPrompt: '',
+      currentNextCareTime: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    expect(next, isNull);
+    expect(
+      followUpRounds,
+      0,
+      reason: 'the decision is the whole request; nothing follows it',
+    );
+  });
+
+  test('an unknown tool name does not end the decision request', () async {
+    var rounds = 0;
+    final flow = ProactiveCareMessageFlow(
+      chatService: chatService,
+      settings: settings,
+      decisionSender:
+          ({
+            required config,
+            required modelId,
+            required messages,
+            required tools,
+            onToolCall,
+            reasoning = ReasoningRequest.auto,
+            topP,
+            maxTokens,
+            requestId,
+            conversationId,
+          }) async {
+            await onToolCall?.call('read_care_time', const <String, dynamic>{});
+            rounds++;
+            return null;
+          },
+    );
+    final next = await flow.decideNextCareTime(
+      config: settings.getProviderConfig('openai'),
+      modelId: 'gpt-x',
+      assistant: Assistant(id: 'a', name: 'A'),
+      userNickname: 'User',
+      history: [
+        {'role': 'user', 'content': 'hi'},
+      ],
+      decisionPrompt: '',
+      currentNextCareTime: null,
+    );
+
+    expect(next, isNull);
+    // The first attempt and the tool-only retry both stayed able to continue:
+    // an unknown name is not a decision, so the loop must not end there.
+    expect(rounds, 2);
+  });
+
+  test('the real decision request stops after keep_care_time', () async {
+    final served = await _serveDecisionReplies(
+      (requestNumber) async => requestNumber == 1
+          ? _toolCallCompletion(
+              ProactiveCareDecisionTools.keepTime,
+              const <String, dynamic>{},
+            )
+          : _textCompletion('ok'),
+    );
+    final flow = ProactiveCareMessageFlow(
+      chatService: chatService,
+      settings: settings,
+    );
+
+    final next = await flow.decideNextCareTime(
+      config: served.config,
+      modelId: 'gpt-test',
+      assistant: Assistant(id: 'a', name: 'A'),
+      userNickname: 'User',
+      history: [
+        {'role': 'user', 'content': 'hi'},
+      ],
+      decisionPrompt: '',
+      currentNextCareTime: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    expect(next, isNull);
+    expect(
+      served.requests,
+      hasLength(1),
+      reason: 'the tool result never needs a follow-up completion',
+    );
+  });
+
+  test('the real decision request stops after update_care_time', () async {
+    final nextAt = DateTime.now().add(const Duration(hours: 3));
+    final served = await _serveDecisionReplies(
+      (requestNumber) async => requestNumber == 1
+          ? _toolCallCompletion(ProactiveCareDecisionTools.updateTime, {
+              'next_care_time': nextAt.toIso8601String(),
+            })
+          : _textCompletion('ok'),
+    );
+    final flow = ProactiveCareMessageFlow(
+      chatService: chatService,
+      settings: settings,
+    );
+
+    final next = await flow.decideNextCareTime(
+      config: served.config,
+      modelId: 'gpt-test',
+      assistant: Assistant(id: 'a', name: 'A'),
+      userNickname: 'User',
+      history: [
+        {'role': 'user', 'content': 'hi'},
+      ],
+      decisionPrompt: '',
+      currentNextCareTime: null,
+    );
+
+    expect(next, isNotNull);
+    expect(next!.isAfter(DateTime.now()), isTrue);
+    expect(
+      served.requests,
+      hasLength(1),
+      reason: 'the tool result never needs a follow-up completion',
+    );
+  });
+
+  test('the decision request offers only the decision tools', () async {
+    // The provider would inject search for this model; a silent decision
+    // request must not offer it, or the model can spend a round on it before
+    // the decision (and every tool round is another request).
+    final served = await _serveDecisionReplies(
+      (requestNumber) async => requestNumber == 1
+          ? _toolCallCompletion(
+              ProactiveCareDecisionTools.keepTime,
+              const <String, dynamic>{},
+            )
+          : _textCompletion('ok'),
+      providerId: 'openrouter-care-decision-test',
+      modelOverride: const {
+        'builtInTools': ['search'],
+      },
+    );
+    final flow = ProactiveCareMessageFlow(
+      chatService: chatService,
+      settings: settings,
+    );
+
+    await flow.decideNextCareTime(
+      config: served.config,
+      modelId: 'gpt-test',
+      assistant: Assistant(id: 'a', name: 'A'),
+      userNickname: 'User',
+      history: [
+        {'role': 'user', 'content': 'hi'},
+      ],
+      decisionPrompt: '',
+      currentNextCareTime: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    final tools = (served.requests.first['tools'] as List)
+        .cast<Map<String, dynamic>>();
+    expect(
+      tools.map((tool) => (tool['function'] as Map?)?['name'] ?? tool['type']),
+      unorderedEquals([
+        ProactiveCareDecisionTools.updateTime,
+        ProactiveCareDecisionTools.keepTime,
+      ]),
+    );
   });
 
   test(

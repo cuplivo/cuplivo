@@ -1456,3 +1456,40 @@ Confirmed limitations (evidence first, carried by ADR-0013):
   carried duplicate private switches that silently drifted (raw code shown) as the catalog grew.
 - **Backup/sync**: an ordinary business preference registered in `BusinessKeyRegistry.preferenceKeys` and
   `syncedPreferenceKeys` (no separate LWW plumbing); old backups without the key restore to the historical nine.
+
+## Plugins (插件) — issue #1126
+
+- **插件 (plugin)**: A folder under `<appData>/plugins/<id>/` holding a `plugin.json` manifest, a Lua entry script, and
+  whatever else it ships (icons, `ui/*.html`). It draws with the GenUI catalog or its own page, and its code runs in the
+  Lua-in-WASM kernel — never as Dart, never as a native library, so a user never recompiles the app to install one.
+- **内核 (kernel)**: `assets/plugins/lua.wasm` — Lua 5.4.7 plus `bridge.c`, built by `tool/lua-plugin-runtime/build.ps1`
+  with wasi-sdk 25. Its hash is recorded in that folder's README and asserted by `plugin_kernel_test.dart`, because a
+  rebuild is the only way the prelude changes and a silent swap would misdescribe every plugin's environment.
+- **预置 (prelude)**: `tool/lua-plugin-runtime/lua/bootstrap.lua`, compiled *into* the kernel. The plugin-visible API is
+  exactly what it exposes (`cuplivo.log/store/http/ui/providers/usage/clock/llm/genui`); adding one is a rebuild, not an
+  app change.
+- **能力 (capability)**: One of the seventeen names in `PluginCapabilities`. Declared in the manifest, granted once at
+  install by the consent card, enforced at a single choke point (`PluginCapabilityGate`) for every host call. `llm` is
+  the only one that spends the user's tokens.
+- **槽位 (slot)**: A named surface a plugin contributes to (`chat.footer`, `selection.actions`, …). The slot name and its
+  inputs reach the plugin as `panel_state(config)` — `config.slot` and `config.inputs` — because the kernel replaces
+  `env.config` on every call. A slot is mounted only where the app actually renders it; the rest are vocabulary the
+  manifest may use and no surface answers yet.
+- **模型角色 (model role)**: A purpose a plugin names under `llm.roles` ("definition & origin"). The plugin never names a
+  provider or a model; it asks by role, and the host resolves the role to a model at call time.
+- **模型绑定 (model binding)**: This device's answer to which model pays for one role: follow the chat model, follow one of
+  the app's task models, one specific `provider::model`, or none. Stored per plugin and role in
+  `<appData>/plugin-models.json` — deliberately not a business preference key (the matrix is dynamic) and not plugin data
+  (a plugin must not rewrite who pays). Device-local: it never syncs and never enters an archive.
+- **安装记录 (install record)**: `<plugin>/.install.json` — source, version, and the hash of the code files as they
+  landed. It is what an update compares against to answer "did the user edit this?"; `data/` is excluded, because a
+  plugin writing its own data is not an edit. Device-local, never exported.
+- **更新 (update)**: All-or-nothing: the code files move to `<plugins>/.trash/<id>-<stamp>/`, `data/` stays, the bundled
+  version is installed over it. The confirmation appears only when there is a newer bundled version *and* the folder no
+  longer matches its install record.
+- **插件数据 (plugin data)**: `<plugin>/data/`, reached only through `cuplivo.store` and capped per value by the kernel's
+  64 KiB reply buffer (the store enforces 60 KiB). It is the part that travels: sync and merge rules are declared in the
+  manifest per path.
+- **插件行 (plugin row)**: The `extension_entity_rows` document with `kind: 'plugin'` — one per installed plugin, written
+  on install and refreshed with the folder hash on every refresh. It is a business entity like `skill`, so sync carries
+  it without a schema change; a Kelivo-target archive drops it, and `unreadableKindDispositions` records what is lost.

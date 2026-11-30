@@ -1039,6 +1039,20 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
+    'display_inline_chat_images_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    // What a token count is shown as, and at what rate. Display preferences:
+    // they travel with the backup, they are not a device's geometry.
+    'usage_display_currency_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'usage_cny_per_usd_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
     'display_use_new_assistant_avatar_ux_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,

@@ -574,10 +574,35 @@ class AssistantProvider extends ChangeNotifier {
   ///
   /// The prompt editor's session calls this on every debounce tick and knows
   /// only the id, so it takes that rather than a whole assistant.
+  ///
+  /// Publish the prompt only after its write succeeds. Other settings may change
+  /// while the write is queued; the revision below makes their late writes
+  /// observe this one instead of overwriting it with a stale snapshot.
   Future<void> setSystemPrompt(String id, String text) async {
-    final current = getById(id);
-    if (current == null || current.systemPrompt == text) return;
-    await updateAssistant(current.copyWith(systemPrompt: text));
+    if (!_isLoaded) await loaded;
+    await preferences.runExclusiveMutation(() async {
+      final index = _assistants.indexWhere((a) => a.id == id);
+      if (index < 0) return;
+      final original = _assistants[index];
+      final toSave = List<Assistant>.of(_assistants)
+        ..[index] = original.copyWith(systemPrompt: text);
+      await preferences.setString(
+        _assistantsKey,
+        Assistant.encodeList(toSave),
+      );
+
+      final currentIndex = _assistants.indexWhere((a) => a.id == id);
+      if (currentIndex < 0) return;
+      final current = _assistants[currentIndex];
+      if (current.systemPromptRevision == original.systemPromptRevision &&
+          current.systemPrompt != text) {
+        _assistants[currentIndex] = current.copyWith(
+          systemPrompt: text,
+          systemPromptRevision: current.systemPromptRevision + 1,
+        );
+        notifyListeners();
+      }
+    });
   }
 
   Future<void> updateAssistant(Assistant updated) async {
@@ -652,7 +677,21 @@ class AssistantProvider extends ChangeNotifier {
       // On any failure, fall back to the provided value unchanged.
     }
 
-    _assistants[idx] = next;
+    // A chooser or an asset copy can complete after a prompt edit (or after
+    // reordering assistants). Apply settings to the original ID and preserve a
+    // prompt newer than the snapshot the caller was editing.
+    final liveIndex = _assistants.indexWhere((a) => a.id == updated.id);
+    if (liveIndex < 0) return;
+    final live = _assistants[liveIndex];
+    if (next.systemPromptRevision != live.systemPromptRevision) {
+      next = next.copyWith(
+        systemPrompt: live.systemPrompt,
+        systemPromptRevision: live.systemPromptRevision,
+      );
+    } else if (next.systemPrompt != live.systemPrompt) {
+      next = next.copyWith(systemPromptRevision: live.systemPromptRevision + 1);
+    }
+    _assistants[liveIndex] = next;
     await _persist();
     notifyListeners();
     // Proactive care: flipping the master switch changes eligibility for

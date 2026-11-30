@@ -5785,6 +5785,7 @@
     "description": "開關文案：讓外掛的程式碼與資料不參與同步，只留在目前裝置。"
   },
   "pluginModelTitle": "模型",
+  "pluginConsentModels": "會使用你的模型：{roles}",
   "pluginModelFollowChat": "跟隨聊天模型",
   "pluginModelFollowChatHint": "呼叫時用當時的聊天模型",
   "pluginModelFollowTask": "跟隨功能模型",

@@ -4,6 +4,7 @@ import 'package:Cuplivo/features/plugins/widgets/plugin_consent_card.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 
 const summary = PluginSummary(
   id: 'cpl-token-ratio',
@@ -81,5 +82,33 @@ void main() {
     );
     await tester.pump();
     expect(answer, isTrue);
+  });
+
+  testWidgets('a plugin that uses a model says so before it is installed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        const PluginConsentCard(
+          summary: summary,
+          capabilities: ['storage', 'footer', 'llm'],
+          modelRoles: [
+            PluginModelRole(
+              id: 'define',
+              titles: {'zh': '释义与词源', 'en': 'Definition & origin'},
+              hint: {'zh': '每存一个词调用一次'},
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // The one capability that costs money is named by purpose, not by
+    // capability id: "llm" alone would tell the user nothing about the bill.
+    expect(
+      find.textContaining('释义与词源'),
+      findsOneWidget,
+      reason: 'the declared role is listed',
+    );
   });
 }

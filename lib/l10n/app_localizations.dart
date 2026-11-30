@@ -34824,6 +34824,12 @@ abstract class AppLocalizations {
   /// **'Model'**
   String get pluginModelTitle;
 
+  /// Consent card line naming the model purposes a plugin declares. It is the one capability that costs the user money.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your model for: {roles}'**
+  String pluginConsentModels(String roles);
+
   /// Model source option: use whatever the chat model is at call time.
   ///
   /// In en, this message translates to:

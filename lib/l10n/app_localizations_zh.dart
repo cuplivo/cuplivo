@@ -18874,6 +18874,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginModelTitle => '模型';
 
   @override
+  String pluginConsentModels(String roles) {
+    return '会使用你的模型：$roles';
+  }
+
+  @override
   String get pluginModelFollowChat => '跟随聊天模型';
 
   @override
@@ -37838,6 +37843,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginModelTitle => '模型';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return '会使用你的模型：$roles';
+  }
 
   @override
   String get pluginModelFollowChat => '跟随聊天模型';
@@ -56854,6 +56864,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginModelTitle => '模型';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return '會使用你的模型：$roles';
+  }
 
   @override
   String get pluginModelFollowChat => '跟隨聊天模型';

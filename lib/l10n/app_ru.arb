@@ -5785,6 +5785,7 @@
     "description": "Надпись на переключателе: код и данные плагина не синхронизируются, остаются на устройстве."
   },
   "pluginModelTitle": "Модель",
+  "pluginConsentModels": "Использует вашу модель для: {roles}",
   "pluginModelFollowChat": "Как в чате",
   "pluginModelFollowChatHint": "В момент вызова берётся текущая модель чата",
   "pluginModelFollowTask": "Как в задаче",

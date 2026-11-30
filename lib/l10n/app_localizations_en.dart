@@ -19983,6 +19983,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginModelTitle => 'Model';
 
   @override
+  String pluginConsentModels(String roles) {
+    return 'Uses your model for: $roles';
+  }
+
+  @override
   String get pluginModelFollowChat => 'Follow the chat model';
 
   @override

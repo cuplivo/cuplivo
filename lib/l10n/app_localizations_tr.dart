@@ -20086,6 +20086,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginModelTitle => 'Model';
 
   @override
+  String pluginConsentModels(String roles) {
+    return 'Modelinizi şunun için kullanır: $roles';
+  }
+
+  @override
   String get pluginModelFollowChat => 'Sohbet modelini izle';
 
   @override

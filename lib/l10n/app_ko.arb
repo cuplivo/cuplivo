@@ -5785,6 +5785,7 @@
     "description": "플러그인의 코드와 데이터를 동기화하지 않고 이 기기에만 두게 하는 스위치의 라벨."
   },
   "pluginModelTitle": "모델",
+  "pluginConsentModels": "다음 용도로 모델을 사용합니다: {roles}",
   "pluginModelFollowChat": "채팅 모델 따르기",
   "pluginModelFollowChatHint": "필요할 때의 채팅 모델을 사용합니다",
   "pluginModelFollowTask": "작업 모델 따르기",

@@ -19370,6 +19370,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginModelTitle => '모델';
 
   @override
+  String pluginConsentModels(String roles) {
+    return '다음 용도로 모델을 사용합니다: $roles';
+  }
+
+  @override
   String get pluginModelFollowChat => '채팅 모델 따르기';
 
   @override

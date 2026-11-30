@@ -5785,6 +5785,7 @@
     "description": "Eklentinin kodu ve verisinin eşitlenmesini durduran, yalnızca bu cihazda kalmasını sağlayan anahtarın etiketi."
   },
   "pluginModelTitle": "Model",
+  "pluginConsentModels": "Modelinizi şunun için kullanır: {roles}",
   "pluginModelFollowChat": "Sohbet modelini izle",
   "pluginModelFollowChatHint": "İhtiyaç anında geçerli sohbet modelini kullanır",
   "pluginModelFollowTask": "Bir görev modelini izle",

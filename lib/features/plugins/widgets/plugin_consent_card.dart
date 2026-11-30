@@ -6,6 +6,7 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import 'plugin_capability_labels.dart';
 import 'plugin_list.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 
 /// What the user agrees to before a plugin is installed (U2).
 ///
@@ -18,12 +19,17 @@ class PluginConsentCard extends StatelessWidget {
     super.key,
     required this.summary,
     required this.capabilities,
+    this.modelRoles = const <PluginModelRole>[],
     this.onCancel,
     this.onInstall,
   });
 
   final PluginSummary summary;
   final List<String> capabilities;
+
+  /// The model purposes the plugin declares. Shown as one line, because "it
+  /// uses your tokens" is the one thing here that costs money.
+  final List<PluginModelRole> modelRoles;
   final VoidCallback? onCancel;
   final VoidCallback? onInstall;
 
@@ -85,6 +91,30 @@ class PluginConsentCard extends StatelessWidget {
               ],
             ),
           ),
+        if (modelRoles.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Lucide.Sparkles, size: 15, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.pluginConsentModels(
+                    modelRoles
+                        .map(
+                          (role) => role.title(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ),
+                        )
+                        .join('、'),
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
@@ -140,8 +170,13 @@ Future<bool> showPluginConsent(
   BuildContext context, {
   required PluginSummary summary,
   required List<String> capabilities,
+  List<PluginModelRole> modelRoles = const <PluginModelRole>[],
 }) async {
-  final card = PluginConsentCard(summary: summary, capabilities: capabilities);
+  final card = PluginConsentCard(
+    summary: summary,
+    capabilities: capabilities,
+    modelRoles: modelRoles,
+  );
   // Same predicate the app's own action menus use: platform, not width.
   const desktopPlatforms = {
     TargetPlatform.macOS,

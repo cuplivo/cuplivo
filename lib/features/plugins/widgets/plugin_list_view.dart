@@ -31,10 +31,17 @@ class _PluginListViewState extends State<PluginListView> {
   /// Asks for consent first (U2): the card lists the same capability names
   /// the detail page will call granted.
   Future<void> _install(PluginProvider provider, PluginSummary summary) async {
+    // A plugin that uses a model spends the user's tokens, so the roles it
+    // declares belong on the consent card, not only on its page afterwards.
+    final manifest = (await context.read<PluginProvider>().catalog.read(
+      summary.id,
+    ))?.manifest;
+    if (!mounted) return;
     final agreed = await showPluginConsent(
       context,
       summary: summary,
       capabilities: summary.capabilities,
+      modelRoles: manifest?.modelRoles ?? const [],
     );
     if (!agreed || !mounted) return;
     await _report(provider.install(summary));

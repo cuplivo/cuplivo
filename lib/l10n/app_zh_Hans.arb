@@ -7219,6 +7219,7 @@
     "description": "开关文案：让插件的代码和数据不参与同步，只留在当前设备。"
   },
   "pluginModelTitle": "模型",
+  "pluginConsentModels": "会使用你的模型：{roles}",
   "pluginModelFollowChat": "跟随聊天模型",
   "pluginModelFollowChatHint": "调用时用当时的聊天模型",
   "pluginModelFollowTask": "跟随功能模型",

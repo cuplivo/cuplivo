@@ -20315,6 +20315,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginModelTitle => 'Модель';
 
   @override
+  String pluginConsentModels(String roles) {
+    return 'Использует вашу модель для: $roles';
+  }
+
+  @override
   String get pluginModelFollowChat => 'Как в чате';
 
   @override

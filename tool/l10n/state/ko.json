@@ -5812,5 +5812,6 @@
   "pluginModelFollowTaskHint": "dfc44cd3a1246d2de4cce2069ea1fc4464dcc4b4bd4e1c33c15cccf275706b62",
   "pluginModelPickSpecific": "c6baff42f9cd85f34329bc8c2de5b5fca0b1eb3e351cd78ab9268eb96f143a51",
   "pluginModelDisabled": "d2cb63694428e4a4eca3200dcdbaa66575dc7d87a77f6d4eadd473fac89c531a",
-  "pluginModelDisabledHint": "a5de2f6c8a8659c051891a243a720ee6fc1c04ed4dd510f8ff0ce82677a72129"
+  "pluginModelDisabledHint": "a5de2f6c8a8659c051891a243a720ee6fc1c04ed4dd510f8ff0ce82677a72129",
+  "pluginConsentModels": "93cea93e64aab765c2c0e29fef6ae56af7c44b3aaddbfdb09716cae2026e69f0"
 }

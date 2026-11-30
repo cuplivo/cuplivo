@@ -1073,6 +1073,38 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
     ),
+    'mobile_sidebar_style_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_block_order_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_hide_assistant_when_single_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'desktop_rail_entries_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'media_entry_seen_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'creation_auto_title_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'creation_wait_game_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'desktop_show_window_pin_button_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
     'mobile_sidebar_show_customize_in_more_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,

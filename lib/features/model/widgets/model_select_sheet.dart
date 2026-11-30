@@ -27,6 +27,7 @@ import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
+import '../../../desktop/desktop_settings_navigation_bus.dart';
 
 class ModelSelection {
   final String providerKey;
@@ -2518,6 +2519,15 @@ class _DesktopModelSelectDialogBodyState
                   final nav = Navigator.of(context);
                   // Close model dialog first
                   nav.pop();
+                  // A settings surface that is already mounted owns this: it
+                  // switches its own pane, so a picker opened from inside
+                  // settings returns to the route it came from instead of
+                  // stacking a second shell over it.
+                  final bus = DesktopSettingsNavigationBus.instance;
+                  if (bus.hasPaneListener) {
+                    bus.openProviders(providerKey: providerKey);
+                    return;
+                  }
                   // Then navigate to DesktopHomePage with Settings tab open and provider preselected
                   Future.microtask(() {
                     nav.push(

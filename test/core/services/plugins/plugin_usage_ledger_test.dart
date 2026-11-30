@@ -95,4 +95,69 @@ void main() {
     // The whole point: it does not grow with the record count.
     expect(jsonEncode(summary).length, lessThan(200));
   });
+
+  test('a busy day shards instead of silently stopping', () async {
+    // The store refuses a value past 60 KiB. Before sharding, the append threw
+    // and the ledger stopped recording for the rest of the day — every later
+    // message simply missing, with nothing on screen to say so.
+    final day = DateTime(2026, 11, 29, 9);
+    for (var i = 0; i < 600; i++) {
+      await ledger.append(event(at: day.add(Duration(minutes: i))));
+    }
+
+    final files = await Directory(p.join(root.path, 'ledger'))
+        .list()
+        .where((entity) => entity is File && entity.path.endsWith('.json'))
+        .map((entity) => p.basename(entity.path))
+        .toList();
+    expect(
+      files.any((name) => name.startsWith('2026-11-29-2.json')),
+      isTrue,
+      reason: 'the day outgrew one file',
+    );
+
+    // Every record landed somewhere, exactly once.
+    var records = 0;
+    for (final name in files.where((name) => !name.contains('.sum.'))) {
+      final decoded = jsonDecode(
+        await File(p.join(root.path, 'ledger', name)).readAsString(),
+      );
+      records += (decoded as List).length;
+    }
+    expect(records, 600);
+
+    // Totals follow every shard: a day that outgrew one file still reports the
+    // whole day, because the summary folds forward rather than re-reading.
+    final summary =
+        jsonDecode(
+              await File(
+                p.join(root.path, 'ledger', '2026-11-29.sum.json'),
+              ).readAsString(),
+            )
+            as Map<String, Object?>;
+    final firstDay = files
+        .where((name) => name.startsWith('2026-11-29'))
+        .where((name) => !name.contains('.sum.'))
+        .length;
+    expect(firstDay, greaterThan(1));
+    expect(
+      (summary['count'] as int) + await _countOn(root, '2026-11-30'),
+      600,
+      reason: 'the two day files together hold every record',
+    );
+    expect(summary['input'], (summary['count'] as int) * 40);
+  });
+}
+
+Future<int> _countOn(Directory root, String day) async {
+  var total = 0;
+  final dir = Directory(p.join(root.path, 'ledger'));
+  if (!await dir.exists()) return 0;
+  await for (final entity in dir.list()) {
+    final name = p.basename(entity.path);
+    if (!name.startsWith('$day') || name.contains('.sum.')) continue;
+    final decoded = jsonDecode(await (entity as File).readAsString());
+    total += (decoded as List).length;
+  }
+  return total;
 }

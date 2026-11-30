@@ -5611,6 +5611,50 @@ void main() {
     },
   );
 
+  test('a peer deleting a plugin does not uninstall it here', () async {
+    // The record carries existence, and a record's absence is a deletion — but
+    // a plugin is also a folder with the user's own data in it, so the peer
+    // removing its copy must not reach across and delete this one. Keeping it
+    // is also what the next scan does with an orphan folder: it re-adopts it as
+    // installed, which is the behaviour this test pins.
+    final (a, b) = await pair();
+    await a.putPlugin('cpl-wordbook', {
+      'plugin.json': jsonEncode({
+        'schema': 1,
+        'id': 'cpl-wordbook',
+        'name': {'zh': '生词本', 'en': 'Word book'},
+        'description': {'zh': '存词并复述', 'en': 'Save and review words'},
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'lua',
+        'entry': 'main.lua',
+        'capabilities': ['storage'],
+      }),
+      'main.lua': 'return {}',
+      'data/words.json': '[{"text":"serendipity"}]',
+    });
+    final aPeer = await a.peer(b);
+    expect((await a.engine.syncWithPeer(aPeer)).success, isTrue);
+    expect(await b.pluginFile('cpl-wordbook', 'main.lua'), isNotNull);
+
+    // A removes its own copy: the row and the folder, as an uninstall does.
+    await a.pluginsRoot.delete(recursive: true);
+    await a.businessRepository.deleteEntity(
+      BusinessEntityKind.plugin,
+      'cpl-wordbook',
+    );
+    expect(await a.hasPluginRow('cpl-wordbook'), isFalse);
+
+    final second = await a.engine.syncWithPeer(aPeer);
+    expect(second.success, isTrue, reason: second.summary);
+
+    expect(
+      await b.pluginFile('cpl-wordbook', 'data/words.json'),
+      contains('serendipity'),
+      reason: "the peer's uninstall must not reach into this device's folder",
+    );
+  });
+
   test('a plugin travels as its row and its folder, together', () async {
     // The compound unit again, one kind over: a plugin is a business row plus a
     // directory, and the peer needs both — a row without the folder names

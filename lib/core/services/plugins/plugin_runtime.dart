@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 // `wasd` exports its own `Exception` (Wasm exception handling); ours must stay
 // the dart:core one.
 import 'package:wasd/wasm.dart' hide Exception;
+import 'package:flutter/foundation.dart';
 
 /// Resolves one plugin → host call.
 ///
@@ -25,6 +25,17 @@ typedef PluginHostCall =
 /// isolate's mailbox. A timeout or a crash must be followed by a restart.
 class PluginRuntime {
   PluginRuntime._(this.pluginId, this._isolate, this._inbox, this._errors);
+
+  /// How much guest memory one plugin may hold.
+  ///
+  /// wasd grows a linear memory on the guest's own demand and offers the host
+  /// no limit, so this is a watchdog rather than a fence: the size is read at
+  /// every dispatch boundary and a runtime past the cap is thrown away instead
+  /// of being allowed to keep growing. A single call that allocates its way
+  /// past the host's own memory can still fail inside that call — what this
+  /// buys is that a plugin leaking across calls stops at the next one, with a
+  /// message naming it and the size.
+  static const int maxGuestMemoryBytes = 64 * 1024 * 1024;
 
   final String pluginId;
   final Isolate _isolate;
@@ -206,6 +217,20 @@ class PluginRuntime {
     _errors.close();
     _isolate.kill(priority: Isolate.immediate);
   }
+}
+
+/// The message a runtime past [PluginRuntime._maxGuestMemoryBytes] gets, or
+/// null when it is still inside the cap.
+///
+/// A pure function so the rule can be tested without allocating 64 MiB in a
+/// guest: growing a Lua string that far takes minutes in wasd, which is a test
+/// nobody would keep.
+@visibleForTesting
+String? guestMemoryBreach(int bytes, String pluginId) {
+  if (bytes <= PluginRuntime.maxGuestMemoryBytes) return null;
+  return 'plugin memory_limit: $pluginId holds ${bytes ~/ (1024 * 1024)} MiB, '
+      'past the ${PluginRuntime.maxGuestMemoryBytes ~/ (1024 * 1024)} MiB a '
+      'plugin may hold';
 }
 
 class PluginRuntimeException implements Exception {
@@ -401,13 +426,25 @@ class _WasmKernel {
     _view.setRange(ptr, end, bytes);
   }
 
+  /// How much guest memory one plugin may hold.
+  ///
+  /// wasd grows a linear memory on the guest's own demand and offers no limit
+  /// to the host, so this is a watchdog rather than a fence: the size is read
+  /// at every dispatch boundary, and a runtime past the cap is thrown away
+  /// instead of being allowed to keep growing. A single call that allocates
+  /// its way past the host's own memory can still fail inside that call — what
+  /// this buys is that a plugin leaking across calls is stopped at the next
+  /// one, with a message that says which plugin and how much.
   Future<Object?> invoke(String name, List<Object?> args) async {
     final export = _exports[name];
     if (export is! FunctionImportExportValue) {
       throw StateError('lua.wasm has no export $name');
     }
     final value = export.ref(args);
-    return value is Future ? await value : value;
+    final result = value is Future ? await value : value;
+    final breach = guestMemoryBreach(_memory.buffer.lengthInBytes, _pluginId);
+    if (breach != null) throw PluginRuntimeException(breach);
+    return result;
   }
 
   /// One request: JSON in, JSON out.

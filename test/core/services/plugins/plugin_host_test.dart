@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_host.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:Cuplivo/core/services/plugins/plugin_runtime.dart';
 
 Future<void> writePlugin(
   Directory root,
@@ -294,6 +295,27 @@ end
     final again = await host.render('cpl-race');
     expect(again, contains('ui 1'));
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  test('a runtime past the guest memory cap is named and refused', () {
+    // The watchdog itself (one comparison at a dispatch boundary) is wired in
+    // `_WasmKernel.invoke`; what is worth testing is the verdict, because
+    // growing a Lua string past 64 MiB takes minutes in wasd and no one would
+    // keep such a test.
+    expect(guestMemoryBreach(4 * 1024 * 1024, 'cpl-x'), isNull);
+    expect(
+      guestMemoryBreach(PluginRuntime.maxGuestMemoryBytes, 'cpl-x'),
+      isNull,
+      reason: 'the cap itself is inside the cap',
+    );
+    final breach = guestMemoryBreach(
+      PluginRuntime.maxGuestMemoryBytes + 1,
+      'cpl-hungry',
+    );
+    expect(breach, isNotNull);
+    expect(breach, contains('cpl-hungry'));
+    expect(breach, contains('64 MiB'));
+    expect(breach, contains('memory_limit'));
+  });
 
   test('the word book uses the model when one is wired', () async {
     final catalog = PluginCatalog(directory: plugins);

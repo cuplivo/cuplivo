@@ -1310,6 +1310,7 @@ class SyncEngine implements SyncServerHandler {
                   : const SyncBusinessPayload(),
               assets: assets,
               skillHashes: firstPush ? pushedSkillHashes : const {},
+              pluginHashes: firstPush ? myPluginHashes : const {},
               workspaceFiles: firstPush ? advertised.tables : const {},
             );
             // The guard the arithmetic in `sync_budget_test.dart` cannot give:
@@ -1397,6 +1398,7 @@ class SyncEngine implements SyncServerHandler {
             business: outgoingBusiness,
             assets: assets,
             skillHashes: pushedSkillHashes,
+            pluginHashes: myPluginHashes,
             workspaceFiles: advertised.tables,
           );
           assert(() {
@@ -1503,9 +1505,19 @@ class SyncEngine implements SyncServerHandler {
         final neededPlugins = await dataPlane.neededPluginBlobs(
           incoming.assets,
         );
+        // The plugin table is the other half: a folder the peer advertises and
+        // this device lacks arrives here, not in `assets`.
+        final neededPluginDirs = await dataPlane.missingPluginDirs(
+          incoming.pluginHashes,
+          peerPluginIds:
+              peerHello.manifest.entities[SyncDataPlane.pluginWire]?.keys
+                  .toSet() ??
+              const <String>{},
+        );
         final wanted = _foldBlobWanted([
           ...neededAssets,
           ...neededPlugins,
+          ...neededPluginDirs,
           ...adoptions.wanted,
         ], previous.pendingBlobs.values);
         final pulled = await _pullBlobs(
@@ -2097,8 +2109,24 @@ class SyncEngine implements SyncServerHandler {
           )
         : _SkillAdoptionPlan();
     final neededAssets = await dataPlane.neededFileBlobs(batch.assets);
+    // The same plugin-table read the initiator makes, for the direction where
+    // the responder answers with rows this side does not have yet.
+    final neededPluginDirs = firstBeat
+        ? await dataPlane.missingPluginDirs(
+            batch.pluginHashes,
+            peerPluginIds:
+                session
+                    .initiatorHello
+                    .manifest
+                    .entities[SyncDataPlane.pluginWire]
+                    ?.keys
+                    .toSet() ??
+                const <String>{},
+          )
+        : const <SyncBlobEntry>[];
     final wanted = _foldBlobWanted([
       ...neededAssets,
+      ...neededPluginDirs,
       ...adoptions.wanted,
     ], session.checkpoint.pendingBlobs.values);
     // One reverse connection for the whole beat: the blobs the pushed rows
@@ -2650,6 +2678,9 @@ class SyncEngine implements SyncServerHandler {
         if (row['id'] is String) row['id'] as String,
     };
     final mySkillHashes = await dataPlane.skillDirHashes();
+    // The responder's own plugin table, read at the same instant: the
+    // initiator pulls folders from it exactly as this side pulls theirs.
+    final responsePluginHashes = await dataPlane.pluginDirHashes();
     final responseSkillHashes = {
       for (final id in sentSkillIds)
         if (mySkillHashes[id] != null) id: mySkillHashes[id]!,
@@ -2704,6 +2735,7 @@ class SyncEngine implements SyncServerHandler {
       business: businessRead.payload,
       assets: responseAssets,
       skillHashes: responseSkillHashes,
+      pluginHashes: responsePluginHashes,
       workspaceFiles: advertised.tables,
     );
     // The last commit of the session, and the only one that must never happen

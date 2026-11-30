@@ -1181,6 +1181,36 @@ class SyncDataPlane {
     return needed;
   }
 
+  /// Plugin folders the peer advertises whose content this device does not
+  /// hold.
+  ///
+  /// The manifest carries a plugin table (id → folder hash) rather than blob
+  /// entries, so this is where "the peer has a folder I do not" becomes a
+  /// request. Only ids the peer also has a row for are wanted: a hash with no
+  /// record is a folder whose plugin the peer has already removed, and pulling
+  /// it would install something nobody owns.
+  Future<List<SyncBlobEntry>> missingPluginDirs(
+    Map<String, String> peerHashes, {
+    required Set<String> peerPluginIds,
+  }) async {
+    final dirs = pluginDirectories;
+    if (dirs == null || peerHashes.isEmpty) return const [];
+    final wanted = <SyncBlobEntry>[];
+    for (final entry in peerHashes.entries) {
+      if (!peerPluginIds.contains(entry.key)) continue;
+      final mine = await dirs.hashOf(entry.key);
+      if (mine == entry.value) continue;
+      wanted.add(
+        SyncBlobEntry(
+          kind: SyncBlobEntry.kindPluginDir,
+          key: entry.key,
+          contentHash: entry.value,
+        ),
+      );
+    }
+    return wanted;
+  }
+
   /// Which of the peer's file entries this device must still fetch.
   Future<List<SyncBlobEntry>> neededFileBlobs(List<SyncBlobEntry> entries) =>
       neededFileBlobEntries(entries, fileHasher, resolve: blobPathResolver);

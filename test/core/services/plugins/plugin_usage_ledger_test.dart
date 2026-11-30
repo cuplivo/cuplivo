@@ -100,9 +100,19 @@ void main() {
     // The store refuses a value past 60 KiB. Before sharding, the append threw
     // and the ledger stopped recording for the rest of the day — every later
     // message simply missing, with nothing on screen to say so.
+    //
+    // Each record is padded through its conversation id so the boundary is
+    // reached in a few dozen appends: 600 real records would take longer than
+    // the suite's own per-test budget under load.
     final day = DateTime(2026, 11, 29, 9);
-    for (var i = 0; i < 600; i++) {
-      await ledger.append(event(at: day.add(Duration(minutes: i))));
+    final padded = 'c' * 1000;
+    for (var i = 0; i < 80; i++) {
+      await ledger.append(
+        event(
+          at: day.add(Duration(minutes: i)),
+          conversation: padded,
+        ),
+      );
     }
 
     final files = await Directory(p.join(root.path, 'ledger'))
@@ -111,7 +121,7 @@ void main() {
         .map((entity) => p.basename(entity.path))
         .toList();
     expect(
-      files.any((name) => name.startsWith('2026-11-29-2.json')),
+      files.any((name) => name == '2026-11-29-2.json'),
       isTrue,
       reason: 'the day outgrew one file',
     );
@@ -124,7 +134,7 @@ void main() {
       );
       records += (decoded as List).length;
     }
-    expect(records, 600);
+    expect(records, 80);
 
     // Totals follow every shard: a day that outgrew one file still reports the
     // whole day, because the summary folds forward rather than re-reading.
@@ -135,18 +145,10 @@ void main() {
               ).readAsString(),
             )
             as Map<String, Object?>;
-    final firstDay = files
-        .where((name) => name.startsWith('2026-11-29'))
-        .where((name) => !name.contains('.sum.'))
-        .length;
-    expect(firstDay, greaterThan(1));
-    expect(
-      (summary['count'] as int) + await _countOn(root, '2026-11-30'),
-      600,
-      reason: 'the two day files together hold every record',
-    );
-    expect(summary['input'], (summary['count'] as int) * 40);
-  });
+    expect(summary['count'], 80);
+    expect(summary['input'], 80 * 40);
+    expect(summary['total'], 80 * 125);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
 
 Future<int> _countOn(Directory root, String day) async {

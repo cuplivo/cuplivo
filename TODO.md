@@ -14,7 +14,10 @@
 - [x] `cpl-hello`、`cpl-token-ratio`
 - [x] `selection.actions` 槽位挂进快捷工具条（U 已定：直接放入）
 - [x] `cpl-new-words` 生词本（选中 → 记录 → 面板复习）
-- [ ] 结果浮层（当前：桌面对话框 / 移动端底部卡片）待你过目
+- [x] 结果浮层：桌面对话框 / 移动端底部卡片（U 已定）
+- [x] 第 17 个能力 `llm`：宿主侧与门控已就位
+- [ ] **重编 `lua.wasm`** 让 `cuplivo.llm` 真正可达（需 wasi-sdk）
+- [ ] 应用侧接上 `complete`（选哪个模型、如何计费与限流）
 - [ ] `cpl-chinese-checkers` / `cpl-abyss` / `cpl-mini-phone`（各自槽位先挂）
 
 ## 同步

@@ -112,6 +112,9 @@ void main() {
       PluginCapabilities.notify,
       PluginCapabilities.secrets,
       PluginCapabilities.theme,
+      // The seventeenth: `llm.generate` is a host_call, so it is in the set
+      // the gate answers for rather than one enforced elsewhere.
+      PluginCapabilities.llm,
     };
     expect(capabilities, surfaced);
   });

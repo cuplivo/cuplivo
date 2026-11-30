@@ -83,6 +83,15 @@ class PluginProvider extends ChangeNotifier {
 
   PluginHost? get host => _host;
 
+  /// What "open this plugin's page" means on the surface that is asking.
+  /// A selection action sets it for the duration of one tap, because a page
+  /// push needs a context and the provider has none.
+  void Function(String pluginId)? openPanel;
+
+  /// Asks the model the user configured — set by the app once a provider is
+  /// available, null in a test or a build with none.
+  Future<String> Function(String prompt)? complete;
+
   /// The plugin's display name in the current locale, or null when it is not
   /// installed. Sync: it answers from the last refresh.
   String? nameOf(String pluginId) {
@@ -361,7 +370,12 @@ class PluginProvider extends ChangeNotifier {
     final kernel = await _assets('assets/plugins/lua.wasm');
     final bytes = assetBytes(kernel);
     _creator = PluginCreator(kernel: bytes);
-    _host = PluginHost(catalog: catalog, kernel: bytes);
+    _host = PluginHost(
+      catalog: catalog,
+      kernel: bytes,
+      complete: complete,
+      openPanel: (pluginId) => openPanel?.call(pluginId),
+    );
   }
 
   /// The samples shipped with the app, read from `builtin/index.json` so the

@@ -34,6 +34,13 @@ abstract final class PluginCapabilities {
   /// Whitelisted design tokens, type-checked against the token registry.
   static const String theme = 'theme';
 
+  /// Ask the model the user already configured for a short answer.
+  ///
+  /// The seventeenth capability, and the first that spends the user's tokens:
+  /// one call is one request, bounded by the dispatch budget, and a plugin
+  /// without it gets a refusal rather than a silent empty string.
+  static const String llm = 'llm';
+
   static const Set<String> all = {
     tools,
     panel,
@@ -51,6 +58,7 @@ abstract final class PluginCapabilities {
     notify,
     secrets,
     theme,
+    llm,
   };
 }
 

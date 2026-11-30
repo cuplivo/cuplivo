@@ -30,12 +30,24 @@ class PluginCapabilityGate {
     required this.manifest,
     required this.store,
     void Function(String message)? log,
+    this.complete,
+    this.openPanel,
   }) : _log = log ?? debugPrint;
 
   final String pluginId;
   final PluginManifest manifest;
   final PluginDataStore store;
   final void Function(String message) _log;
+
+  /// Asks the model the user configured. Injected because the gate must not
+  /// know how a request is made — and because a test can answer without a
+  /// network. Null means this build has no model wired, which the plugin sees
+  /// as a refusal rather than an empty answer.
+  final Future<String> Function(String prompt)? complete;
+
+  /// Opens the plugin's own page, for an action that produced something worth
+  /// looking at. Null in a surface with nowhere to push a page.
+  final void Function()? openPanel;
 
   static const String _notImplemented = 'not implemented yet';
 
@@ -70,7 +82,27 @@ class PluginCapabilityGate {
     }),
     'store': PluginOperation(PluginCapabilities.storage, _storeCall),
     'http': PluginOperation(PluginCapabilities.http, _todo('http')),
-    'ui': PluginOperation(PluginCapabilities.footer, _todo('ui')),
+    // The generic channel the prelude already exposes as `cuplivo.ui(action,
+    // payload)`. Every action it accepts is a door the plugin can knock on, so
+    // the list is short and named.
+    'ui': PluginOperation(PluginCapabilities.footer, (payload) async {
+      final action = payload['action']?.toString() ?? '';
+      if (action == 'open_panel') {
+        final open = openPanel;
+        if (open == null) {
+          return <String, Object?>{
+            'ok': false,
+            'error': 'no panel on this surface',
+          };
+        }
+        open();
+        return <String, Object?>{'ok': true, 'result': true};
+      }
+      return <String, Object?>{
+        'ok': false,
+        'error': 'unknown ui action: $action',
+      };
+    }),
     'ui.footer': PluginOperation(PluginCapabilities.footer, _todo('ui.footer')),
     'providers.list': PluginOperation(
       PluginCapabilities.providers,
@@ -84,6 +116,26 @@ class PluginCapabilityGate {
       PluginCapabilities.usage,
       _todo('usage.summary'),
     ),
+    // The first capability that spends the user's tokens: one prompt in, one
+    // answer out, and a refusal when this build has no model wired.
+    'llm.generate': PluginOperation(PluginCapabilities.llm, (payload) async {
+      final prompt = payload['prompt'];
+      if (prompt is! String || prompt.trim().isEmpty) {
+        return <String, Object?>{'ok': false, 'error': 'prompt is empty'};
+      }
+      final model = complete;
+      if (model == null) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'no model is configured on this device',
+        };
+      }
+      try {
+        return <String, Object?>{'ok': true, 'result': await model(prompt)};
+      } catch (error) {
+        return <String, Object?>{'ok': false, 'error': '$error'};
+      }
+    }),
 
     // Frozen in round 4+5; the Lua side is added next, the gate is here first so
     // nothing else can start answering these kinds in the meantime.

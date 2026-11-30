@@ -114,7 +114,30 @@ local function remember(text, today)
   return word, nil, 0
 end
 
-local function confirmSurface(word, reviews)
+--- 一次生成：把词拆成「中文·英文释义」和「词源助记」两行。
+--- 没有模型（或没声明 llm 能力）时返回 nil，卡片就只显示它真知道的东西。
+local function defineWithModel(word, sentence)
+  if type(cuplivo.llm) ~= 'function' then return nil end
+  local prompt = table.concat({
+    'Explain the English word "' .. word .. '" for a Chinese learner.',
+    'Context sentence: ' .. (sentence or ''),
+    'Reply with exactly three lines and nothing else:',
+    '1) the word',
+    '2) 中文释义 | English definition (one short line each)',
+    '3) 词源助记: one sentence on the origin or a memory hook',
+  }, '\n')
+  local ok, answer = pcall(cuplivo.llm, prompt)
+  if not ok or type(answer) ~= 'string' then return nil end
+  local lines = {}
+  for line in answer:gmatch('[^\r\n]+') do
+    line = line:gsub('^%s*%d+%)%s*', ''):gsub('^%s+', ''):gsub('%s+$', '')
+    if line ~= '' and #lines < 3 then lines[#lines + 1] = line end
+  end
+  if #lines < 2 then return nil end
+  return { meaning = lines[2], origin = lines[3] }
+end
+
+local function confirmSurface(word, reviews, hint)
   local gap = nextGap(reviews or 0)
   local when
   if gap == 0 then
@@ -124,19 +147,27 @@ local function confirmSurface(word, reviews)
   else
     when = '已掌握'
   end
-  return {
-    type = 'Column',
-    gap = 'small',
-    children = {
-      { type = 'Text', text = word, variant = 'title' },
-      {
-        type = 'Text',
-        text = '已记下 · ' .. when,
-        variant = 'caption',
-        tone = 'success',
-      },
-    },
+  local children = {
+    { type = 'Text', text = word, variant = 'title' },
   }
+  if hint and hint.meaning then
+    children[#children + 1] = { type = 'Text', text = hint.meaning, variant = 'body' }
+  end
+  if hint and hint.origin then
+    children[#children + 1] = {
+      type = 'Text',
+      text = hint.origin,
+      variant = 'caption',
+      tone = 'neutral',
+    }
+  end
+  children[#children + 1] = {
+    type = 'Text',
+    text = '已记下 · ' .. when,
+    variant = 'caption',
+    tone = 'success',
+  }
+  return { type = 'Column', gap = 'small', children = children }
 end
 
 local function panelSurface(today)
@@ -223,7 +254,8 @@ function panel_state(config)
         tone = 'warning',
       })
     end
-    return cuplivo.genui(confirmSurface(word, reviews))
+    local sentence = inputs.text or ''
+    return cuplivo.genui(confirmSurface(word, reviews, defineWithModel(word, sentence)))
   end
 
   return cuplivo.genui(panelSurface(today))

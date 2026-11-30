@@ -16,7 +16,8 @@
   "icon": "icon.svg",
   "capabilities": [
     "storage",
-    "footer"
+    "footer",
+    "llm"
   ],
   "contributes": {
     "slots": [

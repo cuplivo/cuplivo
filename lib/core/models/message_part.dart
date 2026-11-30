@@ -625,16 +625,11 @@ final class ImagePart extends MessagePart {
           durationMs == other.durationMs;
 
   @override
-<<<<<<< HEAD
-  int get hashCode =>
-      Object.hash(uri, mime, assetId, generationItemId, id, unavailable);
-||||||| parent of c356a1a46 (feat(subagent): 把一件事交给子会话，做完再回报 (#1108))
-  int get hashCode => Object.hash(uri, mime, assetId, id, unavailable);
-=======
   int get hashCode => Object.hash(
     uri,
     mime,
     assetId,
+    generationItemId,
     id,
     unavailable,
     jobId,
@@ -644,7 +639,6 @@ final class ImagePart extends MessagePart {
     failureReason,
     durationMs,
   );
->>>>>>> c356a1a46 (feat(subagent): 把一件事交给子会话，做完再回报 (#1108))
 }
 
 final class FilePart extends MessagePart {

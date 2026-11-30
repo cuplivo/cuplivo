@@ -20708,6 +20708,143 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
+
+  @override
+  String get statsPageRangePreviousMonth => '上个月';
+
+  @override
+  String get statsPageRangePreviousQuarter => '上个季度';
+
+  @override
+  String get statsPageSummaryTitle => '总览';
+
+  @override
+  String get statsPageTotalConversations => '总对话数';
+
+  @override
+  String get statsPageTotalMessages => '总消息数';
+
+  @override
+  String get statsPageInputTokens => '输入 Tokens';
+
+  @override
+  String get statsPageOutputTokens => '输出 Tokens';
+
+  @override
+  String get statsPageCachedTokens => '缓存 Tokens';
+
+  @override
+  String get statsPageLaunchCount => '应用启动次数';
+
+  @override
+  String statsPageCost(String currency) {
+    return '费用 ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    return '$count 个模型无定价';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => '用量趋势';
+
+  @override
+  String get statsPageShowAllTooltip => '查看全部';
+
+  @override
+  String get sideDrawerSearchHint => '搜索当前助手';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => '话题模式';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => '全局模式';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint => '左/右滑搜索栏切换到话题搜索';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint => '左/右滑搜索栏切换到全局搜索';
+
+  @override
+  String get sideDrawerGlobalSearchHint => '搜索全部会话';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => '在标题和消息中全局搜索';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => '没有匹配的会话';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '共 $count 条结果';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return '发现新版本：$version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return '发现新版本：$version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => '已复制下载链接';
+
+  @override
+  String get chatInputBarImageMode => '绘图模式';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => '关闭绘图模式';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => '显示更新';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count tokens ($cached cached)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count 缓存写入 tokens';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown => '内容需恢复后才能确认';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '${value}s（首响应）';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '${value}s（首输出）';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -41414,6 +41551,143 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
+
+  @override
+  String get statsPageRangePreviousMonth => '上个月';
+
+  @override
+  String get statsPageRangePreviousQuarter => '上个季度';
+
+  @override
+  String get statsPageSummaryTitle => '总览';
+
+  @override
+  String get statsPageTotalConversations => '总对话数';
+
+  @override
+  String get statsPageTotalMessages => '总消息数';
+
+  @override
+  String get statsPageInputTokens => '输入 Tokens';
+
+  @override
+  String get statsPageOutputTokens => '输出 Tokens';
+
+  @override
+  String get statsPageCachedTokens => '缓存 Tokens';
+
+  @override
+  String get statsPageLaunchCount => '应用启动次数';
+
+  @override
+  String statsPageCost(String currency) {
+    return '费用 ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    return '$count 个模型无定价';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => '用量趋势';
+
+  @override
+  String get statsPageShowAllTooltip => '查看全部';
+
+  @override
+  String get sideDrawerSearchHint => '搜索当前助手';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => '话题模式';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => '全局模式';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint => '左/右滑搜索栏切换到话题搜索';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint => '左/右滑搜索栏切换到全局搜索';
+
+  @override
+  String get sideDrawerGlobalSearchHint => '搜索全部会话';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => '在标题和消息中全局搜索';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => '没有匹配的会话';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '共 $count 条结果';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return '发现新版本：$version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return '发现新版本：$version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => '已复制下载链接';
+
+  @override
+  String get chatInputBarImageMode => '绘图模式';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => '关闭绘图模式';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => '显示更新';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count tokens ($cached cached)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count 缓存写入 tokens';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown => '内容需恢复后才能确认';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '${value}s（首响应）';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '${value}s（首输出）';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -43014,7 +43288,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupPageChooseExternalFolder =>
-      '請選擇 iCloud 雲碟或「我的 iPhone > Cuplivo」以外的資料夾。Cuplivo 資料夾會隨 App 解除安裝而刪除，本次備份尚未儲存。';
+      '請選擇 iCloud 雲碟或「我的 iPhone > Cuplivo」之外的資料夾。Cuplivo 資料夾會隨 App 卸載而刪除，本次備份尚未儲存。';
 
   @override
   String get backupPageChooseNewFile => '請選擇新的檔案名稱或其他資料夾來儲存備份。';
@@ -43100,17 +43374,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String backupPageRestartContentWithSkipped(int count) {
-    return '匯入已完成，但已略過 $count 個訊息順序無效的會話。重新啟動 Cuplivo 後將安全套用已匯入的資料。';
+    return '匯入已完成，但已略過 $count 個訊息順序不正確的對話。重新啟動 Cuplivo 後將安全套用已匯入的資料。';
   }
 
   @override
-  String get restartAppFailedMessage => 'Cuplivo 無法自動重新啟動，請完全關閉後再重新開啟。';
+  String get restartAppFailedMessage => 'Cuplivo 無法自動重新啟動，請完全關閉後重新開啟。';
 
   @override
   String get backupRestoreRolledBackTitle => '已保留原有資料';
 
   @override
-  String get backupRestoreRolledBackContent => '還原未能完成。Cuplivo 已驗證並保留先前的資料。';
+  String get backupRestoreRolledBackContent => '還原未能完成。Cuplivo 已驗證並保留原有資料。';
 
   @override
   String get backupRestoreDirectoryBlockedTitle => '還原正在等待資料夾釋放';
@@ -43127,14 +43401,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupRestoreFailureContent =>
-      'Cuplivo 無法驗證完整的原有或新資料，因此未開啟聊天資料。請關閉 Cuplivo 後重試；若問題持續發生，請保留診斷碼以供支援人員排查。';
+      'Cuplivo 無法驗證完整的原有或新資料，因此未開啟聊天資料。請關閉 Cuplivo 後再試一次；若問題反覆出現，請保留診斷碼以便支援人員排查。';
 
   @override
   String get backupRestoreBusinessLeaseUnavailableTitle => 'Cuplivo 已在執行';
 
   @override
   String get backupRestoreBusinessLeaseUnavailableContent =>
-      'Cuplivo 的資料仍由另一個應用程式程序使用。請關閉其他 Cuplivo 視窗後重新啟動；目前程序尚未開啟聊天資料。';
+      'Cuplivo 的資料仍被另一個應用程式程序占用。請關閉其他 Cuplivo 視窗後重新啟動；目前程序尚未開啟聊天資料。';
 
   @override
   String get databaseUpgradeTitle => '正在更新聊天資料庫';
@@ -43149,7 +43423,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get databaseUpgradeStageCheck => '正在檢查聊天資料庫';
 
   @override
-  String get databaseUpgradeStageRestore => '正在還原升級前的備份';
+  String get databaseUpgradeStageRestore => '正在還原升級前的資料庫';
 
   @override
   String get databaseUpgradeStageOpen => '正在開啟 Cuplivo';
@@ -43206,7 +43480,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get startupRecoveryExportButton => '匯出我的資料副本';
 
   @override
-  String get startupRecoveryResetButton => '從空清單重新開始';
+  String get startupRecoveryResetButton => '從空白清單重新開始';
 
   @override
   String get startupRecoveryBusy => '處理中…';
@@ -43222,14 +43496,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '修復未能完成。資料已保留，可選擇通過驗證的副本還原，或匯出資料進一步檢查。';
 
   @override
-  String get startupRecoveryResetFailed => '重設失敗。請完全關閉 Cuplivo 後再重新開啟。';
+  String get startupRecoveryResetFailed => '重設失敗。請徹底關閉 Cuplivo 後重新開啟。';
 
   @override
   String get startupRecoveryResetDialogTitle => '確定從空清單重新開始？';
 
   @override
   String get startupRecoveryResetDialogContent =>
-      '這不會找回之前的聊天。Cuplivo 會保留目前的資料庫和已有副本，建立新的空聊天清單。想找回聊天，請取消並選擇本機副本還原。';
+      '這不會找回之前的聊天。Cuplivo 會保留目前資料庫和已有副本，建立新的空白聊天清單。想找回聊天，請取消並選擇本機副本還原。';
 
   @override
   String get startupRecoveryResetDialogConfirm => '保留副本並重新開始';
@@ -43340,7 +43614,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get startupRecoveryDangerBody =>
-      '重新開始後，目前資料將不再顯示。Cuplivo 會保留舊資料庫與既有副本以供還原，建議先匯出一份資料副本。';
+      '重新開始後，目前資料將不再顯示。Cuplivo 會保留舊資料庫和已有副本以供還原，建議先匯出一份資料副本。';
 
   @override
   String get startupRecoveryResetAcknowledge => '我確認暫不還原聊天，繼續使用空聊天清單。';
@@ -43350,7 +43624,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get startupDatabaseUpdateRequiredContent =>
-      '本裝置上的聊天資料庫由更新版本的 Cuplivo 建立，目前版本無法開啟。資料未被改動。請安裝最新版 Cuplivo 後重新開啟。';
+      '本裝置上的聊天資料庫由較新版本的 Cuplivo 建立，目前版本無法開啟。資料未被改動。請安裝最新版 Cuplivo 後重新開啟。';
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeTitle => '若要改用舊版';
@@ -43361,7 +43635,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeStep1 =>
-      '先安裝並開啟最新版 Cuplivo，在「設定 → 資料備份」匯出一份備份檔。';
+      '先安裝並開啟最新版 Cuplivo，在「設定 → 資料備份」匯出一份備份檔案。';
 
   @override
   String startupDatabaseUpdateRequiredDowngradeStep2(String url) {
@@ -43416,11 +43690,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupPageRestore => '還原';
 
   @override
-  String get backupPageForwardCompatTitle => '備份來自更新的版本';
+  String get backupPageForwardCompatTitle => '備份來自較新的版本';
 
   @override
   String backupPageForwardCompatBody(int backupVersion, int currentVersion) {
-    return '這份備份由更新版本的 Cuplivo 建立（資料格式 $backupVersion，目前版本支援 $currentVersion），且未聲明舊版本能否讀取。\n\n你可以繼續匯入：目前版本不認識的內容會被略過，備份檔案本身不會被修改。但如果新版本改變了既有資料的儲存方式，部分內容可能會被錯誤匯入。\n\n更穩妥的做法是先升級 Cuplivo。';
+    return '這份備份由較新版本的 Cuplivo 建立（資料格式 $backupVersion，目前版本支援 $currentVersion），且未聲明舊版本能否讀取。\n\n你可以繼續匯入：目前版本不認識的內容會被略過，備份檔案本身不會被修改。但如果新版本改變了既有資料的儲存方式，部分內容可能會被錯誤匯入。\n\n較穩妥的做法是先升級 Cuplivo。';
   }
 
   @override
@@ -43431,7 +43705,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupPageSchemaTooNewMessage =>
-      '這份備份由更新版本的 Cuplivo 建立，目前版本無法讀取。請先升級 Cuplivo 後重試。';
+      '這份備份由較新版本的 Cuplivo 建立，目前版本無法讀取。請先升級 Cuplivo 後再試一次。';
 
   @override
   String get backupPageBackupUploaded => '已上傳備份';
@@ -43665,7 +43939,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupPageIosSystemBackupNote =>
-      'Cuplivo 的本機資料不參與 iCloud 系統備份。更換裝置或解除安裝 App 前，請將備份儲存到 iCloud 雲碟或 Cuplivo 以外的資料夾。「我的 iPhone > Cuplivo」中的檔案會隨 App 解除安裝而刪除。';
+      'Cuplivo 的本機資料不參與 iCloud 系統備份。換機或卸載 App 前，請將備份儲存到 iCloud 雲碟或 Cuplivo 之外的資料夾。「我的 iPhone > Cuplivo」中的檔案會隨 App 卸載而刪除。';
 
   @override
   String get backupPageImportFromCherryStudio => '從 Cherry Studio 匯入';
@@ -45697,7 +45971,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerSponsorSeanAiDescription =>
-      '免註冊、免填金鑰，開啟即可直接試聊 20 次！官網包月不限次數暢聊，無需計算額度；註冊、每日簽到還送大量免費額度。提供入夢、DeepSeek、Gemini、Claude 等熱門模型，陪伴創作、日常暢聊都拿手。';
+      '免註冊、免填金鑰，開啟就能直接試聊 20 次！官網包月不限次數暢聊，不用算額度；註冊、每日簽到還送大量免費額度。提供入夢、DeepSeek、Gemini、Claude 等熱門模型，陪伴創作、日常暢聊都拿手。';
 
   @override
   String get providerSponsorMumuApiDescription =>
@@ -46693,7 +46967,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutPageAppName => 'Cuplivo';
 
   @override
-  String get aboutPageAppDescription => '開源 AI 助理';
+  String get aboutPageAppDescription => '開源 AI 助手';
 
   @override
   String get aboutPageNoQQGroup => '暫無QQ群';
@@ -46760,7 +47034,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutPageQQGroupThree => 'Cuplivo 三群';
 
   @override
-  String get aboutPageJoinDiscord => '加入我們的 Discord';
+  String get aboutPageJoinDiscord => '在 Discord 中加入我們';
 
   @override
   String get displaySettingsPageShowUserAvatarTitle => '顯示使用者頭像';
@@ -47007,7 +47281,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => '字元';
 
   @override
-  String get textAttachmentReadLimitTitle => '文字附件讀取上限（MiB）';
+  String get textAttachmentReadLimitTitle => '純文字附件讀取上限（MiB）';
 
   @override
   String get textAttachmentReadLimitHint => '請輸入正整數。檔案超過此大小時，只會傳送開頭的內容。';
@@ -47816,7 +48090,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get settingsShare => 'Cuplivo - 開源AI助理';
+  String get settingsShare => 'Cuplivo - 開源 AI 助手';
 
   @override
   String get searchProviderBingLocalDescription =>
@@ -48318,7 +48592,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get healthDataSettingsDescription =>
-      '目前助手在日常對話中可使用的 HealthKit 訊號。開關表示 Cuplivo 可以嘗試讀取該範圍，實際授權仍由 iOS 管理。';
+      '目前助手在日常對話中可使用的 HealthKit 訊號。開關代表 Cuplivo 可以嘗試讀取該範圍，實際授權仍由 iOS 管理。';
 
   @override
   String healthDataSettingsBadge(int selected, int total) {
@@ -50195,7 +50469,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'Cuplivo 將聊天記錄遷移到更快的 SQLite 資料庫。升級會在應用程式開啟前完成，避免新舊資料同時寫入。';
 
   @override
-  String get migrationBackupNote => '遷移開始前，會先匯出包含設定、聊天記錄和本地檔案的 ZIP 備份。';
+  String get migrationBackupNote => '遷移開始前，會先匯出包含設定、聊天記錄和本機檔案的 ZIP 備份。';
 
   @override
   String get migrationPerformanceNote =>
@@ -50234,14 +50508,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get migrationBackingUpSubtitle =>
-      '正在匯出設定、聊天記錄、上傳檔案、圖片和字體。請保持 Cuplivo 開啟，等待備份完成。';
+      '正在匯出設定、聊天記錄、上傳檔案、圖片和字型。請保持 Cuplivo 開啟，等待備份完成。';
 
   @override
   String get migrationMigratingTitle => '正在遷移到 SQLite';
 
   @override
   String get migrationMigratingSubtitle =>
-      '正在分批寫入對話和訊息，避免超大聊天記錄占滿記憶體。請保持 Cuplivo 在前台，等待遷移完成。';
+      '正在分批寫入會話和訊息，避免超大聊天記錄佔滿記憶體。請保持 Cuplivo 在前台，等待遷移完成。';
 
   @override
   String migrationBackingUpDetail(String fileName) {
@@ -50300,7 +50574,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get migrationCompleteSubtitle =>
-      '你的聊天記錄已遷移到 SQLite。請重啟 Cuplivo 進入升級後的應用程式。';
+      '你的聊天記錄已遷移到 SQLite。請重新啟動 Cuplivo 進入升級後的應用程式。';
 
   @override
   String get migrationConversationCount => '對話';
@@ -50318,7 +50592,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get migrationMissingFilesCount => '缺失檔案';
 
   @override
-  String get migrationRestartButton => '重啟 Cuplivo';
+  String get migrationRestartButton => '重新啟動 Cuplivo';
 
   @override
   String get migrationFailedTitle => '遷移失敗';
@@ -50875,7 +51149,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get localSnapshotCopiesScopeNote =>
-      '本機副本只存在這台裝置上。它防的是應用內資料被損壞或誤刪，防不了裝置遺失或解除安裝應用——那要靠 WebDAV / S3 備份。';
+      '本機副本只存在這台裝置上。它防的是應用程式內資料被損壞或誤刪，防不了裝置遺失或解除安裝應用程式——那要靠 WebDAV / S3 備份。';
 
   @override
   String get localSnapshotOriginAutomatic => '自動備份';
@@ -50920,7 +51194,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get localSnapshotNoText => '沒有可預覽的文字';
 
   @override
-  String get localSnapshotPreviewTooNew => '請更新 Cuplivo 以檢視此副本。';
+  String get localSnapshotPreviewTooNew => '請更新 Cuplivo 後查看這份副本。';
 
   @override
   String get localSnapshotPreviewInvalid => '無法驗證此副本。';
@@ -51714,7 +51988,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get workspaceEnvRepairRestartBanner =>
-      '未能在限定時間內確認沙盒修復已停止。請完全關閉並重新開啟 Cuplivo 後重試。現有沙盒已保留。';
+      '未能在限定時間內確認沙盒修復已停止。請完全退出並重新開啟 Cuplivo 後重試。現有沙盒已保留。';
 
   @override
   String get workspaceEnvErrorCancelled => '安裝已取消。';
@@ -51741,7 +52015,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get workspaceEnvNativeExplanation =>
-      '在桌面端，Cuplivo 使用系統終端機，而不是 Linux 沙箱。';
+      '在桌面端，Cuplivo 使用系統終端，而不是 Linux 沙盒。';
 
   @override
   String workspaceEnvNativeShellPath(String path) {
@@ -53467,7 +53741,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get startupRecoverySnapshotBody =>
-      '即使資料庫無法開啟，也可以選擇本機快照還原聊天和設定。請勿解除安裝 Cuplivo，解除安裝會一併刪除這些快照。';
+      '即使資料庫無法開啟，也可以選擇本機快照恢復聊天和設定。請勿解除安裝 Cuplivo，解除安裝會一併刪除這些快照。';
 
   @override
   String get startupRecoverySnapshotEmpty => '未在本機找到資料庫快照。請先匯出資料，再嘗試其他還原操作。';
@@ -53477,7 +53751,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String startupRecoverySnapshotConfirm(String when) {
-    return '將聊天和設定還原到 $when 的快照？快照之後的變更不會包含在內。現有附件檔案和快照會保留，Cuplivo 將重新啟動以完成還原。';
+    return '將聊天和設定恢復到 $when 的快照？快照之後的變更不會包含在內。現有附件檔案和快照會保留，Cuplivo 將重新啟動以完成恢復。';
   }
 
   @override
@@ -53486,7 +53760,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get startupRecoverySnapshotReady => '快照已準備好，請重新啟動 Cuplivo 完成還原。';
+  String get startupRecoverySnapshotReady => '快照已準備好，請重新啟動 Cuplivo 完成恢復。';
 
   @override
   String get scheduledTasksTitle => '定時任務';
@@ -53734,7 +54008,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get scheduledTasksDesktopReliability =>
-      '僅在 Cuplivo 執行時運作，最小化或常駐系統匣時也會繼續。結束或電腦休眠期間錯過的任務不會補執行，也不會自動啟動應用程式。';
+      '僅在 Cuplivo 執行時執行，最小化或駐留系統匣時也會繼續。退出或電腦休眠期間錯過的任務不會補執行，也不會自動啟動應用程式。';
 
   @override
   String get scheduledTasksDesktopExecutionDetail =>
@@ -54199,7 +54473,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get scheduledTasksUnavailableTip =>
-      '到期時沒有可用結果、也無法執行任務，就傳送提醒或略過本次。提醒不包含模型產生的回答，且需要開啟通知。如果到期時 Cuplivo 正在開啟執行，可直接執行任務。';
+      '到期時沒有可用結果、也無法執行任務，就傳送提醒或跳過本次。提醒不包含模型產生的回答，且需要開啟通知。如果到期時 Cuplivo 正在開啟執行，可直接執行任務。';
 
   @override
   String get scheduledTasksNotifyTip =>
@@ -54375,7 +54649,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get phoneControlAssistantHint =>
-      '需要同時完成兩項設定：在系統無障礙設定中啟用「Cuplivo 手機控制」，並在要使用的助手 → 本地工具中開啟「手機控制」（也可從對話工具選單開啟）。每個助手單獨設定，執行任務時請保持手機解鎖。';
+      '需要同時完成兩項設定：在系統無障礙設定中啟用「Cuplivo 手機控制」，並在要使用的助手 → 本機工具中開啟「手機控制」（也可從對話工具選單開啟）。每個助手單獨設定，執行任務時請保持手機解鎖。';
 
   @override
   String get phoneControlRestrictedTitle => '無法開啟無障礙？';
@@ -54572,7 +54846,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recoveryMissingDataBody =>
-      '暫時找不到目前的聊天資料庫，Cuplivo 已暫停載入，沒有建立空資料庫。我們會在下方尋找舊副本，現有檔案會保留。';
+      '暫時找不到目前聊天資料庫，Cuplivo 已暫停載入，沒有建立空白資料庫。我們會在下方尋找舊副本，現有檔案會保留。';
 
   @override
   String get recoveryEmptyDataTitle => '目前聊天記錄為空';
@@ -54715,7 +54989,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupEncryptionInvalid => '加密備份不完整或格式無效。';
 
   @override
-  String get backupEncryptionUnsupported => '此加密備份需要更新版本的 Cuplivo。';
+  String get backupEncryptionUnsupported => '此加密備份需要較新版本的 Cuplivo。';
 
   @override
   String get backupProgressEncrypting => '正在加密備份';
@@ -54877,7 +55151,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get browserRestoreTabs => '還原分頁';
 
   @override
-  String get browserRestoreTabsDescription => '啟動 Cuplivo 時還原上次的分頁。';
+  String get browserRestoreTabsDescription => '啟動 Cuplivo 時恢復上次的分頁。';
 
   @override
   String get browserSaveHistory => '儲存瀏覽記錄';
@@ -56453,7 +56727,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolPermissionRequestApprovalDesc =>
-      '工作區外檔案存取、桌面命令和其他需要授權的工具將在執行前詢問。';
+      '工作區外的檔案存取、桌面指令和其他需要授權的工具將在執行前詢問。';
 
   @override
   String get contextLimitedInputHint => '僅讀取所選字元範圍；被替代歷史中的其餘內容不會進入摘要，原始訊息仍可檢視。';
@@ -56510,7 +56784,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '確定清理以下目錄中的原資料副本？目前目錄中的資料會保留，搬遷後發生變化的檔案不會被刪除。';
 
   @override
-  String get dataDirectoryMoving => '正在搬遷並驗證資料…請保持 Cuplivo 開啟。';
+  String get dataDirectoryMoving => '正在搬移並驗證資料…請保持 Cuplivo 開啟。';
 
   @override
   String get dataDirectoryStartupFailed => '無法開啟資料目錄';
@@ -56550,7 +56824,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get dataDirectoryGenericError =>
-      '操作未完成。請檢查磁碟剩餘空間、資料夾權限，以及是否有其他 Cuplivo 處理程序執行，然後重試。現有資料已保留。';
+      '操作未完成。請檢查磁碟剩餘空間、資料夾權限，以及是否有其他 Cuplivo 程序正在執行，然後重試。現有資料已保留。';
 
   @override
   String get dataDirectoryCancelHint => '取消搬遷會保留目標目錄中已複製的檔案，你可以檢查後手動清理這些副本。';
@@ -56824,7 +57098,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recoveryCopiesNeedUpdate =>
-      '部分副本來自更新版本的 Cuplivo，請升級 App 後再還原。這些副本仍然保留。';
+      '部分副本來自較新版本的 Cuplivo，請先更新 App 再還原。這些副本仍然保留。';
 
   @override
   String get imageContextAllowRecall => '允許模型回讀歷史圖片';
@@ -57461,7 +57735,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String requestBudgetBodyError(String actual, String limit) {
-    return 'Cuplivo 本機預檢：完整請求體為 $actual，超過請求體預算 $limit。';
+    return 'Cuplivo 本機預檢：完整請求主體為 $actual，超過請求主體預算 $limit。';
   }
 
   @override
@@ -58018,7 +58292,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get workspaceEnvNativeShellSave => '儲存';
 
   @override
-  String get desktopAutostartTitle => '開機時啟動';
+  String get desktopAutostartTitle => '開機自動啟動';
 
   @override
   String get desktopAutostartDescription => '登入這台電腦後自動啟動 Cuplivo。';
@@ -58028,14 +58302,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get desktopAutostartHiddenDescription =>
-      '需要開啟開機時啟動及系統匣圖示。手動開啟 Cuplivo 時仍會顯示視窗。';
+      '需要開啟自動啟動和系統匣圖示。手動開啟 Cuplivo 時仍會顯示視窗。';
 
   @override
   String get desktopAutostartUnsupported => '開機時啟動需要 macOS 13 或以上版本。';
 
   @override
-  String get desktopAutostartError =>
-      '無法套用啟動設定。請檢查系統啟動項目或登入項目中的 Cuplivo 設定後再試一次。';
+  String get desktopAutostartError => '無法套用啟動設定。請檢查系統啟動項或登入項中的 Cuplivo 設定後重試。';
 
   @override
   String get compressionOutputBudget => '總輸出上限（tokens）';
@@ -58420,7 +58693,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupAutoEnableHint =>
-      '到期後，在應用程式處於前景時自動備份。應用程式被關閉或清除後不會繼續跑，也不會接著傳；再次開啟時若已到期，只完整備份一次。';
+      '到期後，在應用程式處於前景時自動備份。應用程式被關閉或清除後不會繼續執行，也不會接續傳輸；再次開啟時若已到期，只會完整備份一次。';
 
   @override
   String get backupAutoDestinationTitle => '自動備份到';
@@ -58468,17 +58741,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupAutoLocalDirUnavailable =>
-      '無法寫入所選資料夾，請檢查它是否仍可用，或改選一個。已儲存的位置不會被自動更改。';
+      '無法寫入所選資料夾，請檢查它是否仍可用，或改選一個。已儲存的位置不會被自動變更。';
 
   @override
   String get backupAutoLocalDirPermission =>
-      '沒有所選資料夾的寫入權限。請重新選擇資料夾。已儲存的位置不會被自動更改。';
+      '沒有所選資料夾的寫入權限。請重新選擇資料夾。已儲存的位置不會被自動變更。';
 
   @override
   String get backupAutoLocalDirFull => '磁碟空間不足，備份未完成。先前的備份都還在。';
 
   @override
-  String get backupAutoLocalBookmarkLost => '無法存取所選資料夾，請重新選擇一次。已儲存的位置不會被自動更改。';
+  String get backupAutoLocalBookmarkLost => '無法存取所選資料夾，請重新選擇一次。已儲存的位置不會被自動變更。';
 
   @override
   String get backupAutoNextTitle => '下次自動備份';
@@ -58537,14 +58810,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupMacKeychainNeedsUnlock =>
-      'macOS 無法解鎖登入鑰匙圈。請開啟「鑰匙串存取」，解鎖「登入」，再回到 Cuplivo 重試。';
+      'macOS 無法解鎖登入鑰匙圈。請開啟「鑰匙圈存取」，解鎖「登入」，再回到 Cuplivo 重試。';
 
   @override
   String get backupMacOpenKeychainAccess => '開啟鑰匙圈存取';
 
   @override
   String get backupMacKeychainAccessDenied =>
-      'macOS 拒絕存取備份密碼。如果出現系統提示，請允許 Cuplivo 存取。你也可以在「鑰匙串存取」中檢查預設鑰匙串和備份密碼項目的權限。';
+      'macOS 拒絕存取備份密碼。如果出現系統提示，請允許 Cuplivo 存取。你也可以在「鑰匙圈存取」中檢查預設鑰匙圈和備份密碼項目的權限。';
 
   @override
   String get worldBookGroupActions => '群組操作';
@@ -59005,10 +59278,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get creationExtraJsonHint => '每次請求都會帶上這些值。可在「更多選項」中臨時修改。';
 
   @override
-  String get creationModelKnown => '預設值來自 Cuplivo 內建的模型資料。改動只影響這個模型。';
+  String get creationModelKnown => '預設值來自 Cuplivo 內建的模型資料。改過的項目只影響這個模型。';
 
   @override
-  String get creationModelUnknown => 'Cuplivo 沒有這個模型的資料，已先按常見參數填好，可對照平台文件修改。';
+  String get creationModelUnknown => 'Cuplivo 沒有這個模型的資料，先按常見參數填好了，可以對照平台文件修改。';
 
   @override
   String get creationMaxPerRequest => '單次最多生成';
@@ -59851,7 +60124,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appUpdateStoreHint => '在 App Store 更新';
 
   @override
-  String get appUpdateReleaseHint => '從官網更新';
+  String get appUpdateReleaseHint => '前往官網更新';
 
   @override
   String appUpdateDownloading(String version) {
@@ -59940,13 +60213,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appUpdateResumeDownload => '繼續下載';
 
   @override
-  String get appUpdateReleaseLink => '從 Cuplivo 官網下載';
+  String get appUpdateReleaseLink => '前往官網下載';
 
   @override
   String get appUpdateManual => '無法自動安裝';
 
   @override
-  String get appUpdateManualMac => '開啟已下載的安裝檔，將 Cuplivo 拖曳到「應用程式」即可。';
+  String get appUpdateManualMac => '開啟已下載的安裝檔，把 Cuplivo 拖進「應用程式」即可。';
 
   @override
   String get appUpdateManualDesktop => '安裝檔已下載完成，開啟後即可手動安裝。';
@@ -59964,17 +60237,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appUpdateAndroidHint =>
-      '若系統詢問要用哪個應用程式開啟，請選「軟體包安裝程式」。安裝時 Cuplivo 會關閉，裝好後點「開啟」回到對話。';
+      '若系統詢問用哪個應用程式開啟，請選「套件安裝程式」。安裝時 Cuplivo 會關閉，裝好後點「開啟」回到對話。';
 
   @override
   String get appUpdatePermission => '允許 Cuplivo 安裝更新';
 
   @override
   String get appUpdatePermissionHint =>
-      'Android 需要你為 Cuplivo 開啟「安裝未知應用程式」。此權限僅用於安裝 Cuplivo 自己的更新檔。';
+      'Android 需要你為 Cuplivo 開啟「安裝未知應用程式」。它只用來安裝 Cuplivo 自己的更新檔。';
 
   @override
-  String get appUpdatePermissionOpen => '前往設定開啟';
+  String get appUpdatePermissionOpen => '去設定裡開啟';
 
   @override
   String get appUpdatePermissionLater => '暫不更新';
@@ -59985,7 +60258,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get appUpdateBusyHint => '現在重新啟動會中斷回覆。也可以等生成結束後，由 Cuplivo 自動重新啟動並更新。';
+  String get appUpdateBusyHint => '現在重新啟動會中斷回覆。也可以等生成結束，Cuplivo 再自動重新啟動並更新。';
 
   @override
   String get appUpdateRestartNow => '仍然重新啟動';
@@ -60034,7 +60307,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appUpdateManualLinux =>
-      '開啟資料夾，將新的 AppImage 移至你存放 Cuplivo 的可寫入位置，再從該處啟動。';
+      '開啟資料夾，將新的 AppImage 移到你存放 Cuplivo 的可寫目錄，再從那裡啟動。';
 
   @override
   String get appUpdateOpenFolder => '開啟資料夾';
@@ -60148,7 +60421,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantEditDescriptionTitle => '描述';
 
   @override
-  String get assistantEditDescriptionTip => '只作為群聊、子代理調度時參考，不使用這兩個功能就無需填寫。';
+  String get assistantEditDescriptionTip => '僅在排程群組聊天與子代理時參考，不使用這兩個功能就無需填寫。';
 
   @override
   String get assistantEditDescriptionHint => '例如：把需求寫成 SQL 並解釋執行計畫';
@@ -60172,7 +60445,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get markdownExportHint => '貼上 Markdown，或匯入 .md 檔案';
 
   @override
-  String get markdownExportPreviewEmpty => '尚無可預覽的內容';
+  String get markdownExportPreviewEmpty => '還沒有可以預覽的內容';
 
   @override
   String get markdownExportImport => '匯入檔案';
@@ -60199,7 +60472,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get markdownExportShowSource => '顯示原始碼';
 
   @override
-  String get markdownExportReducedResolution => '文件較長，已降低解析度以確保仍是一張圖';
+  String get markdownExportReducedResolution => '文件較長，已降低解析度以確保仍然是一張圖';
 
   @override
   String get markdownExportExportImage => '匯出圖片';
@@ -60208,7 +60481,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get markdownExportDropHint => '放開以匯入 Markdown';
 
   @override
-  String get markdownExportUnsupportedFile => '僅支援 Markdown 文字檔';
+  String get markdownExportUnsupportedFile => '只支援 Markdown 文字檔';
 
   @override
   String get markdownExportReadFailed => '無法讀取這個檔案';
@@ -60268,7 +60541,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentMailDelegatorLabel => '委派方訊息';
 
   @override
-  String get subagentMailOpenConversation => '打開對話';
+  String get subagentMailOpenConversation => '開啟對話';
 
   @override
   String get subagentMailCopy => '複製';
@@ -60288,7 +60561,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String subagentStripWaiting(String label) {
-    return '子代理在等你回答 · $label';
+    return '子代理正在等你回答 · $label';
   }
 
   @override
@@ -60298,26 +60571,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String subagentStripWaitingApproval(String label) {
-    return '子代理在等你批准 · $label';
+    return '子代理正在等你核准 · $label';
   }
 
   @override
   String get subagentPanelTitle => '子代理';
 
   @override
-  String get subagentPanelEmpty => '這個會話還沒有子代理。';
+  String get subagentPanelEmpty => '這個對話還沒有子代理。';
 
   @override
   String get subagentTag => '子代理';
 
   @override
-  String get subagentPanelRunning => '執行中';
+  String get subagentPanelRunning => '正在執行';
 
   @override
   String get subagentPanelWaitingAnswer => '等你回答';
 
   @override
-  String get subagentPanelWaitingApproval => '等待批准';
+  String get subagentPanelWaitingApproval => '等待核准';
 
   @override
   String get subagentPanelCompleted => '已完成';
@@ -60340,25 +60613,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get chatInputBarOverflowTooltip => '更多操作';
 
   @override
-  String get mcpServerEditSheetLocalOnlyLabel => '僅本機';
+  String get mcpServerEditSheetLocalOnlyLabel => '僅限本機';
 
   @override
-  String get mcpServerEditSheetLocalOnlySaveFailed => '已儲存，但這台伺服器沒能設成僅本機。';
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已儲存，但這台伺服器未能設為僅限本機。';
 
   @override
   String get modelDetailSheetDecisionType => '決策';
 
   @override
-  String get modelDetailSheetDecisionDialectLabel => '決策介面';
+  String get modelDetailSheetDecisionDialectLabel => '決策 API';
 
   @override
-  String get modelDetailSheetDecisionUrlLabel => '決策位址';
+  String get modelDetailSheetDecisionUrlLabel => '決策網址';
 
   @override
-  String get modelDetailSheetDecisionUrlHint => '留空則接在 provider 位址後';
+  String get modelDetailSheetDecisionUrlHint => '留空則附加於 provider 網址後';
 
   @override
-  String get modelDetailSheetDecisionUrlHelp => '部分供應商的決策模型使用獨立介面，需要覆寫預設請求網址。';
+  String get modelDetailSheetDecisionUrlHelp =>
+      '部分供應商的決策模型使用獨立端點，請輸入路徑以覆寫預設網址。';
 
   @override
   String get modelDetailSheetDecisionUrlFill => '填入';
@@ -60379,10 +60653,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get imageViewerPageResetZoomButton => '重設縮放';
 
   @override
-  String get imageViewerPageFlipHorizontalButton => '左右鏡像';
+  String get imageViewerPageFlipHorizontalButton => '水平翻轉';
 
   @override
-  String get imageViewerPageFlipVerticalButton => '上下鏡像';
+  String get imageViewerPageFlipVerticalButton => '垂直翻轉';
 
   @override
   String get imageViewerPageRotateLeftButton => '向左旋轉';
@@ -60399,7 +60673,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backgroundCareLetter => '正在寫信';
 
   @override
-  String get backgroundCareWorking => '正在準備來信';
+  String get backgroundCareWorking => '正在準備你的來信';
 
   @override
   String get browserAgentTimedOut => '操作逾時，AI 已暫停';
@@ -60465,7 +60739,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get imageModelFollowGlobal => '使用預設繪圖模型';
 
   @override
-  String get storageSpaceCategoryAssistantData => '助理';
+  String get storageSpaceCategoryAssistantData => '助手';
 
   @override
   String get storageSpaceSubAssistantAvatars => '頭像';
@@ -60483,7 +60757,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get storageSpaceSourceUserUpload => '使用者上傳';
 
   @override
-  String get storageSpaceSourceAssistant => '助理傳送';
+  String get storageSpaceSourceAssistant => '助手發出';
 
   @override
   String get languageDisplayPortuguese => 'Português';
@@ -60514,7 +60788,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get assistantEditChatSuggestionsTip =>
-      '每次助手回覆後額外發一條請求，生成最多三條後續建議；關閉則不再請求。';
+      '每次助手回覆後額外送出一條請求，產生最多三條後續建議；關閉則不再請求。';
 
   @override
   String get assistantEditChatSuggestionsGlobalOff => '未生效：請先在「預設模型」中開啟聊天建議。';
@@ -60616,10 +60890,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pdfExportFontChecking => '正在檢查…';
 
   @override
-  String get pdfExportFontMissing => '找不到可嵌入的中文字型，中文可能顯示為空白。';
+  String get pdfExportFontMissing => '未找到可嵌入的中文字型，中文可能顯示為空白。';
 
   @override
-  String get pdfExportFontUnusable => '所選字型無法使用，已改用其他字型。';
+  String get pdfExportFontUnusable => '所選字型無法使用，已改用其它字型。';
 
   @override
   String get pdfExportFontBuiltIn => '內建字型';
@@ -60658,7 +60932,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pdfExportFontDownloadNote => '含中文，約 10 MB';
 
   @override
-  String get pdfExportFontListFailed => '無法讀取字型列表';
+  String get pdfExportFontListFailed => '無法讀取字型清單';
 
   @override
   String get pdfExportResultTitle => '匯出完成';
@@ -60675,17 +60949,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String pdfExportResultDegradedMath(Object count) {
-    return '$count 個公式已按原始文字顯示';
+    return '$count 個公式已以純文字顯示';
   }
 
   @override
   String pdfExportResultDegradedDiagram(Object count) {
-    return '$count 個圖表已按程式碼顯示';
+    return '$count 個圖表已以程式碼顯示';
   }
 
   @override
   String pdfExportResultDegradedImage(Object count) {
-    return '$count 張圖片無法讀取，已顯示圖片位址';
+    return '$count 張圖片無法讀取，已顯示其參照';
   }
 
   @override
@@ -60721,23 +60995,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get draftImageCropAction => '裁剪';
 
   @override
-  String get draftImageCropFailed => '裁剪失敗，原圖保持不變。';
+  String get draftImageCropFailed => '無法裁剪此圖片，原圖維持不變。';
 
   @override
   String get displaySettingsPageAutoScrollIdleTitle => '自動回到底部延遲';
 
   @override
-  String get displaySettingsPageAutoScrollIdleSubtitle => '使用者停止捲動後等待多久再自動回到底部';
+  String get displaySettingsPageAutoScrollIdleSubtitle =>
+      '使用者停止捲動後，等待多久再自動回到底部';
 
   @override
   String get memorySettingsFullInjectionTypesTitle => '全量注入類型';
 
   @override
   String get memorySettingsFullInjectionTypesSubtitle =>
-      '可多選。選中類型會注入全域及目前助手的全部有效記憶，不受條數限制，會增加上下文和 token 消耗。';
+      '可多選。選取的類型會注入全域及目前助手的全部有效記憶，不受條數限制，會增加上下文與 token 消耗。';
 
   @override
-  String get toolApprovalApprove => '批准';
+  String get toolApprovalApprove => '核准';
 
   @override
   String get imageSettingsPageModeTitle => '壓縮模式';
@@ -60752,13 +61027,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get imageSettingsPageModeOff => '關閉';
 
   @override
-  String get imageSettingsPageModeManualSubtitle => '圖片按原樣附加，在預覽中可手動壓縮';
+  String get imageSettingsPageModeManualSubtitle => '圖片按原樣附加，可在預覽中手動壓縮';
 
   @override
-  String get imageSettingsPageModeAutoSubtitle => '附加圖片時按下方預設自動壓縮';
+  String get imageSettingsPageModeAutoSubtitle => '附加圖片時依下方預設自動壓縮';
 
   @override
-  String get imageSettingsPageModeOffSubtitle => '圖片從不壓縮';
+  String get imageSettingsPageModeOffSubtitle => '圖片永不壓縮';
 
   @override
   String get compressEditorTitle => '壓縮圖片';
@@ -60791,10 +61066,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compressEditorOriginalSide => '原圖';
 
   @override
-  String get compressEditorEstimating => '正在估算體積…';
+  String get compressEditorEstimating => '正在估算大小…';
 
   @override
-  String get compressEditorEstimateFailed => '無法估算體積';
+  String get compressEditorEstimateFailed => '無法估算大小';
 
   @override
   String compressEditorSavings(int percent) {
@@ -60807,17 +61082,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get compressEditorNoReencode => '不做重編碼';
+  String get compressEditorNoReencode => '不重新編碼';
 
   @override
   String get compressEditorDecodeFailed => '此圖片無法預覽，因此無法重新壓縮。';
 
   @override
-  String get compressEditorTooLarge => '此圖片過大，無法在編輯器中開啟，因此無法在這裡重新壓縮；附件將按原樣保留。';
+  String get compressEditorTooLarge => '此圖片過大，無法在編輯器中開啟，因此無法在此重新壓縮。將以原樣附加。';
 
   @override
   String compressEditorWorkingScale(String source, int percent) {
-    return '來源圖片 $source，為控制記憶體按 $percent% 載入';
+    return '來源 $source，為控制記憶體以 $percent% 載入';
   }
 
   @override
@@ -60842,22 +61117,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get workspaceEntryAllowAllSubtitle => '此對話中的 Shell 命令將不再需要核准。';
 
   @override
-  String get recycleBinTitle => '回收站';
+  String get recycleBinTitle => '資源回收筒';
 
   @override
-  String get recycleBinManage => '管理回收站';
+  String get recycleBinManage => '管理資源回收筒';
 
   @override
-  String get recycleBinStorageHint => '本機暫存，不參與同步與備份。';
+  String get recycleBinStorageHint => '僅保留於本機，不會同步，也不會納入備份。';
 
   @override
-  String get recycleBinEntriesLabel => '條目';
+  String get recycleBinEntriesLabel => '項目';
 
   @override
-  String get recycleBinEmptyTitle => '回收站是空的';
+  String get recycleBinEmptyTitle => '回收筒是空的';
 
   @override
-  String get recycleBinEmptyBody => '你刪除的對話與助手、被同步覆蓋的設定都會暫存在這裡，隨時可以找回。';
+  String get recycleBinEmptyBody => '你刪除的對話與助手，以及被同步合併取代的設定，都會保留在這裡，讓你隨時找回。';
 
   @override
   String get recycleBinUntitled => '未命名';
@@ -60905,43 +61180,43 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recycleBinOriginRemote => '同步刪除';
 
   @override
-  String get recycleBinReasonOverwritten => '被更新的版本替換';
+  String get recycleBinReasonOverwritten => '已被較新的版本取代';
 
   @override
   String get recycleBinRestore => '還原';
 
   @override
-  String get recycleBinDeleteForever => '徹底刪除';
+  String get recycleBinDeleteForever => '永久刪除';
 
   @override
-  String get recycleBinDeleteForeverBody => '該條目將被永久刪除，無法再還原。';
+  String get recycleBinDeleteForeverBody => '此項目將被永久刪除，無法再復原。';
 
   @override
   String get recycleBinClearAll => '清空回收站';
 
   @override
-  String get recycleBinClearAllBody => '回收站中的全部條目都將被永久刪除，無法再還原。';
+  String get recycleBinClearAllBody => '回收站中的全部項目都將被永久刪除，無法再復原。';
 
   @override
   String get recycleBinRestored => '已還原';
 
   @override
-  String get recycleBinRestoreSkipped => '該項已重新存在，未做變更';
+  String get recycleBinRestoreSkipped => '該項目已重新存在，未做任何變更';
 
   @override
-  String get recycleBinRestoreUnreadable => '暫存的副本已損壞，無法還原';
+  String get recycleBinRestoreUnreadable => '暫存的副本已損毀，無法還原';
 
   @override
-  String get recycleBinRestoreUnsupported => '目前版本無法還原該條目';
+  String get recycleBinRestoreUnsupported => '目前版本無法還原該項目';
 
   @override
   String get recycleBinRestoreNoWorkspace => '該檔案所屬的工作區已被刪除，沒有可以放回的位置。';
 
   @override
-  String get recycleBinRestoreNoConversation => '該條目的對話已被刪除，沒有可以放回的位置。';
+  String get recycleBinRestoreNoConversation => '該項目所屬的對話已被刪除，沒有可以放回的位置。';
 
   @override
-  String get recycleBinRestoreFailed => '還原失敗';
+  String get recycleBinRestoreFailed => '無法還原該項目';
 
   @override
   String get recycleBinFilterAll => '全部';
@@ -60966,7 +61241,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recycleBinInfoBody =>
-      '在這裡刪除的東西——對話、助手、服務商、記憶、設定項——都會留在本機，隨時可以找回。\n\n回收站不參與同步，也不會寫進備份。條目保留 90 天，或直到超過 256 MB 或 1000 條；超過後從最舊的開始清理。\n\n還原會把它記為目前時間，所以不會立刻又被上次勝出的版本覆蓋。';
+      '在這裡刪除的內容——對話、助手、服務商、記憶、設定項目——都會保留在本機，隨時可以找回。\n\n回收站不參與同步，也不會寫入備份。項目保留 90 天，或直到超過 256 MB 或 1000 個項目；超過任一上限後，會從最舊的開始清除。\n\n還原時會以目前時間寫入，因此不會立刻被上次勝出的版本取代。';
 
   @override
   String get recycleBinInfoClose => '知道了';
@@ -60986,11 +61261,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String recycleBinGroupRestoreFailed(Object failed, Object restored) {
-    return '已還原 $restored 項，$failed 項未能還原';
+    return '已還原 $restored 項，$failed 項無法還原';
   }
 
   @override
-  String get recycleBinOpenDetail => '檢視詳情';
+  String get recycleBinOpenDetail => '查看詳情';
 
   @override
   String get recycleBinDetailKey => '識別';
@@ -61002,7 +61277,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recycleBinDetailWhen => '刪除時間';
 
   @override
-  String get recycleBinDetailReplacedWhen => '替換時間';
+  String get recycleBinDetailReplacedWhen => '取代時間';
 
   @override
   String get recycleBinDetailSize => '佔用';
@@ -61015,19 +61290,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String recycleBinDetailRows(Object count) {
-    return '$count 行';
+    return '$count 列';
   }
 
   @override
   String recycleBinDetailTruncated(Object shown) {
-    return '內容過大，只顯示前 $shown';
+    return '內容過大，僅顯示前 $shown';
   }
 
   @override
   String get recycleBinDetailBinary => '二進位檔案，無法預覽';
 
   @override
-  String get recycleBinDetailUnreadable => '暫存的副本已損壞，讀不出內容';
+  String get recycleBinDetailUnreadable => '暫存的副本已損毀，無法讀取內容';
 
   @override
   String get recycleBinDetailCopyJson => '複製 JSON';
@@ -61064,14 +61339,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncPairSectionTitle => '配對裝置';
 
   @override
-  String get lanSyncPairIntro => '在區域網路中的兩台裝置，一台掃描另一台顯示的二維碼配對。';
+  String get lanSyncPairIntro => '在區域網路中的兩台裝置，一台掃描另一台顯示的 QR 碼進行配對。';
 
   @override
   String get lanSyncPairFirstSyncNote =>
-      '配對成功後會自動開始首次同步，可能耗時較長。請保持電腦端應用程式執行，手機端保持在這個應用程式前台。';
+      '配對成功後會自動開始首次同步，可能耗時較長。請保持電腦端應用程式執行，手機端保持在本應用程式前景。';
 
   @override
-  String get lanSyncShowCode => '顯示配對二維碼';
+  String get lanSyncShowCode => '顯示配對 QR 碼';
 
   @override
   String get lanSyncEnterCode => '掃碼或輸入配對碼';
@@ -61137,7 +61412,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncScanQr => '掃描配對二維碼';
+  String get lanSyncScanQr => '掃描配對 QR 碼';
 
   @override
   String get lanSyncPairQrCaption => '掃碼配對，或在另一台裝置輸入下方資訊';
@@ -61148,19 +61423,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncPairErrorFingerprintMismatch => '裝置憑證與二維碼不符，已中止配對。';
+  String get lanSyncPairErrorFingerprintMismatch => '裝置憑證與 QR 碼不符，已中止配對。';
 
   @override
-  String get lanSyncPairErrorNoEndpointInQr => '二維碼中沒有可用位址，請在下方輸入位址完成配對。';
+  String get lanSyncPairErrorNoEndpointInQr => 'QR 碼中沒有可用位址，請在下方輸入位址完成配對。';
 
   @override
-  String get lanSyncPairErrorNotPairingQr => '這不是 Cuplivo 的配對二維碼。';
+  String get lanSyncPairErrorNotPairingQr => '這不是 Cuplivo 的配對 QR 碼。';
 
   @override
-  String get lanSyncPairErrorInvalidQr => '配對二維碼內容無法解析。';
+  String get lanSyncPairErrorInvalidQr => '配對 QR 碼內容無法解析。';
 
   @override
-  String get lanSyncPairErrorQrBadVersion => '二維碼版本較新，請更新應用後重試。';
+  String get lanSyncPairErrorQrBadVersion => 'QR 碼版本較新，請更新應用程式後重試。';
 
   @override
   String get lanSyncClosePairing => '關閉配對視窗';
@@ -61177,7 +61452,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncWorkspaceSyncing(Object count) {
-    return '$count 個正在同步內容';
+    return '$count 個在同步內容';
   }
 
   @override
@@ -61208,7 +61483,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncNoDevices => '還沒有已配對的裝置。配對後即可開始同步。';
+  String get lanSyncNoDevices => '尚無已配對的裝置。配對後即可開始同步。';
 
   @override
   String get lanSyncPlatformAndroid => 'Android';
@@ -61315,7 +61590,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lanSyncFirstSyncHint =>
-      '首次同步進行中——請保持兩台裝置喚醒、Cuplivo 保持開啟（手機端請保持前台），直到同步完成。';
+      '首次同步進行中——請保持兩台裝置喚醒、Cuplivo 保持開啟（手機端請保持前景），直到同步完成。';
 
   @override
   String get lanSyncRename => '重新命名';
@@ -61327,14 +61602,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncEditAddress => '修改位址';
 
   @override
-  String get lanSyncAddressCopied => '位址已複製';
+  String get lanSyncAddressCopied => '已複製位址';
 
   @override
   String get lanSyncUnpair => '取消配對';
 
   @override
   String lanSyncUnpairConfirmTitle(Object name) {
-    return '取消與 $name 的配對？';
+    return '要取消與 $name 的配對嗎？';
   }
 
   @override
@@ -61342,22 +61617,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncReportSent(Object n) {
-    return '傳送 $n';
+    return '已傳送 $n';
   }
 
   @override
   String lanSyncReportReceived(Object n) {
-    return '接收 $n';
+    return '已接收 $n';
   }
 
   @override
   String lanSyncReportMessagesUpserted(Object n) {
-    return '+$n 條訊息';
+    return '+$n 則訊息';
   }
 
   @override
   String lanSyncReportMessagesDeleted(Object n) {
-    return '-$n 條訊息';
+    return '-$n 則訊息';
   }
 
   @override
@@ -61377,7 +61652,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncReportPreferences(Object n) {
-    return '$n 項偏好';
+    return '$n 項偏好設定';
   }
 
   @override
@@ -61442,12 +61717,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncReportDeletesBlocked(Object count) {
-    return '已略過 $count 項刪除（本機內容已變更）';
+    return '$count 項刪除已略過（本機內容已變更）';
   }
 
   @override
   String lanSyncReportRowsLost(Object n) {
-    return '$n 條本地記錄被對端更新的版本覆蓋（可在回收站還原）';
+    return '$n 筆本機記錄被對端較新的版本覆蓋（可在資源回收筒還原）';
   }
 
   @override
@@ -61457,16 +61732,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncReportClockSkew(Object n) {
-    return '兩台設備的時鐘相差約 $n 分鐘，請校準設備時鐘後重新同步';
+    return '兩台裝置的時鐘相差約 $n 分鐘，請校正裝置時鐘後重新同步';
   }
 
   @override
   String get lanSyncReportUnreachable =>
-      '同步失敗：無法連線到對方裝置。它可能已離線或換了網路——重新掃描它的二維碼，或在卡片上修改位址。';
+      '同步失敗：無法連線到對方裝置。它可能已離線或換了網路——請重新掃描它的 QR 碼，或在卡片上修改位址。';
 
   @override
   String get lanSyncReportNoEndpoint =>
-      '同步失敗：沒有記錄對方裝置的位址。請重新掃描它的二維碼，或在卡片上填寫位址。';
+      '同步失敗：沒有記錄對方裝置的位址。請重新掃描它的 QR 碼，或在卡片上填寫位址。';
 
   @override
   String get lanSyncReportTimeout => '同步失敗：對方裝置停止回應。';
@@ -61475,13 +61750,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncReportPeerError => '同步失敗：對方裝置回報了錯誤。';
 
   @override
-  String get lanSyncReportInternal => '同步失敗，詳情見日誌。';
+  String get lanSyncReportInternal => '同步失敗，詳情請見日誌。';
 
   @override
   String get lanSyncRefusedPeerSchemaNewer => '對方資料庫版本較新。請先更新本裝置再同步。';
 
   @override
-  String get lanSyncRefusedProtocolUnknown => '對方使用不同的同步協定。請將兩台裝置都更新到最新版本。';
+  String get lanSyncRefusedProtocolUnknown => '對方使用不同的同步協定。請將兩台裝置的應用程式都更新。';
 
   @override
   String get lanSyncRefusedNotPaired =>
@@ -61498,83 +61773,83 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncFirewallHint(Object port) {
-    return '連接埠 $port 的入站規則需要一次管理員授權。';
+    return '連接埠 $port 的輸入規則需要一次系統管理員授權。';
   }
 
   @override
-  String get lanSyncFirewallFix => '允許存取（UAC）';
+  String get lanSyncFirewallFix => '允许访问（UAC）';
 
   @override
-  String get lanSyncFirewallFixed => '入站存取已允許。';
+  String get lanSyncFirewallFixed => '入站访问已允许。';
 
   @override
   String lanSyncArrivalToast(Object name) {
-    return '已與 $name 同步';
+    return '已与 $name 同步';
   }
 
   @override
-  String get lanSyncArrivalDetails => '詳情';
+  String get lanSyncArrivalDetails => '详情';
 
   @override
-  String get lanSyncNever => '從未';
+  String get lanSyncNever => '从未';
 
   @override
-  String get lanSyncTemporarilyUnreachable => '暫時連不上';
+  String get lanSyncTemporarilyUnreachable => '暂时连不上';
 
   @override
-  String get lanSyncListening => '監聽中';
+  String get lanSyncListening => '监听中';
 
   @override
-  String get lanSyncCopy => '複製';
+  String get lanSyncCopy => '复制';
 
   @override
   String get lanSyncMoreActions => '更多操作';
 
   @override
   String get lanSyncEndpointTip =>
-      '每個位址一塊：點名稱可重新命名，點延遲看詳情（最近測量、成功次數、新增時間），在詳情裡可以修改位址或刪除它。';
+      '每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。';
 
   @override
-  String get lanSyncJustNow => '剛剛';
+  String get lanSyncJustNow => '刚刚';
 
   @override
-  String get lanSyncShowAddresses => '位址';
+  String get lanSyncShowAddresses => '地址';
 
   @override
   String get lanSyncPairTrustTip =>
-      '配對碼只在信任的網路上使用：輸入配對碼能擋住被動竊聽，擋不住中間人；二維碼把對方憑證指紋帶過來，所以更穩妥。';
+      '配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。';
 
   @override
-  String get lanSyncNoAddress => '還沒有記住這個裝置的位址。';
+  String get lanSyncNoAddress => '还没有记住这个设备的地址。';
 
   @override
-  String get lanSyncAddAddress => '新增位址';
+  String get lanSyncAddAddress => '添加地址';
 
   @override
   String lanSyncAddressLimit(Object count) {
-    return '本機已記住該裝置的 $count 個位址，請先刪除一個再新增。';
+    return '本机已记住该设备的 $count 个地址，请先删除一个再添加。';
   }
 
   @override
-  String get lanSyncRenameEndpointTitle => '位址名稱';
+  String get lanSyncRenameEndpointTitle => '地址名称';
 
   @override
-  String get lanSyncRenameEndpointHint => '例如：家中網路';
+  String get lanSyncRenameEndpointHint => '例如：家中网络';
 
   @override
-  String get lanSyncEndpointLatency => '延遲';
+  String get lanSyncEndpointLatency => '延迟';
 
   @override
-  String get lanSyncEndpointLastMeasured => '最近測量';
+  String get lanSyncEndpointLastMeasured => '最近测量';
 
   @override
-  String get lanSyncEndpointLastReached => '最近連通';
+  String get lanSyncEndpointLastReached => '最近连通';
 
   @override
-  String get lanSyncEndpointSuccessCount => '成功連線';
+  String get lanSyncEndpointSuccessCount => '成功连接';
 
   @override
-  String get lanSyncEndpointAddedAt => '新增於';
+  String get lanSyncEndpointAddedAt => '添加于';
 
   @override
   String lanSyncEndpointSuccessTimes(Object n) {
@@ -61582,58 +61857,58 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncDeleteEndpoint => '刪除此位址';
+  String get lanSyncDeleteEndpoint => '删除此地址';
 
   @override
-  String get lanSyncEndpointUnreachable => '連不上';
+  String get lanSyncEndpointUnreachable => '连不上';
 
   @override
-  String get lanSyncSupersededByPeer => '這次同步由另一台裝置發起。';
+  String get lanSyncSupersededByPeer => '这次同步由另一台设备发起。';
 
   @override
-  String get assistantEditProactiveCareEnableTitle => '主動關懷';
+  String get assistantEditProactiveCareEnableTitle => '主动关怀';
 
   @override
-  String get assistantEditProactiveCareDefaultDescription => '未單獨設定的對話預設跟隨此開關';
+  String get assistantEditProactiveCareDefaultDescription => '未单独设置的对话默认跟随此开关';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
-      '時間決策所用訊息條數';
+      '时间决策所用消息条数';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
-      '決定下次主動發訊息時間時，最多傳送給決策模型的最近歷史訊息數量';
+      '决定下次主动发消息时间时，最多发送给决策模型的最近历史消息数量';
 
   @override
-  String get assistantEditProactiveCareConversationTimesTitle => '各對話下次來信時間';
+  String get assistantEditProactiveCareConversationTimesTitle => '各对话下次来信时间';
 
   @override
-  String get assistantEditProactiveCareNoEligibleConversations => '此助手暫無已開啟的對話';
+  String get assistantEditProactiveCareNoEligibleConversations => '此助手暂无已开启的对话';
 
   @override
   String assistantEditProactiveCareConversationTimeFuture(String time) {
-    return '未來 · $time';
+    return '未来 · $time';
   }
 
   @override
   String assistantEditProactiveCareConversationTimeExpired(String time) {
-    return '已過期 · $time';
+    return '已过期 · $time';
   }
 
   @override
-  String get assistantEditProactiveCareConversationTimeUnset => '未設定';
+  String get assistantEditProactiveCareConversationTimeUnset => '未设置';
 
   @override
-  String get assistantEditProactiveCarePermissionsTitle => 'Android 執行條件';
+  String get assistantEditProactiveCarePermissionsTitle => 'Android 运行条件';
 
   @override
   String get assistantEditProactiveCareNotificationsTitle => '通知';
 
   @override
-  String get assistantEditProactiveCareExactAlarmTitle => '精確鬧鐘';
+  String get assistantEditProactiveCareExactAlarmTitle => '精确闹钟';
 
   @override
-  String get assistantEditProactiveCareAutoStartTitle => '自動啟動';
+  String get assistantEditProactiveCareAutoStartTitle => '自启动';
 
   @override
   String get assistantEditProactiveCareBatteryTitle => '忽略電池最佳化';
@@ -61648,7 +61923,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantEditProactiveCarePermissionReady => '已就緒';
 
   @override
-  String get assistantEditProactiveCarePermissionMissing => '點擊取得權限';
+  String get assistantEditProactiveCarePermissionMissing => '點擊授予權限';
 
   @override
   String get assistantEditProactiveCarePermissionManual => '需手動確認';
@@ -61657,7 +61932,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantEditProactiveCarePermissionUnknown => '未知';
 
   @override
-  String get assistantEditProactiveCareNextMessageTimeTitle => '下次助手主動發訊息時間';
+  String get assistantEditProactiveCareNextMessageTimeTitle => '下次助手主動傳送訊息時間';
 
   @override
   String get assistantEditProactiveCareNextMessageTimeUnset => '未設定';
@@ -61666,18 +61941,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantEditProactiveCarePromptTitle => '主動關懷提示詞';
 
   @override
-  String get assistantEditProactiveCarePromptHint => '助手主動發訊息時使用的提示詞';
+  String get assistantEditProactiveCarePromptHint => '助手主動傳送訊息時使用的提示詞';
 
   @override
   String get assistantEditProactiveCarePromptDefault =>
-      '請根據助手的角色設定、上下文、以及目前時間，給使用者發一條訊息';
+      '請根據助手的角色設定、上下文、以及目前時間，給使用者傳送一則訊息';
 
   @override
   String get assistantEditProactiveCareDecisionPromptTitle => '決策時間功能說明提示詞';
 
   @override
   String get assistantEditProactiveCareDecisionPromptDefault =>
-      '你是一個角色扮演場景的導演，負責判斷助手（assistant）下一次應主動向使用者發訊息的時間。\n\n【功能說明】\n· 主動發訊息：助手可在設定時間主動向使用者發送訊息，無需使用者提問。\n· 若不設定主動發訊息的時間，則助手無法在使用者不發言的情況下主動發送任何訊息。\n· 你需要評估當前設定的下次發訊息時間：若認為無需調整，則保持原時間；否則進行修改。\n\n【注意】\n· 只考慮助手的視角看到的資訊，不考慮使用者的視角。\n\n【考慮角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情況下，應主動向使用者報備或打招呼。\n2. 若上下文中提到助手因睡著、忙碌等原因未能及時查看使用者的訊息，則應設定在助手睡醒或忙完後，主動給使用者發一條訊息。\n3. 若上下文中提到助手需要在某個時間點監督或提醒使用者，則設定在該時間點主動發訊息。\n4. 當一個話題尚未聊完時，需要假設：使用者在助手最後一條訊息發出後始終沒有回覆，那麼助手應在什麼時間主動發訊息？請據此設定時間。\n\n【示例】\n1. 聊天記錄中，使用者凌晨發訊息稱自己失眠，預計早上10:30起床，但助手沒有失眠，會按正常時間（如8:30）起床。此時應將主動發訊息時間設為助手的起床時間。\n2. 聊天記錄中，使用者與助手正在聊考試話題。你在8:30看到的最後一條訊息是助手在8:30發出的一個提問。依據第4條規則，需考慮使用者一直未回覆的情況，助手應在10分鐘之內主動發訊息追問。';
+      '你是一個角色扮演場景的導演，負責判斷助手（assistant）下一次應主動向使用者傳送訊息的時間。\n\n【功能說明】\n· 主動傳送訊息：助手可在設定時間主動向使用者傳送訊息，無需使用者提問。\n· 若不設定主動傳送訊息的時間，則助手無法在使用者不發言的情況下主動傳送任何訊息。\n· 你需要評估目前設定的下次傳送訊息時間：若認為無需調整，則保持原時間；否則進行修改。\n\n【注意】\n· 只考慮助手的視角看到的資訊，不考慮使用者的視角。\n\n【考慮角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情況下，應主動向使用者報備或打招呼。\n2. 若上下文中提到助手因睡著、忙碌等原因未能及時查看使用者的訊息，則應設定在助手睡醒或忙完後，主動給使用者傳送一則訊息。\n3. 若上下文中提到助手需要在某個時間點監督或提醒使用者，則設定在該時間點主動傳送訊息。\n4. 當一個話題尚未聊完時，需要假設：使用者在意助手最後一則訊息發出後始終沒有回覆，那麼助手應在什麼時間主動傳送訊息？請據此設定時間。\n\n【範例】\n1. 聊天記錄中，使用者凌晨傳送訊息稱自己失眠，預計早上10:30起床，但助手沒有失眠，會按正常時間（如8:30）起床。此時應將主動傳送訊息時間設為助手的起床時間。\n2. 聊天記錄中，使用者與助手正在聊考試話題。你在8:30看到的最後一則訊息是助手在8:30發出的一個提問。依據第4條規則，需考慮使用者一直未回覆的情況，助手應在10分鐘之內主動傳送訊息追問。';
 
   @override
   String get assistantEditProactiveCareDateTimePickerTitle => '選擇日期和時間';
@@ -61704,7 +61979,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get conversationProactiveCareRestoreFollowing => '跟隨助手設定';
 
   @override
-  String get conversationProactiveCareClearTime => '清除下次發訊息時間';
+  String get conversationProactiveCareClearTime => '清除下次傳送訊息時間';
 
   @override
   String get conversationProactiveCareUpdateFailed => '無法更新對話主動關懷設定。';
@@ -61713,11 +61988,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get defaultModelPageProactiveCareModelTitle => 'Ta的來信決策模型';
 
   @override
-  String get defaultModelPageProactiveCareModelSubtitle => '用於決定助手何時主動發訊息的模型';
+  String get defaultModelPageProactiveCareModelSubtitle => '用於決定助手何時主動傳送訊息的模型';
 
   @override
   String get proactiveCareFailedNotificationBody =>
-      '主動關懷訊息生成失敗，請開啟應用程式檢查模型配置與網路。';
+      '主動關懷訊息產生失敗，請開啟應用程式檢查模型設定與網路。';
 
   @override
   String get proactiveCareLetterArrivalBody => 'Ta的來信已到達，開啟應用程式即可查看。';
@@ -61729,34 +62004,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantEditProactiveCareFeatureTitle => 'Ta的來信';
 
   @override
-  String get settingsPageChatOwners => '助手與群組';
+  String get settingsPageChatOwners => '助手與群聊';
 
   @override
-  String get settingsPageChatOwnersCreate => '新增';
+  String get settingsPageChatOwnersCreate => '新建';
 
   @override
-  String get chatOwnersSeparate => '分開顯示';
+  String get chatOwnersSeparate => '分別顯示';
 
   @override
   String get chatOwnersSectionAssistants => '助手';
 
   @override
-  String get chatOwnersSectionGroups => '群組';
+  String get chatOwnersSectionGroups => '群聊';
 
   @override
-  String get chatOwnerCreateAssistant => '新增助手';
+  String get chatOwnerCreateAssistant => '新建助手';
 
   @override
-  String get recycleBinKindGroup => '群組';
+  String get recycleBinKindGroup => '群聊';
 
   @override
-  String get recycleBinFilterGroups => '群組';
+  String get recycleBinFilterGroups => '群聊';
 
   @override
-  String get groupChatTitle => '群組聊天';
+  String get groupChatTitle => '群聊';
 
   @override
-  String get groupChatCreate => '新增群組聊天';
+  String get groupChatCreate => '新建群聊';
 
   @override
   String get groupChatCreateHint => '至少選擇一位助手';
@@ -61819,19 +62094,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get groupChatRemoveMemberContent => '該助手將不再參與此群組。';
 
   @override
-  String get groupChatDelete => '刪除群組聊天';
+  String get groupChatDelete => '刪除群組';
 
   @override
-  String get groupChatDeleteTitle => '刪除此群組聊天？';
+  String get groupChatDeleteTitle => '刪除此群組？';
 
   @override
-  String get groupChatDeleteContent => '群組及其全部話題會一起移入回收站。';
+  String get groupChatDeleteContent => '群組及其全部話題會一併移入回收站。';
 
   @override
-  String get groupChatDeleted => '群組聊天已移入回收站';
+  String get groupChatDeleted => '群組已移入回收站';
 
   @override
-  String get groupChatUnavailable => '找不到此群組聊天的設定，請到回收站還原。';
+  String get groupChatUnavailable => '找不到此群組的設定，請至回收站還原。';
 
   @override
   String get groupChatNewTopic => '新話題';
@@ -61844,17 +62119,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '導演模型無法使用，已由首位成員回覆一次。請檢查預設模型設定。';
 
   @override
-  String get groupChatUnavailableWarning => '此群組聊天沒有可用的成員。';
+  String get groupChatUnavailableWarning => '此群組沒有可用的成員。';
 
   @override
   String get defaultModelPageDirectorModelTitle => '導演模型';
 
   @override
   String get defaultModelPageDirectorModelSubtitle =>
-      '決定群組聊天中下一位發言者，建議選擇快速且低成本的模型';
+      '決定群組中下一位發言者，建議選擇快速且低成本的模型';
 
   @override
-  String get subagentConfigSubtitle => '在本會話自己的工作區裡派一個分身去做完一件任務。';
+  String get subagentConfigSubtitle => '在此對話自己的工作區中派一個分身去完成一件任務。';
 
   @override
   String get subagentConfigDepth => '深度';
@@ -61875,7 +62150,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentConfigModel => '模型';
 
   @override
-  String get subagentConfigModelDescription => '用哪個模型跑子代理';
+  String get subagentConfigModelDescription => '用哪個模型執行子代理';
 
   @override
   String get subagentConfigModelInherit => '繼承本助手';
@@ -61898,7 +62173,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentConfigTargetsSelfSection => '派給本助手的分身，總是可以';
 
   @override
-  String get subagentConfigTargetsSelfCaption => '與目前助手同提示、同模型、同工具';
+  String get subagentConfigTargetsSelfCaption => '與當前助手同提示、同模型、同工具';
 
   @override
   String get subagentConfigTargetsAlways => '總是';
@@ -61967,10 +62242,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get remoteSyncPairSectionTitle => '配對裝置';
 
   @override
-  String get remoteSyncPairIntro => '兩台裝置可以在任意網路下配對：一台顯示遠端配對二維碼，另一台掃碼或貼上地址。';
+  String get remoteSyncPairIntro => '兩台裝置可以在任意網路下配對：一台顯示遠端配對 QR 碼，另一台掃碼或貼上地址。';
 
   @override
-  String get remoteSyncShowCode => '顯示遠端配對二維碼';
+  String get remoteSyncShowCode => '顯示遠端配對 QR 碼';
 
   @override
   String get remoteSyncEnterCode => '掃碼或貼上配對碼';
@@ -61997,7 +62272,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get remoteSyncAddressCopied => '遠端地址已複製';
 
   @override
-  String get remoteSyncAddressEmpty => '暫時無法取得本機的遠端地址，請稍後再試。';
+  String get remoteSyncAddressEmpty => '暫時拿不到本機的遠端地址，請稍後重試。';
 
   @override
   String get remoteSyncPhaseConnecting => '正在透過遠端通道連線…';
@@ -62016,7 +62291,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get remoteSyncKeyIntro =>
-      '遠端同步使用固定的遠端身分，本機遠端地址在重新啟動後維持不變。重設金鑰會更換該地址：透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
+      '遠端同步使用固定的遠端身分，本機遠端位址在重新啟動後保持不變。重設金鑰會更換該位址：透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
 
   @override
   String get remoteSyncResetKey => '重設金鑰';
@@ -62025,7 +62300,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get remoteSyncResetTitle => '重設遠端金鑰？';
 
   @override
-  String get remoteSyncResetBody => '本機會取得新的遠端地址。透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
+  String get remoteSyncResetBody => '本機會取得新的遠端位址。透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
 
   @override
   String get remoteSyncResetDone => '遠端金鑰已重設';
@@ -62043,11 +62318,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '遠端同步基於 tailcat，裝置之間傳輸的資料使用 WireGuard 加密。';
 
   @override
-  String get remoteSyncLearnMore => '瞭解更多';
+  String get remoteSyncLearnMore => '了解更多';
 
   @override
   String get remoteSyncAboutTransport =>
-      '大多數情況下，裝置會透過 P2P 打洞直連，體驗與區域網路同步幾乎無差別；少數打洞失敗時，資料會經 Tailscale 官方 DERP 伺服器中轉，內容仍為 WireGuard 加密。Cuplivo 目前沒有自建 DERP 伺服器；如你願意提供境內合規的 DERP 伺服器，歡迎聯絡我們。';
+      '大多數情況下，裝置會透過 NAT 穿透直接連線，體驗與區域網路同步幾乎無差別；少數穿透失敗時，資料會經 Tailscale 官方 DERP 伺服器中轉，內容仍為 WireGuard 加密。Cuplivo 目前沒有自建 DERP 伺服器；如你願意提供合規的 DERP 伺服器，歡迎與我們聯絡。';
 
   @override
   String get remoteSyncContactUs => '聯絡我們';
@@ -62056,7 +62331,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get remoteSyncMetadataNote => 'DERP 中繼只能看到連線中繼資料，無法解密同步內容。';
 
   @override
-  String get remoteSyncPairErrorInvalidAddress => '請輸入有效的遠端地址。';
+  String get remoteSyncPairErrorInvalidAddress => '請輸入有效的遠端位址。';
 
   @override
   String get remoteSyncPairErrorUnavailable => '遠端同步目前無法使用，請稍後再試。';
@@ -62067,13 +62342,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get remoteSyncQrErrorNotTailcat => '這不是遠端配對二維碼。';
+  String get remoteSyncQrErrorNotTailcat => '這不是遠端配對 QR 碼。';
 
   @override
-  String get remoteSyncQrErrorBadVersion => '此遠端配對二維碼來自較新的版本，請先更新應用程式再試一次。';
+  String get remoteSyncQrErrorBadVersion => '此遠端配對 QR 碼來自較新的版本，請先更新應用程式再重試。';
 
   @override
-  String get remoteSyncQrErrorMalformed => '無法讀取此遠端配對二維碼。';
+  String get remoteSyncQrErrorMalformed => '無法讀取該遠端配對 QR 碼。';
 
   @override
   String get assistantHarnessDefaultName => 'DeepSeek Harness';
@@ -62090,7 +62365,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get assistantHarnessWebUiUrlHelper =>
-      '適用於與 DeepSeek Harness 處於同一區域網路，或 DeepSeek Harness 暴露在公網上的情況。';
+      '適用於與 DeepSeek Harness 處於同一區域網路，或 DeepSeek Harness 暴露於公網的情況。';
 
   @override
   String get assistantHarnessConfirm => '確認';
@@ -62109,7 +62384,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get assistantHarnessMissingToken =>
-      '連結缺少 token，請貼上 dsh web 輸出的完整存取連結。';
+      '連結缺少 token，請貼上 dsh web 列印的完整存取連結。';
 
   @override
   String get assistantHarnessRejected =>
@@ -62119,7 +62394,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantHarnessUnreachable => '無法存取該連結，請檢查位址和網路。';
 
   @override
-  String get assistantHarnessApiUnavailable => 'DeepSeek Harness 的介面沒有回應。';
+  String get assistantHarnessApiUnavailable => 'DeepSeek Harness 的 API 沒有回應。';
 
   @override
   String get assistantHarnessLoadFailed => '無法載入 DeepSeek Harness。';
@@ -62155,26 +62430,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get assistantHarnessTailcatInvalidAddress =>
-      '填寫「遠端存取」頁面上顯示的 tailcat 位址或配對指令。';
+      '請填寫「遠端存取」頁面顯示的 tailcat 位址或配對指令。';
 
   @override
-  String get assistantHarnessTailcatUnavailable => '無法建立 tailcat 隧道，請檢查位址和網路。';
+  String get assistantHarnessTailcatUnavailable => '無法建立 tailcat 通道，請檢查位址和網路。';
 
   @override
   String get assistantHarnessTailcatUnsupported => '目前平台不支援 tailcat 連線。';
 
   @override
-  String get assistantHarnessTailcatOpening => '正在建立 tailcat 隧道…';
+  String get assistantHarnessTailcatOpening => '正在建立 tailcat 通道…';
 
   @override
-  String get assistantHarnessTailcatScanButton => '掃描 QR Code';
+  String get assistantHarnessTailcatScanButton => '掃描 QR 碼';
 
   @override
   String get assistantHarnessTailcatKeyLabel => '本機公鑰（白名單）';
 
   @override
   String get assistantHarnessTailcatKeyHelper =>
-      '在 DeepSeek Harness 的「Remote access → Security」加入此公鑰，即可只允許清單中的裝置連線；未加入白名單時僅憑位址即可連線。';
+      '在 DeepSeek Harness 的「遠端存取 → 安全性」中新增此公鑰，即可只允許清單中的裝置連線；未新增白名單時，僅憑位址即可連線。';
 
   @override
   String get assistantHarnessTailcatKeyPreparing => '正在準備本機公鑰…';
@@ -62183,9 +62458,146 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get assistantHarnessTailcatKeyFailed => '無法準備本機公鑰。';
 
   @override
-  String get assistantHarnessTailcatKeyCopied => '公鑰已複製';
+  String get assistantHarnessTailcatKeyCopied => '已複製公鑰';
 
   @override
   String get assistantHarnessTailcatPluginNote =>
-      '透過外掛即可遠端存取：只需在 DeepSeek Harness 上安裝 @ds-hu/dsh-tailcat-remote，Cuplivo 就能開啟它的 WebUI，無需對外開放連接埠。';
+      '透過外掛即可遠端存取：只需在 DeepSeek Harness 上安裝 @ds-hu/dsh-tailcat-remote，Cuplivo 就能開啟它的 WebUI，無需暴露連接埠。';
+
+  @override
+  String get statsPageRangePreviousMonth => '上個月';
+
+  @override
+  String get statsPageRangePreviousQuarter => '上個季度';
+
+  @override
+  String get statsPageSummaryTitle => '總覽';
+
+  @override
+  String get statsPageTotalConversations => '總對話數';
+
+  @override
+  String get statsPageTotalMessages => '總訊息數';
+
+  @override
+  String get statsPageInputTokens => '輸入 Tokens';
+
+  @override
+  String get statsPageOutputTokens => '輸出 Tokens';
+
+  @override
+  String get statsPageCachedTokens => '快取 Tokens';
+
+  @override
+  String get statsPageLaunchCount => '應用程式啟動次數';
+
+  @override
+  String statsPageCost(String currency) {
+    return '費用 ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    return '$count 個模型無定價';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => '用量趨勢';
+
+  @override
+  String get statsPageShowAllTooltip => '查看全部';
+
+  @override
+  String get sideDrawerSearchHint => '搜尋目前助手';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => '話題模式';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => '全域模式';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint => '左右滑動搜尋列切換到話題搜尋';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint => '左右滑動搜尋列切換到全域搜尋';
+
+  @override
+  String get sideDrawerGlobalSearchHint => '搜尋全部工作階段';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => '在標題和訊息中全域搜尋';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => '沒有符合的工作階段';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '共 $count 筆結果';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return '發現新版本：$version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return '發現新版本：$version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => '已複製下載連結';
+
+  @override
+  String get chatInputBarImageMode => '繪圖模式';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => '關閉繪圖模式';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => '顯示更新';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count tokens（$cached 已快取）';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count 快取寫入 tokens';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown => '內容需還原後才能確認';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '${value}s（首回應）';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '${value}s（首輸出）';
+  }
 }

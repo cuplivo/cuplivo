@@ -25,8 +25,6 @@ import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/ios_text_button.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
-import 'package:Cuplivo/core/providers/settings_provider.dart';
-import 'package:Cuplivo/features/home/utils/model_display_helper.dart';
 import '../utils/tools_summary.dart';
 
 import 'tools_sheet_row.dart';
@@ -149,23 +147,6 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     return context.read<ChatService>().getConversation(id);
   }
 
-  /// Whether the member on show can call tools at all. A 1:1 chat only opens
-  /// this sheet for such a model; a group opens it for the roster, so it asks
-  /// per selected member — the same gate the desktop popover applies.
-  bool _toolsAllowed() {
-    final supportsTools = widget.modelSupportsTools;
-    if (supportsTools == null) return true;
-    final settings = context.watch<SettingsProvider>();
-    final member = context.select<AssistantProvider, Assistant?>(
-      (provider) => provider.getById(_targetId),
-    );
-    if (member == null) return false;
-    final model = resolveChatModel(settings, assistant: member);
-    final providerKey = model.providerKey;
-    final modelId = model.modelId;
-    if (providerKey == null || (modelId ?? '').isEmpty) return false;
-    return supportsTools(providerKey, modelId!);
-  }
 
   Set<_ToolsGroupId> _readExpanded() {
     final stored = _preferences.getStringList(_expandedGroupsKey);
@@ -194,10 +175,6 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
-    final toolsAllowed = _toolsAllowed();
-    final hasToolRows =
-        availableLocalToolIds().isNotEmpty ||
-        context.watch<McpProvider>().connectedServers.isNotEmpty;
 
     return SafeArea(
       top: false,
@@ -303,31 +280,6 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One line where a group of rows would be: the member on show has nothing to
-/// switch on, and an empty panel would not say whether that is the model or the
-/// configuration.
-class _EmptyToolsNote extends StatelessWidget {
-  const _EmptyToolsNote({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 13,
-          height: 1.35,
-          color: cs.onSurface.withValues(alpha: 0.6),
         ),
       ),
     );

@@ -4,10 +4,33 @@ import '../../providers/settings_provider.dart';
 import '../../utils/token_estimator.dart';
 import 'request_history_context.dart';
 
+/// A projection below this many bytes counts faster here than an isolate can be
+/// spawned, so it never pays for one.
+const _isolateInputThreshold = 32 * 1024;
+
+/// Counts the wire projection off the UI thread when the transcript is big
+/// enough to be worth a background isolate.
+///
+/// The isolate is an optimisation, never a requirement: a host that cannot
+/// spawn one (a widget test's fake clock, a restricted sandbox) would otherwise
+/// stall the very send this number exists to size, and a stalled send is worse
+/// than a slow count. So the work falls back here — once when the projection is
+/// small, and again if the isolate has not answered in time.
 Future<int> estimateRequestInputAsync(
   Map<String, dynamic> body,
   ProviderKind kind,
-) => Isolate.run(() => estimateRequestInput(body, kind));
+) async {
+  if (jsonEncode(body).length < _isolateInputThreshold) {
+    return estimateRequestInput(body, kind);
+  }
+  try {
+    return await Isolate.run(
+      () => estimateRequestInput(body, kind),
+    ).timeout(const Duration(seconds: 3));
+  } on Object {
+    return estimateRequestInput(body, kind);
+  }
+}
 
 /// Counts the actual wire projection, including tools, but never tokenizes
 /// base64 image bytes as text. Call after the existing image planner.

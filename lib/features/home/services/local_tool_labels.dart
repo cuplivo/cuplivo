@@ -57,8 +57,6 @@ IconData localToolIcon(String id) {
       return Lucide.ListPlus;
     case LocalToolNames.remindersComplete:
       return Lucide.CheckCircle;
-    case LocalToolNames.generateImage:
-      return Lucide.Image;
     case LocalToolNames.delegate:
       return Lucide.Bot;
     case LocalToolNames.awaitJob:
@@ -74,8 +72,6 @@ IconData localToolIcon(String id) {
 
 String localToolTitle(AppLocalizations l10n, String id) {
   switch (id) {
-    case LocalToolNames.generateImage:
-      return l10n.creationLocalToolTitle;
     case LocalToolNames.timeInfo:
       return l10n.assistantEditLocalToolTimeInfoTitle;
     case LocalToolNames.clipboard:

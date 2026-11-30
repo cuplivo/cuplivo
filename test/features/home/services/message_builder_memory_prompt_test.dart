@@ -19,7 +19,6 @@ import 'package:Cuplivo/core/services/memory/memory_block_builder.dart';
 import 'package:Cuplivo/core/services/memory/memory_prompts.dart';
 import 'package:Cuplivo/features/home/services/message_builder_service.dart';
 import 'package:Cuplivo/features/home/services/ocr_service.dart';
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';

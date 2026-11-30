@@ -207,7 +207,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storageSpaceClearDisplacedDatabasesConfirmMessage =>
-      'Удалить эти отложенные базы данных? Cuplivo сохранил их при пересоздании своей базы данных, и они могут быть единственной сохранившейся копией этих чатов и настроек. Это действие нельзя отменить.';
+      'Удалить эти отложенные базы данных? Cuplivo сохранил их при пересоздании своей базы данных, и они могут быть единственной сохранившейся копией тех чатов и настроек. Это действие нельзя отменить.';
 
   @override
   String get storageSpaceRestoreTracesHint =>
@@ -1695,7 +1695,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupPageChooseExternalFolder =>
-      'Выберите iCloud Drive или папку вне «На моём iPhone > Cuplivo». Файлы в папке Cuplivo удаляются вместе с приложением. Резервная копия не сохранена.';
+      'Выберите iCloud Drive или папку вне On My iPhone > Cuplivo. Файлы в папке Cuplivo удаляются вместе с приложением. Резервная копия не была сохранена.';
 
   @override
   String get backupPageChooseNewFile =>
@@ -1784,12 +1784,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String backupPageRestartContentWithSkipped(int count) {
-    return 'Импорт завершён, но пропущено чатов с недопустимым порядком сообщений: $count. Перезапустите Cuplivo, чтобы безопасно применить импортированные данные.';
+    return 'Импорт завершён, но $count чатов с недопустимым порядком сообщений были пропущены. Перезапустите Cuplivo, чтобы безопасно применить импортированные данные.';
   }
 
   @override
   String get restartAppFailedMessage =>
-      'Cuplivo не удалось перезапустить автоматически. Полностью закройте приложение и откройте его снова.';
+      'Cuplivo не удалось перезапустить автоматически. Полностью закройте его, затем откройте снова.';
 
   @override
   String get backupRestoreRolledBackTitle => 'Восстановление отменено';
@@ -1814,7 +1814,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupRestoreFailureContent =>
-      'Cuplivo не удалось проверить полноту старых или новых данных, поэтому данные чатов не были открыты. Закройте Cuplivo и повторите попытку. Если проблема повторяется, сохраните диагностический код для поддержки.';
+      'Cuplivo не удалось проверить полный набор старых или новых данных, поэтому данные чатов не были открыты. Закройте Cuplivo и попробуйте снова. Если это повторится, сохраните диагностический код для поддержки.';
 
   @override
   String get backupRestoreBusinessLeaseUnavailableTitle =>
@@ -1822,7 +1822,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupRestoreBusinessLeaseUnavailableContent =>
-      'Данные Cuplivo всё ещё используются другим процессом приложения. Закройте другие окна Cuplivo и перезапустите. Этот процесс не открывал данные чатов.';
+      'Данные Cuplivo всё ещё используются другим процессом приложения. Закройте все другие окна Cuplivo, затем перезапустите. Этот процесс не открывал данные чатов.';
 
   @override
   String get databaseUpgradeTitle => 'Обновление базы данных чатов';
@@ -1840,21 +1840,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get databaseUpgradeStageRestore =>
-      'Восстановление резервной копии, созданной до обновления';
+      'Восстановление резервной копии до обновления';
 
   @override
   String get databaseUpgradeStageOpen => 'Открытие Cuplivo';
 
   @override
   String get databaseUpgradeKeepOpen =>
-      'При большой истории чатов это может занять некоторое время. Пожалуйста, не закрывайте Cuplivo.';
+      'Большая история чатов может обрабатываться некоторое время. Пожалуйста, не закрывайте Cuplivo.';
 
   @override
   String get restoreProgressTitle => 'Восстановление резервной копии';
 
   @override
   String get restoreProgressWarning =>
-      'Не закрывайте Cuplivo до завершения. Если закрыть его сейчас, при следующем запуске восстановление начнётся заново.';
+      'Не закрывайте Cuplivo до завершения. Если вы закроете его сейчас, при следующем запуске всё начнётся заново.';
 
   @override
   String get restoreProgressStageCheckingBackup => 'Проверка резервной копии';
@@ -1919,7 +1919,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get startupRecoveryResetFailed =>
-      'Не удалось выполнить сброс. Полностью закройте Cuplivo и откройте его снова.';
+      'Сброс не удался. Полностью закройте Cuplivo, затем откройте снова.';
 
   @override
   String get startupRecoveryResetDialogTitle =>
@@ -1927,7 +1927,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get startupRecoveryResetDialogContent =>
-      'Это не восстановит ваши предыдущие чаты. Cuplivo сохранит текущую базу данных и существующие копии и создаст новый пустой список чатов. Чтобы вернуть чаты, отмените действие и выберите локальную копию.';
+      'Это не восстановит ваши прежние чаты. Cuplivo сохранит текущую базу данных и существующие копии и начнёт новый пустой список чатов. Чтобы вернуть чаты, отмените и выберите локальную копию.';
 
   @override
   String get startupRecoveryResetDialogConfirm =>
@@ -2045,7 +2045,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get startupRecoveryDangerBody =>
-      'Новый старт скрывает текущие данные из вида. Cuplivo сохранит старую базу данных и существующие копии для восстановления. Если возможно, сначала экспортируйте копию данных.';
+      'Новый старт убирает текущие данные из вида. Cuplivo сохранит старую базу данных и существующие копии для восстановления. По возможности сначала экспортируйте копию данных.';
 
   @override
   String get startupRecoveryResetAcknowledge =>
@@ -2057,7 +2057,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get startupDatabaseUpdateRequiredContent =>
-      'База данных чатов на этом устройстве была создана более новой версией Cuplivo, и эта версия не может её открыть. Ваши данные не изменены. Установите последнюю версию Cuplivo и откройте её снова.';
+      'База данных чатов на этом устройстве была создана более новой версией Cuplivo и не может быть открыта этой версией. Ваши данные не изменены. Установите последнюю версию Cuplivo, затем откройте её снова.';
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeTitle =>
@@ -2069,7 +2069,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeStep1 =>
-      'Установите и откройте последнюю версию Cuplivo, затем экспортируйте резервную копию в разделе «Настройки → Резервная копия».';
+      'Установите и откройте последнюю версию Cuplivo, затем экспортируйте резервную копию в разделе Настройки → Резервное копирование.';
 
   @override
   String startupDatabaseUpdateRequiredDowngradeStep2(String url) {
@@ -2126,11 +2126,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupPageForwardCompatTitle =>
-      'Резервная копия создана более новой версией';
+      'Резервная копия из более новой версии';
 
   @override
   String backupPageForwardCompatBody(int backupVersion, int currentVersion) {
-    return 'Эта резервная копия создана более новой версией Cuplivo (формат данных $backupVersion; эта версия поддерживает $currentVersion), и в ней не указано, могут ли её читать более старые версии.\n\nВы можете продолжить: всё, что эта версия не распознаёт, будет пропущено, а сам файл резервной копии не изменяется. Но если более новая версия изменила способ хранения существующих данных, часть содержимого может быть импортирована неправильно.\n\nБезопаснее сначала обновить Cuplivo.';
+    return 'Эта резервная копия создана более новой версией Cuplivo (формат данных $backupVersion; эта версия поддерживает $currentVersion), и в ней не указано, могут ли её читать старые версии.\n\nВы можете продолжить: всё, что эта версия не распознаёт, будет пропущено, а сам файл резервной копии не изменяется. Но если новая версия изменила способ хранения существующих данных, часть содержимого может быть импортирована неправильно.\n\nБезопаснее сначала обновить Cuplivo.';
   }
 
   @override
@@ -2141,7 +2141,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupPageSchemaTooNewMessage =>
-      'Эта резервная копия создана более новой версией Cuplivo, и эта версия не может её прочитать. Обновите Cuplivo и повторите попытку.';
+      'Эта резервная копия создана более новой версией Cuplivo и не может быть прочитана этой версией. Обновите Cuplivo и попробуйте снова.';
 
   @override
   String get backupPageBackupUploaded => 'Резервная копия загружена';
@@ -2382,7 +2382,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupPageIosSystemBackupNote =>
-      'Локальные данные Cuplivo не включаются в резервные копии устройств iCloud. Перед сменой устройства или удалением приложения сохраните резервную копию в iCloud Drive или другую папку вне Cuplivo. Файлы в «На моём iPhone > Cuplivo» удаляются вместе с приложением.';
+      'Локальные данные Cuplivo исключены из резервных копий устройств iCloud. Перед сменой устройства или удалением приложения сохраните резервную копию в iCloud Drive или другую папку вне Cuplivo. Файлы в On My iPhone > Cuplivo удаляются вместе с приложением.';
 
   @override
   String get backupPageImportFromCherryStudio => 'Импорт из Cherry Studio';
@@ -4516,7 +4516,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get providerSponsorMumuApiDescription =>
-      'Mumu API предлагает прямой и стабильный доступ к подлинным GPT, Claude, Gemini и другим ведущим моделям, с прозрачной конвертацией кредитов 1:1 и без хранения чатов.\nВведите kelivo, чтобы получить эксклюзивные кредиты на ограниченное время!';
+      'Mumu API предлагает прямой и стабильный доступ к подлинным GPT, Claude, Gemini и другим ведущим моделям с прозрачной конвертацией кредитов 1:1 и без хранения чатов.\nВведите kelivo, чтобы получить эксклюзивные кредиты на ограниченное время!';
 
   @override
   String get providerSponsorXinyunDescription =>
@@ -5555,7 +5555,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aboutPageCuplivoSearchUnlocked =>
-      'Безымянная дверь приоткрылась. Возможно, вы найдёте её в настройках.';
+      'Безымянная дверь приоткрылась. Возможно, вы найдёте её в Настройках.';
 
   @override
   String get aboutPageCuplivoSearchAlreadyUnlocked =>
@@ -5565,7 +5565,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aboutPageAppName => 'Cuplivo';
 
   @override
-  String get aboutPageAppDescription => 'Открытый ИИ-ассистент';
+  String get aboutPageAppDescription => 'Открытый AI-ассистент';
 
   @override
   String get aboutPageNoQQGroup => 'Группы QQ пока нет';
@@ -5623,13 +5623,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aboutPageQQGroup => 'Группа Cuplivo';
 
   @override
-  String get aboutPageQQGroupOne => 'Cuplivo Группа 1';
+  String get aboutPageQQGroupOne => 'Группа Cuplivo 1';
 
   @override
-  String get aboutPageQQGroupTwo => 'Cuplivo Группа 2';
+  String get aboutPageQQGroupTwo => 'Группа Cuplivo 2';
 
   @override
-  String get aboutPageQQGroupThree => 'Cuplivo Группа 3';
+  String get aboutPageQQGroupThree => 'Группа Cuplivo 3';
 
   @override
   String get aboutPageJoinDiscord => 'Присоединяйтесь к нам в Discord';
@@ -6003,10 +6003,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get desktopShowWindowPinButtonDescription =>
-      'Закрепление сохраняется, пока вы не открепите окно или не выйдете из Cuplivo, даже если скроете кнопку.';
+      'Закрепление действует, пока вы его не отмените или не выйдете из Cuplivo, даже если скрыть кнопку.';
 
   @override
-  String get desktopPinWindow => 'Держать окно поверх других';
+  String get desktopPinWindow => 'Поверх других окон';
 
   @override
   String get desktopUnpinWindow => 'Открепить окно';
@@ -8699,7 +8699,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get legacyMemoryExport => 'Экспорт';
 
   @override
-  String get legacyMemoryExportTitle => 'Экспорт старых воспоминаний Cuplivo';
+  String get legacyMemoryExportTitle => 'Экспорт устаревшей памяти Cuplivo';
 
   @override
   String legacyMemoryAssistantHeader(String name) {
@@ -9363,7 +9363,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get migrationMigratingSubtitle =>
-      'Чаты и сообщения записываются пакетами, чтобы большие истории не перегружали память. Держите Cuplivo на переднем плане до завершения миграции.';
+      'Запись чатов и сообщений пакетами, чтобы большая история не перегружала память. Не сворачивайте Cuplivo до завершения миграции.';
 
   @override
   String migrationBackingUpDetail(String fileName) {
@@ -9470,7 +9470,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get migrationSkipDialogMessage =>
-      'Cuplivo запустится с пустой базой данных чатов. Старая история чатов останется на диске (переименована с суффиксом .retired), но НЕ будет перенесена и не появится в приложении. Если позже понадобится её восстановить, используйте резервную копию ZIP.';
+      'Cuplivo запустится с пустой базой данных чатов. Ваша старая история чатов останется на диске (переименована с суффиксом .retired), но НЕ будет перенесена и не появится в приложении. Если позже понадобится её восстановить, используйте резервную копию ZIP.';
 
   @override
   String get migrationSkipDialogCancel => 'Отмена';
@@ -9920,7 +9920,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localSnapshotEnabledSubtitle =>
-      'Cuplivo периодически сохраняет копию своей базы данных на этом устройстве, чтобы данные не хранились только в одном месте.';
+      'Cuplivo периодически сохраняет копию своей базы данных на этом устройстве, чтобы она никогда не была единственной.';
 
   @override
   String get localSnapshotIntervalTitle => 'Как часто';
@@ -10041,7 +10041,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localSnapshotCopiesScopeNote =>
-      'Локальные копии хранятся только на этом устройстве. Они защищают от повреждения данных внутри приложения, но не от потери устройства или удаления Cuplivo — для этого используйте резервное копирование через WebDAV или S3.';
+      'Локальные копии хранятся только на этом устройстве. Они защищают от повреждения данных внутри приложения, но не от потери устройства или удаления Cuplivo — для этого используйте резервное копирование WebDAV или S3.';
 
   @override
   String get localSnapshotOriginAutomatic => 'Автоматически';
@@ -10844,7 +10844,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workspaceEnvRestartBanner =>
-      'Перезапустите Cuplivo, чтобы завершить';
+      'Перезапустите Cuplivo для завершения';
 
   @override
   String get workspaceEnvDetectingMirrors => 'Поиск самых быстрых зеркал…';
@@ -10946,7 +10946,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workspaceEnvRepairRestartBanner =>
-      'Не удалось подтвердить, что исправление песочницы остановилось в пределах отведённого времени. Полностью закройте и снова откройте Cuplivo, прежде чем повторять попытку. Существующая песочница сохранена.';
+      'Не удалось подтвердить, что восстановление песочницы остановилось в установленное время. Полностью закройте и снова откройте Cuplivo, прежде чем повторить попытку. Существующая песочница сохранена.';
 
   @override
   String get workspaceEnvErrorCancelled => 'Установка отменена.';
@@ -11914,7 +11914,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workspaceDesktopManagedHint =>
-      'Cuplivo создаст и будет управлять папкой для этого проекта.';
+      'Cuplivo создаёт и управляет папкой для этого проекта.';
 
   @override
   String get workspaceDesktopHostHint =>
@@ -12205,7 +12205,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workspaceExternalStorageMessage =>
-      'Чтобы читать и записывать внешние папки в рабочей области и Shell, разрешите Cuplivo управлять файлами в настройках Android. На Android 11 и новее включите доступ ко всем файлам. Затем выберите папку на устройстве для монтирования.';
+      'Чтобы читать и записывать внешние папки в рабочей области и Shell, разрешите Cuplivo управлять файлами в настройках Android. На Android 11 или новее включите доступ ко всем файлам. Затем выберите папку на устройстве для подключения.';
 
   @override
   String get workspaceExternalGrantAccess => 'Предоставить доступ';
@@ -12803,7 +12803,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String startupRecoverySnapshotConfirm(String when) {
-    return 'Восстановить чаты и настройки из снимка от $when? Изменения, сделанные после этого снимка, не будут включены. Существующие файлы вложений и снимок сохранятся. Cuplivo перезапустится для завершения восстановления.';
+    return 'Восстановить чаты и настройки из снимка от $when? Изменения, сделанные после этого снимка, не будут включены. Существующие файлы вложений и снимок будут сохранены. Cuplivo перезапустится для завершения восстановления.';
   }
 
   @override
@@ -12887,7 +12887,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksReliability =>
-      'Снимите ограничения батареи для Cuplivo, чтобы задачи выполнялись надёжнее. Принудительная остановка приложения отменяет будильники до повторного открытия. Пропущенные запуски не выполняются; задачи следуют часовому поясу устройства.';
+      'Чтобы задачи выполнялись надёжнее, снимите ограничения для Cuplivo в настройках батареи. Принудительная остановка приложения отменяет будильники до повторного открытия. Пропущенные запуски пропускаются; задачи следуют часовому поясу устройства.';
 
   @override
   String get scheduledTasksExecutionDetail =>
@@ -13076,7 +13076,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksDesktopReliability =>
-      'Задачи выполняются только пока Cuplivo запущен, в том числе в свёрнутом виде или в системном трее. Пропущенные моменты времени не выполняются после выхода или сна компьютера. Cuplivo не запускается автоматически.';
+      'Задачи выполняются только пока Cuplivo запущен, в том числе свёрнутым или в системном трее. Пропущенное время после выхода или сна компьютера пропускается. Cuplivo не запускается автоматически.';
 
   @override
   String get scheduledTasksDesktopExecutionDetail =>
@@ -13477,7 +13477,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksIOSDetail =>
-      'Ограничения фоновой работы iOS не позволяют Cuplivo просыпаться в заданное время для запуска модели. Вместо этого содержимое готовится, пока приложение может работать, а система показывает уведомление в запланированное время. Готовится только ближайший запуск. Подготовка может не завершиться после выхода из приложения; откройте Cuplivo снова, чтобы подготовить последующие запуски.';
+      'Ограничения фоновой работы iOS не позволяют Cuplivo просыпаться в заданное время для запуска модели. Вместо этого содержимое готовится, пока приложение может работать, а система показывает уведомление в запланированное время. Готовится только следующий запуск. Подготовка может не завершиться после выхода из приложения; снова откройте Cuplivo, чтобы подготовить последующие запуски.';
 
   @override
   String get scheduledTasksContextPolicy => 'Контекст чата';
@@ -13548,7 +13548,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksReminderBody =>
-      'Срок вашей запланированной задачи наступил. Откройте Cuplivo, чтобы продолжить.';
+      'Наступило время запланированной задачи. Откройте Cuplivo, чтобы продолжить.';
 
   @override
   String get scheduledTasksResultBody =>
@@ -13564,7 +13564,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksAllowPreparationTip =>
-      'Создавать следующий результат до назначенного времени, пока Cuplivo может работать. Результат не появляется в чате до наступления срока. Подготовка использует только текст, без инструментов, вложений и пользовательских тел запросов. Это может повлечь расходы на модель.';
+      'Создать следующий результат до запланированного времени, пока Cuplivo может работать. Результат не появится в чате до наступления срока. Подготовка использует только текст, без инструментов, вложений и пользовательских тел запросов. Это может привести к списанию средств за модель.';
 
   @override
   String get scheduledTasksContextPolicyTip =>
@@ -13572,7 +13572,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksPreparationWindowTip =>
-      'За сколько времени до запланированного момента может начаться подготовка, максимум 24 часа. Например, открыв Cuplivo в полдень, можно подготовить напоминание на следующее утро. Больший интервал даёт больше возможностей для подготовки, но результат может быть менее актуальным. Это не меняет время задачи и не гарантирует фоновое выполнение. «Подготовить сейчас» обходит этот период автоматического ожидания и все лимиты попыток.';
+      'За сколько времени до запланированного момента может начаться подготовка, максимум 24 часа. Например, открыв Cuplivo в полдень, можно подготовить напоминание на следующее утро. Большее окно даёт больше шансов на подготовку, но результат может быть менее актуальным. Оно не меняет запланированное время и не гарантирует фоновое выполнение. «Подготовить сейчас» обходит этот период автоматического ожидания и все ограничения попыток.';
 
   @override
   String get scheduledTasksPreparationAttemptsTip =>
@@ -13584,7 +13584,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scheduledTasksUnavailableTip =>
-      'Если подготовленный результат недоступен и задача не может выполниться в срок, отправить напоминание или пропустить это наступление. Напоминание не содержит сгенерированного ответа и требует включённых уведомлений. Если Cuplivo открыт в момент наступления срока, задача может выполниться тогда.';
+      'Если подготовленный результат недоступен и задача не может выполниться в срок, отправьте напоминание или пропустите этот запуск. Напоминание не содержит сгенерированного ответа и требует включённых уведомлений. Если в момент наступления срока Cuplivo открыт, задача может выполниться тогда.';
 
   @override
   String get scheduledTasksNotifyTip =>
@@ -13792,7 +13792,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneControlAssistantHint =>
-      'Требуются оба разрешения: включите Cuplivo phone control в системных настройках Специальных возможностей, затем включите «Управление телефоном» в разделе «Локальные инструменты» вашего ассистента (также доступно в меню инструментов чата). Каждый ассистент настраивается отдельно. Держите телефон разблокированным во время выполнения задачи.';
+      'Требуются оба разрешения: включите управление телефоном Cuplivo в системных настройках специальных возможностей, затем включите «Управление телефоном» в разделе «Локальные инструменты» вашего ассистента (также доступно в меню инструментов чата). Каждый ассистент настраивается отдельно. Держите телефон разблокированным во время выполнения задачи.';
 
   @override
   String get phoneControlRestrictedTitle =>
@@ -13800,7 +13800,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneControlRestrictedHint =>
-      'Для некоторых загруженных APK Android сначала требует «Разрешить ограниченные настройки» в меню информации о приложении. Нажмите, чтобы открыть информацию о приложении Cuplivo, затем вернитесь в настройки Специальных возможностей.';
+      'Для некоторых загруженных APK Android сначала требует «Разрешить ограниченные настройки» в меню информации о приложении. Нажмите, чтобы открыть информацию о приложении Cuplivo, затем вернитесь в настройки специальных возможностей.';
 
   @override
   String get phoneControlEnableAssistant =>
@@ -14003,7 +14003,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recoveryMissingDataBody =>
-      'Cuplivo не удалось найти текущую базу данных чатов. Загрузка приостановлена, пустая база данных не создавалась. Ниже мы поищем предыдущие копии; существующие файлы будут сохранены.';
+      'Cuplivo не удалось найти текущую базу данных чатов. Загрузка приостановлена, пустая база данных не создана. Ниже мы поищем предыдущие копии; существующие файлы будут сохранены.';
 
   @override
   String get recoveryEmptyDataTitle => 'Текущая история чатов пуста';
@@ -14073,7 +14073,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recoveryStorageInsufficientSpaceBody =>
-      'Недостаточно места в хранилище, чтобы безопасно подготовить данные. Освободите место в системных настройках, затем снова откройте Cuplivo или перепроверьте копии ниже. Не удаляйте Cuplivo и оставьте его данные и локальные копии на месте.';
+      'Недостаточно места для безопасной подготовки данных. Освободите место в системных настройках, затем снова откройте Cuplivo или перепроверьте копии ниже. Не удаляйте Cuplivo и оставьте его данные и локальные копии на месте.';
 
   @override
   String get migrationFreshStartTitle => 'Новый старт готов';
@@ -14329,7 +14329,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get browserRestoreTabsDescription =>
-      'Снова открывать ваши вкладки при запуске Cuplivo.';
+      'Восстанавливать вкладки при запуске Cuplivo.';
 
   @override
   String get browserSaveHistory => 'Сохранять историю';
@@ -16139,7 +16139,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolPermissionRequestApprovalDesc =>
-      'Cuplivo будет запрашивать разрешение перед доступом к файлам вне рабочей области, выполнением команд рабочего стола или использованием других инструментов, требующих одобрения.';
+      'Cuplivo будет запрашивать разрешение перед доступом к файлам вне рабочей области, выполнением команд на компьютере или использованием других инструментов, требующих подтверждения.';
 
   @override
   String get contextLimitedInputHint =>
@@ -16200,7 +16200,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataDirectoryMoving =>
-      'Перемещение и проверка данных… Пожалуйста, не закрывайте Cuplivo.';
+      'Перемещение и проверка данных… Не закрывайте Cuplivo.';
 
   @override
   String get dataDirectoryStartupFailed => 'Не удалось открыть каталог данных';
@@ -16246,7 +16246,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataDirectoryGenericError =>
-      'Не удалось завершить операцию. Проверьте свободное место на диске, права доступа к папке и наличие других запущенных процессов Cuplivo, затем повторите попытку. Существующие данные сохранены.';
+      'Не удалось завершить операцию. Проверьте свободное место на диске, права доступа к папке и не запущен ли другой процесс Cuplivo, затем повторите попытку. Существующие данные сохранены.';
 
   @override
   String get dataDirectoryCancelHint =>
@@ -16494,7 +16494,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recoveryGuideBody =>
-      'Cuplivo приостановил загрузку данных. Мы поищем локальные копии, чтобы вы могли выбрать, что восстановить. Существующие файлы будут сохранены.';
+      'Cuplivo приостановил загрузку ваших данных. Мы поищем локальные копии, чтобы вы могли выбрать, что восстановить. Существующие файлы будут сохранены.';
 
   @override
   String get recoverySpaceTitle => 'Требуется свободное место';
@@ -16515,7 +16515,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recoveryRestoreRetryBody =>
-      'Восстановление не завершено. Выбранная копия сохранена. Проверьте локальные копии снова или перезапустите Cuplivo, чтобы продолжить.';
+      'Не удалось завершить восстановление. Выбранная копия сохранена. Перепроверьте локальные копии или снова откройте Cuplivo, чтобы продолжить.';
 
   @override
   String recoverySpaceAmount(String required, String available) {
@@ -17213,22 +17213,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String requestBudgetSingleError(int index, String actual, String limit) {
-    return 'Локальная проверка Cuplivo: изображение $index после кодирования занимает $actual, что превышает лимит одного изображения $limit.';
+    return 'Локальная предварительная проверка Cuplivo: размер изображения $index после кодирования составляет $actual, что превышает лимит для одного изображения $limit.';
   }
 
   @override
   String requestBudgetTotalError(String actual, String limit) {
-    return 'Локальная проверка Cuplivo: изображения после кодирования в сумме занимают $actual, что превышает лимит изображений $limit.';
+    return 'Локальная предварительная проверка Cuplivo: суммарный размер изображений после кодирования составляет $actual, что превышает общий лимит изображений $limit.';
   }
 
   @override
   String requestBudgetCountError(String actual, int limit) {
-    return 'Локальная проверка Cuplivo: запрос содержит изображений ($actual), что превышает лимит $limit.';
+    return 'Локальная предварительная проверка Cuplivo: запрос содержит изображений ($actual), что превышает лимит $limit.';
   }
 
   @override
   String requestBudgetBodyError(String actual, String limit) {
-    return 'Локальная проверка Cuplivo: полное тело запроса занимает $actual, что превышает лимит запроса $limit.';
+    return 'Локальная предварительная проверка Cuplivo: полное тело запроса составляет $actual, что превышает лимит тела запроса $limit.';
   }
 
   @override
@@ -17822,7 +17822,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get desktopAutostartHiddenDescription =>
-      'Требуется автозапуск и значок в трее. При ручном запуске Cuplivo окно всё равно отображается.';
+      'Требуется запуск при входе и значок в трее. При ручном запуске Cuplivo окно всё равно отображается.';
 
   @override
   String get desktopAutostartUnsupported =>
@@ -17934,7 +17934,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storageAttachmentImageCopiesPending =>
-      'Изображение удалено. Cuplivo повторит попытку очистки его копий в чате.';
+      'Изображение удалено. Cuplivo повторит очистку его копий в чатах.';
 
   @override
   String get storageAttachmentImageFrozen =>
@@ -18253,7 +18253,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupAutoEnableHint =>
-      'Когда наступает запланированное время, Cuplivo создаёт резервную копию, пока приложение на переднем плане. Если приложение закрыто или остановлено, резервное копирование не продолжается и не возобновляется; при следующем открытии приложения выполняется одна полная резервная копия, если срок всё ещё наступил.';
+      'Когда наступит запланированное время, Cuplivo создаст резервную копию, пока приложение открыто. Если приложение закрыто или остановлено, резервное копирование не продолжается и не возобновляется; при следующем открытии приложения выполняется одна полная резервная копия, если срок всё ещё наступил.';
 
   @override
   String get backupAutoDestinationTitle =>
@@ -18310,7 +18310,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupAutoLocalDirPermission =>
-      'У вас нет разрешения на запись в выбранную папку. Выберите папку снова. Cuplivo не изменит сохранённое расположение самостоятельно.';
+      'Нет разрешения на запись в выбранную папку. Выберите папку снова. Cuplivo не изменит сохранённое расположение самостоятельно.';
 
   @override
   String get backupAutoLocalDirFull =>
@@ -18344,7 +18344,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupAutoKeychainUnavailable =>
-      'Cuplivo не может получить доступ к системной связке ключей для пароля резервной копии. Вы по-прежнему можете создать резервную копию вручную.';
+      'Cuplivo не может получить доступ к системному хранилищу ключей для пароля резервной копии. Вы по-прежнему можете создать резервную копию вручную.';
 
   @override
   String get backupAutoSucceeded =>
@@ -18389,14 +18389,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupMacKeychainNeedsUnlock =>
-      'macOS не удалось разблокировать связку ключей «login». Откройте «Связка ключей» (Keychain Access), разблокируйте «login», затем повторите попытку в Cuplivo.';
+      'macOS не удалось разблокировать связку ключей входа. Откройте «Связку ключей», разблокируйте «login», затем повторите попытку в Cuplivo.';
 
   @override
   String get backupMacOpenKeychainAccess => 'Открыть «Связку ключей»';
 
   @override
   String get backupMacKeychainAccessDenied =>
-      'macOS запретила доступ к паролю резервной копии. Если появится системный запрос, разрешите Cuplivo доступ к нему. Также можно проверить связку ключей по умолчанию и разрешения элемента пароля в «Связке ключей».';
+      'macOS запретила доступ к паролю резервной копии. Если появится системный запрос, разрешите Cuplivo доступ. Также можно проверить связку ключей по умолчанию и права элемента пароля в «Связке ключей».';
 
   @override
   String get worldBookGroupActions => 'Действия с группой';
@@ -18909,11 +18909,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationModelKnown =>
-      'Значения по умолчанию взяты из встроенных данных о моделях Cuplivo. Изменения применяются только к этой модели.';
+      'Значения по умолчанию взяты из встроенных данных о модели Cuplivo. Изменения применяются только к этой модели.';
 
   @override
   String get creationModelUnknown =>
-      'Cuplivo заполнил общие параметры. Их можно настроить по документации вашего провайдера.';
+      'Cuplivo заполнил общие параметры. Вы можете изменить их, сверившись с документацией вашего провайдера.';
 
   @override
   String get creationMaxPerRequest => 'Максимум за запрос';
@@ -19941,7 +19941,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appUpdateManualMac =>
-      'Откройте загруженный образ диска и перетащите Cuplivo в папку «Программы».';
+      'Откройте скачанный образ диска и перетащите Cuplivo в папку «Программы».';
 
   @override
   String get appUpdateManualDesktop =>
@@ -19991,7 +19991,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appUpdateBusyHint =>
-      'Перезапуск сейчас прервёт ответы. Cuplivo может дождаться их завершения, а затем перезапуститься и обновиться.';
+      'Перезапуск сейчас прервёт ответы. Cuplivo может дождаться их завершения, затем перезапуститься и обновиться.';
 
   @override
   String get appUpdateRestartNow => 'Всё равно перезапустить';
@@ -20165,14 +20165,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantEditDescriptionTip =>
-      'Читается только при планировании групповых чатов и делегировании. Оставьте пустым, если этим не пользуетесь.';
+      'Учитывается только при планировании групповых чатов и субагентов. Оставьте пустым, если не используете ни то, ни другое.';
 
   @override
   String get assistantEditDescriptionHint =>
-      'напр. Писать SQL по запросу и объяснять план запроса';
+      'например: составить SQL по запросу и объяснить план выполнения';
 
   @override
-  String get assistantEditDescriptionSet => 'Заполнено';
+  String get assistantEditDescriptionSet => 'Задано';
 
   @override
   String get toolsMenuTooltip => 'Инструменты';
@@ -20203,7 +20203,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get markdownExportTextSize => 'Размер текста';
 
   @override
-  String get markdownExportTextSizeSmall => 'Мелкий';
+  String get markdownExportTextSizeSmall => 'Малый';
 
   @override
   String get markdownExportTextSizeStandard => 'Стандартный';
@@ -20237,7 +20237,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get markdownExportNothingToPaste =>
-      'В буфере обмена нет подходящего содержимого';
+      'В буфере обмена нет содержимого, подходящего для этого инструмента';
 
   @override
   String get backupPageTargetTitle => 'Цель резервной копии';
@@ -20260,7 +20260,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatToolsEmptyModelCannotUseTools =>
-      'Модель этого участника не поддерживает вызов инструментов.';
+      'Модель этого участника не может вызывать инструменты.';
 
   @override
   String get chatToolsEmptyNoToolsEnabled =>
@@ -20268,7 +20268,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String chatMessageWidgetDelegate(String label) {
-    return 'Поручить субагенту: $label';
+    return 'Делегировать: $label';
   }
 
   @override
@@ -20277,10 +20277,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get subagentResultCompleted => 'Субагент завершил';
+  String get subagentResultCompleted => 'Субагент завершил работу';
 
   @override
-  String get subagentResultFailed => 'Субагент не справился';
+  String get subagentResultFailed => 'Субагент завершился с ошибкой';
 
   @override
   String get subagentResultCancelled => 'Субагент отменён';
@@ -20310,29 +20310,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String subagentStripRunningMany(int count) {
-    return 'Субагентов работает: $count';
+    return 'Работают субагенты: $count';
   }
 
   @override
   String subagentStripWaiting(String label) {
-    return 'Субагент ждёт вашего ответа · $label';
+    return 'Субагент ждёт вас · $label';
   }
 
   @override
   String subagentStripCounts(int count, int running) {
-    return 'Субагентов: $count ($running работают)';
+    return 'Субагентов: $count (работают: $running)';
   }
 
   @override
   String subagentStripWaitingApproval(String label) {
-    return 'Субагенту нужно разрешение · $label';
+    return 'Субагент ждёт одобрения · $label';
   }
 
   @override
   String get subagentPanelTitle => 'Субагенты';
 
   @override
-  String get subagentPanelEmpty => 'В этом разговоре пока нет субагентов.';
+  String get subagentPanelEmpty => 'В этом чате пока нет субагентов.';
 
   @override
   String get subagentTag => 'Субагент';
@@ -20341,22 +20341,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subagentPanelRunning => 'Работает';
 
   @override
-  String get subagentPanelWaitingAnswer => 'Ждёт ответа';
+  String get subagentPanelWaitingAnswer => 'Ждёт вас';
 
   @override
-  String get subagentPanelWaitingApproval => 'Ждёт разрешения';
+  String get subagentPanelWaitingApproval => 'Ждёт одобрения';
 
   @override
-  String get subagentPanelCompleted => 'Завершено';
+  String get subagentPanelCompleted => 'Завершён';
 
   @override
   String get subagentPanelFailed => 'Ошибка';
 
   @override
-  String get subagentPanelCancelled => 'Отменено';
+  String get subagentPanelCancelled => 'Отменён';
 
   @override
-  String get subagentPanelInterrupted => 'Прервано';
+  String get subagentPanelInterrupted => 'Прерван';
 
   @override
   String subagentPanelElapsed(int minutes, int seconds) {
@@ -20364,14 +20364,14 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get chatInputBarOverflowTooltip => 'Другие действия';
+  String get chatInputBarOverflowTooltip => 'Ещё действия';
 
   @override
-  String get mcpServerEditSheetLocalOnlyLabel => 'Только это устройство';
+  String get mcpServerEditSheetLocalOnlyLabel => 'Только на этом устройстве';
 
   @override
   String get mcpServerEditSheetLocalOnlySaveFailed =>
-      'Сохранено, но этот сервер не удалось оставить только на этом устройстве.';
+      'Сохранено, но этот сервер не удалось закрепить за этим устройством.';
 
   @override
   String get modelDetailSheetDecisionType => 'Решение';
@@ -20380,15 +20380,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelDetailSheetDecisionDialectLabel => 'API решений';
 
   @override
-  String get modelDetailSheetDecisionUrlLabel => 'Адрес решений';
+  String get modelDetailSheetDecisionUrlLabel => 'URL решений';
 
   @override
   String get modelDetailSheetDecisionUrlHint =>
-      'Пусто — дополняется к адресу провайдера';
+      'Пусто: добавляется к URL провайдера';
 
   @override
   String get modelDetailSheetDecisionUrlHelp =>
-      'Некоторые провайдеры дают доступ к моделям решений по отдельному адресу — укажите путь, чтобы переопределить адрес по умолчанию.';
+      'Некоторые провайдеры размещают модели решений на отдельном эндпоинте; укажите путь, чтобы переопределить адрес по умолчанию.';
 
   @override
   String get modelDetailSheetDecisionUrlFill => 'Заполнить';
@@ -20397,7 +20397,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelDetailSheetDecisionUrlCurrent => 'Текущий';
 
   @override
-  String get modelDetailSheetDecisionUrlBailian => 'Байлянь';
+  String get modelDetailSheetDecisionUrlBailian => 'Bailian';
 
   @override
   String get imageViewerPageZoomInButton => 'Увеличить';
@@ -20441,7 +20441,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get imageJobFailed => 'Не удалось создать иллюстрацию';
 
   @override
-  String get imageJobInterrupted => 'Иллюстрация прервана';
+  String get imageJobInterrupted => 'Создание иллюстрации прервано';
 
   @override
   String get assistantEditLocalToolImageTitle => 'Рисование';
@@ -20463,7 +20463,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get defaultModelPageImageModelSubtitle =>
-      'Модель, которая рисует картинки в ответе; если не задана, рисование отключено.';
+      'Модель, которая рисует изображения в ответе; если не задана, рисование отключено.';
 
   @override
   String get imageJobPanelCopy => 'Копировать';
@@ -20515,47 +20515,47 @@ class AppLocalizationsRu extends AppLocalizations {
   String get storageSpaceSourceUserUpload => 'Загрузки пользователя';
 
   @override
-  String get storageSpaceSourceAssistant => 'От ассистента';
+  String get storageSpaceSourceAssistant => 'Ассистент';
 
   @override
-  String get languageDisplayPortuguese => 'Португальский';
+  String get languageDisplayPortuguese => 'Português';
 
   @override
-  String get languageDisplayHindi => 'Хинди';
+  String get languageDisplayHindi => 'हिन्दी';
 
   @override
-  String get languageDisplayThai => 'Тайский';
+  String get languageDisplayThai => 'ไทย';
 
   @override
-  String get languageDisplayVietnamese => 'Вьетнамский';
+  String get languageDisplayVietnamese => 'Tiếng Việt';
 
   @override
-  String get languageDisplayBengali => 'Бенгальский';
+  String get languageDisplayBengali => 'বাংলা';
 
   @override
   String get translateLanguageManagerTitle => 'Управление языками';
 
   @override
   String get translateLanguageManagerSubtitle =>
-      'Выберите языки, которые будут в списке целей перевода.';
+      'Выберите языки, которые будут отображаться в списке целей перевода.';
 
   @override
   String get translateLanguageManagerAtLeastOne =>
-      'Оставьте хотя бы один язык.';
+      'Оставьте хотя бы один язык видимым.';
 
   @override
   String get assistantEditChatSuggestionsTitle => 'Подсказки в чате';
 
   @override
   String get assistantEditChatSuggestionsTip =>
-      'После каждого ответа отправляет запрос: до трёх вариантов продолжения. Если выключено, запросов нет.';
+      'Добавляет один запрос после каждого ответа, чтобы предложить до трёх вариантов продолжения. Если выключено, запросы не отправляются.';
 
   @override
   String get assistantEditChatSuggestionsGlobalOff =>
-      'Неактивно — сначала включите «Подсказки в чате» в «Моделях по умолчанию».';
+      'Неактивно — сначала включите «Подсказки в чате» в разделе «Модели по умолчанию».';
 
   @override
-  String get hotkeyFocusInput => 'Фокус в поле ввода';
+  String get hotkeyFocusInput => 'Фокус на поле ввода';
 
   @override
   String get hotkeyCopySelectionMarkdown =>
@@ -20636,10 +20636,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get messageExportSheetBatchPdfSubtitle =>
-      'Экспортировать выбранные сообщения в документ PDF';
+      'Экспортировать выбранные сообщения в PDF-документ';
 
   @override
-  String get pdfExportDialogTitle => 'Экспорт в PDF';
+  String get pdfExportDialogTitle => 'Экспорт PDF';
 
   @override
   String get pdfExportDialogCancel => 'Отмена';
@@ -20648,13 +20648,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pdfExportDialogExport => 'Экспорт PDF';
 
   @override
-  String get pdfExportDialogSectionContent => 'Содержание';
+  String get pdfExportDialogSectionContent => 'Содержимое';
 
   @override
   String get pdfExportDialogSectionFonts => 'Шрифты';
 
   @override
-  String get pdfExportFontRoleBody => 'Шрифт текста';
+  String get pdfExportFontRoleBody => 'Основной шрифт';
 
   @override
   String get pdfExportFontRoleMono => 'Шрифт кода';
@@ -20670,11 +20670,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pdfExportFontMissing =>
-      'Встраиваемый шрифт CJK не найден, текст CJK может выйти пустым.';
+      'Не найден встраиваемый шрифт CJK; текст CJK может отображаться пустым.';
 
   @override
   String get pdfExportFontUnusable =>
-      'Выбранный шрифт непригоден, вместо него подставлен другой.';
+      'Выбранный шрифт не удалось использовать; был подставлен другой.';
 
   @override
   String get pdfExportFontBuiltIn => 'Встроенный шрифт';
@@ -20683,7 +20683,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pdfExportFontNone => 'Не встроен';
 
   @override
-  String get pdfExportFontNeedsDownload => 'Нужно скачать';
+  String get pdfExportFontNeedsDownload => 'Требуется загрузка';
 
   @override
   String get pdfExportFontAuto => 'Автоматически';
@@ -20695,10 +20695,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pdfExportFontGroupDownload => 'Загрузка';
 
   @override
-  String get pdfExportFontGroupOther => 'Прочее';
+  String get pdfExportFontGroupOther => 'Другие';
 
   @override
-  String get pdfExportFontNoteCjk => 'С CJK';
+  String get pdfExportFontNoteCjk => 'Включает CJK';
 
   @override
   String get pdfExportFontNoteColour => 'Цветной';
@@ -20708,10 +20708,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pdfExportFontBuiltInNote =>
-      'Шрифт не встраивается, CJK выйдет пустым';
+      'Не встраивает шрифт; текст CJK отображается пустым';
 
   @override
-  String get pdfExportFontDownloadNote => 'Содержит CJK, около 10 МБ';
+  String get pdfExportFontDownloadNote => 'Включает CJK, около 10 МБ';
 
   @override
   String get pdfExportFontListFailed => 'Не удалось прочитать список шрифтов';
@@ -20721,27 +20721,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String pdfExportResultSummary(Object pages, Object size) {
-    return '$pages с. · $size';
+    return 'Страниц: $pages · $size';
   }
 
   @override
   String pdfExportResultDegraded(Object count) {
-    return 'Не полностью экспортировано: $count';
+    return 'Не полностью экспортировано элементов: $count';
   }
 
   @override
   String pdfExportResultDegradedMath(Object count) {
-    return 'Формулы как текст: $count';
+    return 'Формул, показанных как обычный текст: $count';
   }
 
   @override
   String pdfExportResultDegradedDiagram(Object count) {
-    return 'Диаграммы как код: $count';
+    return 'Диаграмм, показанных как код: $count';
   }
 
   @override
   String pdfExportResultDegradedImage(Object count) {
-    return 'Изображения не прочитаны: $count';
+    return 'Не удалось прочитать изображений: $count; показаны их ссылки';
   }
 
   @override
@@ -20772,31 +20772,33 @@ class AppLocalizationsRu extends AppLocalizations {
       'Включить интеграцию с Google Поиском';
 
   @override
-  String get modelDetailSheetModelIdExistsError => 'Такой ID модели уже есть';
+  String get modelDetailSheetModelIdExistsError => 'ID модели уже существует';
 
   @override
   String get draftImageCropAction => 'Обрезать';
 
   @override
   String get draftImageCropFailed =>
-      'Не удалось обрезать изображение. Оригинал не изменён.';
+      'Не удалось обрезать это изображение. Оригинал не изменён.';
 
   @override
-  String get displaySettingsPageAutoScrollIdleTitle => 'Задержка возврата вниз';
+  String get displaySettingsPageAutoScrollIdleTitle =>
+      'Задержка автопрокрутки назад';
 
   @override
   String get displaySettingsPageAutoScrollIdleSubtitle =>
-      'Сколько ждать после остановки прокрутки, прежде чем вернуться вниз';
+      'Время ожидания после прокрутки пользователем перед переходом вниз';
 
   @override
-  String get memorySettingsFullInjectionTypesTitle => 'Типы для полной вставки';
+  String get memorySettingsFullInjectionTypesTitle =>
+      'Всегда внедрять эти типы';
 
   @override
   String get memorySettingsFullInjectionTypesSubtitle =>
-      'Можно выбрать несколько типов. Их активные воспоминания, видимые текущему ассистенту, вставляются целиком, без ограничения по числу записей, расходуя больше контекста и токенов.';
+      'Выберите один или несколько типов, чтобы внедрять все их активные воспоминания, видимые текущему ассистенту. Эти типы игнорируют лимит элементов и расходуют больше контекста и токенов.';
 
   @override
-  String get toolApprovalApprove => 'Разрешить';
+  String get toolApprovalApprove => 'Одобрить';
 
   @override
   String get imageSettingsPageModeTitle => 'Режим сжатия';
@@ -20812,17 +20814,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get imageSettingsPageModeManualSubtitle =>
-      'Изображения прикрепляются как есть, сжать их можно вручную в просмотре';
+      'Изображения прикрепляются без изменений; сжимайте их вручную в предпросмотре';
 
   @override
   String get imageSettingsPageModeAutoSubtitle =>
-      'Изображения перекодируются при прикреплении по настройке ниже';
+      'Изображения перекодируются при прикреплении с использованием пресета ниже';
 
   @override
-  String get imageSettingsPageModeOffSubtitle => 'Изображения не сжимаются';
+  String get imageSettingsPageModeOffSubtitle =>
+      'Изображения никогда не сжимаются';
 
   @override
-  String get compressEditorTitle => 'Сжатие изображения';
+  String get compressEditorTitle => 'Сжать изображение';
 
   @override
   String get compressEditorFormatJpeg => 'JPEG';
@@ -20855,7 +20858,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressEditorEstimating => 'Оценка размера…';
 
   @override
-  String get compressEditorEstimateFailed => 'Размер оценить не удалось';
+  String get compressEditorEstimateFailed => 'Оценка размера недоступна';
 
   @override
   String compressEditorSavings(int percent) {
@@ -20872,15 +20875,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressEditorDecodeFailed =>
-      'Это изображение нельзя показать, поэтому пересжать его нельзя.';
+      'Это изображение нельзя просмотреть, поэтому его нельзя пересжать.';
 
   @override
   String get compressEditorTooLarge =>
-      'Изображение слишком велико для редактора, пересжать его здесь нельзя. Оно будет прикреплено как есть.';
+      'Это изображение слишком велико для открытия в редакторе, поэтому здесь его нельзя пересжать. Оно будет прикреплено как есть.';
 
   @override
   String compressEditorWorkingScale(String source, int percent) {
-    return 'Исходник $source, загружен на $percent% ради экономии памяти';
+    return 'Источник $source, загружено на $percent% для экономии памяти';
   }
 
   @override
@@ -20903,7 +20906,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workspaceEntryAllowAllSubtitle =>
-      'Команды оболочки в этом чате будут выполняться без подтверждения.';
+      'Shell-команды в этом чате будут выполняться без подтверждения.';
 
   @override
   String get recycleBinTitle => 'Корзина';
@@ -20913,17 +20916,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recycleBinStorageHint =>
-      'Хранится только на этом устройстве — не синхронизируется и не попадает в резервную копию.';
+      'Хранится только на этом устройстве — не синхронизируется и не попадает в резервные копии.';
 
   @override
   String get recycleBinEntriesLabel => 'элементов';
 
   @override
-  String get recycleBinEmptyTitle => 'В корзине пусто';
+  String get recycleBinEmptyTitle => 'Корзина пуста';
 
   @override
   String get recycleBinEmptyBody =>
-      'Удалённые чаты и ассистенты, а также настройки, заменённые при слиянии синхронизацией, хранятся здесь — их можно вернуть.';
+      'Удалённые чаты и ассистенты, а также настройки, заменённые при слиянии синхронизации, хранятся здесь, чтобы вы могли их вернуть.';
 
   @override
   String get recycleBinUntitled => 'Без названия';
@@ -20941,7 +20944,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recycleBinKindWorldBook => 'Книга мира';
 
   @override
-  String get recycleBinKindMemory => 'Воспоминание';
+  String get recycleBinKindMemory => 'Память';
 
   @override
   String get recycleBinKindPreference => 'Настройка';
@@ -20971,7 +20974,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recycleBinOriginRemote => 'Удалено синхронизацией';
 
   @override
-  String get recycleBinReasonOverwritten => 'Заменено новой копией';
+  String get recycleBinReasonOverwritten => 'Заменено более новой копией';
 
   @override
   String get recycleBinRestore => 'Восстановить';
@@ -20981,14 +20984,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recycleBinDeleteForeverBody =>
-      'Эта запись будет удалена безвозвратно, восстановить её больше нельзя.';
+      'Этот элемент будет удалён навсегда, и восстановить его больше не получится.';
 
   @override
   String get recycleBinClearAll => 'Очистить корзину';
 
   @override
   String get recycleBinClearAllBody =>
-      'Все записи корзины будут удалены безвозвратно, восстановить их больше нельзя.';
+      'Все записи в корзине будут удалены навсегда, и восстановить их больше не получится.';
 
   @override
   String get recycleBinRestored => 'Восстановлено';
@@ -20999,22 +21002,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recycleBinRestoreUnreadable =>
-      'Сохранённая копия повреждена, восстановить её нельзя';
+      'Промежуточная копия повреждена, восстановить нельзя';
 
   @override
   String get recycleBinRestoreUnsupported =>
-      'Эта версия не умеет восстанавливать такую запись';
+      'Эта сборка не может восстановить данный элемент';
 
   @override
   String get recycleBinRestoreNoWorkspace =>
-      'Рабочая область этого файла удалена, возвращать его некуда.';
+      'Рабочая область этого файла удалена, поэтому его некуда вернуть.';
 
   @override
   String get recycleBinRestoreNoConversation =>
-      'Диалог, к которому относится эта запись, удалён — возвращать её некуда.';
+      'Чат этого элемента удалён, поэтому его некуда вернуть.';
 
   @override
-  String get recycleBinRestoreFailed => 'Не удалось восстановить запись';
+  String get recycleBinRestoreFailed => 'Не удалось восстановить этот элемент';
 
   @override
   String get recycleBinFilterAll => 'Все';
@@ -21039,14 +21042,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recycleBinInfoBody =>
-      'Всё, что вы удаляете здесь — чат, ассистента, провайдера, воспоминание, настройку — остаётся на этом устройстве, чтобы его можно было вернуть.\n\nКорзина не синхронизируется и не попадает в резервную копию. Записи хранятся 90 дней или пока корзина не превысит 256 МБ либо 1000 записей; после любого из этих порогов первыми удаляются самые старые.\n\nВосстановление записывает объект текущим временем, поэтому его сразу не заменит версия, победившая в прошлый раз.';
+      'Всё, что вы удаляете здесь — чат, ассистента, провайдера, воспоминание, настройку — остаётся на этом устройстве, чтобы его можно было вернуть.\n\nКорзина не синхронизируется и не попадает в резервные копии. Записи хранятся 90 дней или пока корзина не превысит 256 МБ либо 1000 записей; при превышении любого из лимитов первыми удаляются самые старые.\n\nВосстановление записывает элемент с текущим временем, поэтому его сразу не заменит версия, победившая в прошлый раз.';
 
   @override
   String get recycleBinInfoClose => 'Понятно';
 
   @override
   String recycleBinGroupHeader(Object count, Object name) {
-    return 'Чаты, удалённые вместе с «$name»: $count';
+    return 'Чатов удалено вместе с «$name»: $count';
   }
 
   @override
@@ -21059,7 +21062,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String recycleBinGroupRestoreFailed(Object failed, Object restored) {
-    return 'Восстановлено: $restored, не удалось: $failed';
+    return 'Восстановлено: $restored, не удалось восстановить: $failed';
   }
 
   @override
@@ -21093,7 +21096,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String recycleBinDetailTruncated(Object shown) {
-    return 'Слишком много — показаны первые $shown';
+    return 'Слишком большой объём — показаны первые $shown';
   }
 
   @override
@@ -21101,7 +21104,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recycleBinDetailUnreadable =>
-      'Сохранённая копия повреждена, содержимое не читается';
+      'Промежуточная копия повреждена; содержимое прочитать нельзя';
 
   @override
   String get recycleBinDetailCopyJson => 'Копировать JSON';
@@ -21114,7 +21117,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String recycleBinDetailAssistantGone(Object name) {
-    return 'Этот чат принадлежал «$name», которого больше нет на этом устройстве. После восстановления нужно будет выбрать для него ассистента.';
+    return 'Этот чат принадлежал ассистенту «$name», которого больше нет на этом устройстве. После восстановления нужно будет выбрать для него ассистента.';
   }
 
   @override
@@ -21139,14 +21142,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairIntro =>
-      'Два устройства в одной локальной сети: одно показывает QR-код, другое его сканирует.';
+      'Два устройства в одной локальной сети: одно показывает QR-код, другое сканирует его.';
 
   @override
   String get lanSyncPairFirstSyncNote =>
-      'После сопряжения первая синхронизация начнётся сама и может занять время. Держите приложение на компьютере запущенным, а на телефоне — на переднем плане.';
+      'После сопряжения первая синхронизация начнётся автоматически и может занять время. Держите приложение на компьютере запущенным, а это приложение на мобильном устройстве — на переднем плане.';
 
   @override
-  String get lanSyncShowCode => 'Показать QR для сопряжения';
+  String get lanSyncShowCode => 'Показать QR-код сопряжения';
 
   @override
   String get lanSyncEnterCode => 'Сканировать или ввести код';
@@ -21164,7 +21167,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairingNoIpHint =>
-      'Адрес в локальной сети не найден. Другое устройство всё равно сможет подключиться по IP или имени хоста.';
+      'Адрес в локальной сети не найден. Другое устройство всё равно может подключиться по IP-адресу или имени хоста.';
 
   @override
   String get lanSyncHostLabel => 'Адрес';
@@ -21176,7 +21179,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncPairButton => 'Сопрячь';
 
   @override
-  String get lanSyncPairAgain => 'Сопрячь снова';
+  String get lanSyncPairAgain => 'Сопрячь заново';
 
   @override
   String get lanSyncPairingBusy => 'Сопряжение…';
@@ -21192,7 +21195,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorInvalidAddress =>
-      'Укажите адрес и порт другого устройства.';
+      'Введите адрес и порт другого устройства.';
 
   @override
   String get lanSyncPairErrorUnreachable =>
@@ -21200,7 +21203,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorBusy =>
-      'Другое устройство занято другим запросом на сопряжение. Повторите попытку через минуту.';
+      'Другое устройство занято другим запросом на сопряжение. Повторите попытку чуть позже.';
 
   @override
   String get lanSyncPairErrorNoCertificate =>
@@ -21208,7 +21211,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorIdMismatch =>
-      'Личность другого устройства проверить не удалось. Сопряжение прервано.';
+      'Не удалось проверить личность другого устройства. Сопряжение прервано.';
 
   @override
   String get lanSyncPairErrorNoListener =>
@@ -21216,11 +21219,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncPairErrorUnknown(Object error) {
-    return 'Сопряжение не удалось: $error';
+    return 'Не удалось выполнить сопряжение: $error';
   }
 
   @override
-  String get lanSyncScanQr => 'Сканировать QR сопряжения';
+  String get lanSyncScanQr => 'Сканировать QR-код сопряжения';
 
   @override
   String get lanSyncPairQrCaption =>
@@ -21237,7 +21240,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorNoEndpointInQr =>
-      'В коде нет адреса. Введите его ниже, чтобы сопрячь.';
+      'В коде нет адреса. Введите адрес ниже для сопряжения.';
 
   @override
   String get lanSyncPairErrorNotPairingQr => 'Это не код сопряжения Cuplivo.';
@@ -21248,7 +21251,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorQrBadVersion =>
-      'Этот код сопряжения из более новой версии. Обновите приложение и повторите.';
+      'Этот код сопряжения создан в более новой версии. Обновите приложение и повторите попытку.';
 
   @override
   String get lanSyncClosePairing => 'Закрыть окно сопряжения';
@@ -21261,7 +21264,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncWorkspaceTip =>
-      'Папки контроля версий и зависимостей/сборки пропускаются ради экономии времени. Рабочие области с более чем 2000 файлов свои файлы не синхронизируют. Запись рабочей области синхронизируется всегда — переключатель управляет только её файлами: папка с выключенным переключателем не отправляется, и синхронизация никогда её не удаляет.';
+      'Папки системы контроля версий и зависимостей/сборки пропускаются для экономии времени. Рабочие области с более чем 2 000 файлов не синхронизируют свои файлы. Запись рабочей области синхронизируется всегда — переключатель управляет только её файлами: папка с выключенным переключателем никогда не отправляется, а синхронизация никогда её не удаляет.';
 
   @override
   String lanSyncWorkspaceSyncing(Object count) {
@@ -21272,13 +21275,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncWorkspaceStatusSyncing => 'Синхронизация';
 
   @override
-  String get lanSyncWorkspaceStatusTooLarge => 'Слишком большая';
+  String get lanSyncWorkspaceStatusTooLarge => 'Слишком большой';
 
   @override
-  String get lanSyncWorkspaceStatusUnreadable => 'Не читается';
+  String get lanSyncWorkspaceStatusUnreadable => 'Не удаётся прочитать';
 
   @override
-  String get lanSyncWorkspaceStatusOff => 'Выкл.';
+  String get lanSyncWorkspaceStatusOff => 'Выключено';
 
   @override
   String lanSyncWorkspaceFiles(Object count) {
@@ -21287,7 +21290,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncWorkspaceFilesAtLeast(Object count) {
-    return 'Файлов: $count+';
+    return '$count+ файлов';
   }
 
   @override
@@ -21297,7 +21300,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncNoDevices =>
-      'Сопряжённых устройств пока нет. Сопрягите одно, чтобы начать синхронизацию.';
+      'Пока нет сопряжённых устройств. Сопрягите устройство, чтобы начать синхронизацию.';
 
   @override
   String get lanSyncPlatformAndroid => 'Android';
@@ -21355,7 +21358,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncOfflineFromSession =>
-      'Не в сети — последняя синхронизация не подключилась';
+      'Не в сети — последняя синхронизация не смогла подключиться';
 
   @override
   String lanSyncPhaseConnectingTo(Object address) {
@@ -21406,7 +21409,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncFirstSyncHint =>
-      'Идёт первая синхронизация — держите оба устройства включёнными, а Cuplivo открытым (на телефоне — на переднем плане), пока она не закончится.';
+      'Идёт первая синхронизация — держите оба устройства включёнными, а Cuplivo открытым (на мобильном — на переднем плане), пока она не завершится.';
 
   @override
   String get lanSyncRename => 'Переименовать';
@@ -21430,7 +21433,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncUnpairConfirmBody =>
-      'Чаты останутся на обоих устройствах. Синхронизация с ним прекратится до нового сопряжения.';
+      'Чаты останутся на обоих устройствах. Синхронизация с ним прекратится, пока вы снова не выполните сопряжение.';
 
   @override
   String lanSyncReportSent(Object n) {
@@ -21444,17 +21447,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncReportMessagesUpserted(Object n) {
-    return 'Сообщений: +$n';
+    return '+$n сообщений';
   }
 
   @override
   String lanSyncReportMessagesDeleted(Object n) {
-    return 'Сообщений: -$n';
+    return '-$n сообщений';
   }
 
   @override
   String lanSyncReportConversationsDeleted(Object n) {
-    return 'Чатов: -$n';
+    return '-$n чатов';
   }
 
   @override
@@ -21464,7 +21467,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncReportEntities(Object n) {
-    return 'Записей: $n';
+    return 'Сущностей: $n';
   }
 
   @override
@@ -21489,12 +21492,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncReportSkillConflicts(Object n) {
-    return 'Перезаписано правок навыков: $n';
+    return 'Заменено изменений навыков: $n';
   }
 
   @override
   String lanSyncReportBlobsMissing(Object n) {
-    return 'Файлов нет на другом устройстве: $n';
+    return 'Файлов, отсутствующих на другом устройстве: $n';
   }
 
   @override
@@ -21509,17 +21512,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncReportWorkspaceRemoved(Object count) {
-    return 'Удалено файлов рабочей области: $count';
+    return '-$count файлов рабочей области';
   }
 
   @override
   String lanSyncReportWorkspaceConflicts(Object count) {
-    return 'Перезаписано правок файлов рабочей области: $count';
+    return 'Заменено изменений файлов рабочей области: $count';
   }
 
   @override
   String lanSyncReportWorkspaceMissing(Object count) {
-    return 'Не применено файлов рабочей области: $count';
+    return 'Не удалось применить файлов рабочей области: $count';
   }
 
   @override
@@ -21529,7 +21532,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncReportWorkspacesKept(Object count) {
-    return 'Папок рабочей области сохранено на диске: $count (синхронизация выключена или в папке есть несинхронизированные файлы)';
+    return 'Оставлено папок рабочих областей на диске: $count (синхронизация выключена или в папке есть несинхронизированные файлы)';
   }
 
   @override
@@ -21539,26 +21542,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncReportRowsLost(Object n) {
-    return 'Заменено более новыми записями с другого устройства: $n (можно вернуть в корзине)';
+    return 'Локальных записей заменено более новыми версиями с другого устройства: $n (можно восстановить из корзины)';
   }
 
   @override
   String lanSyncReportDocumentsReplaced(Object n) {
-    return 'Заменено более новой версией с другого устройства: история сжатия, настройки контекста изображений или настройки сжатия $n диалогов';
+    return 'Заменено более новой копией с другого устройства: история сжатия, переключатели контекста изображений или настройки сжатия у чатов: $n';
   }
 
   @override
   String lanSyncReportClockSkew(Object n) {
-    return 'Часы расходятся на ~$n мин — исправьте время на устройстве и синхронизируйтесь снова';
+    return 'Часы расходятся примерно на $n мин — исправьте время на устройстве и повторите синхронизацию';
   }
 
   @override
   String get lanSyncReportUnreachable =>
-      'Синхронизация не удалась: другое устройство недоступно. Возможно, оно не в сети или в другой сети — отсканируйте его QR-код снова или измените адрес на карточке.';
+      'Синхронизация не удалась: не удалось связаться с другим устройством. Возможно, оно офлайн или в другой сети — отсканируйте его QR-код заново или измените его адрес на карточке.';
 
   @override
   String get lanSyncReportNoEndpoint =>
-      'Синхронизация не удалась: адрес другого устройства не сохранён. Отсканируйте его QR-код снова или введите адрес на карточке.';
+      'Синхронизация не удалась: для другого устройства не сохранён адрес. Отсканируйте его QR-код заново или введите адрес на его карточке.';
 
   @override
   String get lanSyncReportTimeout =>
@@ -21570,11 +21573,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncReportInternal =>
-      'Синхронизация не удалась. Подробности в журналах.';
+      'Синхронизация не удалась. Подробности см. в журналах.';
 
   @override
   String get lanSyncRefusedPeerSchemaNewer =>
-      'База данных другого устройства новее. Сначала обновите это устройство, затем синхронизируйтесь снова.';
+      'База данных другого устройства новее. Сначала обновите это устройство, затем повторите синхронизацию.';
 
   @override
   String get lanSyncRefusedProtocolUnknown =>
@@ -21582,22 +21585,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncRefusedNotPaired =>
-      'Это устройство и другое больше не согласны насчёт этого сопряжения — там его отменили или новое сопряжение не завершилось с обеих сторон. Сопрягите оба устройства снова.';
+      'Это устройство и другое больше не согласованы по этому сопряжению — на нём отменили сопряжение или повторное сопряжение не завершилось на обеих сторонах. Выполните сопряжение заново на обоих устройствах.';
 
   @override
   String get lanSyncRefusedIdentityMismatch =>
-      'Другое устройство предъявило несовпадающую личность. Сопрягите оба устройства снова.';
+      'Другое устройство предъявило несовпадающую идентичность. Выполните сопряжение заново на обоих устройствах.';
 
   @override
   String get lanSyncRefusedBusy =>
-      'Идёт другой сеанс синхронизации. Повторите чуть позже.';
+      'Уже идёт другой сеанс синхронизации. Повторите попытку чуть позже.';
 
   @override
   String get lanSyncFirewallTitle => 'Брандмауэр Windows';
 
   @override
   String lanSyncFirewallHint(Object port) {
-    return 'Правило входящих для порта $port требует одноразового подтверждения администратора.';
+    return 'Правило для входящих подключений на порт $port требует однократного подтверждения администратора.';
   }
 
   @override
@@ -21612,7 +21615,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get lanSyncArrivalDetails => 'Подробнее';
+  String get lanSyncArrivalDetails => 'Подробности';
 
   @override
   String get lanSyncNever => 'Никогда';
@@ -21627,11 +21630,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncCopy => 'Копировать';
 
   @override
-  String get lanSyncMoreActions => 'Ещё';
+  String get lanSyncMoreActions => 'Другие действия';
 
   @override
   String get lanSyncEndpointTip =>
-      'Каждый адрес — отдельная плитка: нажмите имя, чтобы переименовать, нажмите задержку, чтобы увидеть подробности — когда измерялась, сколько синхронизаций прошло, когда добавлен. Там же адрес можно изменить или удалить.';
+      'По плитке на адрес: нажмите на название, чтобы переименовать, нажмите на задержку для подробностей — когда она измерялась последний раз, сколько синхронизаций прошло через адрес, когда он добавлен. Там же можно изменить или удалить адрес.';
 
   @override
   String get lanSyncJustNow => 'Только что';
@@ -21641,7 +21644,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncPairTrustTip =>
-      'Код используйте только в доверенной сети: он защищает от пассивного перехвата, но не от машины посередине. QR передаёт отпечаток сертификата другого устройства — поэтому он и надёжнее.';
+      'Используйте код только в доверенной сети: он защищает от пассивного перехвата, но не от машины посередине. QR-код содержит отпечаток сертификата другого устройства, поэтому он безопаснее.';
 
   @override
   String get lanSyncNoAddress =>
@@ -21652,7 +21655,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncAddressLimit(Object count) {
-    return 'Для того устройства уже сохранено адресов: $count. Удалите один, прежде чем добавлять новый.';
+    return 'Это устройство уже помнит $count адресов для того устройства. Удалите один, прежде чем добавлять другой.';
   }
 
   @override
@@ -21671,10 +21674,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncEndpointLastReached => 'Последнее подключение';
 
   @override
-  String get lanSyncEndpointSuccessCount => 'Синхронизаций';
+  String get lanSyncEndpointSuccessCount => 'Синхронизации';
 
   @override
-  String get lanSyncEndpointAddedAt => 'Добавлено';
+  String get lanSyncEndpointAddedAt => 'Добавлен';
 
   @override
   String lanSyncEndpointSuccessTimes(Object n) {
@@ -21685,30 +21688,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncDeleteEndpoint => 'Удалить этот адрес';
 
   @override
-  String get lanSyncEndpointUnreachable => 'Недоступно';
+  String get lanSyncEndpointUnreachable => 'Недоступен';
 
   @override
   String get lanSyncSupersededByPeer =>
-      'Эту синхронизацию запустило другое устройство.';
+      'Эту синхронизацию выполняет другое устройство.';
 
   @override
   String get assistantEditProactiveCareEnableTitle => 'Проактивная забота';
 
   @override
   String get assistantEditProactiveCareDefaultDescription =>
-      'По умолчанию для чатов без отдельной настройки';
+      'Значение по умолчанию для чатов без отдельной настройки';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
-      'Сообщения для решения о времени';
+      'Сообщения для решений о времени';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
-      'Сколько последних сообщений чата максимум отправлять модели при выборе времени следующего инициативного сообщения';
+      'Максимальное число последних сообщений чата, отправляемых модели при определении времени следующего проактивного сообщения';
 
   @override
   String get assistantEditProactiveCareConversationTimesTitle =>
-      'Время следующих писем по чатам';
+      'Время следующего письма по чатам';
 
   @override
   String get assistantEditProactiveCareNoEligibleConversations =>
@@ -21716,20 +21719,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String assistantEditProactiveCareConversationTimeFuture(String time) {
-    return 'Запланировано · $time';
+    return 'Будущее · $time';
   }
 
   @override
   String assistantEditProactiveCareConversationTimeExpired(String time) {
-    return 'Просрочено · $time';
+    return 'Истекло · $time';
   }
 
   @override
   String get assistantEditProactiveCareConversationTimeUnset => 'Не задано';
 
   @override
-  String get assistantEditProactiveCarePermissionsTitle =>
-      'Условия для Android';
+  String get assistantEditProactiveCarePermissionsTitle => 'Готовность Android';
 
   @override
   String get assistantEditProactiveCareNotificationsTitle => 'Уведомления';
@@ -21755,7 +21757,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantEditProactiveCarePermissionMissing =>
-      'Нажмите, чтобы выдать';
+      'Нажмите, чтобы предоставить';
 
   @override
   String get assistantEditProactiveCarePermissionManual => 'Вручную';
@@ -21765,7 +21767,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantEditProactiveCareNextMessageTimeTitle =>
-      'Время следующего инициативного сообщения';
+      'Время следующего проактивного сообщения';
 
   @override
   String get assistantEditProactiveCareNextMessageTimeUnset => 'Не задано';
@@ -21776,19 +21778,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantEditProactiveCarePromptHint =>
-      'Промпт, который используется, когда ассистент пишет по своей инициативе';
+      'Промпт, используемый, когда ассистент проактивно отправляет сообщение';
 
   @override
   String get assistantEditProactiveCarePromptDefault =>
-      'Опираясь на настройки характера ассистента, контекст беседы и текущее время, отправь пользователю сообщение.';
+      'На основе настроек характера ассистента, контекста чата и текущего времени отправь пользователю сообщение.';
 
   @override
   String get assistantEditProactiveCareDecisionPromptTitle =>
-      'Промпт-инструкция для выбора времени';
+      'Промпт-инструкция для определения времени';
 
   @override
   String get assistantEditProactiveCareDecisionPromptDefault =>
-      'Ты режиссёр ролевого сценария и решаешь, когда ассистент в следующий раз напишет пользователю по своей инициативе.\n\n[Описание функции]\n· Инициативные сообщения: ассистент может отправить пользователю сообщение в запланированное время, не дожидаясь, пока пользователь заговорит первым.\n· Если время инициативного сообщения не задано, ассистент не может отправить сообщение, пока пользователь молчит.\n· Оцени запланированное сейчас время следующего сообщения: оставь его, если правка не нужна, иначе измени его.\n\n[Примечание]\n· Учитывай только то, что видно с точки зрения ассистента, а не пользователя.\n\n[Что учитывать]\n1. Ассистенту стоит самому напомнить о себе или поздороваться, когда он проснётся, закончит задачу, благополучно доберётся до общежития и т. п.\n2. Если в контексте сказано, что ассистент пропустил сообщения пользователя из-за сна или занятости, запланируй сообщение на момент, когда ассистент проснётся или освободится.\n3. Если в контексте сказано, что ассистент должен присмотреть за пользователем или что-то напомнить ему в определённое время, запланируй сообщение на это время.\n4. Если тема не закончена, считай, что пользователь не ответит после последнего сообщения ассистента — реши, когда ассистенту написать самому.\n\n[Примеры]\n1. Пользователь написал ночью, что страдает бессонницей и планирует проснуться в 10:30, но ассистент спит как обычно и просыпается в 8:30. Поставь время инициативного сообщения на время пробуждения ассистента.\n2. Пользователь и ассистент обсуждают экзамен. В 8:30 последнее сообщение — вопрос ассистента. По правилу 4 считай, что пользователь не ответит: ассистент должен написать сам в течение 10 минут.';
+      'Ты режиссёр ролевого сценария и отвечаешь за определение времени, когда ассистент должен в следующий раз проактивно написать пользователю.\n\n[Описание функции]\n· Проактивные сообщения: ассистент может отправить пользователю сообщение в заданное время, не дожидаясь, пока пользователь заговорит первым.\n· Если время проактивного сообщения не задано, ассистент не может отправить сообщение, пока пользователь молчит.\n· Оцени текущее заданное время следующего сообщения: оставь его, если корректировка не нужна; иначе измени его.\n\n[Примечание]\n· Учитывай только информацию, видимую с точки зрения ассистента, а не пользователя.\n\n[Что учитывать]\n1. Ассистент должен проактивно написать или поприветствовать пользователя после пробуждения, завершения задачи, безопасного возвращения в общежитие и т. п.\n2. Если в контексте упоминается, что ассистент пропустил сообщения пользователя из-за сна или занятости, запланируй сообщение на время, когда ассистент проснётся или освободится.\n3. Если в контексте упоминается, что ассистенту нужно проконтролировать или напомнить пользователю в определённое время, запланируй сообщение на это время.\n4. Если тема не завершена, предполагай, что пользователь так и не ответил после последнего сообщения ассистента, — реши, когда ассистент должен проактивно продолжить разговор.\n\n[Примеры]\n1. Пользователь написал в полночь, что страдает бессонницей и планирует проснуться в 10:30, но ассистент спит нормально и просыпается в 8:30. Установи время проактивного сообщения на время пробуждения ассистента.\n2. Пользователь и ассистент обсуждают экзамен. В 8:30 последнее сообщение — вопрос от ассистента. Согласно правилу 4, предполагай, что пользователь так и не ответил, — ассистент должен продолжить разговор в течение 10 минут.';
 
   @override
   String get assistantEditProactiveCareDateTimePickerTitle =>
@@ -21803,11 +21805,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get conversationProactiveCareFollowingAssistantOn =>
-      'Как у ассистента: вкл.';
+      'Следует настройке ассистента: вкл.';
 
   @override
   String get conversationProactiveCareFollowingAssistantOff =>
-      'Как у ассистента: выкл.';
+      'Следует настройке ассистента: выкл.';
 
   @override
   String get conversationProactiveCareExplicitOn => 'Настройка чата: вкл.';
@@ -21816,11 +21818,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get conversationProactiveCareExplicitOff => 'Настройка чата: выкл.';
 
   @override
-  String get conversationProactiveCareRestoreFollowing => 'Как у ассистента';
+  String get conversationProactiveCareRestoreFollowing =>
+      'Следовать настройке ассистента';
 
   @override
   String get conversationProactiveCareClearTime =>
-      'Сбросить время следующего сообщения';
+      'Очистить время следующего сообщения';
 
   @override
   String get conversationProactiveCareUpdateFailed =>
@@ -21828,25 +21831,25 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get defaultModelPageProactiveCareModelTitle =>
-      'Модель решений «Письма Ta»';
+      'Модель решений для «Письма от него/неё»';
 
   @override
   String get defaultModelPageProactiveCareModelSubtitle =>
-      'Модель, которая решает, когда ассистент напишет по своей инициативе';
+      'Модель, используемая для определения, когда ассистент должен проактивно написать';
 
   @override
   String get proactiveCareFailedNotificationBody =>
-      'Не удалось создать сообщение проактивной заботы. Откройте приложение и проверьте настройки модели и сеть.';
+      'Не удалось создать сообщение проактивной заботы. Откройте приложение, чтобы проверить настройки модели и сеть.';
 
   @override
   String get proactiveCareLetterArrivalBody =>
-      'Пришло письмо Ta. Откройте приложение, чтобы прочитать.';
+      'Пришло письмо. Откройте приложение, чтобы прочитать его.';
 
   @override
   String get assistantEditPageRoleplayTab => 'Ролевая игра';
 
   @override
-  String get assistantEditProactiveCareFeatureTitle => 'Письмо Ta';
+  String get assistantEditProactiveCareFeatureTitle => 'Письмо от него/неё';
 
   @override
   String get settingsPageChatOwners => 'Ассистенты и группы';
@@ -21922,8 +21925,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Модель, которая выбирает следующего говорящего. Лучше выбрать быструю и недорогую модель.';
 
   @override
-  String get groupChatDirectorFollowDefault =>
-      'Используется модель по умолчанию';
+  String get groupChatDirectorFollowDefault => 'Следует модели по умолчанию';
 
   @override
   String get groupChatMaxTurnsTitle => 'Ответов за раунд';
@@ -21974,22 +21976,22 @@ class AppLocalizationsRu extends AppLocalizations {
       'В этом групповом чате нет доступных участников.';
 
   @override
-  String get defaultModelPageDirectorModelTitle => 'Модель режиссёра';
+  String get defaultModelPageDirectorModelTitle => 'Модель-режиссёр';
 
   @override
   String get defaultModelPageDirectorModelSubtitle =>
-      'Определяет, кто говорит следующим в групповом чате. Лучше всего подойдёт быстрая и недорогая модель.';
+      'Выбирает следующего говорящего в групповом чате. Лучше всего подходит быстрая и недорогая модель.';
 
   @override
   String get subagentConfigSubtitle =>
-      'Выполнить одну задачу в копии этого чата, в том же рабочем пространстве.';
+      'Выполнить одну задачу в копии этого чата, в той же рабочей области.';
 
   @override
   String get subagentConfigDepth => 'Глубина';
 
   @override
   String get subagentConfigDepthDescription =>
-      'Сколько уровней подагентов может делегировать дальше';
+      'Сколько уровней субагентов могут делегировать дальше.';
 
   @override
   String get subagentConfigDepthOne => 'Субагент не может делегировать дальше';
@@ -22007,7 +22009,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subagentConfigModelDescription =>
-      'Какая модель выполняет подагента';
+      'Какая модель выполняет субагента.';
 
   @override
   String get subagentConfigModelInherit => 'Как у этого ассистента';
@@ -22017,34 +22019,33 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subagentConfigTargetsDescription =>
-      'Помощники, которые могут работать как подагенты';
+      'Ассистенты, которые могут работать как субагенты.';
 
   @override
-  String get subagentConfigTargetsSelf => 'Этот помощник';
+  String get subagentConfigTargetsSelf => 'Этот ассистент';
 
   @override
   String subagentConfigTargetsSelfPlus(int count) {
-    return 'Этот помощник + $count';
+    return 'Этот ассистент + $count';
   }
 
   @override
   String get subagentConfigTargetsSelfSection =>
-      'Поручить своему помощнику можно всегда';
+      'Делегирование своему ассистенту доступно всегда';
 
   @override
   String get subagentConfigTargetsSelfCaption =>
-      'Тот же помощник, та же модель, те же инструменты';
+      'Тот же ассистент, та же модель, те же инструменты';
 
   @override
   String get subagentConfigTargetsAlways => 'Всегда';
 
   @override
-  String get subagentConfigTargetsOthersSection =>
-      'Также можно указать по имени';
+  String get subagentConfigTargetsOthersSection => 'Также доступны по имени';
 
   @override
   String get subagentConfigTargetsFooter =>
-      'Если никого не отметить, задачи будет выполнять только ваш помощник.';
+      'Если никого не отметить, делегирование будет только самому себе.';
 
   @override
   String subagentConfigSummaryWithTargets(
@@ -22062,11 +22063,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String subagentViewParent(String label) {
-    return 'К родительскому чату · $label';
+    return 'Открыть родительский чат · $label';
   }
 
   @override
-  String get subagentEscalation => 'Полномочия подагента';
+  String get subagentEscalation => 'Повышение прав субагента';
 
   @override
   String get subagentEscalationAsk => 'Спрашивать';
@@ -22082,7 +22083,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncTabRemote =>
-      'Удалённая синхронизация (экспериментальная)';
+      'Удалённая синхронизация (экспериментально)';
 
   @override
   String get remoteSyncThisDevice => 'Это устройство';
@@ -22094,11 +22095,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get remoteSyncStatusStarting => 'Запуск…';
 
   @override
-  String get remoteSyncStatusStopped => 'Не запущена';
+  String get remoteSyncStatusStopped => 'Не запущено';
 
   @override
   String remoteSyncStatusFailed(Object error) {
-    return 'Не удалось запустить: $error';
+    return 'Ошибка: $error';
   }
 
   @override
@@ -22106,13 +22107,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncPairIntro =>
-      'Два устройства в любой сети: одно показывает QR-код удалённого сопряжения, другое сканирует его или вставляет адрес.';
+      'Устройства в любой сети могут сопрягаться: одно показывает QR-код удалённого сопряжения, другое сканирует его или вставляет адрес.';
 
   @override
-  String get remoteSyncShowCode => 'Показать QR удалённого сопряжения';
+  String get remoteSyncShowCode => 'Показать QR-код удалённого сопряжения';
 
   @override
-  String get remoteSyncEnterCode => 'Сканировать или вставить код';
+  String get remoteSyncEnterCode => 'Сканировать или вставить код сопряжения';
 
   @override
   String get remoteSyncPairingCode => 'Код удалённого сопряжения';
@@ -22126,7 +22127,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncAddressNote =>
-      'Удалённый адрес — длинная строка символов, поэтому проще отсканировать QR-код. Если сканирование недоступно, скопируйте адрес на другом устройстве и вставьте его здесь.';
+      'Удалённый адрес — длинная строка, поэтому проще отсканировать QR-код. Если сканирование недоступно, скопируйте адрес на другом устройстве и вставьте его здесь.';
 
   @override
   String get remoteSyncShowAddress => 'Показать адрес';
@@ -22150,17 +22151,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncNoDevices =>
-      'Устройств, сопряжённых через удалённую синхронизацию, пока нет.';
+      'Пока нет устройств, сопряжённых через удалённую синхронизацию.';
 
   @override
-  String get remoteSyncEndpointRemote => 'Удалённое (tailcat)';
+  String get remoteSyncEndpointRemote => 'Удалённо (tailcat)';
 
   @override
   String get remoteSyncKeySection => 'Удалённый ключ';
 
   @override
   String get remoteSyncKeyIntro =>
-      'Удалённая синхронизация использует фиксированную удалённую идентичность, поэтому удалённый адрес этого устройства не меняется между перезапусками. Сброс ключа заменяет этот адрес; устройства, сопряжённые удалённо, потребуется сопрячь заново. На синхронизацию по локальной сети это не влияет.';
+      'Удалённая синхронизация использует фиксированную удалённую идентичность, поэтому удалённый адрес этого устройства сохраняется после перезапуска. Сброс ключа меняет этот адрес. Устройства, сопряжённые через удалённую синхронизацию, должны сопрячься заново; синхронизация по локальной сети не затрагивается.';
 
   @override
   String get remoteSyncResetKey => 'Сбросить ключ';
@@ -22170,7 +22171,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncResetBody =>
-      'Это устройство получит новый удалённый адрес. Устройства, сопряжённые удалённо, потребуется сопрячь заново. Синхронизация по локальной сети не затрагивается.';
+      'Это устройство получит новый удалённый адрес. Устройства, сопряжённые через удалённую синхронизацию, должны сопрячься заново; синхронизация по локальной сети не затрагивается.';
 
   @override
   String get remoteSyncResetDone => 'Удалённый ключ сброшен';
@@ -22185,29 +22186,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncAboutTailcat =>
-      'Удалённая синхронизация построена на tailcat. Данные между устройствами передаются в зашифрованном виде с помощью WireGuard.';
+      'Удалённая синхронизация построена на tailcat. Все данные, передаваемые между устройствами, шифруются с помощью WireGuard.';
 
   @override
   String get remoteSyncLearnMore => 'Подробнее';
 
   @override
   String get remoteSyncAboutTransport =>
-      'В большинстве случаев устройства соединяются напрямую через пробивание NAT, и разницы с синхронизацией по локальной сети почти нет. Если это не удаётся, данные проходят через публичные DERP-серверы Tailscale, но по-прежнему остаются зашифрованными WireGuard. У Cuplivo пока нет собственных DERP-серверов; если вы можете предоставить соответствующий требованиям DERP-сервер, свяжитесь с нами.';
+      'В большинстве случаев устройства соединяются напрямую через NAT traversal, так же как при синхронизации по локальной сети. Если это не удаётся, данные передаются через публичные DERP-серверы Tailscale, по-прежнему зашифрованные с помощью WireGuard. Cuplivo пока не запускает собственные DERP-серверы; если вы можете предоставить соответствующий требованиям сервер, свяжитесь с нами.';
 
   @override
   String get remoteSyncContactUs => 'Связаться с нами';
 
   @override
   String get remoteSyncMetadataNote =>
-      'DERP-ретрансляторы видят только метаданные соединения и не могут расшифровать синхронизируемые данные.';
+      'DERP-ретрансляторы видят только метаданные соединения; они не могут расшифровать синхронизируемое содержимое.';
 
   @override
   String get remoteSyncPairErrorInvalidAddress =>
-      'Введите корректный удалённый адрес.';
+      'Введите действительный удалённый адрес.';
 
   @override
   String get remoteSyncPairErrorUnavailable =>
-      'Удалённая синхронизация сейчас недоступна. Повторите попытку позже.';
+      'Удалённая синхронизация сейчас недоступна. Повторите попытку через мгновение.';
 
   @override
   String remoteSyncPairErrorUnknown(Object error) {
@@ -22220,7 +22221,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncQrErrorBadVersion =>
-      'Этот QR-код удалённого сопряжения создан более новой версией. Обновите приложение и повторите попытку.';
+      'Этот QR-код удалённого сопряжения создан в более новой версии. Обновите приложение и повторите попытку.';
 
   @override
   String get remoteSyncQrErrorMalformed =>
@@ -22234,7 +22235,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantHarnessWebUiUrlLabel =>
-      'Введите ссылку доступа к DeepSeek Harness WebUI';
+      'Введите ссылку доступа к WebUI DeepSeek Harness';
 
   @override
   String get assistantHarnessWebUiUrlHint => 'https://dsh-e2e.example.com';
@@ -22262,7 +22263,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantHarnessMissingToken =>
-      'В ссылке отсутствует токен. Вставьте полную ссылку доступа, которую выводит dsh web.';
+      'В ссылке отсутствует токен. Вставьте полную ссылку доступа, выведенную dsh web.';
 
   @override
   String get assistantHarnessRejected =>
@@ -22270,7 +22271,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantHarnessUnreachable =>
-      'Не удалось получить доступ к этой ссылке. Проверьте адрес и сеть.';
+      'Не удалось перейти по этой ссылке. Проверьте адрес и сеть.';
 
   @override
   String get assistantHarnessApiUnavailable =>
@@ -22282,7 +22283,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantHarnessUnsupportedPlatform =>
-      'На этой платформе встроенный WebView не поддерживается.';
+      'Встроенный WebView не поддерживается на этой платформе.';
 
   @override
   String get assistantHarnessOpenInBrowser => 'Открыть в браузере';
@@ -22323,7 +22324,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подключения tailcat не поддерживаются на этой платформе.';
 
   @override
-  String get assistantHarnessTailcatOpening => 'Открываем туннель tailcat…';
+  String get assistantHarnessTailcatOpening => 'Открытие туннеля tailcat…';
 
   @override
   String get assistantHarnessTailcatScanButton => 'Сканировать QR-код';
@@ -22334,7 +22335,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatKeyHelper =>
-      'Добавьте этот ключ в разделе «Remote access → Security» DeepSeek Harness, чтобы подключались только устройства из списка. Если список пуст, достаточно адреса.';
+      'Добавьте этот ключ в разделе «Удалённый доступ → Безопасность» в DeepSeek Harness, чтобы разрешить только перечисленные устройства. Без списка разрешённых достаточно одного адреса.';
 
   @override
   String get assistantHarnessTailcatKeyPreparing =>
@@ -22349,5 +22350,155 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatPluginNote =>
-      'Удалённый доступ через плагин. Установите @ds-hu/dsh-tailcat-remote на DeepSeek Harness, и Cuplivo сможет открыть его WebUI, не открывая порты.';
+      'Удалённый доступ через плагин. Установите @ds-hu/dsh-tailcat-remote на DeepSeek Harness, и Cuplivo сможет открыть его WebUI без открытия порта.';
+
+  @override
+  String get statsPageRangePreviousMonth => 'Прошлый месяц';
+
+  @override
+  String get statsPageRangePreviousQuarter => 'Прошлый квартал';
+
+  @override
+  String get statsPageSummaryTitle => 'Обзор';
+
+  @override
+  String get statsPageTotalConversations => 'Всего чатов';
+
+  @override
+  String get statsPageTotalMessages => 'Всего сообщений';
+
+  @override
+  String get statsPageInputTokens => 'Входные токены';
+
+  @override
+  String get statsPageOutputTokens => 'Выходные токены';
+
+  @override
+  String get statsPageCachedTokens => 'Кэшированные токены';
+
+  @override
+  String get statsPageLaunchCount => 'Запуски приложения';
+
+  @override
+  String statsPageCost(String currency) {
+    return 'Стоимость ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели без цены',
+      many: '$count моделей без цены',
+      few: '$count модели без цены',
+      one: '$count модель без цены',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => 'Тренд использования';
+
+  @override
+  String get statsPageShowAllTooltip => 'Показать все';
+
+  @override
+  String get sideDrawerSearchHint => 'Поиск по текущему ассистенту';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => 'Режим темы';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => 'Глобальный режим';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint =>
+      'Смахните строку поиска для поиска по теме';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint =>
+      'Смахните строку поиска для глобального поиска';
+
+  @override
+  String get sideDrawerGlobalSearchHint => 'Поиск по всем сессиям';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint =>
+      'Поиск по заголовкам и сообщениям';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => 'Нет подходящих сессий';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return 'Результатов: $count';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return 'Новая версия: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return 'Новая версия: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String get chatInputBarImageMode => 'Режим изображений';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip =>
+      'Отключить режим изображений';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => 'Показывать обновления';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count токенов';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count токенов ($cached из кэша)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count токенов';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count токенов';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count токенов записи в кэш';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown =>
+      'Содержимое станет известно после восстановления';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '$value с (первый ответ)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '$value с (первый вывод)';
+  }
 }

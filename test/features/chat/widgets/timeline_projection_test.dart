@@ -28,42 +28,43 @@ List<TimelineToolRef> _toolsIn(TimelineProjection projected) {
 }
 
 void main() {
-  test(
-    'an image becoming available splits consecutive tools at its call site',
-    () {
-      final projection = projectAssistantTimeline(
-        parts: const [
-          ToolCallPart('{"id":"a","name":"first","arguments":{}}'),
-          ToolCallPart('{"id":"b","name":"generate_image","arguments":{}}'),
-          ToolCallPart('{"id":"c","name":"second","arguments":{}}'),
-        ],
-        liveTools: const [],
-        reasoningSegments: const [],
-        visualContent: '',
-        partsArrivalOrdered: true,
+  group('timelineImagePartFlushesBlock', () {
+    test('a promise starts a block even when its file is missing', () {
+      // Restore and LAN sync mark a part unavailable when the file is absent. A
+      // promise has no file yet by definition, so treating that as "hide it"
+      // left a reply with no picture and no "interrupted" card either.
+      const promise = ImagePart(
+        uri: '/data/images/img_abc.png',
+        assetId: 'img_abc',
+        state: ImagePartState.pending,
+        unavailable: true,
       );
-      final cache = TimelineVisibilityCache();
-      final ordinal = _toolsIn(
-        projection,
-      ).indexWhere((call) => call.providerId == 'b');
-      List<TimelineVisibleBlock> visible(Set<int> sites, {bool tools = true}) =>
-          cache.project(
-            projection,
-            showThinkingCards: false,
-            showToolCards: tools,
-            imageCallOrdinals: sites,
-            isPendingApproval: (_) => false,
-          );
-      expect(visible({}).single.thinkingSteps, hasLength(2));
-      final blocks = visible({ordinal});
-      expect(blocks, hasLength(3));
-      expect(blocks.first.thinkingSteps.single.tool!.toolName, 'first');
-      expect(blocks[1].imageCallOrdinal, ordinal);
-      expect(blocks.last.thinkingSteps.single.tool!.toolName, 'second');
-      expect(visible({ordinal}, tools: false).single.imageCallOrdinal, ordinal);
-      expect(visible({}).single.thinkingSteps, hasLength(2));
-    },
-  );
+      expect(timelineImagePartFlushesBlock(promise), true);
+    });
+
+    test('a missing picture with no promise is still hidden', () {
+      const missing = ImagePart(
+        uri: '/data/images/gone.png',
+        unavailable: true,
+      );
+      expect(timelineImagePartFlushesBlock(missing), false);
+    });
+
+    test('a photo the reader removed keeps its placeholder', () {
+      // The sentinel is not a missing file: the reply still has to show that
+      // there was a picture and that it is gone.
+      expect(timelineImagePartFlushesBlock(ImagePart.deleted), true);
+    });
+
+    test('a picture with bytes and a file starts a block', () {
+      const here = ImagePart(uri: '/data/images/here.png');
+      expect(timelineImagePartFlushesBlock(here), true);
+    });
+
+    test('an empty uri never starts a block', () {
+      expect(timelineImagePartFlushesBlock(const ImagePart(uri: '   ')), false);
+    });
+  });
 
   test('tool parsing is reused until its immutable payload changes', () {
     const first = ToolCallPart(

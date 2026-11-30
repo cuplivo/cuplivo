@@ -10,7 +10,8 @@ Cuplivo is a cross-platform LLM chat client built with Flutter, targeting iOS, A
 - **Feature-based structure**: `lib/features/<feature>/` with `pages/`, `widgets/`, `models/`, `utils/` subdirectories.
 - **Desktop / mobile split**: most UI pages have separate desktop and mobile layouts (e.g. `home_desktop_layout.dart` / `home_mobile_layout.dart`). Desktop-only code lives in `lib/desktop/`. Use `ResponsiveHelper` from `lib/shared/responsive/` to branch by screen type.
 - **State management**: Provider (`lib/core/providers/`).
-- **Database**: Drift (`lib/core/database/`), with schema snapshots in `drift_schemas/`. `AppDatabase.currentSchemaVersion` is 5 and `publishedSchemaVersions` is `{1, 2, 3, 5}` — schema 4 never shipped — so a file whose `userVersion` is anything else is refused at open (`database_schema_version`). Read *Data, versions and generated files* below before touching either constant.
+- **Database**: Drift (`lib/core/database/`), with schema snapshots in `drift_schemas/`. `AppDatabase.currentSchemaVersion` is 8 and
+  `publishedSchemaVersions` is `{1, 2, 3, 5, 6, 7, 8}` — schema 4 never shipped — so a file whose `userVersion` is anything else is refused at open (`database_schema_version`). Read *Data, versions and generated files* below before touching either constant.
 - **Localization**: ARB-based (`lib/l10n/`), English template (`app_en.arb`). Run `flutter gen-l10n` after editing ARB files and commit the generated output exactly as it is written — the generator formats its own files, so never hand-edit or reformat them. CI regenerates and compares (`pr-check.yml`), and a generated file that was reformatted outside the package (e.g. a copy under the system temp directory, where the package's language version does not apply) fails that comparison.
 
 ## Data, versions and generated files
@@ -19,10 +20,10 @@ Four version numbers describe four different promises, and each one is enforced 
 
 | what | today | where | what a bump costs |
 | --- | --- | --- | --- |
-| Database schema | `currentSchemaVersion` 5, `publishedSchemaVersions` `{1,2,3,5}` | `lib/core/database/app_database.dart:835` | the five-step procedure below |
+| Database schema | `currentSchemaVersion` 8, `publishedSchemaVersions` `{1,2,3,5,6,7,8}` | `lib/core/database/app_database.dart:872` | the five-step procedure below |
 | Backup archive | `current` 4, `minimumReadable` 4 | `lib/core/services/backup/backup_archive_format.dart:13` | a reader and a writer that disagree reject this build's own archive |
 | Sync protocol | `kSyncProtocolVersion` 11 | `lib/core/services/sync/sync_models.dart:110` | the hello handler refuses any other value (`sync_engine.dart:1860`), so both ends move or nothing syncs |
-| Kelivo vocabulary | schema 5 from v1.3.2 on, archive format 3 | `lib/core/database/kelivo_vocabulary.dart` | a release that cannot read a Kelivo archive is a shipped regression |
+| Kelivo vocabulary | `v1_3_8`: schema 8 and the `creations` category, archive format 3 | `lib/core/models/backup_target.dart` | a release that cannot read a Kelivo archive is a shipped regression |
 
 **A backup written for a Kelivo reader is format 3, not `current` (4).** `backup_archive_format.dart:20`
 keeps 3 restorable because refusing it would make an archive this build wrote for a Kelivo user

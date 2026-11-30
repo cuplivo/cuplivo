@@ -21976,4 +21976,151 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       'Remote access through the plugin. Install @ds-hu/dsh-tailcat-remote on the DeepSeek Harness and Cuplivo can open its WebUI without exposing a port.';
+
+  @override
+  String get statsPageRangePreviousMonth => 'Last Month';
+
+  @override
+  String get statsPageRangePreviousQuarter => 'Last Quarter';
+
+  @override
+  String get statsPageSummaryTitle => 'Overview';
+
+  @override
+  String get statsPageTotalConversations => 'Total Conversations';
+
+  @override
+  String get statsPageTotalMessages => 'Total Messages';
+
+  @override
+  String get statsPageInputTokens => 'Input Tokens';
+
+  @override
+  String get statsPageOutputTokens => 'Output Tokens';
+
+  @override
+  String get statsPageCachedTokens => 'Cached Tokens';
+
+  @override
+  String get statsPageLaunchCount => 'App Launches';
+
+  @override
+  String statsPageCost(String currency) {
+    return 'Cost ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models without pricing',
+      one: '$count model without pricing',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => 'Usage Trend';
+
+  @override
+  String get statsPageShowAllTooltip => 'Show all';
+
+  @override
+  String get sideDrawerSearchHint => 'Search current assistant';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => 'Topic mode';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => 'Global mode';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint =>
+      'Swipe the search bar for topic search';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint =>
+      'Swipe the search bar for global search';
+
+  @override
+  String get sideDrawerGlobalSearchHint => 'Search all sessions';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint =>
+      'Search across titles and messages';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => 'No matching sessions';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '$count results';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return 'New version: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return 'New version: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => 'Link copied';
+
+  @override
+  String get chatInputBarImageMode => 'Image mode';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => 'Turn off image mode';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => 'Show Updates';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count tokens ($cached cached)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count tokens';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count cache write tokens';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown =>
+      'Contents unknown until restored';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '${value}s (first response)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '${value}s (first output)';
+  }
 }

@@ -292,3 +292,20 @@ Kelivo 兼容归档是 `chatbox-backup` 格式（`BackupArchiveFormat`，当前�
 还有一处被证伪推翻的实现：我最初照技能包的形状做"整目录换入"，
 测试 `the enclosing device keeps its newer copy when the peer is older` 立刻失败——
 整目录换入会把对端更旧的副本盖上去。LWW 必须**逐文件**判定。
+
+## U-Sync-Wiring — 插件的同步接线
+
+**已定**（2026-11-30）：
+
+- 插件是一种新的业务实体 kind，落在既有的通用文档表 `extension_entity_rows`
+  （`extensionKind: 'plugin'`），**不改 schema**。
+- 一个 `plugins` family 在业务面上，`payload` 是它的 blob 列；blob kind 是新
+  的 `plugin-dir`，整目录一个 zip（同技能），`data/` 的合并规则在包内声明。
+- **备份按目标分档**：cuplivo 目标的存档带上插件行与文件夹；kelivo 目标丢掉它
+  们（`unreadableKindDispositions` 记录用户损失什么），这正是 `BackupTarget`
+  既有的行为。
+- 「写行」与「推包」是两件事：行在安装/卸载时立即写入或删除，包由同步周期携带，
+  不新增"立即同步"通道。
+- 每插件**「仅本机」**：沿用 MCP 的 `syncBusinessKey('plugin', id)` 机制，语义是
+  "对端看不到"，不是"删掉"。
+- 协议版本 11 → 12：payload 多了一个 `pluginHashes` 字段，两端一起升级。

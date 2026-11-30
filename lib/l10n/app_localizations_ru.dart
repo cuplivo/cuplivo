@@ -22350,4 +22350,154 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       'Удалённый доступ через плагин. Установите @ds-hu/dsh-tailcat-remote на DeepSeek Harness, и Cuplivo сможет открыть его WebUI, не открывая порты.';
+
+  @override
+  String get statsPageRangePreviousMonth => 'Прошлый месяц';
+
+  @override
+  String get statsPageRangePreviousQuarter => 'Прошлый квартал';
+
+  @override
+  String get statsPageSummaryTitle => 'Обзор';
+
+  @override
+  String get statsPageTotalConversations => 'Всего чатов';
+
+  @override
+  String get statsPageTotalMessages => 'Всего сообщений';
+
+  @override
+  String get statsPageInputTokens => 'Входные токены';
+
+  @override
+  String get statsPageOutputTokens => 'Выходные токены';
+
+  @override
+  String get statsPageCachedTokens => 'Кэшированные токены';
+
+  @override
+  String get statsPageLaunchCount => 'Запуски приложения';
+
+  @override
+  String statsPageCost(String currency) {
+    return 'Стоимость ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели без цены',
+      many: '$count моделей без цены',
+      few: '$count модели без цены',
+      one: '$count модель без цены',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => 'Динамика использования';
+
+  @override
+  String get statsPageShowAllTooltip => 'Показать все';
+
+  @override
+  String get sideDrawerSearchHint => 'Поиск по текущему ассистенту';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => 'Режим темы';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => 'Глобальный режим';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint =>
+      'Смахните строку поиска для поиска по теме';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint =>
+      'Смахните строку поиска для глобального поиска';
+
+  @override
+  String get sideDrawerGlobalSearchHint => 'Поиск по всем сессиям';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint =>
+      'Поиск по заголовкам и сообщениям';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => 'Нет подходящих сессий';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return 'Результатов: $count';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return 'Новая версия: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return 'Новая версия: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String get chatInputBarImageMode => 'Режим изображений';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip =>
+      'Отключить режим изображений';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => 'Показывать обновления';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count токенов';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count токенов ($cached из кэша)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count токенов';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count токенов';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count токенов записи в кэш';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown =>
+      'Содержимое станет известно после восстановления';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '$value с (первый ответ)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '$value с (первый вывод)';
+  }
 }

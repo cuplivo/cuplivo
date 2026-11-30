@@ -266,7 +266,6 @@ class GroupDirector {
           // routing, no attachments.
           builtInToolMode: BuiltInToolMode.none,
           skipImageParsing: true,
-          allowImagesApiRouting: false,
           // Registered under the conversation, so Stop cancels this request the
           // way it cancels a speaker's stream.
           requestId: requestId,

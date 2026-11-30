@@ -1,5 +1,4 @@
 import '../../../core/models/usage_event.dart';
-import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
 import 'package:Cuplivo/core/services/conversation_tool_permissions.dart';
@@ -24,8 +23,6 @@ import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/api/builtin_tools.dart' as native_tools;
 import '../../../core/services/api/json_schema_utils.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
-import '../../../core/services/media/chat_image_generation_service.dart';
-import '../../../core/services/media/media_generation_runner.dart';
 import '../../../core/services/media/media_models.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
@@ -645,15 +642,6 @@ class ToolHandlerService {
     try {
       permissionChat = contextProvider.read<ChatService>();
     } catch (_) {}
-    final runner = contextProvider.read<MediaGenerationRunner?>();
-    final imageGeneration = runner == null || permissionChat == null
-        ? null
-        : ChatImageGenerationService(
-            runner: runner,
-            chat: permissionChat,
-            settings: settings,
-          );
-    final imageCalls = <(String, String), Future<ClientToolResult>>{};
     final routes =
         mcpRouteSnapshot ??
         toolSvc.captureRoutesForAssistant(
@@ -764,6 +752,111 @@ class ToolHandlerService {
       final permission = permissionFor(name, toolCallId);
       Future<Object?> execute() async {
         try {
+          if (name == ViewImageTool.name &&
+              (args['image_id'] != null || args['path'] == null)) {
+            if (args['path'] != null && args['image_id'] != null) {
+              return _toolError(
+                error: 'invalid_arguments',
+                message: 'Supply either image_id or path, never both.',
+                tool: name,
+              );
+            }
+            final imageContext = RequestImageContext.current;
+            final chat = permissionChat;
+            if (imageContext == null ||
+                conversationId == null ||
+                chat == null) {
+              return const ClientToolResult(
+                'Image is unavailable in the current conversation context.',
+              );
+            }
+            final imageSettings = await chat.imageContextSettings(
+              conversationId,
+            );
+            if (!imageSettings.allowRecall) {
+              return const ClientToolResult(
+                'Image recall is disabled for this conversation. Ask the user to attach the image again if needed.',
+              );
+            }
+            final allowed = await chat.imageContextHistory(
+              conversationId,
+              throughMessageId: imageContext.targetMessageId,
+            );
+            return imageContext.readImage(
+              (args['image_id'] ?? '').toString(),
+              allowedMessages: allowed.map((m) => m.id).toSet(),
+              excluded: imageSettings.excluded,
+              offset: args['offset'] is int ? args['offset'] as int : 0,
+            );
+          }
+          if (name == ViewImageTool.name && workspaceContext == null) {
+            return _toolError(
+              error: 'tool_disabled',
+              message:
+                  'File viewing requires an enabled workspace image viewer.',
+              tool: name,
+            );
+          }
+          if (name == BrowserToolsService.toolName) {
+            final current = assistant == null
+                ? null
+                : assistantProvider.getById(assistant.id);
+            if (current == null ||
+                !current.localToolIds.contains(LocalToolNames.browser) ||
+                conversationId == null) {
+              return _toolError(
+                error: 'permission_denied',
+                message:
+                    'Browser control is disabled for this assistant or conversation.',
+                tool: name,
+              );
+            }
+            return await BrowserToolsService().handle(
+              conversationId,
+              args,
+              capturePreview: settings.showBrowserPageCards,
+              temporary: _isTemporaryConversation(conversationId),
+            );
+          }
+          if (workspaceContext != null &&
+              workspaceTools != null &&
+              WorkspaceToolsService.toolNames.contains(name)) {
+            return await workspaceTools.handle(
+              workspaceContext,
+              name,
+              args,
+              toolCallId: toolCallId ?? '',
+              approvalService: approvalService,
+              conversationId: conversationId,
+            );
+          }
+
+          if (routes.containsExposedName(name)) {
+            return await approveAndExecuteMcp(name, args, permission);
+          }
+
+          // Search tool
+          if (name == SearchToolService.toolName &&
+              assistant?.searchEnabled == true) {
+            final q = (args['query'] ?? '').toString();
+            return await SearchToolService.executeSearch(q, settings);
+          }
+          if (name == WebFetchToolService.toolName &&
+              assistant?.searchEnabled == true) {
+            return await WebFetchToolService.executeFetch(args, settings);
+          }
+
+          // Memory tools
+          final memoryResult = await _handleMemoryToolCall(
+            name,
+            args,
+            assistant,
+            conversationId: conversationId,
+          );
+          if (memoryResult != null) {
+            return memoryResult;
+          }
+
           // Delegation: answer with a started receipt and let a child
           // conversation do the work. Like drawing, the point is that the reply
           // keeps going — the subagent's conclusion arrives later as its own

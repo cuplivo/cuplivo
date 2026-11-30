@@ -1,8 +1,6 @@
 import '../../home/widgets/model_icon.dart';
 import '../../../desktop/widgets/desktop_adaptive_panes.dart';
 import 'dart:async';
-import 'dart:io' show File;
-import 'dart:convert';
 import 'dart:io' show File, Platform;
 import 'dart:math' as math;
 import 'dart:ui';

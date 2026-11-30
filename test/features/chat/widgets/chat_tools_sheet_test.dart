@@ -28,7 +28,6 @@ import 'package:Cuplivo/features/workspace/pages/workspace_settings_page.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/ios_switch.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
-import 'package:Cuplivo/core/models/image_context.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

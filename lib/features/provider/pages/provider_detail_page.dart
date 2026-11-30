@@ -3,8 +3,6 @@ import '../utils/provider_test_failure.dart';
 import '../widgets/provider_test_details.dart';
 import '../utils/provider_url_editor.dart';
 import '../widgets/provider_input_row.dart';
-import '../widgets/fal_catalog_notice.dart';
-import '../widgets/fal_model_picker.dart';
 import '../widgets/provider_base_url_field.dart';
 import '../widgets/provider_icon_picker.dart';
 import '../widgets/provider_sponsor_card.dart';
@@ -37,11 +35,12 @@ import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
-import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import 'multi_key_manager_page.dart';
 import 'provider_balance_page.dart';
-import 'provider_more_page.dart';
+import 'provider_custom_request_page.dart';
+import 'provider_network_page.dart';
+import '../widgets/request_budget_settings.dart';
 import '../../../core/services/haptics.dart';
 import '../../provider/widgets/provider_balance_badge.dart';
 import '../../provider/widgets/provider_avatar.dart';
@@ -116,7 +115,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _baseCtrl.text = _cfg.baseUrl;
     _baseEditor = ProviderUrlEditor(
       _baseCtrl,
-      autoVersionDisabled: _cfg.isFal || _cfg.autoVersionDisabled,
+      autoVersionDisabled: _cfg.autoVersionDisabled,
     );
     _pathCtrl.text = _cfg.chatPath ?? '/chat/completions';
     _useResp = _cfg.useResponseApi ?? false;
@@ -151,7 +150,29 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    bool isUserAdded(String key) => !SettingsProvider.isBuiltInProvider(key);
+    bool isUserAdded(String key) {
+      const fixed = {
+        'OpenAI',
+        'STA1N API',
+        '10dian-API',
+        'Gemini',
+        'SiliconFlow',
+        'OpenRouter',
+        'Vercel',
+        'DeepSeek',
+        'Tensdaq',
+        'AIhubmix',
+        '随想AI中转站',
+        'MaruCode',
+        '砂糖酒馆',
+        'Aliyun',
+        'Zhipu AI',
+        'Claude',
+        'Grok',
+        'ByteDance',
+      };
+      return !fixed.contains(key);
+    }
 
     final page = Scaffold(
       appBar: AppBar(
@@ -742,8 +763,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         // Top iOS-style section card for key settings
         SectionCard(
           children: [
-            if (!_cfg.isFal && widget.keyName.toLowerCase() != 'kelivoin')
-              _providerKindRow(context),
+            _providerKindRow(context),
             _providerGroupRow(context, groupName: groupName),
             _iosRow(
               context,
@@ -817,7 +837,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                   );
                 },
               ),
-            if (_kind == ProviderKind.openai && !_cfg.isFal)
+            if (_kind == ProviderKind.openai)
               _iosRow(
                 context,
                 label: l10n.providerDetailPageResponseApiTitle,
@@ -829,7 +849,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                   },
                 ),
               ),
-            if (_kind == ProviderKind.openai && !_cfg.isOAuth && !_cfg.isFal)
+            if (_kind == ProviderKind.openai && !_cfg.isOAuth)
               _iosRowWithHelp(
                 context,
                 label: l10n.providerDetailPagePromptCacheKeyTitle,
@@ -902,16 +922,94 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                   },
                 ),
               ),
-            IosNavRow(
-              label: l10n.providerDetailPageMore,
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ProviderMorePage(
-                    providerKey: widget.keyName,
-                    providerDisplayName: widget.displayName,
+            ProviderRequestBudgetRow(providerId: widget.keyName),
+            _TactileRow(
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ProviderNetworkPage(
+                      providerKey: widget.keyName,
+                      providerDisplayName: widget.displayName,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
+              builder: (pressed) {
+                final cs2 = Theme.of(context).colorScheme;
+                final base = cs2.onSurface;
+                final target = pressed
+                    ? (Color.lerp(base, cs2.surface, 0.55) ?? base)
+                    : base;
+                return TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: target),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, color, _) {
+                    final c = color ?? base;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.providerDetailPageNetworkTab,
+                              style: TextStyle(fontSize: 15, color: c),
+                            ),
+                          ),
+                          Icon(Lucide.ChevronRight, size: 16, color: c),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+            _TactileRow(
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ProviderCustomRequestPage(
+                      providerKey: widget.keyName,
+                      providerDisplayName: widget.displayName,
+                    ),
+                  ),
+                );
+              },
+              builder: (pressed) {
+                final cs2 = Theme.of(context).colorScheme;
+                final base = cs2.onSurface;
+                final target = pressed
+                    ? (Color.lerp(base, cs2.surface, 0.55) ?? base)
+                    : base;
+                return TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: target),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, color, _) {
+                    final c = color ?? base;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.providerDetailPageCustomRequestTitle,
+                              style: TextStyle(fontSize: 15, color: c),
+                            ),
+                          ),
+                          Icon(Lucide.ChevronRight, size: 16, color: c),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),
@@ -930,9 +1028,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
               context,
               label: l10n.multiKeyPageKey,
               controller: _keyCtrl,
-              hint: _cfg.isFal
-                  ? l10n.creationFalKeyHint
-                  : l10n.providerDetailPageApiKeyExample,
+              hint: l10n.providerDetailPageApiKeyExample,
               obscure: !_showApiKey,
               enableSuggestions: false,
               mono: _showApiKey,
@@ -963,10 +1059,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
             onCommit: _applyBaseUrlCommit,
           ),
         ],
-        if (_kind == ProviderKind.openai &&
-            !_cfg.isFal &&
-            widget.keyName.toLowerCase() != 'kelivoin' &&
-            !_useResp) ...[
+        if (_kind == ProviderKind.openai && !_useResp) ...[
           const SizedBox(height: 12),
           _inputRow(
             context,
@@ -1026,8 +1119,9 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
             ),
           ],
         ],
+        const SizedBox(height: 12),
         if (widget.keyName.toLowerCase() == 'siliconflow') ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 6),
           Center(
             child: Image.asset(
               Theme.of(context).brightness == Brightness.dark
@@ -1069,13 +1163,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     final hasFailedDetectedModels = _failedDetectedModels(models).isNotEmpty;
     return Stack(
       children: [
-        if (models.isEmpty && cfg.isFal)
-          const Positioned(
-            top: 16,
-            left: 16,
-            right: 16,
-            child: FalCatalogNotice(),
-          ),
         if (models.isEmpty)
           Center(
             child: Column(
@@ -1096,12 +1183,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
           )
         else
           ReorderableListView.builder(
-            header: cfg.isFal
-                ? const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: FalCatalogNotice(),
-                  )
-                : null,
             padding: EdgeInsets.fromLTRB(
               16,
               16,
@@ -1371,6 +1452,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       ],
     );
   }
+
+  // Legacy network tab removed (replaced by ProviderNetworkPage)
 
   Widget _inputRow(
     BuildContext context, {
@@ -2972,10 +3055,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       widget.keyName,
       defaultName: widget.displayName,
     );
-    if (cfg.isFal) {
-      await showFalModelPicker(context, cfg, desktop: false);
-      return;
-    }
     final controller = TextEditingController();
     List<dynamic> items = const [];
     bool loading = true;
@@ -3732,17 +3811,7 @@ class _ModelCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      if (effective.type.isMedia)
-                        ModelCapsulesRow(
-                          model: mediaCapsuleModel(
-                            context.watch<SettingsProvider>().getProviderConfig(
-                              providerKey,
-                            ),
-                            effective,
-                          ),
-                        )
-                      else
-                        ModelTagWrap(model: effective),
+                      ModelTagWrap(model: effective),
                     ],
                   ),
                 ),

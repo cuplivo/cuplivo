@@ -22090,4 +22090,150 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       'Eklenti üzerinden uzaktan erişim. DeepSeek Harness\'a @ds-hu/dsh-tailcat-remote kurun; Cuplivo bir bağlantı noktası açmadan WebUI\'sini açabilir.';
+
+  @override
+  String get statsPageRangePreviousMonth => 'Geçen Ay';
+
+  @override
+  String get statsPageRangePreviousQuarter => 'Geçen Çeyrek';
+
+  @override
+  String get statsPageSummaryTitle => 'Genel Bakış';
+
+  @override
+  String get statsPageTotalConversations => 'Toplam Sohbet';
+
+  @override
+  String get statsPageTotalMessages => 'Toplam Mesaj';
+
+  @override
+  String get statsPageInputTokens => 'Giriş Tokenları';
+
+  @override
+  String get statsPageOutputTokens => 'Çıkış Tokenları';
+
+  @override
+  String get statsPageCachedTokens => 'Önbellek Tokenları';
+
+  @override
+  String get statsPageLaunchCount => 'Uygulama Başlatmaları';
+
+  @override
+  String statsPageCost(String currency) {
+    return 'Maliyet ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model fiyatlandırmasız',
+      one: '$count model fiyatlandırmasız',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => 'Kullanım Eğilimi';
+
+  @override
+  String get statsPageShowAllTooltip => 'Tümünü göster';
+
+  @override
+  String get sideDrawerSearchHint => 'Mevcut asistanda ara';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => 'Konu modu';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => 'Genel mod';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint =>
+      'Konu araması için arama çubuğunu kaydırın';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint =>
+      'Genel arama için arama çubuğunu kaydırın';
+
+  @override
+  String get sideDrawerGlobalSearchHint => 'Tüm oturumlarda ara';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => 'Başlıklarda ve mesajlarda ara';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => 'Eşleşen oturum yok';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '$count sonuç';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return 'Yeni sürüm: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return 'Yeni sürüm: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => 'Bağlantı kopyalandı';
+
+  @override
+  String get chatInputBarImageMode => 'Görsel modu';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => 'Görsel modunu kapat';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => 'Güncellemeleri Göster';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count token';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count token ($cached önbellekte)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count token';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count token';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count önbellek yazma tokenı';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown =>
+      'İçerik geri yüklenene kadar bilinmiyor';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '${value}sn (ilk yanıt)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '${value}sn (ilk çıktı)';
+  }
 }

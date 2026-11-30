@@ -48,10 +48,13 @@ class HomeMobileScaffold extends StatelessWidget {
     required this.onSelectModel,
     required this.canToggleTemporaryConversation,
     required this.temporaryConversationEnabled,
-    required this.onOpenSearchResult,
+    required this.globalSearchMode,
+    required this.globalSearchQuery,
+    required this.onGlobalSearchQueryChanged,
+    required this.onEnterGlobalSearch,
+    required this.onExitGlobalSearch,
+    required this.onOpenGlobalSearchResult,
     this.appBarOverride,
-    this.onOpenCreation,
-    this.creationSelected = false,
     required this.body,
   });
 
@@ -76,15 +79,18 @@ class HomeMobileScaffold extends StatelessWidget {
   final VoidCallback onSelectModel;
   final bool canToggleTemporaryConversation;
   final bool temporaryConversationEnabled;
+  final bool globalSearchMode;
+  final String globalSearchQuery;
+  final ValueChanged<String> onGlobalSearchQueryChanged;
+  final VoidCallback onEnterGlobalSearch;
+  final VoidCallback onExitGlobalSearch;
   final Future<void> Function(
     String conversationId,
     String messageId,
     String? surfaceKey,
   )
-  onOpenSearchResult;
+  onOpenGlobalSearchResult;
   final PreferredSizeWidget? appBarOverride;
-  final VoidCallback? onOpenCreation;
-  final bool creationSelected;
   final Widget body;
 
   @override
@@ -101,16 +107,22 @@ class HomeMobileScaffold extends StatelessWidget {
       drawer: SideDrawer(
         userName: context.watch<UserProvider>().name,
         assistantName: _getAssistantName(context),
-        onOpenCreation: onOpenCreation,
-        creationSelected: creationSelected,
         closePickerTicker: assistantPickerCloseTick,
         loadingConversationIds: loadingConversationIds,
-        onOpenSearchResult: (conversationId, messageId, surfaceKey) {
-          // The drawer leaves while the search page fades, so the page
-          // gives way to the conversation rather than to the sidebar.
-          drawerController.close();
-          return onOpenSearchResult(conversationId, messageId, surfaceKey);
-        },
+        globalSearchMode: globalSearchMode,
+        globalSearchQuery: globalSearchQuery,
+        onGlobalSearchQueryChanged: onGlobalSearchQueryChanged,
+        onEnterGlobalSearch: onEnterGlobalSearch,
+        onExitGlobalSearch: onExitGlobalSearch,
+        onOpenGlobalSearchResult:
+            (conversationId, messageId, surfaceKey) async {
+              await onOpenGlobalSearchResult(
+                conversationId,
+                messageId,
+                surfaceKey,
+              );
+              drawerController.close();
+            },
         onSelectConversation: (id, {closeDrawer = true}) {
           onSelectConversation(id);
           if (closeDrawer) drawerController.close();
@@ -128,9 +140,7 @@ class HomeMobileScaffold extends StatelessWidget {
           resizeToAvoidBottomInset: true,
           extendBodyBehindAppBar: true,
           backgroundColor: Colors.transparent,
-          appBar: creationSelected
-              ? null
-              : appBarOverride ?? _buildAppBar(context, cs),
+          appBar: appBarOverride ?? _buildAppBar(context, cs),
           body: body,
         ),
       ),

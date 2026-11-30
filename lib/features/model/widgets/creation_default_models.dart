@@ -41,7 +41,6 @@ Future<bool> pickCreationDefaultModel(
   final current = settings.creationModel(slot);
   final selected = await showModelSelector(
     context,
-    creationSlot: slot,
     initialProviderKey: current?.providerKey,
     initialModelId: current?.modelId,
   );

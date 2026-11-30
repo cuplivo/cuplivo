@@ -1,4 +1,3 @@
-import '../../../core/models/usage_event.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -7,7 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/chat_message.dart';
-import '../../../core/models/translation_language.dart';
+import '../../../core/models/reasoning_request.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/api/chat_api_service.dart';
@@ -25,13 +24,34 @@ import '../../home/utils/model_display_helper.dart';
 import '../../settings/widgets/language_select_sheet.dart';
 import '../controllers/selection_translation_controller.dart';
 import 'quote_chip.dart' show selectionUsesDesktop;
+import '../../../core/models/translation_language.dart';
 
-Future<void> showSelectionTranslationPanel(
-  BuildContext context, {
-  required ChatMessage message,
-  required String text,
-  required Rect anchor,
-}) async {
+/// Where a selection's translation runs: the model to ask, the conversation
+/// whose provider session it belongs to, and the reasoning preference.
+///
+/// A rendered document has no message, so its conversation may be null; the
+/// request still runs against the selected model.
+@immutable
+class SelectionTranslationTarget {
+  const SelectionTranslationTarget({
+    this.providerKey,
+    this.modelId,
+    this.conversationId,
+    this.reasoning = ReasoningRequest.off,
+  });
+
+  final String? providerKey;
+  final String? modelId;
+  final String? conversationId;
+  final ReasoningRequest reasoning;
+}
+
+/// A message's translation target: the configured translation override, or the
+/// model the conversation is already using.
+SelectionTranslationTarget selectionTranslationForMessage(
+  BuildContext context,
+  ChatMessage message,
+) {
   final settings = context.read<SettingsProvider>();
   final chat = context.read<ChatService>();
   final conversation = chat.getConversation(message.conversationId);
@@ -43,10 +63,52 @@ Future<void> showSelectionTranslationPanel(
     conversation: conversation,
     assistant: assistant,
   );
-  final providerKey = settings.translateModelProvider ?? current.providerKey;
-  final model = settings.translateModelId ?? current.modelId;
+  return SelectionTranslationTarget(
+    providerKey: settings.translateModelProvider ?? current.providerKey,
+    modelId: settings.translateModelId ?? current.modelId,
+    conversationId: message.conversationId,
+    reasoning: settings.translateGenerationReasoningFor(assistant),
+  );
+}
+
+/// A document's translation target: the same chain, but the conversation is
+/// whatever is open behind the tool, and may be absent.
+SelectionTranslationTarget selectionTranslationForDocument(
+  BuildContext context,
+) {
+  final settings = context.read<SettingsProvider>();
+  final chat = context.read<ChatService>();
+  final conversationId = chat.currentConversationId;
+  final conversation = conversationId == null
+      ? null
+      : chat.getConversation(conversationId);
+  final assistant = context
+      .read<AssistantProvider>()
+      .resolveConversationAssistant(conversation?.assistantId);
+  final current = resolveChatModel(
+    settings,
+    conversation: conversation,
+    assistant: assistant,
+  );
+  return SelectionTranslationTarget(
+    providerKey: settings.translateModelProvider ?? current.providerKey,
+    modelId: settings.translateModelId ?? current.modelId,
+    conversationId: conversationId,
+    reasoning: settings.translateGenerationReasoningFor(assistant),
+  );
+}
+
+Future<void> showSelectionTranslationPanel(
+  BuildContext context, {
+  required String text,
+  required Rect anchor,
+  required SelectionTranslationTarget target,
+}) async {
+  final settings = context.read<SettingsProvider>();
+  final providerKey = target.providerKey;
+  final model = target.modelId;
   final prompt = settings.translatePrompt;
-  final reasoning = settings.translateGenerationReasoningFor(assistant);
+  final reasoning = target.reasoning;
   final labels = AppLocalizations.of(context)!;
   final controller = SelectionTranslationController(
     text: text,
@@ -56,21 +118,15 @@ Future<void> showSelectionTranslationPanel(
         throw StateError(labels.homePagePleaseSetupTranslateModel);
       }
       final stream = ChatApiService.sendMessageStream(
-        attribution: UsageAttribution(
-          UsagePurpose.translate,
-          conversationId: message.conversationId,
-          messageId: message.id,
-        ),
-        conversationId: message.conversationId,
+        conversationId: target.conversationId,
         config: settings.getProviderConfig(providerKey),
         modelId: model,
         messages: [
           {
             'role': 'user',
-            'content': formatTranslationPrompt(
-              prompt,
-              sourceText: text,
-              targetLanguage: language,
+            'content': prompt.replaceAllMapped(
+              RegExp(r'\{source_text\}|\{target_lang\}'),
+              (match) => match[0] == '{source_text}' ? text : language,
             ),
           },
         ],
@@ -89,10 +145,15 @@ Future<void> showSelectionTranslationPanel(
       (locale.languageCode == 'zh'
           ? (locale.scriptCode == 'Hant' ? 'zh-TW' : 'zh-CN')
           : locale.languageCode);
-  final initial = selectionTranslationLanguage(
-    settings.visibleTranslationLanguages,
-    preferred,
-  );
+  final initial =
+      supportedLanguages
+          .where(
+            (language) =>
+                language.code == preferred ||
+                language.displayName == preferred,
+          )
+          .firstOrNull ??
+      supportedLanguages.first;
   Widget panel(BuildContext context) => SelectionResultPanel(
     controller: controller,
     initialLanguage: initial,
@@ -179,16 +240,13 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
 
   Future<void> _selectLanguage() async {
     final l10n = AppLocalizations.of(context)!;
-    final languages = context
-        .read<SettingsProvider>()
-        .visibleTranslationLanguages;
     LanguageOption? selected;
     if (selectionUsesDesktop) {
       await showDesktopAnchoredMenu(
         context,
         anchorKey: _languageAnchor,
         items: [
-          for (final language in languages)
+          for (final language in supportedLanguages)
             DesktopContextMenuItem(
               label: languageDisplayName(l10n, language),
               checked: language.code == _language.code,
@@ -202,7 +260,7 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
         title: l10n.languageSelectSheetTitle,
         selected: _language,
         items: [
-          for (final language in languages)
+          for (final language in supportedLanguages)
             OptionSheetItem(
               value: language,
               label: languageDisplayName(l10n, language),
@@ -210,9 +268,8 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
         ],
       );
     }
-    final language = selected;
-    if (!mounted || language == null || language.code == _language.code) return;
-    setState(() => _language = language);
+    if (!mounted || selected == null || selected == _language) return;
+    setState(() => _language = selected!);
     widget.onLanguageChanged?.call(_language);
     unawaited(widget.controller.translate(_language.displayName));
   }

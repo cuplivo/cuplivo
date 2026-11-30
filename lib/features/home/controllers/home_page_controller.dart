@@ -18,17 +18,24 @@ import '../../../core/services/app_exit_flush.dart';
 import '../../scheduled_tasks/scheduled_task_preparation_binding.dart';
 import '../../../core/services/scheduled_tasks_service.dart';
 import '../../scheduled_tasks/scheduled_task_runner.dart';
+import '../services/tool_approval_service.dart';
+import '../../subagent/services/subagent_coordinator.dart';
+import '../../subagent/services/subagent_model.dart' show resolveSubagentModel;
+import '../../subagent/services/subagent_target.dart';
 import 'dart:async';
-import '../../../desktop/chat_history_dialog.dart';
 import 'package:flutter/foundation.dart' show listEquals, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/models/chat_input_data.dart';
+import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_message.dart';
+import '../../../core/models/group_chat.dart';
 import '../../../core/models/message_part.dart';
+import '../../../core/models/chat_owner.dart';
 import '../../../core/models/conversation.dart';
+import '../../../core/models/queued_turn.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/models/workspace_binding.dart';
 import '../../../core/providers/workspace_provider.dart';
@@ -42,10 +49,12 @@ import '../../../core/providers/quick_phrase_provider.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
 import '../../../core/providers/memory_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../subagent/services/subagent_rules.dart';
 import '../../../core/utils/scheduler_idle.dart';
 import '../../../core/services/tts/tts_text_selection.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/services/proactive_care_alarm_service.dart';
 import '../../../core/services/mobile_background.dart';
 import '../../../core/services/screen_wakelock.dart';
 import '../../../l10n/app_localizations.dart';
@@ -62,7 +71,6 @@ import '../../chat/widgets/message_more_sheet.dart';
 import '../../chat/widgets/message_export_sheet.dart';
 import '../../../desktop/message_edit_dialog.dart';
 import '../../../desktop/hotkeys/chat_action_bus.dart';
-import '../../search/pages/conversation_search_page.dart';
 import '../../../desktop/hotkeys/sidebar_tab_bus.dart';
 import 'chat_controller.dart';
 import 'stream_controller.dart' as stream_ctrl;
@@ -75,6 +83,7 @@ import '../services/message_generation_service.dart';
 import '../services/local_tools_service.dart';
 import '../services/ask_user_interaction_service.dart';
 import '../services/ocr_service.dart';
+import '../../../core/providers/group_chat_provider.dart';
 import '../services/translation_service.dart';
 import '../services/file_upload_service.dart';
 import '../services/composer_document_route.dart';
@@ -127,7 +136,6 @@ class HomePageController extends ChangeNotifier {
     required TextEditingController inputController,
     required ChatInputBarController mediaController,
     required ScrollController scrollController,
-    ModalRoute<dynamic>? Function()? readHomeRoute,
     bool? isAndroidOverride,
   }) : this._(
          context,
@@ -138,7 +146,6 @@ class HomePageController extends ChangeNotifier {
          inputController,
          mediaController,
          scrollController,
-         readHomeRoute ?? () => ModalRoute.of(context),
          isAndroid: isAndroidOverride ?? PlatformUtils.isAndroid,
        );
 
@@ -150,8 +157,7 @@ class HomePageController extends ChangeNotifier {
     this._inputFocus,
     this._inputController,
     this._mediaController,
-    this._scrollController,
-    this._readHomeRoute, {
+    this._scrollController, {
     required this._isAndroid,
   }) {
     _initialize();
@@ -162,7 +168,6 @@ class HomePageController extends ChangeNotifier {
   // ============================================================================
 
   final BuildContext _context;
-  final ModalRoute<dynamic>? Function() _readHomeRoute;
   final TickerProvider _vsync;
   final GlobalKey<ScaffoldState> _scaffoldKey;
   final GlobalKey _inputBarKey;
@@ -206,9 +211,6 @@ class HomePageController extends ChangeNotifier {
   /// transitions check it to discard their pre-commit work.
   int _switchSerial = 0;
   int _messageJumpSerial = 0;
-  // A committed conversation switch resets scrolling, but still belongs to
-  // the source link that initiated it. Only a new navigation supersedes it.
-  int _sourceNavigationIntent = 0;
   bool _messageJumpInProgress = false;
   bool _findingMessage = false;
   final findViewportSnapshot = SnapshotController();
@@ -260,6 +262,9 @@ class HomePageController extends ChangeNotifier {
   int _selectionEpoch = 0;
   bool _openingSelectionExport = false;
 
+  // Desktop drag-and-drop
+  bool _isDragHovering = false;
+
   // App and route visibility determine whether a completion notification
   // would add value or merely duplicate content already on screen.
   bool _homeRouteVisible = true;
@@ -289,9 +294,13 @@ class HomePageController extends ChangeNotifier {
   ValueChanged<String>? onFindTextChanged;
   ValueChanged<String>? onFindGenerationFinished;
 
-  // Shared by search and artwork jumps so recycling a row cannot replay it.
+  // Desktop global-search mode
+  bool _isGlobalSearchMode = false;
+  String _globalSearchQuery = '';
+
+  // Message-level spotlight target after selecting a global search result
   String? _spotlightMessageId;
-  late final AnimationController _spotlightFade;
+  int _spotlightToken = 0;
 
   // Input bar measurement
   double _inputBarHeight = 72;
@@ -613,7 +622,6 @@ class HomePageController extends ChangeNotifier {
   void _applyComposerValue(
     ComposerDraftInput input, {
     bool resetHistory = true,
-    DraftSubmission? completedEdit,
   }) {
     final wasApplying = _applyingComposer;
     _applyingComposer = true;
@@ -630,11 +638,7 @@ class HomePageController extends ChangeNotifier {
               : input.selectionExtent.clamp(0, input.text.length),
         ),
       );
-      _mediaController.restoreDraft(
-        input,
-        resetHistory: resetHistory,
-        completedEdit: completedEdit,
-      );
+      _mediaController.restoreDraft(input, resetHistory: resetHistory);
       if (_inputController case final MessageEditingController document) {
         document.resumeInput();
       }
@@ -700,13 +704,16 @@ class HomePageController extends ChangeNotifier {
   bool get selecting => _selecting;
   Set<String> get selectedItems => _selectedItems;
   int get selectedCount => _selectedItems.length;
+  bool get isDragHovering => _isDragHovering;
   bool get tabletSidebarOpen =>
       _compactDesktop ? _compactSidebarOpen : _tabletSidebarOpen;
   double get embeddedSidebarWidth => _embeddedSidebarWidth;
   double get inputBarHeight => _inputBarHeight;
   bool get desktopUiInited => _desktopUiInited;
+  bool get isGlobalSearchMode => _isGlobalSearchMode;
+  String get globalSearchQuery => _globalSearchQuery;
   String? get spotlightMessageId => _spotlightMessageId;
-  Animation<double> get spotlightOpacity => _spotlightFade.view;
+  int get spotlightToken => _spotlightToken;
   UserMessageEditState? get userMessageEditState => _userMessageEditState;
   bool get isUserMessageEditActive => _userMessageEditState != null;
 
@@ -753,13 +760,124 @@ class HomePageController extends ChangeNotifier {
   bool get isCurrentConversationLoading =>
       _viewModel.isCurrentConversationLoading;
 
-  QueuedChatInput? get currentQueuedInput => _viewModel.currentQueuedInput;
+  /// What the subagent coordinator needs from this page.
+  ///
+  /// The coordinator is provided above the page (the tool handler reads it from
+  /// its own context) while a turn can only be started here, so the page hands
+  /// over the three capabilities once and takes them back when it goes away.
+  SubagentHost buildSubagentHost() => SubagentHost(
+    turnStarter:
+        ({
+          required conversationId,
+          required assistant,
+          required task,
+          delegator,
+          target,
+        }) => startSubagentTurn(
+          conversationId: conversationId,
+          assistant: assistant,
+          task: task,
+          delegator: delegator,
+          target: target,
+        ),
+    enqueueResult:
+        ({
+          required parentConversationId,
+          required notice,
+          required assistant,
+          required followUp,
+        }) => _viewModel.enqueueQueuedTurn(
+          QueuedSubagentResult(
+            parentConversationId,
+            notice: notice,
+            assistant: assistant,
+            followUp: followUp,
+          ),
+        ),
+    waitReasonFor: _waitReasonForChild,
+    enqueueMail: ({required conversationId, required message}) => _viewModel
+        .enqueueMail(conversationId: conversationId, message: message),
+    isTurnRunning: (conversationId) =>
+        _viewModel.isConversationBusy(conversationId),
+    hasPendingMail: (conversationId) =>
+        _viewModel.hasPendingMail(conversationId),
+    openConversation: (conversationId) {
+      unawaited(switchConversationAnimated(conversationId));
+    },
+    cancelTurn: (conversationId) =>
+        _viewModel.cancelGenerationOf(conversationId),
+  );
+
+  /// Why a child conversation is parked, if it is: `ask_user` first because it
+  /// is the answer the user has to type, then an approval.
+  SubagentWaitReason? _waitReasonForChild(String childConversationId) {
+    if (!_context.mounted) return null;
+    try {
+      final askUser = _context.read<AskUserInteractionService>();
+      if (askUser.pendingRequests.values.any(
+        (request) => request.conversationId == childConversationId,
+      )) {
+        return SubagentWaitReason.answer;
+      }
+    } catch (_) {}
+    try {
+      final approval = _context.read<ToolApprovalService>();
+      if (approval.pendingRequests.any(
+        (request) => request.conversationId == childConversationId,
+      )) {
+        return SubagentWaitReason.approval;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Runs one whole turn in [conversationId] on behalf of a subagent.
+  ///
+  /// [assistant] is the target — who the child runs as — and [delegator] is who
+  /// handed the task over. They differ when the task was named to another
+  /// assistant, and the pair is what the model override is resolved from.
+  Future<SubagentTurnStart> startSubagentTurn({
+    required String conversationId,
+    required Assistant assistant,
+    required String task,
+    Assistant? delegator,
+    SubagentTarget? target,
+  }) async {
+    final conversation = _chatService.getConversation(conversationId);
+    if (conversation == null) {
+      return const SubagentTurnStart.refused('conversation_missing');
+    }
+    final model = resolveSubagentModel(delegator ?? assistant, target: target);
+    final result = await _viewModel.sendScheduledMessage(
+      input: ChatInputData(text: task),
+      conversation: conversation,
+      assistant: assistant,
+      modelOverride: model == null
+          ? null
+          : (providerKey: model.providerId, modelId: model.modelId),
+      scheduledNotify: false,
+      scheduledPreview: false,
+    );
+    if (!result.success) {
+      return SubagentTurnStart.refused(result.errorMessage ?? 'turn_failed');
+    }
+    final runId = result.generationRunId;
+    if (runId == null) {
+      return const SubagentTurnStart.refused('run_missing');
+    }
+    return SubagentTurnStart.started(runId: runId);
+  }
+
+  QueuedUserInput? get currentQueuedInput => _viewModel.currentQueuedInput;
   bool get currentQueuedInputPaused => _viewModel.currentQueuedInputPaused;
   bool get isCurrentConversationCompressing =>
       _viewModel.currentCompressionTask?.active ?? false;
 
   ValueNotifier<String?> get processingFilesMessageId =>
       _viewModel.processingFilesMessageId;
+
+  /// Delivers every due proactive care letter (start/resume catch-up).
+  Future<int> deliverDueProactiveCare() => _viewModel.deliverDueProactiveCare();
 
   bool get isTemporaryConversation =>
       _chatService.isTemporaryConversation(currentConversation?.id);
@@ -793,17 +911,6 @@ class HomePageController extends ChangeNotifier {
   }
 
   void _initializeAnimations() {
-    _spotlightFade =
-        AnimationController(
-          vsync: _vsync,
-          duration: const Duration(milliseconds: 1200),
-        )..addStatusListener((status) {
-          if (status == AnimationStatus.dismissed &&
-              _spotlightMessageId != null) {
-            _spotlightMessageId = null;
-            notifyListeners();
-          }
-        });
     _convoFadeController = AnimationController(
       vsync: _vsync,
       duration: const Duration(milliseconds: 180),
@@ -1011,6 +1118,18 @@ class HomePageController extends ChangeNotifier {
           message: l10n.homePagePleaseSelectModel,
           type: NotificationType.warning,
         );
+      } else if (warning == 'group_unavailable') {
+        showAppSnackBar(
+          _context,
+          message: l10n.groupChatUnavailableWarning,
+          type: NotificationType.warning,
+        );
+      } else if (warning == 'group_director_fallback') {
+        showAppSnackBar(
+          _context,
+          message: l10n.groupChatDirectorFallbackWarning,
+          type: NotificationType.warning,
+        );
       }
     };
     _viewModel.onScrollToBottom = () {
@@ -1138,6 +1257,14 @@ class HomePageController extends ChangeNotifier {
         case ChatAction.newTopic:
           unawaited(createNewConversationAnimated());
           break;
+        case ChatAction.openSearch:
+          // The desk ct hotkey opens the drawer's search; this shell routes
+          // search through the drawer's own field.
+          break;
+        case ChatAction.openHistory:
+          // v1.3.8's hotkey for the history dialog. This shell opens history
+          // from the drawer instead, so the bus value is accepted and ignored.
+          break;
         case ChatAction.toggleLeftPanelTopics:
         case ChatAction.toggleLeftPanelAssistants:
           if (settingsProvider.desktopTopicPosition ==
@@ -1164,29 +1291,17 @@ class HomePageController extends ChangeNotifier {
             });
           }
           break;
-        case ChatAction.openHistory:
-          if (isDesktopPlatform && _readHomeRoute()?.isCurrent != false) {
-            unawaited(_openDesktopHistory(ctx));
-          }
-          break;
         case ChatAction.switchModel:
           unawaited(showModelSelectSheet(ctx, controller: this));
           break;
-        case ChatAction.openSearch:
-          if (_readHomeRoute()?.isCurrent != false) unawaited(_openSearch());
+        case ChatAction.enterGlobalSearch:
+          enterGlobalSearchMode(preserveQuery: true);
+          break;
+        case ChatAction.exitGlobalSearch:
+          exitGlobalSearchMode(clearQuery: true);
           break;
       }
     });
-  }
-
-  Future<void> _openDesktopHistory(BuildContext context) async {
-    final id = await showChatHistoryDesktopDialog(
-      context,
-      assistantId: context.read<AssistantProvider>().currentAssistantId,
-    );
-    if (context.mounted && id != null && id.isNotEmpty) {
-      await switchConversationAnimated(id);
-    }
   }
 
   void _setupNotificationActions() {
@@ -1217,7 +1332,7 @@ class HomePageController extends ChangeNotifier {
   void _handleNotificationConversationTap(String conversationId) {
     _pendingNotificationConversationId = conversationId;
     if (_context.mounted) {
-      final homeRoute = _readHomeRoute();
+      final homeRoute = ModalRoute.of(_context);
       if (homeRoute != null && !homeRoute.isCurrent) {
         Navigator.of(_context).popUntil(
           (route) =>
@@ -1243,6 +1358,21 @@ class HomePageController extends ChangeNotifier {
         final conversationId = _pendingNotificationConversationId!;
         _pendingNotificationConversationId = null;
         if (_chatService.getConversation(conversationId) == null) {
+          // A tap on a notification whose run was deleted, or a link whose
+          // conversation is not on this device (it never synced here): say so
+          // rather than swallowing the tap.
+          if (_context.mounted) {
+            showAppSnackBar(
+              _context,
+              message: AppLocalizations.of(_context)!.conversationLinkMissing,
+              type: NotificationType.info,
+            );
+          }
+          // Nothing may survive for an id that is gone. The anchor that arrived
+          // with it would scroll a later, anchor-less open of this id to a
+          // message of this dead request, and the pending composer text would be
+          // pasted into whatever conversation opens next.
+          NotificationService.takePendingMessageId(conversationId);
           NotificationService.takePendingComposerText(conversationId);
           continue;
         }
@@ -1332,29 +1462,6 @@ class HomePageController extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> prefillCreationImage(String path) async {
-    final conversationId = currentConversation?.id;
-    if (conversationId == null || !_context.mounted || _composerDisposed) {
-      return false;
-    }
-    await _activateComposerDraft();
-    if (!_context.mounted ||
-        _composerDisposed ||
-        currentConversation?.id != conversationId ||
-        _mediaController.restoringDraft ||
-        _userMessageEditState != null ||
-        (_composerDrafts != null &&
-            (_composerOwner != conversationId ||
-                _mediaController.draftOwnerId != conversationId))) {
-      return false;
-    }
-    _mediaController.capture().enqueueImages([
-      path,
-    ], _context.read<SettingsProvider>().resolveImageCompressConfig());
-    _inputFocus.requestFocus();
-    return true;
-  }
-
   /// A delayed page task follows the restored editor, never the visible chat
   /// that happened to replace it while its draft was loading.
   void _appendPendingBrowserTaskDraft(String conversationId) {
@@ -1387,106 +1494,66 @@ class HomePageController extends ChangeNotifier {
     _handleNotificationConversationTap(conversationId);
   }
 
-  Future<void> _openSearch() async {
-    final target = await showConversationSearch(_context);
-    if (target == null || _composerDisposed) return;
-    closeCompactSidebar();
-    await openSearchResult(
-      conversationId: target.conversationId,
-      messageId: target.messageId ?? '',
-      surfaceKey: target.surfaceKey,
-    );
+  void enterGlobalSearchMode({bool preserveQuery = true}) {
+    _isGlobalSearchMode = true;
+    if (_compactDesktop) _compactSidebarOpen = true;
+    if (!preserveQuery) _globalSearchQuery = '';
+    notifyListeners();
+  }
+
+  void exitGlobalSearchMode({bool clearQuery = true}) {
+    _isGlobalSearchMode = false;
+    if (clearQuery) _globalSearchQuery = '';
+    notifyListeners();
+  }
+
+  void setGlobalSearchQuery(String value) {
+    if (_globalSearchQuery == value) return;
+    _globalSearchQuery = value;
+    notifyListeners();
   }
 
   final uiSearchNavigation = UiSearchNavigation();
 
-  Future<void> openSearchResult({
+  Future<void> openGlobalSearchResult({
     required String conversationId,
     required String messageId,
     String? surfaceKey,
   }) async {
-    if (await _switchForSourceJump(conversationId) && messageId.isNotEmpty) {
-      await scrollToMessageId(
-        messageId,
-        surfaceKey: surfaceKey,
-        spotlight: true,
-      );
+    await switchConversationAnimated(conversationId);
+    // Wait one extra frame so the new conversation's indexed message list is
+    // attached before resolving the target.
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+    } catch (_) {}
+    if (messageId.isNotEmpty) {
+      await scrollToMessageId(messageId, surfaceKey: surfaceKey);
+      _spotlightMessageId = messageId;
+      _spotlightToken++;
+      notifyListeners();
     }
-  }
-
-  Future<bool> _switchForSourceJump(String conversationId) async {
-    final switching = switchConversationAnimated(conversationId);
-    final intent = _sourceNavigationIntent;
-    await switching;
-    // The new conversation's indexed message list is attached on the next frame.
-    await WidgetsBinding.instance.endOfFrame;
-    return !_composerDisposed &&
-        intent == _sourceNavigationIntent &&
-        currentConversation?.id == conversationId;
-  }
-
-  Future<bool> openMessageSource({
-    required String conversationId,
-    required String messageId,
-    required bool Function() stillCurrent,
-    required bool selectVersion,
-  }) async {
-    if (!stillCurrent() ||
-        !selectVersion &&
-            (isTemporaryConversation ||
-                _chatService.isTemporaryConversation(conversationId))) {
-      return false;
-    }
-    _cancelMessageJump();
-    final intent = _sourceNavigationIntent;
-    // Storage already resolved the selected revision. Only artwork may need
-    // the original group/version to reveal an inactive revision.
-    final source = selectVersion
-        ? (await _chatService.loadMessagesByIds([messageId])).firstOrNull
-        : null;
-    if (_composerDisposed ||
-        intent != _sourceNavigationIntent ||
-        !stillCurrent() ||
-        selectVersion && source?.conversationId != conversationId) {
-      return false;
-    }
-    if (!await _switchForSourceJump(conversationId) || !stillCurrent()) {
-      return false;
-    }
-    return scrollToMessageId(
-      messageId,
-      stillCurrent: stillCurrent,
-      spotlight: true,
-      selectMissingRevision: source == null
-          ? null
-          : (current) async {
-              final groupId = source.groupId ?? source.id;
-              await setSelectedVersion(
-                groupId,
-                source.version,
-                stillCurrent: current,
-              );
-              return versionSelections[groupId] == source.version;
-            },
-    );
-  }
-
-  void _showSpotlight(String messageId) {
-    if (!_context.mounted ||
-        MediaQuery.maybeDisableAnimationsOf(_context) == true) {
-      return;
-    }
-    _spotlightMessageId = messageId;
-    _spotlightFade.reverse(from: 1);
-    notifyListeners();
   }
 
   Future<void> initChat() async {
     final prefs = _context.read<SettingsProvider>();
     final assistantProvider = _context.read<AssistantProvider>();
+    // Absent only in harnesses that mount no group store; the app always has one.
+    GroupChatProvider? groups;
     try {
-      // The two startups are independent of each other.
-      await Future.wait([assistantProvider.loaded, _chatService.init()]);
+      groups = _context.read<GroupChatProvider>();
+    } catch (_) {}
+    try {
+      // The startups are independent of each other, except for the group list:
+      // a topic inside a group is not owned by the selected assistant, so it
+      // paints no wallpaper and no gradient — restoring one before that list is
+      // read puts the previous assistant's artwork behind it for a frame. It is
+      // one table read, and it is what makes "whose chat is open" answerable
+      // from the first frame.
+      await Future.wait([
+        assistantProvider.loaded,
+        _chatService.init(),
+        if (groups != null) groups.loaded,
+      ]);
       if (prefs.newChatOnLaunch) {
         await _createNewConversation();
       } else {
@@ -1546,6 +1613,48 @@ class HomePageController extends ChangeNotifier {
               onConversation,
             );
         await ScheduledTasksService.instance.attach(executor);
+      }
+      if (ProactiveCareAlarmService.isSupported) {
+        // Letter alarms: native fires hand off to the provider stack here;
+        // then re-arm everything still pending in the database.
+        await ProactiveCareAlarmService.attach(
+          (conversationId, expectedAt) =>
+              _viewModel.deliverProactiveCareSchedule(
+                conversationId: conversationId,
+                expectedAt: expectedAt,
+              ),
+        );
+        if (!_context.mounted) return;
+        final assistants = _context.read<AssistantProvider>();
+        await ProactiveCareAlarmService.rescheduleAll(
+          conversations: _chatService.getAllConversations(),
+          assistants: assistants.chatAssistants,
+          assistantStoreLoaded: assistants.isLoaded,
+        );
+        // iOS: the arrival notification is the only carrier a suspended app
+        // has, and the adapter refuses to register one without a notification
+        // grant. This is the first moment the re-arm above has spoken, so it is
+        // the first moment "an arm was refused" is knowable — ask once, then
+        // arm the letters again with the grant in hand. Not awaited: the dialog
+        // belongs to the system and must not hold up the first frame.
+        unawaited(
+          ProactiveCareAlarmService.ensureIosArrivalPermission(
+            rearm: () => ProactiveCareAlarmService.rescheduleAll(
+              conversations: _chatService.getAllConversations(),
+              assistants: assistantProvider.chatAssistants,
+              assistantStoreLoaded: assistantProvider.isLoaded,
+            ),
+          ),
+        );
+        // A notification-tap cold start resumed before this point and its
+        // catch-up could only see an empty conversation cache. This is the
+        // first moment it can see a schedule, and the re-arm just ran above,
+        // so kick off the overdue catch-up here. Deliberately not awaited: the
+        // `finally` below has to stay free to open the tapped conversation, and
+        // the letter reloads the window itself the moment it is stored
+        // (`onLetterPersisted`), so waiting here would only freeze the very
+        // screen the user just opened.
+        unawaited(_viewModel.deliverDueProactiveCare());
       }
     } finally {
       _startupConversationPending = false;
@@ -1651,19 +1760,9 @@ class HomePageController extends ChangeNotifier {
       return _sendComposerMessage(input);
     }
     try {
-      final textLimitBytes = _context
-          .read<SettingsProvider>()
-          .textAttachmentLimitBytes;
       final prepared = await drafts.prepareSubmissionInput(
         input,
-        onDocumentCopied: (doc, source, beforeCopy, destination) =>
-            _mediaController.documentCache.reusePublishedCopy(
-              doc,
-              source,
-              beforeCopy,
-              destination,
-              textLimitBytes: textLimitBytes,
-            ),
+        onDocumentCopied: _mediaController.documentCache.reusePublishedCopy,
       );
       final result = await _sendComposerMessage(prepared);
       if (result == ChatInputSubmissionResult.queued) return result;
@@ -1696,22 +1795,22 @@ class HomePageController extends ChangeNotifier {
     }
   }
 
-  bool _canFinishSubmittedEdit(DraftSubmission submission) {
-    final draft = _composerDrafts?.peek(submission.conversationId);
-    return draft != null &&
-        draft.submissionId == null &&
-        draft.editMessageId == submission.editMessageId &&
-        draft.edit?.isEmpty == true;
-  }
-
   Future<void> _finishComposerSubmission(DraftSubmission submission) async {
     final drafts = _composerDrafts!;
+    // The widget still owns the live edit during persistence. Release an empty
+    // edit only when its UI can be updated in the same synchronous step.
     await drafts.finishSubmission(submission, preserveEdit: true);
-    if (!_canFinishSubmittedEdit(submission)) return;
+    final draft = drafts.peek(submission.conversationId);
+    if (draft == null ||
+        draft.submissionId != null ||
+        draft.editMessageId != submission.editMessageId ||
+        draft.edit?.isEmpty != true) {
+      return;
+    }
     if (!_composerDisposed &&
         _composerOwner == submission.conversationId &&
         _userMessageEditState?.messageId == submission.editMessageId) {
-      _exitUserMessageEdit(clearDraft: false, completedEdit: submission);
+      _exitUserMessageEdit(clearDraft: false);
     } else {
       drafts.endEdit(submission.conversationId);
     }
@@ -1796,7 +1895,9 @@ class HomePageController extends ChangeNotifier {
           _userMessageEditState?.messageId == editState.messageId) {
         _exitUserMessageEdit(clearDraft: false);
       }
-      await regenerateAtMessage(newMsg);
+      await regenerateAtMessage(
+        newMsg,
+      );
       return ChatInputSubmissionResult.sent;
     }
     if (currentConversation == null) {
@@ -1917,6 +2018,43 @@ class HomePageController extends ChangeNotifier {
     bool omitImages = false,
   }) async {
     if (currentConversation == null) return;
+    final target = _chatService.getConversation(message.conversationId);
+    if (target == null) return;
+    // A group regenerates per message. The user turn re-asks the whole round —
+    // who answers is the director's decision, so "say that again" belongs to
+    // the message that opened it. A member's reply re-asks that member alone:
+    // same author, same model, a new version. That is the single-owner path
+    // with two group facts added, so it keeps the preflight, the confirmations
+    // and the context guards instead of growing a second way to write a reply —
+    // including "delete the messages below", which stays the user's setting.
+    final group = _groupChatFor(target);
+    Assistant? groupSpeaker;
+    var groupMembers = const <Assistant>[];
+    if (group != null) {
+      if (message.role == 'user') {
+        final success = await _viewModel.restartGroupRound(
+          conversation: target,
+          userMessage: message,
+        );
+        if (success) notifyListeners();
+        return;
+      }
+      final assistants = _context.read<AssistantProvider>();
+      final senderId = message.senderId;
+      groupSpeaker = senderId == null ? null : assistants.getById(senderId);
+      groupMembers = [
+        for (final id in group.memberIds)
+          if (assistants.getById(id) case final member?) member,
+      ];
+      // The group is there but nobody is in it: say so. A reply with no author
+      // left is a different state — the timeline does not offer the action for
+      // it — and there is nothing to ask, so it stays quiet.
+      if (groupMembers.isEmpty) {
+        _viewModel.onWarning?.call('group_unavailable');
+        return;
+      }
+      if (groupSpeaker == null) return;
+    }
     final deletingTail = _context
         .read<SettingsProvider>()
         .regenerateDeleteTrailingMessages;
@@ -1967,9 +2105,48 @@ class HomePageController extends ChangeNotifier {
       omitImages: omitImages,
       assistantAsNewReply: assistantAsNewReply,
       expectedContextState: approved,
+      assistantOverride: groupSpeaker,
+      group: group,
+      members: groupMembers,
     );
     if (success) {
       notifyListeners();
+    }
+  }
+
+  /// Whether a group row exists for [groupChatId].
+  ///
+  /// Guarded: the controller is also exercised in trees that do not provide the
+  /// group list, and there nothing can be a live group.
+  bool _hasGroupChat(String? groupChatId) =>
+      _groupChatExists(groupChatId) == true;
+
+  /// The group a conversation is a topic of, or null when it is not one.
+  ///
+  /// Guarded like [_groupChatExists]: a reduced tree has no group list, and
+  /// there nothing can be a live group.
+  GroupChat? _groupChatFor(Conversation conversation) {
+    final groupChatId = conversation.groupChatId;
+    if (groupChatId == null) return null;
+    try {
+      return _context.read<GroupChatProvider>().byId(groupChatId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whether [groupChatId] names a live group, or null when this tree has no
+  /// group list at all and the answer cannot be known.
+  ///
+  /// The difference matters where the claim is *carried* rather than acted on: a
+  /// reduced host must keep the topic where it is, while a real host has to stop
+  /// a topic from following a group that is gone.
+  bool? _groupChatExists(String? groupChatId) {
+    if (groupChatId == null) return false;
+    try {
+      return _context.read<GroupChatProvider>().byId(groupChatId) != null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -1981,6 +2158,10 @@ class HomePageController extends ChangeNotifier {
     final conversation = currentConversation;
     if (conversation == null ||
         _viewModel.isConversationSendInFlight(conversation.id) ||
+        // A round writing into this topic already owns its send path; answering
+        // a card from an earlier turn would start a second writer and abandon
+        // the turn the round is in the middle of.
+        _viewModel.isGroupRoundLoading(conversation.id) ||
         _chatService.contextCompression.blocksSending(conversation.id)) {
       return;
     }
@@ -2019,7 +2200,9 @@ class HomePageController extends ChangeNotifier {
     streamingContentNotifier.notifyToolHeightChanged(message.id);
     notifyListeners();
 
-    await _viewModel.continueAssistantMessageAfterToolAnswer(message);
+    await _viewModel.continueAssistantMessageAfterToolAnswer(
+      message,
+    );
   }
 
   Future<void> cancelStreaming() async {
@@ -2030,6 +2213,105 @@ class HomePageController extends ChangeNotifier {
   // ============================================================================
   // Public Methods - Conversation Management
   // ============================================================================
+
+  /// Opens the chat an owner stands for: one tap, one intent.
+  ///
+  /// [ChatOwner] is the only parameter shape — an assistant and a group differ
+  /// in what the tap *resolves to*, never in the steps taken. Each step has
+  /// exactly one implementation, so a new entry point (share sheet, deep link,
+  /// hotkey) calls this instead of reassembling the three decisions:
+  ///
+  /// 1. **the conversation**: an assistant opens a new 1:1 (when the switch asks
+  ///    for one) or its most recent one; a group opens a new topic under the same
+  ///    switch, or its most recent topic.
+  /// 2. **whose it is**: the committed chat's owner is remembered as the
+  ///    *fallback* assistant ([_syncDefaultAssistant]); selection is derived from
+  ///    the open chat, never written before it.
+  /// 3. **the view**: [revealTopics] shows the list the chat now belongs to.
+  ///
+  /// Version 4.6.0 threaded an `assistantId` through six widgets to fix the same
+  /// accident; that parameter chain is deliberately not reintroduced.
+  Future<void> openOwner(ChatOwner owner) async {
+    final assistants = _context.read<AssistantProvider>();
+    // A group row that is already gone owns nothing, and must never mint another
+    // topic tagged with its id. The same for an assistant deleted in another
+    // window: there is nothing to open.
+    if (owner.isGroup && !_hasGroupChat(owner.id)) return;
+    if (!owner.isGroup && assistants.getById(owner.id) == null) return;
+    // A narrow desktop window shows the sidebar as a modal overlay over the chat,
+    // not as a route: the drawer's own dismissal is a PopScope a phone wraps
+    // itself in, and it cannot reach this panel (the page is the first route, so
+    // `maybePop` bubbles). Left open, it hides the chat the tap just opened. The
+    // guard inside makes this inert on a phone, a tablet and a wide window.
+    closeCompactSidebar();
+    // The switch is about the tap on an owner, not about one kind: a group's
+    // topic is a conversation too, so "start a new one when I switch" answers
+    // the same way for both. Its title still says 助手 — the row was written for
+    // the assistant case and the wording is deliberately left alone.
+    final wantsNewChat = _context
+        .read<SettingsProvider>()
+        .newChatOnAssistantSwitch;
+    final existing = wantsNewChat
+        ? null
+        : _mostRecentConversationOf(owner, assistants);
+    if (existing != null) {
+      await switchConversationAnimated(existing.id);
+    } else {
+      await createNewConversationAnimated(owner: owner);
+    }
+    if (!_context.mounted) return;
+    _syncDefaultAssistant();
+    // Reveal after the frame that paints the committed chat. The sidebar derives
+    // its list from the open chat and rebuilds on that frame; flipping to the
+    // topics tab in the same microtask shows the *previous* owner's rows for the
+    // first frames of the tab animation. An assistant switch happened to be
+    // immune because its own provider notification lands earlier.
+    //
+    // A callback rather than an awaited frame: [openOwner] stays awaitable by
+    // callers (and by tests) instead of blocking until something pumps.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_context.mounted) _revealAfterOwnerTap();
+    });
+  }
+
+  /// The conversation a tap on [owner] should land on, or null when it has none.
+  ///
+  /// [ChatService.getAllConversations] is already ordered by `updatedAt`
+  /// descending, so the first match is the most recent one.
+  Conversation? _mostRecentConversationOf(
+    ChatOwner owner,
+    AssistantProvider assistants,
+  ) {
+    for (final conversation in _chatService.getAllConversations()) {
+      if (_ownerOf(conversation, assistants) == owner) return conversation;
+    }
+    return null;
+  }
+
+  /// [ownerOfConversation] with this tree's liveness rules bound.
+  ChatOwner? _ownerOf(
+    Conversation? conversation,
+    AssistantProvider assistants,
+  ) => ownerOfConversation(
+    conversation,
+    isLiveGroup: _hasGroupChat,
+    resolveAssistantId: (id) => assistants.resolveConversationAssistant(id)?.id,
+  );
+
+  /// Remembers which assistant the next 1:1 belongs to.
+  ///
+  /// Nothing here writes a "selected assistant": selection is read back from the
+  /// open chat ([_ownerOf]) by the owner list, the topic scope and the backdrop.
+  /// What this persists is the *fallback* — the assistant an unbound
+  /// conversation, a temporary chat or the next new conversation belongs to. A
+  /// group topic is never that fallback, so it writes nothing and the previous
+  /// assistant stays.
+  void _syncDefaultAssistant() {
+    final assistants = _context.read<AssistantProvider>();
+    final owner = _ownerOf(currentConversation, assistants);
+    if (owner == null || owner.isGroup) return;
+    unawaited(assistants.setCurrentAssistant(owner.id));
+  }
 
   Future<void> switchConversationAnimated(String id) async {
     final serial = ++_switchSerial;
@@ -2045,18 +2327,20 @@ class HomePageController extends ChangeNotifier {
       _appendPendingBrowserTaskDraft(id);
       return;
     }
-    _spotlightFade.reset();
     // Invalidate in-flight select-all / toggle / invert for the prior chat.
     _selectionEpoch++;
     if (_composerDrafts == null) _exitUserMessageEdit(clearDraft: true);
 
     if (!isDesktopPlatform) {
-      // Load the target during the fade-out, then install it while hidden.
+      // Fetch-then-commit: fade-out, progress flush, and the DB fetch run
+      // concurrently, but the fetched window is committed only after the
+      // fade-out completes so no new data flashes while opacity is not 0.
       final fadeFuture = _reverseConvoFade();
+      final flushFuture = _flushProgressSilently();
       try {
         final prepared = await _viewModel.prepareConversationSwitch(id);
         if (serial != _switchSerial) return;
-        await fadeFuture;
+        await Future.wait([fadeFuture, flushFuture]);
         final committed = await _viewModel.commitConversationSwitch(
           prepared,
           isCurrent: () => serial == _switchSerial,
@@ -2091,6 +2375,7 @@ class HomePageController extends ChangeNotifier {
     } else {
       // Desktop uses the same prepare/commit atomicity as mobile, without
       // fade: current conversation/selection stay unchanged until commit.
+      await _flushProgressSilently();
       try {
         _convoFadeController.stop();
         _convoFadeController.value = 1.0;
@@ -2126,13 +2411,42 @@ class HomePageController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> _flushProgressSilently() async {
+    try {
+      await _viewModel.flushCurrentConversationProgress();
+    } catch (_) {}
+  }
+
+  /// Starts a chat.
+  ///
+  /// [owner] names who the new chat belongs to. Without it, "+" keeps the
+  /// context it was pressed in: inside a group topic that means another topic of
+  /// that group, and the fallback assistant must not take over.
+  ///
+  /// A *named* owner never inherits the group on screen. Switching to an
+  /// assistant while a group topic was open used to answer with another topic of
+  /// the same group, so the page never left it.
   Future<Conversation?> createNewConversationAnimated({
     bool preserveDraft = false,
+    ChatOwner? owner,
   }) async {
     // Cancel any in-flight conversation switch fetch.
     final serial = ++_switchSerial;
     _cancelMessageJump();
-    final assistantId = _context.read<AssistantProvider>().currentAssistantId;
+    // Inherit the group only while its row still exists: a topic whose group is
+    // gone is an ordinary conversation, and "+" must not mint another topic
+    // tagged with the dead group.
+    final inheritedGroupChatId = currentConversation?.groupChatId;
+    final inheritedGroupIsLive =
+        _groupChatExists(inheritedGroupChatId) != false;
+    final resolvedGroupChatId = owner == null
+        ? (inheritedGroupIsLive ? inheritedGroupChatId : null)
+        : (owner.isGroup ? owner.id : null);
+    // Null keeps the fallback assistant: the view model resolves an unbound
+    // owner to the assistant the next 1:1 belongs to.
+    final resolvedAssistantId = resolvedGroupChatId == null && owner != null
+        ? owner.id
+        : null;
     _warmupSerial++;
     _selectionEpoch++;
     try {
@@ -2150,7 +2464,8 @@ class HomePageController extends ChangeNotifier {
     if (!_context.mounted || serial != _switchSerial) return null;
     final conversation = await _createNewConversation(
       preserveDraft: preserveDraft,
-      assistantId: assistantId,
+      assistantId: resolvedAssistantId,
+      groupChatId: resolvedGroupChatId,
     );
     if (conversation == null ||
         !_context.mounted ||
@@ -2178,6 +2493,7 @@ class HomePageController extends ChangeNotifier {
   Future<Conversation?> _createNewConversation({
     bool preserveDraft = false,
     String? assistantId,
+    String? groupChatId,
   }) async {
     if (_composerDrafts == null) {
       _exitUserMessageEdit(clearDraft: !preserveDraft);
@@ -2186,6 +2502,7 @@ class HomePageController extends ChangeNotifier {
     final previousId = currentConversation?.id;
     final conversation = await _viewModel.createNewConversation(
       assistantId: assistantId,
+      groupChatId: groupChatId,
     );
     if (conversation == null || currentConversation?.id != conversation.id) {
       return conversation;
@@ -2758,10 +3075,7 @@ class HomePageController extends ChangeNotifier {
     });
   }
 
-  void _exitUserMessageEdit({
-    required bool clearDraft,
-    DraftSubmission? completedEdit,
-  }) {
+  void _exitUserMessageEdit({required bool clearDraft}) {
     if (_userMessageEditState == null) return;
     final draining = _drainComposerInput();
     if (draining != null) {
@@ -2769,20 +3083,11 @@ class HomePageController extends ChangeNotifier {
       final message = _userMessageEditState;
       unawaited(
         draining.then((_) {
-          if (_composerDisposed ||
-              serial != _composerSwitch ||
-              !identical(message, _userMessageEditState)) {
-            return;
+          if (!_composerDisposed &&
+              serial == _composerSwitch &&
+              identical(message, _userMessageEditState)) {
+            _exitUserMessageEdit(clearDraft: clearDraft);
           }
-          // Native input accepted after sending may have filled the edit.
-          if (completedEdit != null &&
-              !_canFinishSubmittedEdit(completedEdit)) {
-            return;
-          }
-          _exitUserMessageEdit(
-            clearDraft: clearDraft,
-            completedEdit: completedEdit,
-          );
         }),
       );
       return;
@@ -2793,10 +3098,7 @@ class HomePageController extends ChangeNotifier {
         owner != null &&
         !_chatService.isTemporaryConversation(owner)) {
       _composerDrafts!.endEdit(owner);
-      _applyComposerValue(
-        _composerDrafts!.peek(owner)!.compose,
-        completedEdit: completedEdit,
-      );
+      _applyComposerValue(_composerDrafts!.peek(owner)!.compose);
       notifyListeners();
       return;
     }
@@ -2974,6 +3276,18 @@ class HomePageController extends ChangeNotifier {
 
   Future<void> _handleAssistantMessageFinished(ChatMessage message) async {
     if (!_context.mounted || message.role != 'assistant') return;
+    // A subagent finishes in its own conversation. Reading its conclusion aloud
+    // while the user is looking at something else is the page-level callback
+    // answering for a turn nobody is watching; the notice is enough. The test is
+    // "is this a delegated child", not "is this the open conversation" — a reply
+    // in some other chat the user left open is still theirs to hear.
+    final extras =
+        _context
+            .read<ChatService>()
+            .getConversation(message.conversationId)
+            ?.extras ??
+        const <String, dynamic>{};
+    if (extras[SubagentExtrasKeys.parent] != null) return;
     final settings = _context.read<SettingsProvider>();
     if (settings.ttsAutoPlayAssistantReplies) {
       await _speakAssistantMessage(message, autoPlay: true);
@@ -3327,11 +3641,7 @@ class HomePageController extends ChangeNotifier {
   // Public Methods - Version Management
   // ============================================================================
 
-  Future<void> setSelectedVersion(
-    String groupId,
-    int version, {
-    bool Function()? stillCurrent,
-  }) async {
+  Future<void> setSelectedVersion(String groupId, int version) async {
     final conversationId = currentConversation?.id;
     if (conversationId == null) return;
     if (!_context.mounted) return;
@@ -3341,11 +3651,7 @@ class HomePageController extends ChangeNotifier {
       conversationId: conversationId,
       groups: {groupId},
     );
-    if (approved == null ||
-        currentConversation?.id != conversationId ||
-        stillCurrent?.call() == false) {
-      return;
-    }
+    if (approved == null || currentConversation?.id != conversationId) return;
     await _chatController.setSelectedVersion(
       groupId,
       version,
@@ -3463,6 +3769,11 @@ class HomePageController extends ChangeNotifier {
     }
   }
 
+  void setDragHovering(bool hovering) {
+    _isDragHovering = hovering;
+    notifyListeners();
+  }
+
   // ============================================================================
   // Public Methods - Sidebar Management
   // ============================================================================
@@ -3472,7 +3783,7 @@ class HomePageController extends ChangeNotifier {
   void setCompactDesktopLayout(bool compact) {
     if (_compactDesktop == compact) return;
     _compactDesktop = compact;
-    _compactSidebarOpen = false;
+    _compactSidebarOpen = compact && _isGlobalSearchMode;
   }
 
   void closeCompactSidebar() {
@@ -3500,6 +3811,46 @@ class HomePageController extends ChangeNotifier {
         _tabletSidebarOpen,
       );
     } catch (_) {}
+  }
+
+  /// Shows the list the open chat belongs to, where the layout can show one.
+  ///
+  /// One implementation for the three callers — an owner tap ([openOwner]), the
+  /// header avatar and the hotkey — so a layout decides *where* the topics live,
+  /// never *whether* the step runs. That distinction is what broke the
+  /// topics-on-the-right layout: the only reveal lived inside a branch that
+  /// layout never takes.
+  ///
+  /// This is the mechanism, not the policy: *auto switch to topics* belongs to
+  /// the owner tap (`_revealAfterOwnerTap`), because the avatar and the hotkey
+  /// mean "show me the list" whether or not that setting is on.
+  ///
+  /// A phone has no topics tab (the drawer is the list), so this does nothing
+  /// there.
+  void revealTopics() {
+    if (!isDesktopPlatform) return;
+    final settings = _context.read<SettingsProvider>();
+    if (settings.desktopTopicPosition == DesktopTopicPosition.right) {
+      DesktopSidePanelController.instance.open(kind: SidePanelTabKind.topics);
+      return;
+    }
+    if (!tabletSidebarOpen) toggleTabletSidebar();
+    DesktopSidebarTabBus.instance.switchToTopics();
+  }
+
+  /// What an owner tap does about the list — and that is a setting: with *auto
+  /// switch to topics* off, a tap leaves the list exactly as it was.
+  void _revealAfterOwnerTap() {
+    if (!_context.read<SettingsProvider>().desktopAutoSwitchTopics) return;
+    if (!isDesktopPlatform) return;
+    // A compact window's sidebar is an overlay: opening it to show the list
+    // would cover the chat the tap just opened. The tab still switches, so the
+    // next time the overlay is opened it already sits on topics.
+    if (_compactDesktop) {
+      DesktopSidebarTabBus.instance.switchToTopics();
+      return;
+    }
+    revealTopics();
   }
 
   void updateSidebarWidth(double dx) {
@@ -3998,7 +4349,6 @@ class HomePageController extends ChangeNotifier {
       _chatController.loadAllCollapsedMessagesForCurrentConversation();
 
   void _cancelMessageJump() {
-    _sourceNavigationIntent++;
     if (_messageJumpInProgress) _chatController.cancelPendingWindowLoad();
     _resetMessageJump();
   }
@@ -4010,7 +4360,6 @@ class HomePageController extends ChangeNotifier {
   }
 
   int _beginMessageJump({bool finding = false}) {
-    _sourceNavigationIntent++;
     if (_messageJumpInProgress) _chatController.cancelPendingWindowLoad();
     _findingMessage = finding;
     if (!finding) findViewportSnapshot.allowSnapshotting = false;
@@ -4036,13 +4385,11 @@ class HomePageController extends ChangeNotifier {
 
   // Jumps use the collapsed index and bounded window reads, without relying
   // on a cached full message-order skeleton.
-  Future<bool> scrollToMessageId(
+  Future<void> scrollToMessageId(
     String targetId, {
-    bool spotlight = false,
     bool useRikkaTransition = false,
     String? surfaceKey,
     bool Function()? stillCurrent,
-    Future<bool> Function(bool Function() current)? selectMissingRevision,
     VoidCallback? beforeScroll,
     RevealMessageMatch? revealMatch,
   }) async {
@@ -4060,7 +4407,7 @@ class HomePageController extends ChangeNotifier {
       } else {
         _messageJumpTransitionController.value = 1.0;
       }
-      if (!current()) return false;
+      if (!current()) return;
       final needsWindow =
           _chatController.indexOfCollapsedMessageId(targetId) < 0;
       if (revealMatch != null) {
@@ -4068,53 +4415,43 @@ class HomePageController extends ChangeNotifier {
         if (!needsWindow) {
           beforeScroll?.call();
           if (await revealMatch(current, waitForMount: false) || !current()) {
-            return current();
+            return;
           }
         }
         // Mounting a distant message can take several layouts. Keep displaying
         // the previous viewport until the glyph (or fallback row) is in place.
         findViewportSnapshot.allowSnapshotting = true;
         await WidgetsBinding.instance.endOfFrame;
-        if (!current()) return false;
+        if (!current()) return;
       }
       if (needsWindow) {
-        if (!await _viewModel.loadUntilMessageVisible(targetId)) {
-          if (!current() || selectMissingRevision == null) return false;
-          final selected = await selectMissingRevision(current);
-          if (!selected || !current()) return false;
-          if (!await _viewModel.loadUntilMessageVisible(targetId)) return false;
-        }
-        if (!current()) return false;
+        final loaded = await _viewModel.loadUntilMessageVisible(targetId);
+        if (!loaded || !current()) return;
         try {
           await WidgetsBinding.instance.endOfFrame;
         } catch (_) {}
       }
-      if (!current()) return false;
+      if (!current()) return;
       final index = _chatController.indexOfCollapsedMessageId(targetId);
-      if (index < 0) return false;
+      if (index < 0) return;
       if (beforeScroll != null && (needsWindow || revealMatch == null)) {
         beforeScroll();
         await WidgetsBinding.instance.endOfFrame;
-        if (!current()) return false;
+        if (!current()) return;
       }
-      final reached = await _scrollCtrl.scrollToMessageId(
+      await _scrollCtrl.scrollToMessageId(
         targetId: targetId,
         targetIndex: index,
         isCurrent: current,
       );
-      if (!current()) return false;
+      if (!current()) return;
       if (revealMatch != null) {
-        return await revealMatch(current, waitForMount: true) && current();
-      }
-      if (!reached) return false;
-      if (surfaceKey != null && conversationId != null) {
+        await revealMatch(current, waitForMount: true);
+      } else if (surfaceKey != null && conversationId != null) {
         uiSearchNavigation.reveal(conversationId, targetId, surfaceKey);
       }
-      if (spotlight) _showSpotlight(targetId);
-      return true;
     } on TickerCanceled {
       // A newer navigation owns the animation and its visibility.
-      return false;
     } finally {
       if (useRikkaTransition && _ownsMessageJump(serial)) {
         try {
@@ -4333,7 +4670,44 @@ class HomePageController extends ChangeNotifier {
     if (state == AppLifecycleState.resumed) {
       if (_startupWarmupDeferred) _scheduleStartupWarmup();
       ScreenWakelock.reassert();
+      // Unconditional recovery: the re-arm is guarded inside the view model
+      // (an unloaded snapshot must not clear alarms it cannot see), while the
+      // catch-up is idempotent through the atomic claim. Gating the whole call
+      // on `_chatInitialized` used to drop the one delivery a notification-tap
+      // cold start needs: `resumed` arrives before `initChat` filled the
+      // conversation cache, the catch-up found no candidates, and nothing
+      // retried afterwards because the chat was never resumed again.
+      unawaited(_recoverProactiveCareOnResume());
+      // A queue that could not drain while the app was in the background gets its
+      // turn now: the drain refuses to start a generation while the OS may hold
+      // the isolate frozen, and nothing else re-asks on return.
+      _viewModel.drainAllQueuedTurns();
     }
+  }
+
+  /// Proactive care recovery on the way back to the foreground: re-arm what is
+  /// still pending (an alarm lost while the app was away must not wait for the
+  /// next process start), *then* deliver anything the alarms missed while the
+  /// process was dead or frozen (the claim contract prevents doubles).
+  ///
+  /// The order is load-bearing: the re-arm replaces the whole schedule set from
+  /// a snapshot taken now, so a delivery that armed its freshly decided next
+  /// occurrence first would have it cancelled again. Sequenced, everything due
+  /// is claimed by the catch-up and everything later stays armed — no moment is
+  /// left both unarmed and undelivered. No lock is needed beyond that
+  /// sequencing: from the snapshot read to the native `rescheduleAll` call the
+  /// path contains no `await`, so no concurrent delivery can slip an arm in
+  /// between (see ADR-0006).
+  ///
+  /// Called from `resumed` unconditionally; [initChat] runs the same
+  /// `rescheduleAll` → `deliverDueProactiveCare` sequence at the end of
+  /// startup once the conversation cache is loaded, because a cold start
+  /// triggered by tapping the arrival notification resumes before that load
+  /// finishes — the earlier `resumed` call's catch-up can only see an empty
+  /// cache.
+  Future<void> _recoverProactiveCareOnResume() async {
+    await _viewModel.reschedulePendingProactiveCare();
+    await _viewModel.deliverDueProactiveCare();
   }
 
   void onDidPopNext() {
@@ -4536,7 +4910,6 @@ class HomePageController extends ChangeNotifier {
     _viewModel.resetFileProcessingIndicator();
     _viewModel.onBackgroundTaskError = null;
     _ocrService.onError = null;
-    _spotlightFade.dispose();
     _convoFadeController.dispose();
     _messageJumpTransitionController.dispose();
     findViewportSnapshot.dispose();

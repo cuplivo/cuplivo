@@ -1,5 +1,11 @@
 import 'dart:async';
 
+/// One-off commands the chat shell listens for.
+///
+/// A command is a *verb the page performs*, not a piece of state: the sender
+/// says what should happen once and forgets it, so nothing here needs a reset.
+/// The global-search pair is the fork's (the drawer's search lives on the same
+/// bus as the shell's tabs); the rest is upstream's.
 enum ChatAction {
   newTopic,
   toggleLeftPanelAssistants,
@@ -8,8 +14,11 @@ enum ChatAction {
   openHistory,
   switchModel,
   openSearch,
+  enterGlobalSearch,
+  exitGlobalSearch,
 }
 
+/// A destination that carries data, where a bare [ChatAction] would not.
 sealed class ChatNavigationAction {
   const ChatNavigationAction();
 }
@@ -48,7 +57,7 @@ class ChatActionBus {
   void fireNavigation(ChatNavigationAction action) =>
       _navigationController.add(action);
   void dispose() {
-    unawaited(_controller.close());
-    unawaited(_navigationController.close());
+    _controller.close();
+    _navigationController.close();
   }
 }

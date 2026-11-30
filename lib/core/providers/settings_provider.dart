@@ -2043,6 +2043,15 @@ class SettingsProvider extends ChangeNotifier {
   String? get appFontLocalAlias => _appFontLocalAlias;
   String? get codeFontLocalAlias => _codeFontLocalAlias;
 
+  /// The local font file the user picked, or null when the chosen font is a
+  /// system family.
+  ///
+  /// A family name is not something every renderer can use: the PDF export
+  /// embeds a font's bytes, so it needs this path (or a downloaded one) rather
+  /// than the alias Flutter registers.
+  String? get appFontLocalPath => _appFontLocalPath;
+  String? get codeFontLocalPath => _codeFontLocalPath;
+
   // Use alias if a local font is set and successfully registered
   String? get _effectiveAppFontAlias =>
       (_appFontLocalAlias?.isNotEmpty == true) ? _appFontLocalAlias : null;
@@ -2755,6 +2764,13 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setBackupScope(BackupScope scope) => _updateBackupConfigs(
     webDav: (cfg) => cfg.copyWith(scope: scope),
     s3: (cfg) => cfg.copyWith(scope: scope),
+  );
+
+  /// The reader the archive is written for. Both destinations carry it, the way
+  /// they carry the scope: a backup is addressed to a person, not a transport.
+  Future<void> setBackupTarget(BackupTarget target) => _updateBackupConfigs(
+    webDav: (cfg) => cfg.copyWith(target: target),
+    s3: (cfg) => cfg.copyWith(target: target),
   );
 
   Future<void> _updateBackupConfigs({

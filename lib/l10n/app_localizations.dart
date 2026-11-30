@@ -38165,6 +38165,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remote access through the plugin. Install @ds-hu/dsh-tailcat-remote on the DeepSeek Harness and Cuplivo can open its WebUI without exposing a port.'**
   String get assistantHarnessTailcatPluginNote;
+
+  /// Date-range preset option in statistics covering the previous calendar month.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Month'**
+  String get statsPageRangePreviousMonth;
+
+  /// Date-range preset option in statistics covering the previous calendar quarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Quarter'**
+  String get statsPageRangePreviousQuarter;
+
+  /// Section card title for the overview metric grid in the statistics page.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get statsPageSummaryTitle;
+
+  /// Metric label in the statistics overview showing the total number of conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Conversations'**
+  String get statsPageTotalConversations;
+
+  /// Metric label in the statistics overview showing the total number of messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Messages'**
+  String get statsPageTotalMessages;
+
+  /// Metric label in the statistics overview showing total input tokens consumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Input Tokens'**
+  String get statsPageInputTokens;
+
+  /// Metric label in the statistics overview showing total output tokens generated.
+  ///
+  /// In en, this message translates to:
+  /// **'Output Tokens'**
+  String get statsPageOutputTokens;
+
+  /// Metric label in the statistics overview showing total cached tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached Tokens'**
+  String get statsPageCachedTokens;
+
+  /// Metric label in the statistics overview showing how many times the app was launched.
+  ///
+  /// In en, this message translates to:
+  /// **'App Launches'**
+  String get statsPageLaunchCount;
+
+  /// Metric label in the statistics overview showing total cost; {currency} is the currency code inserted into the label.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost ({currency})'**
+  String statsPageCost(String currency);
+
+  /// Warning text under the cost metric noting how many models lack pricing data; {count} is the model count with plural forms.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} model without pricing} other{{count} models without pricing}}'**
+  String statsPageModelsWithoutPricing(int count);
+
+  /// Section card title for the usage trend chart in the statistics page.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage Trend'**
+  String get statsPageUsageTrendTitle;
+
+  /// Tooltip on the expand icon in a stats rank section, meaning view the full list.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get statsPageShowAllTooltip;
+
+  /// Placeholder text in the sidebar search field when searching within the current assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Search current assistant'**
+  String get sideDrawerSearchHint;
+
+  /// Label naming the 'topic mode' of the side drawer search, indicating search is limited to the current topic.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic mode'**
+  String get sideDrawerTopicSearchModeLabel;
+
+  /// Label naming the 'global mode' of the side drawer search, indicating search spans all sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Global mode'**
+  String get sideDrawerGlobalSearchModeLabel;
+
+  /// Hint shown when in global search mode telling the user to swipe the search bar to switch to topic search.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the search bar for topic search'**
+  String get sideDrawerSearchModeSwipeToTopicHint;
+
+  /// Hint shown when in topic search mode telling the user to swipe the search bar to switch to global search.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the search bar for global search'**
+  String get sideDrawerSearchModeSwipeToGlobalHint;
+
+  /// Search field placeholder used when the side drawer is in global search mode, prompting a search across all sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all sessions'**
+  String get sideDrawerGlobalSearchHint;
+
+  /// Empty-state text in the global search view explaining that titles and messages are searched.
+  ///
+  /// In en, this message translates to:
+  /// **'Search across titles and messages'**
+  String get sideDrawerGlobalSearchEmptyHint;
+
+  /// Empty-state message shown when a global search returns no matching sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching sessions'**
+  String get sideDrawerGlobalSearchNoResults;
+
+  /// Header above global search results showing the number of matches; {count} is the result count integer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} results'**
+  String sideDrawerGlobalSearchResultCount(int count);
+
+  /// Title of the update notice in the side drawer showing the new version; {version} is the version string.
+  ///
+  /// In en, this message translates to:
+  /// **'New version: {version}'**
+  String sideDrawerUpdateTitle(String version);
+
+  /// Update notice title including a build number; {version} is the version string and {build} the build integer.
+  ///
+  /// In en, this message translates to:
+  /// **'New version: {version} ({build})'**
+  String sideDrawerUpdateTitleWithBuild(String version, int build);
+
+  /// Success snackbar shown after the user copies the update download link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get sideDrawerLinkCopied;
+
+  /// Label on the chip indicating the composer is in image-generation mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Image mode'**
+  String get chatInputBarImageMode;
+
+  /// Tooltip on the close button of the image-mode chip; turns image mode off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off image mode'**
+  String get chatInputBarDisableImageModeTooltip;
+
+  /// Toggle row label in display settings that shows or hides app update notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Updates'**
+  String get displaySettingsPageShowUpdatesTitle;
+
+  /// Row in the token detail popup showing the prompt token count; {count} is the number of tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens'**
+  String tokenDetailPromptTokens(int count);
+
+  /// Prompt token row showing total tokens with the cached portion in parentheses; {count} total, {cached} cached.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens ({cached} cached)'**
+  String tokenDetailPromptTokensWithCache(int count, int cached);
+
+  /// Row in the token detail popup showing the completion token count; {count} is the number of tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens'**
+  String tokenDetailCompletionTokens(int count);
+
+  /// Row in the token detail popup showing reasoning token count; {count} is the number of tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens'**
+  String tokenDetailReasoningTokens(int count);
+
+  /// Row in the token detail popup showing cache write token count; {count} is the number of tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cache write tokens'**
+  String tokenDetailCacheWriteTokens(int count);
+
+  /// Row in the token detail popup showing the monetary cost; {amount} is the preformatted cost string.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}'**
+  String tokenDetailCost(String amount);
+
+  /// Shown in place of the contents summary when conversation/message counts are not yet known and require a restore to confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents unknown until restored'**
+  String get localSnapshotCopyContentsUnknown;
+
+  /// Row in the token detail popup showing seconds from request preparation to the first client-received reasoning-start event or non-empty output, whichever arrives first. This is response activity, not the server's hidden reasoning-token time. {value} is the formatted duration in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}s (first response)'**
+  String tokenDetailFirstResponse(String value);
+
+  /// Row in the token detail popup showing seconds from request preparation to the first non-empty content received, such as a public reasoning summary, answer text, tool input, image or file. A reasoning-start event alone does not count. {value} is the formatted duration in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}s (first output)'**
+  String tokenDetailFirstOutput(String value);
 }
 
 class _AppLocalizationsDelegate

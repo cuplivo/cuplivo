@@ -21305,4 +21305,146 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '플러그인을 통한 원격 접속입니다. DeepSeek Harness에 @ds-hu/dsh-tailcat-remote를 설치하면 포트를 열지 않고도 Cuplivo에서 WebUI를 열 수 있습니다.';
+
+  @override
+  String get statsPageRangePreviousMonth => '지난달';
+
+  @override
+  String get statsPageRangePreviousQuarter => '지난 분기';
+
+  @override
+  String get statsPageSummaryTitle => '개요';
+
+  @override
+  String get statsPageTotalConversations => '총 대화 수';
+
+  @override
+  String get statsPageTotalMessages => '총 메시지 수';
+
+  @override
+  String get statsPageInputTokens => '입력 토큰';
+
+  @override
+  String get statsPageOutputTokens => '출력 토큰';
+
+  @override
+  String get statsPageCachedTokens => '캐시된 토큰';
+
+  @override
+  String get statsPageLaunchCount => '앱 실행 횟수';
+
+  @override
+  String statsPageCost(String currency) {
+    return '비용 ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델 가격 정보 없음',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => '사용량 추이';
+
+  @override
+  String get statsPageShowAllTooltip => '전체 보기';
+
+  @override
+  String get sideDrawerSearchHint => '현재 어시스턴트 검색';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => '토픽 모드';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => '전체 모드';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint => '검색창을 스와이프하여 토픽 검색';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint => '검색창을 스와이프하여 전체 검색';
+
+  @override
+  String get sideDrawerGlobalSearchHint => '모든 세션 검색';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => '제목과 메시지에서 전체 검색';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => '일치하는 세션 없음';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '결과 $count개';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return '새 버전: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return '새 버전: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => '링크가 복사되었습니다';
+
+  @override
+  String get chatInputBarImageMode => '이미지 모드';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => '이미지 모드 끄기';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => '업데이트 표시';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count 토큰';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count 토큰 ($cached 캐시됨)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count 토큰';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count 토큰';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count 캐시 쓰기 토큰';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown => '내용은 복원 후에 확인할 수 있습니다';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '$value초 (첫 응답)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '$value초 (첫 출력)';
+  }
 }

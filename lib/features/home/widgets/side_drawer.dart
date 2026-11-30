@@ -1,4 +1,3 @@
-import '../../../core/models/usage_event.dart';
 import '../../../core/providers/external_backup_auto_provider.dart';
 import '../../../core/services/backup/backup_folder_access.dart';
 import '../../../core/services/backup/backup_secure_password_store.dart';
@@ -17,52 +16,64 @@ import '../../../core/services/logging/flutter_logger.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/backup_reminder_provider.dart';
 import '../../../core/models/chat_item.dart';
+import '../../../core/models/conversation.dart';
 import '../../../core/providers/user_provider.dart';
-import '../../translate/pages/translate_page.dart';
+import '../../settings/pages/settings_page.dart';
+import '../../../shared/navigation/app_tools.dart';
 import '../../backup/pages/backup_page.dart';
 import '../../../core/providers/assistant_provider.dart';
-import '../../update/widgets/update_card.dart';
+import '../../../core/providers/chat_owners_provider.dart';
+import '../../../core/providers/group_chat_provider.dart';
+import '../../../core/models/chat_owner.dart';
+import '../../../core/models/group_chat.dart';
+import '../../group_chat/group_actions.dart';
+import '../../group_chat/group_navigation.dart';
+import '../../group_chat/services/group_transcript.dart';
+import '../../group_chat/widgets/group_member_list.dart';
+import '../../../core/providers/update_provider.dart';
 import '../../../core/models/assistant.dart';
 import '../../chat/pages/chat_history_page.dart';
 import '../../../desktop/chat_history_dialog.dart';
 import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:animations/animations.dart';
+import '../../../shared/widgets/avatar_image.dart';
+import '../../../utils/search_highlight.dart';
 import 'dart:ui' as ui;
 import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../core/services/haptics.dart';
 import '../../../desktop/desktop_context_menu.dart';
-import '../../../desktop/desktop_sidebar_customization.dart';
-import '../../../core/models/sidebar_layout.dart';
 import '../../../shared/widgets/interactive_drawer.dart';
 import '../../../desktop/menu_anchor.dart';
+import '../../../shared/widgets/action_sheet.dart';
 import '../../../shared/widgets/emoji_text.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../core/providers/tag_provider.dart';
 import '../../assistant/widgets/assistant_select_sheet.dart';
+import '../../assistant/widgets/chat_owner_section_header.dart';
 import '../../../desktop/hotkeys/sidebar_tab_bus.dart';
 import '../../../desktop/desktop_settings_navigation_bus.dart';
 import 'dart:async';
 import '../../chat/widgets/context_compression_status.dart';
-import '../../search/pages/conversation_search_page.dart';
+import '../../../features/search/services/global_session_search_service.dart';
 import '../controllers/chat_actions.dart';
 import '../utils/model_display_helper.dart';
 import 'assistant_avatar.dart';
 import 'assistant_entry_actions.dart';
 import 'sidebar_selection_bars.dart';
-import 'sidebar_user_bar.dart';
-import 'mobile_sidebar_entries.dart';
-import 'mobile_sidebar_layout.dart';
-import 'mobile_sidebar_search.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
+import '../../../core/services/conversation_link.dart';
+import '../../subagent/services/subagent_rules.dart' show SubagentExtrasKeys;
+import '../../../core/services/update/update_manifest.dart';
 
 class SideDrawer extends StatefulWidget {
   const SideDrawer({
@@ -71,8 +82,7 @@ class SideDrawer extends StatefulWidget {
     required this.assistantName,
     this.onSelectConversation,
     this.onNewConversation,
-    this.onOpenCreation,
-    this.creationSelected = false,
+    this.onOpenOwner,
     this.closePickerTicker,
     this.loadingConversationIds = const <String>{},
     this.embedded = false,
@@ -81,7 +91,12 @@ class SideDrawer extends StatefulWidget {
     this.useDesktopTabs = false,
     this.desktopAssistantsOnly = false,
     this.desktopTopicsOnly = false,
-    this.onOpenSearchResult,
+    this.globalSearchMode = false,
+    this.globalSearchQuery = '',
+    this.onGlobalSearchQueryChanged,
+    this.onEnterGlobalSearch,
+    this.onExitGlobalSearch,
+    this.onOpenGlobalSearchResult,
   });
 
   final String userName;
@@ -89,8 +104,12 @@ class SideDrawer extends StatefulWidget {
   final FutureOr<void> Function(String id, {bool closeDrawer})?
   onSelectConversation;
   final FutureOr<void> Function({bool closeDrawer})? onNewConversation;
-  final VoidCallback? onOpenCreation;
-  final bool creationSelected;
+
+  /// Opens the chat an owner stands for. Every owner tap goes through this one
+  /// callback, so the drawer never decides which conversation a tap means — the
+  /// page does, once, for both kinds.
+  final FutureOr<void> Function(ChatOwner owner)? onOpenOwner;
+
   final ValueNotifier<int>? closePickerTicker;
   final Set<String> loadingConversationIds;
   final bool
@@ -101,14 +120,18 @@ class SideDrawer extends StatefulWidget {
   final bool desktopAssistantsOnly; // desktop-only: show only assistants list
   final bool desktopTopicsOnly; // desktop-only: show only topics list
 
-  /// A conversation search result was chosen. [messageId] is empty when the
-  /// topic itself matched rather than one of its messages.
+  // Global search mode
+  final bool globalSearchMode;
+  final String globalSearchQuery;
+  final ValueChanged<String>? onGlobalSearchQueryChanged;
+  final VoidCallback? onEnterGlobalSearch;
+  final VoidCallback? onExitGlobalSearch;
   final Future<void> Function(
     String conversationId,
     String messageId,
     String? surfaceKey,
   )?
-  onOpenSearchResult;
+  onOpenGlobalSearchResult;
 
   /// Number of times the conversation-list area has (re)built. The sidebar
   /// subscribes only to conversation-list semantics, so unrelated ChatService
@@ -135,6 +158,17 @@ class SideDrawer extends StatefulWidget {
   /// Desktop suppresses long-press, so widget tests use this instead.
   @visibleForTesting
   static void Function(String seedId)? debugEnterSelectionMode;
+
+  /// Testing hook: the id the drawer would open after the open chat leaves,
+  /// chosen from the scope the list is showing.
+  @visibleForTesting
+  static String? Function(Set<String> excludeIds)? debugNextConversationInScope;
+
+  /// Testing hook: run one owner tap as a row would, so the drawer's ordering
+  /// (dismiss first, then switch) can be asserted without depending on which
+  /// row happens to be on screen.
+  @visibleForTesting
+  static Future<void> Function(ChatOwner owner)? debugOpenOwner;
 
   /// Enter-animation delay for a sidebar tile at [indexInSection].
   ///
@@ -163,28 +197,42 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   final GlobalKey _assistantTileKey = GlobalKey();
+  final GlobalKey _toolsMenuKey = GlobalKey();
   OverlayEntry? _assistantPickerEntry;
   ValueNotifier<int>? _closeTicker;
   bool _assistantsExpanded = false;
   final ScrollController _listController = ScrollController();
-  final _mobileBlockKeys = {
-    for (final block in SidebarBlock.values) block: GlobalKey(),
-  };
+  bool _assistantHeaderHovered = false;
+  double _mobileSearchSwipeDx = 0;
+  bool _mobileSearchSwipeHandled = false;
+  final FocusNode _mobileSearchFocusNode = FocusNode();
+  bool _showMobileSearchTip = false;
   TabController? _tabController; // desktop tabs
   StreamSubscription<int>? _tabBusSub;
 
+  // Global search state
+  List<GlobalSessionSearchResult> _globalSearchResults = const [];
+  String? _selectedResultConversationId;
+  String? _hoveredResultConversationId;
+  bool _globalSearchHasRun = false;
+  bool _globalSearchLoading = false;
+  int _globalSearchRequestId = 0;
+  String? _runningGlobalSearchQuery;
+
   // Flattened sidebar rows memoized by (conversationListRevision,
-  // initialized, assistantId, ordered assistant IDs) so theme/animation rebuilds skip the
+  // initialized, query, assistantId, ordered assistant IDs) so theme/animation rebuilds skip the
   // O(n) rebuild.
   int? _cachedSidebarRowsRevision;
   bool? _cachedSidebarRowsInitialized;
-  String? _cachedSidebarRowsAssistantId;
+  String? _cachedSidebarRowsQuery;
+  String? _cachedSidebarRowsScope;
   List<String>? _cachedSidebarRowsAssistantIds;
+  List<String>? _cachedSidebarRowsGroupIds;
   List<_SidebarRow>? _cachedSidebarRows;
 
   bool _selectionMode = false;
   final Set<String> _selectedConversationIds = <String>{};
-  String? _selectionAssistantId;
+  String? _selectionOwnerKey;
   InteractiveDrawerController? _hostDrawer;
 
   @override
@@ -193,11 +241,33 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     SideDrawer.debugRequestConversationListHostRebuild =
         _debugRequestConversationListHostRebuild;
     SideDrawer.debugEnterSelectionMode = _enterSelectionMode;
+    SideDrawer.debugNextConversationInScope = _debugNextConversationInScope;
+    SideDrawer.debugOpenOwner = _openOwner;
     _attachCloseTicker(widget.closePickerTicker);
+    _mobileSearchFocusNode.addListener(() {
+      if (_isDesktop) return;
+      final visible = _mobileSearchFocusNode.hasFocus;
+      if (_showMobileSearchTip != visible) {
+        setState(() => _showMobileSearchTip = visible);
+      }
+    });
     _searchController.addListener(() {
       final next = _searchController.text;
-      if (_query != next) setState(() => _query = next);
+      if (_query == next) return;
+      if (widget.globalSearchMode && (!_isDesktop || _globalSearchLoading)) {
+        _clearGlobalSearchState();
+      } else {
+        setState(() => _query = next);
+      }
+      if (widget.globalSearchMode) {
+        widget.onGlobalSearchQueryChanged?.call(next);
+      }
     });
+    // Sync initial globalSearchQuery text into the controller when entering global search
+    if (widget.globalSearchMode && widget.globalSearchQuery.isNotEmpty) {
+      _searchController.text = widget.globalSearchQuery;
+      _query = widget.globalSearchQuery;
+    }
     // Update check moved to app startup (main.dart)
     // Prepare desktop tabs controller (available when useDesktopTabs)
     _tabController = TabController(length: 2, vsync: this, initialIndex: 0);
@@ -235,6 +305,8 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         .read<SettingsProvider>()
         .isTitleGenerationEnabled;
     final isPinned = chat.isPinned;
+    final isGroupTopic =
+        chatService.getConversation(chat.id)?.isGroupConversation ?? false;
     final isDesktop =
         defaultTargetPlatform == TargetPlatform.macOS ||
         defaultTargetPlatform == TargetPlatform.windows ||
@@ -283,61 +355,66 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
               await chatService.duplicateConversation(chat.id);
             },
           ),
-          DesktopContextMenuItem(
-            icon: Lucide.Shuffle,
-            label: l10n.sideDrawerMenuMoveTo,
-            onTap: () async {
-              if (widget.loadingConversationIds.contains(chat.id)) return;
-              final conv = chatService.getConversation(chat.id);
-              final movingCurrent =
-                  chatService.currentConversationId == chat.id;
-              final keepSidebarOpenOnTopicTap = context
-                  .read<SettingsProvider>()
-                  .keepSidebarOpenOnTopicTap;
-              // Pre-compute next recent conversation for current assistant
-              String? nextId;
-              try {
-                final ap = context.read<AssistantProvider>();
-                final currentAid = ap.currentAssistantId;
-                if (currentAid != null) {
-                  final all = chatService.getAllConversations();
-                  final candidates =
-                      all
-                          .where(
-                            (c) =>
-                                c.assistantId == currentAid && c.id != chat.id,
-                          )
-                          .toList()
-                        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-                  if (candidates.isNotEmpty) nextId = candidates.first.id;
-                }
-              } catch (_) {}
-              final targetId = await showAssistantMoveSelector(
-                context,
-                excludeAssistantId: conv?.assistantId,
-              );
-              if (!mounted) return;
-              if (targetId != null) {
-                final moved = await chatService.moveConversationToAssistant(
-                  conversationId: chat.id,
-                  assistantId: targetId,
+          if (ConversationLink.osRegistered &&
+              ConversationLink.supportsId(chat.id))
+            DesktopContextMenuItem(
+              icon: Lucide.Link,
+              label: l10n.sideDrawerMenuCopyLink,
+              onTap: () async {
+                await copyTextWithConfirmation(
+                  context,
+                  ConversationLink(conversationId: chat.id).url,
+                  message: l10n.conversationLinkCopied,
                 );
-                if (!mounted || !moved) return;
-                if (movingCurrent ||
-                    chatService.currentConversationId == null) {
-                  final closeDrawer = !keepSidebarOpenOnTopicTap;
-                  if (nextId != null) {
-                    widget.onSelectConversation?.call(
-                      nextId,
-                      closeDrawer: closeDrawer,
-                    );
-                  } else {
-                    widget.onNewConversation?.call(closeDrawer: closeDrawer);
+              },
+            ),
+          // A group topic has no assistant to move to: it belongs to its group,
+          // and giving it an owner would leave it in the group while claiming
+          // one.
+          if (!isGroupTopic)
+            DesktopContextMenuItem(
+              icon: Lucide.Shuffle,
+              label: l10n.sideDrawerMenuMoveTo,
+              onTap: () async {
+                if (widget.loadingConversationIds.contains(chat.id)) return;
+                final movingCurrent =
+                    chatService.currentConversationId == chat.id;
+                final keepSidebarOpenOnTopicTap = context
+                    .read<SettingsProvider>()
+                    .keepSidebarOpenOnTopicTap;
+                // The chat that leaves this scope, chosen the same way a delete
+                // chooses one: one rule, one implementation.
+                final nextId = _nextRecentConversationExcluding(chatService, {
+                  chat.id,
+                });
+                final targetId = await showAssistantMoveSelector(
+                  context,
+                  excludeAssistantId: chatService
+                      .getConversation(chat.id)
+                      ?.assistantId,
+                );
+                if (!mounted) return;
+                if (targetId != null) {
+                  final moved = await chatService.moveConversationToAssistant(
+                    conversationId: chat.id,
+                    assistantId: targetId,
+                  );
+                  if (!mounted || !moved) return;
+                  if (movingCurrent ||
+                      chatService.currentConversationId == null) {
+                    final closeDrawer = !keepSidebarOpenOnTopicTap;
+                    if (nextId != null) {
+                      widget.onSelectConversation?.call(
+                        nextId,
+                        closeDrawer: closeDrawer,
+                      );
+                    } else {
+                      widget.onNewConversation?.call(closeDrawer: closeDrawer);
+                    }
                   }
                 }
-              }
-            },
-          ),
+              },
+            ),
           DesktopContextMenuItem(
             icon: Lucide.Trash2,
             label: l10n.sideDrawerMenuDelete,
@@ -487,72 +564,86 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                         await chatService.duplicateConversation(chat.id);
                       },
                     ),
-                    row(
-                      icon: Lucide.Shuffle,
-                      label: l10n.sideDrawerMenuMoveTo,
-                      action: () async {
-                        if (widget.loadingConversationIds.contains(chat.id)) {
-                          return;
-                        }
-                        final conv = chatService.getConversation(chat.id);
-                        final movingCurrent =
-                            chatService.currentConversationId == chat.id;
-                        // Pre-compute next recent conversation for current assistant
-                        String? nextId;
-                        try {
-                          final ap = context.read<AssistantProvider>();
-                          final currentAid = ap.currentAssistantId;
-                          if (currentAid != null) {
-                            final all = chatService.getAllConversations();
-                            final candidates =
-                                all
-                                    .where(
-                                      (c) =>
-                                          c.assistantId == currentAid &&
-                                          c.id != chat.id,
-                                    )
-                                    .toList()
-                                  ..sort(
-                                    (a, b) =>
-                                        b.updatedAt.compareTo(a.updatedAt),
-                                  );
-                            if (candidates.isNotEmpty) {
-                              nextId = candidates.first.id;
+                    if (ConversationLink.osRegistered &&
+                        ConversationLink.supportsId(chat.id))
+                      row(
+                        icon: Lucide.Link,
+                        label: l10n.sideDrawerMenuCopyLink,
+                        action: () async {
+                          await copyTextWithConfirmation(
+                            context,
+                            ConversationLink(conversationId: chat.id).url,
+                            message: l10n.conversationLinkCopied,
+                          );
+                        },
+                      ),
+                    if (!isGroupTopic)
+                      row(
+                        icon: Lucide.Shuffle,
+                        label: l10n.sideDrawerMenuMoveTo,
+                        action: () async {
+                          if (widget.loadingConversationIds.contains(chat.id)) {
+                            return;
+                          }
+                          final conv = chatService.getConversation(chat.id);
+                          final movingCurrent =
+                              chatService.currentConversationId == chat.id;
+                          // Pre-compute next recent conversation for current assistant
+                          String? nextId;
+                          try {
+                            final ap = context.read<AssistantProvider>();
+                            final currentAid = ap.currentAssistantId;
+                            if (currentAid != null) {
+                              final all = chatService.getAllConversations();
+                              final candidates =
+                                  all
+                                      .where(
+                                        (c) =>
+                                            c.assistantId == currentAid &&
+                                            c.id != chat.id,
+                                      )
+                                      .toList()
+                                    ..sort(
+                                      (a, b) =>
+                                          b.updatedAt.compareTo(a.updatedAt),
+                                    );
+                              if (candidates.isNotEmpty) {
+                                nextId = candidates.first.id;
+                              }
+                            }
+                          } catch (_) {}
+                          final keepSidebarOpenOnTopicTap = context
+                              .read<SettingsProvider>()
+                              .keepSidebarOpenOnTopicTap;
+                          final targetId = await showAssistantMoveSelector(
+                            context,
+                            excludeAssistantId: conv?.assistantId,
+                          );
+                          if (!mounted) return;
+                          if (targetId != null) {
+                            final moved = await chatService
+                                .moveConversationToAssistant(
+                                  conversationId: chat.id,
+                                  assistantId: targetId,
+                                );
+                            if (!mounted || !moved) return;
+                            if (movingCurrent ||
+                                chatService.currentConversationId == null) {
+                              final closeDrawer = !keepSidebarOpenOnTopicTap;
+                              if (nextId != null) {
+                                widget.onSelectConversation?.call(
+                                  nextId,
+                                  closeDrawer: closeDrawer,
+                                );
+                              } else {
+                                widget.onNewConversation?.call(
+                                  closeDrawer: closeDrawer,
+                                );
+                              }
                             }
                           }
-                        } catch (_) {}
-                        final keepSidebarOpenOnTopicTap = context
-                            .read<SettingsProvider>()
-                            .keepSidebarOpenOnTopicTap;
-                        final targetId = await showAssistantMoveSelector(
-                          context,
-                          excludeAssistantId: conv?.assistantId,
-                        );
-                        if (!mounted) return;
-                        if (targetId != null) {
-                          final moved = await chatService
-                              .moveConversationToAssistant(
-                                conversationId: chat.id,
-                                assistantId: targetId,
-                              );
-                          if (!mounted || !moved) return;
-                          if (movingCurrent ||
-                              chatService.currentConversationId == null) {
-                            final closeDrawer = !keepSidebarOpenOnTopicTap;
-                            if (nextId != null) {
-                              widget.onSelectConversation?.call(
-                                nextId,
-                                closeDrawer: closeDrawer,
-                              );
-                            } else {
-                              widget.onNewConversation?.call(
-                                closeDrawer: closeDrawer,
-                              );
-                            }
-                          }
-                        }
-                      },
-                    ),
+                        },
+                      ),
                     row(
                       icon: Lucide.Trash,
                       label: l10n.sideDrawerMenuDelete,
@@ -665,14 +756,21 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   void _enterSelectionMode(String seedId) {
     Haptics.light();
     if (!mounted) return;
+    final scopeKey = () {
+      final open = _currentConversationOf(context.read<ChatService>());
+      return _listScope(
+        openGroupChatId: open?.groupChatId,
+        openAssistantId: open?.assistantId,
+        assistants: context.read<AssistantProvider>(),
+        groups: context.read<GroupChatProvider>(),
+      )?.key;
+    }();
     setState(() {
       _selectionMode = true;
       _selectedConversationIds
         ..clear()
         ..add(seedId);
-      _selectionAssistantId = context
-          .read<AssistantProvider>()
-          .currentAssistantId;
+      _selectionOwnerKey = scopeKey;
     });
   }
 
@@ -681,7 +779,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     setState(() {
       _selectionMode = false;
       _selectedConversationIds.clear();
-      _selectionAssistantId = null;
+      _selectionOwnerKey = null;
     });
   }
 
@@ -738,11 +836,17 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   }
 
   Future<void> _moveSelected() async {
+    final chatService = context.read<ChatService>();
+    // A group topic belongs to its group: the picker cannot move it, and
+    // offering the action for a group-only selection would do nothing at all.
     final ids = _selectedConversationIds
-        .where((id) => !widget.loadingConversationIds.contains(id))
+        .where(
+          (id) =>
+              !widget.loadingConversationIds.contains(id) &&
+              chatService.getConversation(id)?.groupChatId == null,
+        )
         .toList(growable: false);
     if (ids.isEmpty) return;
-    final chatService = context.read<ChatService>();
     final currentId = chatService.currentConversationId;
     final movingCurrent = currentId != null && ids.contains(currentId);
     final currentBeforeAssistantId = currentId == null
@@ -795,25 +899,37 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (mounted) setState(() {});
   }
 
+  /// The conversation to show once the open chat stops being the open chat.
+  ///
+  /// The scope is the open chat's owner — the same answer the list is scoped by.
+  /// The previous predicate (`assistantId == currentAssistantId`) was a fourth
+  /// derivation of ownership, and it could never match a group topic, so deleting
+  /// one topic of a group left the group for a 1:1 of the fallback assistant.
   String? _nextRecentConversationExcluding(
     ChatService chatService,
     Set<String> excludeIds,
   ) {
     try {
-      final ap = context.read<AssistantProvider>();
-      final currentAid = ap.currentAssistantId;
-      if (currentAid == null) return null;
-      final candidates =
-          chatService
-              .getAllConversations()
-              .where(
-                (c) =>
-                    c.assistantId == currentAid && !excludeIds.contains(c.id),
-              )
-              .toList()
-            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      if (candidates.isEmpty) return null;
-      return candidates.first.id;
+      final assistants = context.read<AssistantProvider>();
+      final groups = context.read<GroupChatProvider>();
+      final open = _currentConversationOf(chatService);
+      // Same reading of "no chat open" as the list itself: the fallback assistant
+      // is the scope then.
+      final openOwner = open == null
+          ? null
+          : _ownerOf(open, assistants: assistants, groups: groups);
+      final fallbackId = assistants.currentAssistantId;
+      final scope =
+          openOwner ??
+          (fallbackId == null ? null : ChatOwner.assistant(fallbackId));
+      return nextConversationAfterDelete(
+        chatService.getAllConversations(),
+        scope: scope,
+        excludeIds: excludeIds,
+        isLiveGroup: (id) => groups.byId(id) != null,
+        resolveAssistantId: (id) =>
+            assistants.resolveConversationAssistant(id)?.id,
+      )?.id;
     } catch (_) {
       return null;
     }
@@ -851,6 +967,9 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       );
     }
   }
+
+  String? _debugNextConversationInScope(Set<String> excludeIds) =>
+      _nextRecentConversationExcluding(context.read<ChatService>(), excludeIds);
 
   Future<void> _renameChat(BuildContext context, ChatItem chat) async {
     final controller = TextEditingController(text: chat.title);
@@ -897,17 +1016,18 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (convo == null) return;
     if (!settings.isTitleGenerationEnabled) return;
 
-    // Get assistant for this conversation
-    final assistant = assistantProvider.resolveConversationAssistant(
-      convo.assistantId,
-    );
-    final chatModel = resolveChatModel(
+    // A group topic has no conversation assistant; asking for one would
+    // resolve whichever assistant is currently selected.
+    final assistant = convo.isGroupConversation
+        ? null
+        : assistantProvider.resolveConversationAssistant(convo.assistantId);
+    final model = resolveTitleModel(
       settings,
       conversation: convo,
       assistant: assistant,
     );
-    final provKey = settings.titleModelProvider ?? chatModel.providerKey;
-    final mdlId = settings.titleModelId ?? chatModel.modelId;
+    final provKey = model.providerKey;
+    final mdlId = model.modelId;
     if (provKey == null || mdlId == null) return;
     final cfg = settings.getProviderConfig(provKey);
     final reasoning = settings.titleGenerationReasoningFor(assistant);
@@ -916,15 +1036,18 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     try {
       // Content (shared source builder with HomeViewModel title generation;
       // applies truncateIndex and collapses multi-version groups)
-      final content = await chatService.generateTitleSource(conversationId);
+      final content = await chatService.generateTitleSource(
+        conversationId,
+        line: convo.isGroupConversation
+            ? GroupTranscript.titleLine(
+                (id) => id == null ? null : assistantProvider.getById(id),
+              )
+            : null,
+      );
       final prompt = settings.titlePrompt
           .replaceAll('{locale}', locale)
           .replaceAll('{content}', content);
       final title = (await ChatApiService.generateText(
-        attribution: UsageAttribution(
-          UsagePurpose.title,
-          conversationId: conversationId,
-        ),
         conversationId: conversationId,
         config: cfg,
         modelId: mdlId,
@@ -979,10 +1102,20 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (identical(SideDrawer.debugEnterSelectionMode, _enterSelectionMode)) {
       SideDrawer.debugEnterSelectionMode = null;
     }
+    if (identical(
+      SideDrawer.debugNextConversationInScope,
+      _debugNextConversationInScope,
+    )) {
+      SideDrawer.debugNextConversationInScope = null;
+    }
+    if (identical(SideDrawer.debugOpenOwner, _openOwner)) {
+      SideDrawer.debugOpenOwner = null;
+    }
     _unbindHostDrawer();
     _assistantPickerEntry?.remove();
     _assistantPickerEntry = null;
     _closeTicker?.removeListener(_handleCloseTick);
+    _mobileSearchFocusNode.dispose();
     _searchController.dispose();
     _listController.dispose();
     _tabController?.removeListener(_onDesktopTabChanged);
@@ -1026,15 +1159,313 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (oldWidget.closePickerTicker != widget.closePickerTicker) {
       _attachCloseTicker(widget.closePickerTicker);
     }
+    // Sync search text when global search query changes externally.
+    // Use copyWith to preserve the user's cursor position instead of
+    // resetting it to position 0 (which happens when assigning .text directly).
+    if (widget.globalSearchMode &&
+        widget.globalSearchQuery != _searchController.text) {
+      _searchController.value = _searchController.value.copyWith(
+        text: widget.globalSearchQuery,
+      );
+      _query = widget.globalSearchQuery;
+    }
+    // Reset results state when exiting global search mode
+    if (oldWidget.globalSearchMode && !widget.globalSearchMode) {
+      _clearGlobalSearchState(clearText: true);
+    }
   }
 
-  Future<void> _openSearch() async {
-    final target = await showConversationSearch(context);
-    if (!mounted || target == null) return;
-    await widget.onOpenSearchResult?.call(
-      target.conversationId,
-      target.messageId ?? '',
-      target.surfaceKey,
+  Future<void> _runGlobalSearch() async {
+    final query = _query.trim();
+    if (query.isEmpty) {
+      _clearGlobalSearchState(clearText: false);
+      return;
+    }
+    if (_globalSearchLoading && _runningGlobalSearchQuery == query) return;
+
+    final requestId = ++_globalSearchRequestId;
+    setState(() {
+      _globalSearchLoading = true;
+      _runningGlobalSearchQuery = query;
+      _globalSearchResults = const [];
+      _globalSearchHasRun = false;
+    });
+
+    final chatService = context.read<ChatService>();
+    try {
+      final results = await GlobalSessionSearchService.search(
+        chatService: chatService,
+        query: query,
+      );
+      if (!mounted ||
+          requestId != _globalSearchRequestId ||
+          query != _query.trim()) {
+        return;
+      }
+      setState(() {
+        _globalSearchResults = results;
+        _globalSearchHasRun = true;
+      });
+    } finally {
+      if (mounted && requestId == _globalSearchRequestId) {
+        setState(() {
+          _globalSearchLoading = false;
+          _runningGlobalSearchQuery = null;
+        });
+      }
+    }
+  }
+
+  void _submitMobileGlobalSearch() {
+    if (!widget.globalSearchMode) return;
+    widget.onGlobalSearchQueryChanged?.call(_searchController.text);
+    _runGlobalSearch();
+    if (_showMobileSearchTip) {
+      setState(() => _showMobileSearchTip = false);
+    }
+    FocusScope.of(context).unfocus();
+  }
+
+  void _clearGlobalSearchState({bool clearText = false}) {
+    _globalSearchRequestId++;
+    if (clearText && _searchController.text.isNotEmpty) {
+      _searchController.clear();
+    }
+    setState(() {
+      _query = clearText ? '' : _searchController.text;
+      _globalSearchResults = const [];
+      _globalSearchHasRun = false;
+      _globalSearchLoading = false;
+      _runningGlobalSearchQuery = null;
+      _selectedResultConversationId = null;
+      _hoveredResultConversationId = null;
+    });
+  }
+
+  void _toggleGlobalSearchMode() {
+    if (widget.globalSearchMode) {
+      _clearGlobalSearchState(clearText: true);
+      widget.onExitGlobalSearch?.call();
+      return;
+    }
+    _clearGlobalSearchState(clearText: true);
+    widget.onEnterGlobalSearch?.call();
+  }
+
+  String _mobileModeTip() {
+    final l10n = AppLocalizations.of(context)!;
+    return widget.globalSearchMode
+        ? l10n.sideDrawerSearchModeSwipeToTopicHint
+        : l10n.sideDrawerSearchModeSwipeToGlobalHint;
+  }
+
+  String _mobileSearchHint() {
+    final l10n = AppLocalizations.of(context)!;
+    return widget.globalSearchMode
+        ? l10n.sideDrawerGlobalSearchHint
+        : l10n.sideDrawerSearchHint;
+  }
+
+  Widget _mobileModeSearchIcon(Color color, {Key? key}) {
+    return Icon(
+      widget.globalSearchMode ? Lucide.Database : Lucide.botMessageSquare,
+      key: key,
+      size: 16,
+      color: color,
+    );
+  }
+
+  Widget _buildGlobalSearchResultsList(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final textBase = cs.onSurface;
+    final tokens = _query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final highlightColor = context.appColors.searchHighlight;
+
+    if (_globalSearchLoading) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 28),
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
+          ),
+        ),
+      );
+    }
+
+    if (!_globalSearchHasRun) {
+      if (!_isDesktop) {
+        return const SizedBox.shrink();
+      }
+      // Pre-search: top-aligned hint
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+          child: Text(
+            l10n.sideDrawerGlobalSearchEmptyHint,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: textBase.withValues(alpha: 0.45),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_globalSearchResults.isEmpty) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+          child: Text(
+            l10n.sideDrawerGlobalSearchNoResults,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: textBase.withValues(alpha: 0.45),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final resultCount = _globalSearchResults.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Result count label
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          child: Text(
+            l10n.sideDrawerGlobalSearchResultCount(resultCount),
+            style: TextStyle(
+              fontSize: 12,
+              color: textBase.withValues(alpha: 0.5),
+              fontWeight: AppFontWeights.medium,
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+            itemCount: resultCount,
+            itemBuilder: (context, index) {
+              final result = _globalSearchResults[index];
+              final isSelected =
+                  _selectedResultConversationId == result.conversationId;
+              final isHovered =
+                  _hoveredResultConversationId == result.conversationId;
+              final Color tileBg = isSelected
+                  ? cs.primary.withValues(alpha: 0.16)
+                  : (isHovered
+                        ? cs.primary.withValues(alpha: 0.10)
+                        : Colors.transparent);
+              final titleStyle = TextStyle(
+                fontSize: 14,
+                fontWeight: AppFontWeights.medium,
+                color: textBase,
+              );
+              final titleHighlight = TextStyle(
+                fontSize: 14,
+                fontWeight: AppFontWeights.medium,
+                color: textBase,
+                backgroundColor: highlightColor,
+              );
+              final snippetStyle = TextStyle(
+                fontSize: 12.5,
+                color: textBase.withValues(alpha: 0.65),
+                height: 1.4,
+              );
+              final snippetHighlight = TextStyle(
+                fontSize: 12.5,
+                color: textBase.withValues(alpha: 0.85),
+                height: 1.4,
+                backgroundColor: highlightColor,
+              );
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  onEnter: (_) => setState(
+                    () => _hoveredResultConversationId = result.conversationId,
+                  ),
+                  onExit: (_) {
+                    if (_hoveredResultConversationId == result.conversationId) {
+                      setState(() => _hoveredResultConversationId = null);
+                    }
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () async {
+                      setState(
+                        () => _selectedResultConversationId =
+                            result.conversationId,
+                      );
+                      await widget.onOpenGlobalSearchResult?.call(
+                        result.conversationId,
+                        result.firstMatchedMessageId,
+                        result.matchedSurfaceKey,
+                      );
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      decoration: BoxDecoration(
+                        color: tileBg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: highlightSearchText(
+                                result.conversationTitle,
+                                tokens,
+                                titleStyle,
+                                titleHighlight,
+                              ),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (result.snippet.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text.rich(
+                              TextSpan(
+                                children: highlightSearchText(
+                                  result.snippet,
+                                  tokens,
+                                  snippetStyle,
+                                  snippetHighlight,
+                                ),
+                              ),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -1092,52 +1523,65 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   List<_SidebarRow> _sidebarRowsFor({
     required int revision,
     required bool initialized,
-    required String? assistantId,
+    required String query,
+    required ChatOwner? scope,
     required ChatService chatService,
   }) {
     final assistants = context.read<AssistantProvider>();
     final assistantIds = assistants.assistants.map((a) => a.id).toList();
+    final groups = context.read<GroupChatProvider>();
+    // Which groups exist decides whether a topic is filed under its group or
+    // shown as an ordinary conversation, so it belongs in the memo key.
+    final groupIds = groups.groups.map((group) => group.id).toList();
     if (_cachedSidebarRows != null &&
         _cachedSidebarRowsRevision == revision &&
         _cachedSidebarRowsInitialized == initialized &&
-        _cachedSidebarRowsAssistantId == assistantId &&
-        listEquals(_cachedSidebarRowsAssistantIds, assistantIds)) {
+        _cachedSidebarRowsQuery == query &&
+        _cachedSidebarRowsScope == scope?.key &&
+        listEquals(_cachedSidebarRowsAssistantIds, assistantIds) &&
+        listEquals(_cachedSidebarRowsGroupIds, groupIds)) {
       return _cachedSidebarRows!;
     }
     SideDrawer.debugSidebarRowsComputeCount++;
     final rows = _computeSidebarRows(
       chatService: chatService,
-      assistantId: assistantId,
+      scope: scope,
       assistants: assistants,
+      groups: groups,
+      query: query,
     );
     _cachedSidebarRows = rows;
     _cachedSidebarRowsRevision = revision;
     _cachedSidebarRowsInitialized = initialized;
-    _cachedSidebarRowsAssistantId = assistantId;
+    _cachedSidebarRowsQuery = query;
+    _cachedSidebarRowsScope = scope?.key;
     _cachedSidebarRowsAssistantIds = assistantIds;
+    _cachedSidebarRowsGroupIds = groupIds;
     return rows;
   }
 
   List<_SidebarRow> _computeSidebarRows({
     required ChatService chatService,
-    required String? assistantId,
+    required ChatOwner? scope,
     required AssistantProvider assistants,
+    required GroupChatProvider groups,
+    required String query,
   }) {
+    final q = query.trim().toLowerCase();
     final pinned = <ChatItem>[];
     final rest = <ChatItem>[];
-    final resolvedOwnerIds = <String, String?>{};
-    // Single pass: filter assistant + query, split pinned/rest via ChatItem.isPinned.
+    // Single pass: filter by the owner of the open chat, split pinned/rest via
+    // ChatItem.isPinned.
+    //
+    // One scope, one source. The list used to be filtered by the persisted
+    // assistant and by a separately computed group id, so the two halves could
+    // disagree with the row the owner list had highlighted.
     for (final c in chatService.getAllConversations()) {
-      if (c.assistantId != null &&
-          resolvedOwnerIds.putIfAbsent(
-                c.assistantId!,
-                () =>
-                    assistants.resolveConversationAssistant(c.assistantId)?.id,
-              ) !=
-              assistantId) {
+      if (_ownerOf(c, assistants: assistants, groups: groups) != scope) {
         continue;
       }
       final title = c.title;
+      if (q.isNotEmpty && !title.toLowerCase().contains(q)) continue;
       final item = ChatItem(
         id: c.id,
         title: title,
@@ -1151,7 +1595,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       }
     }
     pinned.sort((a, b) => b.created.compareTo(a.created));
-    final groups = _groupByDate(rest);
+    final dateGroups = _groupByDate(rest);
 
     final rows = <_SidebarRow>[];
     if (pinned.isNotEmpty) {
@@ -1166,7 +1610,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         );
       }
     }
-    for (final group in groups) {
+    for (final group in dateGroups) {
       rows.add(
         _SidebarHeaderRow(
           kind: _SidebarHeaderKind.date,
@@ -1203,7 +1647,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     Color textBase, {
     required bool topicsOnly,
   }) {
-    if (topicsOnly) return const SizedBox.shrink();
+    if (widget.globalSearchMode || topicsOnly) return const SizedBox.shrink();
     final reminder = context.watch<BackupReminderProvider>();
     final auto = context.watch<ExternalBackupAutoProvider?>();
     final autoEnabled = context.select<SettingsProvider, bool>(
@@ -1316,34 +1760,68 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     final textBase = cs.onSurface; // 纯黑（白天），夜间自动适配
     final ap = context.watch<AssistantProvider>();
     final currentAssistantId = ap.currentAssistantId;
-    final loadingAssistantIds = context.select<ChatService, Set<String>>((
+    final groupsForScope = context.watch<GroupChatProvider>();
+    // Which *owner* is generating, not which assistant. A group topic carries no
+    // assistant, and asking the fallback assistant painted its spinner on
+    // whichever assistant happened to be selected — the selected row changed as
+    // soon as the user switched away from the generating chat, so the dot moved
+    // with them.
+    final loadingOwnerKeys = context.select<ChatService, Set<String>>((
       service,
     ) {
-      final ids = <String>{};
+      final keys = <String>{};
       // Only inspect active conversations; ownership changes must update the
       // indicators even when the set of generating conversations is unchanged.
       for (final id in widget.loadingConversationIds) {
         final conversation = service.getConversation(id);
         if (conversation == null) continue;
-        final assistantId = ap
-            .resolveConversationAssistant(conversation.assistantId)
-            ?.id;
-        if (assistantId != null) ids.add(assistantId);
+        final owner = ownerOfChat(
+          groupChatId: conversation.groupChatId,
+          assistantId: conversation.assistantId,
+          isLiveGroup: (groupId) => groupsForScope.byId(groupId) != null,
+          resolveAssistantId: (assistantId) =>
+              ap.resolveConversationAssistant(assistantId)?.id,
+        );
+        if (owner != null) keys.add(owner.key);
       }
-      return ids;
+      return keys;
     });
     final chatServiceForSelection = context.read<ChatService>();
+    // The topics pane follows the conversation that is open: both kinds of
+    // owner read the same answer, so a group's topics and an assistant's chats
+    // cannot disagree about whose list this is.
+    //
+    // The select watches the two fields that decide ownership, not the
+    // conversation object: switching between two chats of one owner must not
+    // re-scope (or rebuild) this list.
+    final openOwnerFields = context
+        .select<ChatService, ({String? groupChatId, String? assistantId})>((
+          chat,
+        ) {
+          final open = chat.getConversation(chat.currentConversationId ?? '');
+          return (
+            groupChatId: open?.groupChatId,
+            assistantId: open?.assistantId,
+          );
+        });
+    final listScope = _listScope(
+      openGroupChatId: openOwnerFields.groupChatId,
+      openAssistantId: openOwnerFields.assistantId,
+      assistants: ap,
+      groups: groupsForScope,
+    );
     if (_selectionMode) {
       // Header/action bar live outside the conversation-list Selector.
       // Subscribe to list revision so an external delete rebuilds them too.
       context.select<ChatService, int>(
         (service) => service.conversationListRevision,
       );
-      if (_selectionAssistantId != null &&
-          _selectionAssistantId != currentAssistantId) {
+      // Selection belongs to one owner's list: leaving it ends the selection
+      // rather than letting a delete run against rows the user can no longer see.
+      if (_selectionOwnerKey != null && _selectionOwnerKey != listScope?.key) {
         _selectionMode = false;
         _selectedConversationIds.clear();
-        _selectionAssistantId = null;
+        _selectionOwnerKey = null;
       } else {
         final liveIds = <String>{
           for (final c in chatServiceForSelection.getAllConversations()) c.id,
@@ -1353,11 +1831,13 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     }
     var allVisibleSelected = false;
     var allSelectedPinned = false;
+    var allSelectedMovable = false;
     if (_selectionMode) {
       final selectionRows = _sidebarRowsFor(
         revision: chatServiceForSelection.conversationListRevision,
         initialized: chatServiceForSelection.initialized,
-        assistantId: currentAssistantId,
+        query: _query,
+        scope: listScope,
         chatService: chatServiceForSelection,
       );
       final visibleIds = <String>[
@@ -1373,260 +1853,1270 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             (id) =>
                 chatServiceForSelection.getConversation(id)?.isPinned == true,
           );
+      // A group topic belongs to its group and cannot move. Inside a group's
+      // pane that is every row, so the action is not offered at all.
+      allSelectedMovable = _selectedConversationIds.any(
+        (id) =>
+            chatServiceForSelection.getConversation(id)?.groupChatId == null,
+      );
     }
 
-    final settings = context.watch<SettingsProvider>();
-    final assistOnly =
+    // Avatar renderer: emoji / url / file / default initial
+    Widget avatarWidget(String name, UserProvider up, {double size = 40}) {
+      final type = up.avatarType;
+      final value = up.avatarValue;
+      if (type == 'emoji' && value != null && value.isNotEmpty) {
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: cs.primary.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: EmojiText(
+            value,
+            fontSize: size * 0.5,
+            optimizeEmojiAlign: true,
+          ),
+        );
+      }
+      final hasImage = value != null && value.isNotEmpty;
+      final letter = (type == 'url' && hasImage) || name.isEmpty
+          ? '?'
+          : name.characters.first;
+      final initial = Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: cs.primary.withValues(alpha: 0.15),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          letter,
+          style: TextStyle(
+            color: cs.primary,
+            fontSize: size * 0.42,
+            fontWeight: AppFontWeights.emphasis,
+          ),
+        ),
+      );
+      if (hasImage && (type == 'url' || (type == 'file' && !kIsWeb))) {
+        return AvatarImage(
+          source: value,
+          size: size,
+          isNetwork: type == 'url',
+          fallback: initial,
+        );
+      }
+      return initial;
+    }
+
+    // Desktop-only: enable tabs for embedded sidebar when requested
+    final bool assistOnly =
         widget.desktopAssistantsOnly && _isDesktop && widget.embedded;
-    final topicsOnly =
+    final bool topicsOnly =
         widget.desktopTopicsOnly && _isDesktop && widget.embedded;
-    final useTabs =
+    final bool useTabs =
         widget.useDesktopTabs &&
         _isDesktop &&
         widget.embedded &&
         !assistOnly &&
         !topicsOnly;
-    final layout = settings.mobileSidebarLayout;
-    final assistantBelow = layout.isBelowConversations(SidebarBlock.assistant);
-    final showAssistant =
-        !assistOnly &&
-        !topicsOnly &&
-        (_isDesktop ||
-            !settings.hideSidebarSingleAssistant ||
-            ap.assistants.length != 1);
-    final showHistory = _isDesktop
-        ? settings.desktopRailEntries[SidebarEntry.history] ==
-              SidebarVisibility.show
-        : layout.style == SidebarStyle.icons &&
-              settings.mobileSidebarEntries[SidebarEntry.history] ==
-                  SidebarVisibility.show;
-    final showUserBar =
-        !_selectionMode &&
-        widget.showBottomBar &&
-        (!widget.embedded || !_isDesktop);
 
-    final banner = _buildBackupReminderBanner(
-      context,
-      textBase,
-      topicsOnly: topicsOnly,
-    );
-    final list = _buildListArea(
-      context,
-      cs,
-      textBase,
-      assistOnly: assistOnly,
-      topicsOnly: topicsOnly,
-      useTabs: useTabs,
-      loadingAssistantIds: loadingAssistantIds,
-    );
-    final search = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: .98, end: 1.0).animate(animation),
-          child: child,
-        ),
-      ),
-      child: _selectionMode
-          ? Column(
-              key: const ValueKey('sidebar-selection-header'),
-              children: [
-                SizedBox(
-                  height: _isDesktop ? 42 : 44,
-                  width: double.infinity,
-                  child: SidebarSelectionHeader(
-                    selectedCount: _selectedConversationIds.length,
-                    allSelected: allVisibleSelected,
-                    onCancel: _exitSelectionMode,
-                    onToggleSelectAll: () {
-                      final service = context.read<ChatService>();
-                      _toggleSelectAll(
-                        _sidebarRowsFor(
-                          revision: service.conversationListRevision,
-                          initialized: service.initialized,
-                          assistantId: currentAssistantId,
-                          chatService: service,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                if (!_isDesktop) const SizedBox(height: 6),
-              ],
-            )
-          : _isDesktop
-          ? KeyedSubtree(
-              key: const ValueKey('sidebar-search-header'),
-              child: _buildDesktopSearch(
-                context,
-                showHistory: showHistory && !topicsOnly,
-                assistantSearch:
-                    assistOnly || (useTabs && _tabController!.index == 0),
-              ),
-            )
-          : MobileSidebarSearch(
-              key: const ValueKey('sidebar-search-header'),
-              hint: AppLocalizations.of(context)!.conversationSearchHint,
-              onTap: _openSearch,
-              historyButton: showHistory
-                  ? MobileSidebarEntryIcon(
-                      entry: SidebarEntry.history,
-                      onTap: () => _openMobileEntry(SidebarEntry.history),
-                    )
-                  : null,
-            ),
-    );
-    final assistant = showAssistant && !useTabs
-        ? _SidebarAssistantHeader(
-            key: _assistantTileKey,
-            assistant: ap.currentAssistant,
-            fallbackName: widget.assistantName,
-            desktop: _isDesktop,
-            embedded: widget.embedded,
-            loading: loadingAssistantIds.contains(currentAssistantId),
-            belowList: !_isDesktop && assistantBelow,
-            expanded: _assistantsExpanded,
-            onTap: _toggleAssistantPicker,
-            onLongPress: !_isDesktop && currentAssistantId != null
-                ? () => _openAssistantSettings(currentAssistantId)
-                : null,
-          )
-        : null;
-    final userBar = showUserBar
-        ? SidebarUserBar(
-            key: _mobileBlockKeys[SidebarBlock.user],
-            name: widget.userName,
-            desktop: _isDesktop,
-            embedded: widget.embedded,
-            entries: _isDesktop
-                ? const {SidebarEntry.translate: SidebarVisibility.show}
-                : layout.style == SidebarStyle.icons
-                ? {
-                    for (final entry in settings.mobileSidebarEntries.entries)
-                      if (entry.key != SidebarEntry.media ||
-                          widget.onOpenCreation != null)
-                        entry.key: entry.value,
-                  }
-                : const {},
-            creationSelected: widget.creationSelected,
-            onOpen: _openMobileEntry,
-            onEditAvatar: () => _editAvatar(context),
-            onEditName: () => _editUserName(context),
-          )
-        : null;
-    final selectionActions = !_selectionMode
-        ? null
-        : SidebarSelectionActionBar(
-            key: const ValueKey('sidebar-selection-action-bar'),
-            selectedCount: _selectedConversationIds.length,
-            allSelectedPinned: allSelectedPinned,
-            onPin: _pinSelected,
-            onMove: _moveSelected,
-            onDelete: _deleteSelected,
-          );
-    final footer = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween(
-            begin: const Offset(0, .1),
-            end: Offset.zero,
-          ).animate(animation),
-          child: child,
-        ),
-      ),
-      child: selectionActions ?? (_isDesktop ? userBar : null),
-    );
     final drawerBody = SafeArea(
-      child: _isDesktop
-          ? Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  child: Column(
-                    children: [
-                      banner,
-                      search,
-                      const SizedBox(height: 8),
+      child: Stack(
+        children: [
+          // Main column content
+          Column(
+            children: [
+              // Fixed header + search
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, _isDesktop ? 10 : 4, 16, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildBackupReminderBanner(
+                      context,
+                      textBase,
+                      topicsOnly: topicsOnly,
+                    ),
+                    // 1. 搜索框 + 历史按钮（固定头部）；多选时换成计数栏
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(
+                              begin: 0.98,
+                              end: 1.0,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: _selectionMode
+                          ? KeyedSubtree(
+                              key: const ValueKey<String>(
+                                'sidebar-selection-header',
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    height: _isDesktop ? 42 : 44,
+                                    width: double.infinity,
+                                    child: SidebarSelectionHeader(
+                                      selectedCount:
+                                          _selectedConversationIds.length,
+                                      allSelected: allVisibleSelected,
+                                      onCancel: _exitSelectionMode,
+                                      onToggleSelectAll: () {
+                                        final service = context
+                                            .read<ChatService>();
+                                        _toggleSelectAll(
+                                          _sidebarRowsFor(
+                                            revision: service
+                                                .conversationListRevision,
+                                            initialized: service.initialized,
+                                            query: _query,
+                                            scope: listScope,
+                                            chatService: service,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  if (!_isDesktop) const SizedBox(height: 6),
+                                ],
+                              ),
+                            )
+                          : KeyedSubtree(
+                              key: const ValueKey<String>(
+                                'sidebar-search-header',
+                              ),
+                              child: _isDesktop
+                                  // 桌面端
+                                  ? Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 2,
+                                      ),
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 240,
+                                        ),
+                                        switchInCurve: Curves.easeOutCubic,
+                                        switchOutCurve: Curves.easeInCubic,
+                                        transitionBuilder: (child, anim) =>
+                                            FadeTransition(
+                                              opacity: anim,
+                                              child: child,
+                                            ),
+                                        child: Row(
+                                          key: ValueKey<String>(
+                                            (() {
+                                              final l10n = AppLocalizations.of(
+                                                context,
+                                              )!;
+                                              if (widget.globalSearchMode &&
+                                                  widget.embedded) {
+                                                return l10n
+                                                    .sideDrawerGlobalSearchHint;
+                                              }
+                                              String hint;
+                                              if (useTabs) {
+                                                hint =
+                                                    ((_tabController?.index ??
+                                                            0) ==
+                                                        0)
+                                                    ? l10n.sideDrawerSearchAssistantsHint
+                                                    : l10n.sideDrawerSearchHint;
+                                              } else if (assistOnly) {
+                                                hint = l10n
+                                                    .sideDrawerSearchAssistantsHint;
+                                              } else {
+                                                hint =
+                                                    l10n.sideDrawerSearchHint;
+                                              }
+                                              return hint;
+                                            })(),
+                                          ),
+                                          children: [
+                                            Expanded(
+                                              child: TextField(
+                                                controller: _searchController,
+                                                onSubmitted:
+                                                    widget.globalSearchMode &&
+                                                        widget.embedded
+                                                    ? (_) => _runGlobalSearch()
+                                                    : null,
+                                                decoration: InputDecoration(
+                                                  hintText: (() {
+                                                    final l10n =
+                                                        AppLocalizations.of(
+                                                          context,
+                                                        )!;
+                                                    if (widget
+                                                            .globalSearchMode &&
+                                                        widget.embedded) {
+                                                      return l10n
+                                                          .sideDrawerGlobalSearchHint;
+                                                    }
+                                                    if (useTabs) {
+                                                      return ((_tabController
+                                                                      ?.index ??
+                                                                  0) ==
+                                                              0)
+                                                          ? l10n.sideDrawerSearchAssistantsHint
+                                                          : l10n.sideDrawerSearchHint;
+                                                    }
+                                                    if (assistOnly) {
+                                                      return l10n
+                                                          .sideDrawerSearchAssistantsHint;
+                                                    }
+                                                    return l10n
+                                                        .sideDrawerSearchHint;
+                                                  })(),
+                                                  filled: true,
+                                                  fillColor: context
+                                                      .appColors
+                                                      .surfaceFill,
+                                                  isDense: true,
+                                                  isCollapsed: true,
+                                                  prefixIcon: Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          left: 10,
+                                                          right: 4,
+                                                        ),
+                                                    child: Icon(
+                                                      Lucide.Search,
+                                                      size: 16,
+                                                      color: textBase
+                                                          .withValues(
+                                                            alpha: 0.6,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  prefixIconConstraints:
+                                                      const BoxConstraints(
+                                                        minWidth: 0,
+                                                        minHeight: 0,
+                                                      ),
+                                                  suffixIcon:
+                                                      widget.globalSearchMode &&
+                                                          widget.embedded
+                                                      // Global search mode: search (submit), history, cancel
+                                                      ? Padding(
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                right: 4,
+                                                              ),
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              IosIconButton(
+                                                                size: 16,
+                                                                color: textBase,
+                                                                icon: Lucide
+                                                                    .Search,
+                                                                padding:
+                                                                    const EdgeInsets.all(
+                                                                      4,
+                                                                    ),
+                                                                onTap:
+                                                                    _runGlobalSearch,
+                                                              ),
+                                                              IosIconButton(
+                                                                size: 16,
+                                                                color: textBase,
+                                                                icon: Lucide
+                                                                    .History,
+                                                                padding:
+                                                                    const EdgeInsets.all(
+                                                                      4,
+                                                                    ),
+                                                                onTap: () async {
+                                                                  final keepSidebarOpenOnTopicTap = context
+                                                                      .read<
+                                                                        SettingsProvider
+                                                                      >()
+                                                                      .keepSidebarOpenOnTopicTap;
+                                                                  final selectedId =
+                                                                      await showChatHistoryDesktopDialog(
+                                                                        context,
+                                                                        assistantId:
+                                                                            currentAssistantId,
+                                                                      );
+                                                                  if (!context
+                                                                      .mounted) {
+                                                                    return;
+                                                                  }
+                                                                  if (selectedId !=
+                                                                          null &&
+                                                                      selectedId
+                                                                          .isNotEmpty) {
+                                                                    final closeDrawer =
+                                                                        !keepSidebarOpenOnTopicTap;
+                                                                    widget.onSelectConversation?.call(
+                                                                      selectedId,
+                                                                      closeDrawer:
+                                                                          closeDrawer,
+                                                                    );
+                                                                  }
+                                                                },
+                                                              ),
+                                                              IosIconButton(
+                                                                size: 16,
+                                                                color: textBase,
+                                                                icon: Lucide.X,
+                                                                padding:
+                                                                    const EdgeInsets.all(
+                                                                      4,
+                                                                    ),
+                                                                onTap: () {
+                                                                  if (_searchController
+                                                                      .text
+                                                                      .isNotEmpty) {
+                                                                    _searchController
+                                                                        .clear();
+                                                                  }
+                                                                  setState(() {
+                                                                    _query = '';
+                                                                    _globalSearchResults =
+                                                                        const [];
+                                                                    _globalSearchHasRun =
+                                                                        false;
+                                                                    _selectedResultConversationId =
+                                                                        null;
+                                                                    _hoveredResultConversationId =
+                                                                        null;
+                                                                  });
+                                                                  widget
+                                                                      .onExitGlobalSearch
+                                                                      ?.call();
+                                                                },
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        )
+                                                      // Normal mode: history icon (skip for topics-only)
+                                                      : topicsOnly
+                                                      ? null
+                                                      : Padding(
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                right: 6,
+                                                              ),
+                                                          child: IosIconButton(
+                                                            size: 16,
+                                                            color: textBase,
+                                                            icon:
+                                                                Lucide.History,
+                                                            padding:
+                                                                const EdgeInsets.all(
+                                                                  4,
+                                                                ),
+                                                            onTap: () async {
+                                                              final keepSidebarOpenOnTopicTap = context
+                                                                  .read<
+                                                                    SettingsProvider
+                                                                  >()
+                                                                  .keepSidebarOpenOnTopicTap;
+                                                              final selectedId =
+                                                                  await showChatHistoryDesktopDialog(
+                                                                    context,
+                                                                    assistantId:
+                                                                        currentAssistantId,
+                                                                  );
+                                                              if (!context
+                                                                  .mounted) {
+                                                                return;
+                                                              }
+                                                              if (selectedId !=
+                                                                      null &&
+                                                                  selectedId
+                                                                      .isNotEmpty) {
+                                                                final closeDrawer =
+                                                                    !keepSidebarOpenOnTopicTap;
+                                                                widget
+                                                                    .onSelectConversation
+                                                                    ?.call(
+                                                                      selectedId,
+                                                                      closeDrawer:
+                                                                          closeDrawer,
+                                                                    );
+                                                              }
+                                                            },
+                                                          ),
+                                                        ),
+                                                  suffixIconConstraints:
+                                                      const BoxConstraints(
+                                                        minWidth: 0,
+                                                        minHeight: 0,
+                                                      ),
+                                                  contentPadding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 14,
+                                                        vertical: 11,
+                                                      ),
+                                                  border: OutlineInputBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          14,
+                                                        ),
+                                                    borderSide:
+                                                        const BorderSide(
+                                                          color: Colors
+                                                              .transparent,
+                                                        ),
+                                                  ),
+                                                  enabledBorder:
+                                                      OutlineInputBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              14,
+                                                            ),
+                                                        borderSide:
+                                                            const BorderSide(
+                                                              color: Colors
+                                                                  .transparent,
+                                                            ),
+                                                      ),
+                                                  focusedBorder:
+                                                      OutlineInputBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              14,
+                                                            ),
+                                                        borderSide:
+                                                            const BorderSide(
+                                                              color: Colors
+                                                                  .transparent,
+                                                            ),
+                                                      ),
+                                                ),
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                style: TextStyle(
+                                                  color: textBase,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    )
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Builder(
+                                                builder: (context) {
+                                                  final canSwipeSwitch =
+                                                      _searchController.text
+                                                          .trim()
+                                                          .isEmpty;
+                                                  final centerCaption =
+                                                      _searchController.text
+                                                          .trim()
+                                                          .isEmpty;
+                                                  return GestureDetector(
+                                                    behavior: HitTestBehavior
+                                                        .translucent,
+                                                    onHorizontalDragStart:
+                                                        canSwipeSwitch
+                                                        ? (_) {
+                                                            _mobileSearchSwipeDx =
+                                                                0;
+                                                            _mobileSearchSwipeHandled =
+                                                                false;
+                                                          }
+                                                        : null,
+                                                    onHorizontalDragUpdate:
+                                                        canSwipeSwitch
+                                                        ? (details) {
+                                                            if (_mobileSearchSwipeHandled) {
+                                                              return;
+                                                            }
+                                                            _mobileSearchSwipeDx +=
+                                                                details
+                                                                    .delta
+                                                                    .dx;
+                                                            if (_mobileSearchSwipeDx
+                                                                    .abs() >=
+                                                                18) {
+                                                              _mobileSearchSwipeDx =
+                                                                  0;
+                                                              _mobileSearchSwipeHandled =
+                                                                  true;
+                                                              _toggleGlobalSearchMode();
+                                                              Haptics.light();
+                                                            }
+                                                          }
+                                                        : null,
+                                                    onHorizontalDragEnd:
+                                                        canSwipeSwitch
+                                                        ? (_) {
+                                                            _mobileSearchSwipeDx =
+                                                                0;
+                                                            _mobileSearchSwipeHandled =
+                                                                false;
+                                                          }
+                                                        : null,
+                                                    child: Stack(
+                                                      alignment:
+                                                          Alignment.center,
+                                                      children: [
+                                                        TextField(
+                                                          focusNode:
+                                                              _mobileSearchFocusNode,
+                                                          controller:
+                                                              _searchController,
+                                                          textInputAction:
+                                                              widget
+                                                                  .globalSearchMode
+                                                              ? TextInputAction
+                                                                    .search
+                                                              : TextInputAction
+                                                                    .done,
+                                                          onSubmitted:
+                                                              widget
+                                                                  .globalSearchMode
+                                                              ? (_) =>
+                                                                    _submitMobileGlobalSearch()
+                                                              : null,
+                                                          decoration: InputDecoration(
+                                                            hintText:
+                                                                centerCaption
+                                                                ? ''
+                                                                : _mobileSearchHint(),
+                                                            filled: true,
+                                                            fillColor: context
+                                                                .appColors
+                                                                .surfaceFill
+                                                                .withValues(
+                                                                  alpha: 0.80,
+                                                                ),
+                                                            isDense: true,
+                                                            isCollapsed: true,
+                                                            prefixIcon: Padding(
+                                                              padding:
+                                                                  const EdgeInsets.only(
+                                                                    left: 6,
+                                                                    right: 2,
+                                                                  ),
+                                                              child: GestureDetector(
+                                                                behavior:
+                                                                    HitTestBehavior
+                                                                        .opaque,
+                                                                onTap: () {
+                                                                  _toggleGlobalSearchMode();
+                                                                  Haptics.light();
+                                                                },
+                                                                child: Padding(
+                                                                  padding:
+                                                                      const EdgeInsets.all(
+                                                                        6,
+                                                                      ),
+                                                                  child: AnimatedSwitcher(
+                                                                    duration: const Duration(
+                                                                      milliseconds:
+                                                                          210,
+                                                                    ),
+                                                                    switchInCurve:
+                                                                        Curves
+                                                                            .easeOutBack,
+                                                                    switchOutCurve:
+                                                                        Curves
+                                                                            .easeIn,
+                                                                    transitionBuilder:
+                                                                        (
+                                                                          child,
+                                                                          animation,
+                                                                        ) {
+                                                                          return FadeTransition(
+                                                                            opacity:
+                                                                                animation,
+                                                                            child: ScaleTransition(
+                                                                              scale: animation,
+                                                                              child: child,
+                                                                            ),
+                                                                          );
+                                                                        },
+                                                                    child: _mobileModeSearchIcon(
+                                                                      textBase.withValues(
+                                                                        alpha:
+                                                                            0.72,
+                                                                      ),
+                                                                      key:
+                                                                          ValueKey<
+                                                                            bool
+                                                                          >(
+                                                                            widget.globalSearchMode,
+                                                                          ),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            prefixIconConstraints:
+                                                                const BoxConstraints(
+                                                                  minWidth: 0,
+                                                                  minHeight: 0,
+                                                                ),
+                                                            suffixIcon:
+                                                                _searchController
+                                                                    .text
+                                                                    .isNotEmpty
+                                                                ? Padding(
+                                                                    padding:
+                                                                        const EdgeInsets.only(
+                                                                          right:
+                                                                              6,
+                                                                        ),
+                                                                    child: Row(
+                                                                      mainAxisSize:
+                                                                          MainAxisSize
+                                                                              .min,
+                                                                      children: [
+                                                                        if (widget
+                                                                            .globalSearchMode)
+                                                                          GestureDetector(
+                                                                            behavior:
+                                                                                HitTestBehavior.opaque,
+                                                                            onTap: () {
+                                                                              Haptics.light();
+                                                                              _submitMobileGlobalSearch();
+                                                                            },
+                                                                            child: Padding(
+                                                                              padding: const EdgeInsets.all(
+                                                                                4,
+                                                                              ),
+                                                                              child: Icon(
+                                                                                Lucide.Search,
+                                                                                size: 16,
+                                                                                color: textBase.withValues(
+                                                                                  alpha: 0.75,
+                                                                                ),
+                                                                              ),
+                                                                            ),
+                                                                          ),
+                                                                      ],
+                                                                    ),
+                                                                  )
+                                                                : null,
+                                                            suffixIconConstraints:
+                                                                const BoxConstraints(
+                                                                  minWidth: 0,
+                                                                  minHeight: 0,
+                                                                ),
+                                                            contentPadding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      14,
+                                                                  vertical: 10,
+                                                                ),
+                                                            border: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    16,
+                                                                  ),
+                                                              borderSide:
+                                                                  const BorderSide(
+                                                                    color: Colors
+                                                                        .transparent,
+                                                                  ),
+                                                            ),
+                                                            enabledBorder: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    16,
+                                                                  ),
+                                                              borderSide:
+                                                                  const BorderSide(
+                                                                    color: Colors
+                                                                        .transparent,
+                                                                  ),
+                                                            ),
+                                                            focusedBorder: OutlineInputBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    16,
+                                                                  ),
+                                                              borderSide:
+                                                                  const BorderSide(
+                                                                    color: Colors
+                                                                        .transparent,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                          textAlignVertical:
+                                                              TextAlignVertical
+                                                                  .center,
+                                                          style: TextStyle(
+                                                            color: textBase,
+                                                            fontSize: 14,
+                                                          ),
+                                                        ),
+                                                        if (centerCaption)
+                                                          IgnorePointer(
+                                                            child: Padding(
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        40,
+                                                                  ),
+                                                              child: Text(
+                                                                _mobileSearchHint(),
+                                                                textAlign:
+                                                                    TextAlign
+                                                                        .center,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style: TextStyle(
+                                                                  color: textBase
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            0.55,
+                                                                      ),
+                                                                  fontSize: 14,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            // 历史按钮（圆形，无水波纹）
+                                            SizedBox(
+                                              width: 44,
+                                              height: 44,
+                                              child: Center(
+                                                child: IosIconButton(
+                                                  size: 20,
+                                                  color: textBase,
+                                                  icon: Lucide.History,
+                                                  padding: const EdgeInsets.all(
+                                                    8,
+                                                  ),
+                                                  onTap: () async {
+                                                    final selectedId =
+                                                        await Navigator.of(
+                                                          context,
+                                                        ).push<String>(
+                                                          MaterialPageRoute(
+                                                            builder: (_) =>
+                                                                ChatHistoryPage(
+                                                                  assistantId:
+                                                                      currentAssistantId,
+                                                                ),
+                                                          ),
+                                                        );
+                                                    if (selectedId != null &&
+                                                        selectedId.isNotEmpty) {
+                                                      if (!context.mounted) {
+                                                        return;
+                                                      }
+                                                      final closeDrawer = !context
+                                                          .read<
+                                                            SettingsProvider
+                                                          >()
+                                                          .keepSidebarOpenOnTopicTap;
+                                                      widget
+                                                          .onSelectConversation
+                                                          ?.call(
+                                                            selectedId,
+                                                            closeDrawer:
+                                                                closeDrawer,
+                                                          );
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        AnimatedSize(
+                                          duration: const Duration(
+                                            milliseconds: 140,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          child: _showMobileSearchTip
+                                              ? Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        left: 4,
+                                                        right: 4,
+                                                      ),
+                                                  child: SizedBox(
+                                                    width: double.infinity,
+                                                    child: Text(
+                                                      _mobileModeTip(),
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            AppFontWeights
+                                                                .medium,
+                                                        color: textBase
+                                                            .withValues(
+                                                              alpha: 0.52,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                              : const SizedBox.shrink(),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                    ),
+
+                    if (!widget.globalSearchMode) ...[
+                      SizedBox(height: _isDesktop ? 8 : 12),
+
+                      // 桌面端：替换为 Tab（助手 / 话题）
                       if (useTabs)
                         _DesktopSidebarTabs(
                           textColor: textBase,
                           controller: _tabController!,
                         )
-                      else if (assistant != null)
-                        assistant,
-                    ],
-                  ),
-                ),
-                Expanded(child: list),
-                if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
-                footer,
-              ],
-            )
-          : MobileSidebarLayout(
-              layout: layout,
-              header: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: banner,
-              ),
-              blocks: {
-                SidebarBlock.search: Padding(
-                  key: _mobileBlockKeys[SidebarBlock.search],
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: search,
-                ),
-                if (!_selectionMode)
-                  SidebarBlock.entries: MobileSidebarEntries(
-                    key: _mobileBlockKeys[SidebarBlock.entries],
-                    onOpen: _openMobileEntry,
-                    allowCreation: widget.onOpenCreation != null,
-                    creationSelected: widget.creationSelected,
-                  ),
-                if (assistant != null)
-                  SidebarBlock.assistant: _MobileAssistantBlock(
-                    key: _mobileBlockKeys[SidebarBlock.assistant],
-                    header: assistant,
-                    belowList: assistantBelow,
-                    expanded: _assistantsExpanded,
-                    list: Builder(
-                      builder: (context) => _buildAssistantsList(
-                        context,
-                        loadingAssistantIds: loadingAssistantIds,
-                        inlineMode: true,
-                      ),
-                    ),
-                  ),
-                if (userBar != null) SidebarBlock.user: userBar,
-              },
-              conversations: list,
-              updateCard: const UpdateCard(desktop: false),
-              footer: _selectionMode ? footer : null,
-              fade: !_selectionMode && !widget.embedded
-                  ? IgnorePointer(
-                      child: Container(
-                        height: 20,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              cs.surface.withValues(alpha: 0),
-                              cs.surface.withValues(alpha: .8),
-                              cs.surface,
-                            ],
-                            stops: const [0, .6, 1],
+                      else if (!assistOnly && !topicsOnly)
+                        // 当前助手区域（固定）
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: KeyedSubtree(
+                            key: _assistantTileKey,
+                            child: MouseRegion(
+                              onEnter: (_) {
+                                if (_isDesktop) {
+                                  setState(
+                                    () => _assistantHeaderHovered = true,
+                                  );
+                                }
+                              },
+                              onExit: (_) {
+                                if (_isDesktop) {
+                                  setState(
+                                    () => _assistantHeaderHovered = false,
+                                  );
+                                }
+                              },
+                              cursor: _isDesktop
+                                  ? SystemMouseCursors.click
+                                  : SystemMouseCursors.basic,
+                              child: IosCardPress(
+                                baseColor: (() {
+                                  final embedded = widget.embedded;
+                                  final base = embedded
+                                      ? Colors.transparent
+                                      : cs.surface;
+                                  if (_isDesktop && _assistantHeaderHovered) {
+                                    return embedded
+                                        ? cs.primary.withValues(alpha: 0.08)
+                                        : cs.surface.withValues(alpha: 0.9);
+                                  }
+                                  return base;
+                                })(),
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: _toggleAssistantPicker,
+                                onLongPress: _isDesktop
+                                    ? null
+                                    : () {
+                                        final id = context
+                                            .read<AssistantProvider>()
+                                            .currentAssistantId;
+                                        if (id != null) {
+                                          _openAssistantSettings(id);
+                                        }
+                                      },
+                                padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
+                                child: Row(
+                                  children: [
+                                    AssistantAvatar(
+                                      assistant: ap.currentAssistant,
+                                      fallbackName: widget.assistantName,
+                                      size: 32,
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Text(
+                                        (ap.currentAssistant?.name ??
+                                            widget.assistantName),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: _isDesktop ? 14 : 15,
+                                          fontWeight: AppFontWeights.medium,
+                                          color: textBase,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_headerShowsLoading(
+                                      listScope,
+                                      loadingOwnerKeys,
+                                    )) ...[
+                                      const SizedBox(width: 8),
+                                      _LoadingDot(),
+                                    ],
+                                    const SizedBox(width: 8),
+                                    AnimatedRotation(
+                                      turns: _assistantsExpanded ? 0.5 : 0.0,
+                                      duration: const Duration(
+                                        milliseconds: 350,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      child: Icon(
+                                        Lucide.ChevronDown,
+                                        size: 18,
+                                        color: textBase.withValues(alpha: 0.7),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : null,
+                    ],
+
+                    // 注意：内联助手列表已移动至下方可滚动区域
+                  ],
+                ),
+              ),
+
+              // Scrollable area below header
+              Expanded(
+                child: () {
+                  // Global search mode replaces the list area
+                  if (widget.globalSearchMode) {
+                    return _buildGlobalSearchResultsList(context);
+                  }
+                  if (assistOnly) {
+                    return ListView(
+                      controller: _listController,
+                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 16),
+                      children: [
+                        _buildAssistantsList(
+                          context,
+                          loadingOwnerKeys: loadingOwnerKeys,
+                          selectedOwner: listScope,
+                          inlineMode: true,
+                        ),
+                      ],
+                    );
+                  }
+                  // Sidebar fine-grained subscription (cache plan measure 16):
+                  // the list rebuilds only when conversation-list semantics
+                  // change; message/streaming notifications keep the cached
+                  // subtree.
+                  return Selector<
+                    ChatService,
+                    ({int revision, bool initialized})
+                  >(
+                    selector: (context, service) => (
+                      revision: service.conversationListRevision,
+                      initialized: service.initialized,
+                    ),
+                    builder: (context, selection, _) {
+                      SideDrawer.debugConversationListBuildCount++;
+                      final chatService = context.read<ChatService>();
+                      // The scope is captured from the drawer's build, whose
+                      // select watches the owner fields: seeing a new value here
+                      // is what a scope change looks like.
+                      final scope = listScope;
+                      // Use last-activity time (updatedAt) for ordering and grouping.
+                      // Flattened + memoized by
+                      // (revision, initialized, query, scope).
+                      final rows = _sidebarRowsFor(
+                        revision: selection.revision,
+                        initialized: selection.initialized,
+                        query: _query,
+                        scope: scope,
+                        chatService: chatService,
+                      );
+                      if (useTabs) {
+                        final isDesktop = _isDesktop;
+                        final topPad =
+                            context.watch<SettingsProvider>().showChatListDate
+                            ? (isDesktop ? 2.0 : 4.0)
+                            : 10.0;
+                        return _DesktopTabViews(
+                          controller: _tabController!,
+                          buildAssistants: () => _buildAssistantsList(
+                            context,
+                            loadingOwnerKeys: loadingOwnerKeys,
+                            selectedOwner: listScope,
+                          ),
+                          buildConversations: () => _buildConversationsList(
+                            context,
+                            cs,
+                            textBase,
+                            chatService,
+                            rows,
+                            includeUpdateBanner: true,
+                            controller: _listController,
+                            padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
+                          ),
+                        );
+                      }
+                      if (topicsOnly) {
+                        final isDesktop = _isDesktop;
+                        final topPad =
+                            context.watch<SettingsProvider>().showChatListDate
+                            ? (isDesktop ? 2.0 : 4.0)
+                            : 10.0;
+                        return _buildConversationsList(
+                          context,
+                          cs,
+                          textBase,
+                          chatService,
+                          rows,
+                          includeUpdateBanner: true,
+                          controller: _listController,
+                          padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
+                        );
+                      }
+                      return _LegacyListArea(
+                        isDesktop: _isDesktop,
+                        assistantsExpanded: _assistantsExpanded,
+                        buildAssistants: () => _buildAssistantsList(
+                          context,
+                          loadingOwnerKeys: loadingOwnerKeys,
+                          selectedOwner: listScope,
+                          inlineMode: true,
+                        ),
+                        buildConversations: (leading, padding) =>
+                            _buildConversationsList(
+                              context,
+                              cs,
+                              textBase,
+                              chatService,
+                              rows,
+                              includeUpdateBanner: true,
+                              controller: _listController,
+                              padding: padding,
+                              leading: leading,
+                            ),
+                      );
+                    },
+                  );
+                }(),
+              ),
+
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position:
+                          Tween<Offset>(
+                            begin: const Offset(0, 1),
+                            end: Offset.zero,
+                          ).animate(
+                            CurvedAnimation(
+                              parent: animation,
+                              curve: Curves.easeOutCubic,
+                            ),
+                          ),
+                      child: child,
+                    ),
+                  );
+                },
+                child: _selectionMode
+                    ? SidebarSelectionActionBar(
+                        key: const ValueKey<String>(
+                          'sidebar-selection-action-bar',
+                        ),
+                        selectedCount: _selectedConversationIds.length,
+                        allSelectedPinned: allSelectedPinned,
+                        canMove: allSelectedMovable,
+                        onPin: () {
+                          _pinSelected();
+                        },
+                        onMove: () {
+                          _moveSelected();
+                        },
+                        onDelete: () {
+                          _deleteSelected();
+                        },
+                      )
+                    : (widget.showBottomBar && (!widget.embedded || !_isDesktop)
+                          ? Container(
+                              key: const ValueKey<String>('sidebar-user-bar'),
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                10,
+                                16,
+                                12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: widget.embedded
+                                    ? Colors.transparent
+                                    : cs.surface,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const SizedBox(width: 6),
+                                      // 用户头像（可点击更换）—移除水波纹
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _editAvatar(context),
+                                        child: avatarWidget(
+                                          widget.userName,
+                                          context.watch<UserProvider>(),
+                                          size: 40,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 20),
+                                      // 用户名称（可点击编辑，垂直居中）
+                                      Expanded(
+                                        child: IosCardPress(
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                          baseColor: Colors.transparent,
+                                          onTap: () => _editUserName(context),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 0,
+                                          ),
+                                          child: SizedBox(
+                                            height: 45,
+                                            child: Align(
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                widget.userName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: _isDesktop
+                                                      ? 14
+                                                      : 16,
+                                                  fontWeight:
+                                                      AppFontWeights.emphasis,
+                                                  color: textBase,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // 工具按钮（圆形，无水波纹）：翻译 / 存储 / Markdown 出图
+                                      SizedBox(
+                                        width: 45,
+                                        height: 45,
+                                        child: Center(
+                                          child: IosIconButton(
+                                            key: _toolsMenuKey,
+                                            size: 22,
+                                            color: textBase,
+                                            icon: Lucide.LayoutGrid,
+                                            semanticLabel: AppLocalizations.of(
+                                              context,
+                                            )!.toolsMenuTooltip,
+                                            tooltip: AppLocalizations.of(
+                                              context,
+                                            )!.toolsMenuTooltip,
+                                            padding: const EdgeInsets.all(10),
+                                            onTap: () =>
+                                                unawaited(_openToolsMenu()),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      // 设置按钮（圆形，无水波纹）
+                                      SizedBox(
+                                        width: 45,
+                                        height: 45,
+                                        child: Center(
+                                          child: IosIconButton(
+                                            size: 22,
+                                            color: textBase,
+                                            icon: Lucide.Settings,
+                                            padding: const EdgeInsets.all(10),
+                                            onTap: () {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const SettingsPage(),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey<String>('sidebar-no-bar'),
+                            )),
+              ),
+            ],
+          ),
+
+          // iOS-style blur/fade effect above user area
+          // The legacy user-bar fade is positioned for its fixed 62px height.
+          // The selection action bar is shorter and owns its own top shadow;
+          // keeping this fade would expose a thin strip of list content between
+          // the fade and the action bar.
+          if (!widget.embedded && !_selectionMode)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 62, // Approximate height of user area
+              child: IgnorePointer(
+                child: Container(
+                  height: 20,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        cs.surface.withValues(alpha: 0.0),
+                        cs.surface.withValues(alpha: 0.8),
+                        cs.surface.withValues(alpha: 1.0),
+                      ],
+                      stops: const [0.0, 0.6, 1.0],
+                    ),
+                  ),
+                ),
+              ),
             ),
+        ],
+      ),
     );
 
     // When hosted in InteractiveDrawer, that drawer's PopScope owns Android
@@ -1669,244 +3159,12 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildListArea(
-    BuildContext context,
-    ColorScheme cs,
-    Color textBase, {
-    required bool useTabs,
-    required bool assistOnly,
-    required bool topicsOnly,
-    required Set<String> loadingAssistantIds,
-  }) {
-    if (assistOnly) {
-      return ListView(
-        controller: _listController,
-        padding: const EdgeInsets.fromLTRB(10, 2, 10, 16),
-        children: [
-          _buildAssistantsList(
-            context,
-            loadingAssistantIds: loadingAssistantIds,
-            inlineMode: true,
-          ),
-        ],
-      );
-    }
-    // Sidebar fine-grained subscription (cache plan measure 16):
-    // the list rebuilds only when conversation-list semantics
-    // change; message/streaming notifications keep the cached
-    // subtree.
-    return Selector<ChatService, ({int revision, bool initialized})>(
-      selector: (context, service) => (
-        revision: service.conversationListRevision,
-        initialized: service.initialized,
-      ),
-      builder: (context, selection, _) {
-        SideDrawer.debugConversationListBuildCount++;
-        final chatService = context.read<ChatService>();
-        final assistantId = context
-            .watch<AssistantProvider>()
-            .currentAssistantId;
-        // Use last-activity time (updatedAt) for ordering and grouping.
-        // Flattened + memoized by
-        // (revision, initialized, assistantId).
-        final rows = _sidebarRowsFor(
-          revision: selection.revision,
-          initialized: selection.initialized,
-          assistantId: assistantId,
-          chatService: chatService,
-        );
-        if (useTabs) {
-          final isDesktop = _isDesktop;
-          final topPad = context.watch<SettingsProvider>().showChatListDate
-              ? (isDesktop ? 2.0 : 4.0)
-              : 10.0;
-          return _DesktopTabViews(
-            controller: _tabController!,
-            buildAssistants: () => _buildAssistantsList(
-              context,
-              loadingAssistantIds: loadingAssistantIds,
-            ),
-            buildConversations: () => _buildConversationsList(
-              context,
-              cs,
-              textBase,
-              chatService,
-              rows,
-
-              controller: _listController,
-              padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
-            ),
-          );
-        }
-        if (topicsOnly || !_isDesktop) {
-          final isDesktop = _isDesktop;
-          final topPad = context.watch<SettingsProvider>().showChatListDate
-              ? (isDesktop ? 2.0 : 4.0)
-              : 10.0;
-          return _buildConversationsList(
-            context,
-            cs,
-            textBase,
-            chatService,
-            rows,
-
-            controller: _listController,
-            padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
-          );
-        }
-        return _LegacyListArea(
-          isDesktop: _isDesktop,
-          assistantsExpanded: _assistantsExpanded,
-          buildAssistants: () => _buildAssistantsList(
-            context,
-            loadingAssistantIds: loadingAssistantIds,
-            inlineMode: true,
-          ),
-          buildConversations: (leading, padding) => _buildConversationsList(
-            context,
-            cs,
-            textBase,
-            chatService,
-            rows,
-
-            controller: _listController,
-            padding: padding,
-            leading: leading,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildDesktopSearch(
-    BuildContext context, {
-    required bool showHistory,
-    required bool assistantSearch,
-  }) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide.none,
-    );
-    final history = showHistory
-        ? GestureDetector(
-            onSecondaryTapDown: (details) => showDesktopSidebarEntryMenu(
-              context,
-              details.globalPosition,
-              entry: SidebarEntry.history,
-            ),
-            child: IosIconButton(
-              size: 16,
-              icon: Lucide.History,
-              padding: const EdgeInsets.all(4),
-              tooltip: l10n.sideDrawerHistory,
-              onTap: () => _openHistory(desktop: true),
-            ),
-          )
-        : null;
-    final style = TextStyle(color: cs.onSurface, fontSize: 14);
-    final decoration = InputDecoration(
-      isDense: true,
-      isCollapsed: true,
-      prefixIcon: Padding(
-        padding: const EdgeInsets.only(left: 10, right: 4),
-        child: Icon(
-          Lucide.Search,
-          size: 16,
-          color: cs.onSurface.withValues(alpha: .6),
-        ),
-      ),
-      prefixIconConstraints: const BoxConstraints(),
-      suffixIcon: history == null
-          ? null
-          : Padding(padding: const EdgeInsets.only(right: 6), child: history),
-      suffixIconConstraints: const BoxConstraints(),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      border: border,
-      enabledBorder: border,
-      focusedBorder: border,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        // Assistant names are filtered in place; topics and messages are
-        // searched in their own panel.
-        child: assistantSearch
-            ? TextField(
-                key: const ValueKey('sidebar-assistant-filter'),
-                controller: _searchController,
-                decoration: decoration.copyWith(
-                  hintText: l10n.sideDrawerSearchAssistantsHint,
-                  filled: true,
-                  fillColor: context.appColors.surfaceFill,
-                ),
-                textAlignVertical: TextAlignVertical.center,
-                style: style,
-              )
-            : IosCardPress(
-                key: const ValueKey('sidebar-search-entry'),
-                haptics: false,
-                focusable: true,
-                onTap: _openSearch,
-                baseColor: context.appColors.surfaceFill,
-                borderRadius: border.borderRadius,
-                child: InputDecorator(
-                  decoration: decoration.copyWith(
-                    hintText: l10n.conversationSearchHint,
-                    hintMaxLines: 1,
-                    hintStyle: TextStyle(color: Theme.of(context).hintColor),
-                    filled: false,
-                  ),
-                  baseStyle: style,
-                  textAlignVertical: TextAlignVertical.center,
-                  isEmpty: true,
-                ),
-              ),
-      ),
-    );
-  }
-
-  void _openMobileEntry(SidebarEntry entry) {
-    switch (entry) {
-      case SidebarEntry.media:
-        widget.onOpenCreation?.call();
-      case SidebarEntry.history:
-        unawaited(_openHistory(desktop: false));
-      case SidebarEntry.translate:
-        Navigator.of(
-          context,
-        ).push<void>(MaterialPageRoute(builder: (_) => const TranslatePage()));
-      case SidebarEntry.search:
-        unawaited(_openSearch());
-      case SidebarEntry.storage:
-        break;
-    }
-  }
-
-  Future<void> _openHistory({required bool desktop}) async {
-    final assistantId = context.read<AssistantProvider>().currentAssistantId;
-    final selectedId = desktop
-        ? await showChatHistoryDesktopDialog(context, assistantId: assistantId)
-        : await Navigator.of(context).push<String>(
-            MaterialPageRoute(
-              builder: (_) => ChatHistoryPage(assistantId: assistantId),
-            ),
-          );
-    if (!mounted || selectedId == null || selectedId.isEmpty) return;
-    final keepOpen = context.read<SettingsProvider>().keepSidebarOpenOnTopicTap;
-    await widget.onSelectConversation?.call(selectedId, closeDrawer: !keepOpen);
-  }
-
   void _toggleAssistantPicker() {
     final goingToExpand = !_assistantsExpanded;
     setState(() {
       _assistantsExpanded = goingToExpand;
     });
-    if (_isDesktop && goingToExpand) {
+    if (goingToExpand) {
       // Smoothly reveal the assistant list at the top
       if (_listController.hasClients) {
         // Slight delay to ensure layout is ready before animating
@@ -1929,64 +3187,42 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     });
   }
 
-  Future<void> _handleSelectAssistant(Assistant assistant) async {
-    final sp = context.read<SettingsProvider>();
-    final closeDrawer = !sp.keepSidebarOpenOnAssistantTap;
-    if (closeDrawer) {
-      _closeAssistantPicker();
-    }
-    final ap = context.read<AssistantProvider>();
-    await ap.setCurrentAssistant(assistant.id);
-    // Desktop: optionally switch to Topics tab per user preference
-    try {
-      if (_isDesktop &&
-          widget.embedded &&
-          widget.useDesktopTabs &&
-          sp.desktopAutoSwitchTopics) {
-        _tabController?.animateTo(
-          1,
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOutCubic,
-        );
-      }
-    } catch (_) {}
-    if (!mounted) return;
-    final forceNewChat =
-        sp.newChatOnAssistantSwitch && widget.onNewConversation != null;
-    if (forceNewChat) {
-      widget.onNewConversation?.call(closeDrawer: closeDrawer);
-    } else {
-      // Jump to the most recent conversation for this assistant if any,
-      // otherwise create a new conversation.
-      try {
-        final chatService = context.read<ChatService>();
-        final all = chatService.getAllConversations();
-        // Filter conversations owned by this assistant and pick the newest
-        final recent = all
-            .where(
-              (c) =>
-                  c.assistantId != null &&
-                  ap.resolveConversationAssistant(c.assistantId)?.id ==
-                      assistant.id,
-            )
-            .toList();
-        if (recent.isNotEmpty) {
-          // getAllConversations is already sorted by updatedAt desc
-          widget.onSelectConversation?.call(
-            recent.first.id,
-            closeDrawer: closeDrawer,
-          );
-        } else {
-          widget.onNewConversation?.call(closeDrawer: closeDrawer);
-        }
-      } catch (_) {
-        // Fallback: new conversation on any error
-        widget.onNewConversation?.call(closeDrawer: closeDrawer);
-      }
-    }
-    if (closeDrawer) {
-      Navigator.of(context).maybePop();
-    }
+  Future<void> _handleSelectAssistant(Assistant assistant) {
+    return _openOwner(ChatOwner.assistant(assistant.id));
+  }
+
+  Future<void> _handleSelectGroup(GroupChat group) {
+    return _openOwner(ChatOwner.group(group.id));
+  }
+
+  /// One owner tap, whichever kind it was.
+  ///
+  /// The drawer closes per the user's preference and then gets out of the way:
+  /// which conversation a tap opens, whose it is, and which list ends up on
+  /// screen are decided once in the page, for both kinds — the assistant tap
+  /// used to make all three decisions here and the group tap made none.
+  Future<void> _openOwner(ChatOwner owner) async {
+    final closeDrawer = !context
+        .read<SettingsProvider>()
+        .keepSidebarOpenOnAssistantTap;
+    if (closeDrawer) _closeAssistantPicker();
+    // Dismiss first, then switch. The switch behind the drawer takes several
+    // frames (fade out, fetch, fade in), and a drawer that stays on screen for
+    // all of it — or forever, if the switch throws — is the list the user just
+    // left. On the desktop layouts `maybePop` finds no drawer route and returns
+    // without doing anything.
+    if (closeDrawer && mounted) Navigator.of(context).maybePop();
+    await widget.onOpenOwner?.call(owner);
+  }
+
+  /// The header names the fallback assistant, so it may only claim that
+  /// assistant's own activity: a group topic's generation belongs to its group
+  /// row, and a dot here as well would report one generation twice — on a row
+  /// that does not own it. (The assistant case keeps its long-standing reading:
+  /// the dot follows the list's owner.)
+  bool _headerShowsLoading(ChatOwner? listScope, Set<String> loadingOwnerKeys) {
+    if (listScope == null || listScope.isGroup) return false;
+    return loadingOwnerKeys.contains(listScope.key);
   }
 
   void _openAssistantSettings(String id) {
@@ -2767,12 +4003,16 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   // apply search filter on assistant names.
   Widget _buildAssistantsList(
     BuildContext context, {
-    required Set<String> loadingAssistantIds,
+    required Set<String> loadingOwnerKeys,
+    required ChatOwner? selectedOwner,
     bool inlineMode = false,
   }) {
     final ap2 = context.watch<AssistantProvider>();
     final tp = context.watch<TagProvider>();
+    final groups = context.watch<GroupChatProvider>();
+    final owners = context.watch<ChatOwnersProvider>();
     final textBase2 = Theme.of(context).colorScheme.onSurface;
+    final l10n = AppLocalizations.of(context)!;
 
     List<Assistant> assistants = ap2.assistants;
     // Apply search filter when:
@@ -2780,22 +4020,45 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     // - Desktop assistants-only mode (left sidebar when topics are on right)
     final shouldFilterAssistants =
         (!inlineMode) || (widget.desktopAssistantsOnly && _isDesktop);
-    if (shouldFilterAssistants && _query.trim().isNotEmpty) {
-      final q = _query.toLowerCase();
+    final query = shouldFilterAssistants ? _query.trim().toLowerCase() : '';
+    if (query.isNotEmpty) {
       assistants = assistants
-          .where((a) => (a.name).toLowerCase().contains(q))
+          .where((a) => (a.name).toLowerCase().contains(query))
           .toList();
     }
-
+    final visibleGroups = query.isEmpty
+        ? groups.groups
+        : groups.groups
+              .where((g) => g.name.toLowerCase().contains(query))
+              .toList();
     final tags = tp.tags;
-    final ungrouped = assistants
-        .where((a) => tp.tagOfAssistant(a.id) == null)
-        .toList();
+    final taggedIds = <String>{
+      for (final tag in tags)
+        for (final assistant in assistants)
+          if (tp.tagOfAssistant(assistant.id) == tag.id) assistant.id,
+    };
+    // Assistants and groups share one order; tags only ever file assistants
+    // away, so every group sits in the ungrouped part of that order. The
+    // untagged section and each tag section both read that order through the
+    // provider's one projection, so a drag anywhere means the same thing, and a
+    // row the order has not reconciled yet still renders at the tail.
+    final ungrouped = owners.inOwnerOrder<Object>(
+      [
+        for (final assistant in assistants)
+          if (!taggedIds.contains(assistant.id)) assistant,
+        for (final group in visibleGroups) group,
+      ],
+      (owner) => owner is GroupChat
+          ? ChatOwner.group(owner.id).key
+          : ChatOwner.assistant((owner as Assistant).id).key,
+    );
+
     final groupedByTag = <String, List<Assistant>>{};
     for (final t in tags) {
-      final list = assistants
-          .where((a) => tp.tagOfAssistant(a.id) == t.id)
-          .toList();
+      final list = owners.inOwnerOrder(
+        assistants.where((a) => tp.tagOfAssistant(a.id) == t.id),
+        (a) => ChatOwner.assistant(a.id).key,
+      );
       if (list.isNotEmpty) groupedByTag[t.id] = list;
     }
 
@@ -2807,8 +4070,8 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           name: a.name,
           textColor: textBase2,
           embedded: widget.embedded,
-          selected: ap2.currentAssistantId == a.id,
-          loading: loadingAssistantIds.contains(a.id),
+          selected: selectedOwner == ChatOwner.assistant(a.id),
+          loading: loadingOwnerKeys.contains(ChatOwner.assistant(a.id).key),
           onTap: () => _handleSelectAssistant(a),
           onEditTap: () => _openAssistantSettings(a.id),
           onLongPress: () => _showAssistantItemMenu(a),
@@ -2817,17 +4080,46 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       );
     }
 
+    Widget buildGroupTile(GroupChat group) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: _AssistantInlineTile(
+          avatar: GroupAvatar(group: group, size: _isDesktop ? 28 : 32),
+          name: group.name.isEmpty ? l10n.groupChatTitle : group.name,
+          textColor: textBase2,
+          embedded: widget.embedded,
+          selected: selectedOwner == ChatOwner.group(group.id),
+          loading: loadingOwnerKeys.contains(ChatOwner.group(group.id).key),
+          onTap: () => _handleSelectGroup(group),
+          onEditTap: () => showGroupSettings(context, group.id),
+          onLongPress: () => _showGroupItemMenu(group),
+          onSecondaryTapDown: (pos) => _showGroupItemMenu(group, anchor: pos),
+        ),
+      );
+    }
+
+    Widget buildOwnerTile(Object owner) => owner is GroupChat
+        ? buildGroupTile(owner)
+        : buildTile(owner as Assistant);
+
     // Desktop: enable drag-reorder within each group; Mobile/tablet: keep static list
     final bool enableReorder = _isDesktop;
 
-    Widget buildReorderable(
-      List<Assistant> list, {
-      required List<String> subsetIds,
+    // One reorder surface for every section — the untagged list (assistants and
+    // groups together) and each tag (assistants only). A drag moves an item
+    // inside the section that shows it, so the indices are section indices, and
+    // `reorderWithin` maps them back onto the shared order without moving any
+    // row the section cannot see.
+    Widget buildReorderableSection<T>(
+      List<T> list, {
+      required ChatOwner Function(T item) ownerOf,
+      required String Function(T item) widgetKeyOf,
+      required Widget Function(T item) tileOf,
     }) {
       if (!enableReorder) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: list.map(buildTile).toList(),
+          children: list.map(tileOf).toList(),
         );
       }
       return ReorderableListView.builder(
@@ -2848,8 +4140,8 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         },
         onReorderItem: (oldIndex, newIndex) async {
           try {
-            await context.read<AssistantProvider>().reorderAssistantsWithin(
-              subsetIds: subsetIds,
+            await context.read<ChatOwnersProvider>().reorderWithin(
+              keys: {for (final item in list) ownerOf(item).key},
               oldIndex: oldIndex,
               newIndex: newIndex,
             );
@@ -2857,30 +4149,66 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         },
         itemCount: list.length,
         itemBuilder: (ctx, index) {
-          final a = list[index];
-          final tile = buildTile(a);
+          final item = list[index];
           return KeyedSubtree(
-            key: ValueKey('assistant-${a.id}'),
+            key: ValueKey(widgetKeyOf(item)),
             child: ReorderableDragStartListener(
               index: index,
               enabled: enableReorder,
-              child: tile,
+              child: tileOf(item),
             ),
           );
         },
       );
     }
 
+    // The same switch the settings page carries: assistants and group chats as
+    // two sections, or the one mixed list this sidebar has always shown. The
+    // order stays shared either way — a section drag moves only the rows it
+    // shows, exactly like a tag section does.
+    final separated =
+        context.watch<SettingsProvider>().separateChatOwners &&
+        groups.groups.isNotEmpty;
+    final ungroupedAssistants = separated
+        ? [
+            for (final owner in ungrouped)
+              if (owner is Assistant) owner,
+          ]
+        : const <Object>[];
+    final ungroupedGroups = separated
+        ? [
+            for (final owner in ungrouped)
+              if (owner is GroupChat) owner,
+          ]
+        : const <Object>[];
+    final hasTaggedAssistants = groupedByTag.values.any(
+      (list) => list.isNotEmpty,
+    );
+
+    Widget buildOwnerSection(List<Object> sectionOwners) =>
+        buildReorderableSection<Object>(
+          sectionOwners,
+          ownerOf: (owner) => owner is GroupChat
+              ? ChatOwner.group(owner.id)
+              : ChatOwner.assistant((owner as Assistant).id),
+          widgetKeyOf: (owner) => owner is GroupChat
+              ? 'group-${owner.id}'
+              : 'assistant-${(owner as Assistant).id}',
+          tileOf: buildOwnerTile,
+        );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (ungrouped.isNotEmpty)
-            buildReorderable(
-              ungrouped,
-              subsetIds: ungrouped.map((a) => a.id).toList(),
-            ),
+          if (separated) ...[
+            if (ungroupedAssistants.isNotEmpty || hasTaggedAssistants)
+              ChatOwnerSectionHeader(title: l10n.chatOwnersSectionAssistants),
+            if (ungroupedAssistants.isNotEmpty)
+              buildOwnerSection(ungroupedAssistants),
+          ] else if (ungrouped.isNotEmpty)
+            buildOwnerSection(ungrouped),
           for (final t in tags)
             if ((groupedByTag[t.id] ?? const <Assistant>[]).isNotEmpty) ...[
               const SizedBox(height: 4),
@@ -2888,6 +4216,9 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 title: t.name,
                 collapsed: tp.isCollapsed(t.id),
                 onToggle: () => tp.toggleCollapsed(t.id),
+                // With the sections split, a tag hangs under 「助手」; without
+                // them it is a top-level section of its own.
+                subordinate: separated,
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 260),
@@ -2895,20 +4226,245 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 alignment: Alignment.topCenter,
                 child: tp.isCollapsed(t.id)
                     ? const SizedBox.shrink()
-                    : buildReorderable(
+                    : buildReorderableSection<Assistant>(
                         groupedByTag[t.id]!,
-                        subsetIds: (groupedByTag[t.id] ?? const <Assistant>[])
-                            .map((a) => a.id)
-                            .toList(),
+                        ownerOf: (a) => ChatOwner.assistant(a.id),
+                        widgetKeyOf: (a) => 'assistant-${a.id}',
+                        tileOf: buildTile,
                       ),
               ),
             ],
+          if (separated && ungroupedGroups.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            ChatOwnerSectionHeader(title: l10n.chatOwnersSectionGroups),
+            buildOwnerSection(ungroupedGroups),
+          ],
         ],
       ),
     );
   }
 
-  // Build the conversations list area.
+  /// The drawer's single tool entry. Everything that is its own screen lives
+  /// behind it, so the footer keeps two round buttons instead of growing one
+  /// per tool.
+  Future<void> _openToolsMenu() {
+    final l10n = AppLocalizations.of(context)!;
+    return showAdaptiveActionMenu(
+      context,
+      anchorKey: _toolsMenuKey,
+      items: [
+        for (final tool in AppTool.values)
+          ActionSheetItem(
+            icon: tool.icon,
+            label: tool.label(l10n),
+            onTap: () => tool.push(context),
+          ),
+      ],
+    );
+  }
+
+  Conversation? _currentConversationOf(ChatService chat) {
+    final id = chat.currentConversationId;
+    return id == null ? null : chat.getConversation(id);
+  }
+
+  /// [ownerOfConversation] with this tree's liveness rules bound.
+  ///
+  /// The providers are passed in rather than read here: every caller is either a
+  /// build that already watches both (so the answer cannot go stale) or a
+  /// callback, where reading is the right default.
+  ChatOwner? _ownerOf(
+    Conversation? conversation, {
+    required AssistantProvider assistants,
+    required GroupChatProvider groups,
+  }) => ownerOfConversation(
+    conversation,
+    isLiveGroup: (id) => groups.byId(id) != null,
+    resolveAssistantId: (id) => assistants.resolveConversationAssistant(id)?.id,
+  );
+
+  /// The one scope of the topic list: the owner of the chat that is open.
+  ///
+  /// With no chat open nothing would match, so the list falls back to the
+  /// assistant the next 1:1 would belong to — the same answer a fresh 1:1 gets,
+  /// and the only reading of an empty state that does not look like data loss.
+  ChatOwner? _listScope({
+    required String? openGroupChatId,
+    required String? openAssistantId,
+    required AssistantProvider assistants,
+    required GroupChatProvider groups,
+  }) {
+    final owner = _ownerOfFields(
+      groupChatId: openGroupChatId,
+      assistantId: openAssistantId,
+      assistants: assistants,
+      groups: groups,
+    );
+    if (owner != null) return owner;
+    final fallbackId = assistants.currentAssistantId;
+    return fallbackId == null ? null : ChatOwner.assistant(fallbackId);
+  }
+
+  ChatOwner? _ownerOfFields({
+    required String? groupChatId,
+    required String? assistantId,
+    required AssistantProvider assistants,
+    required GroupChatProvider groups,
+  }) => ownerOfChat(
+    groupChatId: groupChatId,
+    assistantId: assistantId,
+    isLiveGroup: (id) => groups.byId(id) != null,
+    resolveAssistantId: (id) => assistants.resolveConversationAssistant(id)?.id,
+  );
+
+  Future<void> _showGroupItemMenu(GroupChat group, {Offset? anchor}) async {
+    final l10n = AppLocalizations.of(context)!;
+    final groups = context.read<GroupChatProvider>();
+    if (_isDesktop) {
+      if (anchor == null) return;
+      await showDesktopContextMenuAt(
+        context,
+        globalPosition: anchor,
+        items: [
+          DesktopContextMenuItem(
+            icon: Lucide.Settings2,
+            label: l10n.groupChatSettingsTitle,
+            onTap: () => showGroupSettings(context, group.id),
+          ),
+          DesktopContextMenuItem(
+            icon: Lucide.Trash2,
+            label: l10n.groupChatDelete,
+            danger: true,
+            onTap: () => _confirmDeleteGroup(groups, group),
+          ),
+        ],
+      );
+      return;
+    }
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: context.overlaySurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 48,
+                child: IosCardPress(
+                  borderRadius: BorderRadius.circular(14),
+                  baseColor: sheetTileColor(sheetContext),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    showGroupSettings(context, group.id);
+                  },
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Lucide.Settings2,
+                        size: 18,
+                        color: Theme.of(sheetContext).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(l10n.groupChatSettingsTitle)),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 48,
+                child: IosCardPress(
+                  borderRadius: BorderRadius.circular(14),
+                  baseColor: sheetTileColor(sheetContext),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _confirmDeleteGroup(groups, group);
+                  },
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Lucide.Trash2,
+                        size: 18,
+                        color: Theme.of(sheetContext).colorScheme.error,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(l10n.groupChatDelete)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteGroup(
+    GroupChatProvider groups,
+    GroupChat group,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.groupChatDeleteTitle),
+        // An unsent topic is composer-only and cannot be staged: the dialog has
+        // to say so rather than promise the bin for it.
+        content: Text(
+          '${l10n.groupChatDeleteContent}\n\n${l10n.composerDraftDeleteNotice}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.groupChatCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: Text(l10n.groupChatDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    // The group takes its topics with it, so the page has to end up somewhere:
+    // the current topic's id is cleared by the cascade, and without this the
+    // composer silently starts a new 1:1 on the next keystroke.
+    final chatService = context.read<ChatService>();
+    final topicIds = <String>{
+      for (final conversation in chatService.getAllConversations())
+        if (conversation.groupChatId == group.id) conversation.id,
+    };
+    final deletingCurrent =
+        chatService.currentConversationId != null &&
+        topicIds.contains(chatService.currentConversationId);
+    final nextId = _nextRecentConversationExcluding(chatService, topicIds);
+    await deleteGroupChat(context, group.id);
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      message: l10n.groupChatDeleted,
+      type: NotificationType.success,
+      duration: const Duration(seconds: 3),
+    );
+    _handlePostDeleteNavigation(
+      chatService: chatService,
+      deletingCurrent: deletingCurrent,
+      nextConversationId: nextId,
+    );
+  }
+
+  // Build conversations list area, optionally including the update banner.
   // Owns scrolling via [ListView.builder] over the flattened [rows].
   Widget _buildConversationsList(
     BuildContext context,
@@ -2916,6 +4472,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     Color textBase,
     ChatService chatService,
     List<_SidebarRow> rows, {
+    bool includeUpdateBanner = false,
     ScrollController? controller,
     EdgeInsetsGeometry? padding,
     Widget? leading,
@@ -2933,10 +4490,90 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       );
     }
 
+    final banner = includeUpdateBanner
+        ? Builder(
+            builder: (context) {
+              final settings = context.watch<SettingsProvider>();
+              final upd = context.watch<UpdateProvider>();
+              if (!settings.autoCheckAppUpdates) {
+                return const SizedBox.shrink();
+              }
+              final info = upd.release;
+              if (upd.check == UpdateCheck.checking && info == null) {
+                return const SizedBox.shrink();
+              }
+              if (info == null) return const SizedBox.shrink();
+              // v1.3.8's manifest carries the download page rather than a
+              // per-release URL; the card is the same one tap either way.
+              final url = UpdateManifest.downloadPage.toString();
+              final ver = info.version;
+              final build = info.build;
+              final l10n = AppLocalizations.of(context)!;
+              final title = l10n.sideDrawerUpdateTitleWithBuild(ver, build);
+              final cs2 = Theme.of(context).colorScheme;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Material(
+                  color: context.appColors.surfaceCard,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () async {
+                      final uri = Uri.parse(url);
+                      try {
+                        // ignore: deprecated_member_use
+                        await launchUrl(uri);
+                      } catch (_) {
+                        Clipboard.setData(ClipboardData(text: url));
+                        if (!context.mounted) return;
+                        showAppSnackBar(
+                          context,
+                          message: l10n.sideDrawerLinkCopied,
+                          type: NotificationType.success,
+                        );
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Lucide.BadgeInfo,
+                                size: 18,
+                                color: cs2.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  style: TextStyle(
+                                    fontWeight: AppFontWeights.emphasis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          // The notes are per-locale sections in v1.3.8; the
+                          // drawer keeps the one-line prompt and leaves the
+                          // release notes to the About page.
+
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          )
+        : null;
+
     // Light transition signature (cache plan measure 16): changes on the same
     // membership/order events as the previous id-join string without
     // allocating it.
-    var listSignature = 0;
+    var listSignature = _query.hashCode;
     for (final row in rows) {
       if (row is _SidebarTileRow) {
         listSignature = Object.hash(listSignature, row.chat.id);
@@ -2952,54 +4589,30 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           row,
     ];
 
-    final prefixCount = leading != null ? 1 : 0;
+    final leadingCount = leading != null ? 1 : 0;
+    final bannerCount = banner != null ? 1 : 0;
+    final prefixCount = leadingCount + bannerCount;
 
     return PageTransitionSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : Duration(milliseconds: _isDesktop ? 260 : 320),
+      duration: const Duration(milliseconds: 260),
       reverse: false,
-      transitionBuilder: (child, primary, secondary) {
-        if (_isDesktop) {
-          return FadeThroughTransition(
-            fillColor: Colors.transparent,
-            animation: primary.drive(CurveTween(curve: Curves.easeOutCubic)),
-            secondaryAnimation: secondary.drive(
-              CurveTween(curve: Curves.easeInCubic),
-            ),
-            child: child,
-          );
-        }
-        return FadeTransition(
-          opacity: ReverseAnimation(secondary),
-          child: FadeTransition(
-            opacity: primary,
-            child: AnimatedBuilder(
-              animation: primary,
-              child: child,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(
-                  0,
-                  5 * (1 - sidebarExpandCurve.transform(primary.value)),
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        );
-      },
+      transitionBuilder: (child, primary, secondary) => FadeThroughTransition(
+        fillColor: Colors.transparent,
+        animation: CurvedAnimation(parent: primary, curve: Curves.easeOutCubic),
+        secondaryAnimation: CurvedAnimation(
+          parent: secondary,
+          curve: Curves.easeInCubic,
+        ),
+        child: child,
+      ),
       child: ListView.builder(
-        key: ValueKey((
-          _isDesktop
-              ? null
-              : context.read<AssistantProvider>().currentAssistantId,
-          listSignature,
-        )),
+        key: ValueKey(listSignature),
         controller: controller,
         padding: padding ?? EdgeInsets.zero,
         itemCount: prefixCount + visibleRows.length,
         itemBuilder: (context, index) {
           if (leading != null && index == 0) return leading;
+          if (banner != null && index == leadingCount) return banner;
           final rowIndex = index - prefixCount;
           final row = visibleRows[rowIndex];
           if (row is _SidebarHeaderRow) {
@@ -3342,6 +4955,23 @@ class _ChatTileState extends State<_ChatTile> {
                         ),
                       ),
                     ],
+                    if (context.select<ChatService, bool>((service) {
+                      final extras =
+                          service.getConversation(widget.chat.id)?.extras ??
+                          const <String, dynamic>{};
+                      return extras[SubagentExtrasKeys.depth] is int;
+                    })) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        AppLocalizations.of(context)!.subagentTag,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: .55),
+                        ),
+                      ),
+                    ],
                     if (compression != null) ...[
                       const SizedBox(width: 6),
                       ContextTaskStatusIcon(status: compression),
@@ -3397,46 +5027,59 @@ class _GroupHeader extends StatelessWidget {
     required this.title,
     required this.collapsed,
     required this.onToggle,
+    this.subordinate = false,
   });
   final String title;
   final bool collapsed;
   final VoidCallback onToggle;
 
+  /// Drawn under the 「助手」 section rather than as a sibling of it. A tag files
+  /// assistants away, so when the sidebar splits assistants from group chats the
+  /// tag is a child of the assistant section; the same type as the parent header
+  /// would read as a third section instead.
+  final bool subordinate;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textBase = cs.onSurface;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onToggle,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          children: [
-            AnimatedRotation(
-              turns: collapsed ? 0.0 : 0.25, // right -> down
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              child: Icon(
-                Lucide.ChevronRight,
-                size: 16,
-                color: textBase.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: AppFontWeights.emphasis,
-                  color: textBase,
+    return Semantics(
+      header: true,
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onToggle,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(subordinate ? 20 : 8, 6, 8, 6),
+          child: Row(
+            children: [
+              AnimatedRotation(
+                turns: collapsed ? 0.0 : 0.25, // right -> down
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                child: Icon(
+                  Lucide.ChevronRight,
+                  size: subordinate ? 14 : 16,
+                  color: textBase.withValues(alpha: 0.7),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: subordinate ? 12.5 : 13.5,
+                    fontWeight: AppFontWeights.emphasis,
+                    color: subordinate
+                        ? textBase.withValues(alpha: 0.72)
+                        : textBase,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -3905,137 +5548,6 @@ class _ConversationListSkeletonState extends State<_ConversationListSkeleton>
           tile(titleFactor: 0.5, metaFactor: 0.3),
           tile(titleFactor: 0.62, metaFactor: 0.38),
         ],
-      ),
-    );
-  }
-}
-
-class _SidebarAssistantHeader extends StatefulWidget {
-  const _SidebarAssistantHeader({
-    super.key,
-    this.assistant,
-    required this.fallbackName,
-    required this.desktop,
-    required this.embedded,
-    required this.loading,
-    required this.belowList,
-    required this.expanded,
-    required this.onTap,
-    this.onLongPress,
-  });
-
-  final Assistant? assistant;
-  final String fallbackName;
-  final bool desktop, embedded, loading, belowList, expanded;
-  final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-
-  @override
-  State<_SidebarAssistantHeader> createState() =>
-      _SidebarAssistantHeaderState();
-}
-
-class _SidebarAssistantHeaderState extends State<_SidebarAssistantHeader> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 380);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: MouseRegion(
-        cursor: widget.desktop
-            ? SystemMouseCursors.click
-            : SystemMouseCursors.basic,
-        onEnter: widget.desktop ? (_) => setState(() => _hovered = true) : null,
-        onExit: widget.desktop ? (_) => setState(() => _hovered = false) : null,
-        child: IosCardPress(
-          baseColor: _hovered
-              ? cs.primary.withValues(alpha: .08)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
-          padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
-          child: Row(
-            children: [
-              AssistantAvatar(
-                assistant: widget.assistant,
-                fallbackName: widget.fallbackName,
-                size: 32,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  widget.assistant?.name ?? widget.fallbackName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: widget.desktop ? 14 : 15,
-                    fontWeight: AppFontWeights.medium,
-                    color: cs.onSurface,
-                  ),
-                ),
-              ),
-              if (widget.loading) ...[const SizedBox(width: 8), _LoadingDot()],
-              const SizedBox(width: 8),
-              AnimatedRotation(
-                turns: widget.expanded != widget.belowList ? .5 : 0,
-                duration: duration,
-                curve: sidebarExpandCurve,
-                child: Icon(
-                  Lucide.ChevronDown,
-                  size: 18,
-                  color: cs.onSurface.withValues(alpha: .7),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MobileAssistantBlock extends StatelessWidget {
-  const _MobileAssistantBlock({
-    super.key,
-    required this.header,
-    required this.belowList,
-    required this.expanded,
-    required this.list,
-  });
-
-  final Widget header, list;
-  final bool belowList, expanded;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = AnimatedSize(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 380),
-      curve: sidebarExpandCurve,
-      alignment: belowList ? Alignment.bottomCenter : Alignment.topCenter,
-      child: !expanded
-          ? const SizedBox.shrink()
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 340),
-              child: SingleChildScrollView(
-                key: const ValueKey('assistants-inline'),
-                primary: false,
-                child: list,
-              ),
-            ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [if (belowList) content, header, if (!belowList) content],
       ),
     );
   }

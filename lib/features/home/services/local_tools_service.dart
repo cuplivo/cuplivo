@@ -49,8 +49,10 @@ class LocalToolNames {
   /// Asks a subagent to stop what it is doing, without ending the conversation.
   static const String interrupt = 'interrupt';
 
+  /// The order is the fork's: `generate_image` sits with the fork's own tools
+  /// rather than at the head, so a tool-list prompt reads the same as it did
+  /// before the re-base.
   static const List<String> all = [
-    generateImage,
     timeInfo,
     clipboard,
     textToSpeech,

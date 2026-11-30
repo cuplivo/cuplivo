@@ -225,6 +225,39 @@ end
     expect(source, isNot(contains('Row(')));
   }, timeout: const Timeout(Duration(minutes: 4)));
 
+  test('a selection action gets the text it was invoked for', () async {
+    final catalog = PluginCatalog(directory: plugins);
+    await catalog.installBuiltin('cpl-new-words');
+    final host = PluginHost(
+      catalog: catalog,
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+    );
+    addTearDown(host.dispose);
+
+    // The slot and its input are the whole contract: the plugin reads
+    // `config.slot` and `config.inputs.text`, and writes what it keeps.
+    final source = await host.render(
+      'cpl-new-words',
+      slot: 'selection.actions',
+      inputs: const <String, Object?>{
+        'text': 'Serendipity is a happy accident.',
+      },
+    );
+    expect(source, contains('Serendipity'));
+    expect(source, contains('已记下'));
+
+    final stored = File(
+      p.join(plugins.path, 'cpl-new-words', 'data', 'words.json'),
+    );
+    expect(await stored.exists(), isTrue);
+    expect(await stored.readAsString(), contains('Serendipity'));
+
+    // The same plugin, asked for its panel, now has one word due today.
+    final panel = await host.render('cpl-new-words', slot: 'panel');
+    expect(panel, contains('今天要复习 · 1'));
+  }, timeout: const Timeout(Duration(minutes: 6)));
+
   test('a failed render drops the runtime, so the next one rebuilds', () async {
     await writePlugin(
       plugins,

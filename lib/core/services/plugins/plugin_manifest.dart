@@ -93,6 +93,9 @@ abstract final class PluginSlotNames {
   static const String composerHeader = 'composer.header';
   static const String messageActions = 'chat.message.actions';
   static const String selectionActions = 'selection.actions';
+
+  /// The one name other layers spell, instead of a literal that can drift.
+
   static const String composerActions = 'composer.actions';
   static const String sidebarHeader = 'sidebar.header';
   static const String sidebarFooter = 'sidebar.footer';

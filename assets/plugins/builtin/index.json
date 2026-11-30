@@ -17,6 +17,14 @@
         "main.lua",
         "ui/index.html"
       ]
+    },
+    {
+      "id": "cpl-new-words",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.lua"
+      ]
     }
   ]
 }

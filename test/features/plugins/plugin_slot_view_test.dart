@@ -12,14 +12,24 @@ class _FixedRenderer implements PluginRenderer {
   final String source;
 
   @override
-  Future<String> render(String pluginId, {String op = 'panel_state'}) async {
+  Future<String> render(
+    String pluginId, {
+    String op = 'panel_state',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) async {
     return source;
   }
 }
 
 class _FailingRenderer implements PluginRenderer {
   @override
-  Future<String> render(String pluginId, {String op = 'panel_state'}) async {
+  Future<String> render(
+    String pluginId, {
+    String op = 'panel_state',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) async {
     throw StateError('插件清单有误：runtime must be "lua"');
   }
 }

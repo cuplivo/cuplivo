@@ -49,6 +49,11 @@ class PluginProvider extends ChangeNotifier {
   bool _disposed = false;
 
   List<PluginSummary> installed = const <PluginSummary>[];
+
+  /// Installed, enabled plugins that contribute `selection.actions`, in a
+  /// stable order. Filled by [refresh] so a text selection can build its
+  /// toolbar without an await.
+  List<PluginSummary> selectionActions = const <PluginSummary>[];
   List<PluginSummary> available = const <PluginSummary>[];
   bool loading = false;
   String? error;
@@ -77,6 +82,22 @@ class PluginProvider extends ChangeNotifier {
   }
 
   PluginHost? get host => _host;
+
+  /// The plugin's display name in the current locale, or null when it is not
+  /// installed. Sync: it answers from the last refresh.
+  String? nameOf(String pluginId) {
+    for (final summary in installed) {
+      if (summary.id == pluginId) return summary.name;
+    }
+    return null;
+  }
+
+  /// The host, prepared — a slot that renders on first tap cannot wait for
+  /// a page to have warmed it up.
+  Future<PluginHost> renderer() async {
+    await _prepare();
+    return _host!;
+  }
 
   /// `plugin_check` / `plugin_try`; both need the kernel but no catalog.
   PluginCreator? get creator => _creator;
@@ -164,6 +185,11 @@ class PluginProvider extends ChangeNotifier {
             ),
       ];
       installed = installedList;
+      selectionActions = [
+        for (final summary in installedList)
+          if (summary.enabled && summary.slots.contains('selection.actions'))
+            summary,
+      ];
       available = availableList;
       await _refreshUsageRecipients();
       _listenToGenerationEvents();

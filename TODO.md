@@ -12,8 +12,9 @@
 ## 样例插件
 
 - [x] `cpl-hello`、`cpl-token-ratio`
-- [ ] `selection.actions` 槽位挂进快捷工具条（U 已定：直接放入）
-- [ ] `cpl-new-words` 生词本（选中 → 记录 → 面板复习）
+- [x] `selection.actions` 槽位挂进快捷工具条（U 已定：直接放入）
+- [x] `cpl-new-words` 生词本（选中 → 记录 → 面板复习）
+- [ ] 结果浮层（当前：桌面对话框 / 移动端底部卡片）待你过目
 - [ ] `cpl-chinese-checkers` / `cpl-abyss` / `cpl-mini-phone`（各自槽位先挂）
 
 ## 同步

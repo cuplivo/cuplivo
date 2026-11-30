@@ -128,6 +128,8 @@ import 'workspace_tool_detail.dart';
 import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/widgets/plugin_selection_action.dart';
 
 final RegExp _urlSchemeRe = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:');
 
@@ -3063,6 +3065,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       markdown: enableAssistantMarkdown,
       child: RepaintBoundary(
         child: AppSelectionArea(
+          pluginActions: _pluginSelectionActions(context),
           session: SelectionSession(
             message: widget.message,
             source: visualContent,
@@ -9222,4 +9225,25 @@ mixin _StoredTimelineState<T extends StatefulWidget> on State<T> {
     storeViewState();
     super.dispose();
   }
+}
+
+/// The `selection.actions` contributions for one message's text.
+///
+/// Empty in a build with no plugin provider (a widget test, the playground),
+/// which is what "no plugin wants this selection" looks like.
+List<AppSelectionPluginAction> _pluginSelectionActions(BuildContext context) {
+  final PluginProvider? provider;
+  try {
+    provider = context.read<PluginProvider>();
+  } catch (_) {
+    return const <AppSelectionPluginAction>[];
+  }
+  return [
+    for (final plugin in provider.selectionActions)
+      AppSelectionPluginAction(
+        label: plugin.name,
+        onTap: (text) =>
+            showPluginSelectionAction(context, pluginId: plugin.id, text: text),
+      ),
+  ];
 }

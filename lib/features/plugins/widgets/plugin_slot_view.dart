@@ -31,6 +31,7 @@ class PluginSlotView extends StatefulWidget {
     this.slot = 'chat.footer',
     this.onAsk,
     this.refreshSeconds,
+    this.inputs = const <String, Object?>{},
   });
 
   final PluginRenderer host;
@@ -42,6 +43,10 @@ class PluginSlotView extends StatefulWidget {
   /// once". A countdown or a running total is stale the moment it is drawn, so
   /// a slot that ships one says how often it wants to be asked again.
   final int? refreshSeconds;
+
+  /// What the slot was asked with — a selection action gets the selected
+  /// text, and the plugin reads it from `config.inputs`.
+  final Map<String, Object?> inputs;
 
   @override
   State<PluginSlotView> createState() => PluginSlotViewState();
@@ -106,7 +111,11 @@ class PluginSlotViewState extends State<PluginSlotView> {
     }
 
     try {
-      final source = await widget.host.render(widget.pluginId);
+      final source = await widget.host.render(
+        widget.pluginId,
+        slot: widget.slot,
+        inputs: widget.inputs,
+      );
       if (!mounted || epoch != _epoch) return;
       final controller =
           existing ??

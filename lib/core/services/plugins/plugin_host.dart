@@ -51,8 +51,25 @@ class PluginHost implements PluginRenderer {
   /// Throws [PluginHostException] with a message the UI can show verbatim: a
   /// broken manifest, a disabled plugin, a plugin-side error, or a denied call.
   @override
-  Future<String> render(String pluginId, {String op = 'panel_state'}) {
-    return _serialize(pluginId, () => _renderOnce(pluginId, op));
+  /// Renders one slot.
+  ///
+  /// [slot] and [inputs] reach the plugin as `config` — the kernel calls
+  /// `panel_state(config)`, and replaces `env.config` on every call, so this is
+  /// the one honest channel for "which slot, with what". A plugin that ignores
+  /// it keeps working, which is why every existing slot could land first.
+  Future<String> render(
+    String pluginId, {
+    String op = 'panel_state',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) {
+    return _serialize(
+      pluginId,
+      () => _renderOnce(pluginId, op, <String, Object?>{
+        'slot': ?slot,
+        'inputs': inputs,
+      }),
+    );
   }
 
   /// Runs [body] after every earlier render for the same plugin finished.
@@ -96,7 +113,11 @@ class PluginHost implements PluginRenderer {
     }
   }
 
-  Future<String> _renderOnce(String pluginId, String op) async {
+  Future<String> _renderOnce(
+    String pluginId,
+    String op,
+    Map<String, Object?> context,
+  ) async {
     final entry = await catalog.read(pluginId);
     if (entry == null) {
       throw const PluginHostException(PluginHostErrorCode.notInstalled);
@@ -121,7 +142,7 @@ class PluginHost implements PluginRenderer {
       _loaded.add(pluginId);
     }
 
-    final result = await runtime.call(op);
+    final result = await runtime.call(op, config: context);
     if (result['ok'] != true) {
       throw PluginHostException(
         PluginHostErrorCode.failed,

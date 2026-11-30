@@ -8,7 +8,12 @@ class _TextRenderer implements PluginRenderer {
   int calls = 0;
 
   @override
-  Future<String> render(String pluginId, {String op = 'panel_state'}) async {
+  Future<String> render(
+    String pluginId, {
+    String op = 'panel_state',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) async {
     calls++;
     return '''
 ui 1 catalog "kelivo.native/1"

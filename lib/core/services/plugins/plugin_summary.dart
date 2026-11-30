@@ -23,6 +23,7 @@ class PluginSummary {
     this.hasPanel = false,
     this.slotRefreshSeconds = const <String, int>{},
     this.capabilities = const <String>[],
+    this.slots = const <String>[],
     this.version,
     this.updateVersion,
     this.modified = false,
@@ -65,6 +66,10 @@ class PluginSummary {
   /// itself, and saying so on a plugin that will never update is noise.
   final bool modified;
 
+  /// The slots this plugin declares, by name — what a host surface asks before
+  /// offering the plugin anywhere.
+  final List<String> slots;
+
   /// The version this device has, as the install record knows it.
   final String? version;
 
@@ -86,6 +91,7 @@ class PluginSummary {
         ? null
         : p.join(root.path, entry.id, manifest.icon);
     return PluginSummary(
+      slots: manifest?.slots.map((spec) => spec.slot).toList() ?? const [],
       version: version ?? manifest?.version,
       updateVersion: updateVersion,
       modified: modified,

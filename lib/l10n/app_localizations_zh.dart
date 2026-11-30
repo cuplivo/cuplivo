@@ -18871,6 +18871,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => '只保存在这台设备';
 
   @override
+  String get pluginModelTitle => '模型';
+
+  @override
+  String get pluginModelFollowChat => '跟随聊天模型';
+
+  @override
+  String get pluginModelFollowChatHint => '调用时用当时的聊天模型';
+
+  @override
+  String get pluginModelFollowTask => '跟随功能模型';
+
+  @override
+  String get pluginModelFollowTaskHint => '复用你已经给翻译、标题等任务指定的模型';
+
+  @override
+  String get pluginModelPickSpecific => '指定一个模型';
+
+  @override
+  String get pluginModelDisabled => '禁用模型';
+
+  @override
+  String get pluginModelDisabledHint => '插件不能调用模型，需要模型的功能会被关掉';
+
+  @override
   String get pluginUpdateAction => '更新';
 
   @override
@@ -37811,6 +37835,30 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginDetailThisDeviceOnly => '只保存在这台设备';
+
+  @override
+  String get pluginModelTitle => '模型';
+
+  @override
+  String get pluginModelFollowChat => '跟随聊天模型';
+
+  @override
+  String get pluginModelFollowChatHint => '调用时用当时的聊天模型';
+
+  @override
+  String get pluginModelFollowTask => '跟随功能模型';
+
+  @override
+  String get pluginModelFollowTaskHint => '复用你已经给翻译、标题等任务指定的模型';
+
+  @override
+  String get pluginModelPickSpecific => '指定一个模型';
+
+  @override
+  String get pluginModelDisabled => '禁用模型';
+
+  @override
+  String get pluginModelDisabledHint => '插件不能调用模型，需要模型的功能会被关掉';
 
   @override
   String get pluginUpdateAction => '更新';
@@ -56803,6 +56851,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginDetailThisDeviceOnly => '只儲存在這台裝置';
+
+  @override
+  String get pluginModelTitle => '模型';
+
+  @override
+  String get pluginModelFollowChat => '跟隨聊天模型';
+
+  @override
+  String get pluginModelFollowChatHint => '呼叫時用當時的聊天模型';
+
+  @override
+  String get pluginModelFollowTask => '跟隨功能模型';
+
+  @override
+  String get pluginModelFollowTaskHint => '重用你已經給翻譯、標題等任務指定的模型';
+
+  @override
+  String get pluginModelPickSpecific => '指定一個模型';
+
+  @override
+  String get pluginModelDisabled => '停用模型';
+
+  @override
+  String get pluginModelDisabledHint => '外掛不能呼叫模型，需要模型的功能會被關掉';
 
   @override
   String get pluginUpdateAction => '更新';

@@ -7218,6 +7218,14 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "开关文案：让插件的代码和数据不参与同步，只留在当前设备。"
   },
+  "pluginModelTitle": "模型",
+  "pluginModelFollowChat": "跟随聊天模型",
+  "pluginModelFollowChatHint": "调用时用当时的聊天模型",
+  "pluginModelFollowTask": "跟随功能模型",
+  "pluginModelFollowTaskHint": "复用你已经给翻译、标题等任务指定的模型",
+  "pluginModelPickSpecific": "指定一个模型",
+  "pluginModelDisabled": "禁用模型",
+  "pluginModelDisabledHint": "插件不能调用模型，需要模型的功能会被关掉",
   "pluginUpdateAction": "更新",
   "@pluginUpdateAction": {
     "description": "按钮：把随应用一起提供的新版插件装上。"

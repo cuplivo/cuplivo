@@ -5784,6 +5784,14 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "Надпись на переключателе: код и данные плагина не синхронизируются, остаются на устройстве."
   },
+  "pluginModelTitle": "Модель",
+  "pluginModelFollowChat": "Как в чате",
+  "pluginModelFollowChatHint": "В момент вызова берётся текущая модель чата",
+  "pluginModelFollowTask": "Как в задаче",
+  "pluginModelFollowTaskHint": "Взять модель, уже назначенную переводу, заголовкам и т. п.",
+  "pluginModelPickSpecific": "Указать модель",
+  "pluginModelDisabled": "Без модели",
+  "pluginModelDisabledHint": "Плагин не сможет обращаться к модели; функции, которым она нужна, отключатся",
   "pluginUpdateAction": "Обновить",
   "@pluginUpdateAction": {
     "description": "Кнопка на строке плагина: установить новую версию, поставляемую с приложением."

@@ -19980,6 +19980,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => 'Keep on this device';
 
   @override
+  String get pluginModelTitle => 'Model';
+
+  @override
+  String get pluginModelFollowChat => 'Follow the chat model';
+
+  @override
+  String get pluginModelFollowChatHint =>
+      'Uses whatever the chat model is, at the moment it is needed';
+
+  @override
+  String get pluginModelFollowTask => 'Follow a task model';
+
+  @override
+  String get pluginModelFollowTaskHint =>
+      'Reuse a model you already assigned to translation, titles and so on';
+
+  @override
+  String get pluginModelPickSpecific => 'Choose a model';
+
+  @override
+  String get pluginModelDisabled => 'No model';
+
+  @override
+  String get pluginModelDisabledHint =>
+      'The plugin cannot call a model; what needs one is switched off';
+
+  @override
   String get pluginUpdateAction => 'Update';
 
   @override

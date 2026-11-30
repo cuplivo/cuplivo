@@ -18,6 +18,8 @@ import 'package:Cuplivo/core/services/sync/sync_models.dart'
 import 'package:Cuplivo/shared/widgets/ios_settings_rows.dart';
 import 'package:Cuplivo/features/settings/widgets/custom_theme_widgets.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
+import '../widgets/plugin_model_role_card.dart';
+import '../../../core/services/plugins/plugin_model_bindings.dart';
 
 /// Settings → Plugins → one plugin: what it may do, what it stores, and the
 /// destructive action. The plugin's own surface is a separate page (U-Panel B),
@@ -44,6 +46,9 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
   /// The provider's view of this plugin when a newer bundled version exists;
   /// null otherwise, which is what keeps the update row off the page.
   PluginSummary? _update;
+
+  /// What each declared model role is bound to on this device.
+  final Map<String, PluginModelBinding> _bindings = {};
 
   @override
   void initState() {
@@ -124,9 +129,17 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
     final live = provider.installed
         .where((entry) => entry.id == widget.pluginId)
         .firstOrNull;
+    final bindings = <String, PluginModelBinding>{};
+    for (final role in manifest?.modelRoles ?? const []) {
+      final binding = await provider.bindingFor(widget.pluginId, role.id);
+      if (binding != null) bindings[role.id] = binding;
+    }
     final usage = await _dataUsage();
     if (!mounted) return;
     setState(() {
+      _bindings
+        ..clear()
+        ..addAll(bindings);
       _manifest = manifest;
       _summary = summary;
       _update = live?.canUpdate == true ? live : null;
@@ -239,6 +252,29 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
                 );
               },
             ),
+          if (manifest != null && manifest.modelRoles.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _SectionLabel(l10n.pluginModelTitle),
+            for (final role in manifest.modelRoles)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: PluginModelRoleCard(
+                  role: role,
+                  binding: _bindings[role.id],
+                  locale: Localizations.localeOf(context).toLanguageTag(),
+                  onPick: () async {
+                    final provider = context.read<PluginProvider>();
+                    final picked = await pickPluginModelBinding(
+                      context,
+                      current: _bindings[role.id],
+                    );
+                    if (picked == null) return;
+                    await provider.setBinding(widget.pluginId, role.id, picked);
+                    if (mounted) await _load();
+                  },
+                ),
+              ),
+          ],
           if (manifest != null) ...[
             const SizedBox(height: 20),
             _SectionLabel(l10n.pluginDetailCapabilities),

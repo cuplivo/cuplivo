@@ -141,6 +141,8 @@ import 'core/services/browser/browser_workspace_resources.dart';
 import 'core/services/workspace/workspace_file_access.dart';
 import 'core/services/workspace/workspace_paths.dart';
 import 'core/services/conversation_tool_permissions.dart';
+import 'core/services/plugins/plugin_llm.dart';
+import 'core/services/plugins/plugin_model_bindings.dart';
 
 final RouteObserver<ModalRoute<dynamic>> routeObserver =
     RouteObserver<ModalRoute<dynamic>>();
@@ -996,6 +998,7 @@ class MyApp extends StatelessWidget {
   final ChatService chatService;
   final BusinessPreferences businessPreferences;
   final Directory appDataDirectory;
+
   final RestoreReceiptState? restoreOutcome;
 
   @override
@@ -1033,21 +1036,35 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
         // Plugin services are built on first use: the Lua kernel is only read
         // when a slot or a creator tool actually asks for it.
-        ChangeNotifierProvider(
-          create: (_) => PluginProvider(
-            directoryLoader: AppDirectories.getPluginsDirectory,
-            // The row is what tells a paired device the plugin exists; the
-            // folder rides sync on its own schedule, as a skill body does.
-            writeSyncRow: (id, row) async {
-              final store = databaseLease.extensionEntityStore;
-              final kind = BusinessEntityKind.plugin.extensionKind!;
-              if (row == null) {
-                await store.delete(kind, id);
-              } else {
-                await store.upsert(kind, id, row);
-              }
-            },
+        // One bindings instance for the app: the file is the state, and two
+        // readers racing to write it would be two answers to one question.
+        Provider<PluginModelBindings>(
+          create: (_) => PluginModelBindings(
+            File('${appDataDirectory.path}/${PluginModelBindings.fileName}'),
           ),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final bindings = ctx.read<PluginModelBindings>();
+            return PluginProvider(
+              directoryLoader: AppDirectories.getPluginsDirectory,
+              // Model roles resolve through the same settings the rest of the
+              // app reads; the bindings themselves are device-local.
+              modelBindings: bindings,
+              llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
+              // The row is what tells a paired device the plugin exists; the
+              // folder rides sync on its own schedule, as a skill body does.
+              writeSyncRow: (id, row) async {
+                final store = databaseLease.extensionEntityStore;
+                final kind = BusinessEntityKind.plugin.extensionKind!;
+                if (row == null) {
+                  await store.delete(kind, id);
+                } else {
+                  await store.upsert(kind, id, row);
+                }
+              },
+            );
+          },
         ),
         ChangeNotifierProvider(
           create: (ctx) => AssistantProvider(

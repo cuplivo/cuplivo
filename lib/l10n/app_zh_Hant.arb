@@ -5784,6 +5784,14 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "開關文案：讓外掛的程式碼與資料不參與同步，只留在目前裝置。"
   },
+  "pluginModelTitle": "模型",
+  "pluginModelFollowChat": "跟隨聊天模型",
+  "pluginModelFollowChatHint": "呼叫時用當時的聊天模型",
+  "pluginModelFollowTask": "跟隨功能模型",
+  "pluginModelFollowTaskHint": "重用你已經給翻譯、標題等任務指定的模型",
+  "pluginModelPickSpecific": "指定一個模型",
+  "pluginModelDisabled": "停用模型",
+  "pluginModelDisabledHint": "外掛不能呼叫模型，需要模型的功能會被關掉",
   "pluginUpdateAction": "更新",
   "@pluginUpdateAction": {
     "description": "按鈕：安裝隨應用程式提供的新版外掛。"

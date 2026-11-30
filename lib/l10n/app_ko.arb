@@ -5784,6 +5784,14 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "플러그인의 코드와 데이터를 동기화하지 않고 이 기기에만 두게 하는 스위치의 라벨."
   },
+  "pluginModelTitle": "모델",
+  "pluginModelFollowChat": "채팅 모델 따르기",
+  "pluginModelFollowChatHint": "필요할 때의 채팅 모델을 사용합니다",
+  "pluginModelFollowTask": "작업 모델 따르기",
+  "pluginModelFollowTaskHint": "번역, 제목 등에 이미 지정한 모델을 다시 사용합니다",
+  "pluginModelPickSpecific": "모델 지정",
+  "pluginModelDisabled": "모델 사용 안 함",
+  "pluginModelDisabledHint": "플러그인이 모델을 호출할 수 없으며, 모델이 필요한 기능은 꺼집니다",
   "pluginUpdateAction": "업데이트",
   "@pluginUpdateAction": {
     "description": "앱에 포함된 새 버전 플러그인을 설치하는 버튼."

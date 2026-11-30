@@ -16,6 +16,7 @@ import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
+import '../../../core/services/plugins/plugin_model_bindings.dart';
 
 /// Owns the plugin services for the whole app: one catalog, one host, one
 /// creator, created on first use.
@@ -28,6 +29,8 @@ class PluginProvider extends ChangeNotifier {
     this.locale = 'en',
     Future<ByteData> Function(String key)? assets,
     this.writeSyncRow,
+    this.modelBindings,
+    this.llm,
   }) : _assets = assets ?? rootBundle.load;
 
   /// Writes or removes the business row that tells a peer this plugin exists
@@ -89,9 +92,30 @@ class PluginProvider extends ChangeNotifier {
   /// push needs a context and the provider has none.
   void Function(String pluginId)? openPanel;
 
-  /// Resolves a plugin's model role and asks it. Set by the app once settings
-  /// exist; null in a test, which the gate reports as "no model".
-  PluginLlm? llm;
+  /// Resolves a plugin's model role and asks it. Null in a test, which the
+  /// gate then reports as "no model".
+  final PluginLlm? llm;
+
+  /// Where the per-role model bindings live. Null in a test, where every role
+  /// simply follows the chat model.
+  final PluginModelBindings? modelBindings;
+
+  /// What [roleId] is bound to on this device, or null when nothing is bound
+  /// (which reads as "follow the chat model").
+  Future<PluginModelBinding?> bindingFor(String pluginId, String roleId) async {
+    final store = modelBindings;
+    if (store == null) return null;
+    return store.get(pluginId, roleId);
+  }
+
+  Future<void> setBinding(
+    String pluginId,
+    String roleId,
+    PluginModelBinding binding,
+  ) async {
+    await modelBindings?.set(pluginId, roleId, binding);
+    notifyListeners();
+  }
 
   /// The plugin's display name in the current locale, or null when it is not
   /// installed. Sync: it answers from the last refresh.

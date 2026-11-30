@@ -5804,5 +5804,13 @@
   "pluginUpdateModifiedBody": "4bd8f387c62d023d43fc1342b19dd72f6b3ebc7376d2859f1e58814b4d1edef2",
   "pluginUpdateKeepMine": "62f36edfa4123578411cd12cec0f194fdb4444422ff955cfccac3e1142f5e241",
   "pluginUpdateOverwrite": "3d9a3a4a40cebbddda28d9661b1ac51f123444e8e6dfd0cc9eae98e4bfda1967",
-  "pluginUpdateAvailable": "1ab72cf649c1320393e64979241f3c85146d88ccf103d3f8064294fca7c19c13"
+  "pluginUpdateAvailable": "1ab72cf649c1320393e64979241f3c85146d88ccf103d3f8064294fca7c19c13",
+  "pluginModelTitle": "603fb6c8dc4dbe669d6a8b15cf2b249de992ed79afcc125ff0e63f937e929b46",
+  "pluginModelFollowChat": "d56758111c10c8e0fffa1de431c7e835ba5501e842531cf61337a9bb81a9a361",
+  "pluginModelFollowChatHint": "aaec0d02703f4c595e7a0973db75cbf9708fad397c65fa2f1eb399fde67f0560",
+  "pluginModelFollowTask": "fe7416d02d388a844b31feaf8f210c09edfb7694f986d9d18158fea6c9656a10",
+  "pluginModelFollowTaskHint": "7e01bfe7a41774554daaf18b84adfd75678425e14a832a5d4134ef26da1b13c2",
+  "pluginModelPickSpecific": "ea43e5536f6485bd136d8089264671b1debd3f5dbca5a7ffc3045e98d7c73586",
+  "pluginModelDisabled": "b4eaf1425d5ab130322f54055a911e734cf2719e29d96a95b9d9ed6a2bae204a",
+  "pluginModelDisabledHint": "e72c1f1fbcad752d7fbcfc50da623de86350017f06ec3f36c60d4d9fb6a6174c"
 }

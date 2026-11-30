@@ -20083,6 +20083,33 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => 'Yalnızca bu cihazda';
 
   @override
+  String get pluginModelTitle => 'Model';
+
+  @override
+  String get pluginModelFollowChat => 'Sohbet modelini izle';
+
+  @override
+  String get pluginModelFollowChatHint =>
+      'İhtiyaç anında geçerli sohbet modelini kullanır';
+
+  @override
+  String get pluginModelFollowTask => 'Bir görev modelini izle';
+
+  @override
+  String get pluginModelFollowTaskHint =>
+      'Çeviri, başlık gibi görevlere atadığınız modeli yeniden kullanır';
+
+  @override
+  String get pluginModelPickSpecific => 'Bir model seç';
+
+  @override
+  String get pluginModelDisabled => 'Model yok';
+
+  @override
+  String get pluginModelDisabledHint =>
+      'Eklenti model çağıramaz; model gerektiren özellikler kapanır';
+
+  @override
   String get pluginUpdateAction => 'Güncelle';
 
   @override

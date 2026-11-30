@@ -5784,6 +5784,14 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "Eklentinin kodu ve verisinin eşitlenmesini durduran, yalnızca bu cihazda kalmasını sağlayan anahtarın etiketi."
   },
+  "pluginModelTitle": "Model",
+  "pluginModelFollowChat": "Sohbet modelini izle",
+  "pluginModelFollowChatHint": "İhtiyaç anında geçerli sohbet modelini kullanır",
+  "pluginModelFollowTask": "Bir görev modelini izle",
+  "pluginModelFollowTaskHint": "Çeviri, başlık gibi görevlere atadığınız modeli yeniden kullanır",
+  "pluginModelPickSpecific": "Bir model seç",
+  "pluginModelDisabled": "Model yok",
+  "pluginModelDisabledHint": "Eklenti model çağıramaz; model gerektiren özellikler kapanır",
   "pluginUpdateAction": "Güncelle",
   "@pluginUpdateAction": {
     "description": "Uygulamayla gelen yeni eklenti sürümünü kuran düğme."

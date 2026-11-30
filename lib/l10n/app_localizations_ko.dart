@@ -19367,6 +19367,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => '이 기기에만 보관';
 
   @override
+  String get pluginModelTitle => '모델';
+
+  @override
+  String get pluginModelFollowChat => '채팅 모델 따르기';
+
+  @override
+  String get pluginModelFollowChatHint => '필요할 때의 채팅 모델을 사용합니다';
+
+  @override
+  String get pluginModelFollowTask => '작업 모델 따르기';
+
+  @override
+  String get pluginModelFollowTaskHint => '번역, 제목 등에 이미 지정한 모델을 다시 사용합니다';
+
+  @override
+  String get pluginModelPickSpecific => '모델 지정';
+
+  @override
+  String get pluginModelDisabled => '모델 사용 안 함';
+
+  @override
+  String get pluginModelDisabledHint => '플러그인이 모델을 호출할 수 없으며, 모델이 필요한 기능은 꺼집니다';
+
+  @override
   String get pluginUpdateAction => '업데이트';
 
   @override

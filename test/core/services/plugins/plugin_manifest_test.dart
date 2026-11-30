@@ -374,4 +374,72 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
+
+  test('llm roles are what a plugin must declare to use a model', () {
+    Map<String, Object?> withRoles(Object? roles) => <String, Object?>{
+      'schema': 1,
+      'id': 'cpl-roles',
+      'name': 'Roles',
+      'description': 'test',
+      'version': '1.0.0',
+      'api': 1,
+      'runtime': 'lua',
+      'entry': 'main.lua',
+      'capabilities': ['llm'],
+      'llm': {'roles': roles},
+    };
+
+    final parsed = PluginManifest.fromJson(
+      withRoles([
+        {
+          'id': 'define',
+          'title': {'zh': '释义与词源', 'en': 'Definition & origin'},
+          'hint': {'zh': '每存一个词调用一次'},
+        },
+      ]),
+    );
+    expect(parsed.modelRoles, hasLength(1));
+    expect(parsed.modelRoles.single.title('zh'), '释义与词源');
+    expect(parsed.modelRoles.single.hintFor('zh'), '每存一个词调用一次');
+
+    // The capability without a purpose leaves "which model pays" unanswerable.
+    expect(
+      () => PluginManifest.fromJson(withRoles(const [])),
+      throwsA(isA<FormatException>()),
+    );
+    // A role needs a nameable id and a title, and two of them cannot share one.
+    expect(
+      () => PluginManifest.fromJson(
+        withRoles([
+          {
+            'title': {'en': 'x'},
+          },
+        ]),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      () => PluginManifest.fromJson(
+        withRoles([
+          {'id': 'Define'},
+        ]),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      () => PluginManifest.fromJson(
+        withRoles([
+          {
+            'id': 'a',
+            'title': {'en': 'A'},
+          },
+          {
+            'id': 'a',
+            'title': {'en': 'B'},
+          },
+        ]),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
 }

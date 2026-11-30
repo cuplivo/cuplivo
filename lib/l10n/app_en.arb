@@ -25751,6 +25751,38 @@
   "@pluginDetailThisDeviceOnly": {
     "description": "Label of the switch that stops a plugin's code and data from syncing to paired devices. On the plugin's detail page."
   },
+  "pluginModelTitle": "Model",
+  "@pluginModelTitle": {
+    "description": "Section heading for the model roles a plugin declares, on its management page: the user binds each purpose to a model."
+  },
+  "pluginModelFollowChat": "Follow the chat model",
+  "@pluginModelFollowChat": {
+    "description": "Model source option: use whatever the chat model is at call time."
+  },
+  "pluginModelFollowChatHint": "Uses whatever the chat model is, at the moment it is needed",
+  "@pluginModelFollowChatHint": {
+    "description": "Explanation under that option: it resolves when needed, not now."
+  },
+  "pluginModelFollowTask": "Follow a task model",
+  "@pluginModelFollowTask": {
+    "description": "Model source option: reuse the model assigned to one of the app's own tasks (translation, titles...)."
+  },
+  "pluginModelFollowTaskHint": "Reuse a model you already assigned to translation, titles and so on",
+  "@pluginModelFollowTaskHint": {
+    "description": "Explanation under that option."
+  },
+  "pluginModelPickSpecific": "Choose a model",
+  "@pluginModelPickSpecific": {
+    "description": "Model source option: pick one provider and model explicitly."
+  },
+  "pluginModelDisabled": "No model",
+  "@pluginModelDisabled": {
+    "description": "Model source option and status: this plugin may not call a model at all."
+  },
+  "pluginModelDisabledHint": "The plugin cannot call a model; what needs one is switched off",
+  "@pluginModelDisabledHint": {
+    "description": "Explanation under that option: the features that need a model switch off."
+  },
   "pluginUpdateAction": "Update",
   "@pluginUpdateAction": {
     "description": "Button on a plugin row that installs the newer version bundled with the app."

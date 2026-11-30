@@ -20312,6 +20312,33 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginDetailThisDeviceOnly => 'Только на этом устройстве';
 
   @override
+  String get pluginModelTitle => 'Модель';
+
+  @override
+  String get pluginModelFollowChat => 'Как в чате';
+
+  @override
+  String get pluginModelFollowChatHint =>
+      'В момент вызова берётся текущая модель чата';
+
+  @override
+  String get pluginModelFollowTask => 'Как в задаче';
+
+  @override
+  String get pluginModelFollowTaskHint =>
+      'Взять модель, уже назначенную переводу, заголовкам и т. п.';
+
+  @override
+  String get pluginModelPickSpecific => 'Указать модель';
+
+  @override
+  String get pluginModelDisabled => 'Без модели';
+
+  @override
+  String get pluginModelDisabledHint =>
+      'Плагин не сможет обращаться к модели; функции, которым она нужна, отключатся';
+
+  @override
   String get pluginUpdateAction => 'Обновить';
 
   @override

@@ -34818,6 +34818,54 @@ abstract class AppLocalizations {
   /// **'Keep on this device'**
   String get pluginDetailThisDeviceOnly;
 
+  /// Section heading for the model roles a plugin declares, on its management page: the user binds each purpose to a model.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get pluginModelTitle;
+
+  /// Model source option: use whatever the chat model is at call time.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the chat model'**
+  String get pluginModelFollowChat;
+
+  /// Explanation under that option: it resolves when needed, not now.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses whatever the chat model is, at the moment it is needed'**
+  String get pluginModelFollowChatHint;
+
+  /// Model source option: reuse the model assigned to one of the app's own tasks (translation, titles...).
+  ///
+  /// In en, this message translates to:
+  /// **'Follow a task model'**
+  String get pluginModelFollowTask;
+
+  /// Explanation under that option.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse a model you already assigned to translation, titles and so on'**
+  String get pluginModelFollowTaskHint;
+
+  /// Model source option: pick one provider and model explicitly.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model'**
+  String get pluginModelPickSpecific;
+
+  /// Model source option and status: this plugin may not call a model at all.
+  ///
+  /// In en, this message translates to:
+  /// **'No model'**
+  String get pluginModelDisabled;
+
+  /// Explanation under that option: the features that need a model switch off.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin cannot call a model; what needs one is switched off'**
+  String get pluginModelDisabledHint;
+
   /// Button on a plugin row that installs the newer version bundled with the app.
   ///
   /// In en, this message translates to:

@@ -321,6 +321,13 @@ void main() {
                       'installedAt': '2026-09-08T00:00:00Z',
                       'updatedAt': '2026-09-08T00:00:00Z',
                     },
+                    if (kind == BusinessEntityKind.plugin) ...{
+                      'version': '0.1.1',
+                      'api': '1',
+                      'installedAt': '2026-09-08T00:00:00Z',
+                      'updatedAt': '2026-09-08T00:00:00Z',
+                      'dirHash': 'd41d8cd98f00b204e9800998ecf8427e',
+                    },
                     if (kind == BusinessEntityKind.groupChat) ...{
                       'name': 'Panel',
                       'memberIds': <String>['assistant-a'],

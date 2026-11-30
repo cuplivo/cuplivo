@@ -1494,6 +1494,9 @@ final class BusinessKeyRegistry {
     BusinessEntityKind.memoryEntry: {},
     BusinessEntityKind.workspace: {},
     BusinessEntityKind.skill: {},
+    // A plugin carries its own enabled flag and its folder hash inside the
+    // payload; nothing about it lives in a companion preference.
+    BusinessEntityKind.plugin: {},
     // A group and its topics are rows; the sidebar's mixed order is this key.
     BusinessEntityKind.groupChat: {'chat_owner_order_v1'},
     BusinessEntityKind.userProfileField: {},
@@ -2144,6 +2147,24 @@ final class BusinessSettingsRouter {
           requiredStrings: const {'id', 'source', 'installedAt', 'updatedAt'},
           booleans: const {'enabled'},
           numbers: const {'useCount'},
+        );
+        return;
+      case BusinessEntityKind.plugin:
+        // Same shape as a skill: an opaque payload this router type-checks and
+        // does not interpret. `dirHash` is the content clock the blob plane
+        // reads — the row's `updated_at` does not track a folder edit.
+        _validateKnownFields(
+          kind,
+          payload,
+          requiredStrings: const {
+            'id',
+            'version',
+            'api',
+            'installedAt',
+            'updatedAt',
+            'dirHash',
+          },
+          booleans: const {'enabled'},
         );
         return;
       case BusinessEntityKind.groupChat:

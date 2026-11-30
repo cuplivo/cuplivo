@@ -171,12 +171,63 @@ class PluginDirectorySync {
     }
   }
 
+  /// Folder hashes for [ids] that exist on this device.
+  Future<Map<String, String>> hashesOf(Set<String> ids) async {
+    final out = <String, String>{};
+    for (final id in ids) {
+      final hash = await hashOf(id);
+      if (hash != null) out[id] = hash;
+    }
+    return out;
+  }
+
+  /// The content hash of one installed plugin's folder, or null when it is not
+  /// installed. Cheap to call per session: the hash is one directory walk.
+  Future<String?> hashOf(String id) async {
+    final folder = _pluginDir(id);
+    if (!await folder.exists()) return null;
+    final digests = <String>[];
+    await for (final entity in folder.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.posix.joinAll(
+        p.split(p.relative(entity.path, from: folder.path)),
+      );
+      if (_isScratch(relative)) continue;
+      digests.add(
+        '$relative\u0000${sha256.convert(await entity.readAsBytes())}',
+      );
+    }
+    if (digests.isEmpty) return null;
+    digests.sort();
+    return sha256.convert(utf8.encode(digests.join('\n'))).toString();
+  }
+
+  /// A zip for one plugin at [dirHash], cached beside the root so a retried
+  /// push does not rebuild it. Null when the folder has moved on since.
+  Future<File?> zipToCache({
+    required String pluginId,
+    required String dirHash,
+  }) async {
+    final current = await hashOf(pluginId);
+    if (current == null || current != dirHash) return null;
+    final cache = Directory(p.join((scratchRoot ?? root).path, '.sync-cache'));
+    await cache.create(recursive: true);
+    final file = File(p.join(cache.path, '$pluginId-$dirHash.zip'));
+    if (await file.exists()) return file;
+    final exported = await exportZip(pluginId);
+    await file.writeAsBytes(exported.bytes);
+    return file;
+  }
+
   /// Clears scratch left by an interrupted apply. Safe to call every launch.
   Future<void> sweep() async {
     if (!await root.exists()) return;
     await for (final entity in root.list(followLinks: false)) {
       final name = p.basename(entity.path);
-      if (!name.startsWith(_scratchPrefix)) {
+      if (!name.startsWith(_scratchPrefix) && name != '.sync-cache') {
         continue;
       }
       if (entity is! Directory) continue;

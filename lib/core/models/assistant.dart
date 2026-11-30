@@ -66,6 +66,8 @@ class Assistant {
   final bool allowConversationPromptInjection;
   final String messageTemplate; // e.g. "{{ message }}"
   final bool searchEnabled; // per-assistant external web search switch
+  /// Per-assistant opt-out of the global chat-suggestions switch.
+  final bool suggestionsEnabled;
   final List<String> mcpServerIds; // bound MCP server IDs
   final bool allowConversationMcp;
   final List<String> localToolIds; // enabled local tool IDs
@@ -133,6 +135,7 @@ class Assistant {
     this.allowConversationSystemPrompt = false,
     this.allowConversationPromptInjection = false,
     this.messageTemplate = '{{ message }}',
+    this.suggestionsEnabled = true,
     this.searchEnabled = false,
     this.mcpServerIds = const <String>[],
     this.allowConversationMcp = false,
@@ -186,6 +189,7 @@ class Assistant {
     bool? allowConversationPromptInjection,
     String? messageTemplate,
     bool? searchEnabled,
+    bool? suggestionsEnabled,
     List<String>? mcpServerIds,
     bool? allowConversationMcp,
     List<String>? localToolIds,
@@ -250,6 +254,7 @@ class Assistant {
           this.allowConversationPromptInjection,
       messageTemplate: messageTemplate ?? this.messageTemplate,
       searchEnabled: searchEnabled ?? this.searchEnabled,
+      suggestionsEnabled: suggestionsEnabled ?? this.suggestionsEnabled,
       mcpServerIds: mcpServerIds ?? this.mcpServerIds,
       allowConversationMcp: allowConversationMcp ?? this.allowConversationMcp,
       localToolIds: localToolIds ?? this.localToolIds,
@@ -325,6 +330,7 @@ class Assistant {
     'allowConversationPromptInjection': allowConversationPromptInjection,
     'messageTemplate': messageTemplate,
     'searchEnabled': searchEnabled,
+    'suggestionsEnabled': suggestionsEnabled,
     'mcpServerIds': mcpServerIds,
     'allowConversationMcp': allowConversationMcp,
     'localToolIds': localToolIds,
@@ -390,6 +396,7 @@ class Assistant {
         (json['allowConversationPromptInjection'] as bool?) ?? false,
     messageTemplate: (json['messageTemplate'] as String?) ?? '{{ message }}',
     searchEnabled: json['searchEnabled'] as bool? ?? false,
+    suggestionsEnabled: json['suggestionsEnabled'] as bool? ?? true,
     mcpServerIds:
         (json['mcpServerIds'] as List?)?.cast<String>() ?? const <String>[],
     allowConversationMcp: json['allowConversationMcp'] as bool? ?? false,

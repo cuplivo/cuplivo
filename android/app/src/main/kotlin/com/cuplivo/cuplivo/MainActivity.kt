@@ -11,6 +11,7 @@ import android.os.StatFs
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
+import com.cuplivo.cuplivo.input.PromptInputPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.android.FlutterView
@@ -33,6 +34,7 @@ class MainActivity : FlutterActivity() {
     private var reusedEngine = false
     private val highRefreshRate by lazy { HighRefreshRateController(window) }
     private var selectionMenu: AndroidSelectionMenu? = null
+    private var promptInput: PromptInputPlugin? = null
 
     override fun provideFlutterEngine(context: android.content.Context): FlutterEngine {
         reusedEngine = kelivo.hasEngine
@@ -160,6 +162,9 @@ class MainActivity : FlutterActivity() {
         val openFilePlugin = flutterEngine.plugins.get(OpenFilePlugin::class.java) as? OpenFilePlugin
         openFileChannel.setMethodCallHandler(openFilePlugin)
         kelivo.messageInput.attachActivity(this)
+        promptInput = PromptInputPlugin(this, flutterEngine.dartExecutor.binaryMessenger) {
+            findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)
+        }
         selectionMenu = AndroidSelectionMenu(flutterEngine.dartExecutor.binaryMessenger) {
             findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)
         }
@@ -244,6 +249,8 @@ class MainActivity : FlutterActivity() {
         // destroyed. Remove these handlers during detach, before its new host
         // registers replacements on the same messenger.
         kelivo.messageInput.detachActivity(this)
+        promptInput?.dispose()
+        promptInput = null
         selectionMenu?.dispose()
         selectionMenu = null
         deviceLocalToolsHandler?.detachActivity(this)

@@ -30,14 +30,12 @@ import '../../group_chat/group_actions.dart';
 import '../../group_chat/group_navigation.dart';
 import '../../group_chat/services/group_transcript.dart';
 import '../../group_chat/widgets/group_member_list.dart';
-import '../../../core/providers/update_provider.dart';
 import '../../../core/models/assistant.dart';
 import '../../chat/pages/chat_history_page.dart';
 import '../../../desktop/chat_history_dialog.dart';
 import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
@@ -68,6 +66,7 @@ import '../utils/model_display_helper.dart';
 import 'assistant_avatar.dart';
 import 'assistant_entry_actions.dart';
 import 'sidebar_selection_bars.dart';
+import 'update_notice_card.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
@@ -4489,88 +4488,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       );
     }
 
-    final banner = includeUpdateBanner
-        ? Builder(
-            builder: (context) {
-              final settings = context.watch<SettingsProvider>();
-              final upd = context.watch<UpdateProvider>();
-              if (!settings.showAppUpdates) return const SizedBox.shrink();
-              final info = upd.available;
-              if (upd.checking && info == null) return const SizedBox.shrink();
-              if (info == null) return const SizedBox.shrink();
-              final url = info.bestDownloadUrl();
-              if (url == null || url.isEmpty) return const SizedBox.shrink();
-              final ver = info.version;
-              final build = info.build;
-              final l10n = AppLocalizations.of(context)!;
-              final title = build != null
-                  ? l10n.sideDrawerUpdateTitleWithBuild(ver, build)
-                  : l10n.sideDrawerUpdateTitle(ver);
-              final cs2 = Theme.of(context).colorScheme;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Material(
-                  color: context.appColors.surfaceCard,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () async {
-                      final uri = Uri.parse(url);
-                      try {
-                        // ignore: deprecated_member_use
-                        await launchUrl(uri);
-                      } catch (_) {
-                        Clipboard.setData(ClipboardData(text: url));
-                        if (!context.mounted) return;
-                        showAppSnackBar(
-                          context,
-                          message: l10n.sideDrawerLinkCopied,
-                          type: NotificationType.success,
-                        );
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Lucide.BadgeInfo,
-                                size: 18,
-                                color: cs2.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: TextStyle(
-                                    fontWeight: AppFontWeights.emphasis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if ((info.notes ?? '').trim().isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              info.notes!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: cs2.onSurface.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          )
-        : null;
+    final banner = includeUpdateBanner ? const UpdateNoticeCard() : null;
 
     // Light transition signature (cache plan measure 16): changes on the same
     // membership/order events as the previous id-join string without

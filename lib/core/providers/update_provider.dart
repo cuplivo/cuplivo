@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -82,6 +81,37 @@ class UpdateInfo {
       return downloads['linux'] ?? downloads['universal'];
     }
     return downloads['universal'] ?? downloads['android'] ?? downloads['ios'];
+  }
+
+  /// A horizontal rule alone on a line is the release workflow's separator
+  /// between the Chinese and English changelog blocks.
+  static final RegExp _releaseNotesSeparator = RegExp(
+    r'^---[ \t]*\r?$',
+    multiLine: true,
+  );
+
+  /// The release notes for [locale]'s language.
+  ///
+  /// The release workflow assembles a GitHub release body as the Chinese
+  /// changelog, a horizontal rule, then the English one (`.github/workflows/
+  /// release.yml`, the `release` job's body step, `组装正文`). Chinese — either
+  /// script — reads the block above the rule; every other language reads the
+  /// block below it. A body without the rule is returned whole, and a side
+  /// that is empty falls back to the other one, so a release that carried only
+  /// one language still shows its notes.
+  String? notesFor(Locale locale) {
+    final source = (notes ?? '').trim();
+    if (source.isEmpty) return null;
+    final separator = _releaseNotesSeparator.firstMatch(source);
+    if (separator == null) return source;
+    final above = source.substring(0, separator.start).trim();
+    final below = source.substring(separator.end).trim();
+    final chinese = locale.languageCode == 'zh';
+    final selected = chinese ? above : below;
+    final other = chinese ? below : above;
+    if (selected.isNotEmpty) return selected;
+    if (other.isNotEmpty) return other;
+    return null;
   }
 
   factory UpdateInfo.fromJson(Map<String, dynamic> json) {

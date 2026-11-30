@@ -13,6 +13,9 @@ import 'package:Cuplivo/features/home/widgets/side_drawer.dart';
 import 'package:Cuplivo/features/home/widgets/sidebar_selection_bars.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
+import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +180,7 @@ void main() {
     final assistantPrefs = createBusinessTestPreferences();
     final backupPrefs = createBusinessTestPreferences();
     final tagPrefs = createBusinessTestPreferences();
+    final business = createBusinessTestPreferencesWithDatabase();
     final settings = SettingsProvider(settingsPrefs);
     Widget materialFor(Locale currentLocale) {
       return MaterialApp(
@@ -204,6 +208,18 @@ void main() {
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
           ChangeNotifierProvider(
             create: (_) => AssistantProvider(preferences: assistantPrefs),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => GroupChatProvider(
+              store: ExtensionEntityStore(business.database),
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (ctx) => ChatOwnersProvider(
+              assistants: ctx.read<AssistantProvider>(),
+              groups: ctx.read<GroupChatProvider>(),
+              preferences: business.preferences,
+            ),
           ),
           ChangeNotifierProvider(
             create: (_) => BackupReminderProvider(preferences: backupPrefs),
@@ -356,8 +372,12 @@ void main() {
         await tester.tap(confirmButton);
         await tester.pump();
         // deleteConversations does sqlite + asset-maintenance dart:io; those
-        // hops complete in the real async zone and need interleaved pumps.
-        for (var i = 0; i < 40; i++) {
+        // hops complete in the real async zone and need interleaved pumps. The
+        // last conversation also durably acknowledges the intentionally empty
+        // database (token write + native flush) inside its transaction, so the
+        // window has to be generous: 40 rounds (2 s of real time) is not enough
+        // on a loaded Windows runner.
+        for (var i = 0; i < 400; i++) {
           if (service.notifyCount > notifyBeforeDelete) break;
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 50)),

@@ -18662,6 +18662,2052 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tokenUsagePreviewDesktop => '把它提到循环外，三次重试共用同一个键，服务端就能识别并去重。';
+
+  @override
+  String get assistantEditDescriptionTitle => '描述';
+
+  @override
+  String get assistantEditDescriptionTip => '只作为群聊、子代理调度时参考，不使用这两个功能就无需填写。';
+
+  @override
+  String get assistantEditDescriptionHint => '例如：把需求写成 SQL 并解释执行计划';
+
+  @override
+  String get assistantEditDescriptionSet => '已填写';
+
+  @override
+  String get toolsMenuTooltip => '工具';
+
+  @override
+  String get markdownExportTitle => 'Markdown 出图';
+
+  @override
+  String get markdownExportEditTab => '编辑';
+
+  @override
+  String get markdownExportPreviewTab => '预览';
+
+  @override
+  String get markdownExportHint => '粘贴 Markdown，或导入 .md 文件';
+
+  @override
+  String get markdownExportPreviewEmpty => '还没有可以预览的内容';
+
+  @override
+  String get markdownExportImport => '导入文件';
+
+  @override
+  String get markdownExportPaste => '粘贴';
+
+  @override
+  String get markdownExportTextSize => '字号';
+
+  @override
+  String get markdownExportTextSizeSmall => '小';
+
+  @override
+  String get markdownExportTextSizeStandard => '标准';
+
+  @override
+  String get markdownExportTextSizeLarge => '大';
+
+  @override
+  String get markdownExportHideSource => '收起源码';
+
+  @override
+  String get markdownExportShowSource => '显示源码';
+
+  @override
+  String get markdownExportReducedResolution => '文档较长，已降低分辨率以保证仍然是一张图';
+
+  @override
+  String get markdownExportExportImage => '导出图片';
+
+  @override
+  String get markdownExportDropHint => '松开以导入 Markdown';
+
+  @override
+  String get markdownExportUnsupportedFile => '只支持 Markdown 文本文件';
+
+  @override
+  String get markdownExportReadFailed => '无法读取这个文件';
+
+  @override
+  String get markdownExportNothingToPaste => '剪贴板里没有可用的内容';
+
+  @override
+  String get backupPageTargetTitle => '备份目标';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '当前版本可恢复的全部内容，含群聊';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote => '可在 Kelivo 中导入，但会丢失群聊数据';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '这位成员的模型不能调用工具。';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '这位成员没有启用任何工具。';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '派遣子代理：$label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '派遣 $assistant：$label';
+  }
+
+  @override
+  String get subagentResultCompleted => '子代理完成';
+
+  @override
+  String get subagentResultFailed => '子代理失败';
+
+  @override
+  String get subagentResultCancelled => '子代理已取消';
+
+  @override
+  String get subagentResultInterrupted => '子代理已中断';
+
+  @override
+  String get subagentMailLabel => '子代理消息';
+
+  @override
+  String get subagentMailDelegatorLabel => '委派方消息';
+
+  @override
+  String get subagentMailOpenConversation => '打开对话';
+
+  @override
+  String get subagentMailCopy => '复制';
+
+  @override
+  String get subagentMailCopied => '已复制';
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '子代理运行中（$elapsed）$label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '$count 个子代理正在运行';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '子代理在等你回答 · $label';
+  }
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count 个子代理（$running 个正在运行）';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '子代理在等你批准 · $label';
+  }
+
+  @override
+  String get subagentPanelTitle => '子代理';
+
+  @override
+  String get subagentPanelEmpty => '这个会话还没有子代理。';
+
+  @override
+  String get subagentTag => '子代理';
+
+  @override
+  String get subagentPanelRunning => '正在运行';
+
+  @override
+  String get subagentPanelWaitingAnswer => '等你回答';
+
+  @override
+  String get subagentPanelWaitingApproval => '等待批准';
+
+  @override
+  String get subagentPanelCompleted => '已完成';
+
+  @override
+  String get subagentPanelFailed => '失败';
+
+  @override
+  String get subagentPanelCancelled => '已取消';
+
+  @override
+  String get subagentPanelInterrupted => '已中断';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get chatInputBarOverflowTooltip => '更多操作';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '仅本机';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已保存，但这台服务器没能设成仅本机。';
+
+  @override
+  String get modelDetailSheetDecisionType => '决策';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '决策接口';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '决策地址';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '留空则拼在 provider 地址后';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp => '部分供应商的决策模型使用独立接口，需要覆盖默认请求网址。';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '填入';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '当前';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '百炼';
+
+  @override
+  String get imageViewerPageZoomInButton => '放大';
+
+  @override
+  String get imageViewerPageZoomOutButton => '缩小';
+
+  @override
+  String get imageViewerPageResetZoomButton => '重置缩放';
+
+  @override
+  String get imageViewerPageFlipHorizontalButton => '左右镜像';
+
+  @override
+  String get imageViewerPageFlipVerticalButton => '上下镜像';
+
+  @override
+  String get imageViewerPageRotateLeftButton => '向左旋转';
+
+  @override
+  String get imageViewerPageRotateRightButton => '向右旋转';
+
+  @override
+  String tokenDetailFirstToken(String value) {
+    return '${value}s（首字）';
+  }
+
+  @override
+  String get backgroundCareLetter => '正在写信';
+
+  @override
+  String get backgroundCareWorking => '正在准备来信';
+
+  @override
+  String get browserAgentTimedOut => '操作超时，AI 已暂停';
+
+  @override
+  String get imageJobTitle => '插图';
+
+  @override
+  String get imageJobFailed => '生成失败';
+
+  @override
+  String get imageJobInterrupted => '已中断';
+
+  @override
+  String get assistantEditLocalToolImageTitle => '绘图';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '子代理';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '等待任务';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '发送消息';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '停止子代理';
+
+  @override
+  String get defaultModelPageImageModelTitle => '绘图模型';
+
+  @override
+  String get defaultModelPageImageModelSubtitle => '在回复里画图所用的模型；不设置就等于不启用绘图。';
+
+  @override
+  String get imageJobPanelCopy => '复制';
+
+  @override
+  String get imageJobPanelPromptLabel => '提示词';
+
+  @override
+  String get imageJobPanelModelLabel => '模型';
+
+  @override
+  String get imageJobPanelSizeLabel => '尺寸';
+
+  @override
+  String get imageJobPanelElapsedLabel => '用时';
+
+  @override
+  String get imageJobPanelUsageLabel => '用量';
+
+  @override
+  String get imageJobPanelAuto => '自动';
+
+  @override
+  String get imageJobPanelOneImage => '1 张';
+
+  @override
+  String get imageJobNotConfigured => '未配置 · 去选择';
+
+  @override
+  String get imageModelFollowGlobal => '使用默认绘图模型';
+
+  @override
+  String get storageSpaceCategoryAssistantData => '助手';
+
+  @override
+  String get storageSpaceSubAssistantAvatars => '头像';
+
+  @override
+  String get storageSpaceSubAssistantImages => '图片';
+
+  @override
+  String get storageSpaceSourceLabel => '来源';
+
+  @override
+  String get storageSpaceSourceAll => '全部';
+
+  @override
+  String get storageSpaceSourceUserUpload => '用户上传';
+
+  @override
+  String get storageSpaceSourceAssistant => '助手发出';
+
+  @override
+  String get languageDisplayPortuguese => 'Português';
+
+  @override
+  String get languageDisplayHindi => 'हिन्दी';
+
+  @override
+  String get languageDisplayThai => 'ไทย';
+
+  @override
+  String get languageDisplayVietnamese => 'Tiếng Việt';
+
+  @override
+  String get languageDisplayBengali => 'বাংলা';
+
+  @override
+  String get translateLanguageManagerTitle => '管理语言';
+
+  @override
+  String get translateLanguageManagerSubtitle => '选择在翻译目标列表中显示的语言。';
+
+  @override
+  String get translateLanguageManagerAtLeastOne => '请至少保留一种语言。';
+
+  @override
+  String get assistantEditChatSuggestionsTitle => '聊天建议';
+
+  @override
+  String get assistantEditChatSuggestionsTip =>
+      '每次助手回复后额外发一条请求，生成最多三条后续建议；关闭则不再请求。';
+
+  @override
+  String get assistantEditChatSuggestionsGlobalOff => '未生效：请先在「默认模型」中开启聊天建议。';
+
+  @override
+  String get hotkeyFocusInput => '聚焦输入框';
+
+  @override
+  String get hotkeyCopySelectionMarkdown => '复制选中为 Markdown';
+
+  @override
+  String get hotkeyReplySelection => '回复选中内容';
+
+  @override
+  String get compressingContext => '正在压缩上下文...';
+
+  @override
+  String compressContextReadoutRounds(int rounds) {
+    return '共 $rounds 轮';
+  }
+
+  @override
+  String compressContextReadoutKeptRounds(int rounds) {
+    return '$rounds 轮 + 摘要';
+  }
+
+  @override
+  String compressContextReadoutTokens(String tokens) {
+    return '~$tokens token';
+  }
+
+  @override
+  String compressContextReadoutTokensBand(String min, String max) {
+    return '~$min–$max token';
+  }
+
+  @override
+  String compressContextReadoutReduction(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String get messageQuotePreviewRemove => '移除回复';
+
+  @override
+  String get messageQuoteTargetMissing => '原消息不可用';
+
+  @override
+  String get messageMoreSheetReply => '回复';
+
+  @override
+  String get messageMoreSheetCopyLink => '复制链接';
+
+  @override
+  String reasoningBudgetSheetCurrentLevel(String level) {
+    return '当前档位：$level';
+  }
+
+  @override
+  String get chatMessageWidgetReplySelection => '回复';
+
+  @override
+  String get messageExportSheetUser => '用户';
+
+  @override
+  String get messageExportSheetPdf => 'PDF';
+
+  @override
+  String get messageExportSheetBatchPdfSubtitle => '将选中的消息导出为 PDF 文档';
+
+  @override
+  String get pdfExportDialogTitle => '导出 PDF';
+
+  @override
+  String get pdfExportDialogCancel => '取消';
+
+  @override
+  String get pdfExportDialogExport => '导出 PDF';
+
+  @override
+  String get pdfExportDialogSectionContent => '内容';
+
+  @override
+  String get pdfExportDialogSectionFonts => '字体';
+
+  @override
+  String get pdfExportFontRoleBody => '正文字体';
+
+  @override
+  String get pdfExportFontRoleMono => '代码字体';
+
+  @override
+  String get pdfExportFontRoleEmoji => 'Emoji 字体';
+
+  @override
+  String get pdfExportFontCheck => '检查字体';
+
+  @override
+  String get pdfExportFontChecking => '正在检查…';
+
+  @override
+  String get pdfExportFontMissing => '未找到可嵌入的中文字体，中文可能显示为空白。';
+
+  @override
+  String get pdfExportFontUnusable => '所选字体不可用，已改用其它字体。';
+
+  @override
+  String get pdfExportFontBuiltIn => '内置字体';
+
+  @override
+  String get pdfExportFontNone => '未嵌入';
+
+  @override
+  String get pdfExportFontNeedsDownload => '需下载';
+
+  @override
+  String get pdfExportFontAuto => '自动';
+
+  @override
+  String get pdfExportFontGroupSystem => '系统字体';
+
+  @override
+  String get pdfExportFontGroupDownload => '下载';
+
+  @override
+  String get pdfExportFontGroupOther => '其他';
+
+  @override
+  String get pdfExportFontNoteCjk => '含中文';
+
+  @override
+  String get pdfExportFontNoteColour => '彩色';
+
+  @override
+  String get pdfExportFontNoteMonochrome => '单色';
+
+  @override
+  String get pdfExportFontBuiltInNote => '不嵌入字体，中文显示为空白';
+
+  @override
+  String get pdfExportFontDownloadNote => '含中文，约 10 MB';
+
+  @override
+  String get pdfExportFontListFailed => '无法读取字体列表';
+
+  @override
+  String get pdfExportResultTitle => '导出完成';
+
+  @override
+  String pdfExportResultSummary(Object pages, Object size) {
+    return '$pages 页 · $size';
+  }
+
+  @override
+  String pdfExportResultDegraded(Object count) {
+    return '$count 项未能完整导出';
+  }
+
+  @override
+  String pdfExportResultDegradedMath(Object count) {
+    return '$count 个公式已按原文本显示';
+  }
+
+  @override
+  String pdfExportResultDegradedDiagram(Object count) {
+    return '$count 个图表已按代码显示';
+  }
+
+  @override
+  String pdfExportResultDegradedImage(Object count) {
+    return '$count 张图片未能读取，已显示图片地址';
+  }
+
+  @override
+  String get pdfExportResultDone => '完成';
+
+  @override
+  String get pdfExportResultSave => '保存 PDF';
+
+  @override
+  String get sideDrawerMenuCopyLink => '复制链接';
+
+  @override
+  String get conversationLinkCopied => '已复制链接';
+
+  @override
+  String get conversationLinkMissing => '此对话不在本设备上。';
+
+  @override
+  String modelDetailSheetModelIdDisabledHint(String modelId) {
+    return '$modelId';
+  }
+
+  @override
+  String get modelDetailSheetSearchTool => '搜索';
+
+  @override
+  String get modelDetailSheetSearchToolDescription => '启用 Google 搜索集成';
+
+  @override
+  String get modelDetailSheetModelIdExistsError => '模型 ID 已存在';
+
+  @override
+  String get draftImageCropAction => '裁剪';
+
+  @override
+  String get draftImageCropFailed => '裁剪失败，原图保持不变。';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleTitle => '自动回到底部延迟';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleSubtitle => '用户停止滚动后等待多久再自动回到底部';
+
+  @override
+  String get memorySettingsFullInjectionTypesTitle => '全量注入类型';
+
+  @override
+  String get memorySettingsFullInjectionTypesSubtitle =>
+      '可多选。选中类型会注入全局及当前助手的全部有效记忆，不受条数限制，会增加上下文和 token 消耗。';
+
+  @override
+  String get toolApprovalApprove => '批准';
+
+  @override
+  String get imageSettingsPageModeTitle => '压缩模式';
+
+  @override
+  String get imageSettingsPageModeManual => '手动';
+
+  @override
+  String get imageSettingsPageModeAuto => '自动';
+
+  @override
+  String get imageSettingsPageModeOff => '关闭';
+
+  @override
+  String get imageSettingsPageModeManualSubtitle => '图片按原样附加，在预览中可手动压缩';
+
+  @override
+  String get imageSettingsPageModeAutoSubtitle => '附加图片时按下方预设自动压缩';
+
+  @override
+  String get imageSettingsPageModeOffSubtitle => '图片从不压缩';
+
+  @override
+  String get compressEditorTitle => '压缩图片';
+
+  @override
+  String get compressEditorFormatJpeg => 'JPEG';
+
+  @override
+  String get compressEditorFormatPng => 'PNG';
+
+  @override
+  String get compressEditorFormatOriginal => '原图';
+
+  @override
+  String get compressEditorLongEdgeLabel => '长边';
+
+  @override
+  String get compressEditorLongEdgeFull => '100%';
+
+  @override
+  String get compressEditorLongEdgeHalf => '50%';
+
+  @override
+  String get compressEditorLongEdgeQuarter => '25%';
+
+  @override
+  String get compressEditorQualityLabel => '质量';
+
+  @override
+  String get compressEditorOriginalSide => '原图';
+
+  @override
+  String get compressEditorEstimating => '正在估算体积…';
+
+  @override
+  String get compressEditorEstimateFailed => '无法估算体积';
+
+  @override
+  String compressEditorSavings(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String compressEditorGrowth(int percent) {
+    return '+$percent%';
+  }
+
+  @override
+  String get compressEditorNoReencode => '不做重编码';
+
+  @override
+  String get compressEditorDecodeFailed => '此图片无法预览，因此无法重新压缩。';
+
+  @override
+  String get compressEditorTooLarge => '此图片过大，无法在编辑器中打开，因此无法在这里重新压缩；附件将按原样保留。';
+
+  @override
+  String compressEditorWorkingScale(String source, int percent) {
+    return '源图 $source，为控制内存按 $percent% 载入';
+  }
+
+  @override
+  String get compressEditorCancel => '取消';
+
+  @override
+  String get compressEditorApply => '应用';
+
+  @override
+  String get compressEditorApplyAll => '应用到全部';
+
+  @override
+  String get compressEditorDone => '完成';
+
+  @override
+  String get workspaceToolAllowAll => '本会话全部允许';
+
+  @override
+  String get workspaceEntryAllowAll => '本会话全部允许';
+
+  @override
+  String get workspaceEntryAllowAllSubtitle => '此对话中的 Shell 命令将不再需要批准。';
+
+  @override
+  String get recycleBinTitle => '回收站';
+
+  @override
+  String get recycleBinManage => '管理回收站';
+
+  @override
+  String get recycleBinStorageHint => '本机暂存，不参与同步与备份。';
+
+  @override
+  String get recycleBinEntriesLabel => '条目';
+
+  @override
+  String get recycleBinEmptyTitle => '回收站是空的';
+
+  @override
+  String get recycleBinEmptyBody => '你删除的对话与助手、被同步覆盖的设置都会暂存在这里，随时可以找回。';
+
+  @override
+  String get recycleBinUntitled => '未命名';
+
+  @override
+  String get recycleBinKindConversation => '对话';
+
+  @override
+  String get recycleBinKindAssistant => '助手';
+
+  @override
+  String get recycleBinKindProvider => '服务商';
+
+  @override
+  String get recycleBinKindWorldBook => '世界书';
+
+  @override
+  String get recycleBinKindMemory => '记忆';
+
+  @override
+  String get recycleBinKindPreference => '设置项';
+
+  @override
+  String get recycleBinKindWorkspaceFile => '工作区文件';
+
+  @override
+  String get recycleBinKindSkill => '技能';
+
+  @override
+  String get recycleBinKindCompressionHistory => '压缩历史';
+
+  @override
+  String get recycleBinKindImageContext => '图片上下文';
+
+  @override
+  String get recycleBinKindCompressionSettings => '压缩设置';
+
+  @override
+  String get recycleBinKindConfig => '配置';
+
+  @override
+  String get recycleBinOriginLocal => '本机删除';
+
+  @override
+  String get recycleBinOriginRemote => '同步删除';
+
+  @override
+  String get recycleBinReasonOverwritten => '被更新的版本替换';
+
+  @override
+  String get recycleBinRestore => '恢复';
+
+  @override
+  String get recycleBinDeleteForever => '彻底删除';
+
+  @override
+  String get recycleBinDeleteForeverBody => '该条目将被永久删除，无法再恢复。';
+
+  @override
+  String get recycleBinClearAll => '清空回收站';
+
+  @override
+  String get recycleBinClearAllBody => '回收站中的全部条目都将被永久删除，无法再恢复。';
+
+  @override
+  String get recycleBinRestored => '已恢复';
+
+  @override
+  String get recycleBinRestoreSkipped => '该项已重新存在，未做改动';
+
+  @override
+  String get recycleBinRestoreUnreadable => '暂存的副本已损坏，无法恢复';
+
+  @override
+  String get recycleBinRestoreUnsupported => '当前版本无法恢复该条目';
+
+  @override
+  String get recycleBinRestoreNoWorkspace => '该文件所属的工作区已被删除，没有可以放回的位置。';
+
+  @override
+  String get recycleBinRestoreNoConversation => '该条目的对话已被删除，没有可以放回的位置。';
+
+  @override
+  String get recycleBinRestoreFailed => '恢复失败';
+
+  @override
+  String get recycleBinFilterAll => '全部';
+
+  @override
+  String get recycleBinFilterConversation => '对话';
+
+  @override
+  String get recycleBinFilterAssistants => '助手';
+
+  @override
+  String get recycleBinFilterSettings => '设置';
+
+  @override
+  String get recycleBinFilterFiles => '文件';
+
+  @override
+  String get recycleBinCancel => '取消';
+
+  @override
+  String get recycleBinInfoTitle => '关于回收站';
+
+  @override
+  String get recycleBinInfoBody =>
+      '在这里删除的东西——对话、助手、服务商、记忆、设置项——都会留在本机，随时可以找回。\n\n回收站不参与同步，也不会写进备份。条目保留 90 天，或直到超过 256 MB 或 1000 条；超过后从最旧的开始清理。\n\n恢复会把它记为当前时间，所以不会立刻又被上次胜出的版本覆盖。';
+
+  @override
+  String get recycleBinInfoClose => '知道了';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '随「$name」一起删除的 $count 个对话';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => '全部恢复';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '已恢复 $restored 项，$skipped 项已存在';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '已恢复 $restored 项，$failed 项未能恢复';
+  }
+
+  @override
+  String get recycleBinOpenDetail => '查看详情';
+
+  @override
+  String get recycleBinDetailKey => '标识';
+
+  @override
+  String get recycleBinDetailOrigin => '来源';
+
+  @override
+  String get recycleBinDetailWhen => '删除时间';
+
+  @override
+  String get recycleBinDetailReplacedWhen => '替换时间';
+
+  @override
+  String get recycleBinDetailSize => '占用';
+
+  @override
+  String get recycleBinDetailModified => '文件修改时间';
+
+  @override
+  String get recycleBinDetailContent => '内容';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count 行';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return '内容过大，只显示前 $shown';
+  }
+
+  @override
+  String get recycleBinDetailBinary => '二进制文件，无法预览';
+
+  @override
+  String get recycleBinDetailUnreadable => '暂存的副本已损坏，读不出内容';
+
+  @override
+  String get recycleBinDetailCopyJson => '复制 JSON';
+
+  @override
+  String get recycleBinDetailCopyText => '复制文本';
+
+  @override
+  String get recycleBinDetailCopied => '已复制';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return '该对话属于助手「$name」，它已不在本机；恢复后需要为它重新指定助手。';
+  }
+
+  @override
+  String get settingsPageSync => '便捷同步';
+
+  @override
+  String get lanSyncThisDevice => '本设备';
+
+  @override
+  String get lanSyncListenerStarting => '正在启动监听…';
+
+  @override
+  String get lanSyncListenerNotRunning => '监听未运行';
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return '监听启动失败：$error';
+  }
+
+  @override
+  String get lanSyncPairSectionTitle => '配对设备';
+
+  @override
+  String get lanSyncPairIntro => '在局域网中的两台设备，一台扫描另一台展示的二维码配对。';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      '配对成功后会自动开始首次同步，可能耗时较长。请保持电脑端应用运行，手机端保持在本应用前台。';
+
+  @override
+  String get lanSyncShowCode => '显示配对二维码';
+
+  @override
+  String get lanSyncEnterCode => '扫码或输入配对码';
+
+  @override
+  String get lanSyncPairingCode => '配对码';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return '$time 后失效';
+  }
+
+  @override
+  String get lanSyncPairingEndpointHint => '在另一台设备上输入以下地址';
+
+  @override
+  String get lanSyncPairingNoIpHint => '未找到局域网地址。另一台设备仍可凭本机的 IP 或主机名连接。';
+
+  @override
+  String get lanSyncHostLabel => '地址';
+
+  @override
+  String get lanSyncPortLabel => '端口';
+
+  @override
+  String get lanSyncPairButton => '配对';
+
+  @override
+  String get lanSyncPairAgain => '重新配对';
+
+  @override
+  String get lanSyncPairingBusy => '配对中…';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return '已与 $name 配对';
+  }
+
+  @override
+  String get lanSyncPairErrorInvalidPin => '配对码错误，或对方的配对窗口已关闭。';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress => '请填写对方设备的地址和端口。';
+
+  @override
+  String get lanSyncPairErrorUnreachable => '无法连接到该设备。请检查地址与端口，并确认两台设备在同一网络。';
+
+  @override
+  String get lanSyncPairErrorBusy => '另一台设备正在处理另一个配对请求，请稍后再试。';
+
+  @override
+  String get lanSyncPairErrorNoCertificate => '对方未能出示身份，配对已中止。';
+
+  @override
+  String get lanSyncPairErrorIdMismatch => '无法核实对方身份，配对已中止。';
+
+  @override
+  String get lanSyncPairErrorNoListener => '本设备的同步监听尚未启动。';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return '配对失败：$error';
+  }
+
+  @override
+  String get lanSyncScanQr => '扫描配对二维码';
+
+  @override
+  String get lanSyncPairQrCaption => '扫码配对，或在另一台设备输入下方信息';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return '已更新与 $name 的配对';
+  }
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch => '设备证书与二维码不符，已中止配对。';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr => '二维码中没有可用地址，请在下方输入地址完成配对。';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr => '这不是 Cuplivo 的配对二维码。';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => '配对二维码内容无法解析。';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion => '二维码版本较新，请更新应用后重试。';
+
+  @override
+  String get lanSyncClosePairing => '关闭配对窗口';
+
+  @override
+  String get lanSyncPairedDevices => '已配对设备';
+
+  @override
+  String get lanSyncWorkspaces => '工作区';
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      '不同步 .git 与依赖/构建目录以节省时间。超过 2,000 个文件的工作区不同步内容。工作区记录始终同步，开关只控制文件：关闭后该文件夹不会被发送，也不会被同步删除。';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count 个在同步内容';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => '同步中';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => '过大';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => '无法读取';
+
+  @override
+  String get lanSyncWorkspaceStatusOff => '已关闭';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count+ 个文件';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncNoDevices => '还没有已配对的设备。配对后即可开始同步。';
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformUnknown => '未知设备';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return '上次同步 $time';
+  }
+
+  @override
+  String get lanSyncNeverSynced => '从未同步';
+
+  @override
+  String get lanSyncJustSynced => '刚刚同步';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n 分钟前';
+  }
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n 小时前';
+  }
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n 天前';
+  }
+
+  @override
+  String get lanSyncSyncNow => '立即同步';
+
+  @override
+  String get lanSyncOnline => '在线';
+
+  @override
+  String get lanSyncOnlineFromSession => '在线——上次同步成功连上';
+
+  @override
+  String get lanSyncOfflineFromSession => '离线——上次同步没能连上';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return '正在连接 $address…';
+  }
+
+  @override
+  String get lanSyncOffline => '离线';
+
+  @override
+  String get lanSyncUpToDate => '已是最新';
+
+  @override
+  String get lanSyncPhaseConnecting => '正在连接…';
+
+  @override
+  String get lanSyncPhaseExchanging => '正在对比数据…';
+
+  @override
+  String get lanSyncPhasePreparing => '正在准备…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return '正在发送 $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return '正在接收 $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => '正在发送变更…';
+
+  @override
+  String get lanSyncPhaseReceiving => '正在接收变更…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return '正在下载文件…（$done/$total）';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+
+  @override
+  String get lanSyncPhaseApplying => '正在应用变更…';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      '首次同步进行中——请保持两台设备唤醒、Cuplivo 保持开启（手机端请保持前台），直到同步完成。';
+
+  @override
+  String get lanSyncRename => '重命名';
+
+  @override
+  String get lanSyncRenameTitle => '设备名称';
+
+  @override
+  String get lanSyncEditAddress => '修改地址';
+
+  @override
+  String get lanSyncAddressCopied => '地址已复制';
+
+  @override
+  String get lanSyncUnpair => '取消配对';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return '取消与 $name 的配对？';
+  }
+
+  @override
+  String get lanSyncUnpairConfirmBody => '对话在两台设备上都会保留，只是不再与它同步，直到重新配对。';
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '发送 $n';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '接收 $n';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n 条消息';
+  }
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n 条消息';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n 个对话';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n 项延后';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n 个实体';
+  }
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n 项偏好';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n 个文件 · $size';
+  }
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n 个文件';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n 个技能';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n 处技能修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '$count 个工作区文件';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '$count 个工作区文件 · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-$count 个工作区文件';
+  }
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '$count 处工作区文件修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '$count 个工作区文件未能应用';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '$count 个工作区未同步文件';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '已保留 $count 个工作区文件夹（开关已关闭或含未同步文件）';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count 项删除已略过（本机内容已变更）';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '$n 条本地记录被对端更新的版本覆盖（可在回收站恢复）';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n 个会话的压缩历史、图片上下文开关或压缩设置被对端较新的版本替换';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return '两台设备的时钟相差约 $n 分钟，请校准设备时钟后重新同步';
+  }
+
+  @override
+  String get lanSyncReportUnreachable =>
+      '同步失败：无法连接到对方设备。它可能已离线或换了网络——重新扫描它的二维码，或在卡片上修改地址。';
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      '同步失败：没有记录对方设备的地址。请重新扫描它的二维码，或在卡片上填写地址。';
+
+  @override
+  String get lanSyncReportTimeout => '同步失败：对方设备停止响应。';
+
+  @override
+  String get lanSyncReportPeerError => '同步失败：对方设备报告了错误。';
+
+  @override
+  String get lanSyncReportInternal => '同步失败，详情见日志。';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer => '对方数据库版本较新。请先更新本设备再同步。';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown => '对方使用不同的同步协议。请将两台设备都更新到最新版本。';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      '本设备与对方对这次配对的记录已不一致——对方解除了配对，或重新配对没有在两台设备上完成。请在两台设备上重新配对。';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch => '对方设备的身份不一致。请在两台设备上重新配对。';
+
+  @override
+  String get lanSyncRefusedBusy => '另一个同步会话正在进行，请稍后再试。';
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows 防火墙';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return '端口 $port 的入站规则需要一次管理员授权。';
+  }
+
+  @override
+  String get lanSyncFirewallFix => '允许访问（UAC）';
+
+  @override
+  String get lanSyncFirewallFixed => '入站访问已允许。';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return '已与 $name 同步';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => '详情';
+
+  @override
+  String get lanSyncNever => '从未';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => '暂时连不上';
+
+  @override
+  String get lanSyncListening => '监听中';
+
+  @override
+  String get lanSyncCopy => '复制';
+
+  @override
+  String get lanSyncMoreActions => '更多操作';
+
+  @override
+  String get lanSyncEndpointTip =>
+      '每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。';
+
+  @override
+  String get lanSyncJustNow => '刚刚';
+
+  @override
+  String get lanSyncShowAddresses => '地址';
+
+  @override
+  String get lanSyncPairTrustTip =>
+      '配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。';
+
+  @override
+  String get lanSyncNoAddress => '还没有记住这个设备的地址。';
+
+  @override
+  String get lanSyncAddAddress => '添加地址';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return '本机已记住该设备的 $count 个地址，请先删除一个再添加。';
+  }
+
+  @override
+  String get lanSyncRenameEndpointTitle => '地址名称';
+
+  @override
+  String get lanSyncRenameEndpointHint => '例如：家中网络';
+
+  @override
+  String get lanSyncEndpointLatency => '延迟';
+
+  @override
+  String get lanSyncEndpointLastMeasured => '最近测量';
+
+  @override
+  String get lanSyncEndpointLastReached => '最近连通';
+
+  @override
+  String get lanSyncEndpointSuccessCount => '成功连接';
+
+  @override
+  String get lanSyncEndpointAddedAt => '添加于';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n 次';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => '删除此地址';
+
+  @override
+  String get lanSyncEndpointUnreachable => '连不上';
+
+  @override
+  String get lanSyncSupersededByPeer => '这次同步由另一台设备发起。';
+
+  @override
+  String get assistantEditProactiveCareEnableTitle => '主动关怀';
+
+  @override
+  String get assistantEditProactiveCareDefaultDescription => '未单独设置的对话默认跟随此开关';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
+      '时间决策所用消息条数';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
+      '决定下次主动发消息时间时，最多发送给决策模型的最近历史消息数量';
+
+  @override
+  String get assistantEditProactiveCareConversationTimesTitle => '各对话下次来信时间';
+
+  @override
+  String get assistantEditProactiveCareNoEligibleConversations => '此助手暂无已开启的对话';
+
+  @override
+  String assistantEditProactiveCareConversationTimeFuture(String time) {
+    return '未来 · $time';
+  }
+
+  @override
+  String assistantEditProactiveCareConversationTimeExpired(String time) {
+    return '已过期 · $time';
+  }
+
+  @override
+  String get assistantEditProactiveCareConversationTimeUnset => '未设置';
+
+  @override
+  String get assistantEditProactiveCarePermissionsTitle => 'Android 运行条件';
+
+  @override
+  String get assistantEditProactiveCareNotificationsTitle => '通知';
+
+  @override
+  String get assistantEditProactiveCareExactAlarmTitle => '精确闹钟';
+
+  @override
+  String get assistantEditProactiveCareAutoStartTitle => '自启动';
+
+  @override
+  String get assistantEditProactiveCareBatteryTitle => '忽略电池优化';
+
+  @override
+  String get assistantEditProactiveCarePermissionRequired => '必需';
+
+  @override
+  String get assistantEditProactiveCarePermissionRecommended => '建议';
+
+  @override
+  String get assistantEditProactiveCarePermissionReady => '已就绪';
+
+  @override
+  String get assistantEditProactiveCarePermissionMissing => '点击获取权限';
+
+  @override
+  String get assistantEditProactiveCarePermissionManual => '需手动确认';
+
+  @override
+  String get assistantEditProactiveCarePermissionUnknown => '未知';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeTitle => '下次助手主动发消息时间';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeUnset => '未设置';
+
+  @override
+  String get assistantEditProactiveCarePromptTitle => '主动关怀提示词';
+
+  @override
+  String get assistantEditProactiveCarePromptHint => '助手主动发消息时使用的提示词';
+
+  @override
+  String get assistantEditProactiveCarePromptDefault =>
+      '请根据助手的角色设定、上下文、以及目前时间，给用户发一条消息';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptTitle => '决策时间功能说明提示词';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptDefault =>
+      '你是一个角色扮演场景的导演，负责判断助手（assistant）下一次应主动向用户发消息的时间。\n\n【功能说明】\n· 主动发消息：助手可在设定时间主动向用户发送消息，无需用户提问。\n· 若不设置主动发消息的时间，则助手无法在用户不发言的情况下主动发送任何消息。\n· 你需要评估当前设定的下次发消息时间：若认为无需调整，则保持原时间；否则进行修改。\n\n【注意】\n· 只考虑助手的视角看到的信息，不考虑用户的视角。\n\n【考虑角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情况下，应主动向用户报备或打招呼。\n2. 若上下文中提到助手因睡着、忙碌等原因未能及时查看用户的消息，则应设定在助手睡醒或忙完后，主动给用户发一条消息。\n3. 若上下文中提到助手需要在某个时间点监督或提醒用户，则设定在该时间点主动发消息。\n4. 当一个话题尚未聊完时，需要假设：用户在助手最后一条消息发出后始终没有回复，那么助手应在什么时间主动发消息？请据此设定时间。\n\n【示例】\n1. 聊天记录中，用户凌晨发消息称自己失眠，预计早上10:30起床，但助手没有失眠，会按正常时间（如8:30）起床。此时应将主动发消息时间设为助手的起床时间。\n2. 聊天记录中，用户与助手正在聊考试话题。你在8:30看到的最后一条消息是助手在8:30发出的一个提问。依据第4条规则，需考虑用户一直未回复的情况，助手应在10分钟之内主动发消息追问。';
+
+  @override
+  String get assistantEditProactiveCareDateTimePickerTitle => '选择日期和时间';
+
+  @override
+  String get assistantEditProactiveCareTimeMustBeFuture => '请选择未来的时间。';
+
+  @override
+  String get conversationProactiveCareTitle => '对话主动关怀';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOn => '跟随助手设置：已开启';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOff => '跟随助手设置：已关闭';
+
+  @override
+  String get conversationProactiveCareExplicitOn => '对话设置：已开启';
+
+  @override
+  String get conversationProactiveCareExplicitOff => '对话设置：已关闭';
+
+  @override
+  String get conversationProactiveCareRestoreFollowing => '跟随助手设置';
+
+  @override
+  String get conversationProactiveCareClearTime => '清除下次发消息时间';
+
+  @override
+  String get conversationProactiveCareUpdateFailed => '无法更新对话主动关怀设置。';
+
+  @override
+  String get defaultModelPageProactiveCareModelTitle => 'Ta的来信决策模型';
+
+  @override
+  String get defaultModelPageProactiveCareModelSubtitle => '用于决定助手何时主动发消息的模型';
+
+  @override
+  String get proactiveCareFailedNotificationBody =>
+      '主动关怀消息生成失败，请打开应用检查模型配置与网络。';
+
+  @override
+  String get proactiveCareLetterArrivalBody => 'Ta的来信已到达，打开应用即可查看。';
+
+  @override
+  String get assistantEditPageRoleplayTab => '角色扮演';
+
+  @override
+  String get assistantEditProactiveCareFeatureTitle => 'Ta的来信';
+
+  @override
+  String get settingsPageChatOwners => '助手与群聊';
+
+  @override
+  String get settingsPageChatOwnersCreate => '新建';
+
+  @override
+  String get chatOwnersSeparate => '分别显示';
+
+  @override
+  String get chatOwnersSectionAssistants => '助手';
+
+  @override
+  String get chatOwnersSectionGroups => '群聊';
+
+  @override
+  String get chatOwnerCreateAssistant => '新建助手';
+
+  @override
+  String get recycleBinKindGroup => '群聊';
+
+  @override
+  String get recycleBinFilterGroups => '群聊';
+
+  @override
+  String get groupChatTitle => '群聊';
+
+  @override
+  String get groupChatCreate => '新建群聊';
+
+  @override
+  String get groupChatCreateHint => '至少选择一位助手';
+
+  @override
+  String get groupChatNameHint => '群聊名称';
+
+  @override
+  String get groupChatChangeAvatar => '更换群头像';
+
+  @override
+  String get groupChatMembers => '成员';
+
+  @override
+  String get groupChatMembersEmpty => '还没有成员';
+
+  @override
+  String get groupChatInvite => '邀请助手';
+
+  @override
+  String get groupChatNoAssistantToInvite => '所有助手都已在这个群聊里';
+
+  @override
+  String get groupChatSave => '保存';
+
+  @override
+  String get groupChatCancel => '取消';
+
+  @override
+  String get groupChatSettingsTitle => '群聊设置';
+
+  @override
+  String get groupChatBack => '返回';
+
+  @override
+  String get groupChatOrchestration => '发言编排';
+
+  @override
+  String get groupChatDirectorTitle => '导演模型';
+
+  @override
+  String get groupChatDirectorSubtitle => '选择下一个谁来发言的模型，建议选择快速且低成本的模型';
+
+  @override
+  String get groupChatDirectorFollowDefault => '跟随默认模型';
+
+  @override
+  String get groupChatMaxTurnsTitle => '每轮最多发言';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+
+  @override
+  String get groupChatRemoveMember => '移出';
+
+  @override
+  String get groupChatRemoveMemberTitle => '移出助手';
+
+  @override
+  String get groupChatRemoveMemberContent => '该助手将不再参与这个群聊。';
+
+  @override
+  String get groupChatDelete => '删除群聊';
+
+  @override
+  String get groupChatDeleteTitle => '删除这个群聊？';
+
+  @override
+  String get groupChatDeleteContent => '群聊及其全部话题会一起移入回收站。';
+
+  @override
+  String get groupChatDeleted => '群聊已移入回收站';
+
+  @override
+  String get groupChatUnavailable => '找不到这个群聊的设置，请到回收站恢复。';
+
+  @override
+  String get groupChatNewTopic => '新话题';
+
+  @override
+  String get groupChatRemovedMember => '已删除的助手';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '导演模型不可用，已由首位成员回复一次。请检查默认模型设置。';
+
+  @override
+  String get groupChatUnavailableWarning => '这个群聊没有可用的成员。';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '导演模型';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '决定群聊里下一位发言者，建议选择快速且低成本的模型';
+
+  @override
+  String get subagentConfigSubtitle => '在本会话自己的工作区里派一个分身去做完一件任务。';
+
+  @override
+  String get subagentConfigDepth => '深度';
+
+  @override
+  String get subagentConfigDepthDescription => '允许子代理再派子代理的层数';
+
+  @override
+  String get subagentConfigDepthOne => '子代理不可再派子代理';
+
+  @override
+  String get subagentConfigDepthTwo => '子代理可以再派一层';
+
+  @override
+  String get subagentConfigDepthThree => '子代理最多再派两层';
+
+  @override
+  String get subagentConfigModel => '模型';
+
+  @override
+  String get subagentConfigModelDescription => '用哪个模型跑子代理';
+
+  @override
+  String get subagentConfigModelInherit => '继承本助手';
+
+  @override
+  String get subagentConfigTargets => '可委派的目标';
+
+  @override
+  String get subagentConfigTargetsDescription => '可作为子代理的助手';
+
+  @override
+  String get subagentConfigTargetsSelf => '本助手';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '本助手 + $count 个';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '派给本助手的分身，总是可以';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '与当前助手同提示、同模型、同工具';
+
+  @override
+  String get subagentConfigTargetsAlways => '总是';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '还可以指名';
+
+  @override
+  String get subagentConfigTargetsFooter => '不勾任何人，就是只派给本助手。';
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 目标 $targets 个 · 深度 $depth';
+  }
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 深度 $depth';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '查看主对话 · $label';
+  }
+
+  @override
+  String get subagentEscalation => '子代理提权访问';
+
+  @override
+  String get subagentEscalationAsk => '询问';
+
+  @override
+  String get subagentEscalationDeny => '始终拒绝';
+
+  @override
+  String get subagentEscalationAllow => '始终允许';
+
+  @override
+  String get remoteSyncTabLan => '局域网同步';
+
+  @override
+  String get remoteSyncTabRemote => '远程同步（实验性）';
+
+  @override
+  String get remoteSyncThisDevice => '本设备';
+
+  @override
+  String get remoteSyncStatusRunning => '运行中';
+
+  @override
+  String get remoteSyncStatusStarting => '启动中…';
+
+  @override
+  String get remoteSyncStatusStopped => '未启动';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return '启动失败：$error';
+  }
+
+  @override
+  String get remoteSyncPairSectionTitle => '配对设备';
+
+  @override
+  String get remoteSyncPairIntro => '两台设备可以在任意网络下配对：一台显示远程配对二维码，另一台扫码或粘贴地址。';
+
+  @override
+  String get remoteSyncShowCode => '显示远程配对二维码';
+
+  @override
+  String get remoteSyncEnterCode => '扫码或粘贴配对码';
+
+  @override
+  String get remoteSyncPairingCode => '远程配对码';
+
+  @override
+  String get remoteSyncAddressLabel => '远程地址';
+
+  @override
+  String get remoteSyncAddressHint => '粘贴另一台设备显示的远程地址';
+
+  @override
+  String get remoteSyncAddressNote =>
+      '远程地址是一长串字符，建议直接扫码；无法扫码时，可从另一台设备复制后粘贴到此处。';
+
+  @override
+  String get remoteSyncShowAddress => '显示地址';
+
+  @override
+  String get remoteSyncCopyAddress => '复制地址';
+
+  @override
+  String get remoteSyncAddressCopied => '远程地址已复制';
+
+  @override
+  String get remoteSyncAddressEmpty => '暂时拿不到本机的远程地址，请稍后重试。';
+
+  @override
+  String get remoteSyncPhaseConnecting => '正在通过远程隧道连接…';
+
+  @override
+  String get remoteSyncPairedDevices => '已配对设备';
+
+  @override
+  String get remoteSyncNoDevices => '还没有通过远程同步配对的设备。';
+
+  @override
+  String get remoteSyncEndpointRemote => '远程（tailcat）';
+
+  @override
+  String get remoteSyncKeySection => '远程密钥';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      '远程同步使用固定的远程身份，本机远程地址在重启后保持不变。重置密钥会更换该地址：通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+
+  @override
+  String get remoteSyncResetKey => '重置密钥';
+
+  @override
+  String get remoteSyncResetTitle => '重置远程密钥？';
+
+  @override
+  String get remoteSyncResetBody => '本机会获得新的远程地址。通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+
+  @override
+  String get remoteSyncResetDone => '远程密钥已重置';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return '重置远程密钥失败：$error';
+  }
+
+  @override
+  String get remoteSyncAboutSection => '关于远程同步';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      '远程同步基于 tailcat，设备之间传输的数据使用 WireGuard 加密。';
+
+  @override
+  String get remoteSyncLearnMore => '了解更多';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      '大多数情况下，设备会通过 P2P 打洞直连，体验与局域网同步几乎无差别；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。';
+
+  @override
+  String get remoteSyncContactUs => '联系我们';
+
+  @override
+  String get remoteSyncMetadataNote => 'DERP 中继只能看到连接元数据，无法解密同步内容。';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress => '请输入有效的远程地址。';
+
+  @override
+  String get remoteSyncPairErrorUnavailable => '远程同步当前不可用，请稍后重试。';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return '远程配对失败：$error';
+  }
+
+  @override
+  String get remoteSyncQrErrorNotTailcat => '这不是远程配对二维码。';
+
+  @override
+  String get remoteSyncQrErrorBadVersion => '此远程配对二维码来自更新的版本，请先更新应用再重试。';
+
+  @override
+  String get remoteSyncQrErrorMalformed => '无法读取该远程配对二维码。';
+
+  @override
+  String get assistantHarnessDefaultName => 'DeepSeek Harness';
+
+  @override
+  String get assistantHarnessRemoteSubtitle => '远程连接的 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessWebUiUrlLabel =>
+      '请输入 DeepSeek Harness 的 WebUI 访问链接';
+
+  @override
+  String get assistantHarnessWebUiUrlHint => 'https://dsh-e2e.example.com';
+
+  @override
+  String get assistantHarnessWebUiUrlHelper =>
+      '适用于与 DeepSeek Harness 处于同一局域网，或 DeepSeek Harness 暴露在公网上。';
+
+  @override
+  String get assistantHarnessConfirm => '确认';
+
+  @override
+  String get assistantHarnessConnected => '已连接';
+
+  @override
+  String get assistantHarnessChecking => '连接中…';
+
+  @override
+  String get assistantHarnessConnectionFailed => '连接失败，请检查链接和网络后重试。';
+
+  @override
+  String get assistantHarnessInvalidUrl => '请输入有效的 WebUI 访问链接。';
+
+  @override
+  String get assistantHarnessMissingToken =>
+      '链接缺少 token，请粘贴 dsh web 打印的完整访问链接。';
+
+  @override
+  String get assistantHarnessRejected =>
+      'DeepSeek Harness 拒绝了该链接，请确认 token 是否仍然有效。';
+
+  @override
+  String get assistantHarnessUnreachable => '无法访问该链接，请检查地址和网络。';
+
+  @override
+  String get assistantHarnessApiUnavailable => 'DeepSeek Harness 的接口没有响应。';
+
+  @override
+  String get assistantHarnessLoadFailed => '无法加载 DeepSeek Harness。';
+
+  @override
+  String get assistantHarnessUnsupportedPlatform => '当前平台不支持内嵌 WebView。';
+
+  @override
+  String get assistantHarnessOpenInBrowser => '在浏览器中打开';
+
+  @override
+  String get assistantHarnessRetry => '重试';
+
+  @override
+  String get assistantHarnessConnectionMethodLabel => '连接方式';
+
+  @override
+  String get assistantHarnessMethodLink => '公网链接';
+
+  @override
+  String get assistantHarnessMethodTailcat => 'ds-hu 插件';
+
+  @override
+  String get assistantHarnessTailcatAddressLabel => '填写 tailcat 地址';
+
+  @override
+  String get assistantHarnessTailcatAddressHint =>
+      'tailcat forward tc… 18080:13080';
+
+  @override
+  String get assistantHarnessTailcatAddressHelper =>
+      '在 DeepSeek Harness 侧边栏打开「远程访问」，复制 tailcat 地址或配对命令。';
+
+  @override
+  String get assistantHarnessTailcatInvalidAddress =>
+      '填写「远程访问」页上显示的 tailcat 地址或配对命令。';
+
+  @override
+  String get assistantHarnessTailcatUnavailable => '无法建立 tailcat 隧道，请检查地址和网络。';
+
+  @override
+  String get assistantHarnessTailcatUnsupported => '当前平台不支持 tailcat 连接。';
+
+  @override
+  String get assistantHarnessTailcatOpening => '正在建立 tailcat 隧道…';
+
+  @override
+  String get assistantHarnessTailcatScanButton => '扫描二维码';
+
+  @override
+  String get assistantHarnessTailcatKeyLabel => '本机公钥（白名单）';
+
+  @override
+  String get assistantHarnessTailcatKeyHelper =>
+      '在 DeepSeek Harness 的「远程访问 → 安全」里添加此公钥，即可只允许列表中的设备连接；不添加白名单时仅凭地址即可连接。';
+
+  @override
+  String get assistantHarnessTailcatKeyPreparing => '正在准备本机公钥…';
+
+  @override
+  String get assistantHarnessTailcatKeyFailed => '无法准备本机公钥。';
+
+  @override
+  String get assistantHarnessTailcatKeyCopied => '公钥已复制';
+
+  @override
+  String get assistantHarnessTailcatPluginNote =>
+      '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -37322,6 +39368,2052 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get tokenUsagePreviewDesktop => '把它提到循环外，三次重试共用同一个键，服务端就能识别并去重。';
+
+  @override
+  String get assistantEditDescriptionTitle => '描述';
+
+  @override
+  String get assistantEditDescriptionTip => '只作为群聊、子代理调度时参考，不使用这两个功能就无需填写。';
+
+  @override
+  String get assistantEditDescriptionHint => '例如：把需求写成 SQL 并解释执行计划';
+
+  @override
+  String get assistantEditDescriptionSet => '已填写';
+
+  @override
+  String get toolsMenuTooltip => '工具';
+
+  @override
+  String get markdownExportTitle => 'Markdown 出图';
+
+  @override
+  String get markdownExportEditTab => '编辑';
+
+  @override
+  String get markdownExportPreviewTab => '预览';
+
+  @override
+  String get markdownExportHint => '粘贴 Markdown，或导入 .md 文件';
+
+  @override
+  String get markdownExportPreviewEmpty => '还没有可以预览的内容';
+
+  @override
+  String get markdownExportImport => '导入文件';
+
+  @override
+  String get markdownExportPaste => '粘贴';
+
+  @override
+  String get markdownExportTextSize => '字号';
+
+  @override
+  String get markdownExportTextSizeSmall => '小';
+
+  @override
+  String get markdownExportTextSizeStandard => '标准';
+
+  @override
+  String get markdownExportTextSizeLarge => '大';
+
+  @override
+  String get markdownExportHideSource => '收起源码';
+
+  @override
+  String get markdownExportShowSource => '显示源码';
+
+  @override
+  String get markdownExportReducedResolution => '文档较长，已降低分辨率以保证仍然是一张图';
+
+  @override
+  String get markdownExportExportImage => '导出图片';
+
+  @override
+  String get markdownExportDropHint => '松开以导入 Markdown';
+
+  @override
+  String get markdownExportUnsupportedFile => '只支持 Markdown 文本文件';
+
+  @override
+  String get markdownExportReadFailed => '无法读取这个文件';
+
+  @override
+  String get markdownExportNothingToPaste => '剪贴板里没有可用的内容';
+
+  @override
+  String get backupPageTargetTitle => '备份目标';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '当前版本可恢复的全部内容，含群聊';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote => '可在 Kelivo 中导入，但会丢失群聊数据';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '这位成员的模型不能调用工具。';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '这位成员没有启用任何工具。';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '派遣子代理：$label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '派遣 $assistant：$label';
+  }
+
+  @override
+  String get subagentResultCompleted => '子代理完成';
+
+  @override
+  String get subagentResultFailed => '子代理失败';
+
+  @override
+  String get subagentResultCancelled => '子代理已取消';
+
+  @override
+  String get subagentResultInterrupted => '子代理已中断';
+
+  @override
+  String get subagentMailLabel => '子代理消息';
+
+  @override
+  String get subagentMailDelegatorLabel => '委派方消息';
+
+  @override
+  String get subagentMailOpenConversation => '打开对话';
+
+  @override
+  String get subagentMailCopy => '复制';
+
+  @override
+  String get subagentMailCopied => '已复制';
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '子代理运行中（$elapsed）$label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '$count 个子代理正在运行';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '子代理在等你回答 · $label';
+  }
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count 个子代理（$running 个正在运行）';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '子代理在等你批准 · $label';
+  }
+
+  @override
+  String get subagentPanelTitle => '子代理';
+
+  @override
+  String get subagentPanelEmpty => '这个会话还没有子代理。';
+
+  @override
+  String get subagentTag => '子代理';
+
+  @override
+  String get subagentPanelRunning => '正在运行';
+
+  @override
+  String get subagentPanelWaitingAnswer => '等你回答';
+
+  @override
+  String get subagentPanelWaitingApproval => '等待批准';
+
+  @override
+  String get subagentPanelCompleted => '已完成';
+
+  @override
+  String get subagentPanelFailed => '失败';
+
+  @override
+  String get subagentPanelCancelled => '已取消';
+
+  @override
+  String get subagentPanelInterrupted => '已中断';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get chatInputBarOverflowTooltip => '更多操作';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '仅本机';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已保存，但这台服务器没能设成仅本机。';
+
+  @override
+  String get modelDetailSheetDecisionType => '决策';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '决策接口';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '决策地址';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '留空则拼在 provider 地址后';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp => '部分供应商的决策模型使用独立接口，需要覆盖默认请求网址。';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '填入';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '当前';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '百炼';
+
+  @override
+  String get imageViewerPageZoomInButton => '放大';
+
+  @override
+  String get imageViewerPageZoomOutButton => '缩小';
+
+  @override
+  String get imageViewerPageResetZoomButton => '重置缩放';
+
+  @override
+  String get imageViewerPageFlipHorizontalButton => '左右镜像';
+
+  @override
+  String get imageViewerPageFlipVerticalButton => '上下镜像';
+
+  @override
+  String get imageViewerPageRotateLeftButton => '向左旋转';
+
+  @override
+  String get imageViewerPageRotateRightButton => '向右旋转';
+
+  @override
+  String tokenDetailFirstToken(String value) {
+    return '${value}s（首字）';
+  }
+
+  @override
+  String get backgroundCareLetter => '正在写信';
+
+  @override
+  String get backgroundCareWorking => '正在准备来信';
+
+  @override
+  String get browserAgentTimedOut => '操作超时，AI 已暂停';
+
+  @override
+  String get imageJobTitle => '插图';
+
+  @override
+  String get imageJobFailed => '生成失败';
+
+  @override
+  String get imageJobInterrupted => '已中断';
+
+  @override
+  String get assistantEditLocalToolImageTitle => '绘图';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '子代理';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '等待任务';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '发送消息';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '停止子代理';
+
+  @override
+  String get defaultModelPageImageModelTitle => '绘图模型';
+
+  @override
+  String get defaultModelPageImageModelSubtitle => '在回复里画图所用的模型；不设置就等于不启用绘图。';
+
+  @override
+  String get imageJobPanelCopy => '复制';
+
+  @override
+  String get imageJobPanelPromptLabel => '提示词';
+
+  @override
+  String get imageJobPanelModelLabel => '模型';
+
+  @override
+  String get imageJobPanelSizeLabel => '尺寸';
+
+  @override
+  String get imageJobPanelElapsedLabel => '用时';
+
+  @override
+  String get imageJobPanelUsageLabel => '用量';
+
+  @override
+  String get imageJobPanelAuto => '自动';
+
+  @override
+  String get imageJobPanelOneImage => '1 张';
+
+  @override
+  String get imageJobNotConfigured => '未配置 · 去选择';
+
+  @override
+  String get imageModelFollowGlobal => '使用默认绘图模型';
+
+  @override
+  String get storageSpaceCategoryAssistantData => '助手';
+
+  @override
+  String get storageSpaceSubAssistantAvatars => '头像';
+
+  @override
+  String get storageSpaceSubAssistantImages => '图片';
+
+  @override
+  String get storageSpaceSourceLabel => '来源';
+
+  @override
+  String get storageSpaceSourceAll => '全部';
+
+  @override
+  String get storageSpaceSourceUserUpload => '用户上传';
+
+  @override
+  String get storageSpaceSourceAssistant => '助手发出';
+
+  @override
+  String get languageDisplayPortuguese => 'Português';
+
+  @override
+  String get languageDisplayHindi => 'हिन्दी';
+
+  @override
+  String get languageDisplayThai => 'ไทย';
+
+  @override
+  String get languageDisplayVietnamese => 'Tiếng Việt';
+
+  @override
+  String get languageDisplayBengali => 'বাংলা';
+
+  @override
+  String get translateLanguageManagerTitle => '管理语言';
+
+  @override
+  String get translateLanguageManagerSubtitle => '选择在翻译目标列表中显示的语言。';
+
+  @override
+  String get translateLanguageManagerAtLeastOne => '请至少保留一种语言。';
+
+  @override
+  String get assistantEditChatSuggestionsTitle => '聊天建议';
+
+  @override
+  String get assistantEditChatSuggestionsTip =>
+      '每次助手回复后额外发一条请求，生成最多三条后续建议；关闭则不再请求。';
+
+  @override
+  String get assistantEditChatSuggestionsGlobalOff => '未生效：请先在「默认模型」中开启聊天建议。';
+
+  @override
+  String get hotkeyFocusInput => '聚焦输入框';
+
+  @override
+  String get hotkeyCopySelectionMarkdown => '复制选中为 Markdown';
+
+  @override
+  String get hotkeyReplySelection => '回复选中内容';
+
+  @override
+  String get compressingContext => '正在压缩上下文...';
+
+  @override
+  String compressContextReadoutRounds(int rounds) {
+    return '共 $rounds 轮';
+  }
+
+  @override
+  String compressContextReadoutKeptRounds(int rounds) {
+    return '$rounds 轮 + 摘要';
+  }
+
+  @override
+  String compressContextReadoutTokens(String tokens) {
+    return '~$tokens token';
+  }
+
+  @override
+  String compressContextReadoutTokensBand(String min, String max) {
+    return '~$min–$max token';
+  }
+
+  @override
+  String compressContextReadoutReduction(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String get messageQuotePreviewRemove => '移除回复';
+
+  @override
+  String get messageQuoteTargetMissing => '原消息不可用';
+
+  @override
+  String get messageMoreSheetReply => '回复';
+
+  @override
+  String get messageMoreSheetCopyLink => '复制链接';
+
+  @override
+  String reasoningBudgetSheetCurrentLevel(String level) {
+    return '当前档位：$level';
+  }
+
+  @override
+  String get chatMessageWidgetReplySelection => '回复';
+
+  @override
+  String get messageExportSheetUser => '用户';
+
+  @override
+  String get messageExportSheetPdf => 'PDF';
+
+  @override
+  String get messageExportSheetBatchPdfSubtitle => '将选中的消息导出为 PDF 文档';
+
+  @override
+  String get pdfExportDialogTitle => '导出 PDF';
+
+  @override
+  String get pdfExportDialogCancel => '取消';
+
+  @override
+  String get pdfExportDialogExport => '导出 PDF';
+
+  @override
+  String get pdfExportDialogSectionContent => '内容';
+
+  @override
+  String get pdfExportDialogSectionFonts => '字体';
+
+  @override
+  String get pdfExportFontRoleBody => '正文字体';
+
+  @override
+  String get pdfExportFontRoleMono => '代码字体';
+
+  @override
+  String get pdfExportFontRoleEmoji => 'Emoji 字体';
+
+  @override
+  String get pdfExportFontCheck => '检查字体';
+
+  @override
+  String get pdfExportFontChecking => '正在检查…';
+
+  @override
+  String get pdfExportFontMissing => '未找到可嵌入的中文字体，中文可能显示为空白。';
+
+  @override
+  String get pdfExportFontUnusable => '所选字体不可用，已改用其它字体。';
+
+  @override
+  String get pdfExportFontBuiltIn => '内置字体';
+
+  @override
+  String get pdfExportFontNone => '未嵌入';
+
+  @override
+  String get pdfExportFontNeedsDownload => '需下载';
+
+  @override
+  String get pdfExportFontAuto => '自动';
+
+  @override
+  String get pdfExportFontGroupSystem => '系统字体';
+
+  @override
+  String get pdfExportFontGroupDownload => '下载';
+
+  @override
+  String get pdfExportFontGroupOther => '其他';
+
+  @override
+  String get pdfExportFontNoteCjk => '含中文';
+
+  @override
+  String get pdfExportFontNoteColour => '彩色';
+
+  @override
+  String get pdfExportFontNoteMonochrome => '单色';
+
+  @override
+  String get pdfExportFontBuiltInNote => '不嵌入字体，中文显示为空白';
+
+  @override
+  String get pdfExportFontDownloadNote => '含中文，约 10 MB';
+
+  @override
+  String get pdfExportFontListFailed => '无法读取字体列表';
+
+  @override
+  String get pdfExportResultTitle => '导出完成';
+
+  @override
+  String pdfExportResultSummary(Object pages, Object size) {
+    return '$pages 页 · $size';
+  }
+
+  @override
+  String pdfExportResultDegraded(Object count) {
+    return '$count 项未能完整导出';
+  }
+
+  @override
+  String pdfExportResultDegradedMath(Object count) {
+    return '$count 个公式已按原文本显示';
+  }
+
+  @override
+  String pdfExportResultDegradedDiagram(Object count) {
+    return '$count 个图表已按代码显示';
+  }
+
+  @override
+  String pdfExportResultDegradedImage(Object count) {
+    return '$count 张图片未能读取，已显示图片地址';
+  }
+
+  @override
+  String get pdfExportResultDone => '完成';
+
+  @override
+  String get pdfExportResultSave => '保存 PDF';
+
+  @override
+  String get sideDrawerMenuCopyLink => '复制链接';
+
+  @override
+  String get conversationLinkCopied => '已复制链接';
+
+  @override
+  String get conversationLinkMissing => '此对话不在本设备上。';
+
+  @override
+  String modelDetailSheetModelIdDisabledHint(String modelId) {
+    return '$modelId';
+  }
+
+  @override
+  String get modelDetailSheetSearchTool => '搜索';
+
+  @override
+  String get modelDetailSheetSearchToolDescription => '启用 Google 搜索集成';
+
+  @override
+  String get modelDetailSheetModelIdExistsError => '模型 ID 已存在';
+
+  @override
+  String get draftImageCropAction => '裁剪';
+
+  @override
+  String get draftImageCropFailed => '裁剪失败，原图保持不变。';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleTitle => '自动回到底部延迟';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleSubtitle => '用户停止滚动后等待多久再自动回到底部';
+
+  @override
+  String get memorySettingsFullInjectionTypesTitle => '全量注入类型';
+
+  @override
+  String get memorySettingsFullInjectionTypesSubtitle =>
+      '可多选。选中类型会注入全局及当前助手的全部有效记忆，不受条数限制，会增加上下文和 token 消耗。';
+
+  @override
+  String get toolApprovalApprove => '批准';
+
+  @override
+  String get imageSettingsPageModeTitle => '压缩模式';
+
+  @override
+  String get imageSettingsPageModeManual => '手动';
+
+  @override
+  String get imageSettingsPageModeAuto => '自动';
+
+  @override
+  String get imageSettingsPageModeOff => '关闭';
+
+  @override
+  String get imageSettingsPageModeManualSubtitle => '图片按原样附加，在预览中可手动压缩';
+
+  @override
+  String get imageSettingsPageModeAutoSubtitle => '附加图片时按下方预设自动压缩';
+
+  @override
+  String get imageSettingsPageModeOffSubtitle => '图片从不压缩';
+
+  @override
+  String get compressEditorTitle => '压缩图片';
+
+  @override
+  String get compressEditorFormatJpeg => 'JPEG';
+
+  @override
+  String get compressEditorFormatPng => 'PNG';
+
+  @override
+  String get compressEditorFormatOriginal => '原图';
+
+  @override
+  String get compressEditorLongEdgeLabel => '长边';
+
+  @override
+  String get compressEditorLongEdgeFull => '100%';
+
+  @override
+  String get compressEditorLongEdgeHalf => '50%';
+
+  @override
+  String get compressEditorLongEdgeQuarter => '25%';
+
+  @override
+  String get compressEditorQualityLabel => '质量';
+
+  @override
+  String get compressEditorOriginalSide => '原图';
+
+  @override
+  String get compressEditorEstimating => '正在估算体积…';
+
+  @override
+  String get compressEditorEstimateFailed => '无法估算体积';
+
+  @override
+  String compressEditorSavings(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String compressEditorGrowth(int percent) {
+    return '+$percent%';
+  }
+
+  @override
+  String get compressEditorNoReencode => '不做重编码';
+
+  @override
+  String get compressEditorDecodeFailed => '此图片无法预览，因此无法重新压缩。';
+
+  @override
+  String get compressEditorTooLarge => '此图片过大，无法在编辑器中打开，因此无法在这里重新压缩；附件将按原样保留。';
+
+  @override
+  String compressEditorWorkingScale(String source, int percent) {
+    return '源图 $source，为控制内存按 $percent% 载入';
+  }
+
+  @override
+  String get compressEditorCancel => '取消';
+
+  @override
+  String get compressEditorApply => '应用';
+
+  @override
+  String get compressEditorApplyAll => '应用到全部';
+
+  @override
+  String get compressEditorDone => '完成';
+
+  @override
+  String get workspaceToolAllowAll => '本会话全部允许';
+
+  @override
+  String get workspaceEntryAllowAll => '本会话全部允许';
+
+  @override
+  String get workspaceEntryAllowAllSubtitle => '此对话中的 Shell 命令将不再需要批准。';
+
+  @override
+  String get recycleBinTitle => '回收站';
+
+  @override
+  String get recycleBinManage => '管理回收站';
+
+  @override
+  String get recycleBinStorageHint => '本机暂存，不参与同步与备份。';
+
+  @override
+  String get recycleBinEntriesLabel => '条目';
+
+  @override
+  String get recycleBinEmptyTitle => '回收站是空的';
+
+  @override
+  String get recycleBinEmptyBody => '你删除的对话与助手、被同步覆盖的设置都会暂存在这里，随时可以找回。';
+
+  @override
+  String get recycleBinUntitled => '未命名';
+
+  @override
+  String get recycleBinKindConversation => '对话';
+
+  @override
+  String get recycleBinKindAssistant => '助手';
+
+  @override
+  String get recycleBinKindProvider => '服务商';
+
+  @override
+  String get recycleBinKindWorldBook => '世界书';
+
+  @override
+  String get recycleBinKindMemory => '记忆';
+
+  @override
+  String get recycleBinKindPreference => '设置项';
+
+  @override
+  String get recycleBinKindWorkspaceFile => '工作区文件';
+
+  @override
+  String get recycleBinKindSkill => '技能';
+
+  @override
+  String get recycleBinKindCompressionHistory => '压缩历史';
+
+  @override
+  String get recycleBinKindImageContext => '图片上下文';
+
+  @override
+  String get recycleBinKindCompressionSettings => '压缩设置';
+
+  @override
+  String get recycleBinKindConfig => '配置';
+
+  @override
+  String get recycleBinOriginLocal => '本机删除';
+
+  @override
+  String get recycleBinOriginRemote => '同步删除';
+
+  @override
+  String get recycleBinReasonOverwritten => '被更新的版本替换';
+
+  @override
+  String get recycleBinRestore => '恢复';
+
+  @override
+  String get recycleBinDeleteForever => '彻底删除';
+
+  @override
+  String get recycleBinDeleteForeverBody => '该条目将被永久删除，无法再恢复。';
+
+  @override
+  String get recycleBinClearAll => '清空回收站';
+
+  @override
+  String get recycleBinClearAllBody => '回收站中的全部条目都将被永久删除，无法再恢复。';
+
+  @override
+  String get recycleBinRestored => '已恢复';
+
+  @override
+  String get recycleBinRestoreSkipped => '该项已重新存在，未做改动';
+
+  @override
+  String get recycleBinRestoreUnreadable => '暂存的副本已损坏，无法恢复';
+
+  @override
+  String get recycleBinRestoreUnsupported => '当前版本无法恢复该条目';
+
+  @override
+  String get recycleBinRestoreNoWorkspace => '该文件所属的工作区已被删除，没有可以放回的位置。';
+
+  @override
+  String get recycleBinRestoreNoConversation => '该条目的对话已被删除，没有可以放回的位置。';
+
+  @override
+  String get recycleBinRestoreFailed => '恢复失败';
+
+  @override
+  String get recycleBinFilterAll => '全部';
+
+  @override
+  String get recycleBinFilterConversation => '对话';
+
+  @override
+  String get recycleBinFilterAssistants => '助手';
+
+  @override
+  String get recycleBinFilterSettings => '设置';
+
+  @override
+  String get recycleBinFilterFiles => '文件';
+
+  @override
+  String get recycleBinCancel => '取消';
+
+  @override
+  String get recycleBinInfoTitle => '关于回收站';
+
+  @override
+  String get recycleBinInfoBody =>
+      '在这里删除的东西——对话、助手、服务商、记忆、设置项——都会留在本机，随时可以找回。\n\n回收站不参与同步，也不会写进备份。条目保留 90 天，或直到超过 256 MB 或 1000 条；超过后从最旧的开始清理。\n\n恢复会把它记为当前时间，所以不会立刻又被上次胜出的版本覆盖。';
+
+  @override
+  String get recycleBinInfoClose => '知道了';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '随「$name」一起删除的 $count 个对话';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => '全部恢复';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '已恢复 $restored 项，$skipped 项已存在';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '已恢复 $restored 项，$failed 项未能恢复';
+  }
+
+  @override
+  String get recycleBinOpenDetail => '查看详情';
+
+  @override
+  String get recycleBinDetailKey => '标识';
+
+  @override
+  String get recycleBinDetailOrigin => '来源';
+
+  @override
+  String get recycleBinDetailWhen => '删除时间';
+
+  @override
+  String get recycleBinDetailReplacedWhen => '替换时间';
+
+  @override
+  String get recycleBinDetailSize => '占用';
+
+  @override
+  String get recycleBinDetailModified => '文件修改时间';
+
+  @override
+  String get recycleBinDetailContent => '内容';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count 行';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return '内容过大，只显示前 $shown';
+  }
+
+  @override
+  String get recycleBinDetailBinary => '二进制文件，无法预览';
+
+  @override
+  String get recycleBinDetailUnreadable => '暂存的副本已损坏，读不出内容';
+
+  @override
+  String get recycleBinDetailCopyJson => '复制 JSON';
+
+  @override
+  String get recycleBinDetailCopyText => '复制文本';
+
+  @override
+  String get recycleBinDetailCopied => '已复制';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return '该对话属于助手「$name」，它已不在本机；恢复后需要为它重新指定助手。';
+  }
+
+  @override
+  String get settingsPageSync => '便捷同步';
+
+  @override
+  String get lanSyncThisDevice => '本设备';
+
+  @override
+  String get lanSyncListenerStarting => '正在启动监听…';
+
+  @override
+  String get lanSyncListenerNotRunning => '监听未运行';
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return '监听启动失败：$error';
+  }
+
+  @override
+  String get lanSyncPairSectionTitle => '配对设备';
+
+  @override
+  String get lanSyncPairIntro => '在局域网中的两台设备，一台扫描另一台展示的二维码配对。';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      '配对成功后会自动开始首次同步，可能耗时较长。请保持电脑端应用运行，手机端保持在本应用前台。';
+
+  @override
+  String get lanSyncShowCode => '显示配对二维码';
+
+  @override
+  String get lanSyncEnterCode => '扫码或输入配对码';
+
+  @override
+  String get lanSyncPairingCode => '配对码';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return '$time 后失效';
+  }
+
+  @override
+  String get lanSyncPairingEndpointHint => '在另一台设备上输入以下地址';
+
+  @override
+  String get lanSyncPairingNoIpHint => '未找到局域网地址。另一台设备仍可凭本机的 IP 或主机名连接。';
+
+  @override
+  String get lanSyncHostLabel => '地址';
+
+  @override
+  String get lanSyncPortLabel => '端口';
+
+  @override
+  String get lanSyncPairButton => '配对';
+
+  @override
+  String get lanSyncPairAgain => '重新配对';
+
+  @override
+  String get lanSyncPairingBusy => '配对中…';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return '已与 $name 配对';
+  }
+
+  @override
+  String get lanSyncPairErrorInvalidPin => '配对码错误，或对方的配对窗口已关闭。';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress => '请填写对方设备的地址和端口。';
+
+  @override
+  String get lanSyncPairErrorUnreachable => '无法连接到该设备。请检查地址与端口，并确认两台设备在同一网络。';
+
+  @override
+  String get lanSyncPairErrorBusy => '另一台设备正在处理另一个配对请求，请稍后再试。';
+
+  @override
+  String get lanSyncPairErrorNoCertificate => '对方未能出示身份，配对已中止。';
+
+  @override
+  String get lanSyncPairErrorIdMismatch => '无法核实对方身份，配对已中止。';
+
+  @override
+  String get lanSyncPairErrorNoListener => '本设备的同步监听尚未启动。';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return '配对失败：$error';
+  }
+
+  @override
+  String get lanSyncScanQr => '扫描配对二维码';
+
+  @override
+  String get lanSyncPairQrCaption => '扫码配对，或在另一台设备输入下方信息';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return '已更新与 $name 的配对';
+  }
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch => '设备证书与二维码不符，已中止配对。';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr => '二维码中没有可用地址，请在下方输入地址完成配对。';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr => '这不是 Cuplivo 的配对二维码。';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => '配对二维码内容无法解析。';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion => '二维码版本较新，请更新应用后重试。';
+
+  @override
+  String get lanSyncClosePairing => '关闭配对窗口';
+
+  @override
+  String get lanSyncPairedDevices => '已配对设备';
+
+  @override
+  String get lanSyncWorkspaces => '工作区';
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      '不同步 .git 与依赖/构建目录以节省时间。超过 2,000 个文件的工作区不同步内容。工作区记录始终同步，开关只控制文件：关闭后该文件夹不会被发送，也不会被同步删除。';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count 个在同步内容';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => '同步中';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => '过大';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => '无法读取';
+
+  @override
+  String get lanSyncWorkspaceStatusOff => '已关闭';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count+ 个文件';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncNoDevices => '还没有已配对的设备。配对后即可开始同步。';
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformUnknown => '未知设备';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return '上次同步 $time';
+  }
+
+  @override
+  String get lanSyncNeverSynced => '从未同步';
+
+  @override
+  String get lanSyncJustSynced => '刚刚同步';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n 分钟前';
+  }
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n 小时前';
+  }
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n 天前';
+  }
+
+  @override
+  String get lanSyncSyncNow => '立即同步';
+
+  @override
+  String get lanSyncOnline => '在线';
+
+  @override
+  String get lanSyncOnlineFromSession => '在线——上次同步成功连上';
+
+  @override
+  String get lanSyncOfflineFromSession => '离线——上次同步没能连上';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return '正在连接 $address…';
+  }
+
+  @override
+  String get lanSyncOffline => '离线';
+
+  @override
+  String get lanSyncUpToDate => '已是最新';
+
+  @override
+  String get lanSyncPhaseConnecting => '正在连接…';
+
+  @override
+  String get lanSyncPhaseExchanging => '正在对比数据…';
+
+  @override
+  String get lanSyncPhasePreparing => '正在准备…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return '正在发送 $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return '正在接收 $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => '正在发送变更…';
+
+  @override
+  String get lanSyncPhaseReceiving => '正在接收变更…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return '正在下载文件…（$done/$total）';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+
+  @override
+  String get lanSyncPhaseApplying => '正在应用变更…';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      '首次同步进行中——请保持两台设备唤醒、Cuplivo 保持开启（手机端请保持前台），直到同步完成。';
+
+  @override
+  String get lanSyncRename => '重命名';
+
+  @override
+  String get lanSyncRenameTitle => '设备名称';
+
+  @override
+  String get lanSyncEditAddress => '修改地址';
+
+  @override
+  String get lanSyncAddressCopied => '地址已复制';
+
+  @override
+  String get lanSyncUnpair => '取消配对';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return '取消与 $name 的配对？';
+  }
+
+  @override
+  String get lanSyncUnpairConfirmBody => '对话在两台设备上都会保留，只是不再与它同步，直到重新配对。';
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '发送 $n';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '接收 $n';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n 条消息';
+  }
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n 条消息';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n 个对话';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n 项延后';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n 个实体';
+  }
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n 项偏好';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n 个文件 · $size';
+  }
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n 个文件';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n 个技能';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n 处技能修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '$count 个工作区文件';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '$count 个工作区文件 · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-$count 个工作区文件';
+  }
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '$count 处工作区文件修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '$count 个工作区文件未能应用';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '$count 个工作区未同步文件';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '已保留 $count 个工作区文件夹（开关已关闭或含未同步文件）';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count 项删除已略过（本机内容已变更）';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '$n 条本地记录被对端更新的版本覆盖（可在回收站恢复）';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n 个会话的压缩历史、图片上下文开关或压缩设置被对端较新的版本替换';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return '两台设备的时钟相差约 $n 分钟，请校准设备时钟后重新同步';
+  }
+
+  @override
+  String get lanSyncReportUnreachable =>
+      '同步失败：无法连接到对方设备。它可能已离线或换了网络——重新扫描它的二维码，或在卡片上修改地址。';
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      '同步失败：没有记录对方设备的地址。请重新扫描它的二维码，或在卡片上填写地址。';
+
+  @override
+  String get lanSyncReportTimeout => '同步失败：对方设备停止响应。';
+
+  @override
+  String get lanSyncReportPeerError => '同步失败：对方设备报告了错误。';
+
+  @override
+  String get lanSyncReportInternal => '同步失败，详情见日志。';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer => '对方数据库版本较新。请先更新本设备再同步。';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown => '对方使用不同的同步协议。请将两台设备都更新到最新版本。';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      '本设备与对方对这次配对的记录已不一致——对方解除了配对，或重新配对没有在两台设备上完成。请在两台设备上重新配对。';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch => '对方设备的身份不一致。请在两台设备上重新配对。';
+
+  @override
+  String get lanSyncRefusedBusy => '另一个同步会话正在进行，请稍后再试。';
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows 防火墙';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return '端口 $port 的入站规则需要一次管理员授权。';
+  }
+
+  @override
+  String get lanSyncFirewallFix => '允许访问（UAC）';
+
+  @override
+  String get lanSyncFirewallFixed => '入站访问已允许。';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return '已与 $name 同步';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => '详情';
+
+  @override
+  String get lanSyncNever => '从未';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => '暂时连不上';
+
+  @override
+  String get lanSyncListening => '监听中';
+
+  @override
+  String get lanSyncCopy => '复制';
+
+  @override
+  String get lanSyncMoreActions => '更多操作';
+
+  @override
+  String get lanSyncEndpointTip =>
+      '每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。';
+
+  @override
+  String get lanSyncJustNow => '刚刚';
+
+  @override
+  String get lanSyncShowAddresses => '地址';
+
+  @override
+  String get lanSyncPairTrustTip =>
+      '配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。';
+
+  @override
+  String get lanSyncNoAddress => '还没有记住这个设备的地址。';
+
+  @override
+  String get lanSyncAddAddress => '添加地址';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return '本机已记住该设备的 $count 个地址，请先删除一个再添加。';
+  }
+
+  @override
+  String get lanSyncRenameEndpointTitle => '地址名称';
+
+  @override
+  String get lanSyncRenameEndpointHint => '例如：家中网络';
+
+  @override
+  String get lanSyncEndpointLatency => '延迟';
+
+  @override
+  String get lanSyncEndpointLastMeasured => '最近测量';
+
+  @override
+  String get lanSyncEndpointLastReached => '最近连通';
+
+  @override
+  String get lanSyncEndpointSuccessCount => '成功连接';
+
+  @override
+  String get lanSyncEndpointAddedAt => '添加于';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n 次';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => '删除此地址';
+
+  @override
+  String get lanSyncEndpointUnreachable => '连不上';
+
+  @override
+  String get lanSyncSupersededByPeer => '这次同步由另一台设备发起。';
+
+  @override
+  String get assistantEditProactiveCareEnableTitle => '主动关怀';
+
+  @override
+  String get assistantEditProactiveCareDefaultDescription => '未单独设置的对话默认跟随此开关';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
+      '时间决策所用消息条数';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
+      '决定下次主动发消息时间时，最多发送给决策模型的最近历史消息数量';
+
+  @override
+  String get assistantEditProactiveCareConversationTimesTitle => '各对话下次来信时间';
+
+  @override
+  String get assistantEditProactiveCareNoEligibleConversations => '此助手暂无已开启的对话';
+
+  @override
+  String assistantEditProactiveCareConversationTimeFuture(String time) {
+    return '未来 · $time';
+  }
+
+  @override
+  String assistantEditProactiveCareConversationTimeExpired(String time) {
+    return '已过期 · $time';
+  }
+
+  @override
+  String get assistantEditProactiveCareConversationTimeUnset => '未设置';
+
+  @override
+  String get assistantEditProactiveCarePermissionsTitle => 'Android 运行条件';
+
+  @override
+  String get assistantEditProactiveCareNotificationsTitle => '通知';
+
+  @override
+  String get assistantEditProactiveCareExactAlarmTitle => '精确闹钟';
+
+  @override
+  String get assistantEditProactiveCareAutoStartTitle => '自启动';
+
+  @override
+  String get assistantEditProactiveCareBatteryTitle => '忽略电池优化';
+
+  @override
+  String get assistantEditProactiveCarePermissionRequired => '必需';
+
+  @override
+  String get assistantEditProactiveCarePermissionRecommended => '建议';
+
+  @override
+  String get assistantEditProactiveCarePermissionReady => '已就绪';
+
+  @override
+  String get assistantEditProactiveCarePermissionMissing => '点击获取权限';
+
+  @override
+  String get assistantEditProactiveCarePermissionManual => '需手动确认';
+
+  @override
+  String get assistantEditProactiveCarePermissionUnknown => '未知';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeTitle => '下次助手主动发消息时间';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeUnset => '未设置';
+
+  @override
+  String get assistantEditProactiveCarePromptTitle => '主动关怀提示词';
+
+  @override
+  String get assistantEditProactiveCarePromptHint => '助手主动发消息时使用的提示词';
+
+  @override
+  String get assistantEditProactiveCarePromptDefault =>
+      '请根据助手的角色设定、上下文、以及目前时间，给用户发一条消息';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptTitle => '决策时间功能说明提示词';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptDefault =>
+      '你是一个角色扮演场景的导演，负责判断助手（assistant）下一次应主动向用户发消息的时间。\n\n【功能说明】\n· 主动发消息：助手可在设定时间主动向用户发送消息，无需用户提问。\n· 若不设置主动发消息的时间，则助手无法在用户不发言的情况下主动发送任何消息。\n· 你需要评估当前设定的下次发消息时间：若认为无需调整，则保持原时间；否则进行修改。\n\n【注意】\n· 只考虑助手的视角看到的信息，不考虑用户的视角。\n\n【考虑角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情况下，应主动向用户报备或打招呼。\n2. 若上下文中提到助手因睡着、忙碌等原因未能及时查看用户的消息，则应设定在助手睡醒或忙完后，主动给用户发一条消息。\n3. 若上下文中提到助手需要在某个时间点监督或提醒用户，则设定在该时间点主动发消息。\n4. 当一个话题尚未聊完时，需要假设：用户在助手最后一条消息发出后始终没有回复，那么助手应在什么时间主动发消息？请据此设定时间。\n\n【示例】\n1. 聊天记录中，用户凌晨发消息称自己失眠，预计早上10:30起床，但助手没有失眠，会按正常时间（如8:30）起床。此时应将主动发消息时间设为助手的起床时间。\n2. 聊天记录中，用户与助手正在聊考试话题。你在8:30看到的最后一条消息是助手在8:30发出的一个提问。依据第4条规则，需考虑用户一直未回复的情况，助手应在10分钟之内主动发消息追问。';
+
+  @override
+  String get assistantEditProactiveCareDateTimePickerTitle => '选择日期和时间';
+
+  @override
+  String get assistantEditProactiveCareTimeMustBeFuture => '请选择未来的时间。';
+
+  @override
+  String get conversationProactiveCareTitle => '对话主动关怀';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOn => '跟随助手设置：已开启';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOff => '跟随助手设置：已关闭';
+
+  @override
+  String get conversationProactiveCareExplicitOn => '对话设置：已开启';
+
+  @override
+  String get conversationProactiveCareExplicitOff => '对话设置：已关闭';
+
+  @override
+  String get conversationProactiveCareRestoreFollowing => '跟随助手设置';
+
+  @override
+  String get conversationProactiveCareClearTime => '清除下次发消息时间';
+
+  @override
+  String get conversationProactiveCareUpdateFailed => '无法更新对话主动关怀设置。';
+
+  @override
+  String get defaultModelPageProactiveCareModelTitle => 'Ta的来信决策模型';
+
+  @override
+  String get defaultModelPageProactiveCareModelSubtitle => '用于决定助手何时主动发消息的模型';
+
+  @override
+  String get proactiveCareFailedNotificationBody =>
+      '主动关怀消息生成失败，请打开应用检查模型配置与网络。';
+
+  @override
+  String get proactiveCareLetterArrivalBody => 'Ta的来信已到达，打开应用即可查看。';
+
+  @override
+  String get assistantEditPageRoleplayTab => '角色扮演';
+
+  @override
+  String get assistantEditProactiveCareFeatureTitle => 'Ta的来信';
+
+  @override
+  String get settingsPageChatOwners => '助手与群聊';
+
+  @override
+  String get settingsPageChatOwnersCreate => '新建';
+
+  @override
+  String get chatOwnersSeparate => '分别显示';
+
+  @override
+  String get chatOwnersSectionAssistants => '助手';
+
+  @override
+  String get chatOwnersSectionGroups => '群聊';
+
+  @override
+  String get chatOwnerCreateAssistant => '新建助手';
+
+  @override
+  String get recycleBinKindGroup => '群聊';
+
+  @override
+  String get recycleBinFilterGroups => '群聊';
+
+  @override
+  String get groupChatTitle => '群聊';
+
+  @override
+  String get groupChatCreate => '新建群聊';
+
+  @override
+  String get groupChatCreateHint => '至少选择一位助手';
+
+  @override
+  String get groupChatNameHint => '群聊名称';
+
+  @override
+  String get groupChatChangeAvatar => '更换群头像';
+
+  @override
+  String get groupChatMembers => '成员';
+
+  @override
+  String get groupChatMembersEmpty => '还没有成员';
+
+  @override
+  String get groupChatInvite => '邀请助手';
+
+  @override
+  String get groupChatNoAssistantToInvite => '所有助手都已在这个群聊里';
+
+  @override
+  String get groupChatSave => '保存';
+
+  @override
+  String get groupChatCancel => '取消';
+
+  @override
+  String get groupChatSettingsTitle => '群聊设置';
+
+  @override
+  String get groupChatBack => '返回';
+
+  @override
+  String get groupChatOrchestration => '发言编排';
+
+  @override
+  String get groupChatDirectorTitle => '导演模型';
+
+  @override
+  String get groupChatDirectorSubtitle => '选择下一个谁来发言的模型，建议选择快速且低成本的模型';
+
+  @override
+  String get groupChatDirectorFollowDefault => '跟随默认模型';
+
+  @override
+  String get groupChatMaxTurnsTitle => '每轮最多发言';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+
+  @override
+  String get groupChatRemoveMember => '移出';
+
+  @override
+  String get groupChatRemoveMemberTitle => '移出助手';
+
+  @override
+  String get groupChatRemoveMemberContent => '该助手将不再参与这个群聊。';
+
+  @override
+  String get groupChatDelete => '删除群聊';
+
+  @override
+  String get groupChatDeleteTitle => '删除这个群聊？';
+
+  @override
+  String get groupChatDeleteContent => '群聊及其全部话题会一起移入回收站。';
+
+  @override
+  String get groupChatDeleted => '群聊已移入回收站';
+
+  @override
+  String get groupChatUnavailable => '找不到这个群聊的设置，请到回收站恢复。';
+
+  @override
+  String get groupChatNewTopic => '新话题';
+
+  @override
+  String get groupChatRemovedMember => '已删除的助手';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '导演模型不可用，已由首位成员回复一次。请检查默认模型设置。';
+
+  @override
+  String get groupChatUnavailableWarning => '这个群聊没有可用的成员。';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '导演模型';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '决定群聊里下一位发言者，建议选择快速且低成本的模型';
+
+  @override
+  String get subagentConfigSubtitle => '在本会话自己的工作区里派一个分身去做完一件任务。';
+
+  @override
+  String get subagentConfigDepth => '深度';
+
+  @override
+  String get subagentConfigDepthDescription => '允许子代理再派子代理的层数';
+
+  @override
+  String get subagentConfigDepthOne => '子代理不可再派子代理';
+
+  @override
+  String get subagentConfigDepthTwo => '子代理可以再派一层';
+
+  @override
+  String get subagentConfigDepthThree => '子代理最多再派两层';
+
+  @override
+  String get subagentConfigModel => '模型';
+
+  @override
+  String get subagentConfigModelDescription => '用哪个模型跑子代理';
+
+  @override
+  String get subagentConfigModelInherit => '继承本助手';
+
+  @override
+  String get subagentConfigTargets => '可委派的目标';
+
+  @override
+  String get subagentConfigTargetsDescription => '可作为子代理的助手';
+
+  @override
+  String get subagentConfigTargetsSelf => '本助手';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '本助手 + $count 个';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '派给本助手的分身，总是可以';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '与当前助手同提示、同模型、同工具';
+
+  @override
+  String get subagentConfigTargetsAlways => '总是';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '还可以指名';
+
+  @override
+  String get subagentConfigTargetsFooter => '不勾任何人，就是只派给本助手。';
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 目标 $targets 个 · 深度 $depth';
+  }
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 深度 $depth';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '查看主对话 · $label';
+  }
+
+  @override
+  String get subagentEscalation => '子代理提权访问';
+
+  @override
+  String get subagentEscalationAsk => '询问';
+
+  @override
+  String get subagentEscalationDeny => '始终拒绝';
+
+  @override
+  String get subagentEscalationAllow => '始终允许';
+
+  @override
+  String get remoteSyncTabLan => '局域网同步';
+
+  @override
+  String get remoteSyncTabRemote => '远程同步（实验性）';
+
+  @override
+  String get remoteSyncThisDevice => '本设备';
+
+  @override
+  String get remoteSyncStatusRunning => '运行中';
+
+  @override
+  String get remoteSyncStatusStarting => '启动中…';
+
+  @override
+  String get remoteSyncStatusStopped => '未启动';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return '启动失败：$error';
+  }
+
+  @override
+  String get remoteSyncPairSectionTitle => '配对设备';
+
+  @override
+  String get remoteSyncPairIntro => '两台设备可以在任意网络下配对：一台显示远程配对二维码，另一台扫码或粘贴地址。';
+
+  @override
+  String get remoteSyncShowCode => '显示远程配对二维码';
+
+  @override
+  String get remoteSyncEnterCode => '扫码或粘贴配对码';
+
+  @override
+  String get remoteSyncPairingCode => '远程配对码';
+
+  @override
+  String get remoteSyncAddressLabel => '远程地址';
+
+  @override
+  String get remoteSyncAddressHint => '粘贴另一台设备显示的远程地址';
+
+  @override
+  String get remoteSyncAddressNote =>
+      '远程地址是一长串字符，建议直接扫码；无法扫码时，可从另一台设备复制后粘贴到此处。';
+
+  @override
+  String get remoteSyncShowAddress => '显示地址';
+
+  @override
+  String get remoteSyncCopyAddress => '复制地址';
+
+  @override
+  String get remoteSyncAddressCopied => '远程地址已复制';
+
+  @override
+  String get remoteSyncAddressEmpty => '暂时拿不到本机的远程地址，请稍后重试。';
+
+  @override
+  String get remoteSyncPhaseConnecting => '正在通过远程隧道连接…';
+
+  @override
+  String get remoteSyncPairedDevices => '已配对设备';
+
+  @override
+  String get remoteSyncNoDevices => '还没有通过远程同步配对的设备。';
+
+  @override
+  String get remoteSyncEndpointRemote => '远程（tailcat）';
+
+  @override
+  String get remoteSyncKeySection => '远程密钥';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      '远程同步使用固定的远程身份，本机远程地址在重启后保持不变。重置密钥会更换该地址：通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+
+  @override
+  String get remoteSyncResetKey => '重置密钥';
+
+  @override
+  String get remoteSyncResetTitle => '重置远程密钥？';
+
+  @override
+  String get remoteSyncResetBody => '本机会获得新的远程地址。通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+
+  @override
+  String get remoteSyncResetDone => '远程密钥已重置';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return '重置远程密钥失败：$error';
+  }
+
+  @override
+  String get remoteSyncAboutSection => '关于远程同步';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      '远程同步基于 tailcat，设备之间传输的数据使用 WireGuard 加密。';
+
+  @override
+  String get remoteSyncLearnMore => '了解更多';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      '大多数情况下，设备会通过 P2P 打洞直连，体验与局域网同步几乎无差别；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。';
+
+  @override
+  String get remoteSyncContactUs => '联系我们';
+
+  @override
+  String get remoteSyncMetadataNote => 'DERP 中继只能看到连接元数据，无法解密同步内容。';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress => '请输入有效的远程地址。';
+
+  @override
+  String get remoteSyncPairErrorUnavailable => '远程同步当前不可用，请稍后重试。';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return '远程配对失败：$error';
+  }
+
+  @override
+  String get remoteSyncQrErrorNotTailcat => '这不是远程配对二维码。';
+
+  @override
+  String get remoteSyncQrErrorBadVersion => '此远程配对二维码来自更新的版本，请先更新应用再重试。';
+
+  @override
+  String get remoteSyncQrErrorMalformed => '无法读取该远程配对二维码。';
+
+  @override
+  String get assistantHarnessDefaultName => 'DeepSeek Harness';
+
+  @override
+  String get assistantHarnessRemoteSubtitle => '远程连接的 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessWebUiUrlLabel =>
+      '请输入 DeepSeek Harness 的 WebUI 访问链接';
+
+  @override
+  String get assistantHarnessWebUiUrlHint => 'https://dsh-e2e.example.com';
+
+  @override
+  String get assistantHarnessWebUiUrlHelper =>
+      '适用于与 DeepSeek Harness 处于同一局域网，或 DeepSeek Harness 暴露在公网上。';
+
+  @override
+  String get assistantHarnessConfirm => '确认';
+
+  @override
+  String get assistantHarnessConnected => '已连接';
+
+  @override
+  String get assistantHarnessChecking => '连接中…';
+
+  @override
+  String get assistantHarnessConnectionFailed => '连接失败，请检查链接和网络后重试。';
+
+  @override
+  String get assistantHarnessInvalidUrl => '请输入有效的 WebUI 访问链接。';
+
+  @override
+  String get assistantHarnessMissingToken =>
+      '链接缺少 token，请粘贴 dsh web 打印的完整访问链接。';
+
+  @override
+  String get assistantHarnessRejected =>
+      'DeepSeek Harness 拒绝了该链接，请确认 token 是否仍然有效。';
+
+  @override
+  String get assistantHarnessUnreachable => '无法访问该链接，请检查地址和网络。';
+
+  @override
+  String get assistantHarnessApiUnavailable => 'DeepSeek Harness 的接口没有响应。';
+
+  @override
+  String get assistantHarnessLoadFailed => '无法加载 DeepSeek Harness。';
+
+  @override
+  String get assistantHarnessUnsupportedPlatform => '当前平台不支持内嵌 WebView。';
+
+  @override
+  String get assistantHarnessOpenInBrowser => '在浏览器中打开';
+
+  @override
+  String get assistantHarnessRetry => '重试';
+
+  @override
+  String get assistantHarnessConnectionMethodLabel => '连接方式';
+
+  @override
+  String get assistantHarnessMethodLink => '公网链接';
+
+  @override
+  String get assistantHarnessMethodTailcat => 'ds-hu 插件';
+
+  @override
+  String get assistantHarnessTailcatAddressLabel => '填写 tailcat 地址';
+
+  @override
+  String get assistantHarnessTailcatAddressHint =>
+      'tailcat forward tc… 18080:13080';
+
+  @override
+  String get assistantHarnessTailcatAddressHelper =>
+      '在 DeepSeek Harness 侧边栏打开「远程访问」，复制 tailcat 地址或配对命令。';
+
+  @override
+  String get assistantHarnessTailcatInvalidAddress =>
+      '填写「远程访问」页上显示的 tailcat 地址或配对命令。';
+
+  @override
+  String get assistantHarnessTailcatUnavailable => '无法建立 tailcat 隧道，请检查地址和网络。';
+
+  @override
+  String get assistantHarnessTailcatUnsupported => '当前平台不支持 tailcat 连接。';
+
+  @override
+  String get assistantHarnessTailcatOpening => '正在建立 tailcat 隧道…';
+
+  @override
+  String get assistantHarnessTailcatScanButton => '扫描二维码';
+
+  @override
+  String get assistantHarnessTailcatKeyLabel => '本机公钥（白名单）';
+
+  @override
+  String get assistantHarnessTailcatKeyHelper =>
+      '在 DeepSeek Harness 的「远程访问 → 安全」里添加此公钥，即可只允许列表中的设备连接；不添加白名单时仅凭地址即可连接。';
+
+  @override
+  String get assistantHarnessTailcatKeyPreparing => '正在准备本机公钥…';
+
+  @override
+  String get assistantHarnessTailcatKeyFailed => '无法准备本机公钥。';
+
+  @override
+  String get assistantHarnessTailcatKeyCopied => '公钥已复制';
+
+  @override
+  String get assistantHarnessTailcatPluginNote =>
+      '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -56051,4 +60143,2049 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tokenUsagePreviewDesktop => '把它提到迴圈外，三次重試共用同一個鍵，伺服器就能識別並去重。';
+
+  @override
+  String get assistantEditDescriptionTitle => '描述';
+
+  @override
+  String get assistantEditDescriptionTip => '只作為群聊、子代理調度時參考，不使用這兩個功能就無需填寫。';
+
+  @override
+  String get assistantEditDescriptionHint => '例如：把需求寫成 SQL 並解釋執行計畫';
+
+  @override
+  String get assistantEditDescriptionSet => '已填寫';
+
+  @override
+  String get toolsMenuTooltip => '工具';
+
+  @override
+  String get markdownExportTitle => 'Markdown 出圖';
+
+  @override
+  String get markdownExportEditTab => '編輯';
+
+  @override
+  String get markdownExportPreviewTab => '預覽';
+
+  @override
+  String get markdownExportHint => '貼上 Markdown，或匯入 .md 檔案';
+
+  @override
+  String get markdownExportPreviewEmpty => '尚無可預覽的內容';
+
+  @override
+  String get markdownExportImport => '匯入檔案';
+
+  @override
+  String get markdownExportPaste => '貼上';
+
+  @override
+  String get markdownExportTextSize => '字級';
+
+  @override
+  String get markdownExportTextSizeSmall => '小';
+
+  @override
+  String get markdownExportTextSizeStandard => '標準';
+
+  @override
+  String get markdownExportTextSizeLarge => '大';
+
+  @override
+  String get markdownExportHideSource => '收起源碼';
+
+  @override
+  String get markdownExportShowSource => '顯示原始碼';
+
+  @override
+  String get markdownExportReducedResolution => '文件較長，已降低解析度以確保仍是一張圖';
+
+  @override
+  String get markdownExportExportImage => '匯出圖片';
+
+  @override
+  String get markdownExportDropHint => '放開以匯入 Markdown';
+
+  @override
+  String get markdownExportUnsupportedFile => '僅支援 Markdown 文字檔';
+
+  @override
+  String get markdownExportReadFailed => '無法讀取這個檔案';
+
+  @override
+  String get markdownExportNothingToPaste => '剪貼簿裡沒有可用的內容';
+
+  @override
+  String get backupPageTargetTitle => '備份目標';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote => '目前版本可還原的全部內容，含群組聊天';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote => '可在 Kelivo 中匯入，但會遺失群組聊天資料';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools => '這位成員的模型無法呼叫工具。';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled => '這位成員沒有啟用任何工具。';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '派遣子代理：$label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '派遣 $assistant：$label';
+  }
+
+  @override
+  String get subagentResultCompleted => '子代理完成';
+
+  @override
+  String get subagentResultFailed => '子代理失敗';
+
+  @override
+  String get subagentResultCancelled => '子代理已取消';
+
+  @override
+  String get subagentResultInterrupted => '子代理已中斷';
+
+  @override
+  String get subagentMailLabel => '子代理訊息';
+
+  @override
+  String get subagentMailDelegatorLabel => '委派方訊息';
+
+  @override
+  String get subagentMailOpenConversation => '打開對話';
+
+  @override
+  String get subagentMailCopy => '複製';
+
+  @override
+  String get subagentMailCopied => '已複製';
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '子代理執行中（$elapsed）$label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '$count 個子代理正在執行';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '子代理在等你回答 · $label';
+  }
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count 個子代理（$running 個正在執行）';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '子代理在等你批准 · $label';
+  }
+
+  @override
+  String get subagentPanelTitle => '子代理';
+
+  @override
+  String get subagentPanelEmpty => '這個會話還沒有子代理。';
+
+  @override
+  String get subagentTag => '子代理';
+
+  @override
+  String get subagentPanelRunning => '執行中';
+
+  @override
+  String get subagentPanelWaitingAnswer => '等你回答';
+
+  @override
+  String get subagentPanelWaitingApproval => '等待批准';
+
+  @override
+  String get subagentPanelCompleted => '已完成';
+
+  @override
+  String get subagentPanelFailed => '失敗';
+
+  @override
+  String get subagentPanelCancelled => '已取消';
+
+  @override
+  String get subagentPanelInterrupted => '已中斷';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get chatInputBarOverflowTooltip => '更多操作';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '僅本機';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已儲存，但這台伺服器沒能設成僅本機。';
+
+  @override
+  String get modelDetailSheetDecisionType => '決策';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => '決策介面';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => '決策位址';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint => '留空則接在 provider 位址後';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp => '部分供應商的決策模型使用獨立介面，需要覆寫預設請求網址。';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => '填入';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => '目前';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => '百煉';
+
+  @override
+  String get imageViewerPageZoomInButton => '放大';
+
+  @override
+  String get imageViewerPageZoomOutButton => '縮小';
+
+  @override
+  String get imageViewerPageResetZoomButton => '重設縮放';
+
+  @override
+  String get imageViewerPageFlipHorizontalButton => '左右鏡像';
+
+  @override
+  String get imageViewerPageFlipVerticalButton => '上下鏡像';
+
+  @override
+  String get imageViewerPageRotateLeftButton => '向左旋轉';
+
+  @override
+  String get imageViewerPageRotateRightButton => '向右旋轉';
+
+  @override
+  String tokenDetailFirstToken(String value) {
+    return '${value}s（首字）';
+  }
+
+  @override
+  String get backgroundCareLetter => '正在寫信';
+
+  @override
+  String get backgroundCareWorking => '正在準備來信';
+
+  @override
+  String get browserAgentTimedOut => '操作逾時，AI 已暫停';
+
+  @override
+  String get imageJobTitle => '插圖';
+
+  @override
+  String get imageJobFailed => '生成失敗';
+
+  @override
+  String get imageJobInterrupted => '已中斷';
+
+  @override
+  String get assistantEditLocalToolImageTitle => '繪圖';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '子代理';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '等待任務';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '傳送訊息';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '停止子代理';
+
+  @override
+  String get defaultModelPageImageModelTitle => '繪圖模型';
+
+  @override
+  String get defaultModelPageImageModelSubtitle => '在回覆裡畫圖所用的模型；不設定就等於不啟用繪圖。';
+
+  @override
+  String get imageJobPanelCopy => '複製';
+
+  @override
+  String get imageJobPanelPromptLabel => '提示詞';
+
+  @override
+  String get imageJobPanelModelLabel => '模型';
+
+  @override
+  String get imageJobPanelSizeLabel => '尺寸';
+
+  @override
+  String get imageJobPanelElapsedLabel => '用時';
+
+  @override
+  String get imageJobPanelUsageLabel => '用量';
+
+  @override
+  String get imageJobPanelAuto => '自動';
+
+  @override
+  String get imageJobPanelOneImage => '1 張';
+
+  @override
+  String get imageJobNotConfigured => '未設定 · 去選擇';
+
+  @override
+  String get imageModelFollowGlobal => '使用預設繪圖模型';
+
+  @override
+  String get storageSpaceCategoryAssistantData => '助理';
+
+  @override
+  String get storageSpaceSubAssistantAvatars => '頭像';
+
+  @override
+  String get storageSpaceSubAssistantImages => '圖片';
+
+  @override
+  String get storageSpaceSourceLabel => '來源';
+
+  @override
+  String get storageSpaceSourceAll => '全部';
+
+  @override
+  String get storageSpaceSourceUserUpload => '使用者上傳';
+
+  @override
+  String get storageSpaceSourceAssistant => '助理傳送';
+
+  @override
+  String get languageDisplayPortuguese => 'Português';
+
+  @override
+  String get languageDisplayHindi => 'हिन्दी';
+
+  @override
+  String get languageDisplayThai => 'ไทย';
+
+  @override
+  String get languageDisplayVietnamese => 'Tiếng Việt';
+
+  @override
+  String get languageDisplayBengali => 'বাংলা';
+
+  @override
+  String get translateLanguageManagerTitle => '管理語言';
+
+  @override
+  String get translateLanguageManagerSubtitle => '選擇在翻譯目標清單中顯示的語言。';
+
+  @override
+  String get translateLanguageManagerAtLeastOne => '請至少保留一種語言。';
+
+  @override
+  String get assistantEditChatSuggestionsTitle => '聊天建議';
+
+  @override
+  String get assistantEditChatSuggestionsTip =>
+      '每次助手回覆後額外發一條請求，生成最多三條後續建議；關閉則不再請求。';
+
+  @override
+  String get assistantEditChatSuggestionsGlobalOff => '未生效：請先在「預設模型」中開啟聊天建議。';
+
+  @override
+  String get hotkeyFocusInput => '聚焦輸入框';
+
+  @override
+  String get hotkeyCopySelectionMarkdown => '複製選取為 Markdown';
+
+  @override
+  String get hotkeyReplySelection => '回覆選取內容';
+
+  @override
+  String get compressingContext => '正在壓縮上下文...';
+
+  @override
+  String compressContextReadoutRounds(int rounds) {
+    return '共 $rounds 輪';
+  }
+
+  @override
+  String compressContextReadoutKeptRounds(int rounds) {
+    return '$rounds 輪 + 摘要';
+  }
+
+  @override
+  String compressContextReadoutTokens(String tokens) {
+    return '~$tokens token';
+  }
+
+  @override
+  String compressContextReadoutTokensBand(String min, String max) {
+    return '~$min–$max token';
+  }
+
+  @override
+  String compressContextReadoutReduction(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String get messageQuotePreviewRemove => '移除回覆';
+
+  @override
+  String get messageQuoteTargetMissing => '原訊息不可用';
+
+  @override
+  String get messageMoreSheetReply => '回覆';
+
+  @override
+  String get messageMoreSheetCopyLink => '複製連結';
+
+  @override
+  String reasoningBudgetSheetCurrentLevel(String level) {
+    return '目前檔位：$level';
+  }
+
+  @override
+  String get chatMessageWidgetReplySelection => '回覆';
+
+  @override
+  String get messageExportSheetUser => '使用者';
+
+  @override
+  String get messageExportSheetPdf => 'PDF';
+
+  @override
+  String get messageExportSheetBatchPdfSubtitle => '將選取的訊息匯出為 PDF 文件';
+
+  @override
+  String get pdfExportDialogTitle => '匯出 PDF';
+
+  @override
+  String get pdfExportDialogCancel => '取消';
+
+  @override
+  String get pdfExportDialogExport => '匯出 PDF';
+
+  @override
+  String get pdfExportDialogSectionContent => '內容';
+
+  @override
+  String get pdfExportDialogSectionFonts => '字型';
+
+  @override
+  String get pdfExportFontRoleBody => '正文字型';
+
+  @override
+  String get pdfExportFontRoleMono => '程式碼字型';
+
+  @override
+  String get pdfExportFontRoleEmoji => 'Emoji 字型';
+
+  @override
+  String get pdfExportFontCheck => '檢查字型';
+
+  @override
+  String get pdfExportFontChecking => '正在檢查…';
+
+  @override
+  String get pdfExportFontMissing => '找不到可嵌入的中文字型，中文可能顯示為空白。';
+
+  @override
+  String get pdfExportFontUnusable => '所選字型無法使用，已改用其他字型。';
+
+  @override
+  String get pdfExportFontBuiltIn => '內建字型';
+
+  @override
+  String get pdfExportFontNone => '未嵌入';
+
+  @override
+  String get pdfExportFontNeedsDownload => '需下載';
+
+  @override
+  String get pdfExportFontAuto => '自動';
+
+  @override
+  String get pdfExportFontGroupSystem => '系統字型';
+
+  @override
+  String get pdfExportFontGroupDownload => '下載';
+
+  @override
+  String get pdfExportFontGroupOther => '其他';
+
+  @override
+  String get pdfExportFontNoteCjk => '含中文';
+
+  @override
+  String get pdfExportFontNoteColour => '彩色';
+
+  @override
+  String get pdfExportFontNoteMonochrome => '單色';
+
+  @override
+  String get pdfExportFontBuiltInNote => '不嵌入字型，中文顯示為空白';
+
+  @override
+  String get pdfExportFontDownloadNote => '含中文，約 10 MB';
+
+  @override
+  String get pdfExportFontListFailed => '無法讀取字型列表';
+
+  @override
+  String get pdfExportResultTitle => '匯出完成';
+
+  @override
+  String pdfExportResultSummary(Object pages, Object size) {
+    return '$pages 頁 · $size';
+  }
+
+  @override
+  String pdfExportResultDegraded(Object count) {
+    return '$count 項未能完整匯出';
+  }
+
+  @override
+  String pdfExportResultDegradedMath(Object count) {
+    return '$count 個公式已按原始文字顯示';
+  }
+
+  @override
+  String pdfExportResultDegradedDiagram(Object count) {
+    return '$count 個圖表已按程式碼顯示';
+  }
+
+  @override
+  String pdfExportResultDegradedImage(Object count) {
+    return '$count 張圖片無法讀取，已顯示圖片位址';
+  }
+
+  @override
+  String get pdfExportResultDone => '完成';
+
+  @override
+  String get pdfExportResultSave => '儲存 PDF';
+
+  @override
+  String get sideDrawerMenuCopyLink => '複製連結';
+
+  @override
+  String get conversationLinkCopied => '已複製連結';
+
+  @override
+  String get conversationLinkMissing => '此對話不在本裝置上。';
+
+  @override
+  String modelDetailSheetModelIdDisabledHint(String modelId) {
+    return '$modelId';
+  }
+
+  @override
+  String get modelDetailSheetSearchTool => '搜尋';
+
+  @override
+  String get modelDetailSheetSearchToolDescription => '啟用 Google 搜尋整合';
+
+  @override
+  String get modelDetailSheetModelIdExistsError => '模型 ID 已存在';
+
+  @override
+  String get draftImageCropAction => '裁剪';
+
+  @override
+  String get draftImageCropFailed => '裁剪失敗，原圖保持不變。';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleTitle => '自動回到底部延遲';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleSubtitle => '使用者停止捲動後等待多久再自動回到底部';
+
+  @override
+  String get memorySettingsFullInjectionTypesTitle => '全量注入類型';
+
+  @override
+  String get memorySettingsFullInjectionTypesSubtitle =>
+      '可多選。選中類型會注入全域及目前助手的全部有效記憶，不受條數限制，會增加上下文和 token 消耗。';
+
+  @override
+  String get toolApprovalApprove => '批准';
+
+  @override
+  String get imageSettingsPageModeTitle => '壓縮模式';
+
+  @override
+  String get imageSettingsPageModeManual => '手動';
+
+  @override
+  String get imageSettingsPageModeAuto => '自動';
+
+  @override
+  String get imageSettingsPageModeOff => '關閉';
+
+  @override
+  String get imageSettingsPageModeManualSubtitle => '圖片按原樣附加，在預覽中可手動壓縮';
+
+  @override
+  String get imageSettingsPageModeAutoSubtitle => '附加圖片時按下方預設自動壓縮';
+
+  @override
+  String get imageSettingsPageModeOffSubtitle => '圖片從不壓縮';
+
+  @override
+  String get compressEditorTitle => '壓縮圖片';
+
+  @override
+  String get compressEditorFormatJpeg => 'JPEG';
+
+  @override
+  String get compressEditorFormatPng => 'PNG';
+
+  @override
+  String get compressEditorFormatOriginal => '原圖';
+
+  @override
+  String get compressEditorLongEdgeLabel => '長邊';
+
+  @override
+  String get compressEditorLongEdgeFull => '100%';
+
+  @override
+  String get compressEditorLongEdgeHalf => '50%';
+
+  @override
+  String get compressEditorLongEdgeQuarter => '25%';
+
+  @override
+  String get compressEditorQualityLabel => '品質';
+
+  @override
+  String get compressEditorOriginalSide => '原圖';
+
+  @override
+  String get compressEditorEstimating => '正在估算體積…';
+
+  @override
+  String get compressEditorEstimateFailed => '無法估算體積';
+
+  @override
+  String compressEditorSavings(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String compressEditorGrowth(int percent) {
+    return '+$percent%';
+  }
+
+  @override
+  String get compressEditorNoReencode => '不做重編碼';
+
+  @override
+  String get compressEditorDecodeFailed => '此圖片無法預覽，因此無法重新壓縮。';
+
+  @override
+  String get compressEditorTooLarge => '此圖片過大，無法在編輯器中開啟，因此無法在這裡重新壓縮；附件將按原樣保留。';
+
+  @override
+  String compressEditorWorkingScale(String source, int percent) {
+    return '來源圖片 $source，為控制記憶體按 $percent% 載入';
+  }
+
+  @override
+  String get compressEditorCancel => '取消';
+
+  @override
+  String get compressEditorApply => '套用';
+
+  @override
+  String get compressEditorApplyAll => '套用到全部';
+
+  @override
+  String get compressEditorDone => '完成';
+
+  @override
+  String get workspaceToolAllowAll => '本工作階段全部允許';
+
+  @override
+  String get workspaceEntryAllowAll => '本工作階段全部允許';
+
+  @override
+  String get workspaceEntryAllowAllSubtitle => '此對話中的 Shell 命令將不再需要核准。';
+
+  @override
+  String get recycleBinTitle => '回收站';
+
+  @override
+  String get recycleBinManage => '管理回收站';
+
+  @override
+  String get recycleBinStorageHint => '本機暫存，不參與同步與備份。';
+
+  @override
+  String get recycleBinEntriesLabel => '條目';
+
+  @override
+  String get recycleBinEmptyTitle => '回收站是空的';
+
+  @override
+  String get recycleBinEmptyBody => '你刪除的對話與助手、被同步覆蓋的設定都會暫存在這裡，隨時可以找回。';
+
+  @override
+  String get recycleBinUntitled => '未命名';
+
+  @override
+  String get recycleBinKindConversation => '對話';
+
+  @override
+  String get recycleBinKindAssistant => '助手';
+
+  @override
+  String get recycleBinKindProvider => '服務商';
+
+  @override
+  String get recycleBinKindWorldBook => '世界書';
+
+  @override
+  String get recycleBinKindMemory => '記憶';
+
+  @override
+  String get recycleBinKindPreference => '設定項';
+
+  @override
+  String get recycleBinKindWorkspaceFile => '工作區檔案';
+
+  @override
+  String get recycleBinKindSkill => '技能';
+
+  @override
+  String get recycleBinKindCompressionHistory => '壓縮歷史';
+
+  @override
+  String get recycleBinKindImageContext => '圖片上下文';
+
+  @override
+  String get recycleBinKindCompressionSettings => '壓縮設定';
+
+  @override
+  String get recycleBinKindConfig => '設定';
+
+  @override
+  String get recycleBinOriginLocal => '本機刪除';
+
+  @override
+  String get recycleBinOriginRemote => '同步刪除';
+
+  @override
+  String get recycleBinReasonOverwritten => '被更新的版本替換';
+
+  @override
+  String get recycleBinRestore => '還原';
+
+  @override
+  String get recycleBinDeleteForever => '徹底刪除';
+
+  @override
+  String get recycleBinDeleteForeverBody => '該條目將被永久刪除，無法再還原。';
+
+  @override
+  String get recycleBinClearAll => '清空回收站';
+
+  @override
+  String get recycleBinClearAllBody => '回收站中的全部條目都將被永久刪除，無法再還原。';
+
+  @override
+  String get recycleBinRestored => '已還原';
+
+  @override
+  String get recycleBinRestoreSkipped => '該項已重新存在，未做變更';
+
+  @override
+  String get recycleBinRestoreUnreadable => '暫存的副本已損壞，無法還原';
+
+  @override
+  String get recycleBinRestoreUnsupported => '目前版本無法還原該條目';
+
+  @override
+  String get recycleBinRestoreNoWorkspace => '該檔案所屬的工作區已被刪除，沒有可以放回的位置。';
+
+  @override
+  String get recycleBinRestoreNoConversation => '該條目的對話已被刪除，沒有可以放回的位置。';
+
+  @override
+  String get recycleBinRestoreFailed => '還原失敗';
+
+  @override
+  String get recycleBinFilterAll => '全部';
+
+  @override
+  String get recycleBinFilterConversation => '對話';
+
+  @override
+  String get recycleBinFilterAssistants => '助手';
+
+  @override
+  String get recycleBinFilterSettings => '設定';
+
+  @override
+  String get recycleBinFilterFiles => '檔案';
+
+  @override
+  String get recycleBinCancel => '取消';
+
+  @override
+  String get recycleBinInfoTitle => '關於回收站';
+
+  @override
+  String get recycleBinInfoBody =>
+      '在這裡刪除的東西——對話、助手、服務商、記憶、設定項——都會留在本機，隨時可以找回。\n\n回收站不參與同步，也不會寫進備份。條目保留 90 天，或直到超過 256 MB 或 1000 條；超過後從最舊的開始清理。\n\n還原會把它記為目前時間，所以不會立刻又被上次勝出的版本覆蓋。';
+
+  @override
+  String get recycleBinInfoClose => '知道了';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '隨「$name」一起刪除的 $count 個對話';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => '全部還原';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '已還原 $restored 項，$skipped 項已存在';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '已還原 $restored 項，$failed 項未能還原';
+  }
+
+  @override
+  String get recycleBinOpenDetail => '檢視詳情';
+
+  @override
+  String get recycleBinDetailKey => '識別';
+
+  @override
+  String get recycleBinDetailOrigin => '來源';
+
+  @override
+  String get recycleBinDetailWhen => '刪除時間';
+
+  @override
+  String get recycleBinDetailReplacedWhen => '替換時間';
+
+  @override
+  String get recycleBinDetailSize => '佔用';
+
+  @override
+  String get recycleBinDetailModified => '檔案修改時間';
+
+  @override
+  String get recycleBinDetailContent => '內容';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count 行';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return '內容過大，只顯示前 $shown';
+  }
+
+  @override
+  String get recycleBinDetailBinary => '二進位檔案，無法預覽';
+
+  @override
+  String get recycleBinDetailUnreadable => '暫存的副本已損壞，讀不出內容';
+
+  @override
+  String get recycleBinDetailCopyJson => '複製 JSON';
+
+  @override
+  String get recycleBinDetailCopyText => '複製文字';
+
+  @override
+  String get recycleBinDetailCopied => '已複製';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return '該對話屬於助手「$name」，它已不在本機；還原後需要為它重新指定助手。';
+  }
+
+  @override
+  String get settingsPageSync => '便捷同步';
+
+  @override
+  String get lanSyncThisDevice => '本裝置';
+
+  @override
+  String get lanSyncListenerStarting => '正在啟動監聽…';
+
+  @override
+  String get lanSyncListenerNotRunning => '監聽未執行';
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return '監聽啟動失敗：$error';
+  }
+
+  @override
+  String get lanSyncPairSectionTitle => '配對裝置';
+
+  @override
+  String get lanSyncPairIntro => '在區域網路中的兩台裝置，一台掃描另一台顯示的二維碼配對。';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      '配對成功後會自動開始首次同步，可能耗時較長。請保持電腦端應用程式執行，手機端保持在這個應用程式前台。';
+
+  @override
+  String get lanSyncShowCode => '顯示配對二維碼';
+
+  @override
+  String get lanSyncEnterCode => '掃碼或輸入配對碼';
+
+  @override
+  String get lanSyncPairingCode => '配對碼';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return '$time 後失效';
+  }
+
+  @override
+  String get lanSyncPairingEndpointHint => '在另一台裝置上輸入以下位址';
+
+  @override
+  String get lanSyncPairingNoIpHint => '未找到區域網路位址。另一台裝置仍可憑本機的 IP 或主機名稱連線。';
+
+  @override
+  String get lanSyncHostLabel => '位址';
+
+  @override
+  String get lanSyncPortLabel => '連接埠';
+
+  @override
+  String get lanSyncPairButton => '配對';
+
+  @override
+  String get lanSyncPairAgain => '重新配對';
+
+  @override
+  String get lanSyncPairingBusy => '配對中…';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return '已與 $name 配對';
+  }
+
+  @override
+  String get lanSyncPairErrorInvalidPin => '配對碼錯誤，或對方的配對視窗已關閉。';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress => '請填寫對方裝置的位址和連接埠。';
+
+  @override
+  String get lanSyncPairErrorUnreachable => '無法連線到該裝置。請檢查位址與連接埠，並確認兩台裝置在同一網路。';
+
+  @override
+  String get lanSyncPairErrorBusy => '另一台裝置正在處理另一個配對請求，請稍後再試。';
+
+  @override
+  String get lanSyncPairErrorNoCertificate => '對方未能出示身分，配對已中止。';
+
+  @override
+  String get lanSyncPairErrorIdMismatch => '無法核實對方身分，配對已中止。';
+
+  @override
+  String get lanSyncPairErrorNoListener => '本裝置的同步監聽尚未啟動。';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return '配對失敗：$error';
+  }
+
+  @override
+  String get lanSyncScanQr => '掃描配對二維碼';
+
+  @override
+  String get lanSyncPairQrCaption => '掃碼配對，或在另一台裝置輸入下方資訊';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return '已更新與 $name 的配對';
+  }
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch => '裝置憑證與二維碼不符，已中止配對。';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr => '二維碼中沒有可用位址，請在下方輸入位址完成配對。';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr => '這不是 Cuplivo 的配對二維碼。';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => '配對二維碼內容無法解析。';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion => '二維碼版本較新，請更新應用後重試。';
+
+  @override
+  String get lanSyncClosePairing => '關閉配對視窗';
+
+  @override
+  String get lanSyncPairedDevices => '已配對裝置';
+
+  @override
+  String get lanSyncWorkspaces => '工作區';
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      '不同步 .git 與相依/建置目錄以節省時間。超過 2,000 個檔案的工作區不同步內容。工作區記錄始終同步，開關只控制檔案：關閉後該資料夾不會被傳送，也不會被同步刪除。';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count 個正在同步內容';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => '同步中';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => '過大';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => '無法讀取';
+
+  @override
+  String get lanSyncWorkspaceStatusOff => '已關閉';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count 個檔案';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count+ 個檔案';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncNoDevices => '還沒有已配對的裝置。配對後即可開始同步。';
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformUnknown => '未知裝置';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return '上次同步 $time';
+  }
+
+  @override
+  String get lanSyncNeverSynced => '從未同步';
+
+  @override
+  String get lanSyncJustSynced => '剛剛同步';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n 分鐘前';
+  }
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n 小時前';
+  }
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n 天前';
+  }
+
+  @override
+  String get lanSyncSyncNow => '立即同步';
+
+  @override
+  String get lanSyncOnline => '線上';
+
+  @override
+  String get lanSyncOnlineFromSession => '線上——上次同步成功連上';
+
+  @override
+  String get lanSyncOfflineFromSession => '離線——上次同步沒能連上';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return '正在連線 $address…';
+  }
+
+  @override
+  String get lanSyncOffline => '離線';
+
+  @override
+  String get lanSyncUpToDate => '已是最新';
+
+  @override
+  String get lanSyncPhaseConnecting => '正在連線…';
+
+  @override
+  String get lanSyncPhaseExchanging => '正在比對資料…';
+
+  @override
+  String get lanSyncPhasePreparing => '正在準備…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return '正在傳送 $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return '正在接收 $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => '正在傳送變更…';
+
+  @override
+  String get lanSyncPhaseReceiving => '正在接收變更…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return '正在下載檔案…（$done/$total）';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => '正在下載檔案…';
+
+  @override
+  String get lanSyncPhaseApplying => '正在套用變更…';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      '首次同步進行中——請保持兩台裝置喚醒、Cuplivo 保持開啟（手機端請保持前台），直到同步完成。';
+
+  @override
+  String get lanSyncRename => '重新命名';
+
+  @override
+  String get lanSyncRenameTitle => '裝置名稱';
+
+  @override
+  String get lanSyncEditAddress => '修改位址';
+
+  @override
+  String get lanSyncAddressCopied => '位址已複製';
+
+  @override
+  String get lanSyncUnpair => '取消配對';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return '取消與 $name 的配對？';
+  }
+
+  @override
+  String get lanSyncUnpairConfirmBody => '對話在兩台裝置上都會保留，只是不再與它同步，直到重新配對。';
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '傳送 $n';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '接收 $n';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n 條訊息';
+  }
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n 條訊息';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n 個對話';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n 項延後';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n 個實體';
+  }
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n 項偏好';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n 個檔案 · $size';
+  }
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n 個檔案';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n 個技能';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n 處技能修改被覆蓋';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return '$n 個檔案在對方裝置上缺失';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '$count 個工作區檔案';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '$count 個工作區檔案 · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-$count 個工作區檔案';
+  }
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '$count 處工作區檔案修改被覆蓋';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '$count 個工作區檔案未能套用';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '$count 個工作區未同步檔案';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '已保留 $count 個工作區資料夾（開關已關閉或含未同步檔案）';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '已略過 $count 項刪除（本機內容已變更）';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '$n 條本地記錄被對端更新的版本覆蓋（可在回收站還原）';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n 個對話的壓縮歷史、圖片上下文開關或壓縮設定被對端較新的版本取代';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return '兩台設備的時鐘相差約 $n 分鐘，請校準設備時鐘後重新同步';
+  }
+
+  @override
+  String get lanSyncReportUnreachable =>
+      '同步失敗：無法連線到對方裝置。它可能已離線或換了網路——重新掃描它的二維碼，或在卡片上修改位址。';
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      '同步失敗：沒有記錄對方裝置的位址。請重新掃描它的二維碼，或在卡片上填寫位址。';
+
+  @override
+  String get lanSyncReportTimeout => '同步失敗：對方裝置停止回應。';
+
+  @override
+  String get lanSyncReportPeerError => '同步失敗：對方裝置回報了錯誤。';
+
+  @override
+  String get lanSyncReportInternal => '同步失敗，詳情見日誌。';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer => '對方資料庫版本較新。請先更新本裝置再同步。';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown => '對方使用不同的同步協定。請將兩台裝置都更新到最新版本。';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      '本裝置與對方對這次配對的記錄已不一致——對方解除了配對，或重新配對沒有在兩台裝置上完成。請在兩台裝置上重新配對。';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch => '對方裝置的身分不一致。請在兩台裝置上重新配對。';
+
+  @override
+  String get lanSyncRefusedBusy => '另一個同步工作階段正在進行，請稍後再試。';
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows 防火牆';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return '連接埠 $port 的入站規則需要一次管理員授權。';
+  }
+
+  @override
+  String get lanSyncFirewallFix => '允許存取（UAC）';
+
+  @override
+  String get lanSyncFirewallFixed => '入站存取已允許。';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return '已與 $name 同步';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => '詳情';
+
+  @override
+  String get lanSyncNever => '從未';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => '暫時連不上';
+
+  @override
+  String get lanSyncListening => '監聽中';
+
+  @override
+  String get lanSyncCopy => '複製';
+
+  @override
+  String get lanSyncMoreActions => '更多操作';
+
+  @override
+  String get lanSyncEndpointTip =>
+      '每個位址一塊：點名稱可重新命名，點延遲看詳情（最近測量、成功次數、新增時間），在詳情裡可以修改位址或刪除它。';
+
+  @override
+  String get lanSyncJustNow => '剛剛';
+
+  @override
+  String get lanSyncShowAddresses => '位址';
+
+  @override
+  String get lanSyncPairTrustTip =>
+      '配對碼只在信任的網路上使用：輸入配對碼能擋住被動竊聽，擋不住中間人；二維碼把對方憑證指紋帶過來，所以更穩妥。';
+
+  @override
+  String get lanSyncNoAddress => '還沒有記住這個裝置的位址。';
+
+  @override
+  String get lanSyncAddAddress => '新增位址';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return '本機已記住該裝置的 $count 個位址，請先刪除一個再新增。';
+  }
+
+  @override
+  String get lanSyncRenameEndpointTitle => '位址名稱';
+
+  @override
+  String get lanSyncRenameEndpointHint => '例如：家中網路';
+
+  @override
+  String get lanSyncEndpointLatency => '延遲';
+
+  @override
+  String get lanSyncEndpointLastMeasured => '最近測量';
+
+  @override
+  String get lanSyncEndpointLastReached => '最近連通';
+
+  @override
+  String get lanSyncEndpointSuccessCount => '成功連線';
+
+  @override
+  String get lanSyncEndpointAddedAt => '新增於';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n 次';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => '刪除此位址';
+
+  @override
+  String get lanSyncEndpointUnreachable => '連不上';
+
+  @override
+  String get lanSyncSupersededByPeer => '這次同步由另一台裝置發起。';
+
+  @override
+  String get assistantEditProactiveCareEnableTitle => '主動關懷';
+
+  @override
+  String get assistantEditProactiveCareDefaultDescription => '未單獨設定的對話預設跟隨此開關';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
+      '時間決策所用訊息條數';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
+      '決定下次主動發訊息時間時，最多傳送給決策模型的最近歷史訊息數量';
+
+  @override
+  String get assistantEditProactiveCareConversationTimesTitle => '各對話下次來信時間';
+
+  @override
+  String get assistantEditProactiveCareNoEligibleConversations => '此助手暫無已開啟的對話';
+
+  @override
+  String assistantEditProactiveCareConversationTimeFuture(String time) {
+    return '未來 · $time';
+  }
+
+  @override
+  String assistantEditProactiveCareConversationTimeExpired(String time) {
+    return '已過期 · $time';
+  }
+
+  @override
+  String get assistantEditProactiveCareConversationTimeUnset => '未設定';
+
+  @override
+  String get assistantEditProactiveCarePermissionsTitle => 'Android 執行條件';
+
+  @override
+  String get assistantEditProactiveCareNotificationsTitle => '通知';
+
+  @override
+  String get assistantEditProactiveCareExactAlarmTitle => '精確鬧鐘';
+
+  @override
+  String get assistantEditProactiveCareAutoStartTitle => '自動啟動';
+
+  @override
+  String get assistantEditProactiveCareBatteryTitle => '忽略電池最佳化';
+
+  @override
+  String get assistantEditProactiveCarePermissionRequired => '必需';
+
+  @override
+  String get assistantEditProactiveCarePermissionRecommended => '建議';
+
+  @override
+  String get assistantEditProactiveCarePermissionReady => '已就緒';
+
+  @override
+  String get assistantEditProactiveCarePermissionMissing => '點擊取得權限';
+
+  @override
+  String get assistantEditProactiveCarePermissionManual => '需手動確認';
+
+  @override
+  String get assistantEditProactiveCarePermissionUnknown => '未知';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeTitle => '下次助手主動發訊息時間';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeUnset => '未設定';
+
+  @override
+  String get assistantEditProactiveCarePromptTitle => '主動關懷提示詞';
+
+  @override
+  String get assistantEditProactiveCarePromptHint => '助手主動發訊息時使用的提示詞';
+
+  @override
+  String get assistantEditProactiveCarePromptDefault =>
+      '請根據助手的角色設定、上下文、以及目前時間，給使用者發一條訊息';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptTitle => '決策時間功能說明提示詞';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptDefault =>
+      '你是一個角色扮演場景的導演，負責判斷助手（assistant）下一次應主動向使用者發訊息的時間。\n\n【功能說明】\n· 主動發訊息：助手可在設定時間主動向使用者發送訊息，無需使用者提問。\n· 若不設定主動發訊息的時間，則助手無法在使用者不發言的情況下主動發送任何訊息。\n· 你需要評估當前設定的下次發訊息時間：若認為無需調整，則保持原時間；否則進行修改。\n\n【注意】\n· 只考慮助手的視角看到的資訊，不考慮使用者的視角。\n\n【考慮角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情況下，應主動向使用者報備或打招呼。\n2. 若上下文中提到助手因睡著、忙碌等原因未能及時查看使用者的訊息，則應設定在助手睡醒或忙完後，主動給使用者發一條訊息。\n3. 若上下文中提到助手需要在某個時間點監督或提醒使用者，則設定在該時間點主動發訊息。\n4. 當一個話題尚未聊完時，需要假設：使用者在助手最後一條訊息發出後始終沒有回覆，那麼助手應在什麼時間主動發訊息？請據此設定時間。\n\n【示例】\n1. 聊天記錄中，使用者凌晨發訊息稱自己失眠，預計早上10:30起床，但助手沒有失眠，會按正常時間（如8:30）起床。此時應將主動發訊息時間設為助手的起床時間。\n2. 聊天記錄中，使用者與助手正在聊考試話題。你在8:30看到的最後一條訊息是助手在8:30發出的一個提問。依據第4條規則，需考慮使用者一直未回覆的情況，助手應在10分鐘之內主動發訊息追問。';
+
+  @override
+  String get assistantEditProactiveCareDateTimePickerTitle => '選擇日期和時間';
+
+  @override
+  String get assistantEditProactiveCareTimeMustBeFuture => '請選擇未來的時間。';
+
+  @override
+  String get conversationProactiveCareTitle => '對話主動關懷';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOn => '跟隨助手設定：已開啟';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOff => '跟隨助手設定：已關閉';
+
+  @override
+  String get conversationProactiveCareExplicitOn => '對話設定：已開啟';
+
+  @override
+  String get conversationProactiveCareExplicitOff => '對話設定：已關閉';
+
+  @override
+  String get conversationProactiveCareRestoreFollowing => '跟隨助手設定';
+
+  @override
+  String get conversationProactiveCareClearTime => '清除下次發訊息時間';
+
+  @override
+  String get conversationProactiveCareUpdateFailed => '無法更新對話主動關懷設定。';
+
+  @override
+  String get defaultModelPageProactiveCareModelTitle => 'Ta的來信決策模型';
+
+  @override
+  String get defaultModelPageProactiveCareModelSubtitle => '用於決定助手何時主動發訊息的模型';
+
+  @override
+  String get proactiveCareFailedNotificationBody =>
+      '主動關懷訊息生成失敗，請開啟應用程式檢查模型配置與網路。';
+
+  @override
+  String get proactiveCareLetterArrivalBody => 'Ta的來信已到達，開啟應用程式即可查看。';
+
+  @override
+  String get assistantEditPageRoleplayTab => '角色扮演';
+
+  @override
+  String get assistantEditProactiveCareFeatureTitle => 'Ta的來信';
+
+  @override
+  String get settingsPageChatOwners => '助手與群組';
+
+  @override
+  String get settingsPageChatOwnersCreate => '新增';
+
+  @override
+  String get chatOwnersSeparate => '分開顯示';
+
+  @override
+  String get chatOwnersSectionAssistants => '助手';
+
+  @override
+  String get chatOwnersSectionGroups => '群組';
+
+  @override
+  String get chatOwnerCreateAssistant => '新增助手';
+
+  @override
+  String get recycleBinKindGroup => '群組';
+
+  @override
+  String get recycleBinFilterGroups => '群組';
+
+  @override
+  String get groupChatTitle => '群組聊天';
+
+  @override
+  String get groupChatCreate => '新增群組聊天';
+
+  @override
+  String get groupChatCreateHint => '至少選擇一位助手';
+
+  @override
+  String get groupChatNameHint => '群組名稱';
+
+  @override
+  String get groupChatChangeAvatar => '更換群組頭像';
+
+  @override
+  String get groupChatMembers => '成員';
+
+  @override
+  String get groupChatMembersEmpty => '尚無成員';
+
+  @override
+  String get groupChatInvite => '邀請助手';
+
+  @override
+  String get groupChatNoAssistantToInvite => '所有助手都已在此群組中';
+
+  @override
+  String get groupChatSave => '儲存';
+
+  @override
+  String get groupChatCancel => '取消';
+
+  @override
+  String get groupChatSettingsTitle => '群組設定';
+
+  @override
+  String get groupChatBack => '返回';
+
+  @override
+  String get groupChatOrchestration => '發言編排';
+
+  @override
+  String get groupChatDirectorTitle => '導演模型';
+
+  @override
+  String get groupChatDirectorSubtitle => '選擇下一位發言者的模型，建議選擇快速且低成本的模型';
+
+  @override
+  String get groupChatDirectorFollowDefault => '跟隨預設模型';
+
+  @override
+  String get groupChatMaxTurnsTitle => '每輪最多發言';
+
+  @override
+  String get groupChatMaxTurnsSubtitle => '一則訊息最多由幾位成員回覆';
+
+  @override
+  String get groupChatRemoveMember => '移出';
+
+  @override
+  String get groupChatRemoveMemberTitle => '移出助手';
+
+  @override
+  String get groupChatRemoveMemberContent => '該助手將不再參與此群組。';
+
+  @override
+  String get groupChatDelete => '刪除群組聊天';
+
+  @override
+  String get groupChatDeleteTitle => '刪除此群組聊天？';
+
+  @override
+  String get groupChatDeleteContent => '群組及其全部話題會一起移入回收站。';
+
+  @override
+  String get groupChatDeleted => '群組聊天已移入回收站';
+
+  @override
+  String get groupChatUnavailable => '找不到此群組聊天的設定，請到回收站還原。';
+
+  @override
+  String get groupChatNewTopic => '新話題';
+
+  @override
+  String get groupChatRemovedMember => '已刪除的助手';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      '導演模型無法使用，已由首位成員回覆一次。請檢查預設模型設定。';
+
+  @override
+  String get groupChatUnavailableWarning => '此群組聊天沒有可用的成員。';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => '導演模型';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      '決定群組聊天中下一位發言者，建議選擇快速且低成本的模型';
+
+  @override
+  String get subagentConfigSubtitle => '在本會話自己的工作區裡派一個分身去做完一件任務。';
+
+  @override
+  String get subagentConfigDepth => '深度';
+
+  @override
+  String get subagentConfigDepthDescription => '允許子代理再派子代理的層數';
+
+  @override
+  String get subagentConfigDepthOne => '子代理不可再派子代理';
+
+  @override
+  String get subagentConfigDepthTwo => '子代理可以再派一層';
+
+  @override
+  String get subagentConfigDepthThree => '子代理最多再派兩層';
+
+  @override
+  String get subagentConfigModel => '模型';
+
+  @override
+  String get subagentConfigModelDescription => '用哪個模型跑子代理';
+
+  @override
+  String get subagentConfigModelInherit => '繼承本助手';
+
+  @override
+  String get subagentConfigTargets => '可委派的目標';
+
+  @override
+  String get subagentConfigTargetsDescription => '可作為子代理的助手';
+
+  @override
+  String get subagentConfigTargetsSelf => '本助手';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '本助手 + $count 個';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '派給本助手的分身，總是可以';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '與目前助手同提示、同模型、同工具';
+
+  @override
+  String get subagentConfigTargetsAlways => '總是';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '還可以指名';
+
+  @override
+  String get subagentConfigTargetsFooter => '不勾任何人，就是只派給本助手。';
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 目標 $targets 個 · 深度 $depth';
+  }
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 深度 $depth';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '查看主對話 · $label';
+  }
+
+  @override
+  String get subagentEscalation => '子代理提權存取';
+
+  @override
+  String get subagentEscalationAsk => '詢問';
+
+  @override
+  String get subagentEscalationDeny => '始終拒絕';
+
+  @override
+  String get subagentEscalationAllow => '始終允許';
+
+  @override
+  String get remoteSyncTabLan => '區域網路同步';
+
+  @override
+  String get remoteSyncTabRemote => '遠端同步（實驗性）';
+
+  @override
+  String get remoteSyncThisDevice => '本裝置';
+
+  @override
+  String get remoteSyncStatusRunning => '執行中';
+
+  @override
+  String get remoteSyncStatusStarting => '啟動中…';
+
+  @override
+  String get remoteSyncStatusStopped => '未啟動';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return '啟動失敗：$error';
+  }
+
+  @override
+  String get remoteSyncPairSectionTitle => '配對裝置';
+
+  @override
+  String get remoteSyncPairIntro => '兩台裝置可以在任意網路下配對：一台顯示遠端配對二維碼，另一台掃碼或貼上地址。';
+
+  @override
+  String get remoteSyncShowCode => '顯示遠端配對二維碼';
+
+  @override
+  String get remoteSyncEnterCode => '掃碼或貼上配對碼';
+
+  @override
+  String get remoteSyncPairingCode => '遠端配對碼';
+
+  @override
+  String get remoteSyncAddressLabel => '遠端地址';
+
+  @override
+  String get remoteSyncAddressHint => '貼上另一台裝置顯示的遠端地址';
+
+  @override
+  String get remoteSyncAddressNote => '遠端地址是一長串字元，建議直接掃碼；無法掃碼時，可從另一台裝置複製後貼到此處。';
+
+  @override
+  String get remoteSyncShowAddress => '顯示地址';
+
+  @override
+  String get remoteSyncCopyAddress => '複製地址';
+
+  @override
+  String get remoteSyncAddressCopied => '遠端地址已複製';
+
+  @override
+  String get remoteSyncAddressEmpty => '暫時無法取得本機的遠端地址，請稍後再試。';
+
+  @override
+  String get remoteSyncPhaseConnecting => '正在透過遠端通道連線…';
+
+  @override
+  String get remoteSyncPairedDevices => '已配對裝置';
+
+  @override
+  String get remoteSyncNoDevices => '還沒有透過遠端同步配對的裝置。';
+
+  @override
+  String get remoteSyncEndpointRemote => '遠端（tailcat）';
+
+  @override
+  String get remoteSyncKeySection => '遠端金鑰';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      '遠端同步使用固定的遠端身分，本機遠端地址在重新啟動後維持不變。重設金鑰會更換該地址：透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
+
+  @override
+  String get remoteSyncResetKey => '重設金鑰';
+
+  @override
+  String get remoteSyncResetTitle => '重設遠端金鑰？';
+
+  @override
+  String get remoteSyncResetBody => '本機會取得新的遠端地址。透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
+
+  @override
+  String get remoteSyncResetDone => '遠端金鑰已重設';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return '重設遠端金鑰失敗：$error';
+  }
+
+  @override
+  String get remoteSyncAboutSection => '關於遠端同步';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      '遠端同步基於 tailcat，裝置之間傳輸的資料使用 WireGuard 加密。';
+
+  @override
+  String get remoteSyncLearnMore => '瞭解更多';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      '大多數情況下，裝置會透過 P2P 打洞直連，體驗與區域網路同步幾乎無差別；少數打洞失敗時，資料會經 Tailscale 官方 DERP 伺服器中轉，內容仍為 WireGuard 加密。Cuplivo 目前沒有自建 DERP 伺服器；如你願意提供境內合規的 DERP 伺服器，歡迎聯絡我們。';
+
+  @override
+  String get remoteSyncContactUs => '聯絡我們';
+
+  @override
+  String get remoteSyncMetadataNote => 'DERP 中繼只能看到連線中繼資料，無法解密同步內容。';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress => '請輸入有效的遠端地址。';
+
+  @override
+  String get remoteSyncPairErrorUnavailable => '遠端同步目前無法使用，請稍後再試。';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return '遠端配對失敗：$error';
+  }
+
+  @override
+  String get remoteSyncQrErrorNotTailcat => '這不是遠端配對二維碼。';
+
+  @override
+  String get remoteSyncQrErrorBadVersion => '此遠端配對二維碼來自較新的版本，請先更新應用程式再試一次。';
+
+  @override
+  String get remoteSyncQrErrorMalformed => '無法讀取此遠端配對二維碼。';
+
+  @override
+  String get assistantHarnessDefaultName => 'DeepSeek Harness';
+
+  @override
+  String get assistantHarnessRemoteSubtitle => '遠端連線的 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessWebUiUrlLabel =>
+      '請輸入 DeepSeek Harness 的 WebUI 存取連結';
+
+  @override
+  String get assistantHarnessWebUiUrlHint => 'https://dsh-e2e.example.com';
+
+  @override
+  String get assistantHarnessWebUiUrlHelper =>
+      '適用於與 DeepSeek Harness 處於同一區域網路，或 DeepSeek Harness 暴露在公網上的情況。';
+
+  @override
+  String get assistantHarnessConfirm => '確認';
+
+  @override
+  String get assistantHarnessConnected => '已連線';
+
+  @override
+  String get assistantHarnessChecking => '連線中…';
+
+  @override
+  String get assistantHarnessConnectionFailed => '連線失敗，請檢查連結和網路後重試。';
+
+  @override
+  String get assistantHarnessInvalidUrl => '請輸入有效的 WebUI 存取連結。';
+
+  @override
+  String get assistantHarnessMissingToken =>
+      '連結缺少 token，請貼上 dsh web 輸出的完整存取連結。';
+
+  @override
+  String get assistantHarnessRejected =>
+      'DeepSeek Harness 拒絕了該連結，請確認 token 是否仍然有效。';
+
+  @override
+  String get assistantHarnessUnreachable => '無法存取該連結，請檢查位址和網路。';
+
+  @override
+  String get assistantHarnessApiUnavailable => 'DeepSeek Harness 的介面沒有回應。';
+
+  @override
+  String get assistantHarnessLoadFailed => '無法載入 DeepSeek Harness。';
+
+  @override
+  String get assistantHarnessUnsupportedPlatform => '目前平台不支援內嵌 WebView。';
+
+  @override
+  String get assistantHarnessOpenInBrowser => '在瀏覽器中開啟';
+
+  @override
+  String get assistantHarnessRetry => '重試';
+
+  @override
+  String get assistantHarnessConnectionMethodLabel => '連線方式';
+
+  @override
+  String get assistantHarnessMethodLink => '公網連結';
+
+  @override
+  String get assistantHarnessMethodTailcat => 'ds-hu 外掛';
+
+  @override
+  String get assistantHarnessTailcatAddressLabel => '填寫 tailcat 位址';
+
+  @override
+  String get assistantHarnessTailcatAddressHint =>
+      'tailcat forward tc… 18080:13080';
+
+  @override
+  String get assistantHarnessTailcatAddressHelper =>
+      '在 DeepSeek Harness 側邊欄開啟「遠端存取」，複製 tailcat 位址或配對指令。';
+
+  @override
+  String get assistantHarnessTailcatInvalidAddress =>
+      '填寫「遠端存取」頁面上顯示的 tailcat 位址或配對指令。';
+
+  @override
+  String get assistantHarnessTailcatUnavailable => '無法建立 tailcat 隧道，請檢查位址和網路。';
+
+  @override
+  String get assistantHarnessTailcatUnsupported => '目前平台不支援 tailcat 連線。';
+
+  @override
+  String get assistantHarnessTailcatOpening => '正在建立 tailcat 隧道…';
+
+  @override
+  String get assistantHarnessTailcatScanButton => '掃描 QR Code';
+
+  @override
+  String get assistantHarnessTailcatKeyLabel => '本機公鑰（白名單）';
+
+  @override
+  String get assistantHarnessTailcatKeyHelper =>
+      '在 DeepSeek Harness 的「Remote access → Security」加入此公鑰，即可只允許清單中的裝置連線；未加入白名單時僅憑位址即可連線。';
+
+  @override
+  String get assistantHarnessTailcatKeyPreparing => '正在準備本機公鑰…';
+
+  @override
+  String get assistantHarnessTailcatKeyFailed => '無法準備本機公鑰。';
+
+  @override
+  String get assistantHarnessTailcatKeyCopied => '公鑰已複製';
+
+  @override
+  String get assistantHarnessTailcatPluginNote =>
+      '透過外掛即可遠端存取：只需在 DeepSeek Harness 上安裝 @ds-hu/dsh-tailcat-remote，Cuplivo 就能開啟它的 WebUI，無需對外開放連接埠。';
 }

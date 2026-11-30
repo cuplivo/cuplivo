@@ -34487,6 +34487,3684 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move it outside the loop so all three retries share the same key and the server can detect duplicates.'**
   String get tokenUsagePreviewDesktop;
+
+  /// Label of the row that holds what this assistant is for. Read by delegation targets and the group chat director, never shown in the chat itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get assistantEditDescriptionTitle;
+
+  /// Says who reads the description and that it is optional. Shown behind the row's help icon and under the field.
+  ///
+  /// In en, this message translates to:
+  /// **'Only read when scheduling group chats and subagents. Leave it empty if you use neither.'**
+  String get assistantEditDescriptionTip;
+
+  /// Placeholder inside the description field; teaches what to write (what it does, not who it is).
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Write SQL from a request and explain the query plan'**
+  String get assistantEditDescriptionHint;
+
+  /// Value of the description row when one is written; the row does not preview the text because any useful preview would push the label off a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get assistantEditDescriptionSet;
+
+  /// Tooltip of the tools icon in the desktop navigation rail; opens the app's tool list, where the Markdown image tool lives.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get toolsMenuTooltip;
+
+  /// Title of the page that renders Markdown text into one picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown image'**
+  String get markdownExportTitle;
+
+  /// Tab label for the Markdown source editor in the Markdown image tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get markdownExportEditTab;
+
+  /// Tab label for the rendered preview in the Markdown image tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get markdownExportPreviewTab;
+
+  /// Placeholder in the empty Markdown editor: what the user can do.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Markdown, or import a .md file'**
+  String get markdownExportHint;
+
+  /// Preview pane's empty state before there is any Markdown to render.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to preview yet'**
+  String get markdownExportPreviewEmpty;
+
+  /// Button that imports a .md file into the Markdown image tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get markdownExportImport;
+
+  /// Button that pastes the clipboard into the Markdown editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get markdownExportPaste;
+
+  /// Label above the text-size choice for the rendered picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get markdownExportTextSize;
+
+  /// Text-size option: small.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get markdownExportTextSizeSmall;
+
+  /// Text-size option: standard (the default).
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get markdownExportTextSizeStandard;
+
+  /// Text-size option: large.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get markdownExportTextSizeLarge;
+
+  /// Tooltip on the preview's toggle while the source is shown; pressing it hides the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide source'**
+  String get markdownExportHideSource;
+
+  /// Tooltip on the preview's toggle while the source is hidden; pressing it shows the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Show source'**
+  String get markdownExportShowSource;
+
+  /// Notice shown when a long document is captured below the normal 3x scale so it still fits in one image.
+  ///
+  /// In en, this message translates to:
+  /// **'Long document: drawn at a lower resolution so it still fits one picture'**
+  String get markdownExportReducedResolution;
+
+  /// Button that captures the preview and saves it as one image.
+  ///
+  /// In en, this message translates to:
+  /// **'Export image'**
+  String get markdownExportExportImage;
+
+  /// Overlay shown while a file is dragged over the Markdown image tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to import Markdown'**
+  String get markdownExportDropHint;
+
+  /// Error when the dropped or picked file is not a Markdown text file.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Markdown text files are supported'**
+  String get markdownExportUnsupportedFile;
+
+  /// Error when an imported file could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'This file could not be read'**
+  String get markdownExportReadFailed;
+
+  /// Message when the clipboard holds nothing the Markdown editor can paste.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard has nothing this tool can use'**
+  String get markdownExportNothingToPaste;
+
+  /// Section label above the backup-target choice: which app the archive is written for.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup target'**
+  String get backupPageTargetTitle;
+
+  /// Backup target option: a Cuplivo archive, restorable here with every kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuplivo'**
+  String get backupPageTargetCuplivo;
+
+  /// One-line explanation under the Cuplivo backup target.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything this version can restore, group chats included'**
+  String get backupPageTargetCuplivoNote;
+
+  /// Backup target option: an archive every Kelivo release from {version} on can import.
+  ///
+  /// In en, this message translates to:
+  /// **'Kelivo {version}+'**
+  String backupPageTargetKelivo(String version);
+
+  /// One-line explanation under the Kelivo backup target: it imports there, but group chats are not in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Imports into Kelivo, but group chats are lost'**
+  String get backupPageTargetKelivoNote;
+
+  /// Shown in the tools panel when the member on show runs a model that cannot call tools.
+  ///
+  /// In en, this message translates to:
+  /// **'This member\'s model cannot call tools.'**
+  String get chatToolsEmptyModelCannotUseTools;
+
+  /// Shown in the tools panel when the member on show has no tools switched on.
+  ///
+  /// In en, this message translates to:
+  /// **'This member has no tools switched on.'**
+  String get chatToolsEmptyNoToolsEnabled;
+
+  /// Tool-call title for a delegation; {label} is the model's short name for the job.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate: {label}'**
+  String chatMessageWidgetDelegate(String label);
+
+  /// Tool-call title for a delegation the model handed to another assistant; {assistant} is that assistant's name and {label} the short name for the job.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate {assistant}: {label}'**
+  String chatMessageWidgetDelegateTo(String assistant, String label);
+
+  /// Divider label where a finished subagent's result appears in the parent conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent finished'**
+  String get subagentResultCompleted;
+
+  /// Divider label for a subagent whose run ended in an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent failed'**
+  String get subagentResultFailed;
+
+  /// Divider label for a subagent the user stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent cancelled'**
+  String get subagentResultCancelled;
+
+  /// Divider label for a subagent whose run the app stopped (for example a restart).
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent interrupted'**
+  String get subagentResultInterrupted;
+
+  /// Divider label for a message the subagent sent in its parent conversation; the sender's conversation title follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent message'**
+  String get subagentMailLabel;
+
+  /// Divider label for a message the delegator sent into a subagent conversation; the sender's conversation title follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegator message'**
+  String get subagentMailDelegatorLabel;
+
+  /// Button in a subagent message dialog; opens the conversation the message came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get subagentMailOpenConversation;
+
+  /// Button in a subagent message dialog; copies the message text.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get subagentMailCopy;
+
+  /// Confirmation shown after a subagent message is copied to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get subagentMailCopied;
+
+  /// Progress line above the composer while one subagent works; {elapsed} is like 13.3s, {label} is the job's short name.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent running ({elapsed}) {label}'**
+  String subagentStripRunning(String elapsed, String label);
+
+  /// Progress line above the composer while several subagents work and none of them needs the user.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagents running: {count}'**
+  String subagentStripRunningMany(int count);
+
+  /// Progress line while one subagent is parked on a question or approval in its own conversation; {label} is the job's short name.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent waiting for you · {label}'**
+  String subagentStripWaiting(String label);
+
+  /// Progress line while several subagents exist and at least one waits for the user; {count} is the total, {running} how many are still working.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} subagents ({running} running)'**
+  String subagentStripCounts(int count, int running);
+
+  /// Progress line while one subagent is blocked on a tool approval in its own conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent waiting for approval · {label}'**
+  String subagentStripWaitingApproval(String label);
+
+  /// Title of the panel listing the subagents of this conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagents'**
+  String get subagentPanelTitle;
+
+  /// Shown in the subagent panel when this process has never delegated anything here.
+  ///
+  /// In en, this message translates to:
+  /// **'No subagents in this conversation yet.'**
+  String get subagentPanelEmpty;
+
+  /// Short tag beside a conversation's title in the sidebar, saying this chat is a delegated task rather than one the user started.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent'**
+  String get subagentTag;
+
+  /// State word for a subagent that is still working, shown at the right of its row in the panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get subagentPanelRunning;
+
+  /// State word for a subagent whose question is waiting for the user to answer it.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get subagentPanelWaitingAnswer;
+
+  /// State word for a subagent whose tool call is waiting for the user's approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get subagentPanelWaitingApproval;
+
+  /// State word for a subagent that finished successfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get subagentPanelCompleted;
+
+  /// State word for a subagent whose run ended in an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get subagentPanelFailed;
+
+  /// State word for a subagent the user stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get subagentPanelCancelled;
+
+  /// State word for a subagent whose run the app stopped, for example when the app restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get subagentPanelInterrupted;
+
+  /// How long one subagent ran, shown at the end of its row in the panel.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m {seconds}s'**
+  String subagentPanelElapsed(int minutes, int seconds);
+
+  /// Tooltip of the composer's overflow button, which holds the actions that did not fit.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get chatInputBarOverflowTooltip;
+
+  /// Label for the toggle switch that keeps an MCP server on this device: a held row is neither offered to a paired device nor overwritten by one.
+  ///
+  /// In en, this message translates to:
+  /// **'This device only'**
+  String get mcpServerEditSheetLocalOnlyLabel;
+
+  /// Warning shown after saving an MCP server whose "this device only" switch could not be written. The server itself was saved; the message says what did not happen, so the user knows the server is still shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but this server could not be held on this device.'**
+  String get mcpServerEditSheetLocalOnlySaveFailed;
+
+  /// Model type segment and model tag for a decision model: it answers typed yes/no or choice questions with probabilities and never generates chat text.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision'**
+  String get modelDetailSheetDecisionType;
+
+  /// Label of the segmented control that picks which decision protocol a decision model speaks (System One or OpenAI decisions).
+  ///
+  /// In en, this message translates to:
+  /// **'Decision API'**
+  String get modelDetailSheetDecisionDialectLabel;
+
+  /// Label of the optional field that overrides the endpoint address of a decision model.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision URL'**
+  String get modelDetailSheetDecisionUrlLabel;
+
+  /// Placeholder of the decision address field: leaving it empty appends the dialect's default path to the provider URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty: appended to the provider URL'**
+  String get modelDetailSheetDecisionUrlHint;
+
+  /// First paragraph of the help sheet behind the info icon next to the decision address field: some providers serve decision models on a separate endpoint, so the default address has to be overridden.
+  ///
+  /// In en, this message translates to:
+  /// **'Some providers serve decision models on their own endpoint; enter the path to override the default address.'**
+  String get modelDetailSheetDecisionUrlHelp;
+
+  /// Button in the decision address help sheet that writes the shown example path into the address field.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get modelDetailSheetDecisionUrlFill;
+
+  /// Small tag in the decision address help sheet marking the example row that matches the current provider's host.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get modelDetailSheetDecisionUrlCurrent;
+
+  /// Name of Alibaba's Bailian model platform, used as the provider name of a decision address example.
+  ///
+  /// In en, this message translates to:
+  /// **'Bailian'**
+  String get modelDetailSheetDecisionUrlBailian;
+
+  /// Label of the button that zooms the image in.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom In'**
+  String get imageViewerPageZoomInButton;
+
+  /// Label of the button that zooms the image out.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom Out'**
+  String get imageViewerPageZoomOutButton;
+
+  /// Label of the button that resets the image zoom to its default level.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Zoom'**
+  String get imageViewerPageResetZoomButton;
+
+  /// Label of the button that mirrors the image left-to-right.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip Horizontal'**
+  String get imageViewerPageFlipHorizontalButton;
+
+  /// Label of the button that mirrors the image top-to-bottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip Vertical'**
+  String get imageViewerPageFlipVerticalButton;
+
+  /// Label of the button that rotates the image counterclockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate Left'**
+  String get imageViewerPageRotateLeftButton;
+
+  /// Label of the button that rotates the image clockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate Right'**
+  String get imageViewerPageRotateRightButton;
+
+  /// Row in the token detail popup showing time to first token in seconds; {value} is the formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}s (first token)'**
+  String tokenDetailFirstToken(String value);
+
+  /// Notification title while a proactive-care letter is being written, shown on the platform notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing a letter'**
+  String get backgroundCareLetter;
+
+  /// Notification body while a proactive-care letter is being generated in the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing your letter'**
+  String get backgroundCareWorking;
+
+  /// Browser agent status chip label shown when an operation timed out and the AI was paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation timed out; AI paused'**
+  String get browserAgentTimedOut;
+
+  /// Header of the card that holds a picture the assistant is generating inside its reply; the UI appends the elapsed time.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustration'**
+  String get imageJobTitle;
+
+  /// Header of the same card when the picture could not be generated; a sentence explaining why follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustration failed'**
+  String get imageJobFailed;
+
+  /// Header of the same card when the app closed before the picture arrived; nothing is retried automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustration interrupted'**
+  String get imageJobInterrupted;
+
+  /// Name of the drawing capability in the assistant's local-tool list.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing'**
+  String get assistantEditLocalToolImageTitle;
+
+  /// Name of the delegation capability in the assistant's local-tool list.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent'**
+  String get assistantEditLocalToolDelegateTitle;
+
+  /// Name of the capability that blocks until a delegated task finishes.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for task'**
+  String get assistantEditLocalToolAwaitJobTitle;
+
+  /// Tool-call card title for a message one side of a delegation sends to the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Send message'**
+  String get assistantEditLocalToolSendMessageTitle;
+
+  /// Tool-call card title for asking a subagent to stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop subagent'**
+  String get assistantEditLocalToolInterruptTitle;
+
+  /// Settings row for choosing the model that draws pictures.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Model'**
+  String get defaultModelPageImageModelTitle;
+
+  /// Explains that the drawing model is optional and that leaving it unset turns drawing off.
+  ///
+  /// In en, this message translates to:
+  /// **'The model that draws pictures inside a reply; leave it unset to turn drawing off.'**
+  String get defaultModelPageImageModelSubtitle;
+
+  /// Button that copies the prompt to the clipboard; a confirmation toast follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get imageJobPanelCopy;
+
+  /// Label of the prompt that produced the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt'**
+  String get imageJobPanelPromptLabel;
+
+  /// Label of the model that drew the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get imageJobPanelModelLabel;
+
+  /// Label of the picture's pixel size, or of the requested aspect ratio when the file cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get imageJobPanelSizeLabel;
+
+  /// Label of how long the picture took to generate.
+  ///
+  /// In en, this message translates to:
+  /// **'Time taken'**
+  String get imageJobPanelElapsedLabel;
+
+  /// Label of what the picture consumed: today a count of pictures, later possibly a token count.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage'**
+  String get imageJobPanelUsageLabel;
+
+  /// Value of the size row when the request left the aspect ratio to the model.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get imageJobPanelAuto;
+
+  /// Value of the usage row: this reply produced a single picture.
+  ///
+  /// In en, this message translates to:
+  /// **'1 image'**
+  String get imageJobPanelOneImage;
+
+  /// Shown when drawing is switched on but no image model is chosen; tapping it opens the model picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured · Choose'**
+  String get imageJobNotConfigured;
+
+  /// Row in the model picker that clears this assistant's own drawing model so it follows the global default in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default image model'**
+  String get imageModelFollowGlobal;
+
+  /// Category title on the storage page for the space used by assistants' own data.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get storageSpaceCategoryAssistantData;
+
+  /// Breakdown row on the storage page for avatar images belonging to assistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatars'**
+  String get storageSpaceSubAssistantAvatars;
+
+  /// Breakdown row on the storage page for images belonging to assistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get storageSpaceSubAssistantImages;
+
+  /// Label of the filter on the storage page that narrows a file list by who the file came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get storageSpaceSourceLabel;
+
+  /// Filter option on the storage page that shows files from every source.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get storageSpaceSourceAll;
+
+  /// Filter option on the storage page that shows only files the user uploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'User uploads'**
+  String get storageSpaceSourceUserUpload;
+
+  /// Filter option on the storage page that shows only files sent by an assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get storageSpaceSourceAssistant;
+
+  /// Name of Portuguese in the language picker's list of languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Portuguese'**
+  String get languageDisplayPortuguese;
+
+  /// Name of Hindi in the language picker's list of languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Hindi'**
+  String get languageDisplayHindi;
+
+  /// Name of Thai in the language picker's list of languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Thai'**
+  String get languageDisplayThai;
+
+  /// Name of Vietnamese in the language picker's list of languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Vietnamese'**
+  String get languageDisplayVietnamese;
+
+  /// Name of Bengali in the language picker's list of languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Bengali'**
+  String get languageDisplayBengali;
+
+  /// Title of the sheet that chooses which languages appear in the translate language picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Languages'**
+  String get translateLanguageManagerTitle;
+
+  /// Subtitle under that title explaining that the chosen languages are the ones offered as translation targets.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which languages appear in the translate target list.'**
+  String get translateLanguageManagerSubtitle;
+
+  /// Warning shown when the user tries to hide every language from the translate picker; one must stay visible.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep at least one language visible.'**
+  String get translateLanguageManagerAtLeastOne;
+
+  /// Label of the per-assistant switch that offers follow-up suggestions after each reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat Suggestions'**
+  String get assistantEditChatSuggestionsTitle;
+
+  /// Help text for the Chat Suggestions switch, explaining that one extra request per reply proposes up to three follow-ups and that switching it off spends nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds one request after each reply to propose up to three follow-ups. Off spends nothing.'**
+  String get assistantEditChatSuggestionsTip;
+
+  /// Note under the per-assistant Chat Suggestions switch when the feature is switched off globally, saying to enable it under Default Models first.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive — turn on Chat Suggestions under Default Models first.'**
+  String get assistantEditChatSuggestionsGlobalOff;
+
+  /// Name of the keyboard shortcut action that puts the cursor into the message input box.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus Input'**
+  String get hotkeyFocusInput;
+
+  /// Name of the keyboard shortcut action that copies the selected message text as Markdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Selection as Markdown'**
+  String get hotkeyCopySelectionMarkdown;
+
+  /// Name of the keyboard shortcut action that starts a reply quoting the selected message text.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply to Selection'**
+  String get hotkeyReplySelection;
+
+  /// Status text shown while the app compresses the conversation's context into a shorter summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressing context...'**
+  String get compressingContext;
+
+  /// Left side of the compression readout, naming how many conversation rounds are about to be compressed; rounds is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{rounds, plural, =1{1 round} other{{rounds} rounds}}'**
+  String compressContextReadoutRounds(int rounds);
+
+  /// Right side of the compression readout, naming how many rounds stay verbatim next to the new summary; rounds is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{rounds, plural, =1{1 round} other{{rounds} rounds}} + summary'**
+  String compressContextReadoutKeptRounds(int rounds);
+
+  /// Left side of the compression readout, giving the conversation's current size in tokens; tokens is a formatted count.
+  ///
+  /// In en, this message translates to:
+  /// **'~{tokens} tokens'**
+  String compressContextReadoutTokens(String tokens);
+
+  /// Right side of the compression readout, giving the estimated size range of the compressed result; min and max are formatted token counts.
+  ///
+  /// In en, this message translates to:
+  /// **'~{min}–{max} tokens'**
+  String compressContextReadoutTokensBand(String min, String max);
+
+  /// Label above the arrow of the compression readout with the expected saving; percent is that reduction.
+  ///
+  /// In en, this message translates to:
+  /// **'−{percent}%'**
+  String compressContextReadoutReduction(int percent);
+
+  /// Tooltip on the close button of the reply preview above the composer, which drops the quoted message.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reply'**
+  String get messageQuotePreviewRemove;
+
+  /// Shown in place of the quoted text when the message being replied to can no longer be found.
+  ///
+  /// In en, this message translates to:
+  /// **'Original message unavailable'**
+  String get messageQuoteTargetMissing;
+
+  /// Action in the message actions sheet that starts a reply quoting that message.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get messageMoreSheetReply;
+
+  /// Action in the message actions sheet that copies a link to that message.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Link'**
+  String get messageMoreSheetCopyLink;
+
+  /// Line in the reasoning-strength sheet showing which level is selected now; level is that level's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Level: {level}'**
+  String reasoningBudgetSheetCurrentLevel(String level);
+
+  /// Item in the text-selection context menu that replies to the selected text with it quoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatMessageWidgetReplySelection;
+
+  /// Role label printed for the user's own messages in an exported transcript.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get messageExportSheetUser;
+
+  /// Export option, titled PDF, in the sheet that offers formats for the selected messages.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get messageExportSheetPdf;
+
+  /// Subtitle under the PDF export option, saying the selected messages become one PDF document.
+  ///
+  /// In en, this message translates to:
+  /// **'Export selected messages as a PDF document'**
+  String get messageExportSheetBatchPdfSubtitle;
+
+  /// Title of the dialog that configures a PDF export of chat messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get pdfExportDialogTitle;
+
+  /// Label of the button that closes the PDF export dialog without exporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get pdfExportDialogCancel;
+
+  /// Label of the button that starts the PDF export.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get pdfExportDialogExport;
+
+  /// Section header in the PDF export dialog for the options that decide what the document contains.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get pdfExportDialogSectionContent;
+
+  /// Section header in the PDF export dialog for the fonts used in the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts'**
+  String get pdfExportDialogSectionFonts;
+
+  /// Row label for the font used for the document's body text.
+  ///
+  /// In en, this message translates to:
+  /// **'Body font'**
+  String get pdfExportFontRoleBody;
+
+  /// Row label for the font used for code blocks in the exported document.
+  ///
+  /// In en, this message translates to:
+  /// **'Code font'**
+  String get pdfExportFontRoleMono;
+
+  /// Row label for the font used to draw emoji in the exported document.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji font'**
+  String get pdfExportFontRoleEmoji;
+
+  /// Button that re-inspects which fonts are available for the PDF export.
+  ///
+  /// In en, this message translates to:
+  /// **'Check fonts'**
+  String get pdfExportFontCheck;
+
+  /// Label of that button while the font check is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get pdfExportFontChecking;
+
+  /// Footer warning in the PDF export dialog when no font with CJK glyphs can be embedded, so CJK text may print blank.
+  ///
+  /// In en, this message translates to:
+  /// **'No embeddable CJK font was found; CJK text may print blank.'**
+  String get pdfExportFontMissing;
+
+  /// Shown beside a font choice when the chosen font could not be used and another one was substituted.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen font could not be used; another was substituted.'**
+  String get pdfExportFontUnusable;
+
+  /// Description of a font choice that uses the PDF library's built-in font.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in font'**
+  String get pdfExportFontBuiltIn;
+
+  /// Description of the current font choice when no font is embedded in the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Not embedded'**
+  String get pdfExportFontNone;
+
+  /// Description of a font choice that must be downloaded before it can be embedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs download'**
+  String get pdfExportFontNeedsDownload;
+
+  /// Name of the font choice that lets the app pick a suitable font automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get pdfExportFontAuto;
+
+  /// Group heading in the font picker for fonts installed on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'System fonts'**
+  String get pdfExportFontGroupSystem;
+
+  /// Group heading in the font picker for fonts that are downloaded on demand.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get pdfExportFontGroupDownload;
+
+  /// Group heading in the font picker for the remaining, non-system font choices.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get pdfExportFontGroupOther;
+
+  /// Note marking a font that includes CJK glyphs.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes CJK'**
+  String get pdfExportFontNoteCjk;
+
+  /// Note marking an emoji font that draws colour glyphs.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get pdfExportFontNoteColour;
+
+  /// Note marking an emoji font that draws single-colour glyphs.
+  ///
+  /// In en, this message translates to:
+  /// **'Monochrome'**
+  String get pdfExportFontNoteMonochrome;
+
+  /// Subtitle of the built-in font choice, warning that it embeds no font and CJK text prints blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Embeds no font; CJK prints blank'**
+  String get pdfExportFontBuiltInNote;
+
+  /// Subtitle of the downloadable font choice, saying it includes CJK glyphs and is about 10 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes CJK, about 10 MB'**
+  String get pdfExportFontDownloadNote;
+
+  /// Error shown in the font picker when the list of available fonts could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the font list'**
+  String get pdfExportFontListFailed;
+
+  /// Title of the dialog shown when a PDF export has finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Export complete'**
+  String get pdfExportResultTitle;
+
+  /// Summary under that title giving the page count and the file size; pages and size hold those values.
+  ///
+  /// In en, this message translates to:
+  /// **'{pages} pages · {size}'**
+  String pdfExportResultSummary(Object pages, Object size);
+
+  /// Headline for the list of items in the exported document that could only be approximated; count is how many there were.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} item(s) not fully exported'**
+  String pdfExportResultDegraded(Object count);
+
+  /// Line in the export result naming formulas that were printed as plain text; count is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} formula(s) shown as plain text'**
+  String pdfExportResultDegradedMath(Object count);
+
+  /// Line in the export result naming diagrams that were printed as code; count is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} diagram(s) shown as code'**
+  String pdfExportResultDegradedDiagram(Object count);
+
+  /// Line in the export result naming images that could not be read and appear only as their reference; count is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} image(s) could not be read and are shown as their reference'**
+  String pdfExportResultDegradedImage(Object count);
+
+  /// Button that closes the PDF export result dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get pdfExportResultDone;
+
+  /// Primary button on the panel that offers a finished PDF; it opens the system save picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PDF'**
+  String get pdfExportResultSave;
+
+  /// Menu item in the conversation sidebar that copies a link to the conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Link'**
+  String get sideDrawerMenuCopyLink;
+
+  /// Toast confirming that a link to the message or conversation was copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get conversationLinkCopied;
+
+  /// Toast shown when an opened conversation link points to a conversation that is not stored on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation isn\'t on this device.'**
+  String get conversationLinkMissing;
+
+  /// Hint text of the model ID field when the field is locked, showing the ID it currently holds; modelId is that identifier.
+  ///
+  /// In en, this message translates to:
+  /// **'{modelId}'**
+  String modelDetailSheetModelIdDisabledHint(String modelId);
+
+  /// Label of the built-in Search tool toggle in the model editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get modelDetailSheetSearchTool;
+
+  /// Description under the built-in Search tool toggle, saying it enables Google search integration.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Google Search integration'**
+  String get modelDetailSheetSearchToolDescription;
+
+  /// Validation error in the model editor when the entered model ID is already used by another model.
+  ///
+  /// In en, this message translates to:
+  /// **'Model ID already exists'**
+  String get modelDetailSheetModelIdExistsError;
+
+  /// Title and button label for cropping an image that is about to be sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop'**
+  String get draftImageCropAction;
+
+  /// Error shown when cropping a draft image failed, noting the original image is left unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not crop this image. The original is unchanged.'**
+  String get draftImageCropFailed;
+
+  /// Title of the setting that controls how long the chat waits before scrolling itself back to the newest message.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Scroll Back Delay'**
+  String get displaySettingsPageAutoScrollIdleTitle;
+
+  /// Subtitle of that setting, saying it is the wait time after the user scrolls before the chat jumps to the bottom again.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait time after user scroll before jumping to bottom'**
+  String get displaySettingsPageAutoScrollIdleSubtitle;
+
+  /// Section title in the memory settings for the memory types that are always injected in full.
+  ///
+  /// In en, this message translates to:
+  /// **'Always inject these types'**
+  String get memorySettingsFullInjectionTypesTitle;
+
+  /// Subtitle under that section, explaining that the chosen types skip the item limit so every visible active memory of that type is injected, at the cost of more context and tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Select one or more types to inject all their active memories visible to the current assistant. These types ignore the item limit and use more context and tokens.'**
+  String get memorySettingsFullInjectionTypesSubtitle;
+
+  /// Button in the tool approval prompt that lets the pending tool call run.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get toolApprovalApprove;
+
+  /// Title of the setting that chooses how attached images are compressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression Mode'**
+  String get imageSettingsPageModeTitle;
+
+  /// Compression mode in which images are attached unchanged and compressed by hand from the preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get imageSettingsPageModeManual;
+
+  /// Compression mode in which images are re-encoded as they are attached, using the preset set below it.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get imageSettingsPageModeAuto;
+
+  /// Compression mode in which images are never compressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get imageSettingsPageModeOff;
+
+  /// Subtitle of the manual compression mode, saying images are attached as they are and compressed from the preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Images are attached unchanged; open the preview to compress them manually'**
+  String get imageSettingsPageModeManualSubtitle;
+
+  /// Subtitle of the automatic compression mode, saying images are re-encoded on attach with the preset below.
+  ///
+  /// In en, this message translates to:
+  /// **'Images are re-encoded when attached, using the preset below'**
+  String get imageSettingsPageModeAutoSubtitle;
+
+  /// Subtitle of the disabled compression mode, saying images are never compressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Images are never compressed'**
+  String get imageSettingsPageModeOffSubtitle;
+
+  /// Title of the editor that recompresses an image attached to a message, and label of the button that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Compress Image'**
+  String get compressEditorTitle;
+
+  /// Format option in the compression editor that re-encodes the image as JPEG.
+  ///
+  /// In en, this message translates to:
+  /// **'JPEG'**
+  String get compressEditorFormatJpeg;
+
+  /// Format option in the compression editor that re-encodes the image as PNG.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG'**
+  String get compressEditorFormatPng;
+
+  /// Format option in the compression editor that keeps the image's current format.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get compressEditorFormatOriginal;
+
+  /// Label of the row that chooses how much to shrink the image's long edge.
+  ///
+  /// In en, this message translates to:
+  /// **'Long edge'**
+  String get compressEditorLongEdgeLabel;
+
+  /// Long-edge preset that keeps the image at its original size.
+  ///
+  /// In en, this message translates to:
+  /// **'100%'**
+  String get compressEditorLongEdgeFull;
+
+  /// Long-edge preset that halves the image's long edge.
+  ///
+  /// In en, this message translates to:
+  /// **'50%'**
+  String get compressEditorLongEdgeHalf;
+
+  /// Long-edge preset that cuts the image's long edge to a quarter.
+  ///
+  /// In en, this message translates to:
+  /// **'25%'**
+  String get compressEditorLongEdgeQuarter;
+
+  /// Label of the slider that sets the encoder quality of the recompressed image.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get compressEditorQualityLabel;
+
+  /// Caption under the original image in the compression editor's before-and-after comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get compressEditorOriginalSide;
+
+  /// Placeholder in the size comparison while the compressed size is still being computed.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimating size…'**
+  String get compressEditorEstimating;
+
+  /// Shown in the size comparison when no estimate of the compressed size could be produced.
+  ///
+  /// In en, this message translates to:
+  /// **'Size estimate unavailable'**
+  String get compressEditorEstimateFailed;
+
+  /// Label above the arrow when recompressing makes the image smaller; percent is the saving.
+  ///
+  /// In en, this message translates to:
+  /// **'−{percent}%'**
+  String compressEditorSavings(int percent);
+
+  /// Label above the arrow when recompressing makes the image larger; percent is the increase.
+  ///
+  /// In en, this message translates to:
+  /// **'+{percent}%'**
+  String compressEditorGrowth(int percent);
+
+  /// Note in the size comparison when the chosen settings would re-encode nothing and the file stays as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'no re-encode'**
+  String get compressEditorNoReencode;
+
+  /// Error shown when the image cannot be decoded, so it cannot be previewed or recompressed.
+  ///
+  /// In en, this message translates to:
+  /// **'This image can\'t be previewed, so it can\'t be re-compressed.'**
+  String get compressEditorDecodeFailed;
+
+  /// Error shown when the image is too large to open in the editor, saying it will be attached uncompressed.
+  ///
+  /// In en, this message translates to:
+  /// **'This image is too large to open in the editor, so it can\'t be re-compressed here. It will be attached as it is.'**
+  String get compressEditorTooLarge;
+
+  /// Shown when a very large image is worked at a reduced resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Source {source}, loaded at {percent}% to stay within memory'**
+  String compressEditorWorkingScale(String source, int percent);
+
+  /// Button and tooltip that closes the compression editor without changing the image.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get compressEditorCancel;
+
+  /// Button that applies the chosen compression settings to the image being edited.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get compressEditorApply;
+
+  /// Button that applies the chosen compression settings to every image attached to the message.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all'**
+  String get compressEditorApplyAll;
+
+  /// Button that closes the editor, shown instead of Apply when the settings change nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get compressEditorDone;
+
+  /// Option in the workspace tool approval that allows every further call of this kind for the rest of the session.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow all this session'**
+  String get workspaceToolAllowAll;
+
+  /// Option in the workspace approval prompt that stops asking for approval for the rest of the session.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow all this session'**
+  String get workspaceEntryAllowAll;
+
+  /// Subtitle under that option warning that shell commands in this conversation will then run without approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Shell commands in this conversation will run without approval.'**
+  String get workspaceEntryAllowAllSubtitle;
+
+  /// Title of the recycle bin screen and of its card on the storage page.
+  ///
+  /// In en, this message translates to:
+  /// **'Recycle Bin'**
+  String get recycleBinTitle;
+
+  /// Button on the storage page that opens the recycle bin.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage recycle bin'**
+  String get recycleBinManage;
+
+  /// Hint on the storage page saying recycle-bin entries are kept on this device only and never sync or enter a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept on this device only — never synced, never in a backup.'**
+  String get recycleBinStorageHint;
+
+  /// Unit word after the item count in the recycle bin footer, as in a number followed by items.
+  ///
+  /// In en, this message translates to:
+  /// **'items'**
+  String get recycleBinEntriesLabel;
+
+  /// Empty-state title in the recycle bin when nothing has been deleted on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the bin'**
+  String get recycleBinEmptyTitle;
+
+  /// Empty-state body explaining that deleted conversations and assistants, and settings a sync merge replaced, are kept here so they can be brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations and assistants you delete, and settings a sync merge replaced, are kept here so you can bring them back.'**
+  String get recycleBinEmptyBody;
+
+  /// Placeholder title for a recycle-bin entry that had no name when it was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get recycleBinUntitled;
+
+  /// Kind label on a recycle-bin entry that is a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get recycleBinKindConversation;
+
+  /// Kind label on a recycle-bin entry that is an assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get recycleBinKindAssistant;
+
+  /// Kind label on a recycle-bin entry that is a model provider or provider group.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get recycleBinKindProvider;
+
+  /// Kind label on a recycle-bin entry that is a world book.
+  ///
+  /// In en, this message translates to:
+  /// **'World book'**
+  String get recycleBinKindWorldBook;
+
+  /// Kind label on a recycle-bin entry that is a memory or memory entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get recycleBinKindMemory;
+
+  /// Kind label on a recycle-bin entry that is a single setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting'**
+  String get recycleBinKindPreference;
+
+  /// Kind label on a recycle-bin entry that is a file from a workspace folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace file'**
+  String get recycleBinKindWorkspaceFile;
+
+  /// Kind label on a recycle-bin entry that is a skill — an installed skill's folder of files, deleted as one item.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill'**
+  String get recycleBinKindSkill;
+
+  /// Recycle-bin label for a conversation's record of context operations (compressions and clears), which sync may replace with the peer's newer copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression history'**
+  String get recycleBinKindCompressionHistory;
+
+  /// Recycle-bin label for a conversation's pinned images and image-recall switches, which sync may replace with the peer's newer copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Image context'**
+  String get recycleBinKindImageContext;
+
+  /// Recycle-bin label for a conversation's own compression configuration, which sync may replace with the peer's newer copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression settings'**
+  String get recycleBinKindCompressionSettings;
+
+  /// Fallback kind label for a recycle-bin entry whose stored type is not otherwise recognised.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration'**
+  String get recycleBinKindConfig;
+
+  /// Origin note on a recycle-bin entry saying it was deleted on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted here'**
+  String get recycleBinOriginLocal;
+
+  /// Origin note on a recycle-bin entry saying it was removed by a sync from another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by sync'**
+  String get recycleBinOriginRemote;
+
+  /// Origin note on a recycle-bin entry saying a newer copy from sync replaced it.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced by a newer copy'**
+  String get recycleBinReasonOverwritten;
+
+  /// Button that puts a recycle-bin entry back where it came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get recycleBinRestore;
+
+  /// Button and confirmation title for destroying a recycle-bin entry for good.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get recycleBinDeleteForever;
+
+  /// Warning in that confirmation, saying the entry will be gone and can no longer be recovered.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry will be deleted for good and can no longer be recovered.'**
+  String get recycleBinDeleteForeverBody;
+
+  /// Button and confirmation title for emptying the whole recycle bin.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the bin'**
+  String get recycleBinClearAll;
+
+  /// Warning in that confirmation, saying every entry in the bin will be deleted for good.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry in the bin will be deleted for good and can no longer be recovered.'**
+  String get recycleBinClearAllBody;
+
+  /// Toast confirming that a recycle-bin entry was restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored'**
+  String get recycleBinRestored;
+
+  /// Toast telling the user the entry is already back, so the restore changed nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'That item is back already, so nothing was changed'**
+  String get recycleBinRestoreSkipped;
+
+  /// Toast telling the user the staged copy is damaged and cannot be restored.
+  ///
+  /// In en, this message translates to:
+  /// **'The staged copy is damaged and cannot be restored'**
+  String get recycleBinRestoreUnreadable;
+
+  /// Toast telling the user this build cannot restore that kind of entry.
+  ///
+  /// In en, this message translates to:
+  /// **'This build cannot restore that entry'**
+  String get recycleBinRestoreUnsupported;
+
+  /// Toast explaining that the entry's workspace folder no longer exists, so there is nowhere to put the file back.
+  ///
+  /// In en, this message translates to:
+  /// **'This file\'s workspace was deleted, so there is no folder to put it back into.'**
+  String get recycleBinRestoreNoWorkspace;
+
+  /// Toast explaining that the entry belongs to a conversation that no longer exists, so the record has nowhere to go back to. Restoring the conversation from the bin brings it back.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry\'s conversation was deleted, so there is nothing to put it back into.'**
+  String get recycleBinRestoreNoConversation;
+
+  /// Toast shown when restoring a recycle-bin entry failed for any other reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore that entry'**
+  String get recycleBinRestoreFailed;
+
+  /// Filter tab in the recycle bin that shows every kind of entry.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get recycleBinFilterAll;
+
+  /// Filter tab in the recycle bin that shows deleted conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get recycleBinFilterConversation;
+
+  /// Filter tab in the recycle bin that shows deleted assistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get recycleBinFilterAssistants;
+
+  /// Filter tab in the recycle bin that shows replaced settings and other configuration entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get recycleBinFilterSettings;
+
+  /// Filter tab in the recycle bin that shows deleted workspace files.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get recycleBinFilterFiles;
+
+  /// Button that dismisses a recycle-bin confirmation without doing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get recycleBinCancel;
+
+  /// Title of the dialog explaining how the recycle bin works; also the tooltip of the button that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'About the recycle bin'**
+  String get recycleBinInfoTitle;
+
+  /// Body of that dialog, describing what is kept, that the bin never syncs or enters a backup, and the retention time and size limits.
+  ///
+  /// In en, this message translates to:
+  /// **'What you delete here — a conversation, an assistant, a provider, a memory, a setting — is kept on this device so it can be brought back.\n\nThe bin never syncs and never goes into a backup. Entries are kept for 90 days, or until the bin passes 256 MB or 1000 entries; past either limit the oldest go first.\n\nBringing something back writes it as of now, so it is not immediately replaced by whatever won last time.'**
+  String get recycleBinInfoBody;
+
+  /// Button that closes the recycle-bin explanation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get recycleBinInfoClose;
+
+  /// Header of a group of entries that were deleted together with a group chat; count is how many conversations went with it and name is the group's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conversations deleted together with “{name}”'**
+  String recycleBinGroupHeader(Object count, Object name);
+
+  /// Button that restores every entry of such a deleted-together group at once.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore all'**
+  String get recycleBinRestoreGroup;
+
+  /// Toast after restoring a deleted-together group: restored is how many entries went back and skipped how many were already present.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {restored}, {skipped} already back'**
+  String recycleBinGroupRestored(Object restored, Object skipped);
+
+  /// Toast after restoring a deleted-together group: restored is how many entries went back and failed how many could not be restored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {restored}, {failed} could not be restored'**
+  String recycleBinGroupRestoreFailed(Object failed, Object restored);
+
+  /// Action that opens the detail page of a recycle-bin entry.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get recycleBinOpenDetail;
+
+  /// Field label on a recycle-bin entry's detail page identifying what the entry is, shown as a path or key.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get recycleBinDetailKey;
+
+  /// Field label on the detail page giving the entry's kind and where its deletion came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Origin'**
+  String get recycleBinDetailOrigin;
+
+  /// Field label on the detail page with the date the entry was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get recycleBinDetailWhen;
+
+  /// Field label used instead of Deleted when the entry was replaced by a newer copy from sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced'**
+  String get recycleBinDetailReplacedWhen;
+
+  /// Field label on the detail page giving the entry's size.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get recycleBinDetailSize;
+
+  /// Field label on the detail page giving the modified time of the staged file.
+  ///
+  /// In en, this message translates to:
+  /// **'File modified'**
+  String get recycleBinDetailModified;
+
+  /// Section heading for the preview of a staged entry's contents.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get recycleBinDetailContent;
+
+  /// Count shown beside a table in the contents preview; count is the number of rows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rows'**
+  String recycleBinDetailRows(Object count);
+
+  /// Note under a contents preview that was cut short because the file is larger than the preview cap; shown is the formatted cap that limits what is displayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Too large — showing the first {shown}'**
+  String recycleBinDetailTruncated(Object shown);
+
+  /// Notice shown instead of a preview when the staged file is binary.
+  ///
+  /// In en, this message translates to:
+  /// **'Binary file — no preview'**
+  String get recycleBinDetailBinary;
+
+  /// Notice shown when the staged copy is damaged, so its contents cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'The staged copy is damaged; its contents cannot be read'**
+  String get recycleBinDetailUnreadable;
+
+  /// Button that copies the entry's JSON preview to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy JSON'**
+  String get recycleBinDetailCopyJson;
+
+  /// Button that copies the previewed file's text to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy text'**
+  String get recycleBinDetailCopyText;
+
+  /// Toast confirming that the preview was copied to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get recycleBinDetailCopied;
+
+  /// Warning on the detail page when the conversation's assistant was deleted too; name is that assistant, and an assistant must be chosen after restoring.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation belonged to “{name}”, which is no longer on this device. After restoring it you will need to choose an assistant for it.'**
+  String recycleBinDetailAssistantGone(Object name);
+
+  /// Settings entry and page title for syncing with other devices, over the local network or remotely.
+  ///
+  /// In en, this message translates to:
+  /// **'Convenient Sync'**
+  String get settingsPageSync;
+
+  /// Section header in LAN sync settings for this device's own listener and addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get lanSyncThisDevice;
+
+  /// Status text while the sync listener on this device is starting up.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting listener…'**
+  String get lanSyncListenerStarting;
+
+  /// Status text when the sync listener on this device is not running.
+  ///
+  /// In en, this message translates to:
+  /// **'Listener not running'**
+  String get lanSyncListenerNotRunning;
+
+  /// Status text when the sync listener failed to start; error is the reason it reported.
+  ///
+  /// In en, this message translates to:
+  /// **'Listener failed to start: {error}'**
+  String lanSyncListenerFailed(Object error);
+
+  /// Section header for pairing another device.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a device'**
+  String get lanSyncPairSectionTitle;
+
+  /// Explanation under that header, saying two devices on the same network pair by showing a QR code on one and scanning it with the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Two devices on the same LAN: one shows the QR code, the other scans it.'**
+  String get lanSyncPairIntro;
+
+  /// Note in the pairing flow warning that the first sync starts by itself and can take a while, so both apps must stay open and the mobile app in the foreground.
+  ///
+  /// In en, this message translates to:
+  /// **'After pairing, the first sync starts automatically and can take a while. Keep the desktop app running and this app in the foreground on mobile.'**
+  String get lanSyncPairFirstSyncNote;
+
+  /// Button that opens the pairing window and shows this device's QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pairing QR'**
+  String get lanSyncShowCode;
+
+  /// Button and dialog title for pairing by scanning a QR code or entering the other device's code by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or enter code'**
+  String get lanSyncEnterCode;
+
+  /// Label of the field where the six-digit pairing code is entered; also the title of the window that displays this device's code.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code'**
+  String get lanSyncPairingCode;
+
+  /// Countdown under the displayed pairing code; time is the remaining time before the window closes.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {time}'**
+  String lanSyncPairingExpiresIn(Object time);
+
+  /// Hint above the addresses shown in the pairing window, telling the user to enter them on the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this on the other device'**
+  String get lanSyncPairingEndpointHint;
+
+  /// Shown in the pairing window when no LAN address was found, noting the other device can still connect by IP or hostname.
+  ///
+  /// In en, this message translates to:
+  /// **'No LAN address was found. The other device can still reach this one by its IP or hostname.'**
+  String get lanSyncPairingNoIpHint;
+
+  /// Label of the address field where the other device's IP or hostname is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get lanSyncHostLabel;
+
+  /// Label of the port field where the other device's sync port is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get lanSyncPortLabel;
+
+  /// Button in the pairing dialog that starts pairing with the entered device.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair'**
+  String get lanSyncPairButton;
+
+  /// Button shown after a sync report when the pairing needs to be redone.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair again'**
+  String get lanSyncPairAgain;
+
+  /// Label of the pair button while pairing is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing…'**
+  String get lanSyncPairingBusy;
+
+  /// Toast confirming a successful pairing; name is the other device's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with {name}'**
+  String lanSyncPairSuccess(Object name);
+
+  /// Pairing error shown when the code does not match or the other device's pairing window has already closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong pairing code, or the other device\'s pairing window is closed.'**
+  String get lanSyncPairErrorInvalidPin;
+
+  /// Pairing error shown when the address or port field is empty or not a valid number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the other device\'s address and port.'**
+  String get lanSyncPairErrorInvalidAddress;
+
+  /// Pairing error shown when the other device could not be reached, suggesting the address, port and network are checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the device. Check the address and port, and that both devices are on the same network.'**
+  String get lanSyncPairErrorUnreachable;
+
+  /// Pairing error shown when the other device's pairing lane is full (four requests in flight), so this one was refused. The advice must not be about the address: the device answered.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device is busy with another pairing request. Try again in a moment.'**
+  String get lanSyncPairErrorBusy;
+
+  /// Pairing error shown when the other device did not present a certificate, so pairing was aborted.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device did not identify itself. Pairing aborted.'**
+  String get lanSyncPairErrorNoCertificate;
+
+  /// Pairing error shown when the other device's identity could not be verified, so pairing was aborted.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device\'s identity could not be verified. Pairing aborted.'**
+  String get lanSyncPairErrorIdMismatch;
+
+  /// Pairing error shown when this device's sync listener is not running yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync listener on this device is not running yet.'**
+  String get lanSyncPairErrorNoListener;
+
+  /// Fallback pairing error carrying the underlying failure; error is that reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing failed: {error}'**
+  String lanSyncPairErrorUnknown(Object error);
+
+  /// Button in the pairing dialog that opens the camera to scan the other device's QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan pairing QR'**
+  String get lanSyncScanQr;
+
+  /// Caption under the displayed pairing QR code, saying to scan it to pair or to enter the details below on the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to pair, or enter the details below on the other device'**
+  String get lanSyncPairQrCaption;
+
+  /// Toast confirming that pairing was refreshed for a device that was already known; name is that device's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing with {name} updated'**
+  String lanSyncPairUpdatedSnackbar(Object name);
+
+  /// Pairing error shown when the other device's certificate does not match the one carried by the scanned code, so pairing was aborted.
+  ///
+  /// In en, this message translates to:
+  /// **'The device\'s certificate does not match the scanned code. Pairing aborted.'**
+  String get lanSyncPairErrorFingerprintMismatch;
+
+  /// Pairing error shown when the scanned code carries no address and one must be entered by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'The code carries no address. Enter one below to pair.'**
+  String get lanSyncPairErrorNoEndpointInQr;
+
+  /// Pairing error shown when the scanned code is not a Cuplivo pairing code at all.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a Cuplivo pairing code.'**
+  String get lanSyncPairErrorNotPairingQr;
+
+  /// Pairing error shown when the scanned pairing code could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'The pairing code could not be read.'**
+  String get lanSyncPairErrorInvalidQr;
+
+  /// Pairing error shown when the scanned code was written by a newer app version, suggesting an update.
+  ///
+  /// In en, this message translates to:
+  /// **'This pairing code is from a newer version. Update the app and try again.'**
+  String get lanSyncPairErrorQrBadVersion;
+
+  /// Button that closes the pairing window and stops offering this device for pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Close pairing window'**
+  String get lanSyncClosePairing;
+
+  /// Section header listing the devices already paired with this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices'**
+  String get lanSyncPairedDevices;
+
+  /// Section header listing the workspace folders whose files sync to the other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspaces'**
+  String get lanSyncWorkspaces;
+
+  /// Help text for that section, explaining which folders are skipped, the size limits, and that the switch only governs files while the folder's record always syncs.
+  ///
+  /// In en, this message translates to:
+  /// **'Version-control and dependency/build folders are skipped to save time. Workspaces over 2,000 files don\'t sync their files. A workspace\'s record always syncs — the switch governs only its files: a folder with the switch off is never sent, and a sync never removes it.'**
+  String get lanSyncWorkspaceTip;
+
+  /// Trailing count in the workspaces section header; count is how many files are being sent right now.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} syncing files'**
+  String lanSyncWorkspaceSyncing(Object count);
+
+  /// Status label on a workspace row while its files are being sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get lanSyncWorkspaceStatusSyncing;
+
+  /// Status label on a workspace row that exceeds the file-count or size limit, so its files are not synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Too large'**
+  String get lanSyncWorkspaceStatusTooLarge;
+
+  /// Status label on a workspace row whose folder could not be read on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreadable'**
+  String get lanSyncWorkspaceStatusUnreadable;
+
+  /// Status label on a workspace row whose switch is off, so its files are not synced.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get lanSyncWorkspaceStatusOff;
+
+  /// Count of files in a workspace row; count is the number of files.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files'**
+  String lanSyncWorkspaceFiles(Object count);
+
+  /// Count shown when the workspace scan stopped early, so the real number is larger than the count given.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}+ files'**
+  String lanSyncWorkspaceFilesAtLeast(Object count);
+
+  /// Size shown when the workspace scan stopped early, so the real total is at least this size.
+  ///
+  /// In en, this message translates to:
+  /// **'{size}+'**
+  String lanSyncWorkspaceSizeAtLeast(Object size);
+
+  /// Empty state in the paired devices section when nothing has been paired yet, inviting the user to pair one.
+  ///
+  /// In en, this message translates to:
+  /// **'No paired devices yet. Pair one to start syncing.'**
+  String get lanSyncNoDevices;
+
+  /// Platform name shown on a paired device running Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get lanSyncPlatformAndroid;
+
+  /// Platform name shown on a paired device running iOS.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS'**
+  String get lanSyncPlatformIos;
+
+  /// Platform name shown on a paired device running Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows'**
+  String get lanSyncPlatformWindows;
+
+  /// Platform name shown on a paired device running macOS.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS'**
+  String get lanSyncPlatformMacos;
+
+  /// Platform name shown on a paired device running Linux.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux'**
+  String get lanSyncPlatformLinux;
+
+  /// Fallback label shown on a paired device whose platform is not known.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown device'**
+  String get lanSyncPlatformUnknown;
+
+  /// Freshness label for a device; time is the formatted date and time of the last successful sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced {time}'**
+  String lanSyncLastSyncedAt(Object time);
+
+  /// Freshness label for a device that has never completed a sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Never synced'**
+  String get lanSyncNeverSynced;
+
+  /// Freshness label for a device synced less than a minute ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Just synced'**
+  String get lanSyncJustSynced;
+
+  /// Relative freshness label in minutes; n is the number of minutes since the last sync.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min ago'**
+  String lanSyncMinutesAgo(Object n);
+
+  /// Relative freshness label in hours; n is the number of hours since the last sync.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} h ago'**
+  String lanSyncHoursAgo(Object n);
+
+  /// Relative freshness label in days; n is the number of days since the last sync.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} d ago'**
+  String lanSyncDaysAgo(Object n);
+
+  /// Button on a paired device card that starts a sync immediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get lanSyncSyncNow;
+
+  /// Presence label saying the other device is reachable on the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get lanSyncOnline;
+
+  /// Presence tooltip saying the device is online because the last sync connected to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Online — the last sync connected'**
+  String get lanSyncOnlineFromSession;
+
+  /// Presence tooltip saying the device is offline because the last sync could not connect to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — the last sync could not connect'**
+  String get lanSyncOfflineFromSession;
+
+  /// Progress line during a sync while connecting to the other device; address is the address being dialled.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {address}…'**
+  String lanSyncPhaseConnectingTo(Object address);
+
+  /// Presence label saying the other device is not currently reachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get lanSyncOffline;
+
+  /// Result shown after a sync when there was nothing to exchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get lanSyncUpToDate;
+
+  /// Progress line during a sync while a connection is being opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get lanSyncPhaseConnecting;
+
+  /// Progress line during a sync while both devices compare what they hold.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparing data…'**
+  String get lanSyncPhaseExchanging;
+
+  /// Progress line during a sync while this device reads its own rows and packs them into pages; no traffic is on the wire yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing…'**
+  String get lanSyncPhasePreparing;
+
+  /// Progress line while pages are pushed to the other device: done and total count conversations finished and planned, bytes is how much has been sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {done}/{total} · {bytes}'**
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total);
+
+  /// Progress line while the other device's changes are fetched: done and total count conversations finished and requested, bytes is how much has arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving {done}/{total} · {bytes}'**
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total);
+
+  /// Progress line during a sync while local changes are being sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending changes…'**
+  String get lanSyncPhaseSending;
+
+  /// Progress line during a sync while changes from the other device are arriving.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving changes…'**
+  String get lanSyncPhaseReceiving;
+
+  /// Progress line while attachment files download; done and total are the file counts so far and overall.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading files… ({done}/{total})'**
+  String lanSyncPhaseFiles(Object done, Object total);
+
+  /// Progress line while attachment files download, used when the total number is not known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading files…'**
+  String get lanSyncPhaseFilesNoTotal;
+
+  /// Progress line during a sync while received changes are being written to this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying changes…'**
+  String get lanSyncPhaseApplying;
+
+  /// Banner on a freshly paired device card warning that the first sync takes a while and needs both apps open and awake.
+  ///
+  /// In en, this message translates to:
+  /// **'First sync in progress — keep both devices awake and Cuplivo open (in the foreground on mobile) until it finishes.'**
+  String get lanSyncFirstSyncHint;
+
+  /// Menu action that renames a paired device or one of its addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get lanSyncRename;
+
+  /// Title and field label of the dialog that renames a paired device.
+  ///
+  /// In en, this message translates to:
+  /// **'Device name'**
+  String get lanSyncRenameTitle;
+
+  /// Button and dialog title for changing the address the app uses to reach the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit address'**
+  String get lanSyncEditAddress;
+
+  /// Toast confirming that the address was copied to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied'**
+  String get lanSyncAddressCopied;
+
+  /// Menu action and button that removes the pairing with a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair'**
+  String get lanSyncUnpair;
+
+  /// Title of the confirmation shown before unpairing; name is the device's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair {name}?'**
+  String lanSyncUnpairConfirmTitle(Object name);
+
+  /// Body of that confirmation, saying conversations stay on both devices and only syncing stops until they are paired again.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations stay on both devices. Syncing with it stops until you pair again.'**
+  String get lanSyncUnpairConfirmBody;
+
+  /// Sync report count of items sent to the other device; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} sent'**
+  String lanSyncReportSent(Object n);
+
+  /// Sync report count of items received from the other device; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} received'**
+  String lanSyncReportReceived(Object n);
+
+  /// Sync report count of messages added or updated; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'+{n} messages'**
+  String lanSyncReportMessagesUpserted(Object n);
+
+  /// Sync report count of messages deleted; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'-{n} messages'**
+  String lanSyncReportMessagesDeleted(Object n);
+
+  /// Sync report count of conversations deleted; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'-{n} conversations'**
+  String lanSyncReportConversationsDeleted(Object n);
+
+  /// Sync report count of changes postponed to a later sync; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} deferred'**
+  String lanSyncReportDeferred(Object n);
+
+  /// Sync report count of stored records exchanged; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} entities'**
+  String lanSyncReportEntities(Object n);
+
+  /// Sync report count of settings rows exchanged; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} preferences'**
+  String lanSyncReportPreferences(Object n);
+
+  /// Sync report count of attachment files moved, with their total size; n is the file count and size is the formatted total.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} files · {size}'**
+  String lanSyncReportBlobsWithSize(Object n, Object size);
+
+  /// Sync report count of attachment files moved; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} files'**
+  String lanSyncReportBlobs(Object n);
+
+  /// Sync report count of skill files updated; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} skills'**
+  String lanSyncReportSkills(Object n);
+
+  /// Sync report count of local skill edits that the other device's version replaced; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} skill edits replaced'**
+  String lanSyncReportSkillConflicts(Object n);
+
+  /// Sync report count of attachment files the other device refers to but does not have; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} files missing on the other device'**
+  String lanSyncReportBlobsMissing(Object n);
+
+  /// Sync report count of workspace files exchanged; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workspace files'**
+  String lanSyncReportWorkspaceFiles(Object count);
+
+  /// Sync report count of workspace files exchanged with their total size; count is the number of files and size the formatted total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workspace files · {size}'**
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size);
+
+  /// Sync report count of workspace files removed because the other device deleted them; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'-{count} workspace files'**
+  String lanSyncReportWorkspaceRemoved(Object count);
+
+  /// Sync report count of local workspace file edits that the other device's version replaced; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workspace file edits replaced'**
+  String lanSyncReportWorkspaceConflicts(Object count);
+
+  /// Sync report count of workspace files that arrived but could not be written; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workspace files could not be applied'**
+  String lanSyncReportWorkspaceMissing(Object count);
+
+  /// Sync report count of workspaces whose files were not synced at all; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workspaces not syncing files'**
+  String lanSyncReportWorkspacesOmitted(Object count);
+
+  /// Sync report count of workspace folders left on disk because the workspace's sync switch is off, or because the folder holds files the two devices never agreed on; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workspace folders kept on disk (switched off, or holding unsynced files)'**
+  String lanSyncReportWorkspacesKept(Object count);
+
+  /// Sync report count of deletions this device skipped because its own copy had changed since the two devices last agreed; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} deletions skipped (the local copy changed)'**
+  String lanSyncReportDeletesBlocked(Object count);
+
+  /// Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} local rows replaced by newer versions on the peer (recoverable in the recycle bin)'**
+  String lanSyncReportRowsLost(Object n);
+
+  /// Sync report count of conversations whose compression history, image-context switches or compression settings the peer's newer copy replaced. Each of those is stored as one whole record per conversation, so a divergence is settled by replacing the record, never by merging it field by field; n is a count of conversations, not of records.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} conversations\' compression history, image-context switches or compression settings replaced by the peer\'s newer copy'**
+  String lanSyncReportDocumentsReplaced(Object n);
+
+  /// Sync report warning that the two devices' clocks differ, so the times of the sync cannot be trusted; n is the difference in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Clocks differ by ~{n} min — fix the device clock, then sync again'**
+  String lanSyncReportClockSkew(Object n);
+
+  /// Sync failure message saying the other device could not be reached, suggesting a rescan of its QR code or an address edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed: the other device could not be reached. It may be offline or on another network — rescan its QR code, or edit its address on the card.'**
+  String get lanSyncReportUnreachable;
+
+  /// Sync failure message saying no address is stored for the other device, suggesting a rescan or entering the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed: no address is stored for the other device. Rescan its QR code, or enter the address on its card.'**
+  String get lanSyncReportNoEndpoint;
+
+  /// Sync failure message saying the other device stopped responding.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed: the other device stopped responding.'**
+  String get lanSyncReportTimeout;
+
+  /// Sync failure message saying the other device reported an error of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed: the other device reported an error.'**
+  String get lanSyncReportPeerError;
+
+  /// Sync failure message for an unexpected internal error, pointing the user to the logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed. See the logs for details.'**
+  String get lanSyncReportInternal;
+
+  /// Refusal shown when the other device's database is newer than this build supports, telling the user to update this device first.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device\'s database is newer. Update this device first, then sync again.'**
+  String get lanSyncRefusedPeerSchemaNewer;
+
+  /// Refusal shown when the other device uses a sync protocol this build does not speak, telling the user to update both apps.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device speaks a different sync protocol. Update the app on both devices.'**
+  String get lanSyncRefusedProtocolUnknown;
+
+  /// Refusal shown when the two devices no longer agree on the pairing, so it must be redone on both.
+  ///
+  /// In en, this message translates to:
+  /// **'This device and the other one no longer agree on this pairing — it was unpaired there, or a re-pairing did not finish on both sides. Pair again on both devices.'**
+  String get lanSyncRefusedNotPaired;
+
+  /// Refusal shown when the other device presented an identity that does not match, so it must be paired again.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device presented a mismatched identity. Pair again on both devices.'**
+  String get lanSyncRefusedIdentityMismatch;
+
+  /// Refusal shown when another sync session is already running, asking the user to try again shortly.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sync session is in progress. Try again shortly.'**
+  String get lanSyncRefusedBusy;
+
+  /// Section header on Windows for the firewall rule that lets other devices reach the sync listener.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Firewall'**
+  String get lanSyncFirewallTitle;
+
+  /// Explanation that the inbound rule for one port needs a one-time administrator approval; port is that port number.
+  ///
+  /// In en, this message translates to:
+  /// **'The inbound rule for port {port} needs one-time administrator approval.'**
+  String lanSyncFirewallHint(Object port);
+
+  /// Button that asks for the Windows elevation prompt and adds the firewall rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access (UAC)'**
+  String get lanSyncFirewallFix;
+
+  /// Confirmation shown after that firewall rule was added, so inbound sync traffic is now allowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound access allowed.'**
+  String get lanSyncFirewallFixed;
+
+  /// Toast announcing that a sync triggered by the other device has finished; name is that device's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced with {name}'**
+  String lanSyncArrivalToast(Object name);
+
+  /// Action on that toast that opens the report of what the sync changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get lanSyncArrivalDetails;
+
+  /// Shown as a value when something has no recorded date, such as an address that was never added or reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get lanSyncNever;
+
+  /// Note appended to a device card when a probe could not reach the device at this moment.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach right now'**
+  String get lanSyncTemporarilyUnreachable;
+
+  /// Status text on this device's card showing that the sync listener is running; the port number follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get lanSyncListening;
+
+  /// Button that copies an address from the endpoint detail sheet to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get lanSyncCopy;
+
+  /// Tooltip of the menu button on a paired device card.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get lanSyncMoreActions;
+
+  /// Help text for the paired-devices section, explaining that each address has its own tile and where renaming, details, editing and deletion happen.
+  ///
+  /// In en, this message translates to:
+  /// **'One tile per address: tap the name to rename it, tap the latency for details — when it was last measured, how many syncs it has carried, when it was added. Edit or delete the address there.'**
+  String get lanSyncEndpointTip;
+
+  /// Relative time label used when something happened less than a minute ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get lanSyncJustNow;
+
+  /// Toggle that reveals the list of addresses this device can be reached at.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses'**
+  String get lanSyncShowAddresses;
+
+  /// Help text for pairing, explaining what a pairing code protects against and why the QR code is the safer half.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a code only on a network you trust: it stops a passive eavesdropper, not a machine in the middle. The QR carries the other device\'s certificate fingerprint, which is why it is the safer half.'**
+  String get lanSyncPairTrustTip;
+
+  /// Shown on a paired device with no stored address, so it cannot be reached until one is added.
+  ///
+  /// In en, this message translates to:
+  /// **'No address is remembered for this device.'**
+  String get lanSyncNoAddress;
+
+  /// Button and dialog title for adding another address for a paired device.
+  ///
+  /// In en, this message translates to:
+  /// **'Add address'**
+  String get lanSyncAddAddress;
+
+  /// Warning shown when the device already stores the maximum number of addresses for that peer; count is that limit.
+  ///
+  /// In en, this message translates to:
+  /// **'This device already remembers {count} addresses for that device. Remove one before adding another.'**
+  String lanSyncAddressLimit(Object count);
+
+  /// Title, field label and accessibility label of the dialog that names one address of a paired device.
+  ///
+  /// In en, this message translates to:
+  /// **'Address name'**
+  String get lanSyncRenameEndpointTitle;
+
+  /// Example placeholder in that dialog, showing a name such as the network the address belongs to.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Home network'**
+  String get lanSyncRenameEndpointHint;
+
+  /// Field label showing how long the address took to answer the last probe.
+  ///
+  /// In en, this message translates to:
+  /// **'Latency'**
+  String get lanSyncEndpointLatency;
+
+  /// Field label with the time the address's latency was last measured.
+  ///
+  /// In en, this message translates to:
+  /// **'Last measured'**
+  String get lanSyncEndpointLastMeasured;
+
+  /// Field label with the time a sync last connected through that address.
+  ///
+  /// In en, this message translates to:
+  /// **'Last connected'**
+  String get lanSyncEndpointLastReached;
+
+  /// Field label for the number of syncs carried by that address.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncs'**
+  String get lanSyncEndpointSuccessCount;
+
+  /// Field label with the date the address was added to the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get lanSyncEndpointAddedAt;
+
+  /// Value beside the sync count; n is how many successful syncs that address has carried.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} times'**
+  String lanSyncEndpointSuccessTimes(Object n);
+
+  /// Button that removes one address from a paired device.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this address'**
+  String get lanSyncDeleteEndpoint;
+
+  /// Shown as an address's latency when the last probe got no answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reachable'**
+  String get lanSyncEndpointUnreachable;
+
+  /// Status shown when the other device is the one running the current sync, so this device stays quiet.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device is running this sync.'**
+  String get lanSyncSupersededByPeer;
+
+  /// Title for the proactive care enable switch
+  ///
+  /// In en, this message translates to:
+  /// **'Proactive Care'**
+  String get assistantEditProactiveCareEnableTitle;
+
+  /// Explains that the assistant proactive care switch is a conversation default
+  ///
+  /// In en, this message translates to:
+  /// **'Default for conversations without an override'**
+  String get assistantEditProactiveCareDefaultDescription;
+
+  /// Title for the proactive-care decision history message limit
+  ///
+  /// In en, this message translates to:
+  /// **'Messages used for time decisions'**
+  String get assistantEditProactiveCareDecisionHistoryLimitTitle;
+
+  /// Description for the proactive-care decision history message limit
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum number of recent conversation messages sent to the model when deciding the next proactive message time'**
+  String get assistantEditProactiveCareDecisionHistoryLimitDescription;
+
+  /// Title for the expandable conversation proactive care schedule section
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation next-letter times'**
+  String get assistantEditProactiveCareConversationTimesTitle;
+
+  /// Empty state for the assistant conversation proactive care schedule list
+  ///
+  /// In en, this message translates to:
+  /// **'No enabled conversations for this assistant'**
+  String get assistantEditProactiveCareNoEligibleConversations;
+
+  /// Status for a future conversation proactive care schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Future · {time}'**
+  String assistantEditProactiveCareConversationTimeFuture(String time);
+
+  /// Status for an expired conversation proactive care schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Expired · {time}'**
+  String assistantEditProactiveCareConversationTimeExpired(String time);
+
+  /// Status for an enabled conversation without a proactive care schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Unset'**
+  String get assistantEditProactiveCareConversationTimeUnset;
+
+  /// Title for the expandable Android proactive care readiness section
+  ///
+  /// In en, this message translates to:
+  /// **'Android readiness'**
+  String get assistantEditProactiveCarePermissionsTitle;
+
+  /// Android app and proactive care notification channel readiness row
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get assistantEditProactiveCareNotificationsTitle;
+
+  /// Android exact alarm readiness row
+  ///
+  /// In en, this message translates to:
+  /// **'Exact alarms'**
+  String get assistantEditProactiveCareExactAlarmTitle;
+
+  /// Android auto-start settings row
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start'**
+  String get assistantEditProactiveCareAutoStartTitle;
+
+  /// Android battery optimization exemption row
+  ///
+  /// In en, this message translates to:
+  /// **'Battery optimization exemption'**
+  String get assistantEditProactiveCareBatteryTitle;
+
+  /// Marks an Android proactive care setting as required
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get assistantEditProactiveCarePermissionRequired;
+
+  /// Marks an Android proactive care setting as recommended
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get assistantEditProactiveCarePermissionRecommended;
+
+  /// Android proactive care setting is ready
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get assistantEditProactiveCarePermissionReady;
+
+  /// Android proactive care setting is missing
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to grant'**
+  String get assistantEditProactiveCarePermissionMissing;
+
+  /// Android proactive care setting must be checked manually
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get assistantEditProactiveCarePermissionManual;
+
+  /// Android proactive care setting could not be determined
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get assistantEditProactiveCarePermissionUnknown;
+
+  /// Label for the next proactive message time row
+  ///
+  /// In en, this message translates to:
+  /// **'Next proactive message time'**
+  String get assistantEditProactiveCareNextMessageTimeTitle;
+
+  /// Shown when no proactive message time is set
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get assistantEditProactiveCareNextMessageTimeUnset;
+
+  /// Title for the proactive care prompt editor
+  ///
+  /// In en, this message translates to:
+  /// **'Proactive care prompt'**
+  String get assistantEditProactiveCarePromptTitle;
+
+  /// Hint text for the proactive care prompt field
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt used when the assistant proactively sends a message'**
+  String get assistantEditProactiveCarePromptHint;
+
+  /// Default proactive care prompt
+  ///
+  /// In en, this message translates to:
+  /// **'Based on the assistant\'s character settings, conversation context, and the current time, send a message to the user.'**
+  String get assistantEditProactiveCarePromptDefault;
+
+  /// Title for the decision prompt editor
+  ///
+  /// In en, this message translates to:
+  /// **'Decision time instruction prompt'**
+  String get assistantEditProactiveCareDecisionPromptTitle;
+
+  /// Default decision prompt for proactive care timing
+  ///
+  /// In en, this message translates to:
+  /// **'You are the director of a role-playing scenario, responsible for deciding when the assistant should next proactively message the user.\n\n[Feature description]\n· Proactive messaging: the assistant can send a message to the user at a scheduled time without waiting for the user to speak first.\n· If no proactive message time is set, the assistant cannot send any message while the user is silent.\n· Evaluate the currently scheduled next message time: keep it if no adjustment is needed; otherwise change it.\n\n[Note]\n· Only consider information visible from the assistant\'s perspective, not the user\'s.\n\n[Considerations]\n1. The assistant should proactively check in or greet the user after waking up, finishing a task, arriving safely at the dorm, etc.\n2. If the context mentions the assistant missed the user\'s messages due to sleeping or being busy, schedule a message for when the assistant wakes up or finishes.\n3. If the context mentions the assistant needs to supervise or remind the user at a specific time, schedule the message for that time.\n4. When a topic is unfinished, assume the user never replies after the assistant\'s last message — decide when the assistant should proactively follow up.\n\n[Examples]\n1. The user messaged at midnight saying they have insomnia and plan to wake at 10:30, but the assistant sleeps normally and wakes at 8:30. Set the proactive message time to the assistant\'s wake-up time.\n2. The user and assistant are discussing an exam. At 8:30 the last message is a question from the assistant. Per rule 4, assume the user never replies — the assistant should follow up within 10 minutes.'**
+  String get assistantEditProactiveCareDecisionPromptDefault;
+
+  /// Title for the date/time picker bottom sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date and time'**
+  String get assistantEditProactiveCareDateTimePickerTitle;
+
+  /// Warning when a proactive care time is no longer in the future
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time in the future.'**
+  String get assistantEditProactiveCareTimeMustBeFuture;
+
+  /// Title and input action label for conversation-level proactive care
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation proactive care'**
+  String get conversationProactiveCareTitle;
+
+  /// Status when conversation proactive care inherits an enabled assistant setting
+  ///
+  /// In en, this message translates to:
+  /// **'Following assistant setting: On'**
+  String get conversationProactiveCareFollowingAssistantOn;
+
+  /// Status when conversation proactive care inherits a disabled assistant setting
+  ///
+  /// In en, this message translates to:
+  /// **'Following assistant setting: Off'**
+  String get conversationProactiveCareFollowingAssistantOff;
+
+  /// Status when conversation proactive care is explicitly enabled
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation setting: On'**
+  String get conversationProactiveCareExplicitOn;
+
+  /// Status when conversation proactive care is explicitly disabled
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation setting: Off'**
+  String get conversationProactiveCareExplicitOff;
+
+  /// Action that clears the conversation proactive care override
+  ///
+  /// In en, this message translates to:
+  /// **'Follow assistant setting'**
+  String get conversationProactiveCareRestoreFollowing;
+
+  /// Action that clears the conversation proactive care time
+  ///
+  /// In en, this message translates to:
+  /// **'Clear next message time'**
+  String get conversationProactiveCareClearTime;
+
+  /// Error shown when a conversation proactive care update fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update conversation proactive care.'**
+  String get conversationProactiveCareUpdateFailed;
+
+  /// Title for the proactive care decision model card
+  ///
+  /// In en, this message translates to:
+  /// **'Ta\'s Letter Decision Model'**
+  String get defaultModelPageProactiveCareModelTitle;
+
+  /// Subtitle for the proactive care decision model card
+  ///
+  /// In en, this message translates to:
+  /// **'Model used to decide when the assistant should proactively message'**
+  String get defaultModelPageProactiveCareModelSubtitle;
+
+  /// Notification body when proactive care message generation fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t generate the proactive care message. Open the app to check the model settings and network.'**
+  String get proactiveCareFailedNotificationBody;
+
+  /// Notification body announcing a due proactive care letter on platforms that announce the arrival and generate the letter at the next app start
+  ///
+  /// In en, this message translates to:
+  /// **'A letter has arrived. Open the app to read it.'**
+  String get proactiveCareLetterArrivalBody;
+
+  /// Assistant edit page tab for roleplay features (Their Letter)
+  ///
+  /// In en, this message translates to:
+  /// **'Roleplay'**
+  String get assistantEditPageRoleplayTab;
+
+  /// Feature header for the proactive care (Their Letter) section
+  ///
+  /// In en, this message translates to:
+  /// **'Their Letter'**
+  String get assistantEditProactiveCareFeatureTitle;
+
+  /// Settings row that opens the list of assistants and group chats.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants and groups'**
+  String get settingsPageChatOwners;
+
+  /// Label of the create action in the assistants-and-groups list.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get settingsPageChatOwnersCreate;
+
+  /// Switch that lists assistants and group chats in separate sections instead of one mixed order.
+  ///
+  /// In en, this message translates to:
+  /// **'Show separately'**
+  String get chatOwnersSeparate;
+
+  /// Section header for assistants in the assistants-and-groups list.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get chatOwnersSectionAssistants;
+
+  /// Section header for group chats in the assistants-and-groups list.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get chatOwnersSectionGroups;
+
+  /// Create action that makes a new assistant from the assistants-and-groups list.
+  ///
+  /// In en, this message translates to:
+  /// **'New assistant'**
+  String get chatOwnerCreateAssistant;
+
+  /// Recycle bin entry kind: a deleted group chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get recycleBinKindGroup;
+
+  /// Recycle bin filter that shows only group chats.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get recycleBinFilterGroups;
+
+  /// Name of the group-chat feature, used as a page title and fallback label.
+  ///
+  /// In en, this message translates to:
+  /// **'Group chat'**
+  String get groupChatTitle;
+
+  /// Entry that starts creating a group chat.
+  ///
+  /// In en, this message translates to:
+  /// **'New group chat'**
+  String get groupChatCreate;
+
+  /// Helper line under the group name field: a group needs at least one assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least one assistant'**
+  String get groupChatCreateHint;
+
+  /// Placeholder in the group name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get groupChatNameHint;
+
+  /// Row that opens the avatar picker for the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Change group avatar'**
+  String get groupChatChangeAvatar;
+
+  /// Section label listing the assistants in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get groupChatMembers;
+
+  /// Empty state of a group's member list.
+  ///
+  /// In en, this message translates to:
+  /// **'No members yet'**
+  String get groupChatMembersEmpty;
+
+  /// Action that opens the roster picker to add assistants to the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite assistants'**
+  String get groupChatInvite;
+
+  /// Shown when every assistant is already a member of the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Every assistant is already in this group'**
+  String get groupChatNoAssistantToInvite;
+
+  /// Save action in the group editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get groupChatSave;
+
+  /// Cancel action in the group editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get groupChatCancel;
+
+  /// Title of the group settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Group settings'**
+  String get groupChatSettingsTitle;
+
+  /// Back action in the group settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get groupChatBack;
+
+  /// Section label for the settings that decide who speaks next in a group round.
+  ///
+  /// In en, this message translates to:
+  /// **'Who speaks'**
+  String get groupChatOrchestration;
+
+  /// Setting label: the model that picks the next speaker in a group round.
+  ///
+  /// In en, this message translates to:
+  /// **'Director model'**
+  String get groupChatDirectorTitle;
+
+  /// Explanation under the director model setting.
+  ///
+  /// In en, this message translates to:
+  /// **'The model that picks who speaks next. A fast, low-cost model is the right choice.'**
+  String get groupChatDirectorSubtitle;
+
+  /// Value shown when the director model follows the default model instead of a pinned one.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows default model'**
+  String get groupChatDirectorFollowDefault;
+
+  /// Setting label: the most member replies one round may produce.
+  ///
+  /// In en, this message translates to:
+  /// **'Replies per round'**
+  String get groupChatMaxTurnsTitle;
+
+  /// Explanation under the replies-per-round setting.
+  ///
+  /// In en, this message translates to:
+  /// **'How many members may reply to one message'**
+  String get groupChatMaxTurnsSubtitle;
+
+  /// Action that removes an assistant from the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get groupChatRemoveMember;
+
+  /// Title of the confirmation that removes an assistant from the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove assistant'**
+  String get groupChatRemoveMemberTitle;
+
+  /// Body of the confirmation that removes an assistant from the group.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant will no longer take part in this group.'**
+  String get groupChatRemoveMemberContent;
+
+  /// Action that deletes the group chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group chat'**
+  String get groupChatDelete;
+
+  /// Title of the confirmation that deletes a group chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this group chat?'**
+  String get groupChatDeleteTitle;
+
+  /// Body of the delete confirmation: the group and its topics move to the recycle bin together.
+  ///
+  /// In en, this message translates to:
+  /// **'The group and all of its topics move to the recycle bin together.'**
+  String get groupChatDeleteContent;
+
+  /// Snackbar after a group chat moved to the recycle bin.
+  ///
+  /// In en, this message translates to:
+  /// **'Group chat moved to the recycle bin'**
+  String get groupChatDeleted;
+
+  /// Shown when a conversation belongs to a group chat that no longer exists, with the recycle-bin hint.
+  ///
+  /// In en, this message translates to:
+  /// **'This group chat\'s settings are not available. Restore it from the recycle bin.'**
+  String get groupChatUnavailable;
+
+  /// Placeholder title of a group topic before it is named, and the action that starts one.
+  ///
+  /// In en, this message translates to:
+  /// **'New topic'**
+  String get groupChatNewTopic;
+
+  /// Author label for a reply whose member was deleted from the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted assistant'**
+  String get groupChatRemovedMember;
+
+  /// Notice after a round fell back because the director model is unavailable: the first member replied once.
+  ///
+  /// In en, this message translates to:
+  /// **'The director model is unavailable, so the first member replied once. Check the default model settings.'**
+  String get groupChatDirectorFallbackWarning;
+
+  /// Notice when a group chat has no available members.
+  ///
+  /// In en, this message translates to:
+  /// **'This group chat has no available members.'**
+  String get groupChatUnavailableWarning;
+
+  /// Title of the director model card in Default Models.
+  ///
+  /// In en, this message translates to:
+  /// **'Director model'**
+  String get defaultModelPageDirectorModelTitle;
+
+  /// Subtitle of the director model card: what the model does and which model suits it.
+  ///
+  /// In en, this message translates to:
+  /// **'Picks who speaks next in a group chat. A fast, low-cost model is the best fit.'**
+  String get defaultModelPageDirectorModelSubtitle;
+
+  /// One sentence above the three settings, saying what delegating does in this conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Run one task in a copy of this chat, in the same workspace.'**
+  String get subagentConfigSubtitle;
+
+  /// Label of the row that states how deep delegation may go.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get subagentConfigDepth;
+
+  /// Explains the depth option itself, not its current value.
+  ///
+  /// In en, this message translates to:
+  /// **'How many levels of subagents may delegate again.'**
+  String get subagentConfigDepthDescription;
+
+  /// Depth choice 1: the chain stops at the first subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'A subagent cannot delegate again'**
+  String get subagentConfigDepthOne;
+
+  /// Depth choice 2: one further level below the first subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'A subagent may delegate once more'**
+  String get subagentConfigDepthTwo;
+
+  /// Depth choice 3: two further levels below the first subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'A subagent may delegate two more levels'**
+  String get subagentConfigDepthThree;
+
+  /// Label of the row that chooses the model delegations run on.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get subagentConfigModel;
+
+  /// Explains the model option itself, not its current value.
+  ///
+  /// In en, this message translates to:
+  /// **'Which model runs the subagent.'**
+  String get subagentConfigModelDescription;
+
+  /// The model value shown when delegations follow the assistant, and the matching choice in the model picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow this assistant'**
+  String get subagentConfigModelInherit;
+
+  /// Label of the row that picks which assistants a delegation may name, and the title of the picker it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegation targets'**
+  String get subagentConfigTargets;
+
+  /// Explains the targets option itself, not its current value.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants that can work as subagents.'**
+  String get subagentConfigTargetsDescription;
+
+  /// Value of the delegation targets row when no other assistant is selected; also the label of the fixed row in the picker.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant'**
+  String get subagentConfigTargetsSelf;
+
+  /// Value of the delegation targets row, counting the other assistants that may be named; the row never shows a single name because it would be clipped.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant + {count}'**
+  String subagentConfigTargetsSelfPlus(int count);
+
+  /// Heading above the fixed picker row that says delegating to your own assistant always works.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegating to your own assistant is always possible'**
+  String get subagentConfigTargetsSelfSection;
+
+  /// Second line of the fixed picker row: what a copy of the delegating assistant inherits.
+  ///
+  /// In en, this message translates to:
+  /// **'Same assistant, same model, same tools'**
+  String get subagentConfigTargetsSelfCaption;
+
+  /// Trailing word on the fixed picker row, explaining why it cannot be unticked.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get subagentConfigTargetsAlways;
+
+  /// Heading above the selectable assistants in the delegation target picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Also available by name'**
+  String get subagentConfigTargetsOthersSection;
+
+  /// Bottom line of the delegation target picker: what an empty selection means.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody ticked means delegations go to yourself only.'**
+  String get subagentConfigTargetsFooter;
+
+  /// Second line of the subagent toolbox row when some assistants may be named.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} · targets {targets} · depth {depth}'**
+  String subagentConfigSummaryWithTargets(String model, int targets, int depth);
+
+  /// Second line of the toolbox row: what a delegation runs on and how deep it may go.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} · depth {depth}'**
+  String subagentConfigSummary(String model, int depth);
+
+  /// The row at the top and bottom of a delegated conversation that returns to the conversation that started it; {label} is that conversation's title.
+  ///
+  /// In en, this message translates to:
+  /// **'View parent chat · {label}'**
+  String subagentViewParent(String label);
+
+  /// Label of the row that decides how a delegated task may spend the user's permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent escalation'**
+  String get subagentEscalation;
+
+  /// Escalation policy: ask the user, in the child conversation, whenever a tool call needs approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get subagentEscalationAsk;
+
+  /// Escalation policy: never ask; refuse the tool call inside a subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Always deny'**
+  String get subagentEscalationDeny;
+
+  /// Escalation policy: do not ask, but only up to what the delegating conversation already allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow'**
+  String get subagentEscalationAllow;
+
+  /// Tab label that switches the sync settings panel to local network sync.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Sync'**
+  String get remoteSyncTabLan;
+
+  /// Tab label that switches the sync settings panel to remote sync over tailcat; the feature is experimental.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Sync (Experimental)'**
+  String get remoteSyncTabRemote;
+
+  /// Section header in remote sync settings showing this device and the status of its remote listener.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get remoteSyncThisDevice;
+
+  /// Remote listener status when it is running and peers can reach this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get remoteSyncStatusRunning;
+
+  /// Remote listener status while it is starting up.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get remoteSyncStatusStarting;
+
+  /// Remote listener status when it is not running.
+  ///
+  /// In en, this message translates to:
+  /// **'Not running'**
+  String get remoteSyncStatusStopped;
+
+  /// Remote listener status when starting failed; error is the reason reported by the service.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {error}'**
+  String remoteSyncStatusFailed(Object error);
+
+  /// Section header for pairing another device over remote sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a device'**
+  String get remoteSyncPairSectionTitle;
+
+  /// Explanation under that header: two devices on any networks pair by showing a remote pairing QR code on one and scanning or pasting the address on the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices on any network can pair: one shows the remote pairing QR code, the other scans it or pastes the address.'**
+  String get remoteSyncPairIntro;
+
+  /// Button that opens the remote pairing dialog and shows this device's QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show remote pairing QR'**
+  String get remoteSyncShowCode;
+
+  /// Button and dialog title for pairing remotely by scanning a QR code or pasting the other device's address and code.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or paste pairing code'**
+  String get remoteSyncEnterCode;
+
+  /// Title of the dialog that displays this device's remote pairing code; also the label of the code field on the joining side.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote pairing code'**
+  String get remoteSyncPairingCode;
+
+  /// Label of the field where the other device's remote address is pasted, and of the address shown in this device's pairing dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote address'**
+  String get remoteSyncAddressLabel;
+
+  /// Hint text in the address field, telling the user to paste the remote address shown on the other device.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the remote address shown on the other device'**
+  String get remoteSyncAddressHint;
+
+  /// Note under the address field explaining that a remote address is a long string, so scanning is easier, and that it can be copied and pasted when scanning is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'A remote address is a long string, so scanning is easier. If you cannot scan, copy it on the other device and paste it here.'**
+  String get remoteSyncAddressNote;
+
+  /// Button that reveals this device's remote address in the pairing dialog; the address is hidden by default because it is a secret.
+  ///
+  /// In en, this message translates to:
+  /// **'Show address'**
+  String get remoteSyncShowAddress;
+
+  /// Tooltip and button label for copying this device's remote address in the pairing dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy address'**
+  String get remoteSyncCopyAddress;
+
+  /// Toast confirming that the remote address was copied to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote address copied'**
+  String get remoteSyncAddressCopied;
+
+  /// Shown in the remote pairing dialog when this device's remote address is not available yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The remote address is not available yet. Wait a moment and try again.'**
+  String get remoteSyncAddressEmpty;
+
+  /// Progress text on a device card while a sync session is connecting over the remote tunnel instead of a local network address.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting over the remote tunnel…'**
+  String get remoteSyncPhaseConnecting;
+
+  /// Section header listing devices that have a remote sync pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices'**
+  String get remoteSyncPairedDevices;
+
+  /// Empty state under that header when no device has been paired over remote sync.
+  ///
+  /// In en, this message translates to:
+  /// **'No devices are paired over remote sync yet.'**
+  String get remoteSyncNoDevices;
+
+  /// Label shown in a paired device's card for its remote endpoint, instead of the long remote address.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote (tailcat)'**
+  String get remoteSyncEndpointRemote;
+
+  /// Section header for the remote key that determines this device's remote address.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote key'**
+  String get remoteSyncKeySection;
+
+  /// Explanation that remote sync uses a fixed remote identity, so this device's remote address survives restarts, and that resetting the key changes that address and requires remote-paired devices to pair again while local network sync is unaffected.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote sync uses a fixed remote identity, so this device\'s remote address stays the same across restarts. Resetting the key changes that address. Devices paired over remote sync must pair again; local network sync is not affected.'**
+  String get remoteSyncKeyIntro;
+
+  /// Button that resets this device's remote key.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset key'**
+  String get remoteSyncResetKey;
+
+  /// Confirmation dialog title shown before the remote key is reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset the remote key?'**
+  String get remoteSyncResetTitle;
+
+  /// Confirmation body explaining what resetting the remote key changes for remote pairings, and that local network sync is unaffected.
+  ///
+  /// In en, this message translates to:
+  /// **'This device gets a new remote address. Devices paired over remote sync must pair again; local network sync is not affected.'**
+  String get remoteSyncResetBody;
+
+  /// Toast confirming that the remote key was reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote key reset'**
+  String get remoteSyncResetDone;
+
+  /// Toast shown when resetting the remote key failed; error is the reason reported by the service.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reset the remote key: {error}'**
+  String remoteSyncResetFailed(Object error);
+
+  /// Section header explaining how remote sync works.
+  ///
+  /// In en, this message translates to:
+  /// **'About remote sync'**
+  String get remoteSyncAboutSection;
+
+  /// About-section paragraph saying remote sync is built on tailcat and data is encrypted with WireGuard in transit.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote sync is built on tailcat. Everything sent between devices is encrypted with WireGuard.'**
+  String get remoteSyncAboutTailcat;
+
+  /// Link label that opens the tailcat website for more information.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn more'**
+  String get remoteSyncLearnMore;
+
+  /// About-section paragraph explaining that devices usually connect directly through NAT traversal, fall back to Tailscale's public DERP relays when that fails, that content stays WireGuard-encrypted either way, and that Cuplivo runs no DERP servers of its own but welcomes offers.
+  ///
+  /// In en, this message translates to:
+  /// **'Most of the time devices connect directly through NAT traversal, just like local network sync. When that fails, data is relayed through Tailscale\'s public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.'**
+  String get remoteSyncAboutTransport;
+
+  /// Link label that opens the Cuplivo GitHub repository so the user can contact the project.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact us'**
+  String get remoteSyncContactUs;
+
+  /// Small print under the remote sync explanation noting that DERP relays can only see connection metadata and cannot decrypt synced content.
+  ///
+  /// In en, this message translates to:
+  /// **'DERP relays only see connection metadata; they cannot decrypt synced content.'**
+  String get remoteSyncMetadataNote;
+
+  /// Remote pairing error shown when the pasted remote address is empty or not in the expected format.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid remote address.'**
+  String get remoteSyncPairErrorInvalidAddress;
+
+  /// Remote pairing error shown when this device's remote listener is not available, so pairing cannot start.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote sync is not available right now. Try again in a moment.'**
+  String get remoteSyncPairErrorUnavailable;
+
+  /// Fallback remote pairing error carrying the underlying failure; error is that reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote pairing failed: {error}'**
+  String remoteSyncPairErrorUnknown(Object error);
+
+  /// Error shown when a scanned QR code is not a Cuplivo remote pairing code.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a remote pairing QR code.'**
+  String get remoteSyncQrErrorNotTailcat;
+
+  /// Error shown when a scanned remote pairing code comes from a newer app version.
+  ///
+  /// In en, this message translates to:
+  /// **'This remote pairing QR code is from a newer version. Update the app and try again.'**
+  String get remoteSyncQrErrorBadVersion;
+
+  /// Error shown when a scanned remote pairing code cannot be decoded.
+  ///
+  /// In en, this message translates to:
+  /// **'The remote pairing QR code could not be read.'**
+  String get remoteSyncQrErrorMalformed;
+
+  /// Default display name of the DeepSeek Harness assistant kind, shown in assistant lists and settings. DeepSeek Harness is a product name and is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'DeepSeek Harness'**
+  String get assistantHarnessDefaultName;
+
+  /// Subtitle under the DeepSeek Harness assistant kind explaining that it connects to a remote DeepSeek Harness WebUI instead of a model provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote DeepSeek Harness'**
+  String get assistantHarnessRemoteSubtitle;
+
+  /// Label of the field where the user enters the access link of a DeepSeek Harness WebUI. WebUI is a product term and is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the DeepSeek Harness WebUI access link'**
+  String get assistantHarnessWebUiUrlLabel;
+
+  /// Sample placeholder inside the WebUI access link field on the DeepSeek Harness settings page. It is an example URL and must be kept unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'https://dsh-e2e.example.com'**
+  String get assistantHarnessWebUiUrlHint;
+
+  /// Helper text below the WebUI access link field explaining that the link works when DeepSeek Harness runs on the same LAN or is reachable over the internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Use when DeepSeek Harness is on the same LAN or reachable over the internet.'**
+  String get assistantHarnessWebUiUrlHelper;
+
+  /// Button that confirms the entered DeepSeek Harness WebUI access link and starts checking the connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get assistantHarnessConfirm;
+
+  /// Connection status shown when the DeepSeek Harness WebUI link has been verified and the assistant can reach it.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get assistantHarnessConnected;
+
+  /// Connection status shown while the app is checking the DeepSeek Harness WebUI link; the trailing ellipsis indicates an ongoing action.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get assistantHarnessChecking;
+
+  /// Connection status message shown when connecting to DeepSeek Harness fails for an unspecified reason; asks the user to check the link and network and try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed. Check the link and your network, then try again.'**
+  String get assistantHarnessConnectionFailed;
+
+  /// Validation error shown when the entered text is not a usable WebUI access link; asks the user to enter a valid link.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid WebUI access link.'**
+  String get assistantHarnessInvalidUrl;
+
+  /// Validation error shown when the WebUI access link has no token; asks the user to paste the complete link printed by the dsh web command. token and dsh web are technical terms.
+  ///
+  /// In en, this message translates to:
+  /// **'The link is missing its token. Paste the full access link printed by dsh web.'**
+  String get assistantHarnessMissingToken;
+
+  /// Error shown when DeepSeek Harness refuses the access link, for example because the token is no longer valid; asks the user to check that the token is still valid.
+  ///
+  /// In en, this message translates to:
+  /// **'DeepSeek Harness rejected this link. Check that its token is still valid.'**
+  String get assistantHarnessRejected;
+
+  /// Error shown when the DeepSeek Harness address cannot be reached at all; asks the user to check the address and network.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach that link. Check the address and network.'**
+  String get assistantHarnessUnreachable;
+
+  /// Error shown when the DeepSeek Harness page answers but its API does not respond, so the connection cannot be used.
+  ///
+  /// In en, this message translates to:
+  /// **'DeepSeek Harness did not answer its API.'**
+  String get assistantHarnessApiUnavailable;
+
+  /// Error shown inside the embedded WebView when the DeepSeek Harness page cannot be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load DeepSeek Harness.'**
+  String get assistantHarnessLoadFailed;
+
+  /// Message shown instead of the embedded WebView on platforms that do not support an in-app WebView; the user can open the link in a browser instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded WebView is not supported on this platform.'**
+  String get assistantHarnessUnsupportedPlatform;
+
+  /// Button that opens the DeepSeek Harness WebUI link in the system browser instead of the embedded WebView.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get assistantHarnessOpenInBrowser;
+
+  /// Button that retries loading or connecting to DeepSeek Harness after a failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get assistantHarnessRetry;
+
+  /// Title above the two-way selector on the DeepSeek Harness settings page; chooses how the app reaches the remote instance.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection method'**
+  String get assistantHarnessConnectionMethodLabel;
+
+  /// Selector option for reaching DeepSeek Harness through the access link printed by dsh web, which works on the same LAN or over the internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Public link'**
+  String get assistantHarnessMethodLink;
+
+  /// Selector option for reaching DeepSeek Harness through the ds-hu remote-access plugin, which exposes a tailnet address instead of a public link. ds-hu is a product name and is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'ds-hu plugin'**
+  String get assistantHarnessMethodTailcat;
+
+  /// Label of the field where the user pastes the tailcat address (or the pairing command) shown by the ds-hu plugin. tailcat is a product name and is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the tailcat address'**
+  String get assistantHarnessTailcatAddressLabel;
+
+  /// Sample placeholder inside the tailcat address field; an example pairing command. It is a command with an abbreviated address and must be kept unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'tailcat forward tc… 18080:13080'**
+  String get assistantHarnessTailcatAddressHint;
+
+  /// Helper text below the tailcat address field explaining where the user finds the address or pairing command in the remote DeepSeek Harness interface.
+  ///
+  /// In en, this message translates to:
+  /// **'In the DeepSeek Harness sidebar, open Remote access and copy its tailcat address or pairing command.'**
+  String get assistantHarnessTailcatAddressHelper;
+
+  /// Validation error shown when the pasted text is not a tailcat address or pairing command; tells the user where to find the right text.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the tailcat address or pairing command shown under Remote access.'**
+  String get assistantHarnessTailcatInvalidAddress;
+
+  /// Error shown when a tailcat address is valid but the tunnel cannot be established; asks the user to check the address and network.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the tailcat tunnel. Check the address and network.'**
+  String get assistantHarnessTailcatUnavailable;
+
+  /// Error shown when a tailcat connection is attempted on a platform without a tailcat client (the web build).
+  ///
+  /// In en, this message translates to:
+  /// **'tailcat connections are not supported on this platform.'**
+  String get assistantHarnessTailcatUnsupported;
+
+  /// Loading message inside the DeepSeek Harness page while the tailcat tunnel is being established; the trailing ellipsis indicates an ongoing action.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the tailcat tunnel…'**
+  String get assistantHarnessTailcatOpening;
+
+  /// Label of the button that opens the camera to scan the ds-hu plugin pairing QR code; the scan fills the tailcat address field and confirms it.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get assistantHarnessTailcatScanButton;
+
+  /// Heading of the card that shows this device's tailcat public key, the value a user adds to the ds-hu plugin client allow-list.
+  ///
+  /// In en, this message translates to:
+  /// **'This device\'s public key (allow-list)'**
+  String get assistantHarnessTailcatKeyLabel;
+
+  /// Helper text below the client public key: where to add it in the ds-hu plugin, and that an empty allow-list admits any address holder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this key under Remote access → Security in DeepSeek Harness to allow only the devices you list. Without an allow-list, the address alone is enough.'**
+  String get assistantHarnessTailcatKeyHelper;
+
+  /// Loading message while this device's tailcat identity is generated or read from disk; the trailing ellipsis indicates an ongoing action.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing this device\'s key…'**
+  String get assistantHarnessTailcatKeyPreparing;
+
+  /// Error shown when this device's tailcat identity could not be prepared (for example the app support directory is unavailable).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare this device\'s key.'**
+  String get assistantHarnessTailcatKeyFailed;
+
+  /// Confirmation snackbar shown after the client public key was placed on the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key copied'**
+  String get assistantHarnessTailcatKeyCopied;
+
+  /// Note under the method selector explaining that the ds-hu plugin provides remote access to the DeepSeek Harness WebUI and only has to be installed on the Harness host.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote access through the plugin. Install @ds-hu/dsh-tailcat-remote on the DeepSeek Harness and Cuplivo can open its WebUI without exposing a port.'**
+  String get assistantHarnessTailcatPluginNote;
 }
 
 class _AppLocalizationsDelegate

@@ -921,13 +921,11 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
           label: l10n.providerDetailPageNameLabel,
           controller: _nameCtrl,
           hint: widget.displayName,
-          enabled: widget.keyName.toLowerCase() != 'kelivoin',
           onChanged: (_) => _save(),
         ),
         const SizedBox(height: 12),
         if (!(_kind == ProviderKind.google && _vertexAI)) ...[
-          if (widget.keyName.toLowerCase() != 'kelivoin' &&
-              !_multiKeyEnabled) ...[
+          if (!_multiKeyEnabled) ...[
             _inputRow(
               context,
               label: l10n.multiKeyPageKey,
@@ -962,7 +960,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
             onDetachedUndo: (bare, replaced) =>
                 undoSavedProviderUrl(sp, widget.keyName, bare, replaced),
             restoreDefault: SettingsProvider.isBuiltInProvider(widget.keyName),
-            enabled: widget.keyName.toLowerCase() != 'kelivoin',
             onCommit: _applyBaseUrlCommit,
           ),
         ],
@@ -4154,6 +4151,9 @@ Future<String?> showModelPickerForTest(
     limitProviderKey: providerKey,
     initialProviderKey: initialModelId == null ? null : providerKey,
     initialModelId: initialModelId,
+    // The test knows how to verify a decision model, and one is exactly what a
+    // user may want to check on its own.
+    includeDecisionModels: true,
   );
   return sel?.modelId;
 }

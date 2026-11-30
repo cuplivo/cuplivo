@@ -19916,4 +19916,2178 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       'Döngünün dışına taşıyın; böylece üç yeniden deneme de aynı anahtarı paylaşır ve sunucu yinelenenleri algılayabilir.';
+
+  @override
+  String get assistantEditDescriptionTitle => 'Açıklama';
+
+  @override
+  String get assistantEditDescriptionTip =>
+      'Yalnızca grup sohbetlerinde ve alt ajan yönlendirmesinde okunur. Bu özellikleri kullanmıyorsanız boş bırakın.';
+
+  @override
+  String get assistantEditDescriptionHint =>
+      'ör. İsteği SQL\'e dönüştür ve sorgu planını açıkla';
+
+  @override
+  String get assistantEditDescriptionSet => 'Ayarlı';
+
+  @override
+  String get toolsMenuTooltip => 'Araçlar';
+
+  @override
+  String get markdownExportTitle => 'Markdown görseli';
+
+  @override
+  String get markdownExportEditTab => 'Düzenle';
+
+  @override
+  String get markdownExportPreviewTab => 'Önizleme';
+
+  @override
+  String get markdownExportHint =>
+      'Markdown yapıştırın veya bir .md dosyası içe aktarın';
+
+  @override
+  String get markdownExportPreviewEmpty => 'Henüz önizlenecek bir şey yok';
+
+  @override
+  String get markdownExportImport => 'İçe aktar';
+
+  @override
+  String get markdownExportPaste => 'Yapıştır';
+
+  @override
+  String get markdownExportTextSize => 'Yazı boyutu';
+
+  @override
+  String get markdownExportTextSizeSmall => 'Küçük';
+
+  @override
+  String get markdownExportTextSizeStandard => 'Standart';
+
+  @override
+  String get markdownExportTextSizeLarge => 'Büyük';
+
+  @override
+  String get markdownExportHideSource => 'Kaynağı gizle';
+
+  @override
+  String get markdownExportShowSource => 'Kaynağı göster';
+
+  @override
+  String get markdownExportReducedResolution =>
+      'Uzun belge: tek bir görsele sığması için daha düşük çözünürlükte çizildi';
+
+  @override
+  String get markdownExportExportImage => 'Görseli dışa aktar';
+
+  @override
+  String get markdownExportDropHint => 'Markdown içe aktarmak için bırakın';
+
+  @override
+  String get markdownExportUnsupportedFile =>
+      'Yalnızca Markdown metin dosyaları desteklenir';
+
+  @override
+  String get markdownExportReadFailed => 'Bu dosya okunamadı';
+
+  @override
+  String get markdownExportNothingToPaste =>
+      'Panoda bu aracın kullanabileceği bir içerik yok';
+
+  @override
+  String get backupPageTargetTitle => 'Yedek hedefi';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote =>
+      'Bu sürümün geri yükleyebildiği her şey, grup sohbetleri dahil';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote =>
+      'Kelivo\'ya aktarılabilir, ancak grup sohbetleri kaybolur';
+
+  @override
+  String get chatToolsEmptyModelCannotUseTools =>
+      'Bu üyenin modeli araçları çağıramıyor.';
+
+  @override
+  String get chatToolsEmptyNoToolsEnabled =>
+      'Bu üyede etkinleştirilmiş araç yok.';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return 'Alt ajana devret: $label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '$assistant ile devret: $label';
+  }
+
+  @override
+  String get subagentResultCompleted => 'Alt ajan tamamladı';
+
+  @override
+  String get subagentResultFailed => 'Alt ajan başarısız';
+
+  @override
+  String get subagentResultCancelled => 'Alt ajan iptal edildi';
+
+  @override
+  String get subagentResultInterrupted => 'Alt ajan kesildi';
+
+  @override
+  String get subagentMailLabel => 'Alt ajan mesajı';
+
+  @override
+  String get subagentMailDelegatorLabel => 'Görev veren mesajı';
+
+  @override
+  String get subagentMailOpenConversation => 'Sohbeti aç';
+
+  @override
+  String get subagentMailCopy => 'Kopyala';
+
+  @override
+  String get subagentMailCopied => 'Kopyalandı';
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return 'Alt ajan çalışıyor ($elapsed) $label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return 'Çalışan alt ajan: $count';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return 'Alt ajan yanıtınızı bekliyor · $label';
+  }
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return 'Alt ajan: $count ($running çalışıyor)';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return 'Alt ajan onay bekliyor · $label';
+  }
+
+  @override
+  String get subagentPanelTitle => 'Alt ajanlar';
+
+  @override
+  String get subagentPanelEmpty => 'Bu sohbette henüz alt ajan yok.';
+
+  @override
+  String get subagentTag => 'Alt ajan';
+
+  @override
+  String get subagentPanelRunning => 'Çalışıyor';
+
+  @override
+  String get subagentPanelWaitingAnswer => 'Yanıt bekliyor';
+
+  @override
+  String get subagentPanelWaitingApproval => 'Onay bekliyor';
+
+  @override
+  String get subagentPanelCompleted => 'Tamamlandı';
+
+  @override
+  String get subagentPanelFailed => 'Başarısız';
+
+  @override
+  String get subagentPanelCancelled => 'İptal edildi';
+
+  @override
+  String get subagentPanelInterrupted => 'Kesildi';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes dk $seconds sn';
+  }
+
+  @override
+  String get chatInputBarOverflowTooltip => 'Daha fazla işlem';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => 'Yalnızca bu cihaz';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      'Kaydedildi, ancak bu sunucu yalnızca bu cihazda tutulamadı.';
+
+  @override
+  String get modelDetailSheetDecisionType => 'Karar';
+
+  @override
+  String get modelDetailSheetDecisionDialectLabel => 'Karar API\'si';
+
+  @override
+  String get modelDetailSheetDecisionUrlLabel => 'Karar adresi';
+
+  @override
+  String get modelDetailSheetDecisionUrlHint =>
+      'Boşsa sağlayıcı adresinin sonuna eklenir';
+
+  @override
+  String get modelDetailSheetDecisionUrlHelp =>
+      'Bazı sağlayıcılar karar modellerini ayrı bir adreste sunar; varsayılan adresi geçersiz kılmak için yolu girin.';
+
+  @override
+  String get modelDetailSheetDecisionUrlFill => 'Doldur';
+
+  @override
+  String get modelDetailSheetDecisionUrlCurrent => 'Geçerli';
+
+  @override
+  String get modelDetailSheetDecisionUrlBailian => 'Bailian';
+
+  @override
+  String get imageViewerPageZoomInButton => 'Yakınlaştır';
+
+  @override
+  String get imageViewerPageZoomOutButton => 'Uzaklaştır';
+
+  @override
+  String get imageViewerPageResetZoomButton => 'Yakınlaştırmayı Sıfırla';
+
+  @override
+  String get imageViewerPageFlipHorizontalButton => 'Yatay Çevir';
+
+  @override
+  String get imageViewerPageFlipVerticalButton => 'Dikey Çevir';
+
+  @override
+  String get imageViewerPageRotateLeftButton => 'Sola Döndür';
+
+  @override
+  String get imageViewerPageRotateRightButton => 'Sağa Döndür';
+
+  @override
+  String tokenDetailFirstToken(String value) {
+    return '${value}s (ilk token)';
+  }
+
+  @override
+  String get backgroundCareLetter => 'Mektup yazılıyor';
+
+  @override
+  String get backgroundCareWorking => 'Mektubunuz hazırlanıyor';
+
+  @override
+  String get browserAgentTimedOut =>
+      'İşlem zaman aşımına uğradı; AI duraklatıldı';
+
+  @override
+  String get imageJobTitle => 'İllüstrasyon';
+
+  @override
+  String get imageJobFailed => 'İllüstrasyon başarısız oldu';
+
+  @override
+  String get imageJobInterrupted => 'İllüstrasyon kesintiye uğradı';
+
+  @override
+  String get assistantEditLocalToolImageTitle => 'Çizim';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => 'Alt ajan';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => 'Görev bekle';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => 'Mesaj gönder';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => 'Alt ajanı durdur';
+
+  @override
+  String get defaultModelPageImageModelTitle => 'Görsel Modeli';
+
+  @override
+  String get defaultModelPageImageModelSubtitle =>
+      'Yanıt içinde resim çizen model; ayarlanmazsa çizim devre dışı kalır.';
+
+  @override
+  String get imageJobPanelCopy => 'Kopyala';
+
+  @override
+  String get imageJobPanelPromptLabel => 'İstem';
+
+  @override
+  String get imageJobPanelModelLabel => 'Model';
+
+  @override
+  String get imageJobPanelSizeLabel => 'Boyut';
+
+  @override
+  String get imageJobPanelElapsedLabel => 'Geçen süre';
+
+  @override
+  String get imageJobPanelUsageLabel => 'Kullanım';
+
+  @override
+  String get imageJobPanelAuto => 'Otomatik';
+
+  @override
+  String get imageJobPanelOneImage => '1 görsel';
+
+  @override
+  String get imageJobNotConfigured => 'Yapılandırılmadı · Seç';
+
+  @override
+  String get imageModelFollowGlobal => 'Varsayılan görsel modelini kullan';
+
+  @override
+  String get storageSpaceCategoryAssistantData => 'Asistanlar';
+
+  @override
+  String get storageSpaceSubAssistantAvatars => 'Avatarlar';
+
+  @override
+  String get storageSpaceSubAssistantImages => 'Görseller';
+
+  @override
+  String get storageSpaceSourceLabel => 'Kaynak';
+
+  @override
+  String get storageSpaceSourceAll => 'Tümü';
+
+  @override
+  String get storageSpaceSourceUserUpload => 'Kullanıcı yüklemeleri';
+
+  @override
+  String get storageSpaceSourceAssistant => 'Asistan';
+
+  @override
+  String get languageDisplayPortuguese => 'Português';
+
+  @override
+  String get languageDisplayHindi => 'हिन्दी';
+
+  @override
+  String get languageDisplayThai => 'ไทย';
+
+  @override
+  String get languageDisplayVietnamese => 'Tiếng Việt';
+
+  @override
+  String get languageDisplayBengali => 'বাংলা';
+
+  @override
+  String get translateLanguageManagerTitle => 'Dilleri yönet';
+
+  @override
+  String get translateLanguageManagerSubtitle =>
+      'Çeviri hedef listesinde görünecek dilleri seçin.';
+
+  @override
+  String get translateLanguageManagerAtLeastOne =>
+      'En az bir dil görünür kalmalı.';
+
+  @override
+  String get assistantEditChatSuggestionsTitle => 'Sohbet önerileri';
+
+  @override
+  String get assistantEditChatSuggestionsTip =>
+      'Her yanıttan sonra en fazla üç devam önerisi için bir istek ekler. Kapalıyken hiç harcama yapmaz.';
+
+  @override
+  String get assistantEditChatSuggestionsGlobalOff =>
+      'Etkin değil — önce Varsayılan Modeller altında Sohbet önerileri\'ni açın.';
+
+  @override
+  String get hotkeyFocusInput => 'Girişe odaklan';
+
+  @override
+  String get hotkeyCopySelectionMarkdown => 'Seçimi Markdown olarak kopyala';
+
+  @override
+  String get hotkeyReplySelection => 'Seçime yanıt ver';
+
+  @override
+  String get compressingContext => 'Bağlam sıkıştırılıyor...';
+
+  @override
+  String compressContextReadoutRounds(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds tur',
+      one: '1 tur',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String compressContextReadoutKeptRounds(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds tur',
+      one: '1 tur',
+    );
+    return '$_temp0 + özet';
+  }
+
+  @override
+  String compressContextReadoutTokens(String tokens) {
+    return '~$tokens token';
+  }
+
+  @override
+  String compressContextReadoutTokensBand(String min, String max) {
+    return '~$min–$max token';
+  }
+
+  @override
+  String compressContextReadoutReduction(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String get messageQuotePreviewRemove => 'Yanıtı kaldır';
+
+  @override
+  String get messageQuoteTargetMissing => 'Özgün mesaj kullanılamıyor';
+
+  @override
+  String get messageMoreSheetReply => 'Yanıtla';
+
+  @override
+  String get messageMoreSheetCopyLink => 'Bağlantıyı kopyala';
+
+  @override
+  String reasoningBudgetSheetCurrentLevel(String level) {
+    return 'Geçerli düzey: $level';
+  }
+
+  @override
+  String get chatMessageWidgetReplySelection => 'Yanıtla';
+
+  @override
+  String get messageExportSheetUser => 'Kullanıcı';
+
+  @override
+  String get messageExportSheetPdf => 'PDF';
+
+  @override
+  String get messageExportSheetBatchPdfSubtitle =>
+      'Seçili mesajları PDF belgesi olarak dışa aktar';
+
+  @override
+  String get pdfExportDialogTitle => 'PDF dışa aktar';
+
+  @override
+  String get pdfExportDialogCancel => 'İptal';
+
+  @override
+  String get pdfExportDialogExport => 'PDF dışa aktar';
+
+  @override
+  String get pdfExportDialogSectionContent => 'İçerik';
+
+  @override
+  String get pdfExportDialogSectionFonts => 'Yazı tipleri';
+
+  @override
+  String get pdfExportFontRoleBody => 'Gövde yazı tipi';
+
+  @override
+  String get pdfExportFontRoleMono => 'Kod yazı tipi';
+
+  @override
+  String get pdfExportFontRoleEmoji => 'Emoji yazı tipi';
+
+  @override
+  String get pdfExportFontCheck => 'Yazı tiplerini denetle';
+
+  @override
+  String get pdfExportFontChecking => 'Denetleniyor…';
+
+  @override
+  String get pdfExportFontMissing =>
+      'Gömülebilir CJK yazı tipi bulunamadı; CJK metin boş basılabilir.';
+
+  @override
+  String get pdfExportFontUnusable =>
+      'Seçilen yazı tipi kullanılamadı; yerine başkası konuldu.';
+
+  @override
+  String get pdfExportFontBuiltIn => 'Yerleşik yazı tipi';
+
+  @override
+  String get pdfExportFontNone => 'Gömülü değil';
+
+  @override
+  String get pdfExportFontNeedsDownload => 'İndirme gerekir';
+
+  @override
+  String get pdfExportFontAuto => 'Otomatik';
+
+  @override
+  String get pdfExportFontGroupSystem => 'Sistem yazı tipleri';
+
+  @override
+  String get pdfExportFontGroupDownload => 'İndir';
+
+  @override
+  String get pdfExportFontGroupOther => 'Diğer';
+
+  @override
+  String get pdfExportFontNoteCjk => 'CJK içerir';
+
+  @override
+  String get pdfExportFontNoteColour => 'Renkli';
+
+  @override
+  String get pdfExportFontNoteMonochrome => 'Tek renk';
+
+  @override
+  String get pdfExportFontBuiltInNote => 'Yazı tipi gömmez; CJK boş basılır';
+
+  @override
+  String get pdfExportFontDownloadNote => 'CJK içerir, yaklaşık 10 MB';
+
+  @override
+  String get pdfExportFontListFailed => 'Yazı tipi listesi okunamadı';
+
+  @override
+  String get pdfExportResultTitle => 'Dışa aktarma tamamlandı';
+
+  @override
+  String pdfExportResultSummary(Object pages, Object size) {
+    return '$pages sayfa · $size';
+  }
+
+  @override
+  String pdfExportResultDegraded(Object count) {
+    return '$count öğe tam olarak dışa aktarılamadı';
+  }
+
+  @override
+  String pdfExportResultDegradedMath(Object count) {
+    return '$count formül düz metin olarak gösterildi';
+  }
+
+  @override
+  String pdfExportResultDegradedDiagram(Object count) {
+    return '$count diyagram kod olarak gösterildi';
+  }
+
+  @override
+  String pdfExportResultDegradedImage(Object count) {
+    return '$count görsel okunamadı ve bağlantısı gösteriliyor';
+  }
+
+  @override
+  String get pdfExportResultDone => 'Bitti';
+
+  @override
+  String get pdfExportResultSave => 'PDF\'yi kaydet';
+
+  @override
+  String get sideDrawerMenuCopyLink => 'Bağlantıyı kopyala';
+
+  @override
+  String get conversationLinkCopied => 'Bağlantı kopyalandı';
+
+  @override
+  String get conversationLinkMissing => 'Bu sohbet bu cihazda değil.';
+
+  @override
+  String modelDetailSheetModelIdDisabledHint(String modelId) {
+    return '$modelId';
+  }
+
+  @override
+  String get modelDetailSheetSearchTool => 'Arama';
+
+  @override
+  String get modelDetailSheetSearchToolDescription =>
+      'Google Arama entegrasyonunu aç';
+
+  @override
+  String get modelDetailSheetModelIdExistsError => 'Model ID zaten var';
+
+  @override
+  String get draftImageCropAction => 'Kırp';
+
+  @override
+  String get draftImageCropFailed =>
+      'Bu görsel kırpılamadı. Orijinal değişmedi.';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleTitle =>
+      'Otomatik geri kaydırma gecikmesi';
+
+  @override
+  String get displaySettingsPageAutoScrollIdleSubtitle =>
+      'Kullanıcı kaydırmayı bıraktıktan sonra alta dönmek için beklenecek süre';
+
+  @override
+  String get memorySettingsFullInjectionTypesTitle =>
+      'Bu türleri her zaman ekle';
+
+  @override
+  String get memorySettingsFullInjectionTypesSubtitle =>
+      'Bir veya daha fazla tür seçin; bu türlerdeki geçerli tüm anılar asistanın görebildiği kadarıyla eklenir. Bu türler öğe sınırını yok sayar ve daha fazla bağlam ile token kullanır.';
+
+  @override
+  String get toolApprovalApprove => 'Onayla';
+
+  @override
+  String get imageSettingsPageModeTitle => 'Sıkıştırma modu';
+
+  @override
+  String get imageSettingsPageModeManual => 'El ile';
+
+  @override
+  String get imageSettingsPageModeAuto => 'Otomatik';
+
+  @override
+  String get imageSettingsPageModeOff => 'Kapalı';
+
+  @override
+  String get imageSettingsPageModeManualSubtitle =>
+      'Görseller değiştirilmeden eklenir; el ile sıkıştırmak için önizlemeyi açın';
+
+  @override
+  String get imageSettingsPageModeAutoSubtitle =>
+      'Görseller eklenirken aşağıdaki ön ayarla yeniden kodlanır';
+
+  @override
+  String get imageSettingsPageModeOffSubtitle => 'Görseller hiç sıkıştırılmaz';
+
+  @override
+  String get compressEditorTitle => 'Görseli sıkıştır';
+
+  @override
+  String get compressEditorFormatJpeg => 'JPEG';
+
+  @override
+  String get compressEditorFormatPng => 'PNG';
+
+  @override
+  String get compressEditorFormatOriginal => 'Özgün';
+
+  @override
+  String get compressEditorLongEdgeLabel => 'Uzun kenar';
+
+  @override
+  String get compressEditorLongEdgeFull => '100%';
+
+  @override
+  String get compressEditorLongEdgeHalf => '50%';
+
+  @override
+  String get compressEditorLongEdgeQuarter => '25%';
+
+  @override
+  String get compressEditorQualityLabel => 'Kalite';
+
+  @override
+  String get compressEditorOriginalSide => 'Özgün';
+
+  @override
+  String get compressEditorEstimating => 'Boyut tahmin ediliyor…';
+
+  @override
+  String get compressEditorEstimateFailed => 'Boyut tahmini yok';
+
+  @override
+  String compressEditorSavings(int percent) {
+    return '−$percent%';
+  }
+
+  @override
+  String compressEditorGrowth(int percent) {
+    return '+$percent%';
+  }
+
+  @override
+  String get compressEditorNoReencode => 'yeniden kodlama yok';
+
+  @override
+  String get compressEditorDecodeFailed =>
+      'Bu görsel önizlenemiyor, bu yüzden yeniden sıkıştırılamaz.';
+
+  @override
+  String get compressEditorTooLarge =>
+      'Bu görsel düzenleyicide açılamayacak kadar büyük, burada yeniden sıkıştırılamaz. Olduğu gibi eklenecek.';
+
+  @override
+  String compressEditorWorkingScale(String source, int percent) {
+    return 'Kaynak $source, bellek sınırında kalmak için %$percent ile yüklendi';
+  }
+
+  @override
+  String get compressEditorCancel => 'İptal';
+
+  @override
+  String get compressEditorApply => 'Uygula';
+
+  @override
+  String get compressEditorApplyAll => 'Tümüne uygula';
+
+  @override
+  String get compressEditorDone => 'Bitti';
+
+  @override
+  String get workspaceToolAllowAll => 'Bu oturumda tümüne izin ver';
+
+  @override
+  String get workspaceEntryAllowAll => 'Bu oturumda tümüne izin ver';
+
+  @override
+  String get workspaceEntryAllowAllSubtitle =>
+      'Bu sohbetteki Shell komutları onay istemeden çalışacak.';
+
+  @override
+  String get recycleBinTitle => 'Geri dönüşüm kutusu';
+
+  @override
+  String get recycleBinManage => 'Geri dönüşüm kutusunu yönet';
+
+  @override
+  String get recycleBinStorageHint =>
+      'Yalnızca bu cihazda tutulur — hiç eşitlenmez, yedeğe girmez.';
+
+  @override
+  String get recycleBinEntriesLabel => 'öğe';
+
+  @override
+  String get recycleBinEmptyTitle => 'Kutu boş';
+
+  @override
+  String get recycleBinEmptyBody =>
+      'Sildiğiniz sohbetler ve asistanlar ile bir eşitleme birleşmesinin değiştirdiği ayarlar, geri alabilmeniz için burada tutulur.';
+
+  @override
+  String get recycleBinUntitled => 'Adsız';
+
+  @override
+  String get recycleBinKindConversation => 'Sohbet';
+
+  @override
+  String get recycleBinKindAssistant => 'Asistan';
+
+  @override
+  String get recycleBinKindProvider => 'Sağlayıcı';
+
+  @override
+  String get recycleBinKindWorldBook => 'Dünya kitabı';
+
+  @override
+  String get recycleBinKindMemory => 'Anı';
+
+  @override
+  String get recycleBinKindPreference => 'Ayar';
+
+  @override
+  String get recycleBinKindWorkspaceFile => 'Çalışma alanı dosyası';
+
+  @override
+  String get recycleBinKindSkill => 'Beceri';
+
+  @override
+  String get recycleBinKindCompressionHistory => 'Sıkıştırma geçmişi';
+
+  @override
+  String get recycleBinKindImageContext => 'Görsel bağlamı';
+
+  @override
+  String get recycleBinKindCompressionSettings => 'Sıkıştırma ayarları';
+
+  @override
+  String get recycleBinKindConfig => 'Yapılandırma';
+
+  @override
+  String get recycleBinOriginLocal => 'Burada silindi';
+
+  @override
+  String get recycleBinOriginRemote => 'Eşitlemeyle silindi';
+
+  @override
+  String get recycleBinReasonOverwritten =>
+      'Daha yeni bir kopyayla değiştirildi';
+
+  @override
+  String get recycleBinRestore => 'Geri yükle';
+
+  @override
+  String get recycleBinDeleteForever => 'Kalıcı olarak sil';
+
+  @override
+  String get recycleBinDeleteForeverBody =>
+      'Bu öğe kalıcı olarak silinecek ve bir daha kurtarılamayacak.';
+
+  @override
+  String get recycleBinClearAll => 'Kutuyu boşalt';
+
+  @override
+  String get recycleBinClearAllBody =>
+      'Kutudaki tüm öğeler kalıcı olarak silinecek ve bir daha kurtarılamayacak.';
+
+  @override
+  String get recycleBinRestored => 'Geri yüklendi';
+
+  @override
+  String get recycleBinRestoreSkipped =>
+      'Bu öğe zaten geri dönmüş, hiçbir şey değişmedi';
+
+  @override
+  String get recycleBinRestoreUnreadable =>
+      'Bekletilen kopya bozuk, geri yüklenemiyor';
+
+  @override
+  String get recycleBinRestoreUnsupported =>
+      'Bu sürüm o öğeyi geri yükleyemiyor';
+
+  @override
+  String get recycleBinRestoreNoWorkspace =>
+      'Bu dosyanın çalışma alanı silinmiş, geri koyacak bir klasör yok.';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      'Bu kaydın sohbeti silindiği için geri koyulacak bir yer yok.';
+
+  @override
+  String get recycleBinRestoreFailed => 'O öğe geri yüklenemedi';
+
+  @override
+  String get recycleBinFilterAll => 'Tümü';
+
+  @override
+  String get recycleBinFilterConversation => 'Sohbetler';
+
+  @override
+  String get recycleBinFilterAssistants => 'Asistanlar';
+
+  @override
+  String get recycleBinFilterSettings => 'Ayarlar';
+
+  @override
+  String get recycleBinFilterFiles => 'Dosyalar';
+
+  @override
+  String get recycleBinCancel => 'İptal';
+
+  @override
+  String get recycleBinInfoTitle => 'Geri dönüşüm kutusu hakkında';
+
+  @override
+  String get recycleBinInfoBody =>
+      'Burada sildiğiniz şeyler — bir sohbet, bir asistan, bir sağlayıcı, bir anı, bir ayar — geri getirilebilsin diye bu cihazda tutulur.\n\nKutu hiç eşitlenmez ve hiçbir yedeğe girmez. Öğeler 90 gün boyunca, ya da kutu 256 MB veya 1000 öğeyi aşana kadar tutulur; iki sınırdan biri aşılırsa en eskiler önce gider.\n\nGeri getirmek öğeyi şu anki zamanla yazar, böylece geçen sefer kazanan sürümle hemen değiştirilmez.';
+
+  @override
+  String get recycleBinInfoClose => 'Anladım';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '“$name” ile birlikte silinen $count sohbet';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => 'Tümünü geri yükle';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '$restored geri yüklendi, $skipped zaten vardı';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '$restored geri yüklendi, $failed geri yüklenemedi';
+  }
+
+  @override
+  String get recycleBinOpenDetail => 'Ayrıntıları gör';
+
+  @override
+  String get recycleBinDetailKey => 'Kimlik';
+
+  @override
+  String get recycleBinDetailOrigin => 'Kaynak';
+
+  @override
+  String get recycleBinDetailWhen => 'Silindi';
+
+  @override
+  String get recycleBinDetailReplacedWhen => 'Değiştirildi';
+
+  @override
+  String get recycleBinDetailSize => 'Boyut';
+
+  @override
+  String get recycleBinDetailModified => 'Dosya değişikliği';
+
+  @override
+  String get recycleBinDetailContent => 'İçerik';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count satır';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return 'Çok büyük — ilk $shown gösteriliyor';
+  }
+
+  @override
+  String get recycleBinDetailBinary => 'İkili dosya — önizleme yok';
+
+  @override
+  String get recycleBinDetailUnreadable =>
+      'Bekletilen kopya bozuk; içeriği okunamıyor';
+
+  @override
+  String get recycleBinDetailCopyJson => 'JSON kopyala';
+
+  @override
+  String get recycleBinDetailCopyText => 'Metni kopyala';
+
+  @override
+  String get recycleBinDetailCopied => 'Kopyalandı';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return 'Bu sohbet “$name” asistanına aitti ve o artık bu cihazda yok. Geri yükledikten sonra ona bir asistan seçmeniz gerekecek.';
+  }
+
+  @override
+  String get settingsPageSync => 'Kolay eşitleme';
+
+  @override
+  String get lanSyncThisDevice => 'Bu cihaz';
+
+  @override
+  String get lanSyncListenerStarting => 'Dinleyici başlatılıyor…';
+
+  @override
+  String get lanSyncListenerNotRunning => 'Dinleyici çalışmıyor';
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return 'Dinleyici başlatılamadı: $error';
+  }
+
+  @override
+  String get lanSyncPairSectionTitle => 'Cihaz eşleştir';
+
+  @override
+  String get lanSyncPairIntro =>
+      'Aynı LAN\'daki iki cihaz: biri QR kodunu gösterir, diğeri okutur.';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      'Eşleştirmeden sonra ilk eşitleme kendiliğinden başlar ve uzun sürebilir. Masaüstü uygulaması açık kalsın, mobilde bu uygulama ön planda olsun.';
+
+  @override
+  String get lanSyncShowCode => 'Eşleştirme QR\'ını göster';
+
+  @override
+  String get lanSyncEnterCode => 'Kodu okutun veya girin';
+
+  @override
+  String get lanSyncPairingCode => 'Eşleştirme kodu';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return '$time sonra geçersiz';
+  }
+
+  @override
+  String get lanSyncPairingEndpointHint => 'Bunu diğer cihaza girin';
+
+  @override
+  String get lanSyncPairingNoIpHint =>
+      'LAN adresi bulunamadı. Diğer cihaz bu cihaza yine de IP\'si veya ana makine adıyla ulaşabilir.';
+
+  @override
+  String get lanSyncHostLabel => 'Adres';
+
+  @override
+  String get lanSyncPortLabel => 'Bağlantı noktası';
+
+  @override
+  String get lanSyncPairButton => 'Eşleştir';
+
+  @override
+  String get lanSyncPairAgain => 'Yeniden eşleştir';
+
+  @override
+  String get lanSyncPairingBusy => 'Eşleştiriliyor…';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return '$name ile eşleştirildi';
+  }
+
+  @override
+  String get lanSyncPairErrorInvalidPin =>
+      'Eşleştirme kodu yanlış veya diğer cihazın eşleştirme penceresi kapalı.';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress =>
+      'Diğer cihazın adresini ve bağlantı noktasını girin.';
+
+  @override
+  String get lanSyncPairErrorUnreachable =>
+      'Cihaza ulaşılamadı. Adresi ve bağlantı noktasını, iki cihazın aynı ağda olduğunu kontrol edin.';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      'Diğer cihaz başka bir eşleştirme isteğiyle meşgul. Birazdan tekrar deneyin.';
+
+  @override
+  String get lanSyncPairErrorNoCertificate =>
+      'Diğer cihaz kimliğini göstermedi. Eşleştirme iptal edildi.';
+
+  @override
+  String get lanSyncPairErrorIdMismatch =>
+      'Diğer cihazın kimliği doğrulanamadı. Eşleştirme iptal edildi.';
+
+  @override
+  String get lanSyncPairErrorNoListener =>
+      'Bu cihazdaki eşitleme dinleyicisi henüz çalışmıyor.';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return 'Eşleştirme başarısız: $error';
+  }
+
+  @override
+  String get lanSyncScanQr => 'Eşleştirme QR\'ını okut';
+
+  @override
+  String get lanSyncPairQrCaption =>
+      'Eşleştirmek için okutun veya aşağıdaki bilgileri diğer cihaza girin';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return '$name ile eşleştirme güncellendi';
+  }
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch =>
+      'Cihaz sertifikası okutulan kodla eşleşmiyor. Eşleştirme iptal edildi.';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr =>
+      'Kodda adres yok. Eşleştirmek için aşağıya bir adres girin.';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr =>
+      'Bu bir Cuplivo eşleştirme kodu değil.';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => 'Eşleştirme kodu okunamadı.';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion =>
+      'Bu eşleştirme kodu daha yeni bir sürümden. Uygulamayı güncelleyip yeniden deneyin.';
+
+  @override
+  String get lanSyncClosePairing => 'Eşleştirme penceresini kapat';
+
+  @override
+  String get lanSyncPairedDevices => 'Eşleştirilmiş cihazlar';
+
+  @override
+  String get lanSyncWorkspaces => 'Çalışma alanları';
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      'Zaman kazanmak için sürüm denetimi ile bağımlılık/derleme klasörleri atlanır. 2.000 dosyadan büyük çalışma alanları dosyalarını eşitlemez. Çalışma alanı kaydı her zaman eşitlenir — anahtar yalnızca dosyalarını yönetir: anahtarı kapalı bir klasör hiç gönderilmez ve eşitleme onu hiç kaldırmaz.';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count dosya eşitleniyor';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => 'Eşitleniyor';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => 'Çok büyük';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => 'Okunamıyor';
+
+  @override
+  String get lanSyncWorkspaceStatusOff => 'Kapalı';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count dosya';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count+ dosya';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncNoDevices =>
+      'Henüz eşleştirilmiş cihaz yok. Eşitlemeye başlamak için bir cihaz eşleştirin.';
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformUnknown => 'Bilinmeyen cihaz';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return 'Son eşitleme $time';
+  }
+
+  @override
+  String get lanSyncNeverSynced => 'Hiç eşitlenmedi';
+
+  @override
+  String get lanSyncJustSynced => 'Az önce eşitlendi';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n dk önce';
+  }
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n sa önce';
+  }
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n gün önce';
+  }
+
+  @override
+  String get lanSyncSyncNow => 'Şimdi eşitle';
+
+  @override
+  String get lanSyncOnline => 'Çevrimiçi';
+
+  @override
+  String get lanSyncOnlineFromSession => 'Çevrimiçi — son eşitleme bağlandı';
+
+  @override
+  String get lanSyncOfflineFromSession =>
+      'Çevrimdışı — son eşitleme bağlanamadı';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return '$address adresine bağlanılıyor…';
+  }
+
+  @override
+  String get lanSyncOffline => 'Çevrimdışı';
+
+  @override
+  String get lanSyncUpToDate => 'Güncel';
+
+  @override
+  String get lanSyncPhaseConnecting => 'Bağlanılıyor…';
+
+  @override
+  String get lanSyncPhaseExchanging => 'Veriler karşılaştırılıyor…';
+
+  @override
+  String get lanSyncPhasePreparing => 'Hazırlanıyor…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return 'Gönderiliyor $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return 'Alınıyor $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => 'Değişiklikler gönderiliyor…';
+
+  @override
+  String get lanSyncPhaseReceiving => 'Değişiklikler alınıyor…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return 'Dosyalar indiriliyor… ($done/$total)';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => 'Dosyalar indiriliyor…';
+
+  @override
+  String get lanSyncPhaseApplying => 'Değişiklikler uygulanıyor…';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      'İlk eşitleme sürüyor — bitene kadar iki cihazı da uyanık ve Cuplivo\'yu açık tutun (mobilde ön planda).';
+
+  @override
+  String get lanSyncRename => 'Yeniden adlandır';
+
+  @override
+  String get lanSyncRenameTitle => 'Cihaz adı';
+
+  @override
+  String get lanSyncEditAddress => 'Adresi düzenle';
+
+  @override
+  String get lanSyncAddressCopied => 'Adres kopyalandı';
+
+  @override
+  String get lanSyncUnpair => 'Eşleştirmeyi kaldır';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return '$name ile eşleştirme kaldırılsın mı?';
+  }
+
+  @override
+  String get lanSyncUnpairConfirmBody =>
+      'Sohbetler iki cihazda da kalır. Yeniden eşleştirene kadar onunla eşitleme durur.';
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '$n gönderildi';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '$n alındı';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n mesaj';
+  }
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n mesaj';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n sohbet';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n ertelendi';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n varlık';
+  }
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n tercih';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n dosya · $size';
+  }
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n dosya';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n beceri';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n beceri düzenlemesi değiştirildi';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return 'Diğer cihazda $n dosya eksik';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '$count çalışma alanı dosyası';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '$count çalışma alanı dosyası · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-$count çalışma alanı dosyası';
+  }
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '$count çalışma alanı dosyası düzenlemesi değiştirildi';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '$count çalışma alanı dosyası uygulanamadı';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '$count çalışma alanı dosya eşitlemiyor';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '$count çalışma alanı klasörü diskte tutuldu (kapalı veya eşitlenmemiş dosyalar içeriyor)';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count silme işlemi atlandı (yerel kopya değişti)';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '$n yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n sohbetin sıkıştırma geçmişi, görsel bağlam ayarları veya sıkıştırma ayarları eşteki daha yeni sürümle değiştirildi';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return 'Saatler yaklaşık $n dk farklı — cihaz saatini düzeltip yeniden eşitleyin';
+  }
+
+  @override
+  String get lanSyncReportUnreachable =>
+      'Eşitleme başarısız: diğer cihaza ulaşılamadı. Çevrimdışı olabilir ya da başka bir ağda olabilir — QR kodunu yeniden okutun veya kartındaki adresi düzenleyin.';
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      'Eşitleme başarısız: diğer cihaz için kayıtlı adres yok. QR kodunu yeniden okutun veya kartına adresi girin.';
+
+  @override
+  String get lanSyncReportTimeout =>
+      'Eşitleme başarısız: diğer cihaz yanıt vermeyi durdurdu.';
+
+  @override
+  String get lanSyncReportPeerError =>
+      'Eşitleme başarısız: diğer cihaz bir hata bildirdi.';
+
+  @override
+  String get lanSyncReportInternal =>
+      'Eşitleme başarısız. Ayrıntılar için günlüklere bakın.';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer =>
+      'Diğer cihazın veritabanı daha yeni. Önce bu cihazı güncelleyip sonra yeniden eşitleyin.';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown =>
+      'Diğer cihaz farklı bir eşitleme protokolü kullanıyor. Uygulamayı iki cihazda da güncelleyin.';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      'Bu cihaz ile diğeri bu eşleştirme konusunda artık aynı kayda sahip değil — orada eşleştirme kaldırıldı ya da yeniden eşleştirme iki tarafta tamamlanmadı. İki cihazda da yeniden eşleştirin.';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch =>
+      'Diğer cihaz uyuşmayan bir kimlik sundu. İki cihazda da yeniden eşleştirin.';
+
+  @override
+  String get lanSyncRefusedBusy =>
+      'Başka bir eşitleme oturumu sürüyor. Kısa süre sonra yeniden deneyin.';
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows Güvenlik Duvarı';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return 'Bağlantı noktası $port için gelen kuralı bir kez yönetici onayı gerektiriyor.';
+  }
+
+  @override
+  String get lanSyncFirewallFix => 'Erişime izin ver (UAC)';
+
+  @override
+  String get lanSyncFirewallFixed => 'Gelen erişime izin verildi.';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return '$name ile eşitlendi';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => 'Ayrıntılar';
+
+  @override
+  String get lanSyncNever => 'Hiç';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => 'Şu anda ulaşılamıyor';
+
+  @override
+  String get lanSyncListening => 'Dinliyor';
+
+  @override
+  String get lanSyncCopy => 'Kopyala';
+
+  @override
+  String get lanSyncMoreActions => 'Diğer işlemler';
+
+  @override
+  String get lanSyncEndpointTip =>
+      'Her adres için bir kutu: adı yeniden adlandırmak için ada dokunun, ayrıntılar için gecikmeye dokunun — en son ne zaman ölçüldüğü, kaç eşitleme taşıdığı, ne zaman eklendiği. Adresi orada düzenleyebilir veya silebilirsiniz.';
+
+  @override
+  String get lanSyncJustNow => 'Az önce';
+
+  @override
+  String get lanSyncShowAddresses => 'Adresler';
+
+  @override
+  String get lanSyncPairTrustTip =>
+      'Bir kodu yalnızca güvendiğiniz bir ağda kullanın: pasif bir dinleyiciyi durdurur, aradaki bir makineyi durdurmaz. QR, diğer cihazın sertifika parmak izini taşır, bu yüzden daha güvenli olan yarısıdır.';
+
+  @override
+  String get lanSyncNoAddress => 'Bu cihaz için hatırlanan adres yok.';
+
+  @override
+  String get lanSyncAddAddress => 'Adres ekle';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return 'Bu cihaz o cihaz için zaten $count adres hatırlıyor. Yenisini eklemeden önce birini kaldırın.';
+  }
+
+  @override
+  String get lanSyncRenameEndpointTitle => 'Adres adı';
+
+  @override
+  String get lanSyncRenameEndpointHint => 'Örn. Ev ağı';
+
+  @override
+  String get lanSyncEndpointLatency => 'Gecikme';
+
+  @override
+  String get lanSyncEndpointLastMeasured => 'Son ölçüm';
+
+  @override
+  String get lanSyncEndpointLastReached => 'Son bağlantı';
+
+  @override
+  String get lanSyncEndpointSuccessCount => 'Eşitlemeler';
+
+  @override
+  String get lanSyncEndpointAddedAt => 'Eklendi';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n kez';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => 'Bu adresi sil';
+
+  @override
+  String get lanSyncEndpointUnreachable => 'Ulaşılamıyor';
+
+  @override
+  String get lanSyncSupersededByPeer => 'Bu eşitlemeyi diğer cihaz yürütüyor.';
+
+  @override
+  String get assistantEditProactiveCareEnableTitle => 'Proaktif ilgi';
+
+  @override
+  String get assistantEditProactiveCareDefaultDescription =>
+      'Ayrı ayarı olmayan sohbetler için varsayılan';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
+      'Zaman kararlarında kullanılan mesajlar';
+
+  @override
+  String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
+      'Sonraki proaktif mesaj zamanına karar verilirken modele gönderilen en fazla son sohbet mesajı sayısı';
+
+  @override
+  String get assistantEditProactiveCareConversationTimesTitle =>
+      'Sohbetlerin sonraki mektup zamanları';
+
+  @override
+  String get assistantEditProactiveCareNoEligibleConversations =>
+      'Bu asistan için açık sohbet yok';
+
+  @override
+  String assistantEditProactiveCareConversationTimeFuture(String time) {
+    return 'Gelecek · $time';
+  }
+
+  @override
+  String assistantEditProactiveCareConversationTimeExpired(String time) {
+    return 'Süresi doldu · $time';
+  }
+
+  @override
+  String get assistantEditProactiveCareConversationTimeUnset => 'Ayarlanmadı';
+
+  @override
+  String get assistantEditProactiveCarePermissionsTitle => 'Android hazırlığı';
+
+  @override
+  String get assistantEditProactiveCareNotificationsTitle => 'Bildirimler';
+
+  @override
+  String get assistantEditProactiveCareExactAlarmTitle => 'Tam alarmlar';
+
+  @override
+  String get assistantEditProactiveCareAutoStartTitle => 'Otomatik başlatma';
+
+  @override
+  String get assistantEditProactiveCareBatteryTitle =>
+      'Pil iyileştirmesinden muafiyet';
+
+  @override
+  String get assistantEditProactiveCarePermissionRequired => 'Gerekli';
+
+  @override
+  String get assistantEditProactiveCarePermissionRecommended => 'Önerilir';
+
+  @override
+  String get assistantEditProactiveCarePermissionReady => 'Hazır';
+
+  @override
+  String get assistantEditProactiveCarePermissionMissing =>
+      'Vermek için dokunun';
+
+  @override
+  String get assistantEditProactiveCarePermissionManual => 'El ile';
+
+  @override
+  String get assistantEditProactiveCarePermissionUnknown => 'Bilinmiyor';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeTitle =>
+      'Sonraki proaktif mesaj zamanı';
+
+  @override
+  String get assistantEditProactiveCareNextMessageTimeUnset => 'Ayarlanmadı';
+
+  @override
+  String get assistantEditProactiveCarePromptTitle => 'Proaktif ilgi istemi';
+
+  @override
+  String get assistantEditProactiveCarePromptHint =>
+      'Asistan proaktif mesaj gönderirken kullanılan istem';
+
+  @override
+  String get assistantEditProactiveCarePromptDefault =>
+      'Asistanın karakter ayarlarına, sohbet bağlamına ve şu anki zamana göre kullanıcıya bir mesaj gönder.';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptTitle =>
+      'Zaman kararı yönerge istemi';
+
+  @override
+  String get assistantEditProactiveCareDecisionPromptDefault =>
+      'Bir rol yapma senaryosunun yönetmenisiniz; asistanın kullanıcıya bir sonraki proaktif mesajı ne zaman göndereceğine karar vermekle sorumlusunuz.\n\n[Özellik açıklaması]\n· Proaktif mesajlaşma: asistan, kullanıcının önce konuşmasını beklemeden planlanan bir zamanda kullanıcıya mesaj gönderebilir.\n· Proaktif mesaj zamanı ayarlanmamışsa, kullanıcı sessizken asistan hiçbir mesaj gönderemez.\n· Şu anda planlanmış sonraki mesaj zamanını değerlendir: ayar gerekmiyorsa koru; gerekiyorsa değiştir.\n\n[Not]\n· Yalnızca asistanın bakış açısından görünen bilgileri dikkate al, kullanıcının bakış açısını değil.\n\n[Dikkat edilecekler]\n1. Asistan uyandıktan, bir işi bitirdikten, yurduna sağ salim vardıktan sonra vb. kendiliğinden haber vermeli veya selam vermelidir.\n2. Bağlam, asistanın uyku veya meşguliyet yüzünden kullanıcının mesajlarını kaçırdığını belirtiyorsa, asistan uyandığında veya işi bittiğinde gönderilecek bir mesaj planla.\n3. Bağlam, asistanın belirli bir zamanda kullanıcıyı denetlemesi veya ona hatırlatma yapması gerektiğini belirtiyorsa, mesajı o zamana planla.\n4. Bir konu yarım kaldığında, asistanın son mesajından sonra kullanıcının hiç yanıt vermediğini varsay — asistanın ne zaman proaktif olarak devam etmesi gerektiğine karar ver.\n\n[Örnekler]\n1. Kullanıcı gece yarısı uykusuzluk çektiğini ve 10:30\'da uyanmayı planladığını yazdı, ama asistan normal uyur ve 8:30\'da uyanır. Proaktif mesaj zamanını asistanın uyanma saatine ayarla.\n2. Kullanıcı ve asistan bir sınav hakkında konuşuyor. 8:30\'da son mesaj asistanın bir sorusudur. Kural 4\'e göre kullanıcının hiç yanıt vermediğini varsay — asistan 10 dakika içinde devam etmelidir.';
+
+  @override
+  String get assistantEditProactiveCareDateTimePickerTitle =>
+      'Tarih ve saat seçin';
+
+  @override
+  String get assistantEditProactiveCareTimeMustBeFuture =>
+      'Gelecekte bir zaman seçin.';
+
+  @override
+  String get conversationProactiveCareTitle => 'Sohbet proaktif ilgisi';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOn =>
+      'Asistan ayarına uyuluyor: Açık';
+
+  @override
+  String get conversationProactiveCareFollowingAssistantOff =>
+      'Asistan ayarına uyuluyor: Kapalı';
+
+  @override
+  String get conversationProactiveCareExplicitOn => 'Sohbet ayarı: Açık';
+
+  @override
+  String get conversationProactiveCareExplicitOff => 'Sohbet ayarı: Kapalı';
+
+  @override
+  String get conversationProactiveCareRestoreFollowing => 'Asistan ayarına uy';
+
+  @override
+  String get conversationProactiveCareClearTime =>
+      'Sonraki mesaj zamanını temizle';
+
+  @override
+  String get conversationProactiveCareUpdateFailed =>
+      'Sohbet proaktif ilgisi güncellenemedi.';
+
+  @override
+  String get defaultModelPageProactiveCareModelTitle => 'Mektup karar modeli';
+
+  @override
+  String get defaultModelPageProactiveCareModelSubtitle =>
+      'Asistanın ne zaman proaktif mesaj göndereceğine karar veren model';
+
+  @override
+  String get proactiveCareFailedNotificationBody =>
+      'Proaktif ilgi mesajı oluşturulamadı. Model ayarlarını ve ağı denetlemek için uygulamayı açın.';
+
+  @override
+  String get proactiveCareLetterArrivalBody =>
+      'Bir mektup geldi. Okumak için uygulamayı açın.';
+
+  @override
+  String get assistantEditPageRoleplayTab => 'Rol yapma';
+
+  @override
+  String get assistantEditProactiveCareFeatureTitle => 'Onun Mektubu';
+
+  @override
+  String get settingsPageChatOwners => 'Asistanlar ve gruplar';
+
+  @override
+  String get settingsPageChatOwnersCreate => 'Oluştur';
+
+  @override
+  String get chatOwnersSeparate => 'Ayrı göster';
+
+  @override
+  String get chatOwnersSectionAssistants => 'Asistanlar';
+
+  @override
+  String get chatOwnersSectionGroups => 'Gruplar';
+
+  @override
+  String get chatOwnerCreateAssistant => 'Yeni asistan';
+
+  @override
+  String get recycleBinKindGroup => 'Grup';
+
+  @override
+  String get recycleBinFilterGroups => 'Gruplar';
+
+  @override
+  String get groupChatTitle => 'Grup sohbeti';
+
+  @override
+  String get groupChatCreate => 'Yeni grup sohbeti';
+
+  @override
+  String get groupChatCreateHint => 'En az bir asistan seçin';
+
+  @override
+  String get groupChatNameHint => 'Grup adı';
+
+  @override
+  String get groupChatChangeAvatar => 'Grup avatarını değiştir';
+
+  @override
+  String get groupChatMembers => 'Üyeler';
+
+  @override
+  String get groupChatMembersEmpty => 'Henüz üye yok';
+
+  @override
+  String get groupChatInvite => 'Asistan davet et';
+
+  @override
+  String get groupChatNoAssistantToInvite => 'Tüm asistanlar zaten bu grupta';
+
+  @override
+  String get groupChatSave => 'Kaydet';
+
+  @override
+  String get groupChatCancel => 'İptal';
+
+  @override
+  String get groupChatSettingsTitle => 'Grup ayarları';
+
+  @override
+  String get groupChatBack => 'Geri';
+
+  @override
+  String get groupChatOrchestration => 'Kim konuşacak';
+
+  @override
+  String get groupChatDirectorTitle => 'Yönetmen modeli';
+
+  @override
+  String get groupChatDirectorSubtitle =>
+      'Sırada kimin konuşacağını seçen model. Hızlı ve düşük maliyetli bir model doğru seçimdir.';
+
+  @override
+  String get groupChatDirectorFollowDefault => 'Varsayılan modeli izler';
+
+  @override
+  String get groupChatMaxTurnsTitle => 'Tur başına yanıt';
+
+  @override
+  String get groupChatMaxTurnsSubtitle =>
+      'Bir mesaja en fazla kaç üye yanıt verebilir';
+
+  @override
+  String get groupChatRemoveMember => 'Kaldır';
+
+  @override
+  String get groupChatRemoveMemberTitle => 'Asistanı kaldır';
+
+  @override
+  String get groupChatRemoveMemberContent =>
+      'Bu asistan artık bu grupta yer almayacak.';
+
+  @override
+  String get groupChatDelete => 'Grup sohbetini sil';
+
+  @override
+  String get groupChatDeleteTitle => 'Bu grup sohbeti silinsin mi?';
+
+  @override
+  String get groupChatDeleteContent =>
+      'Grup ve tüm konuları birlikte geri dönüşüm kutusuna taşınır.';
+
+  @override
+  String get groupChatDeleted => 'Grup sohbeti geri dönüşüm kutusuna taşındı';
+
+  @override
+  String get groupChatUnavailable =>
+      'Bu grup sohbetinin ayarları bulunamadı. Geri dönüşüm kutusundan geri yükleyin.';
+
+  @override
+  String get groupChatNewTopic => 'Yeni konu';
+
+  @override
+  String get groupChatRemovedMember => 'Silinmiş asistan';
+
+  @override
+  String get groupChatDirectorFallbackWarning =>
+      'Yönetmen modeli kullanılamıyor, bu yüzden ilk üye bir kez yanıtladı. Varsayılan model ayarlarını kontrol edin.';
+
+  @override
+  String get groupChatUnavailableWarning =>
+      'Bu grup sohbetinde kullanılabilir üye yok.';
+
+  @override
+  String get defaultModelPageDirectorModelTitle => 'Yönetmen modeli';
+
+  @override
+  String get defaultModelPageDirectorModelSubtitle =>
+      'Grup sohbetinde sıradaki konuşmacıyı belirler. Hızlı ve düşük maliyetli bir model en uygun seçimdir.';
+
+  @override
+  String get subagentConfigSubtitle =>
+      'Bu sohbetin bir kopyasında, aynı çalışma alanında tek bir görevi yürütür.';
+
+  @override
+  String get subagentConfigDepth => 'Derinlik';
+
+  @override
+  String get subagentConfigDepthDescription =>
+      'Alt ajanların kaç düzey daha devredebileceği';
+
+  @override
+  String get subagentConfigDepthOne => 'Alt ajan artık devredemez';
+
+  @override
+  String get subagentConfigDepthTwo => 'Alt ajan bir seviye daha devredebilir';
+
+  @override
+  String get subagentConfigDepthThree =>
+      'Alt ajan en fazla iki seviye daha devredebilir';
+
+  @override
+  String get subagentConfigModel => 'Model';
+
+  @override
+  String get subagentConfigModelDescription =>
+      'Alt ajanı hangi model çalıştıracak';
+
+  @override
+  String get subagentConfigModelInherit => 'Bu asistanı izle';
+
+  @override
+  String get subagentConfigTargets => 'Devretme hedefleri';
+
+  @override
+  String get subagentConfigTargetsDescription =>
+      'Alt ajan olarak çalışabilecek asistanlar';
+
+  @override
+  String get subagentConfigTargetsSelf => 'Bu asistan';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return 'Bu asistan + $count';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection =>
+      'Kendi asistanınıza devretmek her zaman mümkündür';
+
+  @override
+  String get subagentConfigTargetsSelfCaption =>
+      'Aynı asistan, aynı model, aynı araçlar';
+
+  @override
+  String get subagentConfigTargetsAlways => 'Her zaman';
+
+  @override
+  String get subagentConfigTargetsOthersSection => 'Adıyla da seçilebilir';
+
+  @override
+  String get subagentConfigTargetsFooter =>
+      'Kimse seçilmezse görevler yalnızca size gelir.';
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · hedef $targets · derinlik $depth';
+  }
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · derinlik $depth';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return 'Üst sohbeti gör · $label';
+  }
+
+  @override
+  String get subagentEscalation => 'Alt ajan yetkisi';
+
+  @override
+  String get subagentEscalationAsk => 'Sor';
+
+  @override
+  String get subagentEscalationDeny => 'Her zaman reddet';
+
+  @override
+  String get subagentEscalationAllow => 'Her zaman izin ver';
+
+  @override
+  String get remoteSyncTabLan => 'LAN eşitleme';
+
+  @override
+  String get remoteSyncTabRemote => 'Uzak eşitleme (deneysel)';
+
+  @override
+  String get remoteSyncThisDevice => 'Bu cihaz';
+
+  @override
+  String get remoteSyncStatusRunning => 'Çalışıyor';
+
+  @override
+  String get remoteSyncStatusStarting => 'Başlatılıyor…';
+
+  @override
+  String get remoteSyncStatusStopped => 'Çalışmıyor';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return 'Başlatılamadı: $error';
+  }
+
+  @override
+  String get remoteSyncPairSectionTitle => 'Cihaz eşleştir';
+
+  @override
+  String get remoteSyncPairIntro =>
+      'Herhangi bir ağdaki iki cihaz eşleşebilir: biri uzak eşleştirme QR kodunu gösterir, diğeri okutur veya adresi yapıştırır.';
+
+  @override
+  String get remoteSyncShowCode => 'Uzak eşleştirme QR\'ını göster';
+
+  @override
+  String get remoteSyncEnterCode => 'Kodu okut veya yapıştır';
+
+  @override
+  String get remoteSyncPairingCode => 'Uzak eşleştirme kodu';
+
+  @override
+  String get remoteSyncAddressLabel => 'Uzak adres';
+
+  @override
+  String get remoteSyncAddressHint =>
+      'Diğer cihazda gösterilen uzak adresi yapıştırın';
+
+  @override
+  String get remoteSyncAddressNote =>
+      'Uzak adres uzun bir karakter dizisidir; bu yüzden okutmak daha kolaydır. Okutamıyorsanız diğer cihazda kopyalayıp buraya yapıştırın.';
+
+  @override
+  String get remoteSyncShowAddress => 'Adresi göster';
+
+  @override
+  String get remoteSyncCopyAddress => 'Adresi kopyala';
+
+  @override
+  String get remoteSyncAddressCopied => 'Uzak adres kopyalandı';
+
+  @override
+  String get remoteSyncAddressEmpty =>
+      'Bu cihazın uzak adresi henüz alınamadı. Biraz bekleyip yeniden deneyin.';
+
+  @override
+  String get remoteSyncPhaseConnecting => 'Uzak tünel üzerinden bağlanılıyor…';
+
+  @override
+  String get remoteSyncPairedDevices => 'Eşleştirilen cihazlar';
+
+  @override
+  String get remoteSyncNoDevices =>
+      'Henüz uzak eşitleme ile eşleştirilmiş cihaz yok.';
+
+  @override
+  String get remoteSyncEndpointRemote => 'Uzak (tailcat)';
+
+  @override
+  String get remoteSyncKeySection => 'Uzak anahtar';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      'Uzak eşitleme sabit bir uzak kimlik kullanır; bu cihazın uzak adresi yeniden başlatmalar arasında değişmez. Anahtarı sıfırlamak bu adresi değiştirir. Uzaktan eşleştirilen cihazların yeniden eşleştirilmesi gerekir; LAN eşitlemesi etkilenmez.';
+
+  @override
+  String get remoteSyncResetKey => 'Anahtarı sıfırla';
+
+  @override
+  String get remoteSyncResetTitle => 'Uzak anahtar sıfırlansın mı?';
+
+  @override
+  String get remoteSyncResetBody =>
+      'Bu cihaz yeni bir uzak adres alır. Uzaktan eşleştirilen cihazların yeniden eşleştirilmesi gerekir; LAN eşitlemesi etkilenmez.';
+
+  @override
+  String get remoteSyncResetDone => 'Uzak anahtar sıfırlandı';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return 'Uzak anahtar sıfırlanamadı: $error';
+  }
+
+  @override
+  String get remoteSyncAboutSection => 'Uzak eşitleme hakkında';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      'Uzak eşitleme tailcat üzerine kuruludur. Cihazlar arasında gönderilen veriler WireGuard ile şifrelenir.';
+
+  @override
+  String get remoteSyncLearnMore => 'Daha fazla bilgi';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      'Çoğu durumda cihazlar P2P NAT geçişiyle doğrudan bağlanır ve deneyim LAN eşitlemesinden neredeyse farksızdır. Bağlantı kurulamadığında veriler Tailscale\'in resmî DERP sunucuları üzerinden aktarılır; içerik yine WireGuard ile şifrelidir. Cuplivo\'nun henüz kendi DERP sunucusu yok; uygun bir DERP sunucusu sağlayabilirseniz lütfen bizimle iletişime geçin.';
+
+  @override
+  String get remoteSyncContactUs => 'Bize ulaşın';
+
+  @override
+  String get remoteSyncMetadataNote =>
+      'DERP aktarıcıları yalnızca bağlantı üst verilerini görebilir; eşitlenen içeriği çözemez.';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress =>
+      'Geçerli bir uzak adres girin.';
+
+  @override
+  String get remoteSyncPairErrorUnavailable =>
+      'Uzak eşitleme şu anda kullanılamıyor. Biraz sonra yeniden deneyin.';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return 'Uzak eşleştirme başarısız: $error';
+  }
+
+  @override
+  String get remoteSyncQrErrorNotTailcat =>
+      'Bu bir uzak eşleştirme QR kodu değil.';
+
+  @override
+  String get remoteSyncQrErrorBadVersion =>
+      'Bu uzak eşleştirme QR kodu daha yeni bir sürümden. Uygulamayı güncelleyip yeniden deneyin.';
+
+  @override
+  String get remoteSyncQrErrorMalformed => 'Uzak eşleştirme QR kodu okunamadı.';
+
+  @override
+  String get assistantHarnessDefaultName => 'DeepSeek Harness';
+
+  @override
+  String get assistantHarnessRemoteSubtitle => 'Uzak DeepSeek Harness';
+
+  @override
+  String get assistantHarnessWebUiUrlLabel =>
+      'DeepSeek Harness WebUI erişim bağlantısını girin';
+
+  @override
+  String get assistantHarnessWebUiUrlHint => 'https://dsh-e2e.example.com';
+
+  @override
+  String get assistantHarnessWebUiUrlHelper =>
+      'DeepSeek Harness aynı LAN\'dayken veya internet üzerinden erişilebildiğinde kullanın.';
+
+  @override
+  String get assistantHarnessConfirm => 'Onayla';
+
+  @override
+  String get assistantHarnessConnected => 'Bağlandı';
+
+  @override
+  String get assistantHarnessChecking => 'Bağlanıyor…';
+
+  @override
+  String get assistantHarnessConnectionFailed =>
+      'Bağlantı başarısız. Bağlantı adresini ve ağınızı kontrol edip yeniden deneyin.';
+
+  @override
+  String get assistantHarnessInvalidUrl =>
+      'Geçerli bir WebUI erişim bağlantısı girin.';
+
+  @override
+  String get assistantHarnessMissingToken =>
+      'Bağlantıda token eksik. dsh web\'in yazdırdığı tam erişim bağlantısını yapıştırın.';
+
+  @override
+  String get assistantHarnessRejected =>
+      'DeepSeek Harness bu bağlantıyı reddetti. Token\'ın hâlâ geçerli olup olmadığını kontrol edin.';
+
+  @override
+  String get assistantHarnessUnreachable =>
+      'Bu bağlantıya ulaşılamadı. Adresi ve ağınızı kontrol edin.';
+
+  @override
+  String get assistantHarnessApiUnavailable =>
+      'DeepSeek Harness, API\'sine yanıt vermedi.';
+
+  @override
+  String get assistantHarnessLoadFailed => 'DeepSeek Harness yüklenemedi.';
+
+  @override
+  String get assistantHarnessUnsupportedPlatform =>
+      'Bu platformda gömülü WebView desteklenmiyor.';
+
+  @override
+  String get assistantHarnessOpenInBrowser => 'Tarayıcıda Aç';
+
+  @override
+  String get assistantHarnessRetry => 'Yeniden dene';
+
+  @override
+  String get assistantHarnessConnectionMethodLabel => 'Bağlantı yöntemi';
+
+  @override
+  String get assistantHarnessMethodLink => 'Genel bağlantı';
+
+  @override
+  String get assistantHarnessMethodTailcat => 'ds-hu eklentisi';
+
+  @override
+  String get assistantHarnessTailcatAddressLabel => 'tailcat adresini girin';
+
+  @override
+  String get assistantHarnessTailcatAddressHint =>
+      'tailcat forward tc… 18080:13080';
+
+  @override
+  String get assistantHarnessTailcatAddressHelper =>
+      'DeepSeek Harness kenar çubuğunda Uzaktan erişim bölümünü açın ve tailcat adresini veya eşleştirme komutunu kopyalayın.';
+
+  @override
+  String get assistantHarnessTailcatInvalidAddress =>
+      'Uzaktan erişim bölümünde gösterilen tailcat adresini veya eşleştirme komutunu girin.';
+
+  @override
+  String get assistantHarnessTailcatUnavailable =>
+      'tailcat tüneli açılamadı. Adresi ve ağı kontrol edin.';
+
+  @override
+  String get assistantHarnessTailcatUnsupported =>
+      'tailcat bağlantıları bu platformda desteklenmiyor.';
+
+  @override
+  String get assistantHarnessTailcatOpening => 'tailcat tüneli açılıyor…';
+
+  @override
+  String get assistantHarnessTailcatScanButton => 'QR kodunu tara';
+
+  @override
+  String get assistantHarnessTailcatKeyLabel =>
+      'Bu cihazın genel anahtarı (izin listesi)';
+
+  @override
+  String get assistantHarnessTailcatKeyHelper =>
+      'Yalnızca listedeki cihazların bağlanabilmesi için bu anahtarı DeepSeek Harness\'ta \"Remote access → Security\" bölümüne ekleyin. İzin listesi boşsa adres tek başına yeterlidir.';
+
+  @override
+  String get assistantHarnessTailcatKeyPreparing =>
+      'Bu cihazın anahtarı hazırlanıyor…';
+
+  @override
+  String get assistantHarnessTailcatKeyFailed =>
+      'Bu cihazın anahtarı hazırlanamadı.';
+
+  @override
+  String get assistantHarnessTailcatKeyCopied => 'Genel anahtar kopyalandı';
+
+  @override
+  String get assistantHarnessTailcatPluginNote =>
+      'Eklenti üzerinden uzaktan erişim. DeepSeek Harness\'a @ds-hu/dsh-tailcat-remote kurun; Cuplivo bir bağlantı noktası açmadan WebUI\'sini açabilir.';
 }

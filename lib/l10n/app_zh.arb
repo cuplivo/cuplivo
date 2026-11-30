@@ -7214,6 +7214,10 @@
   "pluginGranted": "已授权",
   "pluginDetailDataNote": "存在本机，不随备份导出。",
   "pluginDetailDataSize": "{files} 个文件 · {size}",
+  "pluginDetailThisDeviceOnly": "只保存在这台设备",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "开关文案：让插件的代码和数据不参与同步，只留在当前设备。"
+  },
   "pluginCapChatRead": "读取用量计数",
   "pluginCapChatWrite": "写入对话",
   "pluginCapEvents": "接收事件",

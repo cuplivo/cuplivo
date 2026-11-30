@@ -5780,6 +5780,10 @@
   "pluginGranted": "İzinli",
   "pluginDetailDataNote": "Bu cihazda saklanır, yedeklemeye dahil olmaz.",
   "pluginDetailDataSize": "{files} dosya · {size}",
+  "pluginDetailThisDeviceOnly": "Yalnızca bu cihazda",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "Eklentinin kodu ve verisinin eşitlenmesini durduran, yalnızca bu cihazda kalmasını sağlayan anahtarın etiketi."
+  },
   "pluginCapChatRead": "Kullanım sayılarını oku",
   "pluginCapChatWrite": "Sohbetlere yaz",
   "pluginCapEvents": "Olayları al",

@@ -34812,6 +34812,12 @@ abstract class AppLocalizations {
   /// **'{files} files · {size}'**
   String pluginDetailDataSize(int files, String size);
 
+  /// Label of the switch that stops a plugin's code and data from syncing to paired devices. On the plugin's detail page.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on this device'**
+  String get pluginDetailThisDeviceOnly;
+
   /// Capability label shown on a plugin's detail page.
   ///
   /// In en, this message translates to:

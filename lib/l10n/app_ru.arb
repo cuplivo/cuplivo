@@ -5780,6 +5780,10 @@
   "pluginGranted": "Разрешено",
   "pluginDetailDataNote": "Хранится на этом устройстве и не попадает в резервную копию.",
   "pluginDetailDataSize": "Файлов: {files} · {size}",
+  "pluginDetailThisDeviceOnly": "Только на этом устройстве",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "Надпись на переключателе: код и данные плагина не синхронизируются, остаются на устройстве."
+  },
   "pluginCapChatRead": "Читать счётчики",
   "pluginCapChatWrite": "Писать в чаты",
   "pluginCapEvents": "Получать события",

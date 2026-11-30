@@ -25747,6 +25747,10 @@
       }
     }
   },
+  "pluginDetailThisDeviceOnly": "Keep on this device",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "Label of the switch that stops a plugin's code and data from syncing to paired devices. On the plugin's detail page."
+  },
   "pluginCapChatRead": "Read usage counts",
   "@pluginCapChatRead": {
     "description": "Capability label shown on a plugin's detail page."

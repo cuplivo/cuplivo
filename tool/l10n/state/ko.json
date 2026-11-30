@@ -5797,5 +5797,6 @@
   "pluginCapSecrets": "82308a72c09f67ec2047534b4b8077c1683cc316e4175b7700055388deea2e1d",
   "pluginCapTheme": "8e5c1469167766323f4a7a6487848bbb1e7360a5586cf4b35d1ed09a995f985c",
   "pluginManageLabel": "c47a11b03568d64656388ddc5a5ca1a74de436f07795ee97694d1a42092d6e45",
-  "pluginConsentFootnote": "4cc3eef8afd5ea53b3a810244b41cd0877df693af3444f03fb08c5b76ea84558"
+  "pluginConsentFootnote": "4cc3eef8afd5ea53b3a810244b41cd0877df693af3444f03fb08c5b76ea84558",
+  "pluginDetailThisDeviceOnly": "7a887a86d9ad58018ca488ca2f0ceab8fc993f20f60c483f378b0e9ac89c971e"
 }

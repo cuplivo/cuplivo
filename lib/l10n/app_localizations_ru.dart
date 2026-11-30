@@ -20309,6 +20309,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get pluginDetailThisDeviceOnly => 'Только на этом устройстве';
+
+  @override
   String get pluginCapChatRead => 'Читать счётчики';
 
   @override

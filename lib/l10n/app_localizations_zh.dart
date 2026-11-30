@@ -18868,6 +18868,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get pluginDetailThisDeviceOnly => '只保存在这台设备';
+
+  @override
   String get pluginCapChatRead => '读取用量计数';
 
   @override
@@ -37784,6 +37787,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String pluginDetailDataSize(int files, String size) {
     return '$files 个文件 · $size';
   }
+
+  @override
+  String get pluginDetailThisDeviceOnly => '只保存在这台设备';
 
   @override
   String get pluginCapChatRead => '读取用量计数';
@@ -56752,6 +56758,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String pluginDetailDataSize(int files, String size) {
     return '$files 個檔案 · $size';
   }
+
+  @override
+  String get pluginDetailThisDeviceOnly => '只儲存在這台裝置';
 
   @override
   String get pluginCapChatRead => '讀取用量計數';

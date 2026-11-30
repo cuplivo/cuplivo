@@ -19364,6 +19364,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get pluginDetailThisDeviceOnly => '이 기기에만 보관';
+
+  @override
   String get pluginCapChatRead => '사용량 집계 읽기';
 
   @override

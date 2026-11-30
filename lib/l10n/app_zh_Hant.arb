@@ -5780,6 +5780,10 @@
   "pluginGranted": "已授權",
   "pluginDetailDataNote": "存在本機，不隨備份匯出。",
   "pluginDetailDataSize": "{files} 個檔案 · {size}",
+  "pluginDetailThisDeviceOnly": "只儲存在這台裝置",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "開關文案：讓外掛的程式碼與資料不參與同步，只留在目前裝置。"
+  },
   "pluginCapChatRead": "讀取用量計數",
   "pluginCapChatWrite": "寫入對話",
   "pluginCapEvents": "接收事件",

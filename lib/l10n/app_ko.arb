@@ -5780,6 +5780,10 @@
   "pluginGranted": "허용됨",
   "pluginDetailDataNote": "이 기기에 저장되며 백업에 포함되지 않습니다.",
   "pluginDetailDataSize": "파일 {files}개 · {size}",
+  "pluginDetailThisDeviceOnly": "이 기기에만 보관",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "플러그인의 코드와 데이터를 동기화하지 않고 이 기기에만 두게 하는 스위치의 라벨."
+  },
   "pluginCapChatRead": "사용량 집계 읽기",
   "pluginCapChatWrite": "대화에 쓰기",
   "pluginCapEvents": "이벤트 받기",

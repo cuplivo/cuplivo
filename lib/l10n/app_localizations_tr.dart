@@ -20080,6 +20080,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get pluginDetailThisDeviceOnly => 'Yalnızca bu cihazda';
+
+  @override
   String get pluginCapChatRead => 'Kullanım sayılarını oku';
 
   @override

@@ -13,6 +13,10 @@ import '../providers/plugin_provider.dart';
 import '../widgets/plugin_capability_labels.dart';
 import '../widgets/plugin_list.dart';
 import 'plugin_panel_page.dart';
+import 'package:Cuplivo/core/providers/sync_provider.dart';
+import 'package:Cuplivo/core/services/sync/sync_models.dart'
+    show syncBusinessKey;
+import 'package:Cuplivo/shared/widgets/ios_settings_rows.dart';
 
 /// Settings → Plugins → one plugin: what it may do, what it stores, and the
 /// destructive action. The plugin's own surface is a separate page (U-Panel B),
@@ -32,10 +36,35 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
   int _dataFiles = 0;
   int _dataBytes = 0;
 
+  /// Whether sync holds this plugin on this device (R3b). Read lazily: a build
+  /// with no sync provider keeps the switch hidden rather than lying about it.
+  bool? _held;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      _loadHeld();
+    });
+  }
+
+  /// The sync provider, when this build has one. A widget test or a build with
+  /// sync switched off has none, and the switch then does not exist.
+  SyncProvider? get _sync {
+    try {
+      return context.read<SyncProvider>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadHeld() async {
+    final sync = _sync;
+    if (sync == null) return;
+    final keys = await sync.readLocalOnlyKeys();
+    final held = keys.contains(syncBusinessKey('plugin', widget.pluginId));
+    if (mounted && _held != held) setState(() => _held = held);
   }
 
   Future<void> _load() async {
@@ -140,14 +169,27 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
             ),
           ],
           if (summary != null)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
+            IosSwitchRow(
+              label: l10n.pluginActionEnable,
               value: summary.enabled,
-              title: Text(l10n.pluginActionEnable),
               onChanged: (value) async {
                 final provider = context.read<PluginProvider>();
                 await provider.setEnabled(summary, value);
                 if (mounted) await _load();
+              },
+            ),
+          if (summary != null && _held != null)
+            IosSwitchRow(
+              label: l10n.pluginDetailThisDeviceOnly,
+              value: _held!,
+              onChanged: (value) async {
+                final sync = _sync;
+                if (sync == null) return;
+                setState(() => _held = value);
+                await sync.setLocalOnly(
+                  syncBusinessKey('plugin', widget.pluginId),
+                  value,
+                );
               },
             ),
           if (manifest != null) ...[

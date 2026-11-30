@@ -19977,6 +19977,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginDetailThisDeviceOnly => 'Keep on this device';
+
+  @override
   String get pluginCapChatRead => 'Read usage counts';
 
   @override

@@ -10,6 +10,7 @@ import 'plugin_log_ring.dart';
 import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// Owns every installed plugin's runtime and answers slot renders.
 ///
@@ -55,6 +56,12 @@ class PluginHost implements PluginRenderer {
   /// tear down the suspended one.
   final _tail = <String, Future<void>>{};
   final _starting = <String, Future<PluginRuntime>>{};
+
+  /// One counter per plugin, bumped by `stop`. A start captures the value it
+  /// began at and throws its own isolate away if the value moved — which is
+  /// exactly "a stop happened while I was starting", without having to guess
+  /// from timing or from which future is in the map.
+  final _generation = <String, int>{};
 
   /// Renders one op for an installed plugin and returns the GenUI source.
   ///
@@ -166,6 +173,11 @@ class PluginHost implements PluginRenderer {
     return source;
   }
 
+  /// Whether an isolate for [pluginId] is being built right now. Exposed so a
+  /// test can stop a plugin *during* its start instead of guessing at timing.
+  @visibleForTesting
+  bool isStarting(String pluginId) => _starting.containsKey(pluginId);
+
   /// The last lines a plugin logged (newest last), for `plugin_logs` and the
   /// plugin's detail page. Absent plugin means no lines, never null-stream.
   List<String> logsFor(String pluginId) =>
@@ -180,6 +192,18 @@ class PluginHost implements PluginRenderer {
     // gone, a re-enabled plugin must be judged by its current manifest, not by
     // the grants of the code it used to run.
     _gates.remove(pluginId);
+    // A start already in flight would otherwise land *after* this and leave an
+    // isolate running with the gate that was just dropped. Bumping the
+    // generation is what tells it; the await below is only for tidiness.
+    _generation[pluginId] = (_generation[pluginId] ?? 0) + 1;
+    final starting = _starting[pluginId];
+    if (starting != null) {
+      try {
+        await starting;
+      } catch (_) {
+        // The start failed for its own reason; nothing was left behind.
+      }
+    }
     final runtime = _runtimes.remove(pluginId);
     _loaded.remove(pluginId);
     await runtime?.dispose();
@@ -197,16 +221,18 @@ class PluginHost implements PluginRenderer {
   Future<PluginRuntime> _runtimeFor(String pluginId, PluginManifest manifest) {
     final existing = _runtimes[pluginId];
     if (existing != null) return Future<PluginRuntime>.value(existing);
+    final generation = _generation[pluginId] ?? 0;
     // Two callers can arrive before the isolate is up; both must share it.
     return _starting.putIfAbsent(
       pluginId,
-      () => _startRuntime(pluginId, manifest),
+      () => _startRuntime(pluginId, manifest, generation),
     );
   }
 
   Future<PluginRuntime> _startRuntime(
     String pluginId,
     PluginManifest manifest,
+    int generation,
   ) async {
     final gate = _gates.putIfAbsent(
       pluginId,
@@ -236,6 +262,13 @@ class PluginHost implements PluginRenderer {
         hostCall: gate.call,
         timeout: timeout,
       );
+      if ((_generation[pluginId] ?? 0) != generation) {
+        // `stop` ran while this was starting: it is not wanted, and nobody
+        // will ever render it. Dispose and report the stop, so the caller
+        // sees a refusal instead of a runtime that is already gone.
+        await runtime.dispose();
+        throw const PluginHostException(PluginHostErrorCode.disabled);
+      }
       _runtimes[pluginId] = runtime;
       return runtime;
     } finally {

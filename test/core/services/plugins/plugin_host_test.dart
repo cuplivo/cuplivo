@@ -258,6 +258,43 @@ end
     expect(panel, contains('今天要复习 · 1'));
   }, timeout: const Timeout(Duration(minutes: 6)));
 
+  test('a stop during a start leaves no isolate behind', () async {
+    await writePlugin(
+      plugins,
+      'cpl-race',
+      script:
+          "function panel_state() return cuplivo.genui({type='Text', text='up'}) end",
+    );
+    final host = PluginHost(
+      catalog: PluginCatalog(directory: plugins),
+      kernel: kernel,
+      timeout: const Duration(minutes: 3),
+    );
+    addTearDown(host.dispose);
+
+    // Disabling while the isolate is still coming up used to leave it running
+    // with a gate nobody could revoke: the start landed after `stop` returned.
+    final first = host.render('cpl-race');
+    // Wait until the start is genuinely in flight, rather than racing the
+    // microtasks that lead to it — a stop before it begins is a different
+    // case, and a legitimate one.
+    for (var i = 0; i < 200 && !host.isStarting('cpl-race'); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(
+      host.isStarting('cpl-race'),
+      isTrue,
+      reason: 'the start never began',
+    );
+    final stopping = host.stop('cpl-race');
+    await expectLater(first, throwsA(isA<PluginHostException>()));
+    await stopping;
+
+    // And the plugin is not poisoned: a later render starts it clean.
+    final again = await host.render('cpl-race');
+    expect(again, contains('ui 1'));
+  }, timeout: const Timeout(Duration(minutes: 6)));
+
   test('a failed render drops the runtime, so the next one rebuilds', () async {
     await writePlugin(
       plugins,

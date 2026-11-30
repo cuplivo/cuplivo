@@ -33,9 +33,9 @@
 - [x] `stop()` 与启动中的 `_starting` 竞争（代际计数 + 测试）
 - [x] 账本 60 KiB 上限后静默停记（改为按天分片，摘要累加）
 - [x] guest 内存无上限（wasd 不提供上限，改为每次派发后的 64 MiB 看门狗）
-- [ ] `recordKey` 声明了但合并器不读
+- [x] `recordKey` 声明了但合并器不读（按 key 合并 + `recordClock` 决胜，对称）
 
 ## 收尾
 
-- [ ] 推送 `feat/plugin`
+- [x] 推送 `feat/plugin`（origin/feat/plugin，PR 待开）
 - [x] `CONTEXT.md` 补插件一节

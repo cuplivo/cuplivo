@@ -104,7 +104,7 @@ void main() {
       'kelivo://workspace/',
     );
     for (final url in ['kelivo://workspace', 'kelivo://workspace/']) {
-      expect((await scope.file(Uri.parse(url))).path, endsWith('/index.html'));
+      expect((await scope.file(Uri.parse(url))).path, endsWith('index.html'));
     }
     await File('${bindings['chat-a']!.path}/index.html').delete();
     for (final url in ['kelivo://workspace', 'kelivo://workspace/']) {
@@ -144,7 +144,7 @@ void main() {
         expect(
           Directory(
             bindings['chat-a']!.path,
-          ).listSync().where((e) => e.path.contains('.kelivo-screenshot-')),
+          ).listSync().where((e) => e.path.contains('.cuplivo-screenshot-')),
           isEmpty,
         );
       }

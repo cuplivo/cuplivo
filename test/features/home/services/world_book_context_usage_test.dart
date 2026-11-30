@@ -25,6 +25,9 @@ import 'package:Cuplivo/core/services/workspace/workspace_tools_service.dart';
 import 'package:Cuplivo/features/home/controllers/generation_controller.dart';
 import 'package:Cuplivo/features/home/controllers/stream_controller.dart'
     as stream_ctrl;
+import 'package:Cuplivo/core/services/logging/context_logger.dart';
+import 'package:Cuplivo/core/services/logging/flutter_logger.dart';
+import 'package:Cuplivo/core/services/network/request_logger.dart';
 import 'package:Cuplivo/features/home/services/context_usage_service.dart';
 import 'package:Cuplivo/features/home/services/message_builder_service.dart';
 import 'package:Cuplivo/features/home/services/message_generation_service.dart';
@@ -32,6 +35,20 @@ import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/business_test_harness.dart';
 import '../../../support/claude_test_api.dart' show FakePathProviderPlatform;
+
+/// Close the process-global log sinks, so this test's app-data directory can be
+/// removed.
+///
+/// Each logger holds a static `IOSink` opened on first write under
+/// `<appData>/logs/` and keeps it until that logger is disabled — past the end
+/// of this test, which makes `delete(recursive: true)` fail on Windows with
+/// errno 32 (ERROR_SHARING_VIOLATION) and leaves the directory behind even
+/// though the test body passed. The next test's settings load re-enables them.
+Future<void> _closeLogSinks() async {
+  await ContextLogger.setEnabled(false);
+  await RequestLogger.setEnabled(false);
+  await FlutterLogger.setEnabled(false);
+}
 
 class _Chat extends ChatService {
   Future<void> Function()? afterHistoryRead;
@@ -181,6 +198,7 @@ void main() {
     await chat.close();
     await Hive.close();
     SandboxPathResolver.debugSetDirs(docsDir: null, supportDir: null);
+    await _closeLogSinks();
     await directory.delete(recursive: true);
   });
 

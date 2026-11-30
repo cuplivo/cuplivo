@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+import 'dart:io' show File, Platform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../shared/widgets/emoji_text.dart';
 import '../l10n/app_localizations.dart';
@@ -9,40 +7,44 @@ import '../core/providers/user_provider.dart';
 import '../core/providers/settings_provider.dart';
 import 'user_profile_dialog.dart';
 import '../icons/lucide_adapter.dart' as lucide;
-import '../shared/widgets/avatar_image.dart';
-import '../shared/widgets/sliding_segmented_tabs.dart';
-import '../theme/app_font_weights.dart';
-import 'widgets/desktop_pane_surface.dart';
-import 'widgets/window_pin_button.dart';
-import '../shared/responsive/screen_type_helper.dart';
+import '../utils/sandbox_path_resolver.dart';
 import '../core/models/sidebar_layout.dart';
 import '../shared/widgets/sidebar_entry_labels.dart';
 import 'desktop_context_menu.dart';
 import 'desktop_sidebar_customization.dart';
 import 'desktop_tab.dart';
+import '../theme/app_font_weights.dart';
+import 'widgets/desktop_pane_surface.dart';
 
 /// A compact left rail for desktop with avatar, primary actions, and bottom system toggles.
 class DesktopNavRail extends StatelessWidget {
   const DesktopNavRail({
     super.key,
     required this.activeTab,
+    this.globalSearchActive = false,
     required this.onTapChat,
     required this.onTapEntry,
     required this.onTapSettings,
   });
 
+  /// The tab on screen. The rail names tabs, not numbers: the shell owns the
+  /// stack, so it owns the order too.
   final DesktopTab activeTab;
+  final bool globalSearchActive;
   final VoidCallback onTapChat;
+
+  /// Opens an entry's own tab. Which entries the rail shows, in which order and
+  /// whether one is tucked into the overflow, comes from
+  /// `settings.desktopRailEntries` — the same map the settings editor writes.
   final ValueChanged<SidebarEntry> onTapEntry;
   final VoidCallback onTapSettings;
 
   static const double width = 64.0;
 
   bool _isActive(SidebarEntry entry) => switch (entry) {
-    SidebarEntry.media => activeTab == DesktopTab.media,
-    SidebarEntry.translate => activeTab == DesktopTab.translate,
-    SidebarEntry.storage => activeTab == DesktopTab.storage,
-    SidebarEntry.search || SidebarEntry.history => false,
+    SidebarEntry.search => globalSearchActive,
+    SidebarEntry.history => false,
+    _ => activeTab == desktopTabForEntry(entry),
   };
 
   @override
@@ -50,116 +52,115 @@ class DesktopNavRail extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<SettingsProvider>();
-    final entries = settings.desktopRailEntries;
+    final isMac = Platform.isMacOS;
+    final double topGap = isMac ? 36.0 : 8.0;
+    final isChatActive = activeTab == DesktopTab.chat && !globalSearchActive;
+    final isSettingsActive = activeTab == DesktopTab.settings;
+
+    // History is reached from the chat surface, so the rail does not repeat it.
     final shown = sidebarEntriesWithVisibility(
-      entries,
+      settings.desktopRailEntries,
       SidebarVisibility.show,
     ).where((entry) => entry != SidebarEntry.history);
-    final more = sidebarEntriesWithVisibility(entries, SidebarVisibility.more);
-
-    final isMac = defaultTargetPlatform == TargetPlatform.macOS;
-    final rail = Column(
-      children: [
-        if (isMac) ...[
-          const SizedBox(height: 36),
-          if (!ResponsiveHelper.isMobile(context)) const WindowPinButton(),
-        ],
-        Expanded(
-          child: SingleChildScrollView(
-            primary: false,
-            child: Column(
-              children: [
-                if (!isMac) const SizedBox(height: 8),
-                _UserAvatarButton(),
-                const SizedBox(height: 12),
-                _CircleAction(
-                  tooltip: l10n.desktopNavChatTooltip,
-                  icon: lucide.Lucide.MessageCircle,
-                  onTap: onTapChat,
-                  onSecondaryTapDown: (details) => showDesktopSidebarEntryMenu(
-                    context,
-                    details.globalPosition,
-                  ),
-                  iconColor: activeTab == DesktopTab.chat ? cs.primary : null,
-                ),
-                for (final entry in shown) ...[
-                  const SizedBox(height: 8),
-                  _CircleAction(
-                    key: ValueKey(entry),
-                    tooltip: entry.label(l10n),
-                    icon: entry.icon,
-                    unread:
-                        entry == SidebarEntry.media && !settings.mediaEntrySeen,
-                    onTap: () => onTapEntry(entry),
-                    onSecondaryTapDown: (details) =>
-                        showDesktopSidebarEntryMenu(
-                          context,
-                          details.globalPosition,
-                          entry: entry,
-                        ),
-                    iconColor: _isActive(entry) ? cs.primary : null,
-                  ),
-                ],
-                if (more.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Builder(
-                    builder: (buttonContext) => _CircleAction(
-                      tooltip: l10n.sidebarMore,
-                      icon: lucide.Lucide.Ellipsis,
-                      iconColor: more.any(_isActive) ? cs.primary : null,
-                      onTap: () {
-                        final box =
-                            buttonContext.findRenderObject()! as RenderBox;
-                        showDesktopContextMenuAt(
-                          context,
-                          globalPosition: box.localToGlobal(
-                            Offset(box.size.width, 0),
-                          ),
-                          items: [
-                            for (final entry in more)
-                              DesktopContextMenuItem(
-                                icon: entry.icon,
-                                label: entry.label(l10n),
-                                checked: _isActive(entry),
-                                onTap: () => onTapEntry(entry),
-                              ),
-                            DesktopContextMenuItem(
-                              icon: lucide.Lucide.panelLeft,
-                              label: l10n.sidebarCustomize,
-                              startsGroup: true,
-                              onTap: () {
-                                if (context.mounted) {
-                                  const DesktopCustomizeSidebarNotification()
-                                      .dispatch(context);
-                                }
-                              },
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        _ThemeCycleButton(),
-        const SizedBox(height: 8),
-        _CircleAction(
-          tooltip: l10n.desktopNavSettingsTooltip,
-          icon: lucide.Lucide.Settings,
-          onTap: onTapSettings,
-          iconColor: activeTab == DesktopTab.settings ? cs.primary : null,
-        ),
-        const SizedBox(height: 12),
-      ],
+    final more = sidebarEntriesWithVisibility(
+      settings.desktopRailEntries,
+      SidebarVisibility.more,
     );
+
+    Widget entryButton(SidebarEntry entry) => _CircleAction(
+      key: ValueKey(entry),
+      tooltip: entry.label(l10n),
+      icon: entry.icon,
+      unread: entry == SidebarEntry.media && !settings.mediaEntrySeen,
+      onTap: () => onTapEntry(entry),
+      onSecondaryTapDown: (details) => showDesktopSidebarEntryMenu(
+        context,
+        details.globalPosition,
+        entry: entry,
+      ),
+      size: 40,
+      iconSize: 18,
+      iconColor: _isActive(entry) ? cs.primary : null,
+    );
+
     return SizedBox(
       width: width,
-      child: activeTab == DesktopTab.media
-          ? ColoredBox(color: cs.surface, child: rail)
-          : DesktopPaneSurface(child: rail),
+      child: DesktopPaneSurface(
+        child: Column(
+          children: [
+            SizedBox(height: topGap),
+            _UserAvatarButton(),
+            const SizedBox(height: 12),
+            _CircleAction(
+              tooltip: l10n.desktopNavChatTooltip,
+              icon: lucide.Lucide.MessageCircle,
+              onTap: onTapChat,
+              onSecondaryTapDown: (details) =>
+                  showDesktopSidebarEntryMenu(context, details.globalPosition),
+              size: 40,
+              iconSize: 18,
+              iconColor: isChatActive ? cs.primary : null,
+            ),
+            for (final entry in shown) ...[
+              const SizedBox(height: 8),
+              entryButton(entry),
+            ],
+            if (more.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Builder(
+                builder: (buttonContext) => _CircleAction(
+                  tooltip: l10n.sidebarMore,
+                  icon: lucide.Lucide.Ellipsis,
+                  onTap: () {
+                    final box = buttonContext.findRenderObject()! as RenderBox;
+                    showDesktopContextMenuAt(
+                      context,
+                      globalPosition: box.localToGlobal(
+                        Offset(box.size.width, 0),
+                      ),
+                      items: [
+                        for (final entry in more)
+                          DesktopContextMenuItem(
+                            icon: entry.icon,
+                            label: entry.label(l10n),
+                            checked: _isActive(entry),
+                            onTap: () => onTapEntry(entry),
+                          ),
+                        DesktopContextMenuItem(
+                          icon: lucide.Lucide.panelLeft,
+                          label: l10n.sidebarCustomize,
+                          startsGroup: true,
+                          onTap: () {
+                            if (context.mounted) {
+                              const DesktopCustomizeSidebarNotification()
+                                  .dispatch(context);
+                            }
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                  size: 40,
+                  iconSize: 18,
+                  iconColor: more.any(_isActive) ? cs.primary : null,
+                ),
+              ),
+            ],
+            const Spacer(),
+            _ThemeCycleButton(),
+            const SizedBox(height: 8),
+            _CircleAction(
+              tooltip: l10n.desktopNavSettingsTooltip,
+              icon: lucide.Lucide.Settings,
+              onTap: onTapSettings,
+              size: 40,
+              iconSize: 18,
+              iconColor: isSettingsActive ? cs.primary : null,
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -188,15 +189,34 @@ class _UserAvatarButtonState extends State<_UserAvatarButton> {
         alignment: Alignment.center,
         child: EmojiText(value, fontSize: 18, optimizeEmojiAlign: true),
       );
-    } else if ((type == 'file' || type == 'url') &&
-        value != null &&
-        value.isNotEmpty) {
-      avatar = AvatarImage(
-        source: value,
-        isNetwork: type == 'url',
-        size: 36,
-        fallback: _initialAvatar(up.name, cs),
+    } else if (type == 'url' && value != null && value.isNotEmpty) {
+      avatar = ClipOval(
+        child: Image.network(
+          value,
+          width: 36,
+          height: 36,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) {
+            return _initialAvatar(up.name, cs);
+          },
+        ),
       );
+    } else if (type == 'file' && value != null && value.isNotEmpty) {
+      // Local file path (gracefully handle missing files from imported backups)
+      final fixed = SandboxPathResolver.fix(value);
+      final f = File(fixed);
+      if (f.existsSync()) {
+        avatar = ClipOval(
+          child: Image(
+            image: FileImage(f),
+            width: 36,
+            height: 36,
+            fit: BoxFit.cover,
+          ),
+        );
+      } else {
+        avatar = _initialAvatar(up.name, cs);
+      }
     } else {
       avatar = _initialAvatar(up.name, cs);
     }
@@ -250,33 +270,34 @@ class _CircleAction extends StatelessWidget {
     required this.tooltip,
     this.onSecondaryTapDown,
     this.unread = false,
+    this.size = 44,
+    this.iconSize = 20,
     this.iconColor,
   });
   final IconData icon;
   final VoidCallback onTap;
   final String tooltip;
-  final Color? iconColor;
-  final bool unread;
   final GestureTapDownCallback? onSecondaryTapDown;
+  final bool unread;
+  final double size;
+  final double iconSize;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: iconColor != null,
-      child: Tooltip(
-        message: tooltip,
-        waitDuration: const Duration(milliseconds: 300),
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 300),
+      child: GestureDetector(
+        onTap: onTap,
+        onSecondaryTapDown: onSecondaryTapDown,
         child: _HoverCircle(
-          size: 40,
-          selected: iconColor != null,
-          onActivate: onTap,
-          onSecondaryTapDown: onSecondaryTapDown,
+          size: size,
           child: SidebarEntryGlyph(
             icon: icon,
-            size: 18,
-            color: iconColor ?? cs.onSurface.withValues(alpha: .8),
+            size: iconSize,
+            color: (iconColor ?? cs.onSurface.withValues(alpha: 0.8)),
             unread: unread,
           ),
         ),
@@ -286,16 +307,7 @@ class _CircleAction extends StatelessWidget {
 }
 
 class _HoverCircle extends StatefulWidget {
-  const _HoverCircle({
-    required this.child,
-    this.size = 44,
-    this.selected = false,
-    this.onActivate,
-    this.onSecondaryTapDown,
-  });
-  final bool selected;
-  final VoidCallback? onActivate;
-  final GestureTapDownCallback? onSecondaryTapDown;
+  const _HoverCircle({required this.child, this.size = 44});
   final Widget child;
   final double size;
   @override
@@ -304,53 +316,26 @@ class _HoverCircle extends StatefulWidget {
 
 class _HoverCircleState extends State<_HoverCircle> {
   bool _hovered = false;
-  bool _focused = false;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final body = MouseRegion(
+    return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: handoffDuration(context, 140),
-        curve: handoffCurve,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
         width: widget.size,
         height: widget.size,
         decoration: BoxDecoration(
-          color: widget.selected
-              ? cs.primary.withValues(
-                  alpha: cs.brightness == Brightness.dark ? .16 : .12,
-                )
-              : _hovered || _focused
+          color: _hovered
               ? cs.primary.withValues(alpha: 0.10)
               : Colors.transparent,
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
         child: widget.child,
-      ),
-    );
-    final activate = widget.onActivate;
-    if (activate == null) return body;
-    return FocusableActionDetector(
-      onShowFocusHighlight: (value) => setState(() => _focused = value),
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-      },
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            activate();
-            return null;
-          },
-        ),
-      },
-      child: GestureDetector(
-        onTap: activate,
-        onSecondaryTapDown: widget.onSecondaryTapDown,
-        child: body,
       ),
     );
   }

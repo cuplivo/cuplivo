@@ -20,6 +20,7 @@ import '../features/provider/widgets/oauth_model_switch.dart';
 import '../features/provider/pages/oauth_provider_detail_page.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/rendering.dart';
@@ -53,6 +54,8 @@ import '../features/assistant/pages/assistant_settings_edit_page.dart'
     show showAssistantDesktopDialog; // dialog opener only
 import '../core/providers/assistant_provider.dart';
 import '../features/assistant/widgets/assistant_copy_dialog.dart';
+import '../features/assistant/widgets/chat_owner_section_header.dart';
+import '../core/models/chat_owner.dart';
 import '../features/home/controllers/chat_actions.dart' show ChatActions;
 import '../core/models/assistant.dart';
 import '../shared/widgets/avatar_image.dart';
@@ -91,6 +94,7 @@ import 'setting/quick_phrases_pane.dart';
 import 'setting/instruction_injection_pane.dart';
 import 'setting/world_book_pane.dart';
 import 'setting/backup_pane.dart';
+import 'setting/sync_pane.dart';
 import 'setting/scheduled_tasks_pane.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 import 'setting/hotkeys_pane.dart';
@@ -119,6 +123,16 @@ import '../theme/custom_theme.dart';
 import '../features/settings/widgets/custom_theme_widgets.dart';
 import '../features/settings/pages/message_style_settings_page.dart';
 import '../shared/widgets/tip_icon.dart';
+import '../core/models/group_chat.dart';
+import '../core/providers/chat_owners_provider.dart';
+import '../core/providers/group_chat_provider.dart';
+import '../features/group_chat/group_navigation.dart';
+import '../features/group_chat/widgets/group_member_list.dart';
+import '../shared/widgets/action_sheet.dart';
+import '../core/providers/harness_connection_provider.dart';
+import '../features/harness/harness_navigation.dart';
+import '../features/harness/widgets/deepseek_harness_icon.dart';
+import '../features/home/widgets/assistant_avatar.dart';
 
 part 'setting/assistants_pane.dart';
 part 'setting/providers_pane.dart';
@@ -127,7 +141,11 @@ part 'setting/display_pane.dart';
 /// Desktop settings layout: left menu + vertical divider + right content.
 /// For now, only the left menu and the Display Settings content are implemented.
 class DesktopSettingsPage extends StatefulWidget {
-  const DesktopSettingsPage({super.key});
+  const DesktopSettingsPage({super.key, this.initialProviderKey});
+
+  /// A provider the shell wants the settings page to open on (the rail's
+  /// "add provider" leg), read once in `initState`.
+  final String? initialProviderKey;
 
   @override
   State<DesktopSettingsPage> createState() => _DesktopSettingsPageState();
@@ -150,6 +168,7 @@ enum _SettingsMenuItem {
   tts,
   networkProxy,
   backup,
+  lanSync,
   scheduledTasks,
   hotkeys,
   stats,
@@ -208,6 +227,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.memory => _SettingsMenuItem.memory,
       SettingsSearchDestination.networkProxy => _SettingsMenuItem.networkProxy,
       SettingsSearchDestination.backup => _SettingsMenuItem.backup,
+      SettingsSearchDestination.lanSync => _SettingsMenuItem.lanSync,
       SettingsSearchDestination.scheduledTasks =>
         _SettingsMenuItem.scheduledTasks,
       SettingsSearchDestination.hotkeys => _SettingsMenuItem.hotkeys,
@@ -234,29 +254,52 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
   @override
   void initState() {
     super.initState();
-    _settingsNavSub = DesktopSettingsNavigationBus.instance.listenForPane((
-      target,
-    ) {
-      final providerKey = target.providerKey;
-      // A link from chat can arrive while settings still holds an unsaved task.
-      if (providerKey != null &&
-          _tasksNavigatorKey?.currentState?.canPop() == true) {
-        _showDesktopProviderDialog(context, providerKey);
-        return;
-      }
-      setState(() {
-        final menu = switch (target.pane) {
-          DesktopSettingsPane.topicPosition => _SettingsMenuItem.display,
-          DesktopSettingsPane.backup => _SettingsMenuItem.backup,
-          DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
-          DesktopSettingsPane.providers => _SettingsMenuItem.providers,
-          DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
-        };
-        _selectMenuItem(menu, providerKey: providerKey);
-        if (menu == _SettingsMenuItem.providers) _providerNavigation++;
-        _showTopicPosition = target.pane == DesktopSettingsPane.topicPosition;
-        _searchNavigation++;
+    _settingsNavSub = DesktopSettingsNavigationBus.instance.listenForPane(
+      _onPaneRequested,
+    );
+  }
+
+  /// A request the bus hands over while this page is still being built cannot
+  /// read its own route (an inherited lookup inside `initState` asserts), so it
+  /// is answered after the frame; a later one is answered at once.
+  void _onPaneRequested(DesktopSettingsNavigationTarget target) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _applyPaneRequest(target);
       });
+      return;
+    }
+    _applyPaneRequest(target);
+  }
+
+  void _applyPaneRequest(DesktopSettingsNavigationTarget target) {
+    final providerKey = target.providerKey;
+    // Settings is mounted under something else — an editor dialog, a sheet,
+    // a task the reader has not saved. Switching a pane they cannot see looks
+    // like the request was ignored, so the provider opens on top of it.
+    if (providerKey != null && !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      _showDesktopProviderDialog(context, providerKey);
+      return;
+    }
+    // A link from chat can arrive while settings still holds an unsaved task.
+    if (providerKey != null &&
+        _tasksNavigatorKey?.currentState?.canPop() == true) {
+      _showDesktopProviderDialog(context, providerKey);
+      return;
+    }
+    setState(() {
+      final menu = switch (target.pane) {
+        DesktopSettingsPane.topicPosition => _SettingsMenuItem.display,
+        DesktopSettingsPane.backup => _SettingsMenuItem.backup,
+        DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
+        DesktopSettingsPane.providers => _SettingsMenuItem.providers,
+        DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
+      };
+      _selectMenuItem(menu, providerKey: providerKey);
+      if (menu == _SettingsMenuItem.providers) _providerNavigation++;
+      _showTopicPosition = target.pane == DesktopSettingsPane.topicPosition;
+      _searchNavigation++;
     });
   }
 
@@ -371,6 +414,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       );
                     case _SettingsMenuItem.backup:
                       return const DesktopBackupPane(key: ValueKey('backup'));
+                    case _SettingsMenuItem.lanSync:
+                      return const DesktopSyncPane(key: ValueKey('lanSync'));
                     case _SettingsMenuItem.scheduledTasks:
                       return DesktopScheduledTasksPane(
                         key: const ValueKey('scheduledTasks'),
@@ -440,7 +485,7 @@ class _SettingsMenu extends StatelessWidget {
       (
         _SettingsMenuItem.assistant,
         lucide.Lucide.Bot,
-        l10n.settingsPageAssistant,
+        l10n.settingsPageChatOwners,
       ),
       (
         _SettingsMenuItem.defaultModel,
@@ -485,6 +530,11 @@ class _SettingsMenu extends StatelessWidget {
         _SettingsMenuItem.backup,
         lucide.Lucide.Database,
         l10n.settingsPageBackup,
+      ),
+      (
+        _SettingsMenuItem.lanSync,
+        lucide.Lucide.RefreshCw,
+        l10n.settingsPageSync,
       ),
       (
         _SettingsMenuItem.scheduledTasks,

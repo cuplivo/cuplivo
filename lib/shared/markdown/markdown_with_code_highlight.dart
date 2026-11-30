@@ -8,12 +8,12 @@ import 'package:Cuplivo/shared/widgets/export_capture_scope.dart';
 import 'citation_syntax.dart';
 import 'highlight_adapter.dart';
 import 'kelivo_markdown_extensions.dart';
-import 'link_image_handlers.dart';
 import 'link_actions.dart';
+import 'link_image_handlers.dart';
 import 'markdown_theme_mapper.dart';
 import 'math_adapter.dart';
-import '../../utils/unicode_sanitizer.dart';
 import '../../utils/platform_utils.dart';
+import '../../utils/unicode_sanitizer.dart';
 
 /// App fonts, settings and platform actions around the native Markdown renderer.
 class MarkdownWithCodeHighlight extends StatefulWidget {
@@ -49,6 +49,7 @@ class MarkdownWithCodeHighlight extends StatefulWidget {
   final String? conversationId;
   final List<SourceSpan> highlightRanges;
   final Color? highlightColor;
+
   @override
   State<MarkdownWithCodeHighlight> createState() =>
       _MarkdownWithCodeHighlightState();
@@ -57,10 +58,19 @@ class MarkdownWithCodeHighlight extends StatefulWidget {
 class _MarkdownWithCodeHighlightState extends State<MarkdownWithCodeHighlight> {
   late String _source;
 
+  /// One builder for the life of this document.
+  ///
+  /// A fresh builder on every build made the markdown view rebuild its whole
+  /// tree on each token, which threw away the identity streaming relies on
+  /// (completed citation chips stay put because their subtrees stay identical).
+  /// The callback is a method tear-off, so it compares equal across builds.
+  late KelivoImageBuilder _imageBuilder;
+
   @override
   void initState() {
     super.initState();
     _source = UnicodeSanitizer.sanitize(widget.text);
+    _imageBuilder = const KelivoImageBuilder();
   }
 
   @override
@@ -68,6 +78,11 @@ class _MarkdownWithCodeHighlightState extends State<MarkdownWithCodeHighlight> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.text != widget.text) {
       _source = UnicodeSanitizer.sanitize(widget.text);
+    }
+    if (oldWidget.text != widget.text) {
+      // The builder holds no per-document state on this line; rebuilding it is
+      // only about the renderer identity the document text owns.
+      _imageBuilder = const KelivoImageBuilder();
     }
   }
 
@@ -86,7 +101,7 @@ class _MarkdownWithCodeHighlightState extends State<MarkdownWithCodeHighlight> {
       extensions: markdownExtensionsFor(context),
       codeHighlighter: KelivoCodeHighlighter.forTheme(theme),
       mathRenderer: const KelivoMathRenderer(),
-      imageBuilder: const KelivoImageBuilder(),
+      imageBuilder: _imageBuilder,
       linkHandler: const KelivoLinkHandler(),
       codeOptions: markdownCodeOptions(settings),
       detailsExpansionState: markdownDetailsExpansionState,
@@ -111,6 +126,8 @@ class _MarkdownWithCodeHighlightState extends State<MarkdownWithCodeHighlight> {
         onTap: widget.onCitationTap,
         resolve: widget.citationIndexResolver,
         resolveUrl: widget.citationUrlResolver,
+        // A desktop reader gets a preview on hover and a context menu on
+        // right-click for every link and citation chip; mobile taps instead.
         child: PlatformUtils.isDesktopTarget && !exporting
             ? DesktopMarkdownLinks(
                 resolve: KelivoLinkHandler.resolve,

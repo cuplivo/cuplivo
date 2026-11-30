@@ -206,7 +206,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get storageSpaceClearDisplacedDatabasesConfirmMessage =>
-      'Bu ayrılmış veritabanları silinsin mi? Cuplivo, veritabanını yeniden oluştururken bunları sakladı ve bunlar o sohbetlerin ve ayarların hayatta kalan tek kopyası olabilir. Bu işlem geri alınamaz.';
+      'Bu ayrılmış veritabanları silinsin mi? Cuplivo veritabanını yeniden oluştururken bunları sakladı ve bunlar o sohbetler ile ayarların hayatta kalan tek kopyası olabilir. Bu işlem geri alınamaz.';
 
   @override
   String get storageSpaceRestoreTracesHint =>
@@ -1795,7 +1795,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupRestoreFailureContent =>
-      'Cuplivo eksiksiz bir eski veya yeni veri kümesini doğrulayamadı, bu nedenle sohbet verileri açılmadı. Cuplivo\'yu kapatın ve tekrar deneyin. Sorun tekrarlanırsa destek için tanılama kodunu saklayın.';
+      'Cuplivo eksiksiz bir eski veya yeni veri kümesini doğrulayamadı, bu nedenle sohbet verileri açılmadı. Cuplivo\'yu kapatıp tekrar deneyin. Sorun tekrarlarsa destek için tanılama kodunu saklayın.';
 
   @override
   String get backupRestoreBusinessLeaseUnavailableTitle =>
@@ -1820,7 +1820,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get databaseUpgradeStageRestore =>
-      'Güncelleme öncesi yedek geri yükleniyor';
+      'Yükseltme öncesi yedek geri yükleniyor';
 
   @override
   String get databaseUpgradeStageOpen => 'Cuplivo açılıyor';
@@ -1834,7 +1834,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get restoreProgressWarning =>
-      'Bu işlem bitene kadar Cuplivo\'yu açık tutun. Şimdi kapatırsanız, bir sonraki başlatmada bu işlem baştan başlar.';
+      'Bu işlem bitene kadar Cuplivo\'yu açık tutun. Şimdi kapatırsanız, bir sonraki açılışta bu işlem baştan başlar.';
 
   @override
   String get restoreProgressStageCheckingBackup => 'Yedek kontrol ediliyor';
@@ -1901,7 +1901,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get startupRecoveryResetFailed =>
-      'Sıfırlama başarısız oldu. Cuplivo\'yu tamamen kapatın, ardından yeniden açın.';
+      'Sıfırlama başarısız. Cuplivo\'yu tamamen kapatın, ardından yeniden açın.';
 
   @override
   String get startupRecoveryResetDialogTitle =>
@@ -1909,7 +1909,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get startupRecoveryResetDialogContent =>
-      'Bu işlem önceki sohbetlerinizi kurtarmaz. Cuplivo mevcut veritabanını ve mevcut kopyaları koruyacak ve yeni bir boş sohbet listesi başlatacaktır. Sohbetlerinizi geri almak için iptal edip yerel bir kopya seçin.';
+      'Bu işlem önceki sohbetlerinizi kurtarmaz. Cuplivo mevcut veritabanını ve mevcut kopyaları koruyacak ve yeni bir boş sohbet listesi başlatacak. Sohbetlerinizi geri almak için iptal edip yerel bir kopya seçin.';
 
   @override
   String get startupRecoveryResetDialogConfirm =>
@@ -2025,7 +2025,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get startupRecoveryDangerBody =>
-      'Yeni bir başlangıç, mevcut verileri görünümden kaldırır. Cuplivo, kurtarma için eski veritabanını ve mevcut kopyaları korur. Mümkünse önce bir veri kopyası dışa aktarın.';
+      'Yeni bir başlangıç, mevcut verileri görünümden kaldırır. Cuplivo eski veritabanını ve mevcut kopyaları kurtarma için koruyacaktır. Mümkünse önce bir veri kopyası dışa aktarın.';
 
   @override
   String get startupRecoveryResetAcknowledge =>
@@ -2037,7 +2037,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get startupDatabaseUpdateRequiredContent =>
-      'Bu cihazdaki sohbet veritabanı Cuplivo\'nun daha yeni bir sürümü tarafından oluşturulmuş ve bu sürüm tarafından açılamıyor. Verileriniz değiştirilmedi. Cuplivo\'nun en son sürümünü yükleyip tekrar açın.';
+      'Bu cihazdaki sohbet veritabanı Cuplivo\'nun daha yeni bir sürümü tarafından oluşturulmuş ve bu sürüm tarafından açılamıyor. Verileriniz değiştirilmedi. Cuplivo\'nun en son sürümünü yükleyin, ardından yeniden açın.';
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeTitle =>
@@ -2049,7 +2049,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeStep1 =>
-      'Cuplivo\'nun en son sürümünü yükleyip açın, ardından Ayarlar → Yedek bölümünden bir yedek dışa aktarın.';
+      'En son Cuplivo\'yu yükleyip açın, ardından Ayarlar → Yedekleme bölümünden bir yedek dışa aktarın.';
 
   @override
   String startupDatabaseUpdateRequiredDowngradeStep2(String url) {
@@ -2108,7 +2108,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String backupPageForwardCompatBody(int backupVersion, int currentVersion) {
-    return 'Bu yedek, Cuplivo\'nun daha yeni bir sürümü tarafından oluşturulmuş (veri biçimi $backupVersion; bu sürüm $currentVersion destekliyor) ve eski sürümlerin okuyup okuyamayacağı belirtilmemiş.\n\nDevam edebilirsiniz: bu sürümün tanımadığı her şey atlanır ve yedek dosyasının kendisi değiştirilmez. Ancak yeni sürüm mevcut verilerin saklanma biçimini değiştirdiyse bazı içerikler yanlış içe aktarılabilir.\n\nÖnce Cuplivo\'yu güncellemek daha güvenli bir seçimdir.';
+    return 'Bu yedek, Cuplivo\'nun daha yeni bir sürümü tarafından oluşturulmuş (veri biçimi $backupVersion; bu sürüm $currentVersion destekliyor) ve eski sürümlerin okuyup okuyamayacağını belirtmiyor.\n\nDevam edebilirsiniz: bu sürümün tanımadığı her şey atlanacak ve yedek dosyasının kendisi değiştirilmeyecek. Ancak yeni sürüm mevcut verilerin saklanma biçimini değiştirdiyse bazı içerikler yanlış içe aktarılabilir.\n\nÖnce Cuplivo\'yu güncellemek daha güvenli bir seçimdir.';
   }
 
   @override
@@ -2360,7 +2360,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupPageIosSystemBackupNote =>
-      'Cuplivo\'nun yerel verileri iCloud cihaz yedeklemelerine dahil edilmez. Cihaz değiştirmeden veya uygulamayı silmeden önce iCloud Drive\'a ya da Cuplivo dışında bir klasöre yedekleyin. \"iPhone\'um > Cuplivo\" içindeki dosyalar uygulamayla birlikte silinir.';
+      'Cuplivo\'nun yerel verileri iCloud cihaz yedeklemelerinden hariç tutulur. Cihaz değiştirmeden veya uygulamayı silmeden önce iCloud Drive\'a ya da Cuplivo dışında bir klasöre yedekleyin. \"iPhone\'um > Cuplivo\" içindeki dosyalar uygulamayla birlikte silinir.';
 
   @override
   String get backupPageImportFromCherryStudio => 'Cherry Studio\'dan İçe Aktar';
@@ -4486,11 +4486,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get providerSponsorSeanAiDescription =>
-      '20 ücretsiz denemeyle hemen sohbet etmeye başlayın; kayıt veya API anahtarı gerekmez. Resmi web sitesindeki aylık planlar, kredi takibi olmadan sınırsız sohbet sunar. Kaydolun ve her gün giriş yaparak ücretsiz kredi kazanın. Rumeng (入梦), DeepSeek, Gemini ve Claude dahil popüler modeller; arkadaşlık, yaratıcı yazarlık ve günlük sohbet için kullanılabilir.';
+      '20 ücretsiz denemeyle hemen sohbet etmeye başlayın, kayıt veya API anahtarı gerekmez. Resmi web sitesindeki aylık planlar, kredi takibi olmadan sınırsız sohbet sunar. Kaydolun ve ücretsiz kredi kazanmak için her gün giriş yapın. Rumeng (入梦), DeepSeek, Gemini ve Claude dahil popüler modeller; arkadaşlık, yaratıcı yazarlık ve günlük sohbet için kullanılabilir.';
 
   @override
   String get providerSponsorMumuApiDescription =>
-      'Mumu API, orijinal GPT, Claude, Gemini ve diğer önde gelen modellere doğrudan ve istikrarlı erişim sunar; şeffaf 1:1 kredi dönüşümü vardır ve sohbetler saklanmaz.\nÖzel süreli kredileri almak için kelivo yazın!';
+      'Mumu API, orijinal GPT, Claude, Gemini ve diğer önde gelen modellere doğrudan ve istikrarlı erişim sunar; şeffaf 1:1 kredi dönüşümü vardır ve sohbet saklamaz.\nÖzel sınırlı süreli kredileri almak için kelivo yazın!';
 
   @override
   String get providerSponsorXinyunDescription =>
@@ -5970,7 +5970,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopShowWindowPinButtonDescription =>
-      'Sabitleme, düğmeyi gizleseniz bile siz sabitlemeyi kaldırana veya Cuplivo\'dan çıkana kadar sürer.';
+      'Sabitleme, düğmeyi gizleseniz bile siz kaldırana veya Cuplivo\'dan çıkana kadar sürer.';
 
   @override
   String get desktopPinWindow => 'Pencereyi üstte tut';
@@ -7265,7 +7265,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get healthDataSettingsDescription =>
-      'Geçerli asistanın günlük sohbette kullanabileceği HealthKit sinyalleri. Anahtarlar Cuplivo\'nun hangi aralığı okumayı deneyebileceğini belirler; gerçek Health erişimini yine iOS yönetir.';
+      'Geçerli asistanın günlük sohbette kullanabileceği HealthKit sinyalleri. Anahtarlar Cuplivo\'nun hangi verileri okumayı deneyebileceğini belirler; gerçek Health erişimini yine iOS yönetir.';
 
   @override
   String healthDataSettingsBadge(int selected, int total) {
@@ -8643,7 +8643,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get legacyMemoryExport => 'Dışa aktar';
 
   @override
-  String get legacyMemoryExportTitle => 'Cuplivo eski anı dışa aktarımı';
+  String get legacyMemoryExportTitle => 'Cuplivo eski bellek dışa aktarımı';
 
   @override
   String legacyMemoryAssistantHeader(String name) {
@@ -9247,11 +9247,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get migrationIntroSubtitle =>
-      'Cuplivo sohbet geçmişini daha hızlı bir SQLite veritabanına taşıyor. Verilerinizin tutarlı kalması için yükseltme uygulama açılmadan önce çalışır.';
+      'Cuplivo sohbet geçmişini daha hızlı bir SQLite veritabanına taşıyor. Yükseltme, verileriniz tutarlı kalsın diye uygulama açılmadan önce çalışır.';
 
   @override
   String get migrationBackupNote =>
-      'Geçiş başlamadan önce Cuplivo; ayarlar, sohbet geçmişi ve yerel dosyaları içeren bir ZIP yedeği dışa aktarır.';
+      'Geçiş başlamadan önce Cuplivo ayarlar, sohbet geçmişi ve yerel dosyaları içeren bir ZIP yedeği dışa aktarır.';
 
   @override
   String get migrationPerformanceNote =>
@@ -9298,7 +9298,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get migrationMigratingSubtitle =>
-      'Büyük geçmişlerin belleği aşırı yüklememesi için sohbetler ve mesajlar toplu olarak yazılıyor. Geçiş bitene kadar Cuplivo\'yu ön planda tutun.';
+      'Büyük geçmişler belleği aşırı yüklemesin diye sohbetler ve mesajlar toplu olarak yazılıyor. Geçiş bitene kadar Cuplivo\'yu ön planda tutun.';
 
   @override
   String migrationBackingUpDetail(String fileName) {
@@ -9377,7 +9377,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get migrationMissingFilesCount => 'Eksik dosyalar';
 
   @override
-  String get migrationRestartButton => 'Cuplivo\'yu Yeniden Başlat';
+  String get migrationRestartButton => 'Cuplivo\'yu yeniden başlat';
 
   @override
   String get migrationFailedTitle => 'Geçiş Başarısız';
@@ -9403,7 +9403,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get migrationSkipDialogMessage =>
-      'Cuplivo boş bir sohbet veritabanıyla başlayacak. Eski sohbet geçmişiniz diskte kalır (.retired sonekiyle yeniden adlandırılır) ancak geçiş yapılmaz ve uygulamada görünmez. Daha sonra kurtarmanız gerekirse yedek ZIP dosyanızı kullanın.';
+      'Cuplivo boş bir sohbet veritabanıyla başlayacak. Eski sohbet geçmişiniz diskte kalır (.retired sonekiyle yeniden adlandırılır) ancak taşınmaz ve uygulamada görünmez. Daha sonra kurtarmanız gerekirse yedek ZIP dosyanızı kullanın.';
 
   @override
   String get migrationSkipDialogCancel => 'İptal';
@@ -9851,7 +9851,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get localSnapshotEnabledSubtitle =>
-      'Cuplivo veritabanının bir kopyasını düzenli olarak bu cihazda kaydeder, böylece verileriniz tek bir yerde kalmaz.';
+      'Cuplivo veritabanının bir kopyasını düzenli olarak bu cihaza kaydeder, böylece verileriniz tek bir yerde kalmaz.';
 
   @override
   String get localSnapshotIntervalTitle => 'Sıklık';
@@ -12111,7 +12111,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get workspaceExternalStorageMessage =>
-      'Çalışma alanında ve Shell\'de harici klasörleri okuyup yazmak için Android ayarlarından Cuplivo\'nun dosyaları yönetmesine izin verin. Android 11 veya üzerinde tüm dosyalara erişimi etkinleştirin. Ardından bağlamak için cihazdaki bir klasörü seçin.';
+      'Çalışma alanında ve Shell\'de harici klasörleri okuyup yazmak için Android ayarlarında Cuplivo\'nun dosyaları yönetmesine izin verin. Android 11 veya üstünde Tüm dosyalara erişim\'i etkinleştirin. Ardından bağlamak için cihazdaki bir klasörü seçin.';
 
   @override
   String get workspaceExternalGrantAccess => 'Erişim ver';
@@ -12704,7 +12704,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String startupRecoverySnapshotConfirm(String when) {
-    return 'Sohbetler ve ayarlar $when anlık görüntüsünden geri yüklensin mi? Bu anlık görüntüden sonra yapılan değişiklikler dahil edilmez. Mevcut ek dosyaları ve anlık görüntü korunur. Geri yüklemeyi tamamlamak için Cuplivo yeniden başlatılacak.';
+    return 'Sohbetler ve ayarlar $when anlık görüntüsünden geri yüklensin mi? Bu anlık görüntüden sonra yapılan değişiklikler dahil edilmez. Mevcut ek dosyaları ve anlık görüntü korunur. Geri yüklemeyi tamamlamak için Cuplivo yeniden başlatılır.';
   }
 
   @override
@@ -12788,7 +12788,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksReliability =>
-      'Daha güvenilir çalıştırma için Cuplivo\'yu pil ayarlarında kısıtlamasız tutun. Uygulamayı zorla durdurmak, yeniden açana kadar alarmları iptal eder. Kaçırılan çalıştırmalar atlanır; görevler cihazın saat dilimini izler.';
+      'Daha güvenilir çalıştırma için Cuplivo\'yu pil ayarlarında kısıtlamasız tutun. Uygulamayı zorla durdurmak, siz yeniden açana kadar alarmları iptal eder. Kaçırılan çalıştırmalar atlanır; görevler cihazın saat dilimini izler.';
 
   @override
   String get scheduledTasksExecutionDetail =>
@@ -12976,7 +12976,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksDesktopReliability =>
-      'Görevler yalnızca Cuplivo çalışırken yürütülür; simge durumuna küçültüldüğünde veya sistem tepsisindeyken de devam eder. Uygulamadan çıkıldıktan veya bilgisayar uykuya geçtikten sonra kaçırılan zamanlar atlanır. Cuplivo otomatik olarak başlamaz.';
+      'Görevler yalnızca Cuplivo çalışırken yürütülür; simge durumuna küçültüldüğünde veya sistem tepsisindeyken de dahil. Uygulamadan çıktıktan veya bilgisayar uykuya geçtikten sonra kaçırılan zamanlar atlanır. Cuplivo otomatik olarak başlamaz.';
 
   @override
   String get scheduledTasksDesktopExecutionDetail =>
@@ -13375,7 +13375,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksIOSDetail =>
-      'iOS arka plan kısıtlamaları, Cuplivo\'nun belirlenen saatte uyanıp model çalıştırmasını engeller. Bunun yerine, uygulama çalışabildiğinde içerik hazırlanır ve sistem planlanan saatte bir bildirim gösterir. Yalnızca bir sonraki tekrar hazırlanır. Uygulamadan ayrıldıktan sonra hazırlık tamamlanmayabilir; sonraki tekrarları hazırlamak için Cuplivo\'yu yeniden açın.';
+      'iOS arka plan sınırlamaları, Cuplivo\'nun belirli bir saatte uyanıp model çalıştırmasını engeller. Bunun yerine içerik, uygulama çalışabildiğinde hazırlanır ve sistem zamanı gelince bir bildirim gösterir. Yalnızca bir sonraki tekrar hazırlanır. Uygulamadan ayrıldıktan sonra hazırlık tamamlanmayabilir; sonraki tekrarları hazırlamak için Cuplivo\'yu yeniden açın.';
 
   @override
   String get scheduledTasksContextPolicy => 'Sohbet bağlamı';
@@ -13442,7 +13442,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksReminderBody =>
-      'Planlanmış görevinizin zamanı geldi. Devam etmek için Cuplivo\'yu açın.';
+      'Zamanlanmış görevinizin zamanı geldi. Devam etmek için Cuplivo\'yu açın.';
 
   @override
   String get scheduledTasksResultBody => 'Planlanmış görevinizin sonucu hazır.';
@@ -13457,7 +13457,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksAllowPreparationTip =>
-      'Cuplivo çalışabildiğinde bir sonraki sonucu planlanan saatinden önce oluşturun. Sonuç, zamanı gelene kadar sohbette görünmez. Hazırlık yalnızca metin kullanır; araç, ek veya özel istek gövdesi kullanmaz. Model ücretlerine yol açabilir.';
+      'Cuplivo çalışabildiğinde, bir sonraki sonucu zamanlanan saatinden önce oluşturun. Sonuç, zamanı gelene kadar sohbette görünmez. Hazırlık yalnızca metin kullanır; araç, ek veya özel istek gövdesi kullanmaz. Model ücretlerine yol açabilir.';
 
   @override
   String get scheduledTasksContextPolicyTip =>
@@ -13465,7 +13465,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksPreparationWindowTip =>
-      'Hazırlığın planlanan saatten en fazla ne kadar önce başlayabileceği, en fazla 24 saat. Örneğin öğlen Cuplivo\'yu açmak ertesi sabahki hatırlatmayı hazırlayabilir. Daha geniş bir aralık daha fazla hazırlama şansı verir, ancak sonuç daha eski olabilir. Planlanan saati değiştirmez ve arka planda çalışmayı garanti etmez. Şimdi hazırla bu otomatik bekleme süresini ve tüm deneme sınırlarını atlar.';
+      'Hazırlığın zamanlanan saatten en fazla ne kadar önce başlayabileceği, en çok 24 saat. Örneğin öğlen Cuplivo\'yu açmak, ertesi sabahki hatırlatıcıyı hazırlayabilir. Daha geniş bir pencere daha fazla hazırlık şansı verir, ancak sonuç daha eski olabilir. Zamanlanan saati değiştirmez ve arka planda çalıştırmayı garanti etmez. Şimdi hazırla, bu otomatik bekleme süresini ve tüm deneme sınırlarını atlar.';
 
   @override
   String get scheduledTasksPreparationAttemptsTip =>
@@ -13477,7 +13477,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get scheduledTasksUnavailableTip =>
-      'Hazır bir sonuç yoksa ve görev zamanı geldiğinde çalıştırılamıyorsa, bir hatırlatma gönder veya bu tekrarı atla. Hatırlatma oluşturulmuş bir yanıt içermez ve bildirimlerin etkin olmasını gerektirir. Görev zamanı geldiğinde Cuplivo açıksa görevi o anda çalıştırabilir.';
+      'Hazır bir sonuç yoksa ve görev zamanı geldiğinde çalıştırılamıyorsa, bir hatırlatıcı gönderin veya bu tekrarı atlayın. Hatırlatıcı, oluşturulmuş bir yanıt içermez ve bildirimlerin etkin olmasını gerektirir. Görevin zamanı geldiğinde Cuplivo açıksa, görevi o zaman çalıştırabilir.';
 
   @override
   String get scheduledTasksNotifyTip =>
@@ -13683,7 +13683,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get phoneControlAssistantHint =>
-      'Her iki izin de gereklidir: sistem Erişilebilirlik ayarlarında Cuplivo telefon kontrolünü etkinleştirin, ardından asistanınızın Yerel Araçlar bölümünde Telefon Kontrolü\'nü açın (sohbet araçları menüsünden de erişilebilir). Her asistan ayrı ayrı yapılandırılır. Görev çalışırken telefonun kilidini açık tutun.';
+      'Her iki izin de gereklidir: sistem Erişilebilirlik ayarlarında Cuplivo telefon kontrolünü etkinleştirin, ardından asistanınızın Yerel Araçlar bölümünde Telefon Kontrolü\'nü etkinleştirin (sohbet araçları menüsünden de kullanılabilir). Her asistan ayrı ayrı yapılandırılır. Bir görevi çalıştırırken telefonun kilidini açık tutun.';
 
   @override
   String get phoneControlRestrictedTitle =>
@@ -13691,7 +13691,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get phoneControlRestrictedHint =>
-      'Bazı indirilen APK\'ler için Android önce uygulama bilgisi menüsünde \"Kısıtlı ayarlara izin ver\" seçeneğini gerektirir. Cuplivo\'nun uygulama bilgilerini açmak için dokunun, ardından Erişilebilirlik ayarlarına dönün.';
+      'Bazı indirilen APK\'ler için Android, önce uygulama bilgisi menüsünde \"Kısıtlı ayarlara izin ver\" seçeneğini gerektirir. Cuplivo\'nun uygulama bilgilerini açmak için dokunun, ardından Erişilebilirlik ayarlarına dönün.';
 
   @override
   String get phoneControlEnableAssistant =>
@@ -13891,7 +13891,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recoveryMissingDataBody =>
-      'Cuplivo mevcut sohbet veritabanını bulamadı. Yüklemeyi duraklattı ve boş bir veritabanı oluşturmadı. Aşağıda önceki kopyaları arayacağız; mevcut dosyalar korunacak.';
+      'Cuplivo geçerli sohbet veritabanını bulamadı. Yüklemeyi duraklattı ve boş bir veritabanı oluşturmadı. Aşağıda önceki kopyaları arayacağız; mevcut dosyalar korunacak.';
 
   @override
   String get recoveryEmptyDataTitle => 'Mevcut sohbet geçmişi boş';
@@ -13935,7 +13935,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recoveryStorageFailureBody =>
-      'Veri güncellemesi tamamlanamadı. Orijinal veriler korundu. Cuplivo\'yu yeniden açmayı deneyin veya kurtarmak için aşağıdan yerel bir kopya seçin.';
+      'Veri güncellemesi tamamlanamadı. Özgün veriler korundu. Cuplivo\'yu yeniden açmayı deneyin veya kurtarmak için aşağıdan bir yerel kopya seçin.';
 
   @override
   String get recoveryProtectingTitle => 'Sohbet veritabanı korunuyor';
@@ -16069,7 +16069,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dataDirectoryGenericError =>
-      'İşlem tamamlanamadı. Kullanılabilir disk alanını, klasör izinlerini ve başka bir Cuplivo sürecinin çalışıp çalışmadığını kontrol edip yeniden deneyin. Mevcut veriler korundu.';
+      'İşlem tamamlanamadı. Kullanılabilir disk alanını, klasör izinlerini ve başka bir Cuplivo işleminin çalışıp çalışmadığını kontrol edip yeniden deneyin. Mevcut veriler korundu.';
 
   @override
   String get dataDirectoryCancelHint =>
@@ -16315,7 +16315,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recoveryGuideBody =>
-      'Cuplivo verilerinizi yüklemeyi duraklattı. Kurtarmak istediklerinizi seçebilmeniz için yerel kopyaları arayacağız. Mevcut dosyalar korunacak.';
+      'Cuplivo verilerinizi yüklemeyi duraklattı. Neyi kurtaracağınızı seçebilmeniz için yerel kopyaları arayacağız. Mevcut dosyalar korunacak.';
 
   @override
   String get recoverySpaceTitle => 'Biraz boş alana ihtiyaç var';
@@ -16336,7 +16336,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recoveryRestoreRetryBody =>
-      'Geri yükleme tamamlanamadı. Seçilen kopya korundu. Devam etmek için yerel kopyaları yeniden denetleyin veya Cuplivo\'yu yeniden açın.';
+      'Geri yükleme tamamlanamadı. Seçilen kopya korundu. Devam etmek için yerel kopyaları yeniden kontrol edin veya Cuplivo\'yu yeniden açın.';
 
   @override
   String recoverySpaceAmount(String required, String available) {
@@ -16345,7 +16345,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recoveryCopiesNeedUpdate =>
-      'Bazı kopyalar Cuplivo\'nun daha yeni bir sürümüyle oluşturulmuş. Bunları geri yüklemeden önce Cuplivo\'yu güncelleyin. Bu kopyalar korundu.';
+      'Bazı kopyalar Cuplivo\'nun daha yeni bir sürümü tarafından oluşturulmuş. Bunları geri yüklemeden önce Cuplivo\'yu güncelleyin. Bu kopyalar korundu.';
 
   @override
   String get imageContextAllowRecall =>
@@ -17030,7 +17030,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String requestBudgetTotalError(String actual, String limit) {
-    return 'Cuplivo yerel ön kontrolü: kodlanmış görseller toplam $actual, görsel bütçesi olan $limit değerini aşıyor.';
+    return 'Cuplivo yerel ön kontrolü: kodlanmış görsellerin toplamı $actual, görsel bütçesi olan $limit değerini aşıyor.';
   }
 
   @override
@@ -17040,7 +17040,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String requestBudgetBodyError(String actual, String limit) {
-    return 'Cuplivo yerel ön kontrolü: tam istek gövdesi $actual, istek gövdesi bütçesi olan $limit değerini aşıyor.';
+    return 'Cuplivo yerel ön kontrolü: tam istek gövdesi $actual, istek bütçesi olan $limit değerini aşıyor.';
   }
 
   @override
@@ -17622,18 +17622,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get workspaceEnvNativeShellSave => 'Kaydet';
 
   @override
-  String get desktopAutostartTitle => 'Başlangıçta başlat';
+  String get desktopAutostartTitle => 'Başlangıçta çalıştır';
 
   @override
   String get desktopAutostartDescription =>
       'Bu bilgisayarda oturum açtığınızda Cuplivo\'yu başlat.';
 
   @override
-  String get desktopAutostartHiddenTitle => 'Otomatik başlatmada tepsiye gizle';
+  String get desktopAutostartHiddenTitle =>
+      'Otomatik başlangıçta sistem tepsisine gizle';
 
   @override
   String get desktopAutostartHiddenDescription =>
-      'Başlangıçta başlatma ve tepsi simgesi gerektirir. Cuplivo\'yu elle açtığınızda pencere yine görünür.';
+      'Başlangıçta çalıştırma ve sistem tepsisi simgesi gerektirir. Cuplivo\'yu elle açtığınızda pencere yine görünür.';
 
   @override
   String get desktopAutostartUnsupported =>
@@ -17641,7 +17642,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopAutostartError =>
-      'Başlangıç ayarı uygulanamadı. Sistem başlangıç veya oturum açma öğeleri ayarlarında bu uygulamayı kontrol edip tekrar deneyin.';
+      'Başlangıç ayarı uygulanamadı. Sistem başlangıç veya oturum açma öğeleri ayarlarında bu uygulamayı kontrol edip yeniden deneyin.';
 
   @override
   String get compressionOutputBudget => 'Toplam çıktı sınırı (token)';
@@ -18052,7 +18053,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupAutoEnableHint =>
-      'Planlanan saat geldiğinde Cuplivo, uygulama ön plandayken yedekleme yapar. Uygulama kapatılır veya sonlandırılırsa yedekleme devam etmez ve kaldığı yerden sürdürülmez; uygulamayı bir sonraki açışınızda süre hâlâ dolmuşsa tek bir tam yedekleme çalışır.';
+      'Planlanan saat geldiğinde Cuplivo, uygulama ön plandayken yedekleme yapar. Uygulama kapatılır veya sonlandırılırsa yedekleme çalışmaya devam etmez ve kaldığı yerden sürdürülmez; uygulamayı bir sonraki açışınızda hâlâ zamanı gelmişse tek bir tam yedekleme çalışır.';
 
   @override
   String get backupAutoDestinationTitle => 'Otomatik yedekleme hedefi';
@@ -18102,7 +18103,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupAutoLocalDirUnavailable =>
-      'Seçilen klasöre yazılamıyor. Hâlâ kullanılabilir olduğunu kontrol edin veya başka bir klasör seçin. Cuplivo kayıtlı konumu kendi başına değiştirmez.';
+      'Seçilen klasöre yazılamıyor. Hâlâ kullanılabilir olup olmadığını kontrol edin veya başka bir klasör seçin. Cuplivo kayıtlı konumu kendi başına değiştirmez.';
 
   @override
   String get backupAutoLocalDirPermission =>
@@ -18139,7 +18140,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupAutoKeychainUnavailable =>
-      'Cuplivo, yedekleme parolası için sistem anahtarlığına erişemiyor. Yine de manuel olarak yedekleme yapabilirsiniz.';
+      'Cuplivo, yedek parolası için sistem anahtarlığına erişemiyor. Yine de elle yedekleme yapabilirsiniz.';
 
   @override
   String get backupAutoSucceeded => 'Otomatik yedekleme tamamlandı';
@@ -18181,14 +18182,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupMacKeychainNeedsUnlock =>
-      'macOS oturum açma anahtarlığının kilidini açamadı. Anahtar Zinciri Erişimi\'ni açın, “oturum açma” anahtarlığının kilidini açın ve ardından Cuplivo\'da tekrar deneyin.';
+      'macOS oturum açma anahtarlığının kilidini açamadı. Anahtar Zinciri Erişimi\'ni açın, \"login\" anahtarlığının kilidini açın ve ardından Cuplivo\'da yeniden deneyin.';
 
   @override
   String get backupMacOpenKeychainAccess => 'Anahtar Zinciri Erişimi\'ni aç';
 
   @override
   String get backupMacKeychainAccessDenied =>
-      'macOS yedek parolasına erişimi reddetti. Bir sistem istemi görünürse Cuplivo\'nun erişmesine izin verin. Ayrıca Anahtar Zinciri Erişimi\'nde varsayılan anahtar zincirini ve parola öğesinin izinlerini kontrol edebilirsiniz.';
+      'macOS yedek parolasına erişimi reddetti. Bir sistem istemi görünürse Cuplivo\'nun erişmesine izin verin. Ayrıca Anahtar Zinciri Erişimi\'nde varsayılan anahtarlığı ve parola öğesinin izinlerini kontrol edebilirsiniz.';
 
   @override
   String get worldBookGroupActions => 'Grup işlemleri';
@@ -18690,11 +18691,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationModelKnown =>
-      'Varsayılanlar Cuplivo’nun yerleşik model verilerinden gelir. Değişiklikler yalnızca bu modeli etkiler.';
+      'Varsayılanlar Cuplivo\'nun yerleşik model verilerinden gelir. Değişiklikler yalnızca bu modeli etkiler.';
 
   @override
   String get creationModelUnknown =>
-      'Cuplivo yaygın parametreleri doldurdu. Sağlayıcınızın belgelerine göre bunları düzenleyebilirsiniz.';
+      'Cuplivo yaygın parametreleri doldurdu. Sağlayıcınızın belgelerini kullanarak bunları ayarlayabilirsiniz.';
 
   @override
   String get creationMaxPerRequest => 'İstek başına en fazla';
@@ -19719,7 +19720,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get appUpdateAndroidHint =>
-      'Sorulursa Paket yükleyiciyi seçin. Cuplivo kurulum sırasında kapanacaktır. Kurulum tamamlandıktan sonra sohbetinize dönmek için Aç\'a dokunun.';
+      'Sorulursa Paket yükleyiciyi seçin. Kurulum sırasında Cuplivo kapanacak. Kurulduktan sonra sohbetinize dönmek için Aç\'a dokunun.';
 
   @override
   String get appUpdatePermission =>
@@ -19727,7 +19728,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get appUpdatePermissionHint =>
-      'Android, Cuplivo\'nun kendi güncellemelerini yüklemesi için “Bilinmeyen uygulamaları yükle” iznini gerektirir.';
+      'Android, Cuplivo\'nun kendi güncellemelerini yüklemesi için \"Bilinmeyen uygulamaları yükle\" iznini gerektirir.';
 
   @override
   String get appUpdatePermissionOpen => 'Ayarları aç';
@@ -19748,7 +19749,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get appUpdateBusyHint =>
-      'Şimdi yeniden başlatmak yanıtları kesintiye uğratır. Cuplivo, yanıtlar bitene kadar bekleyip ardından yeniden başlatıp güncelleyebilir.';
+      'Şimdi yeniden başlatmak yanıtları kesintiye uğratır. Cuplivo yanıtlar bitene kadar bekleyebilir, ardından yeniden başlatıp güncelleyebilir.';
 
   @override
   String get appUpdateRestartNow => 'Yine de yeniden başlat';
@@ -19922,11 +19923,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantEditDescriptionTip =>
-      'Yalnızca grup sohbetlerinde ve alt ajan yönlendirmesinde okunur. Bu özellikleri kullanmıyorsanız boş bırakın.';
+      'Yalnızca grup sohbetleri ve alt ajanlar planlanırken okunur. İkisini de kullanmıyorsanız boş bırakın.';
 
   @override
   String get assistantEditDescriptionHint =>
-      'ör. İsteği SQL\'e dönüştür ve sorgu planını açıkla';
+      'örn. Bir isteği SQL\'e dönüştür ve sorgu planını açıkla';
 
   @override
   String get assistantEditDescriptionSet => 'Ayarlı';
@@ -19993,7 +19994,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get markdownExportNothingToPaste =>
-      'Panoda bu aracın kullanabileceği bir içerik yok';
+      'Panoda bu aracın kullanabileceği bir şey yok';
 
   @override
   String get backupPageTargetTitle => 'Yedek hedefi';
@@ -20016,7 +20017,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chatToolsEmptyModelCannotUseTools =>
-      'Bu üyenin modeli araçları çağıramıyor.';
+      'Bu üyenin modeli araç çağıramaz.';
 
   @override
   String get chatToolsEmptyNoToolsEnabled =>
@@ -20024,31 +20025,31 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String chatMessageWidgetDelegate(String label) {
-    return 'Alt ajana devret: $label';
+    return 'Devret: $label';
   }
 
   @override
   String chatMessageWidgetDelegateTo(String assistant, String label) {
-    return '$assistant ile devret: $label';
+    return '$assistant devret: $label';
   }
 
   @override
-  String get subagentResultCompleted => 'Alt ajan tamamladı';
+  String get subagentResultCompleted => 'Alt ajan tamamlandı';
 
   @override
-  String get subagentResultFailed => 'Alt ajan başarısız';
+  String get subagentResultFailed => 'Alt ajan başarısız oldu';
 
   @override
   String get subagentResultCancelled => 'Alt ajan iptal edildi';
 
   @override
-  String get subagentResultInterrupted => 'Alt ajan kesildi';
+  String get subagentResultInterrupted => 'Alt ajan kesintiye uğradı';
 
   @override
   String get subagentMailLabel => 'Alt ajan mesajı';
 
   @override
-  String get subagentMailDelegatorLabel => 'Görev veren mesajı';
+  String get subagentMailDelegatorLabel => 'Devreden mesajı';
 
   @override
   String get subagentMailOpenConversation => 'Sohbeti aç';
@@ -20061,43 +20062,43 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String subagentStripRunning(String elapsed, String label) {
-    return 'Alt ajan çalışıyor ($elapsed) $label';
+    return 'Alt asistan çalışıyor ($elapsed) $label';
   }
 
   @override
   String subagentStripRunningMany(int count) {
-    return 'Çalışan alt ajan: $count';
+    return 'Çalışan alt asistanlar: $count';
   }
 
   @override
   String subagentStripWaiting(String label) {
-    return 'Alt ajan yanıtınızı bekliyor · $label';
+    return 'Alt asistan seni bekliyor · $label';
   }
 
   @override
   String subagentStripCounts(int count, int running) {
-    return 'Alt ajan: $count ($running çalışıyor)';
+    return '$count alt asistan ($running çalışıyor)';
   }
 
   @override
   String subagentStripWaitingApproval(String label) {
-    return 'Alt ajan onay bekliyor · $label';
+    return 'Alt asistan onay bekliyor · $label';
   }
 
   @override
-  String get subagentPanelTitle => 'Alt ajanlar';
+  String get subagentPanelTitle => 'Alt asistanlar';
 
   @override
-  String get subagentPanelEmpty => 'Bu sohbette henüz alt ajan yok.';
+  String get subagentPanelEmpty => 'Bu sohbette henüz alt asistan yok.';
 
   @override
-  String get subagentTag => 'Alt ajan';
+  String get subagentTag => 'Alt asistan';
 
   @override
   String get subagentPanelRunning => 'Çalışıyor';
 
   @override
-  String get subagentPanelWaitingAnswer => 'Yanıt bekliyor';
+  String get subagentPanelWaitingAnswer => 'Seni bekliyor';
 
   @override
   String get subagentPanelWaitingApproval => 'Onay bekliyor';
@@ -20123,11 +20124,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get chatInputBarOverflowTooltip => 'Daha fazla işlem';
 
   @override
-  String get mcpServerEditSheetLocalOnlyLabel => 'Yalnızca bu cihaz';
+  String get mcpServerEditSheetLocalOnlyLabel => 'Yalnızca bu cihazda';
 
   @override
   String get mcpServerEditSheetLocalOnlySaveFailed =>
-      'Kaydedildi, ancak bu sunucu yalnızca bu cihazda tutulamadı.';
+      'Kaydedildi, ancak bu sunucu bu cihazda tutulamadı.';
 
   @override
   String get modelDetailSheetDecisionType => 'Karar';
@@ -20136,15 +20137,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get modelDetailSheetDecisionDialectLabel => 'Karar API\'si';
 
   @override
-  String get modelDetailSheetDecisionUrlLabel => 'Karar adresi';
+  String get modelDetailSheetDecisionUrlLabel => 'Karar URL\'si';
 
   @override
   String get modelDetailSheetDecisionUrlHint =>
-      'Boşsa sağlayıcı adresinin sonuna eklenir';
+      'Boş: sağlayıcı URL\'sine eklenir';
 
   @override
   String get modelDetailSheetDecisionUrlHelp =>
-      'Bazı sağlayıcılar karar modellerini ayrı bir adreste sunar; varsayılan adresi geçersiz kılmak için yolu girin.';
+      'Bazı sağlayıcılar karar modellerini ayrı bir uç noktada sunar; varsayılan adresi geçersiz kılmak için yolu girin.';
 
   @override
   String get modelDetailSheetDecisionUrlFill => 'Doldur';
@@ -20162,43 +20163,43 @@ class AppLocalizationsTr extends AppLocalizations {
   String get imageViewerPageZoomOutButton => 'Uzaklaştır';
 
   @override
-  String get imageViewerPageResetZoomButton => 'Yakınlaştırmayı Sıfırla';
+  String get imageViewerPageResetZoomButton => 'Yakınlaştırmayı sıfırla';
 
   @override
-  String get imageViewerPageFlipHorizontalButton => 'Yatay Çevir';
+  String get imageViewerPageFlipHorizontalButton => 'Yatay çevir';
 
   @override
-  String get imageViewerPageFlipVerticalButton => 'Dikey Çevir';
+  String get imageViewerPageFlipVerticalButton => 'Dikey çevir';
 
   @override
-  String get imageViewerPageRotateLeftButton => 'Sola Döndür';
+  String get imageViewerPageRotateLeftButton => 'Sola döndür';
 
   @override
-  String get imageViewerPageRotateRightButton => 'Sağa Döndür';
+  String get imageViewerPageRotateRightButton => 'Sağa döndür';
 
   @override
   String tokenDetailFirstToken(String value) {
-    return '${value}s (ilk token)';
+    return '$value sn (ilk token)';
   }
 
   @override
   String get backgroundCareLetter => 'Mektup yazılıyor';
 
   @override
-  String get backgroundCareWorking => 'Mektubunuz hazırlanıyor';
+  String get backgroundCareWorking => 'Mektubun hazırlanıyor';
 
   @override
   String get browserAgentTimedOut =>
       'İşlem zaman aşımına uğradı; AI duraklatıldı';
 
   @override
-  String get imageJobTitle => 'İllüstrasyon';
+  String get imageJobTitle => 'Çizim';
 
   @override
-  String get imageJobFailed => 'İllüstrasyon başarısız oldu';
+  String get imageJobFailed => 'Çizim başarısız';
 
   @override
-  String get imageJobInterrupted => 'İllüstrasyon kesintiye uğradı';
+  String get imageJobInterrupted => 'Çizim kesildi';
 
   @override
   String get assistantEditLocalToolImageTitle => 'Çizim';
@@ -20207,7 +20208,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantEditLocalToolDelegateTitle => 'Alt ajan';
 
   @override
-  String get assistantEditLocalToolAwaitJobTitle => 'Görev bekle';
+  String get assistantEditLocalToolAwaitJobTitle => 'Görevi bekle';
 
   @override
   String get assistantEditLocalToolSendMessageTitle => 'Mesaj gönder';
@@ -20220,7 +20221,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get defaultModelPageImageModelSubtitle =>
-      'Yanıt içinde resim çizen model; ayarlanmazsa çizim devre dışı kalır.';
+      'Yanıt içinde resim çizen model; ayarlanmazsa çizim kapalı kalır.';
 
   @override
   String get imageJobPanelCopy => 'Kopyala';
@@ -20289,35 +20290,35 @@ class AppLocalizationsTr extends AppLocalizations {
   String get languageDisplayBengali => 'বাংলা';
 
   @override
-  String get translateLanguageManagerTitle => 'Dilleri yönet';
+  String get translateLanguageManagerTitle => 'Dilleri Yönet';
 
   @override
   String get translateLanguageManagerSubtitle =>
-      'Çeviri hedef listesinde görünecek dilleri seçin.';
+      'Çeviri hedef listesinde hangi dillerin görüneceğini seçin.';
 
   @override
   String get translateLanguageManagerAtLeastOne =>
       'En az bir dil görünür kalmalı.';
 
   @override
-  String get assistantEditChatSuggestionsTitle => 'Sohbet önerileri';
+  String get assistantEditChatSuggestionsTitle => 'Sohbet Önerileri';
 
   @override
   String get assistantEditChatSuggestionsTip =>
-      'Her yanıttan sonra en fazla üç devam önerisi için bir istek ekler. Kapalıyken hiç harcama yapmaz.';
+      'Her yanıttan sonra en fazla üç takip önerisi sunmak için bir istek ekler. Kapalıyken hiçbir şey harcanmaz.';
 
   @override
   String get assistantEditChatSuggestionsGlobalOff =>
-      'Etkin değil — önce Varsayılan Modeller altında Sohbet önerileri\'ni açın.';
+      'Etkin değil — önce Varsayılan Modeller altında Sohbet Önerileri\'ni açın.';
 
   @override
-  String get hotkeyFocusInput => 'Girişe odaklan';
+  String get hotkeyFocusInput => 'Girişe Odaklan';
 
   @override
-  String get hotkeyCopySelectionMarkdown => 'Seçimi Markdown olarak kopyala';
+  String get hotkeyCopySelectionMarkdown => 'Seçimi Markdown Olarak Kopyala';
 
   @override
-  String get hotkeyReplySelection => 'Seçime yanıt ver';
+  String get hotkeyReplySelection => 'Seçime Yanıt Ver';
 
   @override
   String get compressingContext => 'Bağlam sıkıştırılıyor...';
@@ -20363,17 +20364,17 @@ class AppLocalizationsTr extends AppLocalizations {
   String get messageQuotePreviewRemove => 'Yanıtı kaldır';
 
   @override
-  String get messageQuoteTargetMissing => 'Özgün mesaj kullanılamıyor';
+  String get messageQuoteTargetMissing => 'Orijinal mesaj kullanılamıyor';
 
   @override
   String get messageMoreSheetReply => 'Yanıtla';
 
   @override
-  String get messageMoreSheetCopyLink => 'Bağlantıyı kopyala';
+  String get messageMoreSheetCopyLink => 'Bağlantıyı Kopyala';
 
   @override
   String reasoningBudgetSheetCurrentLevel(String level) {
-    return 'Geçerli düzey: $level';
+    return 'Geçerli Düzey: $level';
   }
 
   @override
@@ -20390,19 +20391,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçili mesajları PDF belgesi olarak dışa aktar';
 
   @override
-  String get pdfExportDialogTitle => 'PDF dışa aktar';
+  String get pdfExportDialogTitle => 'PDF Dışa Aktar';
 
   @override
   String get pdfExportDialogCancel => 'İptal';
 
   @override
-  String get pdfExportDialogExport => 'PDF dışa aktar';
+  String get pdfExportDialogExport => 'PDF Dışa Aktar';
 
   @override
   String get pdfExportDialogSectionContent => 'İçerik';
 
   @override
-  String get pdfExportDialogSectionFonts => 'Yazı tipleri';
+  String get pdfExportDialogSectionFonts => 'Yazı Tipleri';
 
   @override
   String get pdfExportFontRoleBody => 'Gövde yazı tipi';
@@ -20421,11 +20422,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pdfExportFontMissing =>
-      'Gömülebilir CJK yazı tipi bulunamadı; CJK metin boş basılabilir.';
+      'Gömülebilir bir CJK yazı tipi bulunamadı; CJK metni boş basılabilir.';
 
   @override
   String get pdfExportFontUnusable =>
-      'Seçilen yazı tipi kullanılamadı; yerine başkası konuldu.';
+      'Seçilen yazı tipi kullanılamadı; başka bir yazı tipi kullanıldı.';
 
   @override
   String get pdfExportFontBuiltIn => 'Yerleşik yazı tipi';
@@ -20434,7 +20435,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pdfExportFontNone => 'Gömülü değil';
 
   @override
-  String get pdfExportFontNeedsDownload => 'İndirme gerekir';
+  String get pdfExportFontNeedsDownload => 'İndirme gerekli';
 
   @override
   String get pdfExportFontAuto => 'Otomatik';
@@ -20491,17 +20492,17 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String pdfExportResultDegradedImage(Object count) {
-    return '$count görsel okunamadı ve bağlantısı gösteriliyor';
+    return '$count görsel okunamadı ve referansıyla gösterildi';
   }
 
   @override
-  String get pdfExportResultDone => 'Bitti';
+  String get pdfExportResultDone => 'Tamam';
 
   @override
-  String get pdfExportResultSave => 'PDF\'yi kaydet';
+  String get pdfExportResultSave => 'PDF\'i Kaydet';
 
   @override
-  String get sideDrawerMenuCopyLink => 'Bağlantıyı kopyala';
+  String get sideDrawerMenuCopyLink => 'Bağlantıyı Kopyala';
 
   @override
   String get conversationLinkCopied => 'Bağlantı kopyalandı';
@@ -20519,10 +20520,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get modelDetailSheetSearchToolDescription =>
-      'Google Arama entegrasyonunu aç';
+      'Google Arama entegrasyonunu etkinleştir';
 
   @override
-  String get modelDetailSheetModelIdExistsError => 'Model ID zaten var';
+  String get modelDetailSheetModelIdExistsError => 'Model ID zaten mevcut';
 
   @override
   String get draftImageCropAction => 'Kırp';
@@ -20533,28 +20534,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get displaySettingsPageAutoScrollIdleTitle =>
-      'Otomatik geri kaydırma gecikmesi';
+      'Otomatik Kaydırma Geri Dönüş Gecikmesi';
 
   @override
   String get displaySettingsPageAutoScrollIdleSubtitle =>
-      'Kullanıcı kaydırmayı bıraktıktan sonra alta dönmek için beklenecek süre';
+      'Kullanıcı kaydırdıktan sonra en alta atlamadan önce beklenecek süre';
 
   @override
   String get memorySettingsFullInjectionTypesTitle =>
-      'Bu türleri her zaman ekle';
+      'Bu türleri her zaman enjekte et';
 
   @override
   String get memorySettingsFullInjectionTypesSubtitle =>
-      'Bir veya daha fazla tür seçin; bu türlerdeki geçerli tüm anılar asistanın görebildiği kadarıyla eklenir. Bu türler öğe sınırını yok sayar ve daha fazla bağlam ile token kullanır.';
+      'Geçerli asistana görünür olan tüm etkin anılarını enjekte etmek için bir veya daha fazla tür seçin. Bu türler öğe sınırını yok sayar ve daha fazla bağlam ile token kullanır.';
 
   @override
   String get toolApprovalApprove => 'Onayla';
 
   @override
-  String get imageSettingsPageModeTitle => 'Sıkıştırma modu';
+  String get imageSettingsPageModeTitle => 'Sıkıştırma Modu';
 
   @override
-  String get imageSettingsPageModeManual => 'El ile';
+  String get imageSettingsPageModeManual => 'Manuel';
 
   @override
   String get imageSettingsPageModeAuto => 'Otomatik';
@@ -20564,17 +20565,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get imageSettingsPageModeManualSubtitle =>
-      'Görseller değiştirilmeden eklenir; el ile sıkıştırmak için önizlemeyi açın';
+      'Görseller değiştirilmeden eklenir; manuel sıkıştırmak için önizlemeyi açın';
 
   @override
   String get imageSettingsPageModeAutoSubtitle =>
       'Görseller eklenirken aşağıdaki ön ayarla yeniden kodlanır';
 
   @override
-  String get imageSettingsPageModeOffSubtitle => 'Görseller hiç sıkıştırılmaz';
+  String get imageSettingsPageModeOffSubtitle =>
+      'Görseller hiçbir zaman sıkıştırılmaz';
 
   @override
-  String get compressEditorTitle => 'Görseli sıkıştır';
+  String get compressEditorTitle => 'Görseli Sıkıştır';
 
   @override
   String get compressEditorFormatJpeg => 'JPEG';
@@ -20583,7 +20585,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get compressEditorFormatPng => 'PNG';
 
   @override
-  String get compressEditorFormatOriginal => 'Özgün';
+  String get compressEditorFormatOriginal => 'Orijinal';
 
   @override
   String get compressEditorLongEdgeLabel => 'Uzun kenar';
@@ -20601,22 +20603,22 @@ class AppLocalizationsTr extends AppLocalizations {
   String get compressEditorQualityLabel => 'Kalite';
 
   @override
-  String get compressEditorOriginalSide => 'Özgün';
+  String get compressEditorOriginalSide => 'Orijinal';
 
   @override
   String get compressEditorEstimating => 'Boyut tahmin ediliyor…';
 
   @override
-  String get compressEditorEstimateFailed => 'Boyut tahmini yok';
+  String get compressEditorEstimateFailed => 'Boyut tahmini kullanılamıyor';
 
   @override
   String compressEditorSavings(int percent) {
-    return '−$percent%';
+    return '−%$percent';
   }
 
   @override
   String compressEditorGrowth(int percent) {
-    return '+$percent%';
+    return '+%$percent';
   }
 
   @override
@@ -20624,15 +20626,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get compressEditorDecodeFailed =>
-      'Bu görsel önizlenemiyor, bu yüzden yeniden sıkıştırılamaz.';
+      'Bu görselin önizlemesi yapılamıyor, bu nedenle yeniden sıkıştırılamaz.';
 
   @override
   String get compressEditorTooLarge =>
-      'Bu görsel düzenleyicide açılamayacak kadar büyük, burada yeniden sıkıştırılamaz. Olduğu gibi eklenecek.';
+      'Bu görsel düzenleyicide açılamayacak kadar büyük, bu nedenle burada yeniden sıkıştırılamaz. Olduğu gibi eklenecek.';
 
   @override
   String compressEditorWorkingScale(String source, int percent) {
-    return 'Kaynak $source, bellek sınırında kalmak için %$percent ile yüklendi';
+    return 'Kaynak $source, bellekte kalmak için %$percent oranında yüklendi';
   }
 
   @override
@@ -20655,17 +20657,17 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get workspaceEntryAllowAllSubtitle =>
-      'Bu sohbetteki Shell komutları onay istemeden çalışacak.';
+      'Bu sohbetteki kabuk komutları onay gerektirmeden çalıştırılacak.';
 
   @override
-  String get recycleBinTitle => 'Geri dönüşüm kutusu';
+  String get recycleBinTitle => 'Geri Dönüşüm Kutusu';
 
   @override
   String get recycleBinManage => 'Geri dönüşüm kutusunu yönet';
 
   @override
   String get recycleBinStorageHint =>
-      'Yalnızca bu cihazda tutulur — hiç eşitlenmez, yedeğe girmez.';
+      'Yalnızca bu cihazda tutulur — hiçbir zaman eşitlenmez, yedeğe dahil edilmez.';
 
   @override
   String get recycleBinEntriesLabel => 'öğe';
@@ -20675,10 +20677,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recycleBinEmptyBody =>
-      'Sildiğiniz sohbetler ve asistanlar ile bir eşitleme birleşmesinin değiştirdiği ayarlar, geri alabilmeniz için burada tutulur.';
+      'Sildiğiniz sohbetler ve asistanlar ile bir eşitleme birleştirmesinin değiştirdiği ayarlar geri getirebilmeniz için burada tutulur.';
 
   @override
-  String get recycleBinUntitled => 'Adsız';
+  String get recycleBinUntitled => 'Başlıksız';
 
   @override
   String get recycleBinKindConversation => 'Sohbet';
@@ -20693,7 +20695,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recycleBinKindWorldBook => 'Dünya kitabı';
 
   @override
-  String get recycleBinKindMemory => 'Anı';
+  String get recycleBinKindMemory => 'Bellek';
 
   @override
   String get recycleBinKindPreference => 'Ayar';
@@ -20720,7 +20722,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recycleBinOriginLocal => 'Burada silindi';
 
   @override
-  String get recycleBinOriginRemote => 'Eşitlemeyle silindi';
+  String get recycleBinOriginRemote => 'Eşitleme ile silindi';
 
   @override
   String get recycleBinReasonOverwritten =>
@@ -20734,25 +20736,25 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recycleBinDeleteForeverBody =>
-      'Bu öğe kalıcı olarak silinecek ve bir daha kurtarılamayacak.';
+      'Bu öğe kalıcı olarak silinecek ve artık kurtarılamayacak.';
 
   @override
-  String get recycleBinClearAll => 'Kutuyu boşalt';
+  String get recycleBinClearAll => 'Çöp kutusunu boşalt';
 
   @override
   String get recycleBinClearAllBody =>
-      'Kutudaki tüm öğeler kalıcı olarak silinecek ve bir daha kurtarılamayacak.';
+      'Çöp kutusundaki tüm öğeler kalıcı olarak silinecek ve artık geri getirilemeyecek.';
 
   @override
   String get recycleBinRestored => 'Geri yüklendi';
 
   @override
   String get recycleBinRestoreSkipped =>
-      'Bu öğe zaten geri dönmüş, hiçbir şey değişmedi';
+      'Bu öğe zaten geri gelmiş, hiçbir şey değiştirilmedi';
 
   @override
   String get recycleBinRestoreUnreadable =>
-      'Bekletilen kopya bozuk, geri yüklenemiyor';
+      'Bekletilen kopya hasarlı ve geri yüklenemiyor';
 
   @override
   String get recycleBinRestoreUnsupported =>
@@ -20760,11 +20762,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recycleBinRestoreNoWorkspace =>
-      'Bu dosyanın çalışma alanı silinmiş, geri koyacak bir klasör yok.';
+      'Bu dosyanın çalışma alanı silinmiş, geri koyulacak bir klasör yok.';
 
   @override
   String get recycleBinRestoreNoConversation =>
-      'Bu kaydın sohbeti silindiği için geri koyulacak bir yer yok.';
+      'Bu öğenin sohbeti silinmiş, geri koyulacak bir yer yok.';
 
   @override
   String get recycleBinRestoreFailed => 'O öğe geri yüklenemedi';
@@ -20788,11 +20790,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recycleBinCancel => 'İptal';
 
   @override
-  String get recycleBinInfoTitle => 'Geri dönüşüm kutusu hakkında';
+  String get recycleBinInfoTitle => 'Çöp kutusu hakkında';
 
   @override
   String get recycleBinInfoBody =>
-      'Burada sildiğiniz şeyler — bir sohbet, bir asistan, bir sağlayıcı, bir anı, bir ayar — geri getirilebilsin diye bu cihazda tutulur.\n\nKutu hiç eşitlenmez ve hiçbir yedeğe girmez. Öğeler 90 gün boyunca, ya da kutu 256 MB veya 1000 öğeyi aşana kadar tutulur; iki sınırdan biri aşılırsa en eskiler önce gider.\n\nGeri getirmek öğeyi şu anki zamanla yazar, böylece geçen sefer kazanan sürümle hemen değiştirilmez.';
+      'Burada sildikleriniz — bir sohbet, bir asistan, bir sağlayıcı, bir anı, bir ayar — geri getirilebilsin diye bu cihazda tutulur.\n\nÇöp kutusu hiçbir zaman eşitlenmez ve hiçbir yedeğe girmez. Öğeler 90 gün boyunca veya çöp kutusu 256 MB ya da 1000 öğeyi aşana kadar tutulur; bu sınırlardan biri aşılırsa en eskiler önce gider.\n\nBir şeyi geri getirmek onu şu anki haliyle yazar, bu yüzden hemen geçen sefer kazanan sürümle değiştirilmez.';
 
   @override
   String get recycleBinInfoClose => 'Anladım';
@@ -20807,7 +20809,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String recycleBinGroupRestored(Object restored, Object skipped) {
-    return '$restored geri yüklendi, $skipped zaten vardı';
+    return '$restored geri yüklendi, $skipped zaten geri gelmişti';
   }
 
   @override
@@ -20816,7 +20818,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get recycleBinOpenDetail => 'Ayrıntıları gör';
+  String get recycleBinOpenDetail => 'Ayrıntıları görüntüle';
 
   @override
   String get recycleBinDetailKey => 'Kimlik';
@@ -20825,16 +20827,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recycleBinDetailOrigin => 'Kaynak';
 
   @override
-  String get recycleBinDetailWhen => 'Silindi';
+  String get recycleBinDetailWhen => 'Silinme tarihi';
 
   @override
-  String get recycleBinDetailReplacedWhen => 'Değiştirildi';
+  String get recycleBinDetailReplacedWhen => 'Değiştirilme tarihi';
 
   @override
   String get recycleBinDetailSize => 'Boyut';
 
   @override
-  String get recycleBinDetailModified => 'Dosya değişikliği';
+  String get recycleBinDetailModified => 'Dosya değiştirilme tarihi';
 
   @override
   String get recycleBinDetailContent => 'İçerik';
@@ -20854,10 +20856,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recycleBinDetailUnreadable =>
-      'Bekletilen kopya bozuk; içeriği okunamıyor';
+      'Bekletilen kopya hasarlı; içeriği okunamıyor';
 
   @override
-  String get recycleBinDetailCopyJson => 'JSON kopyala';
+  String get recycleBinDetailCopyJson => 'JSON\'u kopyala';
 
   @override
   String get recycleBinDetailCopyText => 'Metni kopyala';
@@ -20871,7 +20873,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get settingsPageSync => 'Kolay eşitleme';
+  String get settingsPageSync => 'Kolay Eşitleme';
 
   @override
   String get lanSyncThisDevice => 'Bu cihaz';
@@ -20892,24 +20894,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairIntro =>
-      'Aynı LAN\'daki iki cihaz: biri QR kodunu gösterir, diğeri okutur.';
+      'Aynı yerel ağdaki iki cihaz: biri QR kodunu gösterir, diğeri onu tarar.';
 
   @override
   String get lanSyncPairFirstSyncNote =>
-      'Eşleştirmeden sonra ilk eşitleme kendiliğinden başlar ve uzun sürebilir. Masaüstü uygulaması açık kalsın, mobilde bu uygulama ön planda olsun.';
+      'Eşleştirmeden sonra ilk eşitleme otomatik başlar ve uzun sürebilir. Masaüstü uygulamasını açık tutun ve mobilde bu uygulamayı ön planda bırakın.';
 
   @override
-  String get lanSyncShowCode => 'Eşleştirme QR\'ını göster';
+  String get lanSyncShowCode => 'Eşleştirme QR kodunu göster';
 
   @override
-  String get lanSyncEnterCode => 'Kodu okutun veya girin';
+  String get lanSyncEnterCode => 'Tara veya kod gir';
 
   @override
   String get lanSyncPairingCode => 'Eşleştirme kodu';
 
   @override
   String lanSyncPairingExpiresIn(Object time) {
-    return '$time sonra geçersiz';
+    return '$time içinde sona erer';
   }
 
   @override
@@ -20917,7 +20919,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairingNoIpHint =>
-      'LAN adresi bulunamadı. Diğer cihaz bu cihaza yine de IP\'si veya ana makine adıyla ulaşabilir.';
+      'Yerel ağ adresi bulunamadı. Diğer cihaz yine de IP veya ana bilgisayar adıyla bu cihaza ulaşabilir.';
 
   @override
   String get lanSyncHostLabel => 'Adres';
@@ -20949,7 +20951,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorUnreachable =>
-      'Cihaza ulaşılamadı. Adresi ve bağlantı noktasını, iki cihazın aynı ağda olduğunu kontrol edin.';
+      'Cihaza ulaşılamadı. Adresi ve bağlantı noktasını ve iki cihazın da aynı ağda olduğunu kontrol edin.';
 
   @override
   String get lanSyncPairErrorBusy =>
@@ -20957,7 +20959,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorNoCertificate =>
-      'Diğer cihaz kimliğini göstermedi. Eşleştirme iptal edildi.';
+      'Diğer cihaz kimliğini bildirmedi. Eşleştirme iptal edildi.';
 
   @override
   String get lanSyncPairErrorIdMismatch =>
@@ -20973,11 +20975,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get lanSyncScanQr => 'Eşleştirme QR\'ını okut';
+  String get lanSyncScanQr => 'Eşleştirme QR kodunu tara';
 
   @override
   String get lanSyncPairQrCaption =>
-      'Eşleştirmek için okutun veya aşağıdaki bilgileri diğer cihaza girin';
+      'Eşleştirmek için tarayın veya aşağıdaki bilgileri diğer cihaza girin';
 
   @override
   String lanSyncPairUpdatedSnackbar(Object name) {
@@ -20986,7 +20988,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorFingerprintMismatch =>
-      'Cihaz sertifikası okutulan kodla eşleşmiyor. Eşleştirme iptal edildi.';
+      'Cihazın sertifikası taranan kodla eşleşmiyor. Eşleştirme iptal edildi.';
 
   @override
   String get lanSyncPairErrorNoEndpointInQr =>
@@ -21001,7 +21003,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairErrorQrBadVersion =>
-      'Bu eşleştirme kodu daha yeni bir sürümden. Uygulamayı güncelleyip yeniden deneyin.';
+      'Bu eşleştirme kodu daha yeni bir sürümden. Uygulamayı güncelleyip tekrar deneyin.';
 
   @override
   String get lanSyncClosePairing => 'Eşleştirme penceresini kapat';
@@ -21014,7 +21016,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncWorkspaceTip =>
-      'Zaman kazanmak için sürüm denetimi ile bağımlılık/derleme klasörleri atlanır. 2.000 dosyadan büyük çalışma alanları dosyalarını eşitlemez. Çalışma alanı kaydı her zaman eşitlenir — anahtar yalnızca dosyalarını yönetir: anahtarı kapalı bir klasör hiç gönderilmez ve eşitleme onu hiç kaldırmaz.';
+      'Zaman kazanmak için sürüm kontrolü ve bağımlılık/derleme klasörleri atlanır. 2.000\'den fazla dosyası olan çalışma alanlarının dosyaları eşitlenmez. Bir çalışma alanının kaydı her zaman eşitlenir — anahtar yalnızca dosyalarını yönetir: anahtarı kapalı bir klasör asla gönderilmez ve eşitleme onu asla kaldırmaz.';
 
   @override
   String lanSyncWorkspaceSyncing(Object count) {
@@ -21050,7 +21052,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncNoDevices =>
-      'Henüz eşleştirilmiş cihaz yok. Eşitlemeye başlamak için bir cihaz eşleştirin.';
+      'Henüz eşleştirilmiş cihaz yok. Senkronizasyonu başlatmak için bir cihaz eşleştirin.';
 
   @override
   String get lanSyncPlatformAndroid => 'Android';
@@ -21072,14 +21074,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncLastSyncedAt(Object time) {
-    return 'Son eşitleme $time';
+    return 'Son senkronizasyon $time';
   }
 
   @override
-  String get lanSyncNeverSynced => 'Hiç eşitlenmedi';
+  String get lanSyncNeverSynced => 'Hiç senkronize edilmedi';
 
   @override
-  String get lanSyncJustSynced => 'Az önce eşitlendi';
+  String get lanSyncJustSynced => 'Az önce senkronize edildi';
 
   @override
   String lanSyncMinutesAgo(Object n) {
@@ -21097,17 +21099,18 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get lanSyncSyncNow => 'Şimdi eşitle';
+  String get lanSyncSyncNow => 'Şimdi senkronize et';
 
   @override
   String get lanSyncOnline => 'Çevrimiçi';
 
   @override
-  String get lanSyncOnlineFromSession => 'Çevrimiçi — son eşitleme bağlandı';
+  String get lanSyncOnlineFromSession =>
+      'Çevrimiçi — son senkronizasyon bağlandı';
 
   @override
   String get lanSyncOfflineFromSession =>
-      'Çevrimdışı — son eşitleme bağlanamadı';
+      'Çevrimdışı — son senkronizasyon bağlanamadı';
 
   @override
   String lanSyncPhaseConnectingTo(Object address) {
@@ -21158,7 +21161,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncFirstSyncHint =>
-      'İlk eşitleme sürüyor — bitene kadar iki cihazı da uyanık ve Cuplivo\'yu açık tutun (mobilde ön planda).';
+      'İlk senkronizasyon sürüyor — tamamlanana kadar iki cihazı da uyanık tutun ve Cuplivo\'yu açık tutun (mobilde ön planda).';
 
   @override
   String get lanSyncRename => 'Yeniden adlandır';
@@ -21177,12 +21180,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncUnpairConfirmTitle(Object name) {
-    return '$name ile eşleştirme kaldırılsın mı?';
+    return '$name eşleştirmesi kaldırılsın mı?';
   }
 
   @override
   String get lanSyncUnpairConfirmBody =>
-      'Sohbetler iki cihazda da kalır. Yeniden eşleştirene kadar onunla eşitleme durur.';
+      'Sohbetler iki cihazda da kalır. Yeniden eşleştirene kadar bu cihazla senkronizasyon durur.';
 
   @override
   String lanSyncReportSent(Object n) {
@@ -21246,7 +21249,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncReportBlobsMissing(Object n) {
-    return 'Diğer cihazda $n dosya eksik';
+    return '$n dosya diğer cihazda eksik';
   }
 
   @override
@@ -21276,65 +21279,65 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count çalışma alanı dosya eşitlemiyor';
+    return '$count çalışma alanı dosya senkronize etmiyor';
   }
 
   @override
   String lanSyncReportWorkspacesKept(Object count) {
-    return '$count çalışma alanı klasörü diskte tutuldu (kapalı veya eşitlenmemiş dosyalar içeriyor)';
+    return '$count çalışma alanı klasörü diskte tutuldu (kapalı veya senkronize edilmemiş dosyalar içeriyor)';
   }
 
   @override
   String lanSyncReportDeletesBlocked(Object count) {
-    return '$count silme işlemi atlandı (yerel kopya değişti)';
+    return '$count silme atlandı (yerel kopya değişti)';
   }
 
   @override
   String lanSyncReportRowsLost(Object n) {
-    return '$n yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
+    return '$n yerel kayıt, eş cihazdaki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
   }
 
   @override
   String lanSyncReportDocumentsReplaced(Object n) {
-    return '$n sohbetin sıkıştırma geçmişi, görsel bağlam ayarları veya sıkıştırma ayarları eşteki daha yeni sürümle değiştirildi';
+    return '$n sohbetin sıkıştırma geçmişi, görsel bağlam anahtarları veya sıkıştırma ayarları, eş cihazdaki daha yeni kopyayla değiştirildi';
   }
 
   @override
   String lanSyncReportClockSkew(Object n) {
-    return 'Saatler yaklaşık $n dk farklı — cihaz saatini düzeltip yeniden eşitleyin';
+    return 'Saatler yaklaşık $n dk farklı — cihaz saatini düzeltip yeniden senkronize edin';
   }
 
   @override
   String get lanSyncReportUnreachable =>
-      'Eşitleme başarısız: diğer cihaza ulaşılamadı. Çevrimdışı olabilir ya da başka bir ağda olabilir — QR kodunu yeniden okutun veya kartındaki adresi düzenleyin.';
+      'Senkronizasyon başarısız: diğer cihaza ulaşılamadı. Çevrimdışı olabilir veya başka bir ağda olabilir — QR kodunu yeniden tarayın ya da kartındaki adresi düzenleyin.';
 
   @override
   String get lanSyncReportNoEndpoint =>
-      'Eşitleme başarısız: diğer cihaz için kayıtlı adres yok. QR kodunu yeniden okutun veya kartına adresi girin.';
+      'Senkronizasyon başarısız: diğer cihaz için kayıtlı adres yok. QR kodunu yeniden tarayın ya da kartına adresi girin.';
 
   @override
   String get lanSyncReportTimeout =>
-      'Eşitleme başarısız: diğer cihaz yanıt vermeyi durdurdu.';
+      'Senkronizasyon başarısız: diğer cihaz yanıt vermeyi durdurdu.';
 
   @override
   String get lanSyncReportPeerError =>
-      'Eşitleme başarısız: diğer cihaz bir hata bildirdi.';
+      'Senkronizasyon başarısız: diğer cihaz bir hata bildirdi.';
 
   @override
   String get lanSyncReportInternal =>
-      'Eşitleme başarısız. Ayrıntılar için günlüklere bakın.';
+      'Senkronizasyon başarısız. Ayrıntılar için günlüklere bakın.';
 
   @override
   String get lanSyncRefusedPeerSchemaNewer =>
-      'Diğer cihazın veritabanı daha yeni. Önce bu cihazı güncelleyip sonra yeniden eşitleyin.';
+      'Diğer cihazın veritabanı daha yeni. Önce bu cihazı güncelleyin, sonra yeniden senkronize edin.';
 
   @override
   String get lanSyncRefusedProtocolUnknown =>
-      'Diğer cihaz farklı bir eşitleme protokolü kullanıyor. Uygulamayı iki cihazda da güncelleyin.';
+      'Diğer cihaz farklı bir senkronizasyon protokolü kullanıyor. Uygulamayı iki cihazda da güncelleyin.';
 
   @override
   String get lanSyncRefusedNotPaired =>
-      'Bu cihaz ile diğeri bu eşleştirme konusunda artık aynı kayda sahip değil — orada eşleştirme kaldırıldı ya da yeniden eşleştirme iki tarafta tamamlanmadı. İki cihazda da yeniden eşleştirin.';
+      'Bu cihaz ile diğeri artık bu eşleştirme konusunda aynı fikirde değil — orada eşleştirme kaldırıldı ya da yeniden eşleştirme iki tarafta tamamlanmadı. İki cihazda da yeniden eşleştirin.';
 
   @override
   String get lanSyncRefusedIdentityMismatch =>
@@ -21342,14 +21345,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncRefusedBusy =>
-      'Başka bir eşitleme oturumu sürüyor. Kısa süre sonra yeniden deneyin.';
+      'Başka bir senkronizasyon oturumu sürüyor. Kısa süre sonra tekrar deneyin.';
 
   @override
   String get lanSyncFirewallTitle => 'Windows Güvenlik Duvarı';
 
   @override
   String lanSyncFirewallHint(Object port) {
-    return 'Bağlantı noktası $port için gelen kuralı bir kez yönetici onayı gerektiriyor.';
+    return '$port numaralı bağlantı noktası için gelen kuralı bir kerelik yönetici onayı gerektirir.';
   }
 
   @override
@@ -21360,20 +21363,20 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncArrivalToast(Object name) {
-    return '$name ile eşitlendi';
+    return '$name ile senkronize edildi';
   }
 
   @override
   String get lanSyncArrivalDetails => 'Ayrıntılar';
 
   @override
-  String get lanSyncNever => 'Hiç';
+  String get lanSyncNever => 'Hiçbir zaman';
 
   @override
   String get lanSyncTemporarilyUnreachable => 'Şu anda ulaşılamıyor';
 
   @override
-  String get lanSyncListening => 'Dinliyor';
+  String get lanSyncListening => 'Dinleniyor';
 
   @override
   String get lanSyncCopy => 'Kopyala';
@@ -21383,7 +21386,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncEndpointTip =>
-      'Her adres için bir kutu: adı yeniden adlandırmak için ada dokunun, ayrıntılar için gecikmeye dokunun — en son ne zaman ölçüldüğü, kaç eşitleme taşıdığı, ne zaman eklendiği. Adresi orada düzenleyebilir veya silebilirsiniz.';
+      'Her adres için bir kutu: adı yeniden adlandırmak için dokunun, ayrıntılar için gecikmeye dokunun — en son ne zaman ölçüldüğü, kaç senkronizasyon taşıdığı, ne zaman eklendiği. Adresi oradan düzenleyebilir veya silebilirsiniz.';
 
   @override
   String get lanSyncJustNow => 'Az önce';
@@ -21393,24 +21396,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get lanSyncPairTrustTip =>
-      'Bir kodu yalnızca güvendiğiniz bir ağda kullanın: pasif bir dinleyiciyi durdurur, aradaki bir makineyi durdurmaz. QR, diğer cihazın sertifika parmak izini taşır, bu yüzden daha güvenli olan yarısıdır.';
+      'Kodu yalnızca güvendiğiniz bir ağda kullanın: pasif bir dinleyiciyi durdurur, aradaki bir makineyi durdurmaz. QR kodu diğer cihazın sertifika parmak izini taşır, bu yüzden daha güvenli olan yarıdır.';
 
   @override
-  String get lanSyncNoAddress => 'Bu cihaz için hatırlanan adres yok.';
+  String get lanSyncNoAddress => 'Bu cihaz için hatırlanan bir adres yok.';
 
   @override
   String get lanSyncAddAddress => 'Adres ekle';
 
   @override
   String lanSyncAddressLimit(Object count) {
-    return 'Bu cihaz o cihaz için zaten $count adres hatırlıyor. Yenisini eklemeden önce birini kaldırın.';
+    return 'Bu cihaz, o cihaz için zaten $count adres hatırlıyor. Başka bir adres eklemeden önce birini kaldırın.';
   }
 
   @override
   String get lanSyncRenameEndpointTitle => 'Adres adı';
 
   @override
-  String get lanSyncRenameEndpointHint => 'Örn. Ev ağı';
+  String get lanSyncRenameEndpointHint => 'ör. Ev ağı';
 
   @override
   String get lanSyncEndpointLatency => 'Gecikme';
@@ -21422,10 +21425,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get lanSyncEndpointLastReached => 'Son bağlantı';
 
   @override
-  String get lanSyncEndpointSuccessCount => 'Eşitlemeler';
+  String get lanSyncEndpointSuccessCount => 'Senkronizasyonlar';
 
   @override
-  String get lanSyncEndpointAddedAt => 'Eklendi';
+  String get lanSyncEndpointAddedAt => 'Eklendiği tarih';
 
   @override
   String lanSyncEndpointSuccessTimes(Object n) {
@@ -21439,30 +21442,31 @@ class AppLocalizationsTr extends AppLocalizations {
   String get lanSyncEndpointUnreachable => 'Ulaşılamıyor';
 
   @override
-  String get lanSyncSupersededByPeer => 'Bu eşitlemeyi diğer cihaz yürütüyor.';
+  String get lanSyncSupersededByPeer =>
+      'Bu senkronizasyonu diğer cihaz yürütüyor.';
 
   @override
-  String get assistantEditProactiveCareEnableTitle => 'Proaktif ilgi';
+  String get assistantEditProactiveCareEnableTitle => 'Proaktif İlgi';
 
   @override
   String get assistantEditProactiveCareDefaultDescription =>
-      'Ayrı ayarı olmayan sohbetler için varsayılan';
+      'Ayrı ayar yapılmamış sohbetler için varsayılan';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
-      'Zaman kararlarında kullanılan mesajlar';
+      'Zaman kararları için kullanılan mesajlar';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
-      'Sonraki proaktif mesaj zamanına karar verilirken modele gönderilen en fazla son sohbet mesajı sayısı';
+      'Bir sonraki proaktif mesaj zamanına karar verilirken modele gönderilen en fazla son sohbet mesajı sayısı';
 
   @override
   String get assistantEditProactiveCareConversationTimesTitle =>
-      'Sohbetlerin sonraki mektup zamanları';
+      'Sohbetlerin sonraki mesaj zamanları';
 
   @override
   String get assistantEditProactiveCareNoEligibleConversations =>
-      'Bu asistan için açık sohbet yok';
+      'Bu asistan için etkinleştirilmiş sohbet yok';
 
   @override
   String assistantEditProactiveCareConversationTimeFuture(String time) {
@@ -21475,7 +21479,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get assistantEditProactiveCareConversationTimeUnset => 'Ayarlanmadı';
+  String get assistantEditProactiveCareConversationTimeUnset => 'Ayarlanmamış';
 
   @override
   String get assistantEditProactiveCarePermissionsTitle => 'Android hazırlığı';
@@ -21484,30 +21488,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantEditProactiveCareNotificationsTitle => 'Bildirimler';
 
   @override
-  String get assistantEditProactiveCareExactAlarmTitle => 'Tam alarmlar';
+  String get assistantEditProactiveCareExactAlarmTitle => 'Kesin alarmlar';
 
   @override
   String get assistantEditProactiveCareAutoStartTitle => 'Otomatik başlatma';
 
   @override
   String get assistantEditProactiveCareBatteryTitle =>
-      'Pil iyileştirmesinden muafiyet';
+      'Pil optimizasyonu muafiyeti';
 
   @override
   String get assistantEditProactiveCarePermissionRequired => 'Gerekli';
 
   @override
-  String get assistantEditProactiveCarePermissionRecommended => 'Önerilir';
+  String get assistantEditProactiveCarePermissionRecommended => 'Önerilen';
 
   @override
   String get assistantEditProactiveCarePermissionReady => 'Hazır';
 
   @override
   String get assistantEditProactiveCarePermissionMissing =>
-      'Vermek için dokunun';
+      'İzin vermek için dokunun';
 
   @override
-  String get assistantEditProactiveCarePermissionManual => 'El ile';
+  String get assistantEditProactiveCarePermissionManual => 'Manuel';
 
   @override
   String get assistantEditProactiveCarePermissionUnknown => 'Bilinmiyor';
@@ -21524,19 +21528,19 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantEditProactiveCarePromptHint =>
-      'Asistan proaktif mesaj gönderirken kullanılan istem';
+      'Asistan proaktif olarak mesaj gönderdiğinde kullanılan istem';
 
   @override
   String get assistantEditProactiveCarePromptDefault =>
-      'Asistanın karakter ayarlarına, sohbet bağlamına ve şu anki zamana göre kullanıcıya bir mesaj gönder.';
+      'Asistanın karakter ayarlarına, sohbet bağlamına ve mevcut saate göre kullanıcıya bir mesaj gönder.';
 
   @override
   String get assistantEditProactiveCareDecisionPromptTitle =>
-      'Zaman kararı yönerge istemi';
+      'Karar zamanı talimat istemi';
 
   @override
   String get assistantEditProactiveCareDecisionPromptDefault =>
-      'Bir rol yapma senaryosunun yönetmenisiniz; asistanın kullanıcıya bir sonraki proaktif mesajı ne zaman göndereceğine karar vermekle sorumlusunuz.\n\n[Özellik açıklaması]\n· Proaktif mesajlaşma: asistan, kullanıcının önce konuşmasını beklemeden planlanan bir zamanda kullanıcıya mesaj gönderebilir.\n· Proaktif mesaj zamanı ayarlanmamışsa, kullanıcı sessizken asistan hiçbir mesaj gönderemez.\n· Şu anda planlanmış sonraki mesaj zamanını değerlendir: ayar gerekmiyorsa koru; gerekiyorsa değiştir.\n\n[Not]\n· Yalnızca asistanın bakış açısından görünen bilgileri dikkate al, kullanıcının bakış açısını değil.\n\n[Dikkat edilecekler]\n1. Asistan uyandıktan, bir işi bitirdikten, yurduna sağ salim vardıktan sonra vb. kendiliğinden haber vermeli veya selam vermelidir.\n2. Bağlam, asistanın uyku veya meşguliyet yüzünden kullanıcının mesajlarını kaçırdığını belirtiyorsa, asistan uyandığında veya işi bittiğinde gönderilecek bir mesaj planla.\n3. Bağlam, asistanın belirli bir zamanda kullanıcıyı denetlemesi veya ona hatırlatma yapması gerektiğini belirtiyorsa, mesajı o zamana planla.\n4. Bir konu yarım kaldığında, asistanın son mesajından sonra kullanıcının hiç yanıt vermediğini varsay — asistanın ne zaman proaktif olarak devam etmesi gerektiğine karar ver.\n\n[Örnekler]\n1. Kullanıcı gece yarısı uykusuzluk çektiğini ve 10:30\'da uyanmayı planladığını yazdı, ama asistan normal uyur ve 8:30\'da uyanır. Proaktif mesaj zamanını asistanın uyanma saatine ayarla.\n2. Kullanıcı ve asistan bir sınav hakkında konuşuyor. 8:30\'da son mesaj asistanın bir sorusudur. Kural 4\'e göre kullanıcının hiç yanıt vermediğini varsay — asistan 10 dakika içinde devam etmelidir.';
+      'Sen bir rol yapma senaryosunun yönetmenisin ve asistanın kullanıcıya bir sonraki proaktif mesajı ne zaman göndereceğine karar vermekle sorumlusun.\n\n[Özellik açıklaması]\n· Proaktif mesajlaşma: asistan, kullanıcının önce konuşmasını beklemeden planlanan bir zamanda kullanıcıya mesaj gönderebilir.\n· Proaktif mesaj zamanı ayarlanmamışsa, asistan kullanıcı sessizken hiçbir mesaj gönderemez.\n· Şu anda planlanmış sonraki mesaj zamanını değerlendir: ayarlama gerekmiyorsa koru; aksi halde değiştir.\n\n[Not]\n· Yalnızca asistanın bakış açısından görünen bilgileri dikkate al, kullanıcının bakış açısını değil.\n\n[Dikkate alınacaklar]\n1. Asistan uyandıktan, bir görevi bitirdikten, yurda güvenle vardıktan vb. sonra proaktif olarak durum bildirmeli veya kullanıcıyı selamlamalıdır.\n2. Bağlam, asistanın uyuma veya meşgul olma nedeniyle kullanıcının mesajlarını kaçırdığından bahsediyorsa, asistan uyandığında veya işi bittiğinde bir mesaj planla.\n3. Bağlam, asistanın belirli bir zamanda kullanıcıyı denetlemesi veya hatırlatması gerektiğinden bahsediyorsa, mesajı o zamana planla.\n4. Bir konu tamamlanmadıysa, asistanın son mesajından sonra kullanıcının hiç yanıt vermediğini varsay — asistanın ne zaman proaktif olarak takip etmesi gerektiğine karar ver.\n\n[Örnekler]\n1. Kullanıcı gece yarısı uykusuzluk çektiğini ve 10:30\'da uyanmayı planladığını söyleyerek mesaj attı, ancak asistan normal uyur ve 8:30\'da uyanır. Proaktif mesaj zamanını asistanın uyanma saatine ayarla.\n2. Kullanıcı ve asistan bir sınavı tartışıyor. 8:30\'da son mesaj asistanın bir sorusudur. Kural 4\'e göre, kullanıcının hiç yanıt vermediğini varsay — asistan 10 dakika içinde takip etmelidir.';
 
   @override
   String get assistantEditProactiveCareDateTimePickerTitle =>
@@ -21575,15 +21579,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sohbet proaktif ilgisi güncellenemedi.';
 
   @override
-  String get defaultModelPageProactiveCareModelTitle => 'Mektup karar modeli';
+  String get defaultModelPageProactiveCareModelTitle =>
+      'Ta\'nın Mektubu Karar Modeli';
 
   @override
   String get defaultModelPageProactiveCareModelSubtitle =>
-      'Asistanın ne zaman proaktif mesaj göndereceğine karar veren model';
+      'Asistanın ne zaman proaktif mesaj göndereceğine karar vermek için kullanılan model';
 
   @override
   String get proactiveCareFailedNotificationBody =>
-      'Proaktif ilgi mesajı oluşturulamadı. Model ayarlarını ve ağı denetlemek için uygulamayı açın.';
+      'Proaktif ilgi mesajı oluşturulamadı. Model ayarlarını ve ağı kontrol etmek için uygulamayı açın.';
 
   @override
   String get proactiveCareLetterArrivalBody =>
@@ -21593,7 +21598,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantEditPageRoleplayTab => 'Rol yapma';
 
   @override
-  String get assistantEditProactiveCareFeatureTitle => 'Onun Mektubu';
+  String get assistantEditProactiveCareFeatureTitle => 'Ta\'nın Mektubu';
 
   @override
   String get settingsPageChatOwners => 'Asistanlar ve gruplar';
@@ -21666,7 +21671,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get groupChatDirectorSubtitle =>
-      'Sırada kimin konuşacağını seçen model. Hızlı ve düşük maliyetli bir model doğru seçimdir.';
+      'Sıradaki konuşmacıyı seçen model. Hızlı ve düşük maliyetli bir model en doğru seçimdir.';
 
   @override
   String get groupChatDirectorFollowDefault => 'Varsayılan modeli izler';
@@ -21679,10 +21684,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bir mesaja en fazla kaç üye yanıt verebilir';
 
   @override
-  String get groupChatRemoveMember => 'Kaldır';
+  String get groupChatRemoveMember => 'Çıkar';
 
   @override
-  String get groupChatRemoveMemberTitle => 'Asistanı kaldır';
+  String get groupChatRemoveMemberTitle => 'Asistanı çıkar';
 
   @override
   String get groupChatRemoveMemberContent =>
@@ -21703,7 +21708,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get groupChatUnavailable =>
-      'Bu grup sohbetinin ayarları bulunamadı. Geri dönüşüm kutusundan geri yükleyin.';
+      'Bu grup sohbetinin ayarları kullanılamıyor. Geri dönüşüm kutusundan geri yükleyin.';
 
   @override
   String get groupChatNewTopic => 'Yeni konu';
@@ -21724,35 +21729,37 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get defaultModelPageDirectorModelSubtitle =>
-      'Grup sohbetinde sıradaki konuşmacıyı belirler. Hızlı ve düşük maliyetli bir model en uygun seçimdir.';
+      'Grup sohbetinde sıradaki konuşmacıyı seçer. Hızlı ve düşük maliyetli bir model en uygunudur.';
 
   @override
   String get subagentConfigSubtitle =>
-      'Bu sohbetin bir kopyasında, aynı çalışma alanında tek bir görevi yürütür.';
+      'Bu sohbetin bir kopyasında, aynı çalışma alanında tek bir görevi yürütün.';
 
   @override
   String get subagentConfigDepth => 'Derinlik';
 
   @override
   String get subagentConfigDepthDescription =>
-      'Alt ajanların kaç düzey daha devredebileceği';
+      'Alt asistanların kaç seviye daha yetki devredebileceği.';
 
   @override
-  String get subagentConfigDepthOne => 'Alt ajan artık devredemez';
+  String get subagentConfigDepthOne =>
+      'Bir alt asistan tekrar yetki devredemez';
 
   @override
-  String get subagentConfigDepthTwo => 'Alt ajan bir seviye daha devredebilir';
+  String get subagentConfigDepthTwo =>
+      'Bir alt asistan bir seviye daha yetki devredebilir';
 
   @override
   String get subagentConfigDepthThree =>
-      'Alt ajan en fazla iki seviye daha devredebilir';
+      'Bir alt asistan en fazla iki seviye daha yetki devredebilir';
 
   @override
   String get subagentConfigModel => 'Model';
 
   @override
   String get subagentConfigModelDescription =>
-      'Alt ajanı hangi model çalıştıracak';
+      'Alt asistanı hangi modelin çalıştıracağı.';
 
   @override
   String get subagentConfigModelInherit => 'Bu asistanı izle';
@@ -21762,7 +21769,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subagentConfigTargetsDescription =>
-      'Alt ajan olarak çalışabilecek asistanlar';
+      'Alt asistan olarak çalışabilecek asistanlar.';
 
   @override
   String get subagentConfigTargetsSelf => 'Bu asistan';
@@ -21784,11 +21791,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subagentConfigTargetsAlways => 'Her zaman';
 
   @override
-  String get subagentConfigTargetsOthersSection => 'Adıyla da seçilebilir';
+  String get subagentConfigTargetsOthersSection => 'Adıyla da kullanılabilir';
 
   @override
   String get subagentConfigTargetsFooter =>
-      'Kimse seçilmezse görevler yalnızca size gelir.';
+      'Hiç kimse işaretlenmezse devretmeler yalnızca kendinize gider.';
 
   @override
   String subagentConfigSummaryWithTargets(
@@ -21796,7 +21803,7 @@ class AppLocalizationsTr extends AppLocalizations {
     int targets,
     int depth,
   ) {
-    return '$model · hedef $targets · derinlik $depth';
+    return '$model · hedefler $targets · derinlik $depth';
   }
 
   @override
@@ -21806,11 +21813,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String subagentViewParent(String label) {
-    return 'Üst sohbeti gör · $label';
+    return 'Üst sohbeti görüntüle · $label';
   }
 
   @override
-  String get subagentEscalation => 'Alt ajan yetkisi';
+  String get subagentEscalation => 'Alt asistan yetki yükseltme';
 
   @override
   String get subagentEscalationAsk => 'Sor';
@@ -21822,10 +21829,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subagentEscalationAllow => 'Her zaman izin ver';
 
   @override
-  String get remoteSyncTabLan => 'LAN eşitleme';
+  String get remoteSyncTabLan => 'LAN Eşitleme';
 
   @override
-  String get remoteSyncTabRemote => 'Uzak eşitleme (deneysel)';
+  String get remoteSyncTabRemote => 'Uzak Eşitleme (Deneysel)';
 
   @override
   String get remoteSyncThisDevice => 'Bu cihaz';
@@ -21841,21 +21848,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String remoteSyncStatusFailed(Object error) {
-    return 'Başlatılamadı: $error';
+    return 'Başarısız: $error';
   }
 
   @override
-  String get remoteSyncPairSectionTitle => 'Cihaz eşleştir';
+  String get remoteSyncPairSectionTitle => 'Bir cihaz eşleştir';
 
   @override
   String get remoteSyncPairIntro =>
-      'Herhangi bir ağdaki iki cihaz eşleşebilir: biri uzak eşleştirme QR kodunu gösterir, diğeri okutur veya adresi yapıştırır.';
+      'Herhangi bir ağdaki cihazlar eşleşebilir: biri uzak eşleştirme QR kodunu gösterir, diğeri kodu tarar veya adresi yapıştırır.';
 
   @override
-  String get remoteSyncShowCode => 'Uzak eşleştirme QR\'ını göster';
+  String get remoteSyncShowCode => 'Uzak eşleştirme QR kodunu göster';
 
   @override
-  String get remoteSyncEnterCode => 'Kodu okut veya yapıştır';
+  String get remoteSyncEnterCode => 'Eşleştirme kodunu tara veya yapıştır';
 
   @override
   String get remoteSyncPairingCode => 'Uzak eşleştirme kodu';
@@ -21869,7 +21876,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncAddressNote =>
-      'Uzak adres uzun bir karakter dizisidir; bu yüzden okutmak daha kolaydır. Okutamıyorsanız diğer cihazda kopyalayıp buraya yapıştırın.';
+      'Uzak adres uzun bir dizedir, bu yüzden taramak daha kolaydır. Tarayamıyorsanız diğer cihazda kopyalayıp buraya yapıştırın.';
 
   @override
   String get remoteSyncShowAddress => 'Adresi göster';
@@ -21882,13 +21889,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncAddressEmpty =>
-      'Bu cihazın uzak adresi henüz alınamadı. Biraz bekleyip yeniden deneyin.';
+      'Uzak adres henüz kullanılamıyor. Biraz bekleyip tekrar deneyin.';
 
   @override
   String get remoteSyncPhaseConnecting => 'Uzak tünel üzerinden bağlanılıyor…';
 
   @override
-  String get remoteSyncPairedDevices => 'Eşleştirilen cihazlar';
+  String get remoteSyncPairedDevices => 'Eşleştirilmiş cihazlar';
 
   @override
   String get remoteSyncNoDevices =>
@@ -21902,7 +21909,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncKeyIntro =>
-      'Uzak eşitleme sabit bir uzak kimlik kullanır; bu cihazın uzak adresi yeniden başlatmalar arasında değişmez. Anahtarı sıfırlamak bu adresi değiştirir. Uzaktan eşleştirilen cihazların yeniden eşleştirilmesi gerekir; LAN eşitlemesi etkilenmez.';
+      'Uzak eşitleme sabit bir uzak kimlik kullanır, bu nedenle bu cihazın uzak adresi yeniden başlatmalar arasında aynı kalır. Anahtarı sıfırlamak bu adresi değiştirir. Uzak eşitleme ile eşleştirilmiş cihazların yeniden eşleştirilmesi gerekir; yerel ağ eşitlemesi etkilenmez.';
 
   @override
   String get remoteSyncResetKey => 'Anahtarı sıfırla';
@@ -21912,7 +21919,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncResetBody =>
-      'Bu cihaz yeni bir uzak adres alır. Uzaktan eşleştirilen cihazların yeniden eşleştirilmesi gerekir; LAN eşitlemesi etkilenmez.';
+      'Bu cihaz yeni bir uzak adres alır. Uzak eşitleme ile eşleştirilmiş cihazların yeniden eşleştirilmesi gerekir; yerel ağ eşitlemesi etkilenmez.';
 
   @override
   String get remoteSyncResetDone => 'Uzak anahtar sıfırlandı';
@@ -21927,21 +21934,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncAboutTailcat =>
-      'Uzak eşitleme tailcat üzerine kuruludur. Cihazlar arasında gönderilen veriler WireGuard ile şifrelenir.';
+      'Uzak eşitleme tailcat üzerine kuruludur. Cihazlar arasında gönderilen her şey WireGuard ile şifrelenir.';
 
   @override
   String get remoteSyncLearnMore => 'Daha fazla bilgi';
 
   @override
   String get remoteSyncAboutTransport =>
-      'Çoğu durumda cihazlar P2P NAT geçişiyle doğrudan bağlanır ve deneyim LAN eşitlemesinden neredeyse farksızdır. Bağlantı kurulamadığında veriler Tailscale\'in resmî DERP sunucuları üzerinden aktarılır; içerik yine WireGuard ile şifrelidir. Cuplivo\'nun henüz kendi DERP sunucusu yok; uygun bir DERP sunucusu sağlayabilirseniz lütfen bizimle iletişime geçin.';
+      'Çoğu zaman cihazlar tıpkı yerel ağ eşitlemesinde olduğu gibi NAT geçişiyle doğrudan bağlanır. Bu başarısız olduğunda veriler Tailscale\'in genel DERP sunucuları üzerinden aktarılır ve yine WireGuard ile şifrelenir. Cuplivo henüz kendi DERP sunucularını çalıştırmıyor; uygun bir sunucu sağlayabilirseniz lütfen bizimle iletişime geçin.';
 
   @override
   String get remoteSyncContactUs => 'Bize ulaşın';
 
   @override
   String get remoteSyncMetadataNote =>
-      'DERP aktarıcıları yalnızca bağlantı üst verilerini görebilir; eşitlenen içeriği çözemez.';
+      'DERP aktarıcıları yalnızca bağlantı üst verilerini görür; eşitlenen içeriğin şifresini çözemezler.';
 
   @override
   String get remoteSyncPairErrorInvalidAddress =>
@@ -21949,11 +21956,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncPairErrorUnavailable =>
-      'Uzak eşitleme şu anda kullanılamıyor. Biraz sonra yeniden deneyin.';
+      'Uzak eşitleme şu anda kullanılamıyor. Birazdan tekrar deneyin.';
 
   @override
   String remoteSyncPairErrorUnknown(Object error) {
-    return 'Uzak eşleştirme başarısız: $error';
+    return 'Uzak eşleştirme başarısız oldu: $error';
   }
 
   @override
@@ -21962,7 +21969,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remoteSyncQrErrorBadVersion =>
-      'Bu uzak eşleştirme QR kodu daha yeni bir sürümden. Uygulamayı güncelleyip yeniden deneyin.';
+      'Bu uzak eşleştirme QR kodu daha yeni bir sürüme ait. Uygulamayı güncelleyip tekrar deneyin.';
 
   @override
   String get remoteSyncQrErrorMalformed => 'Uzak eşleştirme QR kodu okunamadı.';
@@ -21982,7 +21989,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantHarnessWebUiUrlHelper =>
-      'DeepSeek Harness aynı LAN\'dayken veya internet üzerinden erişilebildiğinde kullanın.';
+      'DeepSeek Harness aynı yerel ağdaysa veya internet üzerinden erişilebiliyorsa kullanın.';
 
   @override
   String get assistantHarnessConfirm => 'Onayla';
@@ -21995,7 +22002,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantHarnessConnectionFailed =>
-      'Bağlantı başarısız. Bağlantı adresini ve ağınızı kontrol edip yeniden deneyin.';
+      'Bağlantı başarısız oldu. Bağlantıyı ve ağınızı kontrol edip tekrar deneyin.';
 
   @override
   String get assistantHarnessInvalidUrl =>
@@ -22003,32 +22010,32 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantHarnessMissingToken =>
-      'Bağlantıda token eksik. dsh web\'in yazdırdığı tam erişim bağlantısını yapıştırın.';
+      'Bağlantıda token eksik. dsh web tarafından yazdırılan tam erişim bağlantısını yapıştırın.';
 
   @override
   String get assistantHarnessRejected =>
-      'DeepSeek Harness bu bağlantıyı reddetti. Token\'ın hâlâ geçerli olup olmadığını kontrol edin.';
+      'DeepSeek Harness bu bağlantıyı reddetti. Token\'ın hâlâ geçerli olduğunu kontrol edin.';
 
   @override
   String get assistantHarnessUnreachable =>
-      'Bu bağlantıya ulaşılamadı. Adresi ve ağınızı kontrol edin.';
+      'Bu bağlantıya ulaşılamadı. Adresi ve ağı kontrol edin.';
 
   @override
   String get assistantHarnessApiUnavailable =>
-      'DeepSeek Harness, API\'sine yanıt vermedi.';
+      'DeepSeek Harness API\'sine yanıt vermedi.';
 
   @override
   String get assistantHarnessLoadFailed => 'DeepSeek Harness yüklenemedi.';
 
   @override
   String get assistantHarnessUnsupportedPlatform =>
-      'Bu platformda gömülü WebView desteklenmiyor.';
+      'Gömülü WebView bu platformda desteklenmiyor.';
 
   @override
-  String get assistantHarnessOpenInBrowser => 'Tarayıcıda Aç';
+  String get assistantHarnessOpenInBrowser => 'Tarayıcıda aç';
 
   @override
-  String get assistantHarnessRetry => 'Yeniden dene';
+  String get assistantHarnessRetry => 'Tekrar dene';
 
   @override
   String get assistantHarnessConnectionMethodLabel => 'Bağlantı yöntemi';
@@ -22048,11 +22055,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatAddressHelper =>
-      'DeepSeek Harness kenar çubuğunda Uzaktan erişim bölümünü açın ve tailcat adresini veya eşleştirme komutunu kopyalayın.';
+      'DeepSeek Harness kenar çubuğunda Uzak erişim\'i açın ve tailcat adresini veya eşleştirme komutunu kopyalayın.';
 
   @override
   String get assistantHarnessTailcatInvalidAddress =>
-      'Uzaktan erişim bölümünde gösterilen tailcat adresini veya eşleştirme komutunu girin.';
+      'Uzak erişim altında gösterilen tailcat adresini veya eşleştirme komutunu girin.';
 
   @override
   String get assistantHarnessTailcatUnavailable =>
@@ -22066,7 +22073,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantHarnessTailcatOpening => 'tailcat tüneli açılıyor…';
 
   @override
-  String get assistantHarnessTailcatScanButton => 'QR kodunu tara';
+  String get assistantHarnessTailcatScanButton => 'QR kod tara';
 
   @override
   String get assistantHarnessTailcatKeyLabel =>
@@ -22074,7 +22081,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatKeyHelper =>
-      'Yalnızca listedeki cihazların bağlanabilmesi için bu anahtarı DeepSeek Harness\'ta \"Remote access → Security\" bölümüne ekleyin. İzin listesi boşsa adres tek başına yeterlidir.';
+      'Yalnızca listelediğiniz cihazların bağlanmasına izin vermek için bu anahtarı DeepSeek Harness\'ta Uzak erişim → Güvenlik altına ekleyin. İzin listesi yoksa adresin kendisi yeterlidir.';
 
   @override
   String get assistantHarnessTailcatKeyPreparing =>
@@ -22089,5 +22096,151 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatPluginNote =>
-      'Eklenti üzerinden uzaktan erişim. DeepSeek Harness\'a @ds-hu/dsh-tailcat-remote kurun; Cuplivo bir bağlantı noktası açmadan WebUI\'sini açabilir.';
+      'Eklenti aracılığıyla uzak erişim. DeepSeek Harness üzerine @ds-hu/dsh-tailcat-remote kurun; Cuplivo bir bağlantı noktası açığa çıkarmadan WebUI\'sini açabilir.';
+
+  @override
+  String get statsPageRangePreviousMonth => 'Geçen Ay';
+
+  @override
+  String get statsPageRangePreviousQuarter => 'Geçen Çeyrek';
+
+  @override
+  String get statsPageSummaryTitle => 'Genel Bakış';
+
+  @override
+  String get statsPageTotalConversations => 'Toplam Sohbet';
+
+  @override
+  String get statsPageTotalMessages => 'Toplam Mesaj';
+
+  @override
+  String get statsPageInputTokens => 'Giriş Token\'ları';
+
+  @override
+  String get statsPageOutputTokens => 'Çıkış Token\'ları';
+
+  @override
+  String get statsPageCachedTokens => 'Önbelleklenen Token\'lar';
+
+  @override
+  String get statsPageLaunchCount => 'Uygulama Başlatmaları';
+
+  @override
+  String statsPageCost(String currency) {
+    return 'Maliyet ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model için fiyatlandırma yok',
+      one: '$count model için fiyatlandırma yok',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => 'Kullanım Eğilimi';
+
+  @override
+  String get statsPageShowAllTooltip => 'Tümünü göster';
+
+  @override
+  String get sideDrawerSearchHint => 'Geçerli asistanda ara';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => 'Konu modu';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => 'Genel mod';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint =>
+      'Konu araması için arama çubuğunu kaydırın';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint =>
+      'Genel arama için arama çubuğunu kaydırın';
+
+  @override
+  String get sideDrawerGlobalSearchHint => 'Tüm oturumlarda ara';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => 'Başlıklarda ve mesajlarda ara';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => 'Eşleşen oturum yok';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '$count sonuç';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return 'Yeni sürüm: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return 'Yeni sürüm: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => 'Bağlantı kopyalandı';
+
+  @override
+  String get chatInputBarImageMode => 'Görsel modu';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => 'Görsel modunu kapat';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => 'Güncellemeleri Göster';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count token';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count token ($cached önbellekte)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count token';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count token';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count önbellek yazma token\'ı';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown =>
+      'İçerik geri yüklenene kadar bilinmiyor';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '${value}sn (ilk yanıt)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '${value}sn (ilk çıktı)';
+  }
 }

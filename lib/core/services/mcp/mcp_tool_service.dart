@@ -372,16 +372,21 @@ class McpToolService extends ChangeNotifier {
     required Conversation? conversation,
     Set<String> reservedNames = const {},
   }) async {
-    await Future.wait([provider.loaded, assistants.loaded]);
+    await assistants.loaded;
     final assistant = assistantId == null
         ? assistants.currentAssistant
         : assistants.getById(assistantId);
+    final selected = ConversationMcpSettings.effectiveServerIds(
+      assistant,
+      conversation,
+    ).toSet();
+    // Nothing selected means no server can contribute a route, so the MCP
+    // provider's own load is not on this send's critical path: waiting for it
+    // used to cost the whole request whenever a server was slow to publish.
+    if (selected.isNotEmpty) await provider.loaded;
     return _prepareRoutes(
       provider,
-      ConversationMcpSettings.effectiveServerIds(
-        assistant,
-        conversation,
-      ).toSet(),
+      selected,
       conversation,
       reservedNames: reservedNames,
     );

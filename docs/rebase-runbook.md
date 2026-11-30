@@ -1202,6 +1202,100 @@ the working tree is clean. Both backups are pushed: `backup/master-299862c63` (t
 replaces — the previous landing's tip) and `backup/series-4857da608` (this series, for the next
 re-base). The force-push of `master` is the repository owner's to run.
 
+## Verification of the `885be3b2e` replay (v1.3.8)
+
+The tree is identical to `6e5f32045` on `reorg/series-v1.3.8` (same tree hash, 18 commits, ancestry
+asserted), and `replay/v1.3.8` re-plays those 18 onto v1.3.8 minus two units. 52 commits above the
+baseline at the time of writing: the 18 units, the salvage commit, and the second-gate repairs.
+
+### What the baseline gave, and what the fork kept
+
+- **Two units were dropped.** *image-job* (`9e45cdb3b`): its non-image content was salvaged into
+  `1d0ea3954` before the replay, and its rendering path was replaced by upstream's
+  `ImagePart.generationItemId` drawn through `ChatCreationImages` at the call that produced it.
+  *translate* (`#1039`): v1.3.8 absorbed it (`LanguageOption`, visible codes, Bengali).
+- **The schema moved with the baseline**: 8, published `{1,2,3,5,6,7,8}`. Three artifacts had to
+  follow — the Kelivo vocabulary's floor (`v1_3_8`, schema 8 + `creations`), the group-chat test's
+  version literal, and the settings deep link that indexed a literal into the tab enum.
+- **Where both lines had rewritten a file, the fork's version was kept whole** — `side_drawer`,
+  `home_page`, `home_mobile_layout`, `home_desktop_layout`, `home_page_controller`,
+  `assistant_provider`, `chat_message_widget`, `message_list_view`, `export_image_capture`,
+  `app_selection_area`, `selection_result_panel`, `model_select_sheet`, `provider_detail_page`,
+  `search_settings_sheet`, `assistant_entry_actions`, `desktop_home_page`, `chat_tools_sheet`. The
+  cost of that choice is exactly the second-gate list below: every feature v1.3.8 added *inside* one of
+  those files had to be found by a failing test.
+
+### The second gate, and what it found
+
+The first full run after the replay: **145 failures across 56 files**. The repairs fell into five
+classes, each one a rule worth keeping:
+
+1. **Features upstream added inside files the fork owned** — the built-in trial keys in
+   `api_key_manager.dart`, the prompt-revision merge in `assistant_provider`, the desktop
+   link/citation hover surface in the markdown renderer.
+2. **Widgets that were complete and unreferenced** — `ChatCreationImages` (865 lines) and
+   `DesktopMarkdownLinks` had no caller at all; a generation's pictures never followed their call, and
+   a link never previewed on hover. Grep for a constructor is the cheapest check that a re-base kept
+   its wiring.
+3. **Registry rows the replay dropped** — ~25 `BusinessKeyRegistry` entries, found by the assertion
+   they raise at runtime rather than by a list.
+4. **Tests that encoded the *other* line's policy**, grafted in when files were resolved hunk by hunk:
+   the action row's doubly-inset geometry, the drawer's search hint, assistant media returning to the
+   wire, image-job's drawing-model rows. A test belongs to whoever owns the surface it drives.
+5. **POSIX-only fixtures** — three faults that never fired because a path was compared as a string
+   (`'C:\…\kelivo.db'` vs `'C:/…/kelivo.db'`) and a `testWidgets` teardown that needs a real delay it
+   cannot have. Both are the class the runbook already names for 4.4 and `e15df5485`.
+
+### Two lessons this replay adds to the list
+
+- **A cache-first guard fails silently.** `loadTimelinePage` returned null whenever
+  `getConversation(id) == null`, which is "not loaded yet", not "not there". A conversation written by
+  another path — backup import, Hive migration, a sync apply under an open window — therefore rendered
+  as an empty chat with no error, and 15k green cases said nothing. When a service keeps a cache, ask it
+  what the *database* says before answering "nothing".
+- **A request answered during `initState` cannot read its own route.** The settings page received a pane
+  request while it was still building; `ModalRoute.of` asserts there, so "am I covered?" was unanswerable
+  and every branch taken in that frame was a guess. Answering after the frame made the same question
+  legal and the fix four lines long.
+
+### The gates, as measured at `c28776a40`
+
+- `dart analyze --fatal-infos lib test integration_test tool` — clean.
+- `flutter test`, measured per directory so one runaway case cannot inflate the process: `test/features`
+  5,832 passed / 2 skipped · `test/core` + `test/shared` + `test/support` 8,160 · `test/desktop` +
+  `intelligent_ui` + `mcp` + `workspace` 1,553 · root-level files 890 · `chat_send_race_test` 147 —
+  **green**, with no known red case left in the package.
+- The last suite to go green, `chat_send_race_test`, was one defect and nine cascades: a non-stream send
+  spent **9.85 s** inside `captureMcpToolRoutes` (`prepareRoutesForAssistant` awaited
+  `Future.wait([provider.loaded, assistants.loaded])` before asking whether any MCP server was
+  selected), against a test budget of ten seconds for `checkpointEntered`. Everything after it read as a
+  timeout, a ticker leak or a reentrant `runAsync`. The lesson is the one the earlier replays already
+  taught: **a cascade is one defect with a deadline**, and the way to find it is to timestamp every phase
+  of the send rather than to read the ten failures.
+- `dependencies/markstream` — `dart analyze` clean; `flutter test` 412 passed with three failures that
+  are artifacts of running it from the repository root (the cases list `lib/src/core/*` relative to the
+  package), so it must be run from `dependencies/markstream` as CI does.
+- `flutter gen-l10n` then `git diff --exit-code -- lib/l10n` — clean.
+- `tool/identity/verify.py --forward` — clean.
+- `tool/l10n/translate.py check` — **blocked on an API key**: 770 keys × 4 locales are stale, because
+  the fingerprint covers the English and Chinese `@key` blocks and neither line's state matches after
+  the merge. One `translate.py sync` resolves them; the translatable strings themselves did not change.
+- The ARB merge had also duplicated metadata blocks (613 in `app_en.arb`, 48 in `app_zh.arb`), which
+  `translate.py` refuses outright — deduped, with three lost descriptions restored.
+- `python -m unittest discover -s tool/l10n` (7 tests) and `-s tool/identity` (11) pass; `python
+  tool/e2e/test_build_report.py` passes (5) when the console is UTF-8 (`PYTHONUTF8=1`, code page 65001)
+  — its earlier failure was this machine's GBK console, not the script.
+- `dart format --output=none --set-exit-if-changed` reports 0 changed in both packages with the pinned
+  Dart 3.13.0, and `dependencies/markstream` analyzes clean, runs **415/415** from its own directory
+  (their fixtures name `lib/src/core/*` relative to the cwd; from the repository root they fail as a
+  path artefact).
+- `tool/l10n/translate.py check` reports **0 pending in all four managed locales** after one `sync`
+  (770 stale keys each, because the fingerprint covers the English and Chinese `@key` blocks and the
+  merge moved them without changing a single string). `flutter gen-l10n` is idempotent on the result:
+  a second run leaves `git diff -- lib/l10n` empty.
+- The ARB merge had also duplicated metadata blocks (613 in `app_en.arb`, 48 in `app_zh.arb`), which
+  `translate.py` refuses outright — deduped, with three lost descriptions restored.
+
 ## Verification of the v1.3.6 replay
 
 Eight upstream commits, and the fork's own line had moved twice since the 4.6

@@ -8,19 +8,19 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../support/business_test_harness.dart';
 import 'package:Cuplivo/core/database/composer_draft_store.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/composer_draft.dart';
 import 'package:Cuplivo/core/models/chat_input_data.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/notification_service.dart';
 import 'package:Cuplivo/features/home/controllers/home_page_controller.dart';
 import 'package:Cuplivo/features/home/controllers/scroll_controller.dart';
 import 'package:Cuplivo/features/home/controllers/stream_controller.dart'
-import 'package:Cuplivo/core/database/extension_entity_store.dart';
-import 'package:Cuplivo/core/providers/group_chat_provider.dart';
     show ReasoningData, ReasoningSegmentData;
 import 'package:Cuplivo/features/home/widgets/chat_input_bar.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
@@ -47,13 +47,7 @@ class _ControlledChatService extends ChatService {
   final List<_PageRequest> pageRequests = <_PageRequest>[];
   final List<String?> setCurrentCalls = <String?>[];
   String? _trackedCurrentConversationId;
-  final temporary = <String>{};
-  @override
-  bool isTemporaryConversation(String? id) =>
-      temporary.contains(id) || super.isTemporaryConversation(id);
-  int messageBodyReads = 0;
   int checkpointWrites = 0;
-  Future<void>? checkpointHold;
   ComposerDraftStore? controlledDrafts;
 
   @override
@@ -61,15 +55,6 @@ class _ControlledChatService extends ChatService {
 
   List<ChatMessage> messagesOf(String id) =>
       _messagesByConversation[id] ?? const <ChatMessage>[];
-
-  @override
-  Future<List<ChatMessage>> loadMessagesByIds(List<String> ids) async {
-    messageBodyReads++;
-    return _messagesByConversation.values
-        .expand((messages) => messages)
-        .where((message) => ids.contains(message.id))
-        .toList();
-  }
 
   @override
   String? get currentConversationId => _trackedCurrentConversationId;
@@ -185,7 +170,6 @@ class _ControlledChatService extends ChatService {
     int? checkpointSeq,
   }) async {
     checkpointWrites++;
-    await checkpointHold;
   }
 
   @override
@@ -346,6 +330,9 @@ void main() {
 
   /// Drives a switch to [id] to completion: resolves the pending window
   /// fetch and pumps through fade-out, commit, settle, and fade-in.
+  ///
+  /// Desktop flushes progress before issuing the fetch, so the page request
+  /// may not exist on the first microtask; wait until it appears.
   Future<void> switchAndSettle(
     WidgetTester tester,
     HomePageController controller,
@@ -443,75 +430,6 @@ void main() {
     );
   }
 
-  testWidgets('artwork and storage jumps highlight the target', (tester) async {
-    final message = _message('conv-a', 1);
-    final service = _ControlledChatService({
-      'conv-a': [message],
-      'conv-b': [_message('conv-b', 0)],
-    });
-    final controller = await pumpHarness(
-      tester,
-      service,
-      timeline: (c) => SuperListView.builder(
-        controller: c.scrollController,
-        listController: c.scrollCtrl.messageListController,
-        itemCount: c.messages.length,
-        itemBuilder: (_, i) =>
-            SizedBox(height: 80, child: Text(c.messages[i].content)),
-      ),
-    );
-    await switchAndSettle(tester, controller, service, 'conv-b');
-    Future<void> openSource({required bool selectVersion}) async {
-      final switching = controller.currentConversation?.id != 'conv-a';
-      final pages = service.pageRequests.length;
-      final opened = controller.openMessageSource(
-        selectVersion: selectVersion,
-        conversationId: 'conv-a',
-        messageId: message.id,
-        stillCurrent: () => true,
-      );
-      if (switching) {
-        for (var i = 0; i < 40 && service.pageRequests.length == pages; i++) {
-          await tester.pump(const Duration(milliseconds: 10));
-        }
-        service.completePage(service.pageRequests.last, [
-          message,
-        ], startIndex: 0);
-      }
-      await pumpUntilDone(tester, [opened.then<void>((_) {})]);
-      expect(await opened, isTrue);
-      expect(controller.spotlightMessageId, message.id);
-    }
-
-    await openSource(selectVersion: true);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(controller.spotlightOpacity.value, inExclusiveRange(0.0, 1.0));
-    await tester.pump(const Duration(seconds: 1));
-    expect(controller.spotlightMessageId, isNull);
-    await switchAndSettle(tester, controller, service, 'conv-b');
-    await switchAndSettle(tester, controller, service, 'conv-a');
-    expect(controller.spotlightMessageId, isNull);
-    await switchAndSettle(tester, controller, service, 'conv-b');
-    service.temporary.add('conv-b');
-    expect(
-      await controller.openMessageSource(
-        conversationId: 'conv-a',
-        messageId: message.id,
-        stillCurrent: () => true,
-        selectVersion: false,
-      ),
-      isFalse,
-    );
-    expect(controller.currentConversation?.id, 'conv-b');
-    service.temporary.clear();
-    final readsBeforeStorageJump = service.messageBodyReads;
-    await openSource(selectVersion: false);
-    expect(service.messageBodyReads, readsBeforeStorageJump);
-    await switchAndSettle(tester, controller, service, 'conv-b');
-    expect(controller.spotlightMessageId, isNull);
-  });
-
   testWidgets('switching conversations reveals a pending message jump', (
     tester,
   ) async {
@@ -541,49 +459,6 @@ void main() {
         await pumpUntilDone(tester, [jump]);
       }
     }, platform: TargetPlatform.iOS);
-  });
-
-  testWidgets('leaving an artwork jump cancels its outstanding history page', (
-    tester,
-  ) async {
-    final previous = _message('conv-a', 1);
-    final current = _message('conv-a', 2);
-    final service = _ControlledChatService({
-      'conv-a': [previous, current],
-    });
-    final controller = await pumpHarness(tester, service);
-    final switching = controller.switchConversationAnimated('conv-a');
-    for (var i = 0; i < 40 && service.pageRequests.isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 10));
-    }
-    service.completePage(
-      service.pageRequests.single,
-      [current],
-      startIndex: 1,
-      totalSlotCount: 2,
-    );
-    await pumpUntilDone(tester, [switching]);
-    final jump = controller.openMessageSource(
-      selectVersion: true,
-      conversationId: 'conv-a',
-      messageId: previous.id,
-      stillCurrent: () => true,
-    );
-    for (var i = 0; i < 40 && service.pageRequests.length == 1; i++) {
-      await tester.pump(const Duration(milliseconds: 10));
-    }
-    expect(service.pageRequests, hasLength(2));
-    await controller.switchConversationAnimated('conv-a');
-    service.completePage(
-      service.pageRequests.last,
-      [previous],
-      startIndex: 0,
-      totalSlotCount: 2,
-    );
-    await pumpUntilDone(tester, [jump.then<void>((_) {})]);
-    expect(await jump, isFalse);
-    expect(controller.messages.single.id, current.id);
-    expect(controller.spotlightMessageId, isNull);
   });
 
   testWidgets(
@@ -831,7 +706,6 @@ void main() {
       final jump = controller.scrollToMessageId(
         'conv-a-message-10',
         useRikkaTransition: true,
-        spotlight: true,
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
@@ -843,7 +717,6 @@ void main() {
       ], startIndex: 10);
       await pumpUntilDone(tester, [jump]);
       expect(controller.messages.single.id, 'conv-a-message-0');
-      expect(controller.spotlightMessageId, isNull);
     }, platform: TargetPlatform.iOS);
   });
 
@@ -1363,38 +1236,33 @@ void main() {
       });
     });
 
-    for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
-      testWidgets('$platform opens the target while the old reply is saving', (
-        tester,
-      ) async {
-        debugDefaultTargetPlatformOverride = platform;
-        final releaseWrite = Completer<void>();
-        try {
-          final service = _ControlledChatService({
-            'conv-a': [_message('conv-a', 1).copyWith(isStreaming: true)],
-            'conv-b': [_message('conv-b', 0)],
-          })..checkpointHold = releaseWrite.future;
-          final controller = await pumpHarness(tester, service);
-          await switchAndSettle(tester, controller, service, 'conv-a');
-          final switching = controller.switchConversationAnimated('conv-b');
-          await tester.pump();
-          final request = service.pageRequests.last;
-          expect(request.conversationId, 'conv-b');
-          service.completePage(
-            request,
-            service.messagesOf('conv-b'),
-            startIndex: 0,
-          );
-          await tester.pumpAndSettle();
-          expect(controller.currentConversation?.id, 'conv-b');
-          expect(service.checkpointWrites, 1);
-          await switching;
-        } finally {
-          releaseWrite.complete();
-          debugDefaultTargetPlatformOverride = null;
-        }
+    testWidgets('real switch flushes the previous conversation exactly once', (
+      tester,
+    ) async {
+      await runAsMobile(() async {
+        final service = _ControlledChatService({
+          'conv-a': [
+            _message('conv-a', 0),
+            ChatMessage(
+              id: 'conv-a-streaming',
+              role: 'assistant',
+              content: 'streaming reply',
+              conversationId: 'conv-a',
+              isStreaming: true,
+            ),
+          ],
+          'conv-b': [_message('conv-b', 0)],
+        });
+        final controller = await pumpHarness(tester, service);
+        await switchAndSettle(tester, controller, service, 'conv-a');
+        expect(service.checkpointWrites, 0);
+
+        await switchAndSettle(tester, controller, service, 'conv-b');
+
+        expect(controller.currentConversation?.id, 'conv-b');
+        expect(service.checkpointWrites, 1);
       });
-    }
+    });
 
     testWidgets('tap A then B then A during fetch discards B and stays on A', (
       tester,

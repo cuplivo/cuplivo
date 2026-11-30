@@ -12,7 +12,6 @@ import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import '../../support/conversation_search_probe.dart';
 import 'package:Cuplivo/core/models/assistant.dart';
-import 'package:Cuplivo/features/search/services/global_session_search_service.dart';
 
 import '../../support/business_preferences_test_harness.dart';
 

@@ -25,6 +25,7 @@ import 'quote_interaction_scope.dart';
 import 'tool_detail_text_section.dart';
 import 'unified_diff_view.dart';
 import 'workspace_tool_ui.dart';
+import '../models/selection_session.dart';
 
 const ValueKey<String> kWorkspaceToolDetailDesktopKey = ValueKey<String>(
   'workspace-tool-detail-desktop',
@@ -33,8 +34,13 @@ const ValueKey<String> kWorkspaceToolDetailDesktopKey = ValueKey<String>(
 Future<void> showWorkspaceToolDetail(
   BuildContext context,
   WorkspaceToolPart part, {
-  required ChatMessage message,
+  ChatMessage? message,
+  String? conversationId,
 }) {
+  // The renderer passes the message when it has one (quote interactions need
+  // its quotes); a workspace panel opened from a stored part passes only the
+  // conversation id.
+  final resolvedConversationId = conversationId ?? message?.conversationId;
   final l10n = AppLocalizations.of(context)!;
   final title = workspaceToolTitle(l10n, part.toolName);
   final quotes = part.toolName == 'shell'
@@ -45,6 +51,7 @@ Future<void> showWorkspaceToolDetail(
     final detail = WorkspaceToolDetailBody(
       part: part,
       message: message,
+      conversationId: resolvedConversationId,
       scrollController: scrollController,
     );
     return quotes == null
@@ -68,7 +75,7 @@ Future<void> showWorkspaceToolDetail(
               actions: [
                 _HeaderCopyButton(
                   part: part,
-                  conversationId: message.conversationId,
+                  conversationId: resolvedConversationId,
                 ),
               ],
             ),
@@ -90,7 +97,7 @@ Future<void> showWorkspaceToolDetail(
 class _HeaderCopyButton extends StatelessWidget {
   const _HeaderCopyButton({required this.part, required this.conversationId});
 
-  final String conversationId;
+  final String? conversationId;
 
   final WorkspaceToolPart part;
 
@@ -104,7 +111,7 @@ class _HeaderCopyButton extends StatelessWidget {
         semanticLabel: l10n.workspaceToolCopy,
         icon: Lucide.Copy,
         onTap: () async {
-          final text = _detailCopyText(context, part, conversationId);
+          final text = _detailCopyText(context, part, conversationId ?? '');
           if (text.isEmpty) return;
           await Clipboard.setData(ClipboardData(text: text));
           if (!context.mounted) return;
@@ -162,12 +169,14 @@ class WorkspaceToolDetailBody extends StatelessWidget {
   const WorkspaceToolDetailBody({
     super.key,
     required this.part,
-    required this.message,
+    this.message,
+    this.conversationId,
     this.scrollController,
   });
 
   final WorkspaceToolPart part;
-  final ChatMessage message;
+  final ChatMessage? message;
+  final String? conversationId;
   final ScrollController? scrollController;
 
   @override
@@ -178,11 +187,12 @@ class WorkspaceToolDetailBody extends StatelessWidget {
     } on ProviderNotFoundException {
       registry = null;
     }
-    final run = registry?.of(part.id, conversationId: message.conversationId);
+    final run = registry?.of(part.id, conversationId: conversationId ?? '');
     final body = run == null
         ? _UnifiedDetail(
             part: part,
             run: run,
+            conversationId: conversationId,
             scrollController: scrollController,
             message: message,
           )
@@ -191,6 +201,7 @@ class WorkspaceToolDetailBody extends StatelessWidget {
             builder: (context, _) => _UnifiedDetail(
               part: part,
               run: run,
+              conversationId: conversationId,
               scrollController: scrollController,
               message: message,
             ),
@@ -257,13 +268,15 @@ class _UnifiedDetail extends StatefulWidget {
   const _UnifiedDetail({
     required this.part,
     required this.run,
-    required this.message,
+    required this.conversationId,
+    this.message,
     this.scrollController,
   });
 
   final WorkspaceToolPart part;
   final ToolRun? run;
-  final ChatMessage message;
+  final String? conversationId;
+  final ChatMessage? message;
   final ScrollController? scrollController;
 
   @override
@@ -479,7 +492,7 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
               path: log.path,
               displayName: l10n.workspaceToolSavedOutput,
               link: log.link,
-              conversationId: widget.message.conversationId,
+              conversationId: widget.conversationId,
             ),
           ),
         );
@@ -507,7 +520,7 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
                   path: file.path,
                   link: file.link,
                   isDirectory: file.isDirectory,
-                  conversationId: widget.message.conversationId,
+                  conversationId: widget.conversationId,
                 ),
             ],
           ),
@@ -584,11 +597,14 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
       controller: _scroll,
       slivers: [SliverMainAxisGroup(slivers: slivers)],
     );
-    final selection = isShell
+    final message = widget.message;
+    final selection = isShell && message != null
         ? AppSelectionArea(
-            message: widget.message,
-            quoteTextOnly: true,
-            onQuoteSelected: () => Navigator.of(context).pop(),
+            session: SelectionSession(
+              message: message,
+              source: message.content,
+              onQuoteSelected: () => Navigator.of(context).pop(),
+            ),
             child: scrollView,
           )
         : SelectionArea(child: scrollView);

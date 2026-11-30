@@ -64,7 +64,9 @@ class UpdateDetailBody extends StatelessWidget {
                   child: Text(
                     whatsNew
                         ? l.appUpdateNotes(release.version)
-                        : 'Kelivo ${release.version}',
+                        // The product's own name is not translated; the
+                        // version beside it is a number in every locale.
+                        : 'Cuplivo ${release.version}',
                     style: TextStyle(
                       fontSize: 18,
                       height: 24 / 18,

@@ -1,8 +1,8 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:Cuplivo/utils/protected_text.dart';
 import 'package:Cuplivo/utils/source_text_map.dart';
 import 'package:markstream/markstream_core.dart' show SourceSpan;
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../../core/models/message_part.dart';
 import '../utils/thinking_tag_parser.dart';
@@ -320,6 +320,9 @@ class TimelineVisibleBlock {
       imageKey = null,
       aspectRatio = null;
 
+  /// The pictures a `generate_image` call produced, drawn where the call is
+  /// rather than in a separate block: the reply's own order is the answer the
+  /// model gave, and a result belongs beside the step that asked for it.
   const TimelineVisibleBlock.chatImage(this.imageCallOrdinal)
     : text = null,
       uiSource = null,
@@ -432,10 +435,20 @@ String timelineToolStepKey({
 }
 
 /// Whether an image part starts a new render block, matching the renderer.
-bool timelineImagePartFlushesBlock(ImagePart part) =>
-    part.generationItemId == null &&
-    !part.unavailable &&
-    part.uri.trim().isNotEmpty;
+///
+/// An unavailable *picture* is hidden: there is nothing to show. An unavailable
+/// *promise* is still a promise — restore and LAN sync stamp `unavailable` on a
+/// part whose file was never written — and skipping it leaves the reply with a
+/// hole where the illustration was announced.
+bool timelineImagePartFlushesBlock(ImagePart part) {
+  if (part.uri.trim().isEmpty) return false;
+  // A photo the reader removed on purpose is a fact about the reply, not a
+  // missing file: the sentinel keeps a block so the placeholder can say so.
+  // Every other unavailable part without a promise stays hidden — a vanished
+  // import must not cost a placeholder in the reply.
+  if (part.uri == ImagePart.deleted.uri) return true;
+  return part.hasBytes ? !part.unavailable : true;
+}
 
 /// Project assistant timeline blocks using the same rules as the renderer:
 /// structured parts, or mixed reasoning+tool order with content-split fallback.
@@ -1227,7 +1240,7 @@ List<TimelineVisibleBlock> visibleAssistantTimeline(
 }) {
   final visible = <TimelineVisibleBlock>[];
   for (final block in projection.blocks) {
-    _appendVisibleAssistantBlock(
+    _appendVisibleAssistantBlocks(
       visible,
       block,
       showThinkingCards: showThinkingCards,
@@ -1239,7 +1252,9 @@ List<TimelineVisibleBlock> visibleAssistantTimeline(
   return visible;
 }
 
-void _appendVisibleAssistantBlock(
+/// A thinking block that owns an image call is split around it, so the pictures
+/// land between the steps that came before the call and the ones after it.
+void _appendVisibleAssistantBlocks(
   List<TimelineVisibleBlock> visible,
   TimelineProjectedBlock block, {
   required bool showThinkingCards,
@@ -1285,8 +1300,8 @@ class TimelineVisibilityCache {
   TimelineProjection? _projection;
   List<TimelineVisibleBlock> _visible = const [];
   final _visiblePrefixCounts = <int>[0];
-  Set<int> _imageCallOrdinals = const {};
   bool? _showThinkingCards, _showToolCards;
+  Set<int> _imageCallOrdinals = const {};
   int filteredBlockCount = 0;
 
   List<TimelineVisibleBlock> project(
@@ -1296,6 +1311,8 @@ class TimelineVisibilityCache {
     Set<int> imageCallOrdinals = const {},
     required bool Function(TimelineToolRef tool) isPendingApproval,
   }) {
+    // The ordinals decide where a block is split, so a changed set invalidates
+    // the memo exactly as a changed switch does.
     final canReuse =
         showToolCards &&
         setEquals(_imageCallOrdinals, imageCallOrdinals) &&
@@ -1312,20 +1329,20 @@ class TimelineVisibilityCache {
     _visiblePrefixCounts.length = prefix + 1;
     for (var i = prefix; i < projection.blocks.length; i++) {
       filteredBlockCount++;
-      _appendVisibleAssistantBlock(
+      _appendVisibleAssistantBlocks(
         visible,
         projection.blocks[i],
-        imageCallOrdinals: imageCallOrdinals,
         showThinkingCards: showThinkingCards,
         showToolCards: showToolCards,
+        imageCallOrdinals: imageCallOrdinals,
         isPendingApproval: isPendingApproval,
       );
       _visiblePrefixCounts.add(visible.length);
     }
-    _imageCallOrdinals = imageCallOrdinals;
     _projection = projection;
     _showThinkingCards = showThinkingCards;
     _showToolCards = showToolCards;
+    _imageCallOrdinals = imageCallOrdinals;
     return _visible = List.unmodifiable(visible);
   }
 }

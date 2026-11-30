@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/models/provider_oauth.dart';
-import 'package:Cuplivo/core/models/media_creation.dart';
 import 'package:Cuplivo/features/model/widgets/model_select_sheet.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
@@ -96,10 +95,8 @@ Future<void> _pumpModelSelector(
   String? limitProviderKey,
   String? initialProviderKey,
   String? initialModelId,
-  CreationModelSlot? creationSlot,
   TextScaler textScaler = TextScaler.noScaling,
   ValueChanged<ModelSelection?>? onSelected,
-  NotificationListenerCallback<ScrollUpdateNotification>? onScrollUpdate,
 }) async {
   await tester.pumpWidget(
     MultiProvider(
@@ -114,10 +111,7 @@ Future<void> _pumpModelSelector(
         theme: theme,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-          child: NotificationListener<ScrollUpdateNotification>(
-            onNotification: onScrollUpdate,
-            child: child!,
-          ),
+          child: child!,
         ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -130,7 +124,6 @@ Future<void> _pumpModelSelector(
                   final selection = await showModelSelector(
                     context,
                     limitProviderKey: limitProviderKey,
-                    creationSlot: creationSlot,
                     initialProviderKey: initialProviderKey,
                     initialModelId: initialModelId,
                   );
@@ -201,111 +194,7 @@ Future<void> _dismissModelSelector(WidgetTester tester) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'dragging the model sheet header expands above its opening height',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      final settings = await _settingsWithOnlyTestProviders(tester);
-      await _pumpModelSelector(tester, settings: settings);
-      await tester.pumpAndSettle();
-      final header = find.byKey(const ValueKey('model-selector-header'));
-      final top = tester.getTopLeft(header).dy;
-      await tester.dragFrom(
-        Offset(tester.getCenter(header).dx, top + 12),
-        const Offset(0, -130),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(header).dy, lessThan(top - 50));
-      Navigator.of(tester.element(header)).pop();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-  );
-
-  testWidgets(
-    'the model sheet can be dragged closed above a landscape keyboard',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(844, 390);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetViewInsets);
-      final settings = await _settingsWithOnlyTestProviders(tester);
-      await _pumpModelSelector(tester, settings: settings);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(TextField));
-      tester.view.viewInsets = const FakeViewPadding(bottom: 174);
-      await tester.pumpAndSettle();
-      final header = find.byKey(const ValueKey('model-selector-header'));
-      final list = find.byKey(const ValueKey('model-selector-list'));
-      final grip = tester.getRect(header).topCenter + const Offset(0, 12);
-      final drag = await tester.startGesture(grip);
-      await drag.moveBy(const Offset(0, 22));
-      await tester.pump();
-      await drag.moveBy(const Offset(0, 55));
-      await tester.pump();
-      expect(tester.getSize(list).height, greaterThan(40));
-      expect(tester.takeException(), isNull);
-      await drag.moveBy(const Offset(0, 220));
-      await drag.up();
-      await tester.pumpAndSettle();
-      expect(header, findsNothing);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-  );
-
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
-    testWidgets(
-      'image model picker keeps favorites inside its model type on $platform',
-      (tester) async {
-        debugDefaultTargetPlatformOverride = platform;
-        try {
-          tester.view.physicalSize = platform == TargetPlatform.iOS
-              ? const Size(390, 844)
-              : const Size(1100, 900);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          final settings = await _settingsWithOnlyTestProviders(tester);
-          addTearDown(settings.dispose);
-          await settings.setProviderConfig(
-            'provider-0',
-            _providerConfig('provider-0', 'Provider', [
-              'gpt-5',
-              'gpt-image-2',
-            ]).copyWith(
-              baseUrl: 'https://example.test/v1',
-              modelOverrides: {
-                'gpt-5': {'name': 'Pinned chat model'},
-                'gpt-image-2': {'name': 'Pinned image model'},
-              },
-            ),
-          );
-          await settings.togglePinModel('provider-0', 'gpt-5');
-          await settings.togglePinModel('provider-0', 'gpt-image-2');
-          ModelSelection? selection;
-          await _pumpModelSelector(
-            tester,
-            settings: settings,
-            creationSlot: CreationModelSlot.image,
-            onSelected: (value) => selection = value,
-          );
-          expect(find.text('Pinned chat model'), findsNothing);
-          expect(find.text('Pinned image model'), findsOneWidget);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Pinned image model'));
-          await tester.pumpAndSettle();
-          expect(selection?.modelId, 'gpt-image-2');
-          await tester.pumpWidget(const SizedBox());
-        } finally {
-          debugDefaultTargetPlatformOverride = null;
-        }
-      },
-    );
     testWidgets(
       'model picker uses custom icons for logical aliases on $platform',
       (tester) async {
@@ -377,25 +266,12 @@ void main() {
               apiKey: '',
               baseUrl: OAuthProvider.chatgpt.baseUrl,
               oauthProvider: OAuthProvider.chatgpt,
-              models: [
-                'enabled-model',
-                'disabled-model',
-                'gpt-image-2',
-                'sora-2',
-                'gemini-2.5-flash-image',
-              ],
+              models: ['enabled-model', 'disabled-model'],
               disabledModels: {'disabled-model'},
-              modelOverrides: {
-                'gpt-image-2': {'name': 'Standalone image'},
-                'sora-2': {'name': 'Standalone video'},
-                'gemini-2.5-flash-image': {'name': 'Gemini chat image'},
-              },
             ),
           );
           // Old/imported favorites must not bypass the disabled-model filter.
           await settings.togglePinModel('oauth', 'disabled-model');
-          await settings.togglePinModel('oauth', 'gpt-image-2');
-          await settings.togglePinModel('oauth', 'sora-2');
           await settings.setCurrentModel('oauth', 'enabled-model');
           await _pumpModelSelector(
             tester,
@@ -404,9 +280,6 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text('enabled-model'), findsOneWidget);
-          expect(find.text('Gemini chat image'), findsOneWidget);
-          expect(find.text('Standalone image'), findsNothing);
-          expect(find.text('Standalone video'), findsNothing);
           expect(
             find.textContaining('disabled-model', findRichText: true),
             findsNothing,
@@ -583,64 +456,6 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
-
-  // In the grouped list the card fits at 590 even though its bottom padding
-  // is clipped. At 550 the card itself is clipped. The limited list fits whole.
-  for (final (height, limited, shouldScroll) in const [
-    (590.0, false, false),
-    (550.0, false, true),
-    (844.0, true, false),
-  ]) {
-    final behavior = shouldScroll
-        ? 'reveals a partially visible selection'
-        : 'leaves a fully visible selection in place';
-    testWidgets(
-      'opening the model selector $behavior (height=$height, limited=$limited)',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = Size(390, height);
-        addTearDown(tester.view.reset);
-        final settings = await _settingsWithOnlyTestProviders(tester);
-        const modelId = 'provider-0-model-02';
-        final offsets = <double>[];
-        await _pumpModelSelector(
-          tester,
-          settings: settings,
-          initialProviderKey: 'provider-0',
-          initialModelId: modelId,
-          limitProviderKey: limited ? 'provider-0' : null,
-          onScrollUpdate: (notification) {
-            final list = notification.context
-                ?.findAncestorWidgetOfExactType<ScrollablePositionedList>();
-            if (list != null) offsets.add(notification.metrics.pixels);
-            return false;
-          },
-        );
-        await tester.pumpAndSettle();
-        try {
-          final card = find.ancestor(
-            of: find.text(modelId),
-            matching: find.byType(IosCardPress),
-          );
-          final viewport = tester.getRect(
-            find.byType(ScrollablePositionedList),
-          );
-          expect(
-            tester.getRect(card).bottom,
-            lessThanOrEqualTo(viewport.bottom),
-          );
-          // A short iOS list can overscroll and settle back at zero.
-          expect(
-            offsets,
-            shouldScroll ? contains(isNot(isZero)) : everyElement(isZero),
-          );
-        } finally {
-          await _dismissModelSelector(tester);
-        }
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-    );
-  }
 
   testWidgets(
     'mobile model selector keeps bottom current model fully visible without top alignment',

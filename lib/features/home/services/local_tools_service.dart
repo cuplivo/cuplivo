@@ -486,8 +486,6 @@ class LocalToolsService {
         return _askUserDefinition;
       case LocalToolNames.calculate:
         return _calculateDefinition;
-      case LocalToolNames.generateImage:
-        return generateImageDefinition;
       case LocalToolNames.delegate:
         return delegateDefinition;
       case LocalToolNames.awaitJob:

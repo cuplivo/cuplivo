@@ -197,7 +197,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get storageSpaceClearDisplacedDatabasesConfirmMessage =>
-      '이 보관된 이전 데이터베이스를 삭제할까요? Cuplivo가 데이터베이스를 재구축할 때 남긴 것으로, 해당 채팅 기록과 설정의 유일한 사본일 수 있습니다. 삭제 후에는 복구할 수 없습니다.';
+      '보관된 데이터베이스를 삭제할까요? Cuplivo가 데이터베이스를 재구축할 때 남겨둔 것으로, 해당 채팅과 설정의 유일한 사본일 수 있습니다. 이 작업은 되돌릴 수 없습니다.';
 
   @override
   String get storageSpaceRestoreTracesHint =>
@@ -1724,14 +1724,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get restartAppFailedMessage =>
-      'Cuplivo를 자동으로 재시작하지 못했습니다. 완전히 종료한 후 다시 실행하세요.';
+      'Cuplivo를 자동으로 재시작하지 못했습니다. 완전히 종료한 후 다시 열어 주세요.';
 
   @override
   String get backupRestoreRolledBackTitle => '복원이 롤백되었습니다';
 
   @override
   String get backupRestoreRolledBackContent =>
-      '복원을 완료하지 못했습니다. Cuplivo가 확인 후 기존 데이터를 유지했습니다.';
+      '복원을 완료하지 못했습니다. Cuplivo가 기존 데이터를 검증하여 보존했습니다.';
 
   @override
   String get backupRestoreDirectoryBlockedTitle => '복원이 폴더 해제를 기다리는 중입니다';
@@ -1748,7 +1748,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupRestoreFailureContent =>
-      'Cuplivo가 기존 또는 새 데이터 세트의 완전성을 확인하지 못해 채팅 데이터를 열지 않았습니다. Cuplivo를 종료한 후 다시 시도하세요. 문제가 반복되면 지원을 위해 진단 코드를 보관하세요.';
+      'Cuplivo가 완전한 기존 또는 새 데이터 세트를 검증하지 못해 채팅 데이터를 열지 않았습니다. Cuplivo를 종료하고 다시 시도하세요. 문제가 반복되면 지원을 위해 진단 코드를 보관하세요.';
 
   @override
   String get backupRestoreBusinessLeaseUnavailableTitle =>
@@ -1756,7 +1756,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupRestoreBusinessLeaseUnavailableContent =>
-      'Cuplivo의 데이터가 다른 앱 프로세스에서 아직 사용 중입니다. 다른 Cuplivo 창을 닫은 후 다시 시작하세요. 현재 프로세스는 채팅 데이터를 열지 않았습니다.';
+      'Cuplivo의 데이터가 다른 앱 프로세스에서 아직 사용 중입니다. 다른 Cuplivo 창을 닫은 후 재시작하세요. 이 프로세스는 채팅 데이터를 열지 않았습니다.';
 
   @override
   String get databaseUpgradeTitle => '채팅 데이터베이스 업데이트 중';
@@ -1785,7 +1785,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get restoreProgressWarning =>
-      '완료될 때까지 Cuplivo를 열어 두세요. 지금 닫으면 다음 실행 시 처음부터 다시 시작됩니다.';
+      '완료될 때까지 Cuplivo를 열어 두세요. 지금 닫으면 다음 실행 시 처음부터 다시 시작합니다.';
 
   @override
   String get restoreProgressStageCheckingBackup => '백업 확인 중';
@@ -1846,14 +1846,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get startupRecoveryResetFailed =>
-      '초기화에 실패했습니다. Cuplivo를 완전히 종료한 후 다시 열어 주세요.';
+      '재설정에 실패했습니다. Cuplivo를 완전히 종료한 후 다시 열어 주세요.';
 
   @override
   String get startupRecoveryResetDialogTitle => '빈 채팅 목록으로 시작할까요?';
 
   @override
   String get startupRecoveryResetDialogContent =>
-      '이 작업은 이전 채팅을 복구하지 않습니다. Cuplivo는 현재 데이터베이스와 기존 사본을 유지하고 새로운 빈 채팅 목록을 시작합니다. 채팅을 되찾으려면 취소하고 로컬 사본을 선택하세요.';
+      '이 작업은 이전 채팅을 복구하지 않습니다. Cuplivo는 현재 데이터베이스와 기존 사본을 보존하고 새 빈 채팅 목록을 시작합니다. 채팅을 되찾으려면 취소하고 로컬 사본을 선택하세요.';
 
   @override
   String get startupRecoveryResetDialogConfirm => '사본 유지하고 새로 시작';
@@ -1967,7 +1967,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get startupRecoveryDangerBody =>
-      '새로 시작하면 현재 데이터가 표시되지 않습니다. Cuplivo는 복구를 위해 기존 데이터베이스와 기존 사본을 보존합니다. 가능하면 먼저 데이터 사본을 내보내세요.';
+      '새로 시작하면 현재 데이터가 표시되지 않습니다. Cuplivo는 복구를 위해 이전 데이터베이스와 기존 사본을 보존합니다. 가능하면 먼저 데이터 사본을 내보내세요.';
 
   @override
   String get startupRecoveryResetAcknowledge =>
@@ -1989,7 +1989,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get startupDatabaseUpdateRequiredDowngradeStep1 =>
-      '최신 버전의 Cuplivo를 설치하고 열어서 설정 → 백업에서 백업 파일을 내보내세요.';
+      '최신 Cuplivo를 설치하고 연 다음 설정 → 백업에서 백업을 내보내세요.';
 
   @override
   String startupDatabaseUpdateRequiredDowngradeStep2(String url) {
@@ -2048,7 +2048,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String backupPageForwardCompatBody(int backupVersion, int currentVersion) {
-    return '이 백업은 더 새로운 버전의 Cuplivo에서 생성되었습니다(데이터 형식 $backupVersion, 현재 버전 지원 $currentVersion). 이전 버전에서 읽을 수 있는지 여부는 명시되지 않았습니다.\n\n계속할 수 있습니다. 현재 버전이 인식하지 못하는 내용은 건너뛰며 백업 파일 자체는 수정되지 않습니다. 하지만 새 버전에서 기존 데이터 저장 방식을 변경했다면 일부 내용이 잘못 가져와질 수 있습니다.\n\nCuplivo를 먼저 업데이트하는 것이 더 안전합니다.';
+    return '이 백업은 더 새로운 버전의 Cuplivo에서 생성되었으며(데이터 형식 $backupVersion, 현재 버전 지원 $currentVersion), 이전 버전에서 읽을 수 있는지 명시되어 있지 않습니다.\n\n계속할 수 있습니다. 현재 버전이 인식하지 못하는 항목은 건너뛰며 백업 파일 자체는 수정되지 않습니다. 하지만 새 버전에서 기존 데이터 저장 방식을 변경했다면 일부 콘텐츠가 잘못 가져와질 수 있습니다.\n\n먼저 Cuplivo를 업데이트하는 것이 더 안전합니다.';
   }
 
   @override
@@ -2293,7 +2293,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupPageIosSystemBackupNote =>
-      'Cuplivo의 로컬 데이터는 iCloud 기기 백업에 포함되지 않습니다. 기기를 변경하거나 앱을 삭제하기 전에 iCloud Drive 또는 Cuplivo 외부의 폴더에 백업하세요. \'내 iPhone > Cuplivo\'의 파일은 앱과 함께 삭제됩니다.';
+      'Cuplivo의 로컬 데이터는 iCloud 기기 백업에서 제외됩니다. 기기를 변경하거나 앱을 삭제하기 전에 iCloud Drive 또는 Cuplivo 외부의 다른 폴더에 백업하세요. \'내 iPhone > Cuplivo\'의 파일은 앱과 함께 삭제됩니다.';
 
   @override
   String get backupPageImportFromCherryStudio => 'Cherry Studio에서 가져오기';
@@ -4350,11 +4350,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get providerSponsorSeanAiDescription =>
-      '가입이나 API 키 없이 20회 무료 체험으로 바로 채팅을 시작하세요. 공식 웹사이트의 월간 요금제는 크레딧을 따지지 않고 무제한 채팅을 제공합니다. 가입하고 매일 출석하면 무료 크레딧을 받을 수 있습니다. 입몽(入梦), DeepSeek, Gemini, Claude 등 인기 모델을 통해 대화 동반, 창작 글쓰기, 일상 채팅을 즐길 수 있습니다.';
+      '가입이나 API 키 없이 20회 무료 체험으로 바로 채팅을 시작하세요. 공식 웹사이트의 월간 요금제는 크레딧 걱정 없이 무제한 채팅을 제공합니다. 가입하고 매일 출석하면 무료 크레딧을 받을 수 있습니다. 入梦, DeepSeek, Gemini, Claude 등 인기 모델을 동반, 창작 글쓰기, 일상 대화에 활용할 수 있습니다.';
 
   @override
   String get providerSponsorMumuApiDescription =>
-      'Mumu API는 정품 GPT, Claude, Gemini 등 주요 모델에 안정적으로 직접 연결되며, 1:1 투명 크레딧 환율과 대화 미저장 정책을 제공합니다.\nkelivo를 입력하고 독점 한정 크레딧을 받으세요!';
+      'Mumu API는 정품 GPT, Claude, Gemini 등 주요 모델에 직접적이고 안정적으로 접속할 수 있으며, 투명한 1:1 크레딧 환산과 대화 미저장을 제공합니다.\nkelivo를 입력하고 독점 한정 크레딧을 받으세요!';
 
   @override
   String get providerSponsorXinyunDescription =>
@@ -5354,7 +5354,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutPageCuplivoSearchUnlocked => '이름 없는 문이 살짝 열렸습니다. 설정에서 찾아보세요.';
 
   @override
-  String get aboutPageCuplivoSearchAlreadyUnlocked => '이미 이 문을 열어본 적이 있습니다.';
+  String get aboutPageCuplivoSearchAlreadyUnlocked => '이미 이 문을 지나왔습니다.';
 
   @override
   String get aboutPageAppName => 'Cuplivo';
@@ -5684,7 +5684,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => '자';
 
   @override
-  String get textAttachmentReadLimitTitle => '텍스트 첨부 파일 읽기 제한 (MiB)';
+  String get textAttachmentReadLimitTitle => '텍스트 첨부 파일 읽기 한도(MiB)';
 
   @override
   String get textAttachmentReadLimitHint =>
@@ -5757,7 +5757,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopShowWindowPinButtonDescription =>
-      '창 고정은 직접 해제하거나 Cuplivo를 종료할 때까지 유지되며, 버튼을 숨겨도 계속 적용됩니다.';
+      '고정은 직접 해제하거나 Cuplivo를 종료할 때까지 유지되며, 버튼을 숨겨도 계속 적용됩니다.';
 
   @override
   String get desktopPinWindow => '창을 항상 위에 유지';
@@ -7014,7 +7014,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get healthDataSettingsDescription =>
-      '현재 어시스턴트가 일상 대화에서 사용할 수 있는 HealthKit 신호입니다. 스위치는 Cuplivo가 읽기를 시도할 수 있는 범위를 제어하며, 실제 접근 권한은 여전히 iOS가 관리합니다.';
+      '현재 어시스턴트가 일상 대화에서 사용할 수 있는 HealthKit 신호입니다. 스위치는 Cuplivo가 읽기를 시도할 수 있는 범위를 나타내며, 실제 접근 권한은 iOS에서 관리합니다.';
 
   @override
   String healthDataSettingsBadge(int selected, int total) {
@@ -8919,11 +8919,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get migrationIntroSubtitle =>
-      'Cuplivo가 채팅 기록을 더 빠른 SQLite 데이터베이스로 이전합니다. 데이터 일관성을 유지하기 위해 앱이 열리기 전에 업그레이드가 실행됩니다.';
+      'Cuplivo가 채팅 기록을 더 빠른 SQLite 데이터베이스로 이전합니다. 데이터 일관성을 위해 앱을 열기 전에 업그레이드가 실행됩니다.';
 
   @override
   String get migrationBackupNote =>
-      '마이그레이션 시작 전에 설정, 채팅 기록, 로컬 파일을 포함한 ZIP 백업을 내보냅니다.';
+      '이전을 시작하기 전에 설정, 채팅 기록, 로컬 파일을 포함한 ZIP 백업을 먼저 내보냅니다.';
 
   @override
   String get migrationPerformanceNote =>
@@ -8970,7 +8970,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get migrationMigratingSubtitle =>
-      '대용량 기록이 메모리를 과부하시키지 않도록 대화와 메시지를 일괄로 기록하는 중입니다. 마이그레이션이 완료될 때까지 Cuplivo를 포그라운드에 유지하세요.';
+      '대용량 기록이 메모리를 과부하하지 않도록 대화와 메시지를 일괄로 기록하는 중입니다. 이전이 끝날 때까지 Cuplivo를 포그라운드에 유지하세요.';
 
   @override
   String migrationBackingUpDetail(String fileName) {
@@ -9029,7 +9029,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get migrationCompleteSubtitle =>
-      '채팅 기록이 이제 SQLite에 저장됩니다. 업그레이드된 앱으로 들어가려면 Cuplivo를 다시 시작하세요.';
+      '채팅 기록이 이제 SQLite에 저장되었습니다. 업그레이드된 앱으로 들어가려면 Cuplivo를 재시작하세요.';
 
   @override
   String get migrationConversationCount => '대화';
@@ -9073,7 +9073,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get migrationSkipDialogMessage =>
-      'Cuplivo가 빈 채팅 데이터베이스로 시작됩니다. 기존 채팅 기록은 디스크에 남아 있지만(.retired 접미사로 이름 변경) 마이그레이션되지 않으며 앱에 표시되지 않습니다. 나중에 복구하려면 백업 ZIP을 사용하세요.';
+      'Cuplivo가 빈 채팅 데이터베이스로 시작됩니다. 기존 채팅 기록은 디스크에 남아 있지만(.retired 접미사로 이름 변경됨) 이전되지 않으며 앱에 표시되지 않습니다. 나중에 복구해야 한다면 백업 ZIP을 사용하세요.';
 
   @override
   String get migrationSkipDialogCancel => '취소';
@@ -9510,7 +9510,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get localSnapshotEnabledSubtitle =>
-      'Cuplivo가 이 기기에 데이터베이스 사본을 주기적으로 저장하여 데이터가 단 하나만 존재하지 않도록 합니다.';
+      'Cuplivo가 주기적으로 이 기기에 데이터베이스 사본을 저장하므로 데이터가 단 하나만 존재하지 않습니다.';
 
   @override
   String get localSnapshotIntervalTitle => '주기';
@@ -9619,7 +9619,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get localSnapshotCopiesScopeNote =>
-      '로컬 복사본은 이 기기에만 저장됩니다. 앱 내 데이터 손상이나 실수로 인한 삭제는 방지할 수 있지만, 기기 분실이나 Cuplivo 제거로 인한 손실은 방지할 수 없습니다. 이를 위해서는 WebDAV 또는 S3 백업을 사용하세요.';
+      '로컬 사본은 이 기기에만 존재합니다. 앱 내부의 데이터 손상은 방지하지만 기기 분실이나 Cuplivo 삭제로 인한 손실은 막지 못합니다. 이를 위해서는 WebDAV 또는 S3 백업을 사용하세요.';
 
   @override
   String get localSnapshotOriginAutomatic => '자동';
@@ -9664,7 +9664,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get localSnapshotNoText => '미리 볼 텍스트가 없습니다';
 
   @override
-  String get localSnapshotPreviewTooNew => '이 복사본을 보려면 Cuplivo를 업데이트하세요.';
+  String get localSnapshotPreviewTooNew => '이 사본을 보려면 Cuplivo를 업데이트하세요.';
 
   @override
   String get localSnapshotPreviewInvalid => '이 복사본을 검증할 수 없습니다.';
@@ -10371,7 +10371,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get workspaceEnvUpToDate => '최신 상태입니다';
 
   @override
-  String get workspaceEnvRestartBanner => '완료하려면 Cuplivo를 재시작하세요';
+  String get workspaceEnvRestartBanner => '설치를 완료하려면 Cuplivo를 재시작하세요';
 
   @override
   String get workspaceEnvDetectingMirrors => '가장 빠른 미러 감지 중…';
@@ -11679,7 +11679,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get workspaceExternalStorageMessage =>
-      '작업 공간과 Shell에서 외부 폴더를 읽고 쓰려면 Android 설정에서 Cuplivo의 파일 관리 권한을 허용하세요. Android 11 이상에서는 \'모든 파일 접근 권한\'을 켠 다음, 마운트할 기기 내 폴더를 선택하세요.';
+      '작업 공간과 Shell에서 외부 폴더를 읽고 쓰려면 Android 설정에서 Cuplivo의 파일 관리 권한을 허용하세요. Android 11 이상에서는 모든 파일 접근 권한을 활성화한 후 마운트할 기기 내 폴더를 선택하세요.';
 
   @override
   String get workspaceExternalGrantAccess => '권한 허용';
@@ -12249,7 +12249,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get startupRecoverySnapshotBody =>
-      '데이터베이스를 열 수 없더라도 이 기기의 스냅샷을 선택해 대화와 설정을 복구할 수 있습니다. Cuplivo를 제거하지 마세요. 제거하면 이 스냅샷도 함께 삭제됩니다.';
+      '데이터베이스를 열 수 없더라도 이 기기의 스냅샷을 선택해 채팅과 설정을 복구할 수 있습니다. Cuplivo를 삭제하지 마세요. 삭제하면 이 스냅샷도 함께 제거됩니다.';
 
   @override
   String get startupRecoverySnapshotEmpty =>
@@ -12260,7 +12260,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String startupRecoverySnapshotConfirm(String when) {
-    return '대화와 설정을 $when 스냅샷으로 복구할까요? 이 스냅샷 이후의 변경 사항은 포함되지 않습니다. 기존 첨부 파일과 스냅샷은 유지되며, 복구를 완료하려면 Cuplivo가 다시 시작됩니다.';
+    return '채팅과 설정을 $when 시점의 스냅샷으로 복구할까요? 이 스냅샷 이후의 변경 사항은 포함되지 않습니다. 기존 첨부 파일과 스냅샷은 유지되며, 복구를 완료하기 위해 Cuplivo가 재시작됩니다.';
   }
 
   @override
@@ -12270,7 +12270,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get startupRecoverySnapshotReady =>
-      '스냅샷이 준비되었습니다. 복구를 완료하려면 Cuplivo를 다시 시작하세요.';
+      '스냅샷이 준비되었습니다. 복구를 완료하려면 Cuplivo를 재시작하세요.';
 
   @override
   String get scheduledTasksTitle => '예약 작업';
@@ -12524,7 +12524,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scheduledTasksDesktopReliability =>
-      '작업은 Cuplivo가 실행 중일 때만 실행되며, 최소화되거나 시스템 트레이에 있을 때도 포함됩니다. 앱 종료 또는 컴퓨터 절전 중 놓친 시간은 건너뜁니다. Cuplivo는 자동으로 시작되지 않습니다.';
+      '작업은 최소화되거나 시스템 트레이에 있는 경우를 포함해 Cuplivo가 실행 중일 때만 실행됩니다. 앱 종료 또는 컴퓨터 절전 중 놓친 시간은 건너뜁니다. Cuplivo는 자동으로 시작되지 않습니다.';
 
   @override
   String get scheduledTasksDesktopExecutionDetail =>
@@ -12903,7 +12903,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scheduledTasksIOSDetail =>
-      'iOS 백그라운드 제한으로 인해 Cuplivo는 지정된 시간에 자동으로 깨어나 모델을 실행할 수 없습니다. 대신 앱이 실행될 수 있을 때 콘텐츠를 미리 준비하고, 시스템이 예정된 시간에 알림을 표시합니다. 다음 한 번의 결과만 준비됩니다. 앱을 나간 후에는 준비가 완료되지 않을 수 있으며, 이후 작업은 Cuplivo를 다시 열어야 준비됩니다.';
+      'iOS 백그라운드 제한으로 인해 Cuplivo가 지정된 시간에 깨어나 모델을 실행할 수 없습니다. 대신 앱이 실행될 수 있을 때 콘텐츠를 미리 준비하고, 시스템이 예정된 시간에 알림을 표시합니다. 다음 발생 건만 준비됩니다. 앱을 나간 후 준비가 완료되지 않을 수 있으며, 이후 발생 건을 준비하려면 Cuplivo를 다시 여세요.';
 
   @override
   String get scheduledTasksContextPolicy => '대화 컨텍스트';
@@ -12967,8 +12967,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scheduledTasksCancelled => '취소됨';
 
   @override
-  String get scheduledTasksReminderBody =>
-      '예약된 작업 시간이 되었습니다. Cuplivo를 열어 계속하세요.';
+  String get scheduledTasksReminderBody => '예약된 작업 시간입니다. Cuplivo를 열어 계속하세요.';
 
   @override
   String get scheduledTasksResultBody => '예약된 작업 결과가 준비되었습니다.';
@@ -12982,7 +12981,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scheduledTasksAllowPreparationTip =>
-      'Cuplivo가 실행될 수 있을 때 다음 작업 결과를 미리 생성하며, 만료 전에는 채팅에 표시되지 않습니다. 텍스트만 사용하고 도구, 첨부 파일 또는 사용자 지정 요청 본문은 사용하지 않습니다. 모델 호출로 비용이 발생할 수 있습니다.';
+      'Cuplivo가 실행될 수 있을 때 예정된 시간 전에 다음 결과를 미리 생성합니다. 결과는 시간이 될 때까지 채팅에 표시되지 않습니다. 준비는 텍스트만 사용하며 도구, 첨부 파일, 사용자 지정 요청 본문은 사용하지 않습니다. 모델 요금이 발생할 수 있습니다.';
 
   @override
   String get scheduledTasksContextPolicyTip =>
@@ -12990,7 +12989,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scheduledTasksPreparationWindowTip =>
-      '작업 시간 전 최대 24시간까지 준비를 시작할 수 있습니다. 예를 들어 다음 날 아침 알림이라면 전날 정오에 Cuplivo를 열었을 때 준비할 기회가 생깁니다. 시간이 길수록 준비 기회는 많아지지만 내용이 더 일찍 오래될 수 있습니다. 작업 시간을 변경하지 않으며 백그라운드 정기 실행을 보장하지도 않습니다. 「지금 준비」는 이 자동 대기 시간과 모든 시도 제한을 우회합니다.';
+      '예정된 시간 전 몇 시간부터 준비를 시작할 수 있는지 설정합니다(최대 24시간). 예를 들어 다음 날 아침 알림을 위해 정오에 Cuplivo를 열면 준비할 기회가 생깁니다. 시간이 길수록 준비 기회는 늘지만 결과가 덜 최신일 수 있습니다. 예정된 시간을 변경하지 않으며 백그라운드 실행을 보장하지도 않습니다. 지금 준비는 이 자동 대기 기간과 모든 시도 제한을 우회합니다.';
 
   @override
   String get scheduledTasksPreparationAttemptsTip =>
@@ -13002,7 +13001,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scheduledTasksUnavailableTip =>
-      '사용 가능한 준비 결과가 없고 작업 시간에 작업을 실행할 수 없으면 알림을 보내거나 이번 회차를 건너뜁니다. 알림에는 모델이 생성한 답변이 포함되지 않으며 알림이 활성화되어 있어야 합니다. 작업 시간에 Cuplivo가 열려 있으면 그때 작업을 실행할 수 있습니다.';
+      '준비된 결과가 없고 예정된 시간에 작업을 실행할 수 없으면 알림을 보내거나 이번 발생 건을 건너뜁니다. 알림에는 생성된 답변이 포함되지 않으며 알림이 활성화되어 있어야 합니다. 예정된 시간에 Cuplivo가 열려 있으면 그때 작업을 실행할 수 있습니다.';
 
   @override
   String get scheduledTasksNotifyTip =>
@@ -13185,14 +13184,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get phoneControlAssistantHint =>
-      '두 가지 권한이 모두 필요합니다: 시스템 접근성 설정에서 Cuplivo 휴대폰 제어를 활성화한 다음, 어시스턴트의 로컬 도구에서 휴대폰 제어를 활성화하세요(대화 도구 메뉴에서도 가능). 각 어시스턴트는 개별적으로 구성됩니다. 작업을 실행하는 동안 휴대폰 잠금을 해제해 두세요.';
+      '두 가지 권한이 모두 필요합니다. 시스템 접근성 설정에서 Cuplivo 휴대폰 제어를 활성화한 다음, 어시스턴트의 로컬 도구에서 휴대폰 제어를 활성화하세요(채팅 도구 메뉴에서도 가능). 각 어시스턴트는 별도로 구성됩니다. 작업을 실행하는 동안 휴대폰 잠금을 해제해 두세요.';
 
   @override
   String get phoneControlRestrictedTitle => '접근성 스위치를 사용할 수 없나요?';
 
   @override
   String get phoneControlRestrictedHint =>
-      '일부 다운로드한 APK의 경우 Android에서 먼저 앱 정보 메뉴에서 \'제한된 설정 허용\'이 필요합니다. 탭하여 Cuplivo 앱 정보를 연 다음 접근성 설정으로 돌아오세요.';
+      '일부 다운로드한 APK의 경우 Android에서 먼저 앱 정보 메뉴의 \'제한된 설정 허용\'이 필요합니다. 탭하여 Cuplivo 앱 정보를 연 후 접근성 설정으로 돌아오세요.';
 
   @override
   String get phoneControlEnableAssistant => '이 어시스턴트가 휴대폰 제어를 사용하도록 허용';
@@ -13387,7 +13386,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryMissingDataBody =>
-      'Cuplivo가 현재 채팅 데이터베이스를 찾지 못했습니다. 로딩을 일시 중지했으며 빈 데이터베이스를 새로 만들지 않았습니다. 아래에서 이전 사본을 찾아볼 것이며, 기존 파일은 유지됩니다.';
+      '현재 채팅 데이터베이스를 찾을 수 없습니다. Cuplivo가 로딩을 일시 중지했으며 빈 데이터베이스를 생성하지 않았습니다. 아래에서 이전 사본을 찾아보겠습니다. 기존 파일은 유지됩니다.';
 
   @override
   String get recoveryEmptyDataTitle => '현재 채팅 기록이 비어 있습니다';
@@ -13429,7 +13428,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryStorageFailureBody =>
-      '데이터 업데이트를 완료하지 못했습니다. 원본 데이터는 유지되었습니다. Cuplivo를 다시 열거나 아래에서 로컬 사본을 선택해 복구해 보세요.';
+      '데이터 업데이트를 완료하지 못했습니다. 원본 데이터는 보존되었습니다. Cuplivo를 다시 열거나 아래에서 로컬 복사본을 선택해 복구해 보세요.';
 
   @override
   String get recoveryProtectingTitle => '채팅 데이터베이스 보호 중';
@@ -13454,7 +13453,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryStorageInsufficientSpaceBody =>
-      '데이터를 안전하게 준비하기에 저장 공간이 부족합니다. 시스템 설정에서 공간을 확보한 뒤 Cuplivo를 다시 열거나 아래 사본을 다시 확인하세요. Cuplivo를 설치된 상태로 두고 데이터와 로컬 사본을 그대로 유지하세요.';
+      '데이터를 안전하게 준비할 저장 공간이 부족합니다. 시스템 설정에서 공간을 확보한 뒤 Cuplivo를 다시 열거나 아래 복사본을 다시 확인하세요. Cuplivo를 삭제하지 말고 데이터와 로컬 복사본을 그대로 두세요.';
 
   @override
   String get migrationFreshStartTitle => '새로 시작할 준비가 되었습니다';
@@ -13536,7 +13535,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupEncryptionUnsupported =>
-      '이 암호화된 백업을 사용하려면 더 새로운 버전의 Cuplivo가 필요합니다.';
+      '이 암호화된 백업은 더 새로운 버전의 Cuplivo가 필요합니다.';
 
   @override
   String get backupProgressEncrypting => '백업 암호화 중';
@@ -15370,7 +15369,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get toolPermissionRequestApprovalDesc =>
-      '작업 공간 외부 파일 접근, 데스크톱 명령 및 기타 승인이 필요한 도구는 실행 전에 확인합니다.';
+      '작업 공간 외부 파일 접근, 데스크톱 명령 실행 및 승인이 필요한 다른 도구는 실행 전에 Cuplivo가 확인합니다.';
 
   @override
   String get contextLimitedInputHint =>
@@ -15429,7 +15428,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '아래 디렉터리의 유지된 사본을 제거할까요? 현재 디렉터리의 데이터는 유지되며, 이동 후 변경된 파일은 삭제되지 않습니다.';
 
   @override
-  String get dataDirectoryMoving => '데이터 이동 및 검증 중… Cuplivo를 열어 두세요.';
+  String get dataDirectoryMoving => '데이터를 이동하고 검증하는 중… Cuplivo를 열어 두세요.';
 
   @override
   String get dataDirectoryStartupFailed => '데이터 디렉터리를 열 수 없습니다';
@@ -15473,7 +15472,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dataDirectoryGenericError =>
-      '작업을 완료하지 못했습니다. 디스크 여유 공간, 폴더 권한, 다른 Cuplivo 프로세스 실행 여부를 확인한 후 다시 시도하세요. 기존 데이터는 보관되었습니다.';
+      '작업을 완료하지 못했습니다. 디스크 여유 공간, 폴더 권한, 다른 Cuplivo 프로세스 실행 여부를 확인한 뒤 다시 시도하세요. 기존 데이터는 보존되었습니다.';
 
   @override
   String get dataDirectoryCancelHint =>
@@ -15718,7 +15717,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryGuideBody =>
-      'Cuplivo가 데이터 로드를 일시 중지했습니다. 로컬 사본을 찾아 복구할 항목을 선택할 수 있도록 합니다. 기존 파일은 유지됩니다.';
+      'Cuplivo가 데이터 로드를 일시 중지했습니다. 로컬 복사본을 찾아 복구할 항목을 선택할 수 있게 합니다. 기존 파일은 보존됩니다.';
 
   @override
   String get recoverySpaceTitle => '약간의 여유 공간이 필요합니다';
@@ -15739,7 +15738,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryRestoreRetryBody =>
-      '복구를 완료하지 못했습니다. 선택한 사본은 유지되었습니다. 로컬 사본을 다시 확인하거나 Cuplivo를 다시 열어 계속하세요.';
+      '복구를 완료하지 못했습니다. 선택한 복사본은 보존되었습니다. 로컬 복사본을 다시 확인하거나 Cuplivo를 다시 열어 계속하세요.';
 
   @override
   String recoverySpaceAmount(String required, String available) {
@@ -15748,7 +15747,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recoveryCopiesNeedUpdate =>
-      '일부 사본은 최신 버전의 Cuplivo에서 생성되었습니다. 해당 사본을 복구하려면 Cuplivo를 업데이트하세요. 이 사본들은 유지되었습니다.';
+      '일부 복사본은 더 새로운 버전의 Cuplivo에서 만들어졌습니다. 복구하기 전에 Cuplivo를 업데이트하세요. 해당 복사본은 보존되었습니다.';
 
   @override
   String get imageContextAllowRecall => '모델이 이미지를 다시 불러오도록 허용';
@@ -16401,22 +16400,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String requestBudgetSingleError(int index, String actual, String limit) {
-    return 'Cuplivo 로컬 사전 검사: 이미지 $index의 인코딩 크기가 $actual로 단일 이미지 한도 $limit을(를) 초과했습니다.';
+    return 'Cuplivo 로컬 사전 검사: 이미지 $index의 인코딩 크기가 $actual로, 단일 이미지 한도 $limit을(를) 초과했습니다.';
   }
 
   @override
   String requestBudgetTotalError(String actual, String limit) {
-    return 'Cuplivo 로컬 사전 검사: 인코딩된 이미지 합계가 $actual로 이미지 예산 $limit을(를) 초과했습니다.';
+    return 'Cuplivo 로컬 사전 검사: 인코딩된 이미지 합계가 $actual로, 이미지 예산 $limit을(를) 초과했습니다.';
   }
 
   @override
   String requestBudgetCountError(String actual, int limit) {
-    return 'Cuplivo 로컬 사전 검사: 요청에 이미지가 $actual개 포함되어 한도 $limit개를 초과했습니다.';
+    return 'Cuplivo 로컬 사전 검사: 요청에 이미지가 $actual장 포함되어 한도 $limit장을(를) 초과했습니다.';
   }
 
   @override
   String requestBudgetBodyError(String actual, String limit) {
-    return 'Cuplivo 로컬 사전 검사: 전체 요청 본문이 $actual로 요청 본문 예산 $limit을(를) 초과했습니다.';
+    return 'Cuplivo 로컬 사전 검사: 전체 요청 본문이 $actual로, 요청 본문 예산 $limit을(를) 초과했습니다.';
   }
 
   @override
@@ -16999,14 +16998,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopAutostartHiddenDescription =>
-      '시작 시 실행과 트레이 아이콘이 필요합니다. Cuplivo를 직접 열면 창이 계속 표시됩니다.';
+      '시작 시 실행과 트레이 아이콘이 필요합니다. Cuplivo를 직접 열면 창이 표시됩니다.';
 
   @override
   String get desktopAutostartUnsupported => '시작 시 실행은 macOS 13 이상이 필요합니다.';
 
   @override
   String get desktopAutostartError =>
-      '시작 설정을 적용할 수 없습니다. 시스템 시작 항목 또는 로그인 항목 설정에서 이 앱을 확인한 후 다시 시도하세요.';
+      '시작 설정을 적용하지 못했습니다. 시스템 시작 프로그램 또는 로그인 항목 설정에서 이 앱을 확인한 뒤 다시 시도하세요.';
 
   @override
   String get compressionOutputBudget => '총 출력 한도 (토큰)';
@@ -17106,7 +17105,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get storageAttachmentImageCopiesPending =>
-      '이미지가 삭제되었습니다. Cuplivo가 대화 사본 정리를 다시 시도합니다.';
+      '이미지가 삭제되었습니다. Cuplivo가 대화 복사본 정리를 다시 시도합니다.';
 
   @override
   String get storageAttachmentImageFrozen =>
@@ -17404,7 +17403,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupAutoEnableHint =>
-      '예정된 시각이 되면 앱이 포그라운드에 있을 때 Cuplivo가 백업합니다. 앱이 닫히거나 종료되면 백업이 계속 실행되지 않으며 이어서 진행되지도 않습니다. 앱을 다시 열었을 때 아직 예정 시각이 지났다면 전체 백업을 한 번만 실행합니다.';
+      '예약 시간이 되면 앱이 포그라운드에 있을 때 Cuplivo가 백업합니다. 앱이 닫히거나 종료되면 백업이 계속 실행되지 않으며 이어서 재개되지 않습니다. 다음에 앱을 열 때 여전히 기한이 지났다면 전체 백업을 한 번 실행합니다.';
 
   @override
   String get backupAutoDestinationTitle => '자동 백업 위치';
@@ -17453,11 +17452,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupAutoLocalDirUnavailable =>
-      '선택한 폴더에 쓸 수 없습니다. 폴더가 여전히 사용 가능한지 확인하거나 다른 폴더를 선택하세요. Cuplivo는 저장된 위치를 임의로 변경하지 않습니다.';
+      '선택한 폴더에 쓸 수 없습니다. 폴더가 여전히 사용 가능한지 확인하거나 다른 폴더를 선택하세요. 저장된 위치는 Cuplivo가 임의로 변경하지 않습니다.';
 
   @override
   String get backupAutoLocalDirPermission =>
-      '선택한 폴더에 쓸 권한이 없습니다. 폴더를 다시 선택하세요. Cuplivo는 저장된 위치를 임의로 변경하지 않습니다.';
+      '선택한 폴더에 쓸 권한이 없습니다. 폴더를 다시 선택하세요. 저장된 위치는 Cuplivo가 임의로 변경하지 않습니다.';
 
   @override
   String get backupAutoLocalDirFull =>
@@ -17465,7 +17464,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupAutoLocalBookmarkLost =>
-      'Cuplivo가 선택한 폴더에 접근할 수 없습니다. 폴더를 다시 선택하세요. 저장된 위치는 자동으로 변경되지 않습니다.';
+      '선택한 폴더에 접근할 수 없습니다. 폴더를 다시 선택하세요. 저장된 위치는 자동으로 변경되지 않습니다.';
 
   @override
   String get backupAutoNextTitle => '다음 자동 백업';
@@ -17528,14 +17527,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupMacKeychainNeedsUnlock =>
-      'macOS에서 로그인 키체인을 잠금 해제하지 못했습니다. 키체인 접근을 열어 \'로그인\'을 잠금 해제한 후 Cuplivo에서 다시 시도하세요.';
+      'macOS가 로그인 키체인을 잠금 해제하지 못했습니다. 키체인 접근을 열어 \'로그인\'을 잠금 해제한 뒤 Cuplivo에서 다시 시도하세요.';
 
   @override
   String get backupMacOpenKeychainAccess => '키체인 접근 열기';
 
   @override
   String get backupMacKeychainAccessDenied =>
-      'macOS에서 백업 비밀번호 접근이 거부되었습니다. 시스템 프롬프트가 나타나면 Cuplivo의 접근을 허용해 주세요. 키체인 접근에서 기본 키체인과 비밀번호 항목의 권한을 확인할 수도 있습니다.';
+      'macOS가 백업 비밀번호 접근을 거부했습니다. 시스템 프롬프트가 나타나면 Cuplivo의 접근을 허용하세요. 키체인 접근에서 기본 키체인과 비밀번호 항목의 권한을 확인할 수도 있습니다.';
 
   @override
   String get worldBookGroupActions => '그룹 작업';
@@ -18026,7 +18025,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationModelUnknown =>
-      'Cuplivo에 이 모델의 정보가 없어 일반적인 매개변수로 채웠습니다. 공급자 문서를 참고하여 수정할 수 있습니다.';
+      'Cuplivo가 일반적인 매개변수를 채웠습니다. 공급자 문서를 참고해 조정할 수 있습니다.';
 
   @override
   String get creationMaxPerRequest => '요청당 최대 생성 수';
@@ -19015,14 +19014,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get appUpdateAndroidHint =>
-      '메시지가 표시되면 패키지 설치 프로그램을 선택하세요. 설치하는 동안 Cuplivo가 종료됩니다. 설치가 완료되면 열기를 눌러 대화로 돌아오세요.';
+      '묻는 경우 패키지 설치 프로그램을 선택하세요. 설치 중 Cuplivo가 닫힙니다. 설치가 끝나면 열기를 눌러 대화로 돌아오세요.';
 
   @override
   String get appUpdatePermission => 'Cuplivo의 업데이트 설치 허용';
 
   @override
   String get appUpdatePermissionHint =>
-      'Android에서 Cuplivo가 자체 업데이트를 설치하려면 “알 수 없는 앱 설치” 권한이 필요합니다.';
+      'Android에서는 Cuplivo가 자체 업데이트를 설치하려면 \'알 수 없는 앱 설치\' 권한이 필요합니다.';
 
   @override
   String get appUpdatePermissionOpen => '설정 열기';
@@ -19043,7 +19042,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get appUpdateBusyHint =>
-      '지금 다시 시작하면 답변이 중단됩니다. 답변이 끝날 때까지 기다린 후 Cuplivo가 자동으로 다시 시작하고 업데이트할 수 있습니다.';
+      '지금 재시작하면 응답이 중단됩니다. 응답이 끝날 때까지 기다린 뒤 Cuplivo가 재시작하고 업데이트할 수 있습니다.';
 
   @override
   String get appUpdateRestartNow => '그래도 다시 시작';
@@ -19093,7 +19092,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get appUpdateManualLinux =>
-      '폴더를 열고 새 AppImage를 Cuplivo를 보관하는 쓰기 가능한 위치로 옮긴 후, 그곳에서 실행하세요.';
+      '폴더를 열고 새 AppImage를 Cuplivo를 보관하는 쓰기 가능한 위치로 옮기세요. 그곳에서 실행하세요.';
 
   @override
   String get appUpdateOpenFolder => '폴더 열기';
@@ -19211,7 +19210,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantEditDescriptionTip =>
-      '그룹 채팅과 하위 에이전트 조정 시에만 참고됩니다. 이 기능을 쓰지 않으면 비워 두세요.';
+      '그룹 채팅과 서브에이전트 예약 시에만 참고됩니다. 둘 다 사용하지 않으면 비워 두세요.';
 
   @override
   String get assistantEditDescriptionHint => '예: 요구 사항을 SQL로 작성하고 실행 계획 설명';
@@ -19263,7 +19262,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get markdownExportReducedResolution =>
-      '문서가 길어 한 장의 이미지에 담기도록 해상도를 낮췄습니다';
+      '문서가 길어 한 장의 이미지에 맞추기 위해 낮은 해상도로 그렸습니다';
 
   @override
   String get markdownExportExportImage => '이미지 내보내기';
@@ -19272,7 +19271,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get markdownExportDropHint => '놓아서 Markdown 가져오기';
 
   @override
-  String get markdownExportUnsupportedFile => 'Markdown 텍스트 파일만 지원합니다';
+  String get markdownExportUnsupportedFile => 'Markdown 텍스트 파일만 지원됩니다';
 
   @override
   String get markdownExportReadFailed => '이 파일을 읽을 수 없습니다';
@@ -19296,7 +19295,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupPageTargetKelivoNote =>
-      'Kelivo에서 가져올 수 있지만 그룹 채팅 데이터는 사라집니다';
+      'Kelivo에서 가져올 수 있지만 그룹 채팅 데이터는 손실됩니다';
 
   @override
   String get chatToolsEmptyModelCannotUseTools => '이 멤버의 모델은 도구를 호출할 수 없습니다.';
@@ -19311,7 +19310,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String chatMessageWidgetDelegateTo(String assistant, String label) {
-    return '$assistant에게 위임: $label';
+    return '$assistant 파견: $label';
   }
 
   @override
@@ -19348,12 +19347,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String subagentStripRunningMany(int count) {
-    return '서브에이전트 $count개 실행 중';
+    return '서브에이전트 실행 중: $count';
   }
 
   @override
   String subagentStripWaiting(String label) {
-    return '서브에이전트가 답변을 기다립니다 · $label';
+    return '서브에이전트가 답변을 기다리는 중 · $label';
   }
 
   @override
@@ -19363,7 +19362,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String subagentStripWaitingApproval(String label) {
-    return '서브에이전트가 승인을 기다립니다 · $label';
+    return '서브에이전트가 승인을 기다리는 중 · $label';
   }
 
   @override
@@ -19379,13 +19378,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentPanelRunning => '실행 중';
 
   @override
-  String get subagentPanelWaitingAnswer => '답변 대기';
+  String get subagentPanelWaitingAnswer => '답변 대기 중';
 
   @override
-  String get subagentPanelWaitingApproval => '승인 대기';
+  String get subagentPanelWaitingApproval => '승인 대기 중';
 
   @override
-  String get subagentPanelCompleted => '완료';
+  String get subagentPanelCompleted => '완료됨';
 
   @override
   String get subagentPanelFailed => '실패';
@@ -19402,14 +19401,14 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get chatInputBarOverflowTooltip => '더 많은 작업';
+  String get chatInputBarOverflowTooltip => '추가 작업';
 
   @override
   String get mcpServerEditSheetLocalOnlyLabel => '이 기기에서만';
 
   @override
   String get mcpServerEditSheetLocalOnlySaveFailed =>
-      '저장했지만 이 서버를 이 기기에서만 쓰도록 설정하지 못했습니다.';
+      '저장되었지만 이 서버를 이 기기에서만 사용하도록 설정하지 못했습니다.';
 
   @override
   String get modelDetailSheetDecisionType => '결정';
@@ -19418,14 +19417,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelDetailSheetDecisionDialectLabel => '결정 API';
 
   @override
-  String get modelDetailSheetDecisionUrlLabel => '결정 주소';
+  String get modelDetailSheetDecisionUrlLabel => '결정 URL';
 
   @override
-  String get modelDetailSheetDecisionUrlHint => '비워 두면 provider 주소 뒤에 붙습니다';
+  String get modelDetailSheetDecisionUrlHint => '비워 두면 공급자 URL 뒤에 추가됩니다';
 
   @override
   String get modelDetailSheetDecisionUrlHelp =>
-      '일부 공급자의 결정 모델은 별도 인터페이스를 사용하므로 기본 주소를 덮어써야 합니다.';
+      '일부 공급자는 결정 모델을 별도 엔드포인트에서 제공합니다. 기본 주소를 재정의하려면 경로를 입력하세요.';
 
   @override
   String get modelDetailSheetDecisionUrlFill => '채우기';
@@ -19434,7 +19433,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelDetailSheetDecisionUrlCurrent => '현재';
 
   @override
-  String get modelDetailSheetDecisionUrlBailian => '바이리안';
+  String get modelDetailSheetDecisionUrlBailian => '바이롄';
 
   @override
   String get imageViewerPageZoomInButton => '확대';
@@ -19484,7 +19483,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantEditLocalToolImageTitle => '그리기';
 
   @override
-  String get assistantEditLocalToolDelegateTitle => '서브에이전트';
+  String get assistantEditLocalToolDelegateTitle => '하위 에이전트';
 
   @override
   String get assistantEditLocalToolAwaitJobTitle => '작업 대기';
@@ -19524,10 +19523,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get imageJobPanelAuto => '자동';
 
   @override
-  String get imageJobPanelOneImage => '이미지 1장';
+  String get imageJobPanelOneImage => '1장';
 
   @override
-  String get imageJobNotConfigured => '설정되지 않음 · 선택';
+  String get imageJobNotConfigured => '미설정 · 선택';
 
   @override
   String get imageModelFollowGlobal => '기본 이미지 모델 사용';
@@ -19554,19 +19553,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get storageSpaceSourceAssistant => '어시스턴트';
 
   @override
-  String get languageDisplayPortuguese => '포르투갈어';
+  String get languageDisplayPortuguese => 'Português';
 
   @override
-  String get languageDisplayHindi => '힌디어';
+  String get languageDisplayHindi => 'हिन्दी';
 
   @override
-  String get languageDisplayThai => '태국어';
+  String get languageDisplayThai => 'ไทย';
 
   @override
-  String get languageDisplayVietnamese => '베트남어';
+  String get languageDisplayVietnamese => 'Tiếng Việt';
 
   @override
-  String get languageDisplayBengali => '벵골어';
+  String get languageDisplayBengali => 'বাংলা';
 
   @override
   String get translateLanguageManagerTitle => '언어 관리';
@@ -19575,27 +19574,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get translateLanguageManagerSubtitle => '번역 대상 목록에 표시할 언어를 선택하세요.';
 
   @override
-  String get translateLanguageManagerAtLeastOne => '언어를 하나 이상 표시해야 해요.';
+  String get translateLanguageManagerAtLeastOne => '언어를 하나 이상 표시해 두세요.';
 
   @override
   String get assistantEditChatSuggestionsTitle => '채팅 제안';
 
   @override
   String get assistantEditChatSuggestionsTip =>
-      '답변마다 요청을 한 번 더 보내 최대 세 가지 후속 질문을 제안해요. 끄면 요청하지 않아요.';
+      '답변마다 요청을 하나 더 보내 최대 세 개의 후속 질문을 제안합니다. 끄면 아무것도 소비하지 않습니다.';
 
   @override
   String get assistantEditChatSuggestionsGlobalOff =>
-      '비활성 — 먼저 \'기본 모델\'에서 채팅 제안을 켜세요.';
+      '비활성 — 먼저 「기본 모델」에서 채팅 제안을 켜세요.';
 
   @override
   String get hotkeyFocusInput => '입력창 포커스';
 
   @override
-  String get hotkeyCopySelectionMarkdown => '선택 영역을 Markdown으로 복사';
+  String get hotkeyCopySelectionMarkdown => '선택 항목을 Markdown으로 복사';
 
   @override
-  String get hotkeyReplySelection => '선택 영역에 답장';
+  String get hotkeyReplySelection => '선택 항목에 답장';
 
   @override
   String get compressingContext => '컨텍스트 압축 중...';
@@ -19605,8 +19604,7 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       rounds,
       locale: localeName,
-      other: '$rounds라운드',
-      one: '1라운드',
+      other: '$rounds 라운드',
     );
     return '$_temp0';
   }
@@ -19616,8 +19614,7 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       rounds,
       locale: localeName,
-      other: '$rounds라운드',
-      one: '1라운드',
+      other: '$rounds 라운드',
     );
     return '$_temp0 + 요약';
   }
@@ -19638,10 +19635,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get messageQuotePreviewRemove => '답장 해제';
+  String get messageQuotePreviewRemove => '답장 제거';
 
   @override
-  String get messageQuoteTargetMissing => '원본 메시지를 볼 수 없어요';
+  String get messageQuoteTargetMissing => '원본 메시지를 사용할 수 없음';
 
   @override
   String get messageMoreSheetReply => '답장';
@@ -19698,16 +19695,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pdfExportFontMissing =>
-      '삽입 가능한 CJK 글꼴을 찾지 못했어요. CJK 문자가 빈칸으로 인쇄될 수 있어요.';
+      '임베드 가능한 CJK 글꼴을 찾지 못했습니다. CJK 텍스트가 빈칸으로 인쇄될 수 있습니다.';
 
   @override
-  String get pdfExportFontUnusable => '선택한 글꼴을 사용할 수 없어 다른 글꼴로 대체했어요.';
+  String get pdfExportFontUnusable => '선택한 글꼴을 사용할 수 없어 다른 글꼴로 대체했습니다.';
 
   @override
-  String get pdfExportFontBuiltIn => '기본 제공 글꼴';
+  String get pdfExportFontBuiltIn => '내장 글꼴';
 
   @override
-  String get pdfExportFontNone => '삽입 안 함';
+  String get pdfExportFontNone => '임베드 안 함';
 
   @override
   String get pdfExportFontNeedsDownload => '다운로드 필요';
@@ -19731,16 +19728,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pdfExportFontNoteColour => '컬러';
 
   @override
-  String get pdfExportFontNoteMonochrome => '모노';
+  String get pdfExportFontNoteMonochrome => '단색';
 
   @override
-  String get pdfExportFontBuiltInNote => '글꼴을 삽입하지 않아 CJK가 빈칸으로 인쇄돼요';
+  String get pdfExportFontBuiltInNote => '글꼴을 임베드하지 않으며 CJK는 빈칸으로 인쇄됩니다';
 
   @override
   String get pdfExportFontDownloadNote => 'CJK 포함, 약 10 MB';
 
   @override
-  String get pdfExportFontListFailed => '글꼴 목록을 읽을 수 없어요';
+  String get pdfExportFontListFailed => '글꼴 목록을 읽을 수 없습니다';
 
   @override
   String get pdfExportResultTitle => '내보내기 완료';
@@ -19752,22 +19749,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String pdfExportResultDegraded(Object count) {
-    return '$count개 항목이 완전히 내보내지지 않았어요';
+    return '$count개 항목이 완전히 내보내지지 않음';
   }
 
   @override
   String pdfExportResultDegradedMath(Object count) {
-    return '$count개 수식이 일반 텍스트로 표시됐어요';
+    return '$count개 수식이 일반 텍스트로 표시됨';
   }
 
   @override
   String pdfExportResultDegradedDiagram(Object count) {
-    return '$count개 다이어그램이 코드로 표시됐어요';
+    return '$count개 다이어그램이 코드로 표시됨';
   }
 
   @override
   String pdfExportResultDegradedImage(Object count) {
-    return '$count개 이미지를 읽지 못해 링크로 표시했어요';
+    return '$count개 이미지를 읽을 수 없어 참조로 표시됨';
   }
 
   @override
@@ -19780,10 +19777,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sideDrawerMenuCopyLink => '링크 복사';
 
   @override
-  String get conversationLinkCopied => '링크를 복사했어요';
+  String get conversationLinkCopied => '링크가 복사되었습니다';
 
   @override
-  String get conversationLinkMissing => '이 대화는 이 기기에 없어요.';
+  String get conversationLinkMissing => '이 대화는 이 기기에 없습니다.';
 
   @override
   String modelDetailSheetModelIdDisabledHint(String modelId) {
@@ -19794,30 +19791,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelDetailSheetSearchTool => '검색';
 
   @override
-  String get modelDetailSheetSearchToolDescription => 'Google 검색 연동 사용';
+  String get modelDetailSheetSearchToolDescription => 'Google 검색 통합 사용';
 
   @override
-  String get modelDetailSheetModelIdExistsError => '모델 ID가 이미 있어요';
+  String get modelDetailSheetModelIdExistsError => '모델 ID가 이미 존재합니다';
 
   @override
   String get draftImageCropAction => '자르기';
 
   @override
-  String get draftImageCropFailed => '이미지를 자르지 못했어요. 원본은 그대로예요.';
+  String get draftImageCropFailed => '이 이미지를 자를 수 없습니다. 원본은 변경되지 않았습니다.';
 
   @override
-  String get displaySettingsPageAutoScrollIdleTitle => '자동 하단 복귀 지연';
+  String get displaySettingsPageAutoScrollIdleTitle => '자동 스크롤 복귀 지연';
 
   @override
   String get displaySettingsPageAutoScrollIdleSubtitle =>
-      '스크롤을 멈춘 뒤 맨 아래로 돌아가기까지 기다리는 시간';
+      '사용자가 스크롤한 후 맨 아래로 이동하기까지의 대기 시간';
 
   @override
-  String get memorySettingsFullInjectionTypesTitle => '항상 삽입할 유형';
+  String get memorySettingsFullInjectionTypesTitle => '항상 주입할 유형';
 
   @override
   String get memorySettingsFullInjectionTypesSubtitle =>
-      '하나 이상 선택하면 현재 어시스턴트가 볼 수 있는 해당 유형의 유효한 기억을 모두 삽입해요. 이 유형은 개수 제한을 무시해 컨텍스트와 토큰을 더 사용해요.';
+      '하나 이상의 유형을 선택하면 현재 어시스턴트에게 표시되는 해당 유형의 모든 활성 메모리가 주입됩니다. 이 유형은 항목 수 제한을 무시하므로 더 많은 컨텍스트와 토큰을 사용합니다.';
 
   @override
   String get toolApprovalApprove => '승인';
@@ -19836,13 +19833,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get imageSettingsPageModeManualSubtitle =>
-      '이미지는 원본 그대로 첨부되며, 미리보기에서 직접 압축할 수 있어요';
+      '이미지는 원본 그대로 첨부되며, 미리보기에서 수동으로 압축할 수 있습니다';
 
   @override
-  String get imageSettingsPageModeAutoSubtitle => '첨부할 때 아래 프리셋으로 다시 인코딩해요';
+  String get imageSettingsPageModeAutoSubtitle =>
+      '이미지를 첨부할 때 아래 프리셋으로 자동 압축합니다';
 
   @override
-  String get imageSettingsPageModeOffSubtitle => '이미지를 압축하지 않아요';
+  String get imageSettingsPageModeOffSubtitle => '이미지는 절대 압축되지 않습니다';
 
   @override
   String get compressEditorTitle => '이미지 압축';
@@ -19878,7 +19876,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressEditorEstimating => '크기 계산 중…';
 
   @override
-  String get compressEditorEstimateFailed => '크기를 계산할 수 없어요';
+  String get compressEditorEstimateFailed => '크기를 계산할 수 없음';
 
   @override
   String compressEditorSavings(int percent) {
@@ -19891,18 +19889,18 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get compressEditorNoReencode => '재인코딩 없음';
+  String get compressEditorNoReencode => '재인코딩 안 함';
 
   @override
-  String get compressEditorDecodeFailed => '이 이미지는 미리볼 수 없어 다시 압축할 수 없어요.';
+  String get compressEditorDecodeFailed => '이 이미지는 미리 볼 수 없어 다시 압축할 수 없습니다.';
 
   @override
   String get compressEditorTooLarge =>
-      '이미지가 너무 커서 편집기에서 열 수 없어 여기서 다시 압축할 수 없어요. 원본 그대로 첨부돼요.';
+      '이 이미지는 너무 커서 편집기에서 열 수 없으므로 여기서 다시 압축할 수 없습니다. 원본 그대로 첨부됩니다.';
 
   @override
   String compressEditorWorkingScale(String source, int percent) {
-    return '원본 $source, 메모리 한도 내로 $percent%로 불러옴';
+    return '원본 $source, 메모리 유지를 위해 $percent%로 불러옴';
   }
 
   @override
@@ -19924,7 +19922,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get workspaceEntryAllowAll => '이 세션에서 모두 허용';
 
   @override
-  String get workspaceEntryAllowAllSubtitle => '이 대화의 셸 명령은 승인 없이 실행돼요.';
+  String get workspaceEntryAllowAllSubtitle => '이 대화의 셸 명령이 승인 없이 실행됩니다.';
 
   @override
   String get recycleBinTitle => '휴지통';
@@ -19933,17 +19931,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinManage => '휴지통 관리';
 
   @override
-  String get recycleBinStorageHint => '이 기기에만 보관되며 동기화되거나 백업에 포함되지 않아요.';
+  String get recycleBinStorageHint => '이 기기에만 보관되며 동기화나 백업에 포함되지 않습니다.';
 
   @override
-  String get recycleBinEntriesLabel => '개';
+  String get recycleBinEntriesLabel => '개 항목';
 
   @override
-  String get recycleBinEmptyTitle => '휴지통이 비어 있어요';
+  String get recycleBinEmptyTitle => '휴지통이 비어 있음';
 
   @override
   String get recycleBinEmptyBody =>
-      '삭제한 대화와 어시스턴트, 동기화 병합으로 대체된 설정이 여기에 보관되어 언제든 되살릴 수 있어요.';
+      '삭제한 대화와 어시스턴트, 동기화 병합으로 대체된 설정이 여기에 보관되어 언제든 되돌릴 수 있습니다.';
 
   @override
   String get recycleBinUntitled => '제목 없음';
@@ -19958,13 +19956,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinKindProvider => '공급자';
 
   @override
-  String get recycleBinKindWorldBook => '로어북';
+  String get recycleBinKindWorldBook => '월드 북';
 
   @override
-  String get recycleBinKindMemory => '기억';
+  String get recycleBinKindMemory => '메모리';
 
   @override
-  String get recycleBinKindPreference => '설정 항목';
+  String get recycleBinKindPreference => '설정';
 
   @override
   String get recycleBinKindWorkspaceFile => '작업 공간 파일';
@@ -19985,13 +19983,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinKindConfig => '구성';
 
   @override
-  String get recycleBinOriginLocal => '이 기기에서 삭제';
+  String get recycleBinOriginLocal => '이 기기에서 삭제됨';
 
   @override
-  String get recycleBinOriginRemote => '동기화로 삭제';
+  String get recycleBinOriginRemote => '동기화로 삭제됨';
 
   @override
-  String get recycleBinReasonOverwritten => '최신 사본으로 대체됨';
+  String get recycleBinReasonOverwritten => '더 새로운 사본으로 대체됨';
 
   @override
   String get recycleBinRestore => '복원';
@@ -20000,35 +19998,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinDeleteForever => '영구 삭제';
 
   @override
-  String get recycleBinDeleteForeverBody => '이 항목은 영구 삭제되어 복구할 수 없어요.';
+  String get recycleBinDeleteForeverBody => '이 항목은 영구적으로 삭제되며 다시 복구할 수 없습니다.';
 
   @override
   String get recycleBinClearAll => '휴지통 비우기';
 
   @override
-  String get recycleBinClearAllBody => '휴지통의 모든 항목이 영구 삭제되어 복구할 수 없어요.';
+  String get recycleBinClearAllBody => '휴지통의 모든 항목이 영구 삭제되며 다시 복구할 수 없습니다.';
 
   @override
-  String get recycleBinRestored => '복원했어요';
+  String get recycleBinRestored => '복원됨';
 
   @override
-  String get recycleBinRestoreSkipped => '이미 있는 항목이라 변경하지 않았어요';
+  String get recycleBinRestoreSkipped => '해당 항목이 이미 존재하므로 변경 사항이 없습니다';
 
   @override
-  String get recycleBinRestoreUnreadable => '보관된 사본이 손상되어 복원할 수 없어요';
+  String get recycleBinRestoreUnreadable => '보관된 사본이 손상되어 복원할 수 없습니다';
 
   @override
-  String get recycleBinRestoreUnsupported => '이 버전에서는 이 항목을 복원할 수 없어요';
+  String get recycleBinRestoreUnsupported => '현재 버전에서는 해당 항목을 복원할 수 없습니다';
 
   @override
-  String get recycleBinRestoreNoWorkspace => '이 파일의 작업 공간이 삭제되어 되돌릴 폴더가 없어요.';
+  String get recycleBinRestoreNoWorkspace =>
+      '이 파일의 작업 공간이 삭제되어 되돌려 놓을 폴더가 없습니다.';
 
   @override
   String get recycleBinRestoreNoConversation =>
       '이 항목의 대화가 삭제되어 되돌려 놓을 곳이 없습니다.';
 
   @override
-  String get recycleBinRestoreFailed => '이 항목을 복원하지 못했어요';
+  String get recycleBinRestoreFailed => '해당 항목을 복원하지 못했습니다';
 
   @override
   String get recycleBinFilterAll => '전체';
@@ -20053,14 +20052,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recycleBinInfoBody =>
-      '여기서 삭제한 것 — 대화, 어시스턴트, 공급자, 기억, 설정 항목 — 은 이 기기에 보관되어 언제든 되살릴 수 있어요.\n\n휴지통은 동기화되지 않고 백업에도 들어가지 않아요. 항목은 90일 동안 보관되며, 256 MB나 1000개를 넘으면 오래된 것부터 지워져요.\n\n복원하면 현재 시각으로 기록되므로, 지난번에 이긴 버전으로 곧바로 대체되지는 않아요.';
+      '여기서 삭제한 항목(대화, 어시스턴트, 공급자, 메모리, 설정)은 이 기기에 보관되어 언제든 되돌릴 수 있습니다.\n\n휴지통은 동기화되지 않으며 백업에도 포함되지 않습니다. 항목은 90일 동안 보관되며, 휴지통이 256 MB 또는 1000개를 초과하면 가장 오래된 항목부터 정리됩니다.\n\n복원하면 현재 시각으로 기록되므로, 이전에 우선했던 버전으로 즉시 덮어쓰이지 않습니다.';
 
   @override
   String get recycleBinInfoClose => '확인';
 
   @override
   String recycleBinGroupHeader(Object count, Object name) {
-    return '$name 삭제 시 함께 지워진 대화 $count개';
+    return '「$name」과(와) 함께 삭제된 대화 $count개';
   }
 
   @override
@@ -20068,12 +20067,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String recycleBinGroupRestored(Object restored, Object skipped) {
-    return '$restored개를 복원했고 $skipped개는 이미 있어요';
+    return '$restored개 복원됨, $skipped개는 이미 존재';
   }
 
   @override
   String recycleBinGroupRestoreFailed(Object failed, Object restored) {
-    return '$restored개를 복원했고 $failed개는 복원하지 못했어요';
+    return '$restored개 복원됨, $failed개는 복원하지 못함';
   }
 
   @override
@@ -20089,10 +20088,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinDetailWhen => '삭제 시각';
 
   @override
-  String get recycleBinDetailReplacedWhen => '대체 시각';
+  String get recycleBinDetailReplacedWhen => '교체 시각';
 
   @override
-  String get recycleBinDetailSize => '용량';
+  String get recycleBinDetailSize => '크기';
 
   @override
   String get recycleBinDetailModified => '파일 수정 시각';
@@ -20107,14 +20106,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String recycleBinDetailTruncated(Object shown) {
-    return '내용이 너무 커서 앞부분 $shown만 표시해요';
+    return '내용이 너무 커서 처음 $shown만 표시합니다';
   }
 
   @override
   String get recycleBinDetailBinary => '바이너리 파일 — 미리보기 없음';
 
   @override
-  String get recycleBinDetailUnreadable => '보관된 사본이 손상되어 내용을 읽을 수 없어요';
+  String get recycleBinDetailUnreadable => '보관된 사본이 손상되어 내용을 읽을 수 없습니다';
 
   @override
   String get recycleBinDetailCopyJson => 'JSON 복사';
@@ -20123,15 +20122,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinDetailCopyText => '텍스트 복사';
 
   @override
-  String get recycleBinDetailCopied => '복사했어요';
+  String get recycleBinDetailCopied => '복사됨';
 
   @override
   String recycleBinDetailAssistantGone(Object name) {
-    return '이 대화의 어시스턴트인 $name이(가) 더 이상 이 기기에 없어요. 복원한 뒤에는 어시스턴트를 다시 지정해야 해요.';
+    return '이 대화는 어시스턴트 「$name」의 것이었으나 해당 어시스턴트가 이 기기에 더 이상 없습니다. 복원한 후 이 대화에 사용할 어시스턴트를 다시 지정해야 합니다.';
   }
 
   @override
-  String get settingsPageSync => '편리한 동기화';
+  String get settingsPageSync => '간편 동기화';
 
   @override
   String get lanSyncThisDevice => '이 기기';
@@ -20140,28 +20139,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncListenerStarting => '수신 대기 시작 중…';
 
   @override
-  String get lanSyncListenerNotRunning => '수신 대기가 꺼져 있어요';
+  String get lanSyncListenerNotRunning => '수신 대기가 실행 중이 아님';
 
   @override
   String lanSyncListenerFailed(Object error) {
-    return '수신 대기를 시작하지 못했어요: $error';
+    return '수신 대기 시작 실패: $error';
   }
 
   @override
   String get lanSyncPairSectionTitle => '기기 페어링';
 
   @override
-  String get lanSyncPairIntro => '같은 LAN의 두 기기에서 한쪽이 QR 코드를 보여주고 다른 쪽이 스캔해요.';
+  String get lanSyncPairIntro =>
+      '같은 LAN에 있는 두 기기 중 한 기기가 QR 코드를 표시하고 다른 기기가 스캔합니다.';
 
   @override
   String get lanSyncPairFirstSyncNote =>
-      '페어링 후 첫 동기화가 자동으로 시작되며 시간이 걸릴 수 있어요. 데스크톱 앱은 계속 실행하고, 모바일에서는 이 앱을 앞에 두세요.';
+      '페어링 후 첫 동기화가 자동으로 시작되며 시간이 걸릴 수 있습니다. 데스크톱 앱을 계속 실행하고 모바일에서는 이 앱을 포그라운드에 유지하세요.';
 
   @override
   String get lanSyncShowCode => '페어링 QR 표시';
 
   @override
-  String get lanSyncEnterCode => '코드 스캔 또는 입력';
+  String get lanSyncEnterCode => '스캔 또는 코드 입력';
 
   @override
   String get lanSyncPairingCode => '페어링 코드';
@@ -20172,11 +20172,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => '다른 기기에 이 주소를 입력하세요';
+  String get lanSyncPairingEndpointHint => '다른 기기에서 다음을 입력하세요';
 
   @override
   String get lanSyncPairingNoIpHint =>
-      'LAN 주소를 찾지 못했어요. 다른 기기에서 이 기기의 IP나 호스트 이름으로 연결할 수는 있어요.';
+      'LAN 주소를 찾지 못했습니다. 다른 기기는 여전히 IP 또는 호스트 이름으로 이 기기에 연결할 수 있습니다.';
 
   @override
   String get lanSyncHostLabel => '주소';
@@ -20195,31 +20195,34 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncPairSuccess(Object name) {
-    return '$name과 페어링했어요';
+    return '$name과(와) 페어링됨';
   }
 
   @override
-  String get lanSyncPairErrorInvalidPin => '페어링 코드가 틀렸거나 상대 기기의 페어링 창이 닫혔어요.';
+  String get lanSyncPairErrorInvalidPin =>
+      '페어링 코드가 잘못되었거나 상대 기기의 페어링 창이 닫혀 있습니다.';
 
   @override
   String get lanSyncPairErrorInvalidAddress => '상대 기기의 주소와 포트를 입력하세요.';
 
   @override
   String get lanSyncPairErrorUnreachable =>
-      '기기에 연결하지 못했어요. 주소와 포트, 두 기기가 같은 네트워크에 있는지 확인하세요.';
+      '기기에 연결할 수 없습니다. 주소와 포트를 확인하고 두 기기가 같은 네트워크에 있는지 확인하세요.';
 
   @override
   String get lanSyncPairErrorBusy =>
-      '다른 기기에서 다른 페어링 요청을 처리 중입니다. 잠시 후 다시 시도하세요.';
+      '상대 기기가 다른 페어링 요청을 처리 중입니다. 잠시 후 다시 시도하세요.';
 
   @override
-  String get lanSyncPairErrorNoCertificate => '상대 기기가 신원을 제시하지 않아 페어링을 중단했어요.';
+  String get lanSyncPairErrorNoCertificate =>
+      '상대 기기가 자신을 식별하지 않았습니다. 페어링이 중단되었습니다.';
 
   @override
-  String get lanSyncPairErrorIdMismatch => '상대 기기의 신원을 확인할 수 없어 페어링을 중단했어요.';
+  String get lanSyncPairErrorIdMismatch =>
+      '상대 기기의 신원을 확인할 수 없습니다. 페어링이 중단되었습니다.';
 
   @override
-  String get lanSyncPairErrorNoListener => '이 기기의 동기화 수신 대기가 아직 시작되지 않았어요.';
+  String get lanSyncPairErrorNoListener => '이 기기의 동기화 수신 대기가 아직 실행 중이 아닙니다.';
 
   @override
   String lanSyncPairErrorUnknown(Object error) {
@@ -20230,30 +20233,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncScanQr => '페어링 QR 스캔';
 
   @override
-  String get lanSyncPairQrCaption => '스캔해서 페어링하거나, 다른 기기에 아래 정보를 입력하세요';
+  String get lanSyncPairQrCaption => '스캔하여 페어링하거나 다른 기기에서 아래 정보를 입력하세요';
 
   @override
   String lanSyncPairUpdatedSnackbar(Object name) {
-    return '$name과의 페어링을 업데이트했어요';
+    return '$name과(와)의 페어링이 업데이트됨';
   }
 
   @override
   String get lanSyncPairErrorFingerprintMismatch =>
-      '기기 인증서가 스캔한 코드와 맞지 않아 페어링을 중단했어요.';
+      '기기 인증서가 스캔한 코드와 일치하지 않습니다. 페어링이 중단되었습니다.';
 
   @override
   String get lanSyncPairErrorNoEndpointInQr =>
-      '코드에 주소가 없어요. 아래에 주소를 입력해 페어링하세요.';
+      '코드에 주소가 없습니다. 아래에 주소를 입력하여 페어링하세요.';
 
   @override
-  String get lanSyncPairErrorNotPairingQr => 'Cuplivo 페어링 코드가 아니에요.';
+  String get lanSyncPairErrorNotPairingQr => 'Cuplivo 페어링 코드가 아닙니다.';
 
   @override
-  String get lanSyncPairErrorInvalidQr => '페어링 코드를 읽을 수 없어요.';
+  String get lanSyncPairErrorInvalidQr => '페어링 코드를 읽을 수 없습니다.';
 
   @override
   String get lanSyncPairErrorQrBadVersion =>
-      '최신 버전에서 만든 페어링 코드예요. 앱을 업데이트한 뒤 다시 시도하세요.';
+      '이 페어링 코드는 더 새로운 버전에서 생성되었습니다. 앱을 업데이트한 후 다시 시도하세요.';
 
   @override
   String get lanSyncClosePairing => '페어링 창 닫기';
@@ -20266,7 +20269,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncWorkspaceTip =>
-      '시간을 아끼려고 버전 관리와 의존성/빌드 폴더는 건너뛰어요. 파일이 2,000개를 넘는 작업 공간은 파일을 동기화하지 않아요. 작업 공간 기록은 항상 동기화되며 스위치는 파일만 제어해요. 스위치가 꺼진 폴더는 전송되지 않고 동기화로 삭제되지도 않아요.';
+      '시간을 절약하기 위해 버전 관리 및 의존성/빌드 폴더는 건너뜁니다. 2,000개가 넘는 파일이 있는 작업 공간은 파일을 동기화하지 않습니다. 작업 공간 기록은 항상 동기화되며, 스위치는 파일만 제어합니다. 스위치가 꺼진 폴더는 전송되지 않으며 동기화로 삭제되지도 않습니다.';
 
   @override
   String lanSyncWorkspaceSyncing(Object count) {
@@ -20287,21 +20290,21 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncWorkspaceFiles(Object count) {
-    return '$count개 파일';
+    return '파일 $count개';
   }
 
   @override
   String lanSyncWorkspaceFilesAtLeast(Object count) {
-    return '$count개 이상';
+    return '파일 $count개 이상';
   }
 
   @override
   String lanSyncWorkspaceSizeAtLeast(Object size) {
-    return '$size+';
+    return '$size 이상';
   }
 
   @override
-  String get lanSyncNoDevices => '아직 페어링된 기기가 없어요. 페어링하면 동기화를 시작할 수 있어요.';
+  String get lanSyncNoDevices => '아직 페어링된 기기가 없습니다. 하나를 페어링하면 동기화를 시작할 수 있습니다.';
 
   @override
   String get lanSyncPlatformAndroid => 'Android';
@@ -20354,14 +20357,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncOnline => '온라인';
 
   @override
-  String get lanSyncOnlineFromSession => '온라인 — 마지막 동기화에서 연결됨';
+  String get lanSyncOnlineFromSession => '온라인 — 마지막 동기화가 연결됨';
 
   @override
-  String get lanSyncOfflineFromSession => '오프라인 — 마지막 동기화에서 연결하지 못함';
+  String get lanSyncOfflineFromSession => '오프라인 — 마지막 동기화가 연결하지 못함';
 
   @override
   String lanSyncPhaseConnectingTo(Object address) {
-    return '$address에 연결 중…';
+    return '$address에 연결하는 중…';
   }
 
   @override
@@ -20371,7 +20374,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncUpToDate => '최신 상태';
 
   @override
-  String get lanSyncPhaseConnecting => '연결 중…';
+  String get lanSyncPhaseConnecting => '연결하는 중…';
 
   @override
   String get lanSyncPhaseExchanging => '데이터 비교 중…';
@@ -20408,7 +20411,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncFirstSyncHint =>
-      '첫 동기화가 진행 중이에요. 끝날 때까지 두 기기를 켜 두고 Cuplivo를 열어 두세요(모바일은 앞에 두세요).';
+      '첫 동기화 진행 중 — 완료될 때까지 두 기기를 깨어 있는 상태로 두고 Cuplivo를 열어 두세요(모바일에서는 포그라운드 유지).';
 
   @override
   String get lanSyncRename => '이름 변경';
@@ -20420,28 +20423,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncEditAddress => '주소 편집';
 
   @override
-  String get lanSyncAddressCopied => '주소를 복사했어요';
+  String get lanSyncAddressCopied => '주소가 복사되었습니다';
 
   @override
   String get lanSyncUnpair => '페어링 해제';
 
   @override
   String lanSyncUnpairConfirmTitle(Object name) {
-    return '$name 페어링을 해제할까요?';
+    return '$name의 페어링을 해제할까요?';
   }
 
   @override
   String get lanSyncUnpairConfirmBody =>
-      '대화는 두 기기에 그대로 남고, 다시 페어링할 때까지 이 기기와는 동기화하지 않아요.';
+      '대화는 두 기기에 모두 남아 있습니다. 다시 페어링할 때까지 이 기기와의 동기화만 중지됩니다.';
 
   @override
   String lanSyncReportSent(Object n) {
-    return '$n개 보냄';
+    return '$n개 전송됨';
   }
 
   @override
   String lanSyncReportReceived(Object n) {
-    return '$n개 받음';
+    return '$n개 수신됨';
   }
 
   @override
@@ -20461,12 +20464,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncReportDeferred(Object n) {
-    return '$n개 보류';
+    return '$n개 연기됨';
   }
 
   @override
   String lanSyncReportEntities(Object n) {
-    return '$n개 항목';
+    return '$n개 엔터티';
   }
 
   @override
@@ -20496,127 +20499,127 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncReportBlobsMissing(Object n) {
-    return '상대 기기에 $n개 파일이 없음';
+    return '상대 기기에 $n개 파일 누락';
   }
 
   @override
   String lanSyncReportWorkspaceFiles(Object count) {
-    return '작업 공간 파일 $count개';
+    return '$count개 작업 공간 파일';
   }
 
   @override
   String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
-    return '작업 공간 파일 $count개 · $size';
+    return '$count개 작업 공간 파일 · $size';
   }
 
   @override
   String lanSyncReportWorkspaceRemoved(Object count) {
-    return '-작업 공간 파일 $count개';
+    return '-$count개 작업 공간 파일';
   }
 
   @override
   String lanSyncReportWorkspaceConflicts(Object count) {
-    return '작업 공간 파일 $count건의 수정이 대체됨';
+    return '$count건의 작업 공간 파일 수정이 대체됨';
   }
 
   @override
   String lanSyncReportWorkspaceMissing(Object count) {
-    return '작업 공간 파일 $count개를 적용하지 못했어요';
+    return '$count개 작업 공간 파일을 적용하지 못함';
   }
 
   @override
   String lanSyncReportWorkspacesOmitted(Object count) {
-    return '파일을 동기화하지 않는 작업 공간 $count개';
+    return '$count개 작업 공간의 파일이 동기화되지 않음';
   }
 
   @override
   String lanSyncReportWorkspacesKept(Object count) {
-    return '작업 공간 폴더 $count개를 디스크에 유지했습니다(동기화가 꺼져 있거나 동기화되지 않은 파일 포함)';
+    return '$count개 작업 공간 폴더가 디스크에 유지됨(동기화 꺼짐 또는 동기화되지 않은 파일 포함)';
   }
 
   @override
   String lanSyncReportDeletesBlocked(Object count) {
-    return '삭제 $count건을 건너뛰었습니다(로컬 사본이 변경됨)';
+    return '$count건의 삭제를 건너뜀(로컬 사본이 변경됨)';
   }
 
   @override
   String lanSyncReportRowsLost(Object n) {
-    return '상대 기기의 최신 버전으로 대체된 로컬 기록 $n개(휴지통에서 복원 가능)';
+    return '$n개 로컬 레코드가 상대 기기의 최신 버전으로 대체됨(휴지통에서 복구 가능)';
   }
 
   @override
   String lanSyncReportDocumentsReplaced(Object n) {
-    return '상대 기기의 최신 버전으로 대체된 대화 $n개의 압축 기록, 이미지 컨텍스트 설정 또는 압축 설정';
+    return '$n개 대화의 압축 기록, 이미지 컨텍스트 스위치 또는 압축 설정이 상대 기기의 최신 사본으로 대체됨';
   }
 
   @override
   String lanSyncReportClockSkew(Object n) {
-    return '두 기기의 시계가 약 $n분 차이 나요. 기기 시계를 맞춘 뒤 다시 동기화하세요';
+    return '기기 시계가 약 $n분 차이 납니다 — 기기 시계를 맞춘 후 다시 동기화하세요';
   }
 
   @override
   String get lanSyncReportUnreachable =>
-      '동기화 실패: 상대 기기에 연결하지 못했어요. 오프라인이거나 다른 네트워크일 수 있어요. QR 코드를 다시 스캔하거나 카드에서 주소를 수정하세요.';
+      '동기화 실패: 상대 기기에 연결할 수 없습니다. 오프라인이거나 다른 네트워크에 있을 수 있습니다 — QR 코드를 다시 스캔하거나 카드에서 주소를 수정하세요.';
 
   @override
   String get lanSyncReportNoEndpoint =>
-      '동기화 실패: 상대 기기의 주소가 저장되어 있지 않아요. QR 코드를 다시 스캔하거나 카드에서 주소를 입력하세요.';
+      '동기화 실패: 상대 기기의 주소가 저장되어 있지 않습니다. QR 코드를 다시 스캔하거나 카드에 주소를 입력하세요.';
 
   @override
-  String get lanSyncReportTimeout => '동기화 실패: 상대 기기가 응답을 멈췄어요.';
+  String get lanSyncReportTimeout => '동기화 실패: 상대 기기가 응답을 중단했습니다.';
 
   @override
-  String get lanSyncReportPeerError => '동기화 실패: 상대 기기가 오류를 보고했어요.';
+  String get lanSyncReportPeerError => '동기화 실패: 상대 기기에서 오류가 보고되었습니다.';
 
   @override
-  String get lanSyncReportInternal => '동기화에 실패했어요. 자세한 내용은 로그를 확인하세요.';
+  String get lanSyncReportInternal => '동기화에 실패했습니다. 자세한 내용은 로그를 확인하세요.';
 
   @override
   String get lanSyncRefusedPeerSchemaNewer =>
-      '상대 기기의 데이터베이스가 더 최신이에요. 이 기기를 먼저 업데이트한 뒤 다시 동기화하세요.';
+      '상대 기기의 데이터베이스가 더 최신입니다. 이 기기를 먼저 업데이트한 후 다시 동기화하세요.';
 
   @override
   String get lanSyncRefusedProtocolUnknown =>
-      '상대 기기가 다른 동기화 프로토콜을 사용해요. 두 기기의 앱을 모두 업데이트하세요.';
+      '상대 기기가 다른 동기화 프로토콜을 사용합니다. 두 기기의 앱을 모두 업데이트하세요.';
 
   @override
   String get lanSyncRefusedNotPaired =>
-      '이 기기와 상대 기기의 페어링 기록이 일치하지 않아요. 상대에서 페어링을 해제했거나 양쪽에서 재페어링이 끝나지 않았어요. 두 기기에서 다시 페어링하세요.';
+      '이 기기와 상대 기기의 페어링 정보가 일치하지 않습니다 — 상대 기기에서 페어링이 해제되었거나, 재페어링이 양쪽에서 완료되지 않았습니다. 두 기기에서 다시 페어링하세요.';
 
   @override
   String get lanSyncRefusedIdentityMismatch =>
-      '상대 기기의 신원이 일치하지 않아요. 두 기기에서 다시 페어링하세요.';
+      '상대 기기의 신원이 일치하지 않습니다. 두 기기에서 다시 페어링하세요.';
 
   @override
-  String get lanSyncRefusedBusy => '다른 동기화 세션이 진행 중이에요. 잠시 후 다시 시도하세요.';
+  String get lanSyncRefusedBusy => '다른 동기화 세션이 진행 중입니다. 잠시 후 다시 시도하세요.';
 
   @override
   String get lanSyncFirewallTitle => 'Windows 방화벽';
 
   @override
   String lanSyncFirewallHint(Object port) {
-    return '포트 $port의 인바운드 규칙에 관리자 승인이 한 번 필요해요.';
+    return '포트 $port의 인바운드 규칙에는 일회성 관리자 승인이 필요합니다.';
   }
 
   @override
   String get lanSyncFirewallFix => '액세스 허용(UAC)';
 
   @override
-  String get lanSyncFirewallFixed => '인바운드 액세스를 허용했어요.';
+  String get lanSyncFirewallFixed => '인바운드 액세스가 허용되었습니다.';
 
   @override
   String lanSyncArrivalToast(Object name) {
-    return '$name과 동기화했어요';
+    return '$name와(과) 동기화됨';
   }
 
   @override
-  String get lanSyncArrivalDetails => '상세';
+  String get lanSyncArrivalDetails => '세부 정보';
 
   @override
   String get lanSyncNever => '없음';
 
   @override
-  String get lanSyncTemporarilyUnreachable => '지금은 연결할 수 없음';
+  String get lanSyncTemporarilyUnreachable => '지금 연결할 수 없음';
 
   @override
   String get lanSyncListening => '수신 대기 중';
@@ -20629,7 +20632,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncEndpointTip =>
-      '주소마다 타일이 하나씩 있어요. 이름을 눌러 바꾸고, 지연을 눌러 상세 정보(마지막 측정 시각, 동기화 횟수, 추가 시각)를 보세요. 주소는 거기서 수정하거나 삭제할 수 있어요.';
+      '주소마다 타일 하나: 이름을 탭하면 이름을 바꿀 수 있고, 지연 시간을 탭하면 세부 정보(마지막 측정 시각, 동기화 횟수, 추가 시각)를 볼 수 있습니다. 세부 정보에서 주소를 편집하거나 삭제할 수 있습니다.';
 
   @override
   String get lanSyncJustNow => '방금';
@@ -20639,17 +20642,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncPairTrustTip =>
-      '코드는 신뢰하는 네트워크에서만 사용하세요. 수동 도청은 막지만 중간자 기기는 막지 못해요. QR은 상대 기기의 인증서 지문을 함께 담기 때문에 더 안전해요.';
+      '페어링 코드는 신뢰하는 네트워크에서만 사용하세요. 수동적 도청은 막을 수 있지만 중간자 공격은 막지 못합니다. QR 코드는 상대 기기의 인증서 지문을 전달하므로 더 안전합니다.';
 
   @override
-  String get lanSyncNoAddress => '이 기기의 주소가 저장되어 있지 않아요.';
+  String get lanSyncNoAddress => '이 기기에 대해 기억된 주소가 없습니다.';
 
   @override
   String get lanSyncAddAddress => '주소 추가';
 
   @override
   String lanSyncAddressLimit(Object count) {
-    return '이 기기는 그 기기의 주소를 이미 $count개 기억하고 있어요. 하나를 삭제한 뒤 추가하세요.';
+    return '이 기기는 해당 기기의 주소를 이미 $count개 기억하고 있습니다. 추가하려면 하나를 삭제하세요.';
   }
 
   @override
@@ -20668,10 +20671,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncEndpointLastReached => '마지막 연결';
 
   @override
-  String get lanSyncEndpointSuccessCount => '동기화 횟수';
+  String get lanSyncEndpointSuccessCount => '동기화';
 
   @override
-  String get lanSyncEndpointAddedAt => '추가 시각';
+  String get lanSyncEndpointAddedAt => '추가됨';
 
   @override
   String lanSyncEndpointSuccessTimes(Object n) {
@@ -20685,10 +20688,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncEndpointUnreachable => '연결할 수 없음';
 
   @override
-  String get lanSyncSupersededByPeer => '이번 동기화는 상대 기기가 시작했어요.';
+  String get lanSyncSupersededByPeer => '다른 기기에서 이 동기화를 실행 중입니다.';
 
   @override
-  String get assistantEditProactiveCareEnableTitle => '능동 케어';
+  String get assistantEditProactiveCareEnableTitle => '능동적 케어';
 
   @override
   String get assistantEditProactiveCareDefaultDescription =>
@@ -20696,18 +20699,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitTitle =>
-      '시간 결정에 쓰는 메시지 수';
+      '시간 결정에 사용할 메시지 수';
 
   @override
   String get assistantEditProactiveCareDecisionHistoryLimitDescription =>
-      '다음 능동 메시지 시간을 정할 때 모델에 보내는 최근 대화 메시지의 최대 개수';
+      '다음 능동적 메시지 시간을 결정할 때 모델에 전송할 최근 대화 메시지의 최대 수';
 
   @override
-  String get assistantEditProactiveCareConversationTimesTitle => '대화별 다음 편지 시간';
+  String get assistantEditProactiveCareConversationTimesTitle =>
+      '대화별 다음 메시지 시간';
 
   @override
   String get assistantEditProactiveCareNoEligibleConversations =>
-      '이 어시스턴트의 대화 중 켜진 대화가 없어요';
+      '이 어시스턴트에 활성화된 대화가 없습니다';
 
   @override
   String assistantEditProactiveCareConversationTimeFuture(String time) {
@@ -20747,10 +20751,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantEditProactiveCarePermissionReady => '준비됨';
 
   @override
-  String get assistantEditProactiveCarePermissionMissing => '눌러서 허용';
+  String get assistantEditProactiveCarePermissionMissing => '탭하여 권한 부여';
 
   @override
-  String get assistantEditProactiveCarePermissionManual => '직접 설정';
+  String get assistantEditProactiveCarePermissionManual => '수동';
 
   @override
   String get assistantEditProactiveCarePermissionUnknown => '알 수 없음';
@@ -20759,25 +20763,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantEditProactiveCareNextMessageTimeTitle => '다음 능동 메시지 시간';
 
   @override
-  String get assistantEditProactiveCareNextMessageTimeUnset => '설정 안 됨';
+  String get assistantEditProactiveCareNextMessageTimeUnset => '설정되지 않음';
 
   @override
-  String get assistantEditProactiveCarePromptTitle => '능동 케어 프롬프트';
+  String get assistantEditProactiveCarePromptTitle => '능동 돌봄 프롬프트';
 
   @override
   String get assistantEditProactiveCarePromptHint =>
-      '어시스턴트가 먼저 메시지를 보낼 때 쓰는 프롬프트';
+      '어시스턴트가 능동적으로 메시지를 보낼 때 사용하는 프롬프트';
 
   @override
   String get assistantEditProactiveCarePromptDefault =>
-      '어시스턴트의 캐릭터 설정과 대화 컨텍스트, 현재 시간을 바탕으로 사용자에게 메시지를 보내세요.';
+      '어시스턴트의 캐릭터 설정, 대화 컨텍스트, 현재 시간을 바탕으로 사용자에게 메시지를 보내세요.';
 
   @override
-  String get assistantEditProactiveCareDecisionPromptTitle => '시간 결정 안내 프롬프트';
+  String get assistantEditProactiveCareDecisionPromptTitle =>
+      '결정 시간 기능 설명 프롬프트';
 
   @override
   String get assistantEditProactiveCareDecisionPromptDefault =>
-      '당신은 역할극 시나리오의 감독으로, 어시스턴트가 다음에 언제 사용자에게 먼저 메시지를 보낼지 판단합니다.\n\n[기능 설명]\n· 능동 메시지: 어시스턴트는 사용자가 먼저 말하지 않아도 정해진 시간에 사용자에게 메시지를 보낼 수 있습니다.\n· 능동 메시지 시간을 설정하지 않으면, 어시스턴트는 사용자가 말하지 않는 동안 어떤 메시지도 보낼 수 없습니다.\n· 현재 설정된 다음 메시지 시간을 평가하세요. 조정이 필요 없다고 보면 그대로 두고, 아니면 변경하세요.\n\n[주의]\n· 사용자의 관점이 아니라 어시스턴트의 관점에서 보이는 정보만 고려하세요.\n\n[고려할 각도]\n1. 어시스턴트는 잠에서 깨어났을 때, 어떤 일을 마쳤을 때, 기숙사에 무사히 도착했을 때 등에 먼저 사용자에게 알리거나 인사해야 합니다.\n2. 컨텍스트에 어시스턴트가 잠들거나 바빠서 사용자의 메시지를 제때 확인하지 못했다는 내용이 있으면, 어시스턴트가 깨어나거나 일이 끝난 뒤 먼저 메시지를 보내도록 시간을 설정하세요.\n3. 컨텍스트에 어시스턴트가 특정 시각에 사용자를 감독하거나 알려 줘야 한다는 내용이 있으면, 그 시각으로 메시지 시간을 설정하세요.\n4. 대화 주제가 아직 끝나지 않았을 때는 어시스턴트의 마지막 메시지 이후 사용자가 끝내 답하지 않는다고 가정하고, 어시스턴트가 언제 먼저 이어 물어야 할지 정하세요.\n\n[예시]\n1. 채팅 기록에서 사용자가 새벽에 불면증을 겪는다며 10:30에 일어날 예정이라고 했지만, 어시스턴트는 불면증이 없어 평소처럼 8:30에 일어납니다. 이때 능동 메시지 시간을 어시스턴트가 일어나는 시간으로 설정합니다.\n2. 채팅 기록에서 사용자와 어시스턴트가 시험 이야기를 하고 있습니다. 8:30에 마지막으로 보이는 메시지는 어시스턴트가 보낸 질문입니다. 규칙 4에 따라 사용자가 계속 답하지 않는 경우를 고려해, 어시스턴트는 10분 안에 먼저 메시지를 보내 이어 물어야 합니다.';
+      '당신은 역할극 시나리오의 감독으로, 어시스턴트가 다음에 언제 능동적으로 사용자에게 메시지를 보내야 할지 결정하는 역할을 맡습니다.\n\n[기능 설명]\n· 능동 메시지: 어시스턴트는 사용자가 먼저 말하기를 기다리지 않고 예정된 시간에 사용자에게 메시지를 보낼 수 있습니다.\n· 능동 메시지 시간이 설정되지 않으면, 사용자가 침묵하는 동안 어시스턴트는 어떤 메시지도 보낼 수 없습니다.\n· 현재 예정된 다음 메시지 시간을 평가하세요: 조정이 필요 없으면 유지하고, 그렇지 않으면 변경하세요.\n\n[참고]\n· 사용자의 관점이 아닌 어시스턴트의 관점에서 보이는 정보만 고려하세요.\n\n[고려 사항]\n1. 어시스턴트는 잠에서 깨어난 후, 작업을 마친 후, 기숙사에 무사히 도착한 후 등에 능동적으로 안부를 확인하거나 인사해야 합니다.\n2. 컨텍스트에서 어시스턴트가 잠들거나 바빠서 사용자의 메시지를 놓쳤다고 언급되면, 어시스턴트가 깨어나거나 일을 마친 시간에 메시지를 예약하세요.\n3. 컨텍스트에서 어시스턴트가 특정 시간에 사용자를 감독하거나 알려야 한다고 언급되면, 그 시간에 메시지를 예약하세요.\n4. 주제가 끝나지 않았을 때, 어시스턴트의 마지막 메시지 이후 사용자가 절대 답장하지 않는다고 가정하세요 — 어시스턴트가 언제 능동적으로 후속 메시지를 보내야 할지 결정하세요.\n\n[예시]\n1. 사용자가 자정에 불면증이 있어 10:30에 일어날 계획이라고 메시지를 보냈지만, 어시스턴트는 정상적으로 자고 8:30에 깨어납니다. 능동 메시지 시간을 어시스턴트의 기상 시간으로 설정하세요.\n2. 사용자와 어시스턴트가 시험에 대해 이야기하고 있습니다. 8:30에 마지막 메시지는 어시스턴트의 질문입니다. 규칙 4에 따라 사용자가 절대 답장하지 않는다고 가정하세요 — 어시스턴트는 10분 이내에 후속 메시지를 보내야 합니다.';
 
   @override
   String get assistantEditProactiveCareDateTimePickerTitle => '날짜와 시간 선택';
@@ -20786,7 +20791,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantEditProactiveCareTimeMustBeFuture => '미래의 시간을 선택하세요.';
 
   @override
-  String get conversationProactiveCareTitle => '대화 능동 케어';
+  String get conversationProactiveCareTitle => '대화 능동 돌봄';
 
   @override
   String get conversationProactiveCareFollowingAssistantOn => '어시스턴트 설정 따름: 켜짐';
@@ -20809,21 +20814,21 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get conversationProactiveCareUpdateFailed =>
-      '대화 능동 케어 설정을 업데이트하지 못했어요.';
+      '대화 능동 돌봄 설정을 업데이트하지 못했습니다.';
 
   @override
   String get defaultModelPageProactiveCareModelTitle => 'Ta의 편지 결정 모델';
 
   @override
   String get defaultModelPageProactiveCareModelSubtitle =>
-      '어시스턴트가 언제 먼저 메시지를 보낼지 결정하는 모델';
+      '어시스턴트가 언제 능동적으로 메시지를 보낼지 결정하는 데 사용되는 모델';
 
   @override
   String get proactiveCareFailedNotificationBody =>
-      '능동 케어 메시지를 만들지 못했어요. 앱을 열어 모델 설정과 네트워크를 확인하세요.';
+      '능동 돌봄 메시지를 생성하지 못했습니다. 앱을 열어 모델 설정과 네트워크를 확인하세요.';
 
   @override
-  String get proactiveCareLetterArrivalBody => '편지가 도착했어요. 앱을 열어 확인하세요.';
+  String get proactiveCareLetterArrivalBody => '편지가 도착했습니다. 앱을 열어 확인하세요.';
 
   @override
   String get assistantEditPageRoleplayTab => '역할극';
@@ -20902,22 +20907,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get groupChatDirectorSubtitle =>
-      '다음 발언자를 선택하는 모델입니다. 빠르고 비용이 낮은 모델을 권장합니다.';
+      '다음 발언자를 선택하는 모델입니다. 빠르고 저렴한 모델을 권장합니다.';
 
   @override
-  String get groupChatDirectorFollowDefault => '기본 모델을 따름';
+  String get groupChatDirectorFollowDefault => '기본 모델 따름';
 
   @override
-  String get groupChatMaxTurnsTitle => '라운드당 최대 답변 수';
+  String get groupChatMaxTurnsTitle => '라운드당 답변 수';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '한 메시지에 최대 몇 명의 멤버가 답변할 수 있는지';
+  String get groupChatMaxTurnsSubtitle => '한 메시지에 최대 몇 명의 멤버가 답변할지';
 
   @override
-  String get groupChatRemoveMember => '내보내기';
+  String get groupChatRemoveMember => '제거';
 
   @override
-  String get groupChatRemoveMemberTitle => '어시스턴트 내보내기';
+  String get groupChatRemoveMemberTitle => '어시스턴트 제거';
 
   @override
   String get groupChatRemoveMemberContent => '이 어시스턴트는 더 이상 이 그룹에 참여하지 않습니다.';
@@ -20958,48 +20963,49 @@ class AppLocalizationsKo extends AppLocalizations {
       '그룹 채팅에서 다음 발언자를 선택합니다. 빠르고 저렴한 모델이 가장 적합합니다.';
 
   @override
-  String get subagentConfigSubtitle => '이 대화의 복제본에서 같은 작업 공간으로 한 가지 작업을 실행합니다.';
+  String get subagentConfigSubtitle =>
+      '이 대화의 작업 공간에서 이 대화의 복사본으로 작업 하나를 실행합니다.';
 
   @override
   String get subagentConfigDepth => '깊이';
 
   @override
-  String get subagentConfigDepthDescription => '하위 에이전트가 다시 위임할 수 있는 단계 수';
+  String get subagentConfigDepthDescription => '하위 에이전트가 다시 위임할 수 있는 단계 수입니다.';
 
   @override
-  String get subagentConfigDepthOne => '서브에이전트는 더 이상 위임할 수 없습니다';
+  String get subagentConfigDepthOne => '하위 에이전트는 다시 위임할 수 없음';
 
   @override
-  String get subagentConfigDepthTwo => '서브에이전트가 한 단계 더 위임할 수 있습니다';
+  String get subagentConfigDepthTwo => '하위 에이전트가 한 단계 더 위임할 수 있음';
 
   @override
-  String get subagentConfigDepthThree => '서브에이전트가 최대 두 단계 더 위임할 수 있습니다';
+  String get subagentConfigDepthThree => '하위 에이전트가 두 단계 더 위임할 수 있음';
 
   @override
   String get subagentConfigModel => '모델';
 
   @override
-  String get subagentConfigModelDescription => '하위 에이전트를 실행할 모델';
+  String get subagentConfigModelDescription => '하위 에이전트를 실행할 모델입니다.';
 
   @override
-  String get subagentConfigModelInherit => '이 어시스턴트 따르기';
+  String get subagentConfigModelInherit => '이 어시스턴트 따름';
 
   @override
   String get subagentConfigTargets => '위임 대상';
 
   @override
-  String get subagentConfigTargetsDescription => '하위 에이전트로 활동할 수 있는 어시스턴트';
+  String get subagentConfigTargetsDescription => '하위 에이전트로 작업할 수 있는 어시스턴트입니다.';
 
   @override
   String get subagentConfigTargetsSelf => '이 어시스턴트';
 
   @override
   String subagentConfigTargetsSelfPlus(int count) {
-    return '이 어시스턴트 + $count개';
+    return '이 어시스턴트 + $count';
   }
 
   @override
-  String get subagentConfigTargetsSelfSection => '이 어시스턴트에게 맡기는 것은 항상 가능합니다';
+  String get subagentConfigTargetsSelfSection => '자신의 어시스턴트에게 위임하는 것은 항상 가능합니다';
 
   @override
   String get subagentConfigTargetsSelfCaption => '같은 어시스턴트, 같은 모델, 같은 도구';
@@ -21008,10 +21014,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentConfigTargetsAlways => '항상';
 
   @override
-  String get subagentConfigTargetsOthersSection => '이름으로 지정할 수도 있음';
+  String get subagentConfigTargetsOthersSection => '이름으로도 지정 가능';
 
   @override
-  String get subagentConfigTargetsFooter => '아무도 선택하지 않으면 이 어시스턴트에게만 맡깁니다.';
+  String get subagentConfigTargetsFooter => '아무도 선택하지 않으면 위임은 자신에게만 전달됩니다.';
 
   @override
   String subagentConfigSummaryWithTargets(
@@ -21033,7 +21039,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get subagentEscalation => '하위 에이전트 권한 위임';
+  String get subagentEscalation => '하위 에이전트 권한 상승';
 
   @override
   String get subagentEscalationAsk => '묻기';
@@ -21048,7 +21054,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get remoteSyncTabLan => 'LAN 동기화';
 
   @override
-  String get remoteSyncTabRemote => '원격 동기화(실험적)';
+  String get remoteSyncTabRemote => '원격 동기화 (실험적)';
 
   @override
   String get remoteSyncThisDevice => '이 기기';
@@ -21060,11 +21066,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get remoteSyncStatusStarting => '시작 중…';
 
   @override
-  String get remoteSyncStatusStopped => '실행 안 됨';
+  String get remoteSyncStatusStopped => '실행 중 아님';
 
   @override
   String remoteSyncStatusFailed(Object error) {
-    return '시작 실패: $error';
+    return '실패: $error';
   }
 
   @override
@@ -21072,13 +21078,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get remoteSyncPairIntro =>
-      '어느 네트워크에서나 두 기기를 페어링할 수 있어요. 한 기기가 원격 페어링 QR 코드를 보여주면 다른 기기가 스캔하거나 주소를 붙여넣습니다.';
+      '어느 네트워크에 있든 기기를 페어링할 수 있습니다. 한 기기에서 원격 페어링 QR 코드를 표시하고, 다른 기기에서 스캔하거나 주소를 붙여넣으세요.';
 
   @override
   String get remoteSyncShowCode => '원격 페어링 QR 표시';
 
   @override
-  String get remoteSyncEnterCode => '코드 스캔 또는 붙여넣기';
+  String get remoteSyncEnterCode => '페어링 코드 스캔 또는 붙여넣기';
 
   @override
   String get remoteSyncPairingCode => '원격 페어링 코드';
@@ -21091,7 +21097,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get remoteSyncAddressNote =>
-      '원격 주소는 긴 문자열이라 스캔하는 것이 더 간편해요. 스캔할 수 없으면 다른 기기에서 복사해 여기에 붙여넣으세요.';
+      '원격 주소는 긴 문자열이므로 스캔하는 것이 더 쉽습니다. 스캔할 수 없다면 다른 기기에서 복사하여 여기에 붙여넣으세요.';
 
   @override
   String get remoteSyncShowAddress => '주소 표시';
@@ -21100,30 +21106,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get remoteSyncCopyAddress => '주소 복사';
 
   @override
-  String get remoteSyncAddressCopied => '원격 주소를 복사했어요';
+  String get remoteSyncAddressCopied => '원격 주소가 복사되었습니다';
 
   @override
-  String get remoteSyncAddressEmpty =>
-      '아직 이 기기의 원격 주소를 가져올 수 없어요. 잠시 후 다시 시도하세요.';
+  String get remoteSyncAddressEmpty => '아직 원격 주소를 사용할 수 없습니다. 잠시 후 다시 시도하세요.';
 
   @override
-  String get remoteSyncPhaseConnecting => '원격 터널로 연결하는 중…';
+  String get remoteSyncPhaseConnecting => '원격 터널을 통해 연결 중…';
 
   @override
   String get remoteSyncPairedDevices => '페어링된 기기';
 
   @override
-  String get remoteSyncNoDevices => '아직 원격 동기화로 페어링한 기기가 없어요.';
+  String get remoteSyncNoDevices => '아직 원격 동기화로 페어링된 기기가 없습니다.';
 
   @override
-  String get remoteSyncEndpointRemote => '원격(tailcat)';
+  String get remoteSyncEndpointRemote => '원격 (tailcat)';
 
   @override
   String get remoteSyncKeySection => '원격 키';
 
   @override
   String get remoteSyncKeyIntro =>
-      '원격 동기화는 고정된 원격 신원을 사용하므로 이 기기의 원격 주소는 앱을 다시 시작해도 바뀌지 않습니다. 키를 재설정하면 이 주소가 바뀌며, 원격으로 페어링한 기기를 다시 페어링해야 합니다. LAN 동기화에는 영향이 없습니다.';
+      '원격 동기화는 고정된 원격 ID를 사용하므로 이 기기의 원격 주소는 재시작 후에도 동일하게 유지됩니다. 키를 재설정하면 해당 주소가 변경됩니다. 원격 동기화로 페어링된 기기는 다시 페어링해야 하며, 로컬 네트워크 동기화는 영향을 받지 않습니다.';
 
   @override
   String get remoteSyncResetKey => '키 재설정';
@@ -21133,14 +21138,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get remoteSyncResetBody =>
-      '이 기기에 새 원격 주소가 발급됩니다. 원격으로 페어링한 기기는 다시 페어링해야 하며, LAN 동기화에는 영향이 없습니다.';
+      '이 기기에 새 원격 주소가 부여됩니다. 원격 동기화로 페어링된 기기는 다시 페어링해야 하며, 로컬 네트워크 동기화는 영향을 받지 않습니다.';
 
   @override
-  String get remoteSyncResetDone => '원격 키를 재설정했어요';
+  String get remoteSyncResetDone => '원격 키가 재설정되었습니다';
 
   @override
   String remoteSyncResetFailed(Object error) {
-    return '원격 키를 재설정하지 못했어요: $error';
+    return '원격 키를 재설정하지 못했습니다: $error';
   }
 
   @override
@@ -21148,43 +21153,43 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get remoteSyncAboutTailcat =>
-      '원격 동기화는 tailcat을 사용하며, 기기 간에 전송되는 데이터는 WireGuard로 암호화됩니다.';
+      '원격 동기화는 tailcat을 기반으로 하며, 기기 간에 전송되는 모든 데이터는 WireGuard로 암호화됩니다.';
 
   @override
   String get remoteSyncLearnMore => '자세히 알아보기';
 
   @override
   String get remoteSyncAboutTransport =>
-      '대부분의 경우 기기가 P2P 홀 펀칭으로 직접 연결되어 LAN 동기화와 거의 차이가 없습니다. 연결에 실패하면 데이터가 Tailscale 공식 DERP 서버를 거쳐 중계되지만 여전히 WireGuard로 암호화됩니다. Cuplivo는 아직 자체 DERP 서버를 운영하지 않습니다. 규정을 준수하는 DERP 서버를 제공해 주실 수 있다면 문의해 주세요.';
+      '대부분의 경우 기기는 로컬 네트워크 동기화와 마찬가지로 NAT 통과를 통해 직접 연결됩니다. 연결에 실패하면 데이터는 Tailscale의 공용 DERP 서버를 통해 중계되며, 여전히 WireGuard로 암호화됩니다. Cuplivo는 아직 자체 DERP 서버를 운영하지 않습니다. 규정을 준수하는 서버를 제공해 주실 수 있다면 연락해 주세요.';
 
   @override
   String get remoteSyncContactUs => '문의하기';
 
   @override
   String get remoteSyncMetadataNote =>
-      'DERP 중계 서버는 연결 메타데이터만 볼 수 있으며 동기화 내용은 복호화할 수 없습니다.';
+      'DERP 중계 서버는 연결 메타데이터만 볼 수 있으며 동기화된 콘텐츠를 복호화할 수 없습니다.';
 
   @override
-  String get remoteSyncPairErrorInvalidAddress => '올바른 원격 주소를 입력하세요.';
+  String get remoteSyncPairErrorInvalidAddress => '유효한 원격 주소를 입력하세요.';
 
   @override
   String get remoteSyncPairErrorUnavailable =>
-      '지금은 원격 동기화를 사용할 수 없어요. 잠시 후 다시 시도하세요.';
+      '현재 원격 동기화를 사용할 수 없습니다. 잠시 후 다시 시도하세요.';
 
   @override
   String remoteSyncPairErrorUnknown(Object error) {
-    return '원격 페어링에 실패했어요: $error';
+    return '원격 페어링에 실패했습니다: $error';
   }
 
   @override
-  String get remoteSyncQrErrorNotTailcat => '원격 페어링 QR 코드가 아니에요.';
+  String get remoteSyncQrErrorNotTailcat => '원격 페어링 QR 코드가 아닙니다.';
 
   @override
   String get remoteSyncQrErrorBadVersion =>
-      '이 원격 페어링 QR 코드는 더 새로운 버전에서 만들어졌어요. 앱을 업데이트한 후 다시 시도하세요.';
+      '이 원격 페어링 QR 코드는 더 새로운 버전에서 생성되었습니다. 앱을 업데이트한 후 다시 시도하세요.';
 
   @override
-  String get remoteSyncQrErrorMalformed => '원격 페어링 QR 코드를 읽을 수 없어요.';
+  String get remoteSyncQrErrorMalformed => '원격 페어링 QR 코드를 읽을 수 없습니다.';
 
   @override
   String get assistantHarnessDefaultName => 'DeepSeek Harness';
@@ -21201,7 +21206,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantHarnessWebUiUrlHelper =>
-      'DeepSeek Harness가 같은 LAN에 있거나 인터넷에서 접근할 수 있을 때 사용하세요.';
+      'DeepSeek Harness가 같은 LAN에 있거나 인터넷을 통해 접근 가능할 때 사용하세요.';
 
   @override
   String get assistantHarnessConfirm => '확인';
@@ -21225,15 +21230,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantHarnessRejected =>
-      'DeepSeek Harness가 이 링크를 거부했습니다. 토큰이 아직 유효한지 확인하세요.';
+      'DeepSeek Harness가 이 링크를 거부했습니다. 토큰이 여전히 유효한지 확인하세요.';
 
   @override
   String get assistantHarnessUnreachable =>
-      '해당 링크에 접속할 수 없습니다. 주소와 네트워크를 확인하세요.';
+      '해당 링크에 접근할 수 없습니다. 주소와 네트워크를 확인하세요.';
 
   @override
   String get assistantHarnessApiUnavailable =>
-      'DeepSeek Harness의 API가 응답하지 않았습니다.';
+      'DeepSeek Harness의 API가 응답하지 않습니다.';
 
   @override
   String get assistantHarnessLoadFailed => 'DeepSeek Harness를 불러오지 못했습니다.';
@@ -21266,19 +21271,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatAddressHelper =>
-      'DeepSeek Harness 사이드바에서 \'원격 액세스\'를 열고 tailcat 주소 또는 페어링 명령을 복사하세요.';
+      'DeepSeek Harness 사이드바에서 원격 액세스를 열고 tailcat 주소 또는 페어링 명령을 복사하세요.';
 
   @override
   String get assistantHarnessTailcatInvalidAddress =>
-      '\'원격 액세스\'에 표시된 tailcat 주소 또는 페어링 명령을 입력하세요.';
+      '원격 액세스 아래에 표시된 tailcat 주소 또는 페어링 명령을 입력하세요.';
 
   @override
   String get assistantHarnessTailcatUnavailable =>
-      'tailcat 터널을 열지 못했습니다. 주소와 네트워크를 확인하세요.';
+      'tailcat 터널을 열 수 없습니다. 주소와 네트워크를 확인하세요.';
 
   @override
   String get assistantHarnessTailcatUnsupported =>
-      '이 플랫폼은 tailcat 연결을 지원하지 않습니다.';
+      '이 플랫폼에서는 tailcat 연결을 지원하지 않습니다.';
 
   @override
   String get assistantHarnessTailcatOpening => 'tailcat 터널을 여는 중…';
@@ -21291,18 +21296,160 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantHarnessTailcatKeyHelper =>
-      'DeepSeek Harness의 \"Remote access → Security\"에서 이 공개 키를 추가하면 목록에 있는 기기만 연결할 수 있습니다. 허용 목록을 비워 두면 주소만으로도 연결됩니다.';
+      'DeepSeek Harness의 원격 액세스 → 보안에서 이 키를 추가하면 목록에 있는 기기만 연결할 수 있습니다. 허용 목록이 없으면 주소만으로 연결할 수 있습니다.';
 
   @override
   String get assistantHarnessTailcatKeyPreparing => '이 기기의 키를 준비하는 중…';
 
   @override
-  String get assistantHarnessTailcatKeyFailed => '이 기기의 키를 준비하지 못했습니다.';
+  String get assistantHarnessTailcatKeyFailed => '이 기기의 키를 준비할 수 없습니다.';
 
   @override
-  String get assistantHarnessTailcatKeyCopied => '공개 키를 복사했습니다';
+  String get assistantHarnessTailcatKeyCopied => '공개 키가 복사되었습니다';
 
   @override
   String get assistantHarnessTailcatPluginNote =>
-      '플러그인을 통한 원격 접속입니다. DeepSeek Harness에 @ds-hu/dsh-tailcat-remote를 설치하면 포트를 열지 않고도 Cuplivo에서 WebUI를 열 수 있습니다.';
+      '플러그인을 통한 원격 액세스: DeepSeek Harness에 @ds-hu/dsh-tailcat-remote를 설치하면 Cuplivo가 포트를 노출하지 않고도 WebUI를 열 수 있습니다.';
+
+  @override
+  String get statsPageRangePreviousMonth => '지난달';
+
+  @override
+  String get statsPageRangePreviousQuarter => '지난 분기';
+
+  @override
+  String get statsPageSummaryTitle => '개요';
+
+  @override
+  String get statsPageTotalConversations => '총 대화 수';
+
+  @override
+  String get statsPageTotalMessages => '총 메시지 수';
+
+  @override
+  String get statsPageInputTokens => '입력 토큰';
+
+  @override
+  String get statsPageOutputTokens => '출력 토큰';
+
+  @override
+  String get statsPageCachedTokens => '캐시된 토큰';
+
+  @override
+  String get statsPageLaunchCount => '앱 실행 횟수';
+
+  @override
+  String statsPageCost(String currency) {
+    return '비용 ($currency)';
+  }
+
+  @override
+  String statsPageModelsWithoutPricing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델 가격 정보 없음',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsPageUsageTrendTitle => '사용량 추세';
+
+  @override
+  String get statsPageShowAllTooltip => '전체 보기';
+
+  @override
+  String get sideDrawerSearchHint => '현재 어시스턴트 검색';
+
+  @override
+  String get sideDrawerTopicSearchModeLabel => '토픽 모드';
+
+  @override
+  String get sideDrawerGlobalSearchModeLabel => '전체 모드';
+
+  @override
+  String get sideDrawerSearchModeSwipeToTopicHint => '검색창을 스와이프하여 토픽 검색으로 전환';
+
+  @override
+  String get sideDrawerSearchModeSwipeToGlobalHint => '검색창을 스와이프하여 전체 검색으로 전환';
+
+  @override
+  String get sideDrawerGlobalSearchHint => '모든 세션 검색';
+
+  @override
+  String get sideDrawerGlobalSearchEmptyHint => '제목과 메시지에서 전체 검색';
+
+  @override
+  String get sideDrawerGlobalSearchNoResults => '일치하는 세션이 없습니다';
+
+  @override
+  String sideDrawerGlobalSearchResultCount(int count) {
+    return '결과 $count개';
+  }
+
+  @override
+  String sideDrawerUpdateTitle(String version) {
+    return '새 버전: $version';
+  }
+
+  @override
+  String sideDrawerUpdateTitleWithBuild(String version, int build) {
+    return '새 버전: $version ($build)';
+  }
+
+  @override
+  String get sideDrawerLinkCopied => '링크가 복사되었습니다';
+
+  @override
+  String get chatInputBarImageMode => '이미지 모드';
+
+  @override
+  String get chatInputBarDisableImageModeTooltip => '이미지 모드 끄기';
+
+  @override
+  String get displaySettingsPageShowUpdatesTitle => '업데이트 표시';
+
+  @override
+  String tokenDetailPromptTokens(int count) {
+    return '$count 토큰';
+  }
+
+  @override
+  String tokenDetailPromptTokensWithCache(int count, int cached) {
+    return '$count 토큰 ($cached 캐시됨)';
+  }
+
+  @override
+  String tokenDetailCompletionTokens(int count) {
+    return '$count 토큰';
+  }
+
+  @override
+  String tokenDetailReasoningTokens(int count) {
+    return '$count 토큰';
+  }
+
+  @override
+  String tokenDetailCacheWriteTokens(int count) {
+    return '$count 캐시 쓰기 토큰';
+  }
+
+  @override
+  String tokenDetailCost(String amount) {
+    return '$amount';
+  }
+
+  @override
+  String get localSnapshotCopyContentsUnknown => '복원 후 내용 확인 가능';
+
+  @override
+  String tokenDetailFirstResponse(String value) {
+    return '$value초 (첫 응답)';
+  }
+
+  @override
+  String tokenDetailFirstOutput(String value) {
+    return '$value초 (첫 출력)';
+  }
 }

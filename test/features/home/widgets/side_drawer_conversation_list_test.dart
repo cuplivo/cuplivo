@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import "../../../support/business_test_harness.dart";
+import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
+import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/providers/user_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/update_provider.dart';
@@ -11,9 +15,6 @@ import 'package:Cuplivo/core/providers/tag_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/features/home/widgets/side_drawer.dart';
-import 'package:Cuplivo/features/search/controllers/conversation_search_controller.dart';
-import 'package:Cuplivo/features/search/pages/conversation_search_page.dart';
-import 'package:Cuplivo/features/search/widgets/conversation_search_list.dart';
 import 'package:Cuplivo/features/home/widgets/conversation_title_builder.dart';
 import 'package:Cuplivo/features/home/pages/home_mobile_layout.dart';
 import 'package:Cuplivo/shared/animations/status_animation.dart';
@@ -22,10 +23,6 @@ import 'package:Cuplivo/shared/widgets/interactive_drawer.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/visible_route_theme.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
-import 'package:Cuplivo/core/database/chat_database_repository.dart';
-import 'package:Cuplivo/core/providers/chat_owners_provider.dart';
-import 'package:Cuplivo/core/providers/group_chat_provider.dart';
-import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -128,6 +125,24 @@ class _TestChatService extends ChatService {
   }
 }
 
+class _DelayedSearchService extends _TestChatService {
+  final queries = <String, Completer<List<ConversationSearchMatch>>>{};
+
+  @override
+  Future<List<ConversationSearchMatch>> searchConversationMatches({
+    required List<String> tokens,
+    int limit = 200,
+    bool includeAllRevisions = false,
+    String? conversationId,
+    String? excludeConversationId,
+    String? assistantId,
+  }) {
+    final pending = Completer<List<ConversationSearchMatch>>();
+    queries[tokens.single] = pending;
+    return pending.future;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -179,6 +194,8 @@ void main() {
     bool desktopTopicsOnly = true,
     bool desktopAssistantsOnly = false,
     bool useDesktopTabs = false,
+    bool globalSearchMode = false,
+    String globalSearchQuery = '',
     Locale locale = const Locale('en'),
     ValueNotifier<Locale>? localeListenable,
     ValueNotifier<Set<String>>? loadingConversationIds,
@@ -188,7 +205,6 @@ void main() {
     SettingsProvider? settingsProvider,
     FutureOr<void> Function(String id, {bool closeDrawer})?
     onSelectConversation,
-    Future<void> Function(String, String, String?)? onOpenSearchResult,
   }) async {
     tester.view.physicalSize = mobileDrawer == null
         ? const Size(1200, 900)
@@ -231,7 +247,12 @@ void main() {
                   onSelectModel: () {},
                   canToggleTemporaryConversation: false,
                   temporaryConversationEnabled: false,
-                  onOpenSearchResult: onOpenSearchResult ?? (_, _, _) async {},
+                  globalSearchMode: false,
+                  globalSearchQuery: '',
+                  onGlobalSearchQueryChanged: (_) {},
+                  onEnterGlobalSearch: () {},
+                  onExitGlobalSearch: () {},
+                  onOpenGlobalSearchResult: (_, _, _) async {},
                   body: const SizedBox.expand(),
                 ),
               )
@@ -244,9 +265,10 @@ void main() {
                   desktopAssistantsOnly: desktopAssistantsOnly,
                   useDesktopTabs: useDesktopTabs,
                   loadingConversationIds: loadingIds,
+                  globalSearchMode: globalSearchMode,
+                  globalSearchQuery: globalSearchQuery,
                   showBottomBar: false,
                   onSelectConversation: onSelectConversation,
-                  onOpenSearchResult: onOpenSearchResult,
                 ),
               ),
       );
@@ -298,13 +320,6 @@ void main() {
             create: (_) => TagProvider(preferences: tagPrefs),
           ),
           ChangeNotifierProvider(create: (_) => UpdateProvider()),
-          ChangeNotifierProvider(
-            create: (context) => ConversationSearchController(
-              chatService: context.read<ChatService>(),
-              assistantProvider: context.read<AssistantProvider>(),
-              businessPreferences: createBusinessTestPreferences(),
-            ),
-          ),
         ],
         child: localeListenable == null
             ? withLoadingIds(locale)
@@ -1322,15 +1337,63 @@ void main() {
     });
   });
 
-  testWidgets('the mobile sidebar capsule opens search and a chosen topic '
-      'closes the drawer', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    try {
-      final service = createService();
-      late Conversation topic;
-      await tester.runAsync(() async {
-        await service.init();
-        topic = await service.createConversation(title: 'Quarterly budget');
+  testWidgets('editing a pending sidebar search dismisses its spinner', (
+    tester,
+  ) async {
+    final service = _DelayedSearchService();
+    services.add(service);
+    await tester.runAsync(() => service.init());
+    await pumpDrawer(
+      tester,
+      service,
+      desktopTopicsOnly: false,
+      globalSearchMode: true,
+    );
+    final field = find.byType(TextField);
+    final spinner = find.byType(CircularProgressIndicator);
+    await tester.enterText(field, 'first');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(spinner, findsOneWidget);
+
+    await tester.enterText(field, 'second');
+    await tester.pump();
+    expect(spinner, findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    service.queries['first']!.complete([]);
+    await tester.pump();
+    expect(spinner, findsOneWidget);
+    service.queries['second']!.complete([]);
+    await tester.pump();
+    expect(spinner, findsNothing);
+    final l10n = AppLocalizations.of(tester.element(field))!;
+    expect(find.text(l10n.sideDrawerGlobalSearchNoResults), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets(
+    'global search mode uses its independent results path without errors',
+    (tester) async {
+      await asDesktop(() async {
+        final service = createService();
+        await tester.runAsync(() async {
+          await service.init();
+          await service.createConversation(title: 'Should Not Appear As Tile');
+        });
+        await pumpDrawer(
+          tester,
+          service,
+          desktopTopicsOnly: false,
+          globalSearchMode: true,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(SideDrawer), findsOneWidget);
+        // Independent path: conversation tiles from the topics list are absent.
+        expect(find.byType(SideDrawer.debugChatTileType), findsNothing);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(SideDrawer)),
+        )!;
+        expect(find.text(l10n.sideDrawerGlobalSearchEmptyHint), findsOneWidget);
       });
     },
   );

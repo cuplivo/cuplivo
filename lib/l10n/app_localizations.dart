@@ -34824,6 +34824,12 @@ abstract class AppLocalizations {
   /// **'Update'**
   String get pluginUpdateAction;
 
+  /// Detail-page row that installs a newer bundled version of the plugin. The placeholder is the version number.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to {version}'**
+  String pluginUpdateAvailable(String version);
+
   /// You changed this plugin
   ///
   /// In en, this message translates to:

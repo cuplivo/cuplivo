@@ -5788,6 +5788,7 @@
   "@pluginUpdateAction": {
     "description": "Кнопка на строке плагина: установить новую версию, поставляемую с приложением."
   },
+  "pluginUpdateAvailable": "Обновить до {version}",
   "pluginUpdateModifiedTitle": "Вы изменили этот плагин",
   "@pluginUpdateModifiedTitle": {
     "description": "Вы изменили этот плагин"

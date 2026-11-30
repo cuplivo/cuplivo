@@ -25755,6 +25755,15 @@
   "@pluginUpdateAction": {
     "description": "Button on a plugin row that installs the newer version bundled with the app."
   },
+  "pluginUpdateAvailable": "Update to {version}",
+  "@pluginUpdateAvailable": {
+    "description": "Detail-page row that installs a newer bundled version of the plugin. The placeholder is the version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "pluginUpdateModifiedTitle": "You changed this plugin",
   "@pluginUpdateModifiedTitle": {
     "description": "You changed this plugin"

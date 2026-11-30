@@ -20315,6 +20315,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginUpdateAction => 'Обновить';
 
   @override
+  String pluginUpdateAvailable(String version) {
+    return 'Обновить до $version';
+  }
+
+  @override
   String get pluginUpdateModifiedTitle => 'Вы изменили этот плагин';
 
   @override

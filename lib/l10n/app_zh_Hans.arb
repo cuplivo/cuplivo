@@ -7222,6 +7222,7 @@
   "@pluginUpdateAction": {
     "description": "按钮：把随应用一起提供的新版插件装上。"
   },
+  "pluginUpdateAvailable": "更新到 {version}",
   "pluginUpdateModifiedTitle": "你改过这个插件",
   "@pluginUpdateModifiedTitle": {
     "description": "你改过这个插件"

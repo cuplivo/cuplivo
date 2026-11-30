@@ -5788,6 +5788,7 @@
   "@pluginUpdateAction": {
     "description": "按鈕：安裝隨應用程式提供的新版外掛。"
   },
+  "pluginUpdateAvailable": "更新至 {version}",
   "pluginUpdateModifiedTitle": "你改過這個外掛",
   "@pluginUpdateModifiedTitle": {
     "description": "你改過這個外掛"

@@ -19370,6 +19370,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginUpdateAction => '업데이트';
 
   @override
+  String pluginUpdateAvailable(String version) {
+    return '$version(으)로 업데이트';
+  }
+
+  @override
   String get pluginUpdateModifiedTitle => '이 플러그인을 수정했습니다';
 
   @override

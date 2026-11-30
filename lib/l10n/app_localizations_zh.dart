@@ -18874,6 +18874,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginUpdateAction => '更新';
 
   @override
+  String pluginUpdateAvailable(String version) {
+    return '更新到 $version';
+  }
+
+  @override
   String get pluginUpdateModifiedTitle => '你改过这个插件';
 
   @override
@@ -37809,6 +37814,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginUpdateAction => '更新';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '更新到 $version';
+  }
 
   @override
   String get pluginUpdateModifiedTitle => '你改过这个插件';
@@ -56796,6 +56806,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginUpdateAction => '更新';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '更新至 $version';
+  }
 
   @override
   String get pluginUpdateModifiedTitle => '你改過這個外掛';

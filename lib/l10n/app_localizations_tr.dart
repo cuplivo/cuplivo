@@ -20086,6 +20086,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginUpdateAction => 'Güncelle';
 
   @override
+  String pluginUpdateAvailable(String version) {
+    return '$version sürümüne güncelle';
+  }
+
+  @override
   String get pluginUpdateModifiedTitle => 'Bu eklentiyi değiştirdiniz';
 
   @override

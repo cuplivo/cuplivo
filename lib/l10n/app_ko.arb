@@ -5788,6 +5788,7 @@
   "@pluginUpdateAction": {
     "description": "앱에 포함된 새 버전 플러그인을 설치하는 버튼."
   },
+  "pluginUpdateAvailable": "{version}(으)로 업데이트",
   "pluginUpdateModifiedTitle": "이 플러그인을 수정했습니다",
   "@pluginUpdateModifiedTitle": {
     "description": "이 플러그인을 수정했습니다"

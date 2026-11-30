@@ -5788,6 +5788,7 @@
   "@pluginUpdateAction": {
     "description": "Uygulamayla gelen yeni eklenti sürümünü kuran düğme."
   },
+  "pluginUpdateAvailable": "{version} sürümüne güncelle",
   "pluginUpdateModifiedTitle": "Bu eklentiyi değiştirdiniz",
   "@pluginUpdateModifiedTitle": {
     "description": "Bu eklentiyi değiştirdiniz"

@@ -19983,6 +19983,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginUpdateAction => 'Update';
 
   @override
+  String pluginUpdateAvailable(String version) {
+    return 'Update to $version';
+  }
+
+  @override
   String get pluginUpdateModifiedTitle => 'You changed this plugin';
 
   @override

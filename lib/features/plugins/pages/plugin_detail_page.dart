@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/services/plugins/plugin_catalog.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
-import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
@@ -17,6 +16,8 @@ import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart'
     show syncBusinessKey;
 import 'package:Cuplivo/shared/widgets/ios_settings_rows.dart';
+import 'package:Cuplivo/features/settings/widgets/custom_theme_widgets.dart';
+import '../../../core/services/plugins/plugin_summary.dart';
 
 /// Settings → Plugins → one plugin: what it may do, what it stores, and the
 /// destructive action. The plugin's own surface is a separate page (U-Panel B),
@@ -39,6 +40,10 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
   /// Whether sync holds this plugin on this device (R3b). Read lazily: a build
   /// with no sync provider keeps the switch hidden rather than lying about it.
   bool? _held;
+
+  /// The provider's view of this plugin when a newer bundled version exists;
+  /// null otherwise, which is what keeps the update row off the page.
+  PluginSummary? _update;
 
   @override
   void initState() {
@@ -67,6 +72,37 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
     if (mounted && _held != held) setState(() => _held = held);
   }
 
+  /// Applies the bundled version, asking first when the folder was edited.
+  ///
+  /// The list row asks the same question; this is the same decision reached
+  /// from the page, so it goes through the same words.
+  Future<void> _applyUpdate(PluginSummary summary) async {
+    if (summary.modified) {
+      final l10n = AppLocalizations.of(context)!;
+      final go = await showAppDialog<bool>(
+        context,
+        child: AlertDialog(
+          title: Text(l10n.pluginUpdateModifiedTitle),
+          content: Text(l10n.pluginUpdateModifiedBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.pluginUpdateKeepMine),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.pluginUpdateOverwrite),
+            ),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
+    final provider = context.read<PluginProvider>();
+    await provider.update(summary);
+    if (mounted) await _load();
+  }
+
   Future<void> _load() async {
     final provider = context.read<PluginProvider>();
     provider.locale = Localizations.localeOf(context).toLanguageTag();
@@ -83,11 +119,17 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
             availableBuiltin: false,
             locale: provider.locale,
           );
+    // `provider.installed` carries the version comparison; the summary built
+    // above only describes the folder on disk.
+    final live = provider.installed
+        .where((entry) => entry.id == widget.pluginId)
+        .firstOrNull;
     final usage = await _dataUsage();
     if (!mounted) return;
     setState(() {
       _manifest = manifest;
       _summary = summary;
+      _update = live?.canUpdate == true ? live : null;
       _dataFiles = usage.$1;
       _dataBytes = usage.$2;
     });
@@ -177,6 +219,11 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
                 await provider.setEnabled(summary, value);
                 if (mounted) await _load();
               },
+            ),
+          if (_update != null)
+            IosNavRow(
+              label: l10n.pluginUpdateAvailable(_update!.updateVersion!),
+              onTap: () => _applyUpdate(_update!),
             ),
           if (summary != null && _held != null)
             IosSwitchRow(

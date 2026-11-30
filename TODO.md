@@ -15,9 +15,10 @@
 - [x] `selection.actions` 槽位挂进快捷工具条（U 已定：直接放入）
 - [x] `cpl-new-words` 生词本（选中 → 记录 → 面板复习）
 - [x] 结果浮层：桌面对话框 / 移动端底部卡片（U 已定）
-- [x] 第 17 个能力 `llm`：宿主侧与门控已就位
-- [ ] **重编 `lua.wasm`** 让 `cuplivo.llm` 真正可达（需 wasi-sdk）
-- [ ] 应用侧接上 `complete`（选哪个模型、如何计费与限流）
+- [x] 第 17 个能力 `llm`：宿主侧与门控就位
+- [x] 重编 `lua.wasm`（wasi-sdk 25，已用另一 worktree 里的工具链编好并钉住哈希）
+- [x] 模型按角色声明 + 用户绑定 + 插件管理页 UI
+- [ ] 安装同意卡补一行“会使用模型：<角色>”
 - [ ] `cpl-chinese-checkers` / `cpl-abyss` / `cpl-mini-phone`（各自槽位先挂）
 
 ## 同步

@@ -159,6 +159,47 @@ void main() {
     expect(await junk.parent.exists(), isFalse);
   });
 
+  test('the hash the engine advertises ignores scratch and cache', () async {
+    final device = PluginDirectorySync(deviceA);
+    await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x"}');
+    await write(deviceA, 'cpl-x', 'main.lua', 'ui = 1');
+    final clean = await device.hashOf('cpl-x');
+    expect(clean, isNotNull);
+
+    // Scratch and the zip cache live inside the root; neither is content, so
+    // neither may move the hash the peer compares against.
+    await write(deviceA, 'cpl-x', '.sync-incoming/leftover.txt', 'junk');
+    await write(deviceA, 'cpl-x', '.sync-cache/cpl-x-abc.zip', 'junk');
+    expect(await device.hashOf('cpl-x'), clean);
+
+    // A real edit does move it, and `hashesOf` reports the same value.
+    await write(deviceA, 'cpl-x', 'main.lua', 'ui = 2');
+    final edited = await device.hashOf('cpl-x');
+    expect(edited, isNot(clean));
+    expect(await device.hashesOf({'cpl-x'}), {'cpl-x': edited!});
+    expect(await device.hashOf('never-installed'), isNull);
+  });
+
+  test('a cached zip is served only while the folder still matches', () async {
+    final device = PluginDirectorySync(deviceA);
+    await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x"}');
+    final hash = (await device.hashOf('cpl-x'))!;
+
+    final served = await device.zipToCache(pluginId: 'cpl-x', dirHash: hash);
+    expect(served, isNotNull);
+    expect(served!.existsSync(), isTrue);
+    // The same request twice does not rebuild it.
+    expect(
+      (await device.zipToCache(pluginId: 'cpl-x', dirHash: hash))!.path,
+      served.path,
+    );
+
+    // The folder moved on: the hash the peer was told about is no longer this
+    // folder, so the old zip must not be handed out as if it were.
+    await write(deviceA, 'cpl-x', 'main.lua', 'ui = 3');
+    expect(await device.zipToCache(pluginId: 'cpl-x', dirHash: hash), isNull);
+  });
+
   test('a zip-slip entry is refused', () async {
     // Build the archive the sanitizer exists for: one entry that resolves
     // outside the staging folder.

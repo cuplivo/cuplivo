@@ -67,7 +67,6 @@ class LocalToolNames {
     remindersQuery,
     remindersCreate,
     remindersComplete,
-    generateImage,
     delegate,
     awaitJob,
     sendMessage,

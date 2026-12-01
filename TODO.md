@@ -18,9 +18,9 @@
 
 - [x] 设备上跑一次：Windows 上页脚两行都出来了
       （`docs/design/plugin-system/rounds/device-run-2026-12-01.md`）
-- [ ] 性能复测：用户报告“达标”，但**数字没有记录**。跑
-      `flutter test integration_test/plugin_web_render_test.dart -d windows`
-      拿到 first / steady 的毫秒数，填进 `u-runtime-webview.md` 的表
+- [x] 性能复测：首次 592–742 ms（Lua 24–29 s）、稳态中位 2–5 ms（Lua 1.99 s）
+      ——见 `docs/design/plugin-system/rounds/perf-webview-2026-12-01.md`
+- [x] 集成测试跑通：真引擎 + 真桥 + 真往返，`flutter test … -d windows` 绿
 - [ ] 沙箱真的挡住了什么：CSP 拦 `fetch`、导航被 CANCEL、`file://` 读不到
       邻居——要一个故意违规的插件来验，不能因为“该放行的放行了”就算过
 - [ ] Android / iOS / macOS 各跑一次（目前只验过 Windows）

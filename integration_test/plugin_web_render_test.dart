@@ -12,6 +12,7 @@
 // u-runtime-webview.md: the same three measurements the Lua runtime was timed
 // with, so the table can be filled in instead of guessed at.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,15 +28,11 @@ const String _pluginId = 'cpl-bench';
 const String _footerText = 'today 125 tok';
 
 const String _entry = r'''
-// Rendered once per call; the shape mirrors what the bundled samples return.
+// The smallest plugin that still exercises the whole path: a host call (the
+// clock) and GenUI source as the return value.
 async function render(slot, inputs) {
   var clock = await cuplivo.clock();
-  return {
-    type: 'Text',
-    text: 'today ' + (clock ? '125' : '0') + ' tok',
-    variant: 'caption',
-    tone: 'success'
-  };
+  return 'root = Text(text="today 125 tok", variant="caption", tone="success")';
 }
 ''';
 
@@ -90,8 +87,37 @@ void main() {
     addTearDown(client.dispose);
 
     // First render: the document is composed, hashed, loaded and evaluated.
+    //
+    // The render is real I/O — a platform view, a page load, a round trip — so
+    // it needs `runAsync`, and the frames that mount the view have to be pumped
+    // while it waits. A plain `await` here pumps nothing and the mount deadline
+    // expires while the engine is still starting.
     final first = Stopwatch()..start();
-    final source = await client.render(_pluginId, slot: 'chat.footer');
+    late String source;
+    await tester.runAsync(() async {
+      final pending = client.render(_pluginId, slot: 'chat.footer');
+      var done = false;
+      Object? failure;
+      unawaited(
+        pending.then<void>(
+          (value) {
+            source = value;
+            done = true;
+          },
+          onError: (Object error) {
+            failure = error;
+            done = true;
+          },
+        ),
+      );
+      final deadline = DateTime.now().add(const Duration(seconds: 60));
+      while (!done && DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (!done) throw StateError('render never finished');
+      if (failure != null) throw failure!;
+    });
     first.stop();
 
     expect(
@@ -105,7 +131,9 @@ void main() {
     final times = <int>[];
     for (var i = 0; i < runs; i++) {
       final watch = Stopwatch()..start();
-      await client.render(_pluginId, slot: 'chat.footer');
+      await tester.runAsync(
+        () => client.render(_pluginId, slot: 'chat.footer'),
+      );
       watch.stop();
       times.add(watch.elapsedMilliseconds);
     }

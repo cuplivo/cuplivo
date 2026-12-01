@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -77,8 +78,12 @@ class InAppWebViewPluginView implements PluginWebView {
     await controller.evaluateJavascript(source: script);
   }
 
+  bool _disposed = false;
+
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     if (!_ready.isCompleted) {
       _ready.completeError(
         PluginHostException(
@@ -87,9 +92,11 @@ class InAppWebViewPluginView implements PluginWebView {
         ),
       );
     }
-    // `dispose` is sync and returns nothing; awaiting it was a mistake the
-    // analyzer caught, not a platform quirk.
-    controller.dispose();
+    // The *widget* owns the controller: taking the page out of the tree
+    // disposes it. Disposing it here as well is what threw
+    // "used after being disposed" on the first device run — the second owner
+    // finds a channel that is already gone.
+    onTerminated?.call();
   }
 }
 
@@ -208,6 +215,7 @@ class PluginWebHostState extends State<PluginWebHost> {
     if (existing != null) return _awaitReady(pluginId, existing);
     final mounted = _MountedPlugin();
     _mounted[pluginId] = mounted;
+    if (kDebugMode) debugPrint('plugin host: mounting $pluginId');
     setState(() {});
     return _awaitReady(pluginId, mounted);
   }
@@ -242,7 +250,10 @@ class PluginWebHostState extends State<PluginWebHost> {
       );
     }
     mounted.view?.dispose();
-    setState(() {});
+    // A pool that is shutting down disposes runtimes after the tree is gone;
+    // there is nothing left to rebuild then, and setState would assert.
+    // (`this.mounted`, because the local `mounted` above is the page.)
+    if (this.mounted) setState(() {});
   }
 
   @visibleForTesting
@@ -303,6 +314,9 @@ class PluginWebHostState extends State<PluginWebHost> {
                               debugPrint('plugin ${entry.key}: $line'),
                         );
                         entry.value.markReady = view.markReady;
+                        if (kDebugMode) {
+                          debugPrint('plugin host: created ${entry.key}');
+                        }
                         entry.value.view = view;
                         entry.value.ready.complete(view);
                       },
@@ -310,7 +324,14 @@ class PluginWebHostState extends State<PluginWebHost> {
                           unmount(entry.key),
                       // The document is in place and its scripts have run:
                       // this is the only safe moment to ask it to draw.
-                      onLoadStop: (_, __) => entry.value.markReady?.call(),
+                      onLoadStop: (_, url) {
+                        if (kDebugMode) {
+                          debugPrint(
+                            'plugin host: loaded ${entry.key} ($url)',
+                          );
+                        }
+                        entry.value.markReady?.call();
+                      },
                       onConsoleMessage: (_, message) => debugPrint(
                         'plugin ${entry.key} console: ${message.message}',
                       ),

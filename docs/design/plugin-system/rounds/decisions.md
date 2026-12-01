@@ -418,3 +418,17 @@ Hello from a plugin · drawn 2 times
 
 **未验**：性能数字（用户只说了"达标"）、沙箱的拦截侧（CSP 挡 `fetch`、导航 CANCEL）、
 面板（那次构建不含）、Android/iOS/macOS。
+
+## U-Perf — JS 与 Lua 同表并列（2026-12-01）
+
+同一台机器、同为 debug 构建、同一套测法：
+
+| 指标 | Lua + WASM | WebView + JS |
+|---|---|---|
+| 首次渲染 | 24–29 s | 592 / 712 / 742 ms |
+| 稳态单次渲染 | 1.99 s | 中位 2–5 ms（1–13，n=10） |
+| 单次脚本迭代 | ≈ 6 ms | 不适用 |
+
+`integration_test/plugin_web_render_test.dart` 自己打印这三行，所以复测是一个命令，
+不是一段记忆。不能引用的范围写在 `rounds/perf-webview-2026-12-01.md` 里：debug 构建、
+只在 Windows、只有一个插件、不含冷启动。

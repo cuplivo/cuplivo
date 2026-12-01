@@ -9696,15 +9696,23 @@ FROM conversation_rows;
   Future<List<ChatMessage>> _messagesFromRowsWithParts(
     List<MessageRow> rows, {
     bool background = false,
-  }) => _readSnapshot(() async {
+  }) async {
     if (rows.isEmpty) return const [];
     final ids = rows.map((row) => row.id).toSet();
-    final parts = await _readMessageParts(ids);
-    final runs = await _readGenerationRuns(ids);
+    // The snapshot covers both reads and nothing else: hydrating in the
+    // background hops to an isolate, and doing that under the lock holds it
+    // until the hop completes — which it never does on a host that cannot run
+    // one, so every later read queued behind it forever.
+    final read = await _readSnapshot(
+      () async => (
+        parts: await _readMessageParts(ids),
+        runs: await _readGenerationRuns(ids),
+      ),
+    );
     return background
-        ? _hydrateMessagesInBackground(rows, parts, runs)
-        : _hydrateMessages(rows, parts, runs);
-  });
+        ? _hydrateMessagesInBackground(rows, read.parts, read.runs)
+        : _hydrateMessages(rows, read.parts, read.runs);
+  }
 
   Future<List<MessagePartRow>> _readMessageParts(Iterable<String> ids) =>
       (_db.select(_db.messagePartRows)

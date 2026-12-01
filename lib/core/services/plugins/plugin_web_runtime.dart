@@ -32,7 +32,7 @@ abstract interface class PluginWebView {
 /// throwing the whole view away. There is no way to interrupt JavaScript — the
 /// view is the only unit that can be killed — so a timeout here is a restart,
 /// not a pause.
-class PluginWebRuntime {
+class PluginWebRuntime implements DisposableRuntime {
   PluginWebRuntime({
     required this.pluginId,
     required this.manifest,
@@ -53,10 +53,7 @@ class PluginWebRuntime {
 
   /// Loads the plugin's page once. The shim goes first so the page's own code
   /// already sees `cuplivo` when it starts.
-  Future<void> load({
-    required String html,
-    required String baseUrl,
-  }) async {
+  Future<void> load({required String html, required String baseUrl}) async {
     if (_loaded) return;
     await view.loadDocument(html: html, baseUrl: baseUrl);
     await view.evaluate(pluginWebShim);
@@ -107,5 +104,6 @@ class PluginWebRuntime {
     }
   }
 
+  @override
   Future<void> dispose() => view.dispose();
 }

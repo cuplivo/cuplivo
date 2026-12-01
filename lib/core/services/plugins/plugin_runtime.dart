@@ -233,6 +233,12 @@ String? guestMemoryBreach(int bytes, String pluginId) {
       'plugin may hold';
 }
 
+/// What a pooled runtime must be able to do when it is dropped.
+/// The pool does not care what else a runtime is.
+abstract interface class DisposableRuntime {
+  Future<void> dispose();
+}
+
 class PluginRuntimeException implements Exception {
   PluginRuntimeException(this.message);
 

@@ -2,12 +2,16 @@
 
 ## 运行时转向 WebView + JS
 
-- [ ] 备份 Lua 现状并把 `feat/plugin` 上的运行时代码下线
-      （留档：`backup/plugins-lua-03056757f`）
-- [ ] 桥接协议过目：消息形状、一次调用几次往返、批处理
+- [x] 备份 Lua 现状并把运行时代码下线（留档：`backup/plugins-lua-03056757f`）
+- [x] 清单只接受 `runtime: "js"`，入口必须是 `.js`
+- [x] 桥的线上格式 + shim + 6 条无浏览器往返测试
+- [x] `cpl-hello` 移植到 JS（内置样例仍有真实资产可测）
+- [x] 桥接协议：`{kind,id,op,payload}` / `{kind:'rendered'}`，一次调用一次往返（批处理留待需要时）
 - [ ] 清单改成 `runtime: "js"` + 入口与资源加载方式
 - [ ] 一插件一 WebView 的生命周期：启动、超时、崩溃、卸载、更新回收
-- [ ] 能力门控接到 JS 桥（同一套 `PluginCapabilityGate`，不新开一条）
+- [x] 能力门控接到 JS 桥（同一套 `PluginCapabilityGate`，已测：授予的落盘、未授予的拒绝）
+- [ ] 真实 WebView 宿主：把 `PluginHost` 换成 web 实现，删掉 `plugin_host.dart` / `plugin_runtime.dart`
+- [ ] `PluginCreator` 在 web 运行时上重做（它现在没有运行时可用，测试随之删除）
 - [ ] GenUI 不变，改由 JS 生成同一棵树
 - [ ] 两个已发布样例按 JS 重写：`cpl-token-ratio`、`cpl-new-words`
 - [ ] 性能复测：同一张表，用 JS 重跑，与 Lua 的数字并列记录

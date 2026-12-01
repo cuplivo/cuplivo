@@ -504,6 +504,10 @@ class ChatActions {
   }
 
   final Map<String, Future<void>> _terminalOperations = {};
+
+  /// The snapshot the last navigation flush wrote, so a switch that flushes
+  /// twice for the same content still writes once.
+  String? _lastNavigationFlush;
   final Map<String, LatestWinsCheckpointWriter<_StreamingCheckpoint>>
   _checkpointWriters =
       <String, LatestWinsCheckpointWriter<_StreamingCheckpoint>>{};
@@ -4402,6 +4406,11 @@ class ChatActions {
       reasoningFinishedAt: r?.finishedAt,
       reasoningSegmentsJson: reasoningSegmentsJson,
     );
+    final signature =
+        '${streaming.id}|${latestContent.length}|'
+        '${reasoningSegmentsJson?.length ?? 0}|${r?.text?.length ?? 0}';
+    if (signature == _lastNavigationFlush) return;
+    _lastNavigationFlush = signature;
     final writer = _checkpointWriters[streaming.id];
     if (writer == null) {
       await chatService.updateStreamingCheckpointSilent(

@@ -77,7 +77,7 @@ class InAppWebViewPluginView implements PluginWebView {
 class PluginWebHost extends StatefulWidget {
   const PluginWebHost({
     super.key,
-    required this.buildHost,
+    this.buildHost,
     required this.child,
     this.mountTimeout = const Duration(seconds: 15),
   });
@@ -104,10 +104,24 @@ class PluginWebHost extends StatefulWidget {
 class PluginWebHostState extends State<PluginWebHost> {
   final _mounted = <String, _MountedPlugin>{};
 
+  /// The mounted host, or null when no app tree is running (a test, a unit
+  /// probe). A static handle rather than a provider lookup on purpose: the
+  /// host sits above the app's own `MaterialApp`, and reaching back up into a
+  /// context from `initState` threw in a release build once already — the
+  /// symptom was a grey window with no error on it.
+  static PluginWebHostState? instance;
+
   @override
   void initState() {
     super.initState();
+    instance = this;
     widget.buildHost?.call(this);
+  }
+
+  @override
+  void dispose() {
+    if (identical(instance, this)) instance = null;
+    super.dispose();
   }
 
   /// The page for [pluginId], mounting one if there is none.

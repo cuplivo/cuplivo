@@ -1035,38 +1035,6 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => McpToolService()),
         ChangeNotifierProvider(create: (_) => ToolApprovalService()),
         ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
-        // Plugin services are built on first use: the Lua kernel is only read
-        // when a slot or a creator tool actually asks for it.
-        // One bindings instance for the app: the file is the state, and two
-        // readers racing to write it would be two answers to one question.
-        Provider<PluginModelBindings>(
-          create: (_) => PluginModelBindings(
-            File('${appDataDirectory.path}/${PluginModelBindings.fileName}'),
-          ),
-        ),
-        ChangeNotifierProvider(
-          create: (ctx) {
-            final bindings = ctx.read<PluginModelBindings>();
-            return PluginProvider(
-              directoryLoader: AppDirectories.getPluginsDirectory,
-              // Model roles resolve through the same settings the rest of the
-              // app reads; the bindings themselves are device-local.
-              modelBindings: bindings,
-              llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
-              // The row is what tells a paired device the plugin exists; the
-              // folder rides sync on its own schedule, as a skill body does.
-              writeSyncRow: (id, row) async {
-                final store = databaseLease.extensionEntityStore;
-                final kind = BusinessEntityKind.plugin.extensionKind!;
-                if (row == null) {
-                  await store.delete(kind, id);
-                } else {
-                  await store.upsert(kind, id, row);
-                }
-              },
-            );
-          },
-        ),
         ChangeNotifierProvider(
           create: (ctx) => AssistantProvider(
             preferences: businessPreferences,
@@ -1125,6 +1093,43 @@ class MyApp extends StatelessWidget {
               ProviderOAuthService.instance.syncOutdatedModels(settings),
             );
             return settings;
+          },
+        ),
+        // Below SettingsProvider on purpose: the model roles resolve through
+        // the app's settings, so this provider's `create` reads it. Sitting
+        // above used to be a latent ordering bug — nothing read the plugin
+        // layer early enough to notice, and then a footer did, and the first
+        // frame after startup painted an ErrorWidget.
+        //
+        // Plugin services are built on first use.
+        // One bindings instance for the app: the file is the state, and two
+        // readers racing to write it would be two answers to one question.
+        Provider<PluginModelBindings>(
+          create: (_) => PluginModelBindings(
+            File('${appDataDirectory.path}/${PluginModelBindings.fileName}'),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final bindings = ctx.read<PluginModelBindings>();
+            return PluginProvider(
+              directoryLoader: AppDirectories.getPluginsDirectory,
+              // Model roles resolve through the same settings the rest of the
+              // app reads; the bindings themselves are device-local.
+              modelBindings: bindings,
+              llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
+              // The row is what tells a paired device the plugin exists; the
+              // folder rides sync on its own schedule, as a skill body does.
+              writeSyncRow: (id, row) async {
+                final store = databaseLease.extensionEntityStore;
+                final kind = BusinessEntityKind.plugin.extensionKind!;
+                if (row == null) {
+                  await store.delete(kind, id);
+                } else {
+                  await store.upsert(kind, id, row);
+                }
+              },
+            );
           },
         ),
         ChangeNotifierProvider(
@@ -1674,8 +1679,6 @@ class MyApp extends StatelessWidget {
                             // render from any screen and its engine has to
                             // exist before the first render asks for it.
                             child: PluginWebHost(
-                              buildHost: (host) =>
-                                  ctx.read<PluginProvider>().webHost = host,
                               child: child ?? const SizedBox.shrink(),
                             ),
                           ),

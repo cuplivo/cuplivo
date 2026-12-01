@@ -93,13 +93,13 @@ const String pluginWebShim = r'''
         var tree = window.render(slot, inputs);
         if (tree && typeof tree.then === 'function') {
           tree.then(function (value) {
-            report(value ? { ok: true, tree: value } : { ok: false, error: 'render() returned nothing' });
+            report(value ? { ok: true, source: String(value) } : { ok: false, error: 'render() returned nothing' });
           }, function (error) {
             report({ ok: false, error: String(error && error.message ? error.message : error) });
           });
           return;
         }
-        report(tree ? { ok: true, tree: tree } : { ok: false, error: 'render() returned nothing' });
+        report(tree ? { ok: true, source: String(tree) } : { ok: false, error: 'render() returned nothing' });
       } catch (error) {
         report({ ok: false, error: String(error && error.message ? error.message : error) });
       }
@@ -145,15 +145,15 @@ sealed class PluginWebMessage {
         final id = map['id'];
         if (id is! int) return null;
         // `ok` lives inside the page's own report, which is the object the
-        // shim builds: {kind, id, message: {ok, tree | error}}.
+        // shim builds: {kind, id, message: {ok, source | error}}.
         final report = map['message'];
         final ok = report is Map && report['ok'] == true;
         final error = report is Map ? report['error'] : null;
-        final tree = report is Map ? report['tree'] : null;
+        final source = report is Map ? report['source'] : null;
         return PluginRenderMessage(
           id: id,
           ok: ok,
-          tree: ok ? tree : null,
+          source: ok ? source as String? : null,
           error: ok ? null : '$error',
         );
       default:
@@ -175,13 +175,13 @@ final class PluginRenderMessage extends PluginWebMessage {
   const PluginRenderMessage({
     required this.id,
     required this.ok,
-    required this.tree,
+    required this.source,
     required this.error,
   });
 
   final int id;
   final bool ok;
-  final Object? tree;
+  final String? source;
   final String? error;
 }
 

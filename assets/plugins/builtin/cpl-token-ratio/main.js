@@ -78,11 +78,8 @@ async function render(slot) {
   // One line, nothing else (U-Footer): the sidebar is 232 px wide, and GenUI's
   // Row lays children out in equal columns, so several Text nodes stack instead
   // of sharing a line. A single Text wraps as prose and stays on one line.
-  return {
-    type: 'Text',
-    text: '今日 ' + fmtTokens(totals.total) + ' tokens · ' +
-      (peak ? '峰价' : '谷价') + ' · ' + fmtCountdown(secondsToFlip(clock)) + ' 后切换',
-    variant: 'caption',
-    tone: peak ? 'warning' : 'success'
-  };
+  var line = '今日 ' + fmtTokens(totals.total) + ' tokens · ' +
+    (peak ? '峰价' : '谷价') + ' · ' + fmtCountdown(secondsToFlip(clock)) + ' 后切换';
+  return 'root = Text(text="' + line + '", variant="caption", tone="' +
+    (peak ? 'warning' : 'success') + '")';
 }

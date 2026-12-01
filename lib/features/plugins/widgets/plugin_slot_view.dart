@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../icons/lucide_adapter.dart';
 
 import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../intelligent_ui/catalog/ui_catalog.dart';
 import '../../intelligent_ui/runtime/ui_surface_controller.dart';
 import '../../intelligent_ui/runtime/ui_surface_state.dart';
 import '../../intelligent_ui/widgets/genui_interactions.dart';
@@ -115,6 +116,12 @@ class PluginSlotViewState extends State<PluginSlotView> {
         slot: widget.slot,
         inputs: widget.inputs,
       );
+      // A plugin returns declarations; the header carries the protocol and
+      // catalog versions, which stay the app's to know — a plugin that
+      // hard-coded them would break on the next catalog bump.
+      final wired = source.trimLeft().startsWith('ui ')
+          ? source
+          : '${UiCatalog.header}\n$source';
       if (!mounted || epoch != _epoch) return;
       final controller =
           existing ??
@@ -126,7 +133,7 @@ class PluginSlotViewState extends State<PluginSlotView> {
           );
       final carried = controller.state.inputs;
       controller.updateSource(
-        source,
+        wired,
         closed: true,
         generation: UiGenerationStatus.complete,
       );

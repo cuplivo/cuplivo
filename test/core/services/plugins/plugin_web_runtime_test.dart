@@ -98,7 +98,7 @@ void main() {
     expect(view.scripts.single, contains('flutterInAppWebViewPlatformReady'));
   });
 
-  test('a render is a round trip that returns the tree', () async {
+  test('a render is a round trip that returns the source', () async {
     await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
 
     // Answer the way a page would: post the tree back over the handler.
@@ -113,7 +113,7 @@ void main() {
           'id': id,
           'message': <String, Object?>{
             'ok': true,
-            'tree': <String, Object?>{'type': 'Text', 'text': 'today 125 tok'},
+            'source': 'root = Text(text="today 125 tok")',
           },
         }),
       );
@@ -123,7 +123,8 @@ void main() {
       slot: 'chat.footer',
       inputs: const <String, Object?>{},
     );
-    expect(source, contains('"today 125 tok"'));
+    expect(source, contains('today 125 tok'));
+    expect(source, startsWith('root = '), reason: 'GenUI source, not JSON');
   });
 
   test(

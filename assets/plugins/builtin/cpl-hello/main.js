@@ -1,24 +1,17 @@
-// cpl-hello: the smallest plugin — one line in the footer.
+// cpl-hello: the smallest possible plugin. It draws one line in the chat
+// footer and remembers how many times it has drawn.
 //
-// The host calls `render(slot, inputs)` and expects a GenUI tree back. Everything
-// that touches the outside world is a promise: `cuplivo.store` is a host call,
-// and the host answers it only after its capability gate says this plugin was
-// granted `storage`.
+// `render` returns GenUI *source* — the same line-oriented text the model
+// emits. The host supplies the `ui … catalog …` header, so a plugin never
+// hard-codes a protocol version.
 
-async function render(slot) {
-  if (slot !== 'chat.footer') return null;
+async function render(slot, inputs) {
+  var drawn = (await cuplivo.store('get', 'drawn')) || 0;
+  drawn = drawn + 1;
+  await cuplivo.store('set', 'drawn', drawn);
 
-  const stored = await cuplivo.store('get', 'calls.json');
-  const count = Number(stored || 0) + 1;
-  await cuplivo.store('set', 'calls.json', count);
-
-  return {
-    type: 'Row',
-    gap: 'small',
-    distribution: 'fit',
-    children: [
-      { type: 'Text', text: '你好，我是插件' },
-      { type: 'Badge', text: `第 ${count} 次`, tone: 'neutral' },
-    ],
-  };
+  return [
+    'root = Text(text="Hello from a plugin · drawn ' + drawn + ' times", ',
+    '  variant="caption", tone="success")'
+  ].join('');
 }

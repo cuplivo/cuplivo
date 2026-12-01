@@ -143,75 +143,67 @@ async function defineWithModel(word, sentence) {
   return { meaning: lines[1], origin: lines[2] };
 }
 
+function quote(text) {
+  return String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 function confirmSurface(word, reviews, hint) {
   var gap = nextGap(reviews || 0);
   var when = gap === 0 ? '现在就可以复习' : (gap ? gap + ' 天后再见' : '已掌握');
-  var children = [{ type: 'Text', text: word, variant: 'title' }];
-  if (hint && hint.meaning) {
-    children.push({ type: 'Text', text: hint.meaning, variant: 'body' });
+  var lines = [];
+  var names = [];
+  function add(source) {
+    var name = 'n' + names.length;
+    names.push(name);
+    lines.push(name + ' = ' + source);
+    return name;
   }
+  add('Text(text="' + quote(word) + '", variant="title")');
+  if (hint && hint.meaning) add('Text(text="' + quote(hint.meaning) + '", variant="body")');
   if (hint && hint.origin) {
-    children.push({ type: 'Text', text: hint.origin, variant: 'caption', tone: 'neutral' });
+    add('Text(text="' + quote(hint.origin) + '", variant="caption", tone="neutral")');
   }
-  children.push({
-    type: 'Text',
-    text: '已记下 · ' + when,
-    variant: 'caption',
-    tone: 'success'
-  });
-  return { type: 'Column', gap: 'small', children: children };
+  add('Text(text="已记下 · ' + when + '", variant="caption", tone="success")');
+  lines.push('root = Column(gap="small", children=[' + names.join(',') + '])');
+  return lines.join('\n');
 }
 
 function panelSurface(records, today) {
   if (!records.length) {
-    return {
-      type: 'Text',
-      text: '还没有生词。选中一个词，点工具条上的「生词本」。',
-      variant: 'caption',
-      tone: 'neutral'
-    };
+    return 'root = Text(text="还没有生词。选中一个词，点工具条上的「生词本」。", ' +
+      'variant="caption", tone="neutral")';
   }
   var lists = dueList(records, today);
   var due = lists.due;
   var later = lists.later;
-  var children = [{
-    type: 'Text',
-    text: '今天要复习 · ' + due.length,
-    variant: 'caption',
-    tone: due.length > 0 ? 'warning' : 'neutral'
-  }];
-  if (!due.length) {
-    children.push({ type: 'Text', text: '都复习过了。', variant: 'caption', tone: 'success' });
+  var lines = [];
+  var names = [];
+  function add(source) {
+    var name = 'n' + names.length;
+    names.push(name);
+    lines.push(name + ' = ' + source);
+    return name;
   }
+  add('Text(text="今天要复习 · ' + due.length + '", variant="caption", tone="' +
+    (due.length > 0 ? 'warning' : 'neutral') + '")');
+  if (!due.length) add('Text(text="都复习过了。", variant="caption", tone="success")');
   due.forEach(function (record) {
-    children.push({
-      type: 'Column',
-      gap: 'none',
-      children: [
-        { type: 'Text', text: record.text, variant: 'body' },
-        { type: 'Text', text: record.sentence || '', variant: 'caption', tone: 'neutral' }
-      ]
-    });
+    var word = add('Text(text="' + quote(record.text) + '", variant="body")');
+    var sentence = add('Text(text="' + quote(record.sentence || '') +
+      '", variant="caption", tone="neutral")');
+    add('Column(gap="none", children=[' + word + ',' + sentence + '])');
   });
   if (later.length) {
-    children.push({
-      type: 'Text',
-      text: '之后 · ' + later.length,
-      variant: 'caption',
-      tone: 'neutral'
-    });
+    add('Text(text="之后 · ' + later.length + '", variant="caption", tone="neutral")');
     later.forEach(function (entry) {
-      children.push({
-        type: 'Row',
-        gap: 'small',
-        children: [
-          { type: 'Text', text: entry.record.text, variant: 'body' },
-          { type: 'Text', text: entry.label, variant: 'caption', tone: 'neutral' }
-        ]
-      });
+      var word = add('Text(text="' + quote(entry.record.text) + '", variant="body")');
+      var label = add('Text(text="' + quote(entry.label) +
+        '", variant="caption", tone="neutral")');
+      add('Row(gap="small", children=[' + word + ',' + label + '])');
     });
   }
-  return { type: 'Column', gap: 'small', children: children };
+  lines.push('root = Column(gap="small", children=[' + names.join(',') + '])');
+  return lines.join('\n');
 }
 
 async function render(slot, inputs) {
@@ -222,7 +214,7 @@ async function render(slot, inputs) {
   if (slot === 'selection.actions') {
     var stored = await remember(inputs.text, today, clock.epochMs);
     if (stored === null) {
-      return { type: 'Text', text: '没有可保存的文字', variant: 'caption', tone: 'warning' };
+      return 'root = Text(text="没有可保存的文字", variant="caption", tone="warning")';
     }
     var hint = await defineWithModel(stored.word, inputs.text || '');
     return confirmSurface(stored.word, stored.reviews, hint);

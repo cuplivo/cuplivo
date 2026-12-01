@@ -65,6 +65,39 @@ void main() {
     expect(find.text('峰时'), findsOneWidget);
   });
 
+  testWidgets('a plugin that returns bare declarations still renders', (
+    tester,
+  ) async {
+    // A plugin never writes the header: the protocol and catalog versions are
+    // the app's to know, so the view supplies them (round U-Web-Client).
+    const bare = '''
+n1 = Text(text="bare works")
+root = Row(children=[n1], gap="small")
+''';
+    await tester.pumpWidget(
+      wrap(PluginSlotView(host: _FixedRenderer(bare), pluginId: 'cpl-bare')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(find.text('bare works'), findsOneWidget);
+    expect(find.byType(PluginSlotError), findsNothing);
+  });
+
+  testWidgets('a plugin that brings its own header is not given a second', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(PluginSlotView(host: _FixedRenderer(_rowSource), pluginId: 'cpl-h')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    // A doubled header is a fatal parse error, so rendering at all proves it.
+    expect(find.text('1.2M tok'), findsOneWidget);
+    expect(find.byType(PluginSlotError), findsNothing);
+  });
+
   testWidgets('a failing plugin gets one line, not a blank slot', (
     tester,
   ) async {

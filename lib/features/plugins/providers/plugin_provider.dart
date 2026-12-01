@@ -92,10 +92,6 @@ class PluginProvider extends ChangeNotifier {
   /// page needs an embedded WebView.
   bool get supported => PlatformUtils.hasEmbeddedWebView;
 
-  /// The widget that owns the pages. A WebView is a widget, so the app shell
-  /// hands its host here once and the client asks it for one by id.
-  PluginWebHostState? webHost;
-
   /// What "open this plugin's page" means on the surface that is asking.
   /// A selection action sets it for the duration of one tap, because a page
   /// push needs a context and the provider has none.
@@ -421,7 +417,7 @@ class PluginProvider extends ChangeNotifier {
       storeRoot: (pluginId) =>
           p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
       mountView: (pluginId) async {
-        final host = webHost;
+        final host = PluginWebHostState.instance;
         if (host == null) {
           throw PluginHostException(
             PluginHostErrorCode.failed,

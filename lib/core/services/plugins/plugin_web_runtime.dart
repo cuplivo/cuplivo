@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-
 import 'plugin_capability_gate.dart';
 import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
@@ -88,9 +86,10 @@ class PluginWebRuntime implements DisposableRuntime {
           message.error ?? 'render failed',
         );
       }
-      // The tree goes back through the same JSON the Lua kernel produced, so the
-      // renderer keeps one input shape across both runtimes.
-      return jsonEncode(message.tree);
+      // The page returns GenUI *source* — the same line-oriented text the model
+      // emits — not a JSON tree. That keeps one language for both, and lets a
+      // plugin use `$state`, `let` and the rest of it.
+      return message.source ?? '';
     } finally {
       _renders.remove(id);
     }

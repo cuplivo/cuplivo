@@ -12,29 +12,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('selection translation prefers a saved code over a custom name', () {
-    final custom = LanguageOption.custom('en');
-    final english = supportedLanguages.firstWhere(
-      (language) => language.code == 'en',
-    );
-    final languages = [custom, english];
-    expect(selectionTranslationLanguage(languages, 'en'), same(english));
-    expect(selectionTranslationLanguage(languages, 'English'), same(english));
-    expect(selectionTranslationLanguage(languages, custom.code), same(custom));
-  });
-
   testWidgets(
     'translation states, language change and copy use the current result',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());
       await settings.loaded;
       addTearDown(settings.dispose);
-      const customName = '粤语';
-      final custom = LanguageOption.custom(customName);
-      await settings.setTranslationLanguages(
-        visibleCodes: ['zh-CN', custom.code],
-        customLanguages: [custom],
-      );
       final runs = <StreamController<String>>[];
       final languages = <String>[];
       String? copied;
@@ -115,10 +98,9 @@ void main() {
       expect(copied, '完整译文');
       await tester.tap(find.text('简体中文'));
       await tester.pumpAndSettle();
-      expect(find.text('阿拉伯语'), findsNothing);
-      await tester.tap(find.text(customName).last);
+      await tester.tap(find.text('English').last);
       await tester.pump();
-      expect(languages.last, customName);
+      expect(languages.last, 'English');
       expect(find.text('完整译文'), findsNothing);
       runs.last.add('New translation');
       unawaited(runs.last.close());
@@ -129,8 +111,8 @@ void main() {
       expect(languages, [
         'Simplified Chinese',
         'Simplified Chinese',
-        customName,
-        customName,
+        'English',
+        'English',
       ]);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();

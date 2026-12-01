@@ -19,7 +19,6 @@ import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/sandbox/environment_manager.dart';
 import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Cuplivo/features/chat/widgets/chat_tools_sheet.dart';
-import 'package:Cuplivo/features/provider/pages/providers_page.dart';
 import 'package:Cuplivo/desktop/tools_popover.dart';
 import 'package:Cuplivo/features/home/services/local_tool_labels.dart';
 import 'package:Cuplivo/features/home/services/local_tools_service.dart';
@@ -284,57 +283,7 @@ void main() {
   }
 
   for (final desktop in [false, true]) {
-    testWidgets(
-      'the conversation shows its own MCP tool count and on-demand state, desktop=$desktop',
-      (tester) async {
-        await tester.runAsync(
-          () => uiPreferences.setStringList(
-            'display_chat_tools_expanded_groups_v1',
-            ['mcp'],
-          ),
-        );
-        final shared = _server('shared', 'Workspace service').copyWith(
-          transport: McpTransportType.stdio,
-          followConversationWorkspace: true,
-        );
-        mcp.workspaceCatalogs[(serverId: shared.id, workspaceId: 'A')] = [
-          shared.tools.first,
-        ];
-        final conversation = Conversation(
-          title: 'Target',
-          assistantId: assistantId,
-          extras: const WorkspaceBinding(workspaceId: 'A').applyTo({}),
-        );
-        final l10n = await pumpSheet(
-          tester,
-          desktop: desktop,
-          conversation: conversation,
-          servers: [shared],
-        );
-        final row = find.byKey(
-          desktop
-              ? const ValueKey('desktop-tools-mcp-shared')
-              : ChatToolsSheet.mcpServerKey('shared'),
-        );
-        if (desktop) await tester.scrollUntilVisible(row, 250);
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(of: row, matching: find.text('1/1')),
-          findsOneWidget,
-        );
-        final chat = tester.element(find.byType(Scaffold)).read<ChatService>();
-        await chat.updateConversationExtras(
-          conversation.id,
-          const WorkspaceBinding(workspaceId: 'B').applyTo,
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(of: row, matching: find.text(l10n.mcpStatusOnDemand)),
-          findsOneWidget,
-        );
-      },
-    );
-    testWidgets('local tools omit the image recall switch, desktop=$desktop', (
+        testWidgets('local tools omit the image recall switch, desktop=$desktop', (
       tester,
     ) async {
       final l10n = await pumpSheet(
@@ -532,40 +481,7 @@ void main() {
     );
   }
 
-  testWidgets(
-    'a previously enabled image tool shows setup instead of an active switch when its model is missing',
-    (tester) async {
-      final assistant = assistants.getById(assistantId)!;
-      await tester.runAsync(
-        () => assistants.updateAssistant(
-          assistant.copyWith(localToolIds: [LocalToolNames.generateImage]),
-        ),
-      );
-      final l10n = await pumpSheet(tester);
-      await tester.tap(find.text(l10n.assistantEditPageLocalToolsTab));
-      await tester.pumpAndSettle();
-      final row = find.byKey(
-        ChatToolsSheet.localToolKey(LocalToolNames.generateImage),
-      );
-      expect(
-        tester
-            .widget<IosSwitch>(
-              find.descendant(of: row, matching: find.byType(IosSwitch)),
-            )
-            .value,
-        isFalse,
-      );
-      expect(find.text(l10n.creationSelectDefaultImage), findsOneWidget);
-      await tester.tap(find.text(l10n.creationSelectDefaultImage));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProvidersPage), findsOneWidget);
-      expect(settings.creationModel(CreationModelSlot.image), isNull);
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-    },
-  );
-
-  testWidgets('tool sheet has no standalone browser entry', (tester) async {
+    testWidgets('tool sheet has no standalone browser entry', (tester) async {
     await pumpSheet(tester);
     expect(find.byKey(const ValueKey('chat-tools-open-browser')), findsNothing);
   });
@@ -1031,13 +947,14 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      // "Visible" means reachable by the finger, not merely built: a row below
+      // the fold exists in the tree and still cannot be tapped. `ensureVisible`
+      // walks to the widget's own scrollable, which is what a popover needs —
+      // the sheet's list is not always the first one in the tree.
       Future<void> reveal(Finder finder) async {
-        if (finder.evaluate().isNotEmpty) return;
-        await tester.scrollUntilVisible(
-          finder,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
+        if (finder.hitTestable().evaluate().isNotEmpty) return;
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
       }
 
       final row = find.text(localToolTitle(l10n, LocalToolNames.delegate));

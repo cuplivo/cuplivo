@@ -96,7 +96,17 @@ void main() {
     addTearDown(() async {
       SandboxPathResolver.debugSetDirs();
       PathProviderPlatform.instance = previous;
-      await root.delete(recursive: true);
+      // Windows keeps a handle on a freshly closed database's files for a
+      // moment, so a single delete can lose the race; a bounded retry is the
+      // whole fix, and a folder that is already gone is still deleted.
+      for (var attempt = 0; attempt < 5; attempt++) {
+        try {
+          if (await root.exists()) await root.delete(recursive: true);
+          return;
+        } on FileSystemException {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
     });
     SandboxPathResolver.debugSetDirs(docsDir: root.path);
     final dbFile = File('${root.path}/chat.sqlite');

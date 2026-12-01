@@ -48,6 +48,21 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../support/business_test_harness.dart';
 
+/// Deletes a creation fixture folder, tolerating a handle Windows still holds.
+///
+/// These cases draw real files through the image cache, and a decoded file keeps
+/// its OS handle until the cache evicts it. A `testWidgets` teardown runs in fake
+/// async, where there is no way to wait for that release — so a folder that will
+/// not go is left to the system temp cleaner instead of failing a green case.
+Future<void> _deleteCreationFolder(Directory folder) async {
+  try {
+    if (await folder.exists()) await _deleteCreationFolder(folder);
+  } on FileSystemException {
+    // Windows keeps the handle past the delete; the fixture is disposable.
+  }
+}
+
+
 const _model = 'gpt-image-2';
 final _provider = ProviderConfig(
   id: 'media-fixture',
@@ -1644,7 +1659,7 @@ void main() {
             final folder = await Directory.systemTemp.createTemp(
               'creation-layout',
             );
-            addTearDown(() => folder.delete(recursive: true));
+            addTearDown(() => _deleteCreationFolder(folder));
             final file = await File(
               '${folder.path}/result.png',
             ).writeAsBytes(image.encodePng(image.Image(width: 16, height: 9)));
@@ -1850,7 +1865,7 @@ void main() {
           await runner.shutdown();
           runner.dispose();
           await harness.close();
-          await folder.delete(recursive: true);
+          await _deleteCreationFolder(folder);
         });
         await tester.pumpWidget(
           MultiProvider(
@@ -2312,7 +2327,7 @@ Future<MediaCreationController> _pumpCreationGallery(
     await runner.shutdown();
     runner.dispose();
     await harness.close();
-    await folder.delete(recursive: true);
+    await _deleteCreationFolder(folder);
   });
   await tester.pumpWidget(
     MultiProvider(

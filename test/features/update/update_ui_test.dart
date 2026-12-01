@@ -145,7 +145,7 @@ void main() {
       await _pumpUpdate(t, u);
       await t.tap(find.text('New version 1.3.7'));
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
       expect(find.text('New'), findsOneWidget);
       await t.drag(find.byType(ListView), const Offset(0, -1500));
       await t.pumpAndSettle();
@@ -176,7 +176,7 @@ void main() {
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+    expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
     expect(u.downloads, 0);
     Focus.of(t.element(find.text('Download update'))).requestFocus();
     await t.pump();
@@ -197,7 +197,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 75));
     await t.tapAt(const Offset(16, 16));
     await t.pumpAndSettle();
-    expect(find.text('Kelivo 1.3.7'), findsNothing);
+    expect(find.text('Cuplivo 1.3.7'), findsNothing);
     await t.tap(card);
     await t.pumpAndSettle();
     await t.tap(find.text('Download update'));
@@ -290,7 +290,7 @@ void main() {
       await t.pumpAndSettle();
       final store = find.text(
         AppLocalizations.of(
-          t.element(find.text('Kelivo 1.3.7')),
+          t.element(find.text('Cuplivo 1.3.7')),
         )!.appUpdateStore,
       );
       expect(store.hitTestable(), findsOneWidget);
@@ -371,7 +371,7 @@ void main() {
       expect(u.installs, 1);
       u.setPhase(UpdatePhase.failed);
       await t.pumpAndSettle();
-      expect(find.text('Download from the Kelivo website'), findsOneWidget);
+      expect(find.text('Download from the Cuplivo website'), findsOneWidget);
       await t.tap(find.text('Resume download'));
       await t.pumpAndSettle();
       expect(u.downloads, 1);
@@ -403,7 +403,7 @@ void main() {
       await _pumpUpdate(t, u, desktop: false);
       await t.tap(find.text('Install'));
       await t.pumpAndSettle();
-      expect(find.text('Allow Kelivo to install updates'), findsOneWidget);
+      expect(find.text('Allow Cuplivo to install updates'), findsOneWidget);
       await t.tap(find.text('Not now'));
       await t.pumpAndSettle();
       expect(u.installs, 0);
@@ -466,7 +466,7 @@ void main() {
         final actionY = t.getCenter(find.text(l.appUpdateView)).dy;
         await t.tapAt(Offset(right - 24, actionY));
         await t.pumpAndSettle();
-        expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+        expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
         expect(u.check, UpdateCheck.found);
       },
     );
@@ -496,13 +496,13 @@ void main() {
       );
       await t.tap(find.text('See what changed'));
       await t.pumpAndSettle();
-      expect(find.text('What’s new in Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('What’s new in Cuplivo 1.3.7'), findsOneWidget);
       expect(find.text('1.3.6 → 1.3.7'), findsOneWidget);
       expect(find.text('Download update'), findsNothing);
       u.release = null;
       u.setPhase(UpdatePhase.idle);
       await t.pumpAndSettle();
-      expect(find.text('What’s new in Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('What’s new in Cuplivo 1.3.7'), findsOneWidget);
       await t.tap(find.text('See full release on GitHub'));
       await t.pumpAndSettle();
       expect(u.openedVersion, '1.3.7');
@@ -543,7 +543,7 @@ void main() {
       expect(find.text('1.3.7 available'), findsOneWidget);
       await t.tap(find.text('View'));
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
     },
   );
   testWidgets(
@@ -554,11 +554,11 @@ void main() {
       final barriers = find.byType(ModalBarrier).evaluate().length;
       await t.tap(find.text('New version 1.3.7'));
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
       u.release = null;
       u.setPhase(UpdatePhase.idle);
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsNothing);
+      expect(find.text('Cuplivo 1.3.7'), findsNothing);
       expect(find.byType(ModalBarrier).evaluate().length, barriers);
     },
   );

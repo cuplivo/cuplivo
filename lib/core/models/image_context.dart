@@ -157,7 +157,7 @@ class ImageContextBudgetException implements Exception {
 
   @override
   String toString() =>
-      'Kelivo local preflight: ${kind.name}'
+      'Cuplivo local preflight: ${kind.name}'
       '${imageIndex == null ? '' : ' (image $imageIndex${pinned ? ', pinned' : ''})'}'
       ' exceeds the configured limit: ${minimum ? 'at least ' : ''}$actual > $limit '
       '${kind == ImageContextBudgetKind.imageCount ? 'images' : 'bytes'}. '

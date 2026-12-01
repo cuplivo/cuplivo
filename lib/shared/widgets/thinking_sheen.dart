@@ -71,7 +71,10 @@ class ThinkingSheen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled) return child;
+    // A sweeping highlight over a label is the opposite of what a reader who
+    // asked the system for reduced motion wants; the label stays, the shader
+    // and its ticker go.
+    if (!enabled || MediaQuery.disableAnimationsOf(context)) return child;
     final colors =
         palette ?? ThinkingSheenPalette.fromTheme(context, color: color);
     final base = _opaque(colors.base);

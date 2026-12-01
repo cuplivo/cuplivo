@@ -46,8 +46,10 @@ class SyncDeviceIdentity {
     final file = File(
       '${directory.path}${Platform.pathSeparator}identity.json',
     );
+    // Kept outside the branch: a file whose id is unusable but whose name is
+    // readable still contributes that name to the replacement.
+    Map<String, dynamic>? map;
     if (await file.exists()) {
-      Map<String, dynamic>? map;
       try {
         map = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       } on FormatException {
@@ -69,12 +71,13 @@ class SyncDeviceIdentity {
       }
       // An unreadable or shapeless identity is replaced, never repaired from
       // guesses: a deviceId this file cannot prove is a deviceId the peer
-      // records cannot either.
+      // records cannot either. The name is not a guess — it is the human tag
+      // the user chose — so a readable one survives the replacement.
     }
 
     final identity = SyncDeviceIdentity._(
       deviceId: _newDeviceId(),
-      name: _sanitizeName(fallbackName),
+      name: _readName(map, fallbackName),
     );
     await directory.create(recursive: true);
     await identity.persist(file);

@@ -303,7 +303,8 @@ void main() {
 
     await tester.tap(find.text(l10n.lanSyncRename));
     await tester.pumpAndSettle();
-    expect(find.text(l10n.lanSyncRenameTitle), findsOneWidget);
+    // The dialog names the field in its header and as the field label.
+    expect(find.text(l10n.lanSyncRenameTitle), findsWidgets);
     await tester.enterText(find.byType(TextField), 'Desk');
     await tester.tap(
       find.text(

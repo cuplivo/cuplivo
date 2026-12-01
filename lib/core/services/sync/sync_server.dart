@@ -232,6 +232,11 @@ class SyncServer {
 
   HttpServer? _server;
 
+  /// The socket [start] was handed. `HttpServer.listenOn` does not close it
+  /// when the HTTP server closes, so [stop] closes it itself: "stopped" must
+  /// mean the address refuses connections, not just that nothing reads them.
+  ServerSocket? _listener;
+
   /// deviceId → shared secret for every paired peer. Held in memory because it
   /// is consulted on every `/sync/*` request: a disk read per request would put
   /// a file write race on the authentication path. Both pairing roles call
@@ -266,6 +271,7 @@ class SyncServer {
           (peer) => MapEntry(peer.deviceId, peer.secret),
         ),
       );
+    _listener = listener;
     final server = HttpServer.listenOn(listener);
     _server = server;
     unawaited(_serve(server));
@@ -280,8 +286,19 @@ class SyncServer {
 
   Future<void> stop() async {
     final server = _server;
+    final listener = _listener;
     _server = null;
+    _listener = null;
     if (server != null) await server.close(force: true);
+    if (listener != null) {
+      try {
+        await listener.close();
+      } catch (_) {
+        // The tailcat service closes its own listener on the way down; the
+        // duplicate close is the service's to forgive, and nothing here can
+        // act on it.
+      }
+    }
   }
 
   Future<void> _serve(HttpServer server) async {

@@ -140,7 +140,9 @@ void main() {
   ) async {
     final (:provider, :app) = await _harness(tester);
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
     expect(provider.openedPanels, 1, reason: 'a mounted panel is a viewer');
 
@@ -170,7 +172,7 @@ void main() {
           index: tab,
           children: const [
             Center(child: Text('chat tab')),
-            SyncPanelBody(),
+            SingleChildScrollView(child: SyncPanelBody()),
           ],
         ),
       ),
@@ -209,7 +211,9 @@ void main() {
     // A running listener is the state the row is *for*.
     provider.started = true;
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.remoteSyncThisDevice), findsOneWidget);
@@ -244,7 +248,9 @@ void main() {
       ),
     ];
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
 
     for (final tip in [l10n.lanSyncWorkspaceTip, l10n.remoteSyncPairIntro]) {
@@ -270,7 +276,9 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     provider.starting = true;
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
 
     for (final label in [l10n.lanSyncShowCode, l10n.lanSyncEnterCode]) {
@@ -418,7 +426,9 @@ void main() {
     final (:provider, :app) = await _harness(tester);
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
     expect(
       find.text(l10n.lanSyncWorkspaces),
@@ -439,7 +449,9 @@ void main() {
     final (:provider, :app) = await _harness(tester);
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.lanSyncPairedDevices), findsOneWidget);

@@ -221,10 +221,13 @@ class SyncClient {
     HttpClientResponse response,
   ) async {
     // Every JSON answer this server writes is gzipped (a hello or a plan is
-    // large even when the session is small); a peer that skips the decoder
-    // would parse compressed bytes as UTF-8.
-    final encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
-    final gzipped = encoding != null && encoding.toLowerCase().contains('gzip');
+    // large even when the session is small). `HttpClient` normally decodes that
+    // itself and leaves the `content-encoding: gzip` header in place, so the
+    // header cannot decide this: asking `compressionState` is what distinguishes
+    // "already decoded" from "a client that opted out of decoding".
+    final gzipped =
+        response.compressionState ==
+        HttpClientResponseCompressionState.compressed;
     final Stream<List<int>> bytes = gzipped
         ? response.transform(gzip.decoder)
         : response;

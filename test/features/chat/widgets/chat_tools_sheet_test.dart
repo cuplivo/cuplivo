@@ -947,13 +947,21 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // "Visible" means reachable by the finger, not merely built: a row below
-      // the fold exists in the tree and still cannot be tapped. `ensureVisible`
-      // walks to the widget's own scrollable, which is what a popover needs —
-      // the sheet's list is not always the first one in the tree.
+      // "Visible" means reachable by the finger, not merely built. Three states:
+      // already tappable, built but scrolled away (`ensureVisible` walks to its
+      // own scrollable), or not built at all because the list is lazy — which
+      // needs a scroll to bring it into existence, in the popover's list.
       Future<void> reveal(Finder finder) async {
         if (finder.hitTestable().evaluate().isNotEmpty) return;
-        await tester.ensureVisible(finder);
+        if (finder.evaluate().isNotEmpty) {
+          await tester.ensureVisible(finder);
+        } else {
+          await tester.scrollUntilVisible(
+            finder,
+            200,
+            scrollable: find.byType(Scrollable).last,
+          );
+        }
         await tester.pumpAndSettle();
       }
 

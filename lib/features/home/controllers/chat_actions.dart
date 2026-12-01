@@ -4408,7 +4408,7 @@ class ChatActions {
     );
     final signature =
         '${streaming.id}|${latestContent.length}|'
-        '${reasoningSegmentsJson?.length ?? 0}|${r?.text?.length ?? 0}';
+        '${reasoningSegmentsJson?.length ?? 0}|${r?.text.length ?? 0}';
     if (signature == _lastNavigationFlush) return;
     _lastNavigationFlush = signature;
     final writer = _checkpointWriters[streaming.id];

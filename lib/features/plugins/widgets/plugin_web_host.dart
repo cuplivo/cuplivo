@@ -35,14 +35,22 @@ class InAppWebViewPluginView implements PluginWebView {
   /// otherwise completely silent: the render just times out.
   final void Function(String message)? onLog;
 
-  final _ready = Completer<void>();
+  Completer<void>? _ready;
 
   @override
-  Future<void> get ready => _ready.future;
+  Future<void> get ready {
+    // A view that has never been asked to load anything is not ready — and an
+    // empty document's `onLoadStop` must not be mistaken for ours. This is
+    // what made the first Android run flaky: the initial about:blank load
+    // completed `ready`, the render ran against about:blank, and
+    // `window.__cuplivo` was undefined there.
+    return (_ready ??= Completer<void>()).future;
+  }
 
   /// Called by the widget when the document has finished loading.
   void markReady() {
-    if (!_ready.isCompleted) _ready.complete();
+    final ready = _ready;
+    if (ready != null && !ready.isCompleted) ready.complete();
   }
 
   Future<Object?> Function(Object? message)? _handler;
@@ -65,6 +73,9 @@ class InAppWebViewPluginView implements PluginWebView {
     required String html,
     required String baseUrl,
   }) async {
+    // Arm the wait *before* the load, so the `onLoadStop` that answers it can
+    // only be this document's.
+    _ready = Completer<void>();
     await controller.loadData(
       data: html,
       mimeType: 'text/html',
@@ -84,8 +95,9 @@ class InAppWebViewPluginView implements PluginWebView {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    if (!_ready.isCompleted) {
-      _ready.completeError(
+    final ready = _ready;
+    if (ready != null && !ready.isCompleted) {
+      ready.completeError(
         PluginHostException(
           PluginHostErrorCode.failed,
           'the plugin page was dropped before it loaded',
@@ -282,7 +294,6 @@ class PluginWebHostState extends State<PluginWebHost> {
                     bottom: entry.key == panel ? 0 : null,
                     child: InAppWebView(
                       key: ValueKey(entry.key),
-                      initialUrlRequest: URLRequest(url: WebUri('about:blank')),
                       initialSettings: InAppWebViewSettings(
                         javaScriptEnabled: true,
                         disableContextMenu: true,
@@ -326,9 +337,7 @@ class PluginWebHostState extends State<PluginWebHost> {
                       // this is the only safe moment to ask it to draw.
                       onLoadStop: (_, url) {
                         if (kDebugMode) {
-                          debugPrint(
-                            'plugin host: loaded ${entry.key} ($url)',
-                          );
+                          debugPrint('plugin host: loaded ${entry.key} ($url)');
                         }
                         entry.value.markReady?.call();
                       },

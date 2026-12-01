@@ -86,6 +86,26 @@ void main() {
     );
     addTearDown(client.dispose);
 
+    // Before asking for a render, ask the page what it actually is. A shim that
+    // silently failed to run looks exactly like a fast render from the outside.
+    await tester.runAsync(() async {
+      final runtime = client.runtimeFor(_pluginId);
+      final view = runtime?.view;
+      if (view is InAppWebViewPluginView) {
+        final probe = await view.controller.evaluateJavascript(
+          source: 'JSON.stringify({'
+              'scripts: document.scripts.length,'
+              'cuplivo: typeof window.cuplivo,'
+              'cuplivoPrivate: typeof window.__cuplivo,'
+              'htmlBytes: document.documentElement.outerHTML.length,'
+              'url: location.href'
+              '})',
+        );
+        // ignore: avoid_print
+        print('plugin-probe | $probe');
+      }
+    });
+
     // First render: the document is composed, hashed, loaded and evaluated.
     //
     // The render is real I/O — a platform view, a page load, a round trip — so

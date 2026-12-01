@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -10,30 +9,30 @@ import '../../utils/app_directories.dart';
 import '../database/business_preferences.dart';
 import '../database/business_repository.dart';
 import '../database/chat_database_repository.dart';
-import '../services/app_exit_flush.dart';
+import '../services/business_state_reloader.dart';
 import '../services/chat/chat_service.dart';
 import '../services/recycle/recycle_service.dart';
 import '../services/skills/skill_directory_sync.dart';
-import '../services/business_state_reloader.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_data_plane.dart';
-import '../services/sync/sync_endpoint_prober.dart';
 import '../services/sync/sync_engine.dart';
 import '../services/sync/sync_identity.dart';
-import '../services/sync/sync_local_addresses.dart';
 import '../services/sync/sync_models.dart';
-import '../services/sync/sync_pair_qr.dart';
+import '../services/sync/sync_service.dart';
 import '../services/sync/sync_store.dart';
 import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
-import '../services/sync/tailcat_remote_service.dart';
-import '../services/sync/windows_firewall.dart';
 import '../services/sync/workspace_content_sync.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
-/// localized message (`invalid_pin`, `unreachable`, `no_certificate`,
-/// `id_mismatch`, `fingerprint_mismatch`, `no_endpoint_in_qr`,
-/// `invalid_qr`, `no_listener`, `unknown`).
+/// localized message (`invalid_pin`, `busy`, `unreachable`,
+/// `remote_unavailable`, `invalid_remote_address`, `unknown`).
+///
+/// The vocabulary was trimmed with the transport: `no_certificate`,
+/// `id_mismatch`, `fingerprint_mismatch` and `no_endpoint_in_qr` described the
+/// LAN pairing walk and its certificate pin, and neither exists any more — the
+/// tunnel authenticates the peer and the scanned deviceId is checked by the
+/// pair answer (ADR-0022).
 class SyncPairOutcome {
   final bool success;
   final String? errorCode;
@@ -58,25 +57,54 @@ class SyncPairOutcome {
 }
 
 /// Result of pairing from a scanned QR: the pair outcome plus whether the
-/// scanned device was already paired (re-scanning updates its endpoint and
-/// rotates the secret — the drift-repair journey).
+/// scanned device was already paired (re-scanning overwrites the stored tailcat
+/// address and rotates the secret — the drift-repair journey).
 class SyncPairQrOutcome {
   final SyncPairOutcome outcome;
   final bool wasKnownPeer;
   const SyncPairQrOutcome(this.outcome, this.wasKnownPeer);
 }
 
+/// The tailcat path to one peer, as the card draws it: peer to peer or through
+/// a relay, and what the probe measured.
+///
+/// This is the tailcat-native replacement for the deleted per-endpoint LAN probe
+/// figures: the tunnel's own `discoPing` gives both the path shape and the round
+/// trip, and neither is persisted — a stored figure would age into a lie the
+/// card cannot tell apart from a fresh one (ADR-0022).
+class SyncPeerPath {
+  const SyncPeerPath({
+    required this.isDirect,
+    required this.latencyMs,
+    required this.measuredAt,
+    this.relayRegion,
+  });
+
+  /// Whether packets travel peer to peer rather than through a relay.
+  final bool isDirect;
+
+  /// Round-trip time the path probe measured.
+  final int latencyMs;
+
+  /// The relay region code (such as `nyc`) when the path is relayed.
+  final String? relayRegion;
+
+  /// When this measurement was taken, in this launch only.
+  final DateTime measuredAt;
+}
+
 /// Minimum spacing between two automatic sync rounds; a manual "sync now"
 /// is never throttled.
 const autoSyncInterval = Duration(seconds: 60);
 
-/// How often the online dots re-probe while the app is visible.
+/// How often presence is refreshed while the app is visible.
 ///
-/// An authenticated probe is one request the peer answers with a bare status
-/// line, and the figures it produces — a per-endpoint latency — are worth being
-/// fresh: ten seconds is a pace a person can watch. The steady-state cost stays
-/// at the head endpoints; the silent tail is only walked on a full round (see
-/// `selectProbeTargets`).
+/// Each tick makes two measurements per reachable peer: one authenticated
+/// `/sync/ping` (is the peer there and still paired?) and one tailcat
+/// `discoPing` (is the path direct or relayed, at what latency?). The ping is a
+/// bare status line; the path probe is the native tunnel measurement that
+/// replaced the per-endpoint LAN latency figures. Ten seconds is a pace a person
+/// can watch, and the probes are cheap compared with a session.
 const presenceRefreshInterval = Duration(seconds: 10);
 
 /// Where a peer's current online/offline answer came from.
@@ -87,12 +115,12 @@ enum PresenceSource {
 
   /// A session — this device's or the peer's — was the last thing to speak to
   /// the peer (a refusal counts, it is an answer). Whether that answer was
-  /// "here" or "silence" is [isPeerOnline], not this: a session that found
-  /// nothing is `session` beside a grey dot.
+  /// "here" or "silence" is [SyncProvider.isPeerOnline], not this: a session
+  /// that found nothing is `session` beside a grey dot.
   session,
 
-  /// No session evidence since the last probe; the last authenticated probe
-  /// reached one of the remembered endpoints.
+  /// No session evidence since the last probe; the last authenticated ping
+  /// answered over the peer's tailcat address.
   probe,
 }
 
@@ -193,15 +221,23 @@ bool shouldAutoSyncNow(DateTime now, DateTime? lastRoundAt) {
   return now.difference(lastRoundAt) >= autoSyncInterval;
 }
 
-/// UI-facing state of the sync engine: LAN (ADR-0003) and the tailcat remote
-/// listener that sits underneath it (ADR-0021).
+/// UI-facing state of the sync engine.
 ///
-/// The engine is transport + session logic; this provider owns its lifecycle:
-/// start the listener with the app, keep the peer list the panels show in
-/// sync with the store, mediate the pairing window, and run one quiet sync
-/// round whenever the app comes back to the foreground. Pairing is the
-/// opt-in — there is no master switch and the listener simply runs while the
-/// app does (the pairing window is closed by default; `/pair` refuses then).
+/// tailcat is the only transport now (ADR-0022): the LAN listener, the endpoint
+/// set, the certificate pin, the Windows firewall rule and the "remote" second
+/// mode were deleted, and the [SyncListenerService] — a tailcat server with its
+/// fixed keys, plus the client half of the tunnel — is the whole connection
+/// layer. The engine is transport + session logic; this provider owns its
+/// lifecycle: start the tailcat listener with the app, keep the peer list the
+/// panels show in sync with the store, mediate the pairing window, measure
+/// presence and path, and run one quiet sync round whenever the app comes back
+/// to the foreground.
+///
+/// Pairing is the opt-in — there is no master switch and the listener simply
+/// runs while the app does (the pairing window is closed by default; `/pair`
+/// refuses then). A device that has never paired keeps its listener down at
+/// launch rather than minting keys and registering with a relay just because the
+/// app opened; opening the panel, resuming, or the pairing dialog brings it up.
 class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   SyncProvider({
     required ChatService chatService,
@@ -211,9 +247,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     required BusinessStateReloader reloader,
     RecycleService? recycle,
     required Future<Directory> Function() syncDirectory,
-    Future<List<LanAddress>> Function()? addressSource,
-    EndpointProbeFn? endpointProbe,
-    TailcatRemoteService Function(Directory directory)? remoteServiceFactory,
+    SyncListenerService Function(Directory directory)? serviceFactory,
   }) : // Public injection names intentionally omit the private-field prefix
        // (same convention as ChatService's own dependencies).
        // ignore: prefer_initializing_formals
@@ -230,12 +264,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
        _recycle = recycle,
        // ignore: prefer_initializing_formals
        _syncDirectory = syncDirectory,
-       // ignore: prefer_initializing_formals
-       _addressSource = addressSource,
-       // ignore: prefer_initializing_formals
-       _endpointProbe = endpointProbe,
-       _remoteServiceFactory =
-           remoteServiceFactory ?? _createTailcatRemoteService;
+       _serviceFactory = serviceFactory ?? _createTailcatSyncService;
 
   final ChatService _chatService;
   final ChatDatabaseRepository _repository;
@@ -249,38 +278,19 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final RecycleService? _recycle;
   final Future<Directory> Function() _syncDirectory;
 
-  /// Where [refreshLocalAddresses] enumerates interfaces from. Null means the
-  /// real [listLanAddresses]; a test injects a fixed device instead, so it can
-  /// move between networks without a NIC.
-  final Future<List<LanAddress>> Function()? _addressSource;
+  /// Builds the tailcat listener/client seam. Injected so a provider test can
+  /// hand in a fake without the native library; production is
+  /// [_createTailcatSyncService].
+  final SyncListenerService Function(Directory) _serviceFactory;
 
-  /// Where [refreshPresence] probes endpoints from. Null means the real
-  /// authenticated probe against the peer's listener; a test injects per-endpoint
-  /// verdicts so a peer can go on- and offline without a socket.
-  final EndpointProbeFn? _endpointProbe;
-
-  /// Builds the tailcat runtime. Injected so a provider test can hand in a fake
-  /// without the native library; production is [_createTailcatRemoteService].
-  final TailcatRemoteService Function(Directory directory)
-  _remoteServiceFactory;
-
-  /// Remote sync (ADR-0021): the tailcat runtime, created once the sync
-  /// directory is known. Null before start and on a platform without tailcat
-  /// (web).
-  TailcatRemoteService? _remote;
-  Future<void>? _remoteStartFuture;
-
-  /// Whether this device has remote keys, i.e. remote sync has been used here
-  /// at least once. Drives the launch-time auto-start: a device that has paired
-  /// remotely must answer without the user opening the remote tab first.
-  bool remoteConfigured = false;
-
-  /// Remote listener lifecycle, as the remote tab renders it.
-  bool remoteStarting = false;
-  bool remoteStarted = false;
-  String? remoteStartError;
+  /// The listener lifecycle the engine serves on. Null before [start] and after
+  /// [stop]: the transport lives exactly as long as the service, and the engine
+  /// holds that transport instance, so the two are created and torn down
+  /// together.
+  SyncListenerService? _service;
 
   SyncEngine? _engine;
+  SyncDeviceIdentity? _identity;
   SyncStore? _store;
 
   /// The store, created once and shared by the engine and the panel.
@@ -294,8 +304,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// A **failed** open is not cached: the future is dropped so the next caller
   /// tries again. Keeping it would turn one unresolvable directory into a
   /// permanent failure of the whole retry path (`start` after a start error
-  /// hands every caller the same rejected future), which is a regression
-  /// against the version that built a fresh store per attempt.
+  /// hands every caller the same rejected future).
   ///
   /// [directory] is honoured only while no store exists — the first caller's
   /// root is the one this provider uses, deliberately: two roots would mean two
@@ -323,25 +332,53 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<SyncStore>? _storeFuture;
 
-  /// The workspace content plane, once the engine owns one: the panel's rows
-  /// come from here (the index walk and the device-local switch), and the
-  /// engine reads the same plane during a session.
+  /// The workspace content plane: the panel's rows come from here (the index
+  /// walk and the device-local switch), and the engine reads the same plane
+  /// during a session.
   WorkspaceContentSync? _workspaceContent;
-  Future<void>? _startFuture;
-  bool _stopRequested = false;
+
+  /// Single-flight setup and single-flight listening, for the two reasons a
+  /// caller may repeat either: a resume and a panel opening both repair a
+  /// stopped listener, and the pairing dialogs call `start()` themselves.
+  Future<void>? _setupFuture;
+  Future<void>? _listenFuture;
+
+  /// True while [resetKeys] replaces the keys. A start requested during that
+  /// window would race the service's own stop/start cycle, so it is dropped:
+  /// the reset itself ends with the listener up (or with [startError]), and the
+  /// next trigger repairs from a consistent state.
+  bool _resetInFlight = false;
+
+  /// Whether the launch start has been asked for yet.
+  ///
+  /// The launch call and every later one differ by what they are allowed to do
+  /// to a device that has never paired: the launch may not mint keys (an app
+  /// opening is not an opt-in), while every later caller — a retried start, a
+  /// panel, a pairing dialog, a resume — is a moment a human asked for sync.
+  /// A process-lifetime flag, not a per-attempt one: a setup that failed still
+  /// means the launch already happened, and the retry must be able to repair.
+  bool _launchStartSeen = false;
+
+  /// Bumped by [stop] and [dispose]. A start that is already awaiting a relay
+  /// round trip when the service stops must not resurrect anything afterwards:
+  /// every step of [_listen] compares the generation it began with and closes
+  /// what it opened when it no longer matches.
+  int _generation = 0;
+
+  bool _initialized = false;
   bool _disposed = false;
   bool _observingLifecycle = false;
   bool _shutdownRegistered = false;
 
   /// Notifies the listeners, unless this provider is already disposed.
   ///
-  /// Several paths start work that finishes after the widget tree is gone: the
-  /// firewall's `netsh` child process, the interface enumeration, a session
-  /// that outlives the screen it was started from. Each of them ends in a
-  /// notification, and `ChangeNotifier` asserts on a notification after
-  /// `dispose` — an assertion that surfaces as an *unhandled* async error, so
-  /// it is reported against whatever test (or frame) happens to be running
-  /// when it lands rather than against the code that disposed the provider.
+  /// Several paths start work that finishes after the widget tree is gone: a
+  /// tailcat start that outlives the settings page, a session that outlives the
+  /// screen it was started from. Each of them ends in a notification, and
+  /// `ChangeNotifier` asserts on a notification after `dispose` — an assertion
+  /// that surfaces as an *unhandled* async error, so it is reported against
+  /// whatever test (or frame) happens to be running when it lands rather than
+  /// against the code that disposed the provider.
   void _notify() {
     if (_disposed) return;
     notifyListeners();
@@ -350,46 +387,35 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool started = false;
   bool starting = false;
   String? startError;
-  int? port;
 
-  /// This device's candidate addresses, in interface order. The pairing QR, the
-  /// pairing dialog and the "this device" card all read exactly this list.
-  List<LanAddress> localAddresses = const [];
   List<SyncPeerRecord> peers = const [];
   final Set<String> busyDeviceIds = {};
   SyncSessionReport? lastReport;
 
-  /// Peers the current evidence says are online: an authenticated probe that
-  /// reached a remembered endpoint, or a session in flight past its dial.
-  /// Absent means offline-or-not-yet-checked; the card renders both as a gray
-  /// dot until evidence lands. Never fed by an attempt alone — a dial in flight
-  /// proves nothing.
+  /// Peers the current evidence says are online: an authenticated ping that
+  /// reached the peer over its tailcat address, or a session in flight past its
+  /// dial. Absent means offline-or-not-yet-checked; the card renders both as a
+  /// gray dot until evidence lands. Never fed by an attempt alone — a dial in
+  /// flight proves nothing.
   final Set<String> onlineDeviceIds = {};
 
   /// Peers whose probe failed most recently. A single miss does not clear the
-  /// dot: a probe can lose a race against a Wi-Fi that is waking up, or fire
-  /// while the network is moving — and a green dot that flickers gray every ten
-  /// seconds is worse than one that is a tick stale. Two misses in a row mean
-  /// it.
+  /// dot: a ping can lose a race against a tunnel that is still traversing NAT,
+  /// or fire while the network is moving — and a green dot that flickers gray
+  /// every ten seconds is worse than one that is a tick stale. Two misses in a
+  /// row mean it.
   final Set<String> _probeMisses = {};
 
-  /// The last authenticated probe answer per endpoint, per peer. This is what
-  /// the cards draw their latency from, and what the dial orders candidates by
-  /// when it is fresh (the engine reads the same figures through
-  /// [SyncEngine.endpointProbes]).
-  final Map<String, Map<(String, int), EndpointProbeResult>> _probeResults = {};
+  /// The last successful tailcat path measurement per peer, in memory only. It
+  /// is the card's path chip (`Direct · 12 ms` / `Relay nyc · 48 ms`) and it is
+  /// deliberately never written to the record: the path is a live fact about the
+  /// tunnel, not a property of the pairing.
+  final Map<String, SyncPeerPath> _peerPaths = {};
 
   /// Peers a session has answered for. The dot prefers "a session talked to
-  /// it" over "a probe answered", because that is the stronger statement — and
+  /// it" over "a ping answered", because that is the stronger statement — and
   /// the panel's tooltip says which one it is reporting.
   final Set<String> _sessionEvidence = {};
-
-  /// The next tick walks every endpoint instead of the head ones. Set by every
-  /// moment that changes what this device knows — start, resume, a panel
-  /// opening, a finished session, a completed pairing — so a peer that moved to
-  /// an address the warm set never proved is found at once, not after the tail
-  /// is tried for some other reason.
-  bool _fullProbePending = true;
 
   Timer? _presenceTimer;
   bool _presenceRunning = false;
@@ -417,72 +443,19 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _workspaceRefreshRunning = false;
 
-  /// Called by the panel body when it becomes visible and hidden again — not on
-  /// mount: the desktop pane stays mounted in the home page's `IndexedStack`
-  /// after the user leaves the settings tab. The counter (not a bool) is what
-  /// keeps an odd dispose order from silencing a live panel.
-  void panelOpened() {
-    _panelViewers++;
-    // A panel the user opened is the last place "listener not running" should be
-    // readable: if the listener is down, start it rather than waiting for the
-    // next resume. Scheduled, not called: the panel opens this from
-    // `didChangeDependencies`, which is the build phase, and `start()` notifies
-    // before its first `await` — notifying an ancestor provider from inside a
-    // build is the one shape `markNeedsBuild` refuses. A microtask drains only
-    // after the frame, so the start lands outside it (and unlike a post-frame
-    // callback it does not need a frame, which the provider's own tests have no
-    // way to produce).
-    scheduleMicrotask(ensureListening);
-    // The user is looking at the cards: this is the moment to show every
-    // endpoint's figure, including the tail's, rather than the head's only.
-    _fullProbePending = true;
-    unawaited(refreshPresence());
-    // And the moment to count the workspaces: the walk is a stat scan whose
-    // result is only ever read by this panel.
-    unawaited(refreshWorkspaceContent());
-  }
+  /// This device's stable identity (peer records, checkpoints and the merge
+  /// tie-break key on it) and the name peers see. Available as soon as setup has
+  /// read it, before the listener runs, because the panel's own row and the
+  /// pairing QR need it.
+  String? get deviceId => _identity?.deviceId;
+  String? get deviceName => _identity?.name;
 
-  void panelClosed() {
-    if (_panelViewers > 0) _panelViewers--;
-  }
-
-  /// Live progress of this device's initiator session with [deviceId], or null
-  /// when none is running. Read straight from the engine's map, which lives
-  /// exactly as long as the session.
-  SyncSessionProgress? progressFor(String deviceId) =>
-      _engine?.initiatorProgress[deviceId];
-
-  /// Whether the card should draw the green dot.
-  bool isPeerOnline(String deviceId) => onlineDeviceIds.contains(deviceId);
-
-  /// What the dot's answer is based on, so the card can say *why* — a gray dot
-  /// beside nothing at all is a different statement from a gray dot the last
-  /// session could not talk through.
-  PresenceSource peerPresenceSource(String deviceId) {
-    if (_sessionEvidence.contains(deviceId)) return PresenceSource.session;
-    return onlineDeviceIds.contains(deviceId)
-        ? PresenceSource.probe
-        : PresenceSource.unknown;
-  }
-
-  /// The last probe answer for one endpoint, or null when nothing probed it in
-  /// this launch. The card's latency chip reads this; the peer record's
-  /// persisted figure is the fallback for a panel opened before the first
-  /// round lands.
-  EndpointProbeResult? probeResultFor(String deviceId, String host, int port) =>
-      _probeResults[deviceId]?[(host, port)];
-
-  /// Windows only: the inbound rule could not be added without elevation, so
-  /// the panel offers the one-click UAC button.
-  bool firewallNeedsElevation = false;
-
-  /// The bound port, or the preferred one while starting.
-  int? get effectivePort =>
-      port ?? (starting ? SyncEngine.kPreferredPort : null);
+  /// The tailcat address peers dial while the listener runs, or null. A secret:
+  /// only the pairing dialogs show it, never a panel and never a log.
+  String? get remoteAddress => _service?.address;
 
   /// The engine this provider drives, for tests that have to observe what was
-  /// pushed *into* it (the address list the dial orders candidates by) — the
-  /// panels and the pairing flow read the provider instead.
+  /// pushed *into* it. Null while the listener is down.
   @visibleForTesting
   SyncEngine? get engine => _engine;
 
@@ -490,29 +463,60 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? get pairingPin => _engine?.pairingPin;
   DateTime? get pairingExpiresAt => _engine?.pairingExpiresAt;
 
-  /// This device's certificate fingerprint (= deviceId) and peer-visible
-  /// name; the pairing QR pins the former and carries the latter.
-  String? get deviceId => _engine?.identity.deviceId;
-  String? get deviceName => _engine?.identity.name;
-
-  /// The remote address while the remote listener runs, or null. A secret:
-  /// only the pairing dialogs show it, never a panel.
-  String? get remoteAddress => _remote?.address;
-
-  /// Starts the listener. Idempotent; safe to call repeatedly (the app calls it
-  /// once per launch from a post-frame callback, and [ensureListening] calls it
-  /// again from the moments the app is usable but the listener is down).
+  /// Starts sync. Idempotent; safe to call repeatedly.
+  ///
+  /// The **first** call is the launch path: it resolves the sync directory, the
+  /// identity and the tailcat service, then starts the listener only if the
+  /// device already has tailcat keys. A device that has never paired stays idle
+  /// — minting keys and joining the relay network just because the app opened is
+  /// not something a user who has not opted into sync should pay for.
+  ///
+  /// Every **later** call is the repair/ensure path and brings the listener up
+  /// even on a first-time device: the pairing dialogs await `start()` and then
+  /// need a live listener (a PIN window and an address to show in the QR), and a
+  /// resume or a panel opening calls it to repair a listener that is down.
   Future<void> start() async {
-    if (kIsWeb || _disposed || started || starting) return;
-    final inFlight = _startFuture;
-    if (inFlight != null) return inFlight;
-    final initialization = _start();
-    _startFuture = initialization;
-    try {
-      await initialization;
-    } finally {
-      _startFuture = null;
+    if (kIsWeb || _disposed || _resetInFlight) return;
+    final isLaunchStart = !_launchStartSeen;
+    _launchStartSeen = true;
+    if (!_initialized) {
+      var pending = _setupFuture;
+      if (pending == null) pending = _beginSetup();
+      // Publishing the setup future *before* `_setup` runs is what makes a
+      // reentrant caller safe: `_setup` notifies its listeners before its first
+      // `await`, and one of those listeners may call `start()` from inside that
+      // notification. It must join this setup, not resolve the directory and
+      // mint a second service of its own.
+      await pending;
+      if (_disposed || !_initialized) return;
+      // Only the launch call may leave a never-paired device idle; a later
+      // caller (or the retry of a failed launch) is the opt-in and mints the
+      // keys if the device has none.
+      if (isLaunchStart && !await _hasIdentity()) return;
+      await _listenNow();
+      return;
     }
+    await _listenNow();
+  }
+
+  /// Starts the one setup this provider ever runs, and publishes its future
+  /// before the body's first notification so a reentrant [start] joins it.
+  Future<void> _beginSetup() {
+    final completer = Completer<void>();
+    final published = completer.future;
+    _setupFuture = published;
+    unawaited(() async {
+      try {
+        await _setup();
+      } catch (_) {
+        // [_setup] reports its failure through [startError]; joined callers
+        // read it from there instead of seeing an unhandled async error.
+      } finally {
+        if (identical(_setupFuture, published)) _setupFuture = null;
+        if (!completer.isCompleted) completer.complete();
+      }
+    }());
+    return published;
   }
 
   /// Starts the listener when it is down and nothing is already trying.
@@ -520,116 +524,246 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// The app is usable whether or not the listener is up, so this is a no-op in
   /// the normal case and the repair path otherwise: a tray restore and a panel
   /// opening are the two moments the user would otherwise see "listener not
-  /// running" with no way back short of restarting the app (#1036).
-  void ensureListening() {
-    if (_disposed || started || starting) return;
-    unawaited(start());
+  /// running" with no way back short of restarting the app (#1036). Unlike the
+  /// resume path, this *does* start a listener on a device that has never
+  /// paired: the panel is where the pairing QR is opened, and it is the user's
+  /// opt-in.
+  Future<void> ensureListening() async {
+    if (kIsWeb || _disposed || _resetInFlight) return;
+    if (!_initialized) {
+      await start();
+      if (_disposed || !_initialized || started) return;
+    }
+    await _listenNow();
   }
 
-  Future<void> _start() async {
-    // A start is a new attempt, not a continuation of the stop that preceded
-    // it: keeping the flag set is what made a stopped listener unstartable for
-    // the rest of the launch.
-    _stopRequested = false;
+  Future<void> _setup() async {
+    final generation = _generation;
     starting = true;
     startError = null;
     _notify();
     try {
       final directory = await _syncDirectory();
-      final directoryPath = directory.path;
-      final fallbackName = Platform.localHostname;
-      // First-launch RSA keygen takes long enough to jank the UI thread; the
-      // identity is plain strings, so it crosses isolate boundaries freely.
-      final identity = await Isolate.run(
-        () => SyncDeviceIdentity.loadOrCreate(
-          Directory(directoryPath),
-          fallbackName: fallbackName,
-        ),
+      if (_disposed || generation != _generation) return;
+      _identity ??= await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: Platform.localHostname,
       );
-      if (_stopRequested) return;
+      if (_disposed || generation != _generation) return;
       final store = await _ensureStore(directory: directory);
-      final remote = _remoteServiceFactory(directory);
-      _remote = remote;
-      remoteConfigured = await remote.hasIdentity();
-      final workspaceContent = WorkspaceContentSync(
+      await store.ensureDirectories();
+      if (_disposed || generation != _generation) return;
+      _workspaceContent ??= WorkspaceContentSync(
         businessRepository: _businessRepository,
         store: store,
         resolveRoot: AppDirectories.workspaceFilesDir,
         recycle: _recycle,
       );
-      final engine = SyncEngine(
-        identity: identity,
-        store: store,
-        dataPlane: await _dataPlaneFor(
-          store: store,
-          workspaceContent: workspaceContent,
-        ),
-        transport: remote.transport,
-        onStateChanged: _onEngineStateChanged,
-        // A beat can mark a peer online (see [_onEngineProgressChanged]); a
-        // beat cannot have changed a peer record, and the blob pull fires one
-        // per file.
-        onProgressChanged: _onEngineProgressChanged,
-        // The answered half of a session is a session this device never
-        // started, so its arrival reaches the user only if the engine hands
-        // it over (see [_onEngineResponderSession]).
-        onResponderSession: _onEngineResponderSession,
-        // A session whose probe snapshot had gone stale ran its own round; the
-        // figures belong on the cards like any tick's, and become the snapshot
-        // the next session reuses.
-        onProbes: _onEngineProbes,
-      );
-      _store = store;
-      _engine = engine;
-      _workspaceContent = workspaceContent;
-      final boundPort = await engine.start();
-      port = boundPort;
-      started = true;
-      peers = await store.listPeers();
-      // A device that has used remote sync is reachable from launch, without
-      // waiting for the user to open the remote tab; a first-time device starts
-      // its listener on demand (see [ensureRemoteStarted]).
-      if (remoteConfigured) unawaited(_startRemote());
-      unawaited(_ensureFirewallRule());
-      // Foreground rounds: one right after start ("opened the app" is the
-      // pickup journey), then one per resume, throttled by [autoSyncInterval].
-      if (!_observingLifecycle) {
-        _observingLifecycle = true;
-        WidgetsBinding.instance.addObserver(this);
-      }
-      // The app is visible while it starts, so the dots start refreshing now;
-      // a lifecycle `resumed` would otherwise not fire until a refocus.
-      _startPresenceTimer();
-      unawaited(_refreshAddressesThenRound());
-      // Desktop graceful exit: stop the listener and drop the ephemeral-port
-      // firewall rule (the preferred-port rule stays for next launch). This is
-      // a shutdown task, not an exit *flush*: a close that only hides to the
-      // tray runs the flush registry while the process keeps running.
-      if (!_shutdownRegistered) {
-        _shutdownRegistered = true;
-        AppShutdown.register(stop);
-      }
+      _service = _serviceFactory(directory);
+      _initialized = true;
     } catch (error) {
-      startError = '$error';
+      if (!_disposed && generation == _generation) {
+        startError = _scrubError(error);
+      }
     } finally {
-      starting = false;
-      _notify();
+      if (generation == _generation) {
+        starting = false;
+        _notify();
+      }
     }
+  }
+
+  /// Whether this device has ever started tailcat (its fixed key file exists).
+  /// A failure to read it is a start error, not a silent "no keys": the retry
+  /// path then tries again rather than pretending the device is unpaired.
+  Future<bool> _hasIdentity() async {
+    final service = _service;
+    if (service == null) return false;
+    try {
+      return await service.hasIdentity();
+    } catch (error) {
+      if (!_disposed) {
+        startError = _scrubError(error);
+        _notify();
+      }
+      return false;
+    }
+  }
+
+  Future<void> _listenNow() {
+    if (_resetInFlight) return Future<void>.value();
+    final pending = _listenFuture;
+    if (pending != null) return pending;
+    // Published before `_listen` runs, for the same reason `_beginSetup` is:
+    // `_listen` notifies first and only then awaits, and a listener that reacts
+    // by asking for a start again must join this attempt rather than open a
+    // second engine on the same socket.
+    final completer = Completer<void>();
+    final published = completer.future;
+    _listenFuture = published;
+    unawaited(() async {
+      try {
+        await _listen();
+      } catch (_) {
+        // [_listen] reports its failure through [startError]; a listener's
+        // fire-and-forget request must not surface as an unhandled error.
+      } finally {
+        if (identical(_listenFuture, published)) _listenFuture = null;
+        if (!completer.isCompleted) completer.complete();
+      }
+    }());
+    return published;
+  }
+
+  Future<void> _listen() async {
+    if (_disposed || started) return;
+    final service = _service;
+    if (service == null) return;
+    final generation = _generation;
+    starting = true;
+    startError = null;
+    _notify();
+    SyncEngine? engine;
+    try {
+      // The service owns the tunnel: its start opens the server socket the
+      // engine serves on, and its transport is what the engine dials peers
+      // through. Nothing above this line knows tailcat exists.
+      await service.start();
+      if (!_stillCurrent(generation)) {
+        await _abandonStartedService(service);
+        return;
+      }
+      if (!service.isRunning) {
+        throw StateError(
+          service.startError ?? 'the tailcat listener did not start',
+        );
+      }
+      final listener = await service.listen();
+      if (!_stillCurrent(generation)) {
+        await _abandonStartedService(service);
+        return;
+      }
+      engine = await _buildEngine(service);
+      if (!_stillCurrent(generation)) {
+        await engine.stop();
+        await _abandonStartedService(service);
+        return;
+      }
+      await engine.start(listener);
+      if (!_stillCurrent(generation)) {
+        await engine.stop();
+        await _abandonStartedService(service);
+        return;
+      }
+      // The pairing request advertises this address so the responder can dial
+      // back; the engine hands it to the client for every `/pair` it sends.
+      engine.localAddress = service.address;
+      _engine = engine;
+      final store = _store;
+      peers = store == null
+          ? const <SyncPeerRecord>[]
+          : await store.listPeers();
+      if (!_stillCurrent(generation)) {
+        // The attempt lost its listener between assigning the engine and
+        // reading peers; the engine has not been marked started, so it has to
+        // be stopped here. The service is left to whoever bumped the
+        // generation (a stop already stopped it; a reset owns its cycle).
+        if (identical(_engine, engine)) _engine = null;
+        await engine.stop();
+        return;
+      }
+      started = true;
+      startError = null;
+      _notify();
+      _onListenerStarted();
+    } catch (error) {
+      if (!_stillCurrent(generation)) {
+        // The attempt was abandoned mid-flight; whatever it had built must not
+        // outlive it.
+        final built = engine;
+        if (built != null) {
+          try {
+            await built.stop();
+          } catch (_) {
+            // Best effort: the attempt is already being discarded.
+          }
+        }
+        return;
+      }
+      // The service reports a scrubbed reason (a native exception may echo a
+      // key); the raw error would only add its type twice.
+      startError = service.startError ?? _scrubError(error);
+      started = false;
+      _engine = null;
+      final built = engine;
+      if (built != null) {
+        try {
+          await built.stop();
+        } catch (_) {
+          // Best effort: the start already failed and is being rolled back;
+          // the caller reads [startError], not this throw.
+        }
+      }
+      try {
+        await service.stop();
+      } catch (_) {
+        // Same rollback.
+      }
+      _notify();
+    } finally {
+      if (generation == _generation) {
+        starting = false;
+        _notify();
+      }
+    }
+  }
+
+  bool _stillCurrent(int generation) => !_disposed && generation == _generation;
+
+  /// Stops a service this attempt started when the attempt was abandoned.
+  ///
+  /// Skipped while [resetKeys] runs: the reset owns the service's stop/start
+  /// cycle, and stopping it from here would race the rotation it is performing.
+  Future<void> _abandonStartedService(SyncListenerService service) async {
+    if (_resetInFlight) return;
+    try {
+      await service.stop();
+    } catch (_) {
+      // Best effort: the abandoned attempt has nobody left to report to.
+    }
+  }
+
+  /// One engine per listening epoch. The engine holds the service's transport
+  /// instance, and a stopped service closes it and a restarted one creates a new
+  /// one — so an engine never outlives the listener it was built for.
+  Future<SyncEngine> _buildEngine(SyncListenerService service) async {
+    final identity = _identity;
+    final store = _store;
+    final workspaceContent = _workspaceContent;
+    if (identity == null || store == null || workspaceContent == null) {
+      throw StateError('sync is not set up');
+    }
+    return SyncEngine(
+      identity: identity,
+      store: store,
+      dataPlane: await _dataPlaneFor(
+        store: store,
+        workspaceContent: workspaceContent,
+      ),
+      transport: service.transport,
+      onStateChanged: _onEngineStateChanged,
+      // A beat can mark a peer online (see [_onEngineProgressChanged]); a beat
+      // cannot have changed a peer record, and the blob pull fires one per file.
+      onProgressChanged: _onEngineProgressChanged,
+      // The answered half of a session is a session this device never started,
+      // so its arrival reaches the user only if the engine hands it over (see
+      // [_onEngineResponderSession]).
+      onResponderSession: _onEngineResponderSession,
+    );
   }
 
   /// The engine's data plane: the stores, the kind-holding callbacks, and the
   /// two content planes whose roots only the app knows.
-  ///
-  /// Deliberately **not** built inline in [_start], and not only for length. A
-  /// closure written in [_start] that captures `this` — the skill-body sink
-  /// below does, to reach the recycle bin — is boxed into that method's scope
-  /// context, and `Isolate.run` sends the *context* of the closure it is given,
-  /// not just the variables that closure names. The identity load above runs in
-  /// an isolate, so the whole start failed with "Illegal argument in isolate
-  /// message: object is unsendable — dart:async _Future" (the provider's own
-  /// pending start future) and did so silently: `_start` records it in
-  /// [startError] and the listener simply never came up, which every
-  /// provider-driven sync test then read as "no listener".
   Future<SyncDataPlane> _dataPlaneFor({
     required SyncStore store,
     required WorkspaceContentSync workspaceContent,
@@ -666,39 +800,71 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  /// Stops the listener. Idempotent.
+  /// Everything a listener that just came up owes the app: lifecycle hooks, the
+  /// presence tick, and the launch round.
+  void _onListenerStarted() {
+    if (!_observingLifecycle) {
+      _observingLifecycle = true;
+      WidgetsBinding.instance.addObserver(this);
+    }
+    if (!_shutdownRegistered) {
+      _shutdownRegistered = true;
+      AppShutdown.register(stop);
+    }
+    // The app is visible while it starts, so the dots start refreshing now; a
+    // lifecycle `resumed` would otherwise not fire until a refocus.
+    _startPresenceTimer();
+    if (_panelViewers > 0) unawaited(refreshWorkspaceContent());
+    // Foreground rounds: one right after start ("opened the app" is the pickup
+    // journey), then one per resume, throttled by [autoSyncInterval].
+    unawaited(autoSyncRound());
+    unawaited(refreshPresence());
+  }
+
+  /// Stops the listener. Idempotent; the provider stays startable afterwards.
   ///
-  /// Registered with [AppShutdown], not [AppExitFlush]: this is process
-  /// teardown, and an exit *request* is not proof that the process is going
-  /// away — a close that only hides to the tray asks the same question. The
-  /// provider stays startable afterwards ([start] clears `_stopRequested`).
+  /// Registered with [AppShutdown], not the exit-flush registry: this is
+  /// process teardown, and an exit *request* is not proof that the process is
+  /// going away — a close that only hides to the tray asks the same question. The
+  /// generation bump makes any start still in flight abandon what it opened.
   Future<void> stop() async {
-    _stopRequested = true;
+    _generation++;
     _stopPresenceTimer();
     _cancelBusyRetries();
     final engine = _engine;
-    final remote = _remote;
-    _remote = null;
-    _remoteStartFuture = null;
-    remoteStarted = false;
-    remoteStarting = false;
-    remoteStartError = null;
-    engine?.extraAdvertisedHosts = const [];
-    final boundPort = port;
-    port = null;
+    final service = _service;
+    _engine = null;
+    _service = null;
+    _initialized = false;
     started = false;
-    if (engine != null) {
-      await engine.stop();
-      if (Platform.isWindows &&
-          boundPort != null &&
-          boundPort != SyncEngine.kPreferredPort) {
-        unawaited(WindowsFirewall.tryDeleteRule(boundPort));
+    starting = false;
+    startError = null;
+    _notify();
+    await engine?.stop();
+    await service?.stop();
+    final listening = _listenFuture;
+    if (listening != null) {
+      try {
+        await listening;
+      } catch (_) {
+        // [stop] waits for an in-flight listen so nothing starts behind it; a
+        // failure there is already on [startError].
       }
     }
-    // After the LAN listener: a tunnel connection still arriving finds nothing
-    // to relay to, which is the honest state while stopping.
-    await remote?.stop();
     _notify();
+  }
+
+  /// Repairs a listener that is down, but only for a device that has tailcat
+  /// keys: a resume must not mint keys on a device that never opted into sync
+  /// (that is what opening the panel and the pairing dialog are for).
+  Future<void> _repairListener() async {
+    if (_disposed || started) return;
+    if (!_initialized) {
+      await start();
+      return;
+    }
+    if (!await _hasIdentity()) return;
+    await _listenNow();
   }
 
   Future<void> refreshPeers() async {
@@ -710,6 +876,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---- pairing ----
 
+  /// Opens the one-shot pairing window and returns the PIN to show. Null when
+  /// the listener is not up: the QR carries the device's tailcat address, which
+  /// exists only while the service runs.
   String? openPairing() {
     final engine = _engine;
     if (engine == null) return null;
@@ -720,23 +889,36 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _engine?.cancelPairing();
   }
 
-  Future<SyncPairOutcome> pairWith({
-    required String host,
-    required int port,
+  /// Pairs with the device at [address] showing [pin].
+  ///
+  /// The address is the peer's whole reachability (a capability, not a guess),
+  /// so pairing is one dial: there is no candidate walk to run and no LAN
+  /// prober to try. [expectedDeviceId] is the scanned QR's device identity; the
+  /// pair answer must name the same device, which is what keeps a scanned code
+  /// bound to one device.
+  Future<SyncPairOutcome> pairWithAddress({
+    required String address,
     required String pin,
     String? expectedDeviceId,
   }) async {
+    final normalized = normalizeTailcatAddress(address);
+    if (!looksLikeTailcatAddress(normalized)) {
+      return const SyncPairOutcome.failure('invalid_remote_address');
+    }
+    // The pairing request advertises this device's own address so the responder
+    // can dial back for the pull half of a session; a listener that is not up
+    // cannot pair. This is also the first-pairing path on a fresh device: it
+    // mints the keys and starts the tunnel.
+    await ensureListening();
     final engine = _engine;
     if (engine == null) {
-      return const SyncPairOutcome.failure('no_listener');
+      return SyncPairOutcome.failure('remote_unavailable', startError);
     }
     try {
-      final record = await engine.pairWith(
-        host: host,
-        port: port,
+      final record = await engine.pairWithAddress(
+        address: normalized,
         pin: pin,
         expectedDeviceId: expectedDeviceId,
-        advertisedAddresses: _advertisedAddresses,
       );
       await refreshPeers();
       // The first sync starts here, not at the next resume: the joiner is the
@@ -749,89 +931,37 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       );
     } on SyncClientException catch (error) {
       return mapPairError(error);
-    } on SocketException catch (error) {
-      return SyncPairOutcome.failure('unreachable', error.message);
     } on TimeoutException catch (error) {
-      return SyncPairOutcome.failure('unreachable', error.message);
+      return SyncPairOutcome.failure('unreachable', _scrubError(error));
+    } on IOException catch (error) {
+      return SyncPairOutcome.failure('unreachable', _scrubError(error));
     } catch (error) {
-      return SyncPairOutcome.failure('unknown', '$error');
+      // The dialog renders this detail, so a type name is all it may carry: a
+      // raw exception can name the peer's tailcat address.
+      return SyncPairOutcome.failure('unknown', error.runtimeType.toString());
     }
   }
 
-  /// Pairs from a scanned QR payload: the engine probes the payload's
-  /// endpoints, dials them hard-pinned to the scanned fingerprint, and walks
-  /// past an address that answers as another device — the pin refused it before
-  /// the PIN was sent, so only that address is disqualified. A verdict from the
-  /// scanned device itself (a refused PIN, an identity mismatch) ends the
-  /// attempt; see [SyncEngine.pairWithCandidates] for the whole taxonomy.
-  Future<SyncPairQrOutcome> pairWithQr(SyncPairQrPayload payload) async {
-    final engine = _engine;
-    if (engine == null) {
-      return const SyncPairQrOutcome(
-        SyncPairOutcome.failure('no_listener'),
-        false,
-      );
-    }
-    final wasKnownPeer = peers.any((p) => p.deviceId == payload.deviceId);
-    if (payload.endpoints.isEmpty) {
-      // Fingerprint + PIN without an address: the joiner enters the host by
-      // hand but keeps the pinning.
-      return SyncPairQrOutcome(
-        const SyncPairOutcome.failure('no_endpoint_in_qr'),
-        wasKnownPeer,
-      );
-    }
-    try {
-      final record = await engine.pairWithCandidates(
-        endpoints: payload.endpoints,
-        pin: payload.pin,
-        expectedDeviceId: payload.deviceId,
-        advertisedAddresses: _advertisedAddresses,
-      );
-      await refreshPeers();
-      // Same as the typed pairing: the scan just proved the peer reachable.
-      _kickInitialSync(record);
-      return SyncPairQrOutcome(
-        SyncPairOutcome.success(
-          peerName: record.displayName,
-          peerDeviceId: record.deviceId,
-        ),
-        wasKnownPeer,
-      );
-    } on SyncClientException catch (error) {
-      return SyncPairQrOutcome(mapPairError(error), wasKnownPeer);
-    } on SocketException catch (error) {
-      return SyncPairQrOutcome(
-        SyncPairOutcome.failure('unreachable', error.message),
-        wasKnownPeer,
-      );
-    } on TimeoutException catch (error) {
-      return SyncPairQrOutcome(
-        SyncPairOutcome.failure('unreachable', error.message),
-        wasKnownPeer,
-      );
-    } catch (error) {
-      return SyncPairQrOutcome(
-        SyncPairOutcome.failure('unknown', '$error'),
-        wasKnownPeer,
-      );
-    }
+  /// Pairs from a scanned QR payload. The scanned deviceId is the pin: the
+  /// address answered as a different device ends the attempt as a mismatch
+  /// rather than being retried.
+  Future<SyncPairQrOutcome> pairWithQr(TailcatPairQrPayload payload) async {
+    final wasKnownPeer = peers.any((peer) => peer.deviceId == payload.deviceId);
+    final outcome = await pairWithAddress(
+      address: payload.address,
+      pin: payload.pin,
+      expectedDeviceId: payload.deviceId,
+    );
+    return SyncPairQrOutcome(outcome, wasKnownPeer);
   }
 
-  /// Starts the first session with a freshly paired peer, fire-and-forget.
-  ///
-  /// Pairing proves the peer is reachable *right now* — both apps are open, the
-  /// joiner's is in the foreground — which is exactly the window the first
-  /// (full-history) transfer needs; a mobile OS suspends the app the moment it
-  /// leaves it. The card shows the progress and the keep-both-devices-awake
-  /// hint while it runs. A busy peer (its own auto-round answered first) is
-  /// retried by the next trigger, so fire-and-forget loses nothing.
+  /// The first sync after a pairing, fired without waiting: pairing just proved
+  /// the peer is reachable, which is the window a first full transfer needs, and
+  /// the caller is a dialog that has to close. Failures report themselves on the
+  /// peer's card.
   void _kickInitialSync(SyncPeerRecord peer) {
-    if (peer.endpoints.isEmpty) return;
-    // A pairing is one of the moments the endpoint set changed: the QR's
-    // candidates and the address just proved are new, so the next probe round
-    // should cover all of them.
-    _reprobe();
+    // A pairing is also the first moment a path can be measured.
+    unawaited(refreshPresence());
     // Fire-and-forget, and it reports its own failures on the card. An
     // exception escaping here would surface as an unhandled async error
     // attributed to whatever ran next.
@@ -852,239 +982,29 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           'invalid_pin',
           error.statusCode?.toString(),
         );
-      case 'pair_no_certificate':
-        return const SyncPairOutcome.failure('no_certificate');
-      case 'pair_identity_mismatch':
-        return const SyncPairOutcome.failure('id_mismatch');
-      case 'pair_fingerprint_mismatch':
-        return const SyncPairOutcome.failure('fingerprint_mismatch');
       case 'pair_busy':
         // The peer's pairing lane was full: it answered, and it is busy. The
         // request is worth retrying, and nothing about the address is wrong.
         return const SyncPairOutcome.failure('busy');
+      case 'pair_listener_unavailable':
+        // This device's own listener is not up, so the request could not
+        // advertise an address for the responder to dial back. The dialog says
+        // "listener unavailable" rather than blaming the peer.
+        return const SyncPairOutcome.failure('remote_unavailable');
+      case 'pair_identity_mismatch':
+        // The address answered as a different device than the scanned code
+        // named. That is not a retry, and the trimmed vocabulary has no
+        // dedicated line for it: the generic line carries the code as detail.
+        return const SyncPairOutcome.failure(
+          'unknown',
+          'pair_identity_mismatch',
+        );
       default:
         return SyncPairOutcome.failure(
           'unreachable',
           '${error.message}${error.statusCode == null ? '' : ' (${error.statusCode})'}',
         );
     }
-  }
-
-  // ---- remote (tailcat, ADR-0021) ----
-
-  /// Starts the remote listener when it is down; idempotent. The remote tab
-  /// calls this when it becomes visible, so opening the tab is the whole
-  /// first-time opt-in (the first run mints the fixed keys here).
-  Future<void> ensureRemoteStarted() async {
-    if (_disposed) return;
-    if (port == null || _engine == null) await start();
-    await _startRemote();
-  }
-
-  Future<void> _startRemote() {
-    final pending = _remoteStartFuture;
-    if (pending != null) return pending;
-    final remote = _remote;
-    final boundPort = port;
-    if (remote == null || boundPort == null) return Future<void>.value();
-    if (remote.isRunning) {
-      _syncRemoteAdvertisedHost();
-      return Future<void>.value();
-    }
-    final future = _runRemoteStart(remote, boundPort);
-    _remoteStartFuture = future;
-    return future.whenComplete(() {
-      if (identical(_remoteStartFuture, future)) _remoteStartFuture = null;
-    });
-  }
-
-  Future<void> _runRemoteStart(
-    TailcatRemoteService remote,
-    int boundPort,
-  ) async {
-    remoteStarting = true;
-    remoteStartError = null;
-    _notify();
-    try {
-      await remote.start(localSyncPort: boundPort);
-      if (!identical(_remote, remote)) return;
-      remoteStarted = remote.isRunning;
-      remoteConfigured = true;
-    } catch (_) {
-      if (!identical(_remote, remote)) return;
-      remoteStarted = false;
-      // The service already reports a scrubbed reason (a native exception may
-      // echo a key); the raw error here would only add its type twice.
-      remoteStartError = remote.startError ?? 'remote sync could not start';
-    } finally {
-      if (identical(_remote, remote)) {
-        remoteStarting = false;
-        _syncRemoteAdvertisedHost();
-        _notify();
-      }
-    }
-  }
-
-  /// Keeps the address the engine advertises in its hello in step with the
-  /// remote listener: a peer learns where to dial back from the hello itself.
-  void _syncRemoteAdvertisedHost() {
-    final engine = _engine;
-    if (engine == null) return;
-    final host = _remote?.advertisedHost;
-    engine.extraAdvertisedHosts = host == null ? const [] : [host];
-  }
-
-  /// Pairs over the tunnel from a pasted address and PIN. The address is the
-  /// other device's remote address, not a host: [looksLikeTailcatAddress] is
-  /// only a shape check, the tunnel answers authoritatively.
-  Future<SyncPairOutcome> pairWithRemote({
-    required String address,
-    required String pin,
-    String? expectedDeviceId,
-  }) async {
-    final normalized = normalizeTailcatAddress(address);
-    if (!looksLikeTailcatAddress(normalized)) {
-      return const SyncPairOutcome.failure('invalid_remote_address');
-    }
-    return _pairRemote(
-      endpoints: [(tailcatHost(normalized), kTailcatRemotePort)],
-      pin: pin,
-      expectedDeviceId: expectedDeviceId,
-    );
-  }
-
-  /// Pairs from a scanned remote pairing QR. The scanned fingerprint travels
-  /// as [TailcatPairQrPayload.deviceId] and is pinned inside the handshake,
-  /// exactly like the LAN QR path.
-  Future<SyncPairQrOutcome> pairWithRemoteQr(
-    TailcatPairQrPayload payload,
-  ) async {
-    final wasKnownPeer = peers.any((p) => p.deviceId == payload.deviceId);
-    final outcome = await _pairRemote(
-      endpoints: payload.endpoints,
-      pin: payload.pin,
-      expectedDeviceId: payload.deviceId,
-    );
-    return SyncPairQrOutcome(outcome, wasKnownPeer);
-  }
-
-  Future<SyncPairOutcome> _pairRemote({
-    required List<(String, int)> endpoints,
-    required String pin,
-    String? expectedDeviceId,
-  }) async {
-    if (endpoints.isEmpty) {
-      return const SyncPairOutcome.failure('invalid_remote_address');
-    }
-    await ensureRemoteStarted();
-    if (_remote?.address == null) {
-      return SyncPairOutcome.failure('remote_unavailable', remoteStartError);
-    }
-    final engine = _engine;
-    if (engine == null) return const SyncPairOutcome.failure('no_listener');
-    try {
-      final record = await engine.pairWithCandidates(
-        endpoints: endpoints,
-        pin: pin,
-        expectedDeviceId: expectedDeviceId,
-        advertisedAddresses: _advertisedAddresses,
-      );
-      await refreshPeers();
-      // Same first-sync rule as the LAN paths: pairing proves the peer is
-      // reachable right now, which is the window a first full transfer needs.
-      _kickInitialSync(record);
-      return SyncPairOutcome.success(
-        peerName: record.displayName,
-        peerDeviceId: record.deviceId,
-      );
-    } on SyncClientException catch (error) {
-      return mapPairError(error);
-    } on SocketException catch (error) {
-      return SyncPairOutcome.failure(
-        'unreachable',
-        redactEndpointText(error.message),
-      );
-    } on HttpException catch (error) {
-      // A tunnel that closed mid-request surfaces as an `HttpException` whose
-      // `toString()` appends `uri = https://<tailcat-address>:9527/...`; the
-      // dialog renders these details, so the address must not survive into it.
-      return SyncPairOutcome.failure(
-        'unreachable',
-        redactEndpointText(error.message),
-      );
-    } on TimeoutException catch (error) {
-      return SyncPairOutcome.failure(
-        'unreachable',
-        redactEndpointText(error.message ?? ''),
-      );
-    } catch (error) {
-      // The dialog shows this detail. A type name is enough to tell a bug
-      // report what failed; the exception text is not rendered because it may
-      // name the peer's remote address (ADR-0021 keeps it out of the UI).
-      return SyncPairOutcome.failure('unknown', error.runtimeType.toString());
-    }
-  }
-
-  /// Replaces this device's remote keys; its remote address changes.
-  ///
-  /// Peers keep their pairing records — the LAN half of an endpoint set is
-  /// still good, and the record is what a re-pair updates — but the `tcat:`
-  /// endpoints are dropped: they name an address that no longer exists, and a
-  /// dial would only spend its budget proving that on every round.
-  ///
-  /// Throws when the rotation did not happen: this is the documented
-  /// revocation path, so a silent no-op would leave a leaked address live while
-  /// the panel reported success. The endpoints are dropped only after the
-  /// service confirmed the new address, and they stay untouched on failure —
-  /// the relation was not reset.
-  Future<void> resetRemoteKeys() async {
-    final remote = _remote;
-    final store = _store;
-    final boundPort = port;
-    if (remote == null || store == null || boundPort == null) {
-      remoteStartError = 'remote sync is not running';
-      _notify();
-      throw StateError(remoteStartError!);
-    }
-    await ensureRemoteStarted();
-    try {
-      await remote.resetKeys(localSyncPort: boundPort);
-      if (!remote.isRunning || remote.address == null) {
-        throw StateError(remote.startError ?? 'remote sync could not start');
-      }
-      remoteStarted = true;
-      remoteStartError = null;
-      remoteConfigured = true;
-    } catch (_) {
-      remoteStarted = remote.isRunning;
-      remoteStartError = remote.startError ?? 'remote sync could not start';
-      _syncRemoteAdvertisedHost();
-      _notify();
-      rethrow;
-    }
-    _syncRemoteAdvertisedHost();
-    for (final peer in peers) {
-      final dropped = [
-        for (final endpoint in peer.endpoints)
-          if (isTailcatEndpointHost(endpoint.host))
-            (endpoint.host, endpoint.port),
-      ];
-      if (dropped.isEmpty) continue;
-      await store.mutatePeer(peer.deviceId, (record) {
-        var changed = false;
-        for (final (host, endpointPort) in dropped) {
-          changed = record.removeEndpoint(host, endpointPort) || changed;
-        }
-        return changed;
-      });
-      _probeResults[peer.deviceId]?.removeWhere(
-        (key, _) => isTailcatEndpointHost(key.$1),
-      );
-    }
-    await refreshPeers();
-    _fullProbePending = true;
-    unawaited(refreshPresence());
-    _notify();
   }
 
   // ---- peers ----
@@ -1107,114 +1027,115 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     await refreshPeers();
   }
 
-  /// Names one remembered address of [deviceId] ("家中网络"), or clears the name
-  /// with a blank one. Per address and not per peer: the same laptop is a
-  /// different place on every network the pair has met, and those are the tiles
-  /// the user is naming.
-  Future<void> renamePeerEndpoint(
-    String deviceId,
-    String host,
-    int port,
-    String? name,
-  ) async {
-    final store = _store;
-    if (store == null) return;
-    var renamed = false;
-    await store.mutatePeer(deviceId, (peer) {
-      renamed = peer.renameEndpoint(host, port, name);
-      return renamed;
-    });
-    if (!renamed) return;
-    await refreshPeers();
-  }
-
-  /// Repairs one remembered address in place. The address is what failed, so it
-  /// is the only thing replaced: the tile keeps its name, its session count and
-  /// its probe history, and the other addresses are left alone — they are the
-  /// memory of the networks the pair has already met.
-  Future<void> editPeerEndpoint(
-    String deviceId,
-    String host,
-    int port,
-    String newHost,
-    int newPort,
-  ) async {
-    final store = _store;
-    if (store == null) return;
-    var edited = false;
-    await store.mutatePeer(deviceId, (peer) {
-      edited = peer.editEndpoint(host, port, newHost.trim(), newPort);
-      return edited;
-    });
-    if (!edited) return;
-    // The measurement belonged to the address that was just replaced, so it goes
-    // with it: the tile shows no latency until the new address answers.
-    _probeResults[deviceId]?.remove((host, port));
-    await refreshPeers();
-    _reprobe();
-  }
-
-  /// Remembers an address the user typed for a peer — the repair a peer with
-  /// none asks for, and the second network a peer that has already synced once
-  /// is about to be met on.
+  /// Removes this device's pairing with [deviceId].
   ///
-  /// Returns what happened instead of nothing: at the endpoint cap the address
-  /// is *refused* rather than admitted by evicting one this pair has actually
-  /// synced over, and the caller has to be able to tell the user that. A silent
-  /// `void` here is what made "the set is full" indistinguishable from "saved".
-  Future<SyncEndpointAdd> addPeerEndpoint(
-    String deviceId,
-    String host,
-    int port,
-  ) async {
-    final store = _store;
-    if (store == null) return SyncEndpointAdd.invalid;
-    var outcome = SyncEndpointAdd.invalid;
-    await store.mutatePeer(deviceId, (peer) {
-      outcome = peer.addEndpoint(host, port);
-      return outcome == SyncEndpointAdd.added;
-    });
-    if (outcome != SyncEndpointAdd.added) return outcome;
+  /// The record is deleted even when the listener is down: a pairing is local
+  /// state, and an unpair the user asked for must not be answered with "nothing
+  /// happened" because tailcat happens not to be running. With a live engine
+  /// the peer is also told (best effort), and its address is never dialed
+  /// again.
+  Future<void> unpair(String deviceId) async {
+    final engine = _engine;
+    if (engine != null) {
+      await engine.unpair(deviceId);
+    } else {
+      await _store?.deletePeer(deviceId);
+    }
+    onlineDeviceIds.remove(deviceId);
+    _probeMisses.remove(deviceId);
+    _sessionEvidence.remove(deviceId);
+    _peerPaths.remove(deviceId);
     await refreshPeers();
-    _reprobe();
-    return outcome;
-  }
-
-  /// The endpoint set changed: the next probe round walks all of it, including
-  /// the address that just joined, and runs now rather than at the next tick.
-  void _reprobe() {
-    _fullProbePending = true;
-    unawaited(refreshPresence());
-  }
-
-  /// Forgets one remembered address of [deviceId] — the management view's
-  /// per-endpoint delete. The last one may go too: a peer with no address is a
-  /// state the panel already names (`no_endpoint` asks for one), and refusing
-  /// would trap an address the user knows is wrong.
-  Future<void> removePeerEndpoint(
-    String deviceId,
-    String host,
-    int port,
-  ) async {
-    final store = _store;
-    if (store == null) return;
-    var removed = false;
-    await store.mutatePeer(deviceId, (peer) {
-      removed = peer.removeEndpoint(host, port);
-      return removed;
-    });
-    if (!removed) return;
-    _probeResults[deviceId]?.remove((host, port));
-    await refreshPeers();
-    _publishProbesIfStarted();
     _notify();
   }
 
-  Future<void> unpair(String deviceId) async {
+  /// Replaces this device's tailcat keys; its address changes.
+  ///
+  /// This is the documented revocation path, so it is also an unpair of every
+  /// device: every peer record holds an address that names the old keys, and a
+  /// record this device cannot reach must not sit on the panel looking paired.
+  /// The reset fails loudly rather than pretending — a key file that cannot be
+  /// rotated, or a listener that does not come back, leaves the old capability
+  /// live and is reported as a failure, not as a success with a stale listener
+  /// still answering.
+  ///
+  /// The engine is rebuilt after the reset because the service creates a new
+  /// transport: an engine holds the old (closed) one.
+  Future<void> resetKeys() async {
+    final service = _service;
+    final store = _store;
+    if (kIsWeb || _disposed || service == null || store == null) {
+      startError = 'sync is not running';
+      _notify();
+      throw StateError(startError!);
+    }
+    final generation = ++_generation;
+    _resetInFlight = true;
+    _stopPresenceTimer();
+    _cancelBusyRetries();
+    starting = true;
+    startError = null;
     final engine = _engine;
-    if (engine == null) return;
-    await engine.unpair(deviceId);
-    await refreshPeers();
+    _engine = null;
+    started = false;
+    _notify();
+    try {
+      await engine?.stop();
+      // Stops the service, deletes the key file and starts it again with a new
+      // address. It reports its own scrubbed reason.
+      await service.resetKeys();
+      if (_disposed || generation != _generation) return;
+      if (!service.isRunning) {
+        throw StateError(
+          service.startError ?? 'the tailcat listener did not start',
+        );
+      }
+      // Every pairing named the old address; none of them can reach this device
+      // any more, so the reset is also the unpair of every device. The records
+      // are deleted *before* the engine starts: `SyncServer.start` re-reads the
+      // peer secrets into memory, and a deletion after it would leave the old
+      // pairings authenticating against a listener that no longer matches them.
+      for (final peer in await store.listPeers()) {
+        await store.deletePeer(peer.deviceId);
+      }
+      onlineDeviceIds.clear();
+      _probeMisses.clear();
+      _sessionEvidence.clear();
+      _peerPaths.clear();
+      busyDeviceIds.clear();
+      lastReport = null;
+      peers = await store.listPeers();
+      final rebuilt = await _buildEngine(service);
+      final listener = await service.listen();
+      await rebuilt.start(listener);
+      if (_disposed || generation != _generation) {
+        await rebuilt.stop();
+        return;
+      }
+      rebuilt.localAddress = service.address;
+      _engine = rebuilt;
+      started = true;
+      startError = null;
+      _notify();
+      // The reset replaced the listening epoch, so everything a listener owes
+      // the app is owed again: the lifecycle hooks were possibly never
+      // registered (a reset can repair a device whose first start failed), and
+      // the auto round now finds no peers left to run against.
+      _onListenerStarted();
+    } catch (error) {
+      if (generation == _generation && !_disposed) {
+        started = false;
+        startError = service.startError ?? _scrubError(error);
+        _notify();
+      }
+      rethrow;
+    } finally {
+      if (generation == _generation) {
+        starting = false;
+        _notify();
+      }
+      if (generation == _generation) _resetInFlight = false;
+    }
   }
 
   /// Runs one session with [deviceId].
@@ -1230,8 +1151,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     bool automatic = false,
     bool retryAttempt = false,
   }) async {
+    if (_disposed || busyDeviceIds.contains(deviceId)) return null;
+    if (_engine == null) {
+      // The listener may be down (a failed launch start, a service that stopped
+      // itself): a manual round is the user asking, so repair before giving up.
+      await ensureListening();
+      if (_disposed || _engine == null) return null;
+    }
     final engine = _engine;
-    if (engine == null || busyDeviceIds.contains(deviceId)) return null;
+    if (engine == null) return null;
     final peer = peers.where((p) => p.deviceId == deviceId).firstOrNull;
     if (peer == null) return null;
     busyDeviceIds.add(deviceId);
@@ -1273,10 +1201,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         case _:
           break;
       }
-      // A session is the one moment the persisted endpoint figures are worth
-      // writing: it is where a "last connected" stamp belongs, and the probe
-      // counters ride along instead of costing one file write per tick.
-      await _persistProbeStats(deviceId);
       if (automatic &&
           report.success &&
           _panelViewers == 0 &&
@@ -1286,10 +1210,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       return report;
     } finally {
       busyDeviceIds.remove(deviceId);
-      // The set may have moved under the session (a new address promoted), so
-      // the next tick is a full one: the tail is where a peer that just moved
-      // will be.
-      _fullProbePending = true;
       await refreshPeers();
       unawaited(refreshPresence());
       // A session is the one thing that changes a workspace's file count
@@ -1302,36 +1222,17 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   ///
   /// A session is the strongest thing that can happen to a peer: it either
   /// exchanged bytes (an answer, refusals included) or found nothing that would
-  /// talk. The probe now authenticates too, so the two agree much more often —
-  /// but a session also proves the *data plane* works, and it is the evidence a
-  /// device that started nothing has ([_onEngineResponderSession]).
-  ///
-  /// `noEndpoint` records nothing: nothing was dialed, so the probe is still the
-  /// only evidence there is.
+  /// talk. The ping probes too, so the two agree much more often — but a session
+  /// also proves the *data plane* works, and it is the evidence a device that
+  /// started nothing has ([_onEngineResponderSession]).
   void _recordSessionVerdict(String deviceId, SyncSessionReport report) {
-    switch (report.refusal) {
-      case SyncRefusalReason.superseded:
-        // Not an attempt at all: the peer's own session superseded this round,
-        // and that session files its own evidence when it ends.
-        return;
-      case _:
-        break;
-    }
-    final bool answered;
-    switch (report.failure) {
-      case SyncFailureReason.unreachable:
-      case SyncFailureReason.timeout:
-        answered = false;
-      case SyncFailureReason.noEndpoint:
-        // Nothing was dialed, so nothing was proved either way. No verdict is
-        // filed and no set is touched: the probe remains the only evidence,
-        // and nothing here outranks it.
-        return;
-      case SyncFailureReason.peerError:
-      case SyncFailureReason.internal:
-      case null:
-        answered = true;
-    }
+    // Not an attempt at all: the peer's own session superseded this round, and
+    // that session files its own evidence when it ends.
+    if (report.refusal == SyncRefusalReason.superseded) return;
+    final answered = switch (report.failure) {
+      SyncFailureReason.unreachable || SyncFailureReason.timeout => false,
+      SyncFailureReason.peerError || SyncFailureReason.internal || null => true,
+    };
     _fileSessionVerdict(deviceId, answered: answered);
   }
 
@@ -1351,172 +1252,149 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
   }
 
-  // ---- presence (the online dots and the per-endpoint latency) ----
+  // ---- presence (the online dot and the tailcat path chip) ----
 
-  /// Probes the endpoints of every paired peer and republishes the online set
-  /// and the latency figures.
+  /// Measures every reachable peer and republishes the online set and the path
+  /// map.
   ///
-  /// Each endpoint gets its own answer (see [probePeerEndpoints]) instead of one
-  /// boolean per peer: the card shows which address is fast, which is silent and
-  /// what each one costs, so collapsing them would throw away the only thing
-  /// that lets a user decide which addresses to keep.
+  /// Two measurements per peer, because they answer two questions:
   ///
-  /// Which endpoints a tick probes is tiered ([selectProbeTargets]): the
-  /// addresses that answered last round, and the silent tail only when they all
-  /// go quiet or a [full][_fullProbePending] round is due. A peer mid-session is
-  /// neither probed nor assumed: its session files the verdict, and until one
-  /// side answers, "a round is running" is not evidence the peer is there.
+  /// * an authenticated `POST /sync/ping` over the tunnel — reachable *and*
+  ///   still paired. This is the online dot. A `ping_busy` (503) is about the
+  ///   peer's load, not about the peer, so it is forgiven; a 401 (`not_paired`)
+  ///   is still an answer — the peer is there, it just does not recognise this
+  ///   pairing any more.
+  /// * the tunnel's own `discoPing` — direct or relayed, and the round trip.
+  ///   This is the path chip, the tailcat-native replacement for the deleted
+  ///   per-endpoint LAN latency figures.
+  ///
+  /// A peer mid-session is neither probed nor assumed: its session files the
+  /// verdict, and until one side answers, "a round is running" is not evidence
+  /// the peer is there.
   Future<void> refreshPresence() async {
-    if (!started || _presenceRunning) return;
+    if (_disposed || !started || _presenceRunning) return;
     final engine = _engine;
     if (engine == null) return;
     _presenceRunning = true;
-    final full = _fullProbePending;
-    _fullProbePending = false;
     try {
-      // Every peer with an endpoint is *known* (its dot must not survive
-      // unpairing or a replaced endpoint set); only the non-busy ones are
-      // probed — a busy peer keeps the evidence it already has until its
-      // session settles it.
+      // Every paired peer is *known* (its dot and path must not survive
+      // unpairing); only the non-busy ones are probed — a busy peer keeps the
+      // evidence it already has until its session settles it.
       final known = <String>{};
       final targets = <SyncPeerRecord>[];
       for (final peer in peers) {
-        if (peer.endpoints.isEmpty) continue;
         known.add(peer.deviceId);
         if (!busyDeviceIds.contains(peer.deviceId)) targets.add(peer);
       }
       final rounds = await Future.wait([
-        for (final peer in targets) _probePeer(peer, full),
+        for (final peer in targets) _probePeer(engine, peer),
       ]);
-      for (var i = 0; i < targets.length; i++) {
-        _fileProbeRound(targets[i].deviceId, rounds[i]);
+      if (_disposed) return;
+      for (var index = 0; index < targets.length; index++) {
+        _filePresenceRound(targets[index].deviceId, rounds[index]);
       }
-      // A peer whose record changed since the last round (unpaired, or its
-      // endpoints replaced) must not keep a dot from the previous set.
+      // A peer whose record changed since the last round (unpaired) must not
+      // keep a dot or a path from the previous set.
       onlineDeviceIds.removeWhere((id) => !known.contains(id));
       _probeMisses.removeWhere((id) => !known.contains(id));
       _sessionEvidence.removeWhere((id) => !known.contains(id));
-      _probeResults.removeWhere((id, _) => !known.contains(id));
-      _publishProbes(engine);
+      _peerPaths.removeWhere((id, _) => !known.contains(id));
       _notify();
     } finally {
       _presenceRunning = false;
     }
   }
 
-  /// Probes one peer's chosen endpoints and folds the answers into its record of
-  /// measurements.
-  Future<List<EndpointProbeResult>> _probePeer(
+  /// One peer's two measurements, started together: the ping decides the dot,
+  /// the path probe fills the chip, and neither waits for the other.
+  Future<_PresenceProbe> _probePeer(
+    SyncEngine engine,
     SyncPeerRecord peer,
-    bool full,
   ) async {
-    final previous = _probeResults[peer.deviceId] ?? const {};
-    final targets = selectProbeTargets(peer.endpoints, previous, full: full);
-    if (targets.isEmpty) return const [];
-    final probe = _endpointProbe ?? syncEndpointProbe(_engine!.client, peer);
-    final results = await probePeerEndpoints(endpoints: targets, probe: probe);
-    _storeProbeResults(peer.deviceId, results);
-    return results;
+    final ping = _pingPeer(engine, peer);
+    final path = _probePeerPath(engine, peer);
+    return _PresenceProbe(ping: await ping, path: await path);
   }
 
-  /// Folds one round's answers into this device's record of measurements.
-  ///
-  /// **The one place a probe result is stored**, whichever path ran the round:
-  /// the periodic tick, a session's own fallback round, and whatever comes next.
-  /// The rule it enforces is the probe module's own contract — a `noVerdict` (a
-  /// 503 from a saturated listener) says nothing about the address, so it must
-  /// never replace a working figure — and it used to live on one of the two
-  /// paths only, which meant a session's round could erase the measurement the
-  /// tick had just taken. A rule with two implementations has one implementation.
-  ///
-  /// Answers for the endpoints this round did not visit are kept: the tail's last
-  /// figure is still the best thing known about it, and that is also what makes
-  /// the tick's rotation fall out of the data instead of a counter.
-  void _storeProbeResults(String deviceId, List<EndpointProbeResult> results) {
-    if (results.isEmpty) return;
-    final previous = _probeResults[deviceId] ?? const {};
-    _probeResults[deviceId] = {
-      ...previous,
-      for (final result in results)
-        if (!(result.noVerdict &&
-            (previous[result.endpoint]?.answered ?? false)))
-          result.endpoint: result,
-    };
-  }
-
-  /// Files one probe round's answers for [deviceId] and republishes the dot.
-  void _fileProbeRound(String deviceId, List<EndpointProbeResult> results) {
-    if (results.isEmpty) return;
-    final anyAnswered = results.any((result) => result.answered);
-    if (anyAnswered) {
-      onlineDeviceIds.add(deviceId);
-      _probeMisses.remove(deviceId);
-      // An answered probe is fresh evidence of the *address*, not of a session,
-      // so it replaces the session as the dot's stated source rather than being
-      // outranked by it: the tooltip answers "what did we last see?".
-      _sessionEvidence.remove(deviceId);
-      return;
-    }
-    if (results.any((result) => result.noVerdict)) {
-      // A listener said "not now" — that is about its load, not about the peer,
-      // so nothing here may darken the dot. `any`, not `every`: a `ping_busy`
-      // arrived over the *pinned* handshake, so the device at that address
-      // proved it is this peer and then declined to be judged — stronger
-      // presence evidence than the silence of a remembered address beside it.
-      // Requiring the whole round to be no-verdict meant one silent memory
-      // turned a live peer's round into a miss, and two of those darkened the
-      // dot for a peer that had just answered.
-      return;
-    }
-    if (!_probeMisses.add(deviceId)) {
-      // The second miss in a row: the peer is not answering.
-      onlineDeviceIds.remove(deviceId);
-    }
-  }
-
-  /// Hands the engine the figures the dial should reuse instead of probing
-  /// again, so a session started right after a tick spends no probe of its own.
-  void _publishProbes(SyncEngine engine) {
-    engine.endpointProbes = {
-      for (final entry in _probeResults.entries)
-        if (entry.value.isNotEmpty)
-          entry.key: entry.value.values.toList(growable: false),
-    };
-  }
-
-  void _publishProbesIfStarted() {
-    final engine = _engine;
-    if (engine != null) _publishProbes(engine);
-  }
-
-  /// Writes the measured latency of each endpoint onto its peer record, so the
-  /// management view can show "last measured" across launches.
-  ///
-  /// The figures merge into the record as it is on disk — not into the copy this
-  /// provider listed before the session, which is how a session that had just
-  /// succeeded came back with its own outcome erased.
-  Future<void> _persistProbeStats(String deviceId) async {
-    final store = _store;
-    final results = _probeResults[deviceId];
-    if (store == null || results == null) return;
-    await store.mutatePeer(deviceId, (peer) {
-      var changed = false;
-      for (final result in results.values) {
-        // A `ping_busy` is not a verdict: it is the listener saying "not now", so
-        // it must not be written as "this address did not answer" — that would
-        // clear a working latency with a null and move the "last measured" stamp.
-        if (result.noVerdict) continue;
-        final endpoint = peer.endpointFor(result.host, result.port);
-        if (endpoint == null) continue;
-        endpoint.recordProbe(
-          answered: result.answered,
-          latency: result.latency,
-          at: result.measuredAt,
-        );
-        changed = true;
+  /// The authenticated ping. It is the only measurement that proves the pairing
+  /// too: the request carries this device's per-peer secret, so an answer means
+  /// "reachable and still paired".
+  Future<_PingVerdict> _pingPeer(SyncEngine engine, SyncPeerRecord peer) async {
+    SyncClientSession? session;
+    try {
+      session = engine.client.openSession(peer);
+      await session.ping();
+      return _PingVerdict.answered;
+    } on SyncClientException catch (error) {
+      switch (error.message) {
+        case 'ping_busy':
+          // The listener said "not now": its load, not the peer's reachability.
+          return _PingVerdict.noVerdict;
+        case 'not_paired':
+          // A 401 came *from* the peer: it is there, it just does not
+          // recognise this pairing any more. That is the strongest kind of
+          // "online", and the next session's `not_paired` refusal is what
+          // asks the user to pair again.
+          return _PingVerdict.answered;
+        default:
+          return _PingVerdict.miss;
       }
-      return changed;
-    });
+    } catch (_) {
+      // A probe classifies a peer; it never aborts the round it belongs to.
+      // A tunnel that could not be established is a miss, and the next tick
+      // tries again.
+      return _PingVerdict.miss;
+    } finally {
+      session?.close();
+    }
+  }
+
+  /// The tunnel's own path measurement. A failure clears the chip rather than
+  /// keeping an old figure: a path that could not be measured is not a current
+  /// path.
+  Future<SyncPeerPath?> _probePeerPath(
+    SyncEngine engine,
+    SyncPeerRecord peer,
+  ) async {
+    try {
+      final path = await engine.transport.probePath(peer.address);
+      return SyncPeerPath(
+        isDirect: path.isDirect,
+        latencyMs: path.latencyMs,
+        relayRegion: path.relayRegion,
+        measuredAt: DateTime.now(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Folds one peer's round into the dot and the path map.
+  void _filePresenceRound(String deviceId, _PresenceProbe probe) {
+    switch (probe.ping) {
+      case _PingVerdict.answered:
+        onlineDeviceIds.add(deviceId);
+        _probeMisses.remove(deviceId);
+        // An answered probe is fresh evidence of the *address*, not of a
+        // session, so it replaces the session as the dot's stated source rather
+        // than being outranked by it: the tooltip answers "what did we last
+        // see?".
+        _sessionEvidence.remove(deviceId);
+      case _PingVerdict.noVerdict:
+        // A listener said "not now" — nothing here may darken the dot.
+        break;
+      case _PingVerdict.miss:
+        if (!_probeMisses.add(deviceId)) {
+          // The second miss in a row: the peer is not answering.
+          onlineDeviceIds.remove(deviceId);
+        }
+    }
+    final path = probe.path;
+    if (path == null) {
+      _peerPaths.remove(deviceId);
+    } else {
+      _peerPaths[deviceId] = path;
+    }
   }
 
   void _startPresenceTimer() {
@@ -1529,6 +1407,29 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _stopPresenceTimer() {
     _presenceTimer?.cancel();
     _presenceTimer = null;
+  }
+
+  /// Live progress of this device's initiator session with [deviceId], or null
+  /// when none is running. Read straight from the engine's map, which lives
+  /// exactly as long as the session.
+  SyncSessionProgress? progressFor(String deviceId) =>
+      _engine?.initiatorProgress[deviceId];
+
+  /// Whether the card should draw the green dot.
+  bool isPeerOnline(String deviceId) => onlineDeviceIds.contains(deviceId);
+
+  /// The path the presence tick last measured for [deviceId], or null while no
+  /// path probe has answered yet.
+  SyncPeerPath? peerPath(String deviceId) => _peerPaths[deviceId];
+
+  /// What the dot's answer is based on, so the card can say *why* — a gray dot
+  /// beside nothing at all is a different statement from a gray dot the last
+  /// session could not talk through.
+  PresenceSource peerPresenceSource(String deviceId) {
+    if (_sessionEvidence.contains(deviceId)) return PresenceSource.session;
+    return onlineDeviceIds.contains(deviceId)
+        ? PresenceSource.probe
+        : PresenceSource.unknown;
   }
 
   // ---- workspace content (slice 18) ----
@@ -1568,12 +1469,13 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Turns content sync for one workspace on or off (device-local).
+  /// Flips the device-local switch that decides whether one workspace's *files*
+  /// ride sync. The record itself always travels: a row this device stopped
+  /// publishing would be read by the peer as a deletion.
   ///
-  /// The workspace's *record* is not affected in either direction: it always
-  /// travels, because a row this device stopped publishing would be read by the
-  /// peer as a deletion of its own workspace (`planRowSync`'s `peerDeletes`).
-  /// The switch governs the folder only.
+  /// [WorkspaceContentSync.setEnabled] is the only writer of the disabled set:
+  /// it also drops the advertisement a running session may still be holding for
+  /// the workspace being switched off.
   Future<void> setWorkspaceContentEnabled(String id, bool enabled) async {
     final content = _workspaceContent;
     if (content == null) return;
@@ -1592,10 +1494,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     await refreshWorkspaceContent();
   }
 
-  // ---- rows held on this device ----
+  // ---- local-only rows ----
 
-  /// Reads the device-local set of rows this machine holds without offering
-  /// them, as `syncBusinessKey` strings.
+  /// The business keys this device holds without offering to peers.
   ///
   /// The file is the truth — a session reads it directly at its hello — and the
   /// forms read it through here because they and the session must share one
@@ -1631,14 +1532,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     // throttle in [shouldAutoSyncNow] is what keeps that cheap.
     if (state == AppLifecycleState.resumed) {
       // A window that comes back is a window whose listener must be up: a tray
-      // restore is the journey #1036 was reported from.
-      ensureListening();
-      // Picking the device up is the pickup journey: this network may not be
-      // the one the last round measured, so the first round after a resume
-      // walks every endpoint rather than the head ones.
-      _fullProbePending = true;
-      _startPresenceTimer();
-      unawaited(_refreshAddressesThenRound());
+      // restore is the journey #1036 was reported from. Only a device that has
+      // keys is repaired here — a first launch must not mint them.
+      unawaited(_repairListener());
+      if (started) _startPresenceTimer();
+      unawaited(autoSyncRound());
+      unawaited(refreshPresence());
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
@@ -1648,32 +1547,25 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// A foreground round, on an address list that is already fresh.
+  /// One quiet round over every paired peer: no snackbar, results land on the
+  /// peer cards as their last report. Skipped entirely while a round is still
+  /// running or the throttle window has not elapsed; the manual button is never
+  /// throttled.
   ///
-  /// The enumeration and the round used to be fired side by side, which leaves
-  /// the round racing a platform call: the list has to land first, or the round
-  /// computes its dial order from an empty one and the same-subnet preference
-  /// the probing exists for is simply absent — on the round right after a
-  /// launch, which is the pickup journey. Awaiting it costs the enumeration's
-  /// own latency and buys a round that dials the network this device stands on.
-  Future<void> _refreshAddressesThenRound() async {
-    await refreshLocalAddresses();
-    await Future.wait([autoSyncRound(), refreshPresence()]);
-  }
-
-  /// One quiet round over every paired peer that has an endpoint: no
-  /// snackbar, results land on the peer cards as their last report. Skipped
-  /// entirely while a round is still running or the throttle window has not
-  /// elapsed; the manual button is never throttled.
+  /// A listener that is down does not wedge the round: it is repaired first, and
+  /// only a repair that fails leaves the round unrun (the next trigger retries,
+  /// and the panel shows the scrubbed reason in the meantime).
   Future<void> autoSyncRound() async {
-    if (!started || peers.isEmpty || _autoRoundRunning) return;
-    final now = DateTime.now();
-    if (!shouldAutoSyncNow(now, _lastAutoSyncAt)) return;
-    _lastAutoSyncAt = now;
+    if (_disposed || peers.isEmpty || _autoRoundRunning) return;
+    if (!shouldAutoSyncNow(DateTime.now(), _lastAutoSyncAt)) return;
     _autoRoundRunning = true;
     try {
-      for (final peer in List.of(peers)) {
-        if (peer.primaryEndpoint == null) continue;
+      if (!started) {
+        await _repairListener();
+        if (_disposed || !started) return;
+      }
+      _lastAutoSyncAt = DateTime.now();
+      for (final peer in List<SyncPeerRecord>.of(peers)) {
         if (busyDeviceIds.contains(peer.deviceId)) continue;
         try {
           await syncNow(peer.deviceId, automatic: true);
@@ -1689,11 +1581,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// How long a `busy` (or `superseded`) refusal waits for its one retry.
   ///
   /// A busy refusal means the peer's own session with this device was already
-  /// running — the common case on a LAN where both devices were picked up at
-  /// the same moment. The next automatic trigger is a minute away, so waiting
-  /// for it left the user looking at "another session is in progress" long
-  /// after the session ended; one short retry covers it, and only one, so a
-  /// pair that keeps colliding does not become a tight loop.
+  /// running — the common case when both devices are picked up at the same
+  /// moment. The next automatic trigger is a minute away, so waiting for it left
+  /// the user looking at "another session is in progress" long after the session
+  /// ended; one short retry covers it, and only one, so a pair that keeps
+  /// colliding does not become a tight loop.
   ///
   /// Longer than [SyncEngine.kYieldedSessionTtl] on purpose: the crossing case
   /// the retry exists for refuses this device's dial only while the session it
@@ -1771,51 +1663,36 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _busyRetryTimers.clear();
   }
 
-  // ---- firewall (Windows) ----
+  // ---- panel visibility ----
 
-  /// One-click elevated rule add; returns whether the rule exists afterwards.
-  Future<bool> elevateFirewall() async {
-    final boundPort = port;
-    if (boundPort == null) return false;
-    final ok = await WindowsFirewall.addRuleElevated(boundPort);
-    firewallNeedsElevation = !ok;
-    _notify();
-    return ok;
+  /// Called by the panel body when it becomes visible and hidden again — not on
+  /// mount: the desktop pane stays mounted in the home page's `IndexedStack`
+  /// after the user leaves the settings tab. The counter (not a bool) is what
+  /// keeps an odd dispose order from silencing a live panel.
+  void panelOpened() {
+    _panelViewers++;
+    // A panel the user opened is the last place "listener not running" should be
+    // readable: if the listener is down, start it rather than waiting for the
+    // next resume. Scheduled, not called: the panel opens this from
+    // `didChangeDependencies`, which is the build phase, and `start()` notifies
+    // before its first `await` — notifying an ancestor provider from inside a
+    // build is the one shape `markNeedsBuild` refuses. A microtask drains only
+    // after the frame, so the start lands outside it (and unlike a post-frame
+    // callback it does not need a frame, which the provider's own tests have no
+    // way to produce).
+    scheduleMicrotask(ensureListening);
+    // The user is looking at the cards: this is the moment to measure them.
+    unawaited(refreshPresence());
+    // And the moment to count the workspaces: the walk is a stat scan whose
+    // result is only ever read by this panel.
+    unawaited(refreshWorkspaceContent());
   }
 
-  Future<void> _ensureFirewallRule() async {
-    if (!Platform.isWindows) return;
-    final boundPort = port;
-    if (boundPort == null) return;
-    if (await WindowsFirewall.ruleExists(boundPort)) return;
-    final added = await WindowsFirewall.tryAddRule(boundPort);
-    firewallNeedsElevation = !added;
-    _notify();
+  void panelClosed() {
+    if (_panelViewers > 0) _panelViewers--;
   }
 
-  /// This device's own addresses as sent to a peer while pairing, so the
-  /// responder remembers more than the single address the pairing arrived from.
-  List<String> get _advertisedAddresses {
-    final remoteHost = _remote?.advertisedHost;
-    return [
-      for (final address in localAddresses) address.address,
-      if (remoteHost != null) remoteHost,
-    ];
-  }
-
-  /// Re-enumerates this device's addresses. Called on start, on every resume and
-  /// whenever the pairing dialog opens: a laptop changes networks without
-  /// relaunching the app — and on a desktop, pulling a cable or joining Wi-Fi
-  /// fires no lifecycle event at all — while the pairing QR and the typed
-  /// endpoint list are only ever as good as the list this refreshes.
-  Future<void> refreshLocalAddresses() async {
-    final source = _addressSource ?? listLanAddresses;
-    localAddresses = selectLanCandidates(await source());
-    // The engine orders dial candidates by which network they sit on, so it
-    // reads the same list the pairing screen shows.
-    _engine?.localAddresses = localAddresses;
-    _notify();
-  }
+  // ---- engine callbacks ----
 
   void _onEngineStateChanged() {
     // Peer records mutate as sessions finish on either side; refresh them so
@@ -1824,18 +1701,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     // beats, which change far more often than the peer files.
     _notify();
     unawaited(refreshPeers());
-  }
-
-  /// A probe round the engine ran itself, because the snapshot it held was too
-  /// old to order a dial by. Folding it in keeps the card's figures current and
-  /// gives the next session the measurement to reuse — through the same
-  /// [_storeProbeResults] the tick uses, so a `ping_busy` on this path cannot
-  /// erase a working figure either.
-  void _onEngineProbes(String deviceId, List<EndpointProbeResult> results) {
-    if (results.isEmpty) return;
-    _storeProbeResults(deviceId, results);
-    _fileProbeRound(deviceId, results);
-    _publishProbesIfStarted();
   }
 
   /// A beat inside a running initiator session.
@@ -1887,7 +1752,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     SyncSessionReport report,
   ) {
     _fileSessionVerdict(peer.deviceId);
-    _fullProbePending = true;
     // A session this device answered moved files too, and nobody else will
     // re-count them.
     unawaited(refreshWorkspaceContent());
@@ -1895,14 +1759,37 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _announce(SyncArrival(peer.displayName, report));
   }
 
+  /// Scrubs an error before it reaches [startError] or a pairing outcome: the
+  /// address is a capability, and an `HttpException`/native exception string can
+  /// carry one. [redactSyncText] knows the shapes this code base itself writes;
+  /// the peer addresses are scrubbed here because they are the secrets this
+  /// provider holds.
+  String _scrubError(Object error) {
+    var text = redactSyncText('$error');
+    for (final peer in peers) {
+      if (peer.address.isNotEmpty) {
+        text = text.replaceAll(peer.address, '<redacted>');
+      }
+    }
+    final address = _service?.address;
+    if (address != null && address.isNotEmpty) {
+      text = text.replaceAll(address, '<redacted>');
+    }
+    return text;
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
     _stopPresenceTimer();
     _cancelBusyRetries();
-    final remote = _remote;
-    _remote = null;
-    if (remote != null) unawaited(remote.stop().catchError((Object _) {}));
+    final engine = _engine;
+    final service = _service;
+    _engine = null;
+    _service = null;
+    if (engine != null) unawaited(engine.stop().catchError((Object _) {}));
+    if (service != null) unawaited(service.stop().catchError((Object _) {}));
     _arrivals.close();
     WidgetsBinding.instance.removeObserver(this);
     AppShutdown.unregister(stop);
@@ -1910,7 +1797,29 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
+/// What one presence tick learned about one peer.
+class _PresenceProbe {
+  const _PresenceProbe({required this.ping, this.path});
+
+  final _PingVerdict ping;
+  final SyncPeerPath? path;
+}
+
+/// The authenticated ping's answer, in the three shapes that matter: an answer,
+/// a refusal that is not a verdict, and silence.
+enum _PingVerdict {
+  /// The peer answered: reachable and still paired (or answered a 401, which
+  /// proves it is there but no longer holds this pairing).
+  answered,
+
+  /// The listener said "not now" (`ping_busy`): its load, not the peer.
+  noVerdict,
+
+  /// Nothing answered.
+  miss,
+}
+
 /// The production tailcat runtime: the dependency is created here so the
 /// provider's field has one construction site and a test can replace it.
-TailcatRemoteService _createTailcatRemoteService(Directory directory) =>
-    TailcatRemoteService(directory: directory);
+SyncListenerService _createTailcatSyncService(Directory directory) =>
+    TailcatSyncService(directory: directory);

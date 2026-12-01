@@ -33,7 +33,7 @@ final class RestoreBundleMover {
   final BackupProgressSink? onProgress;
   final RestoreDurability durability;
 
-  /// Drops the LAN-sync state a database replacement invalidates: every
+  /// Drops the sync state a database replacement invalidates: every
   /// per-peer checkpoint describes a history this device no longer holds, and
   /// the data epoch is bumped so paired devices re-converge from "nothing
   /// shared" instead of reading the lost rows as deletions (which would delete

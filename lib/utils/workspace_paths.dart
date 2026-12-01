@@ -8,7 +8,7 @@ import 'app_directories.dart';
 /// Where a workspace file may be written, and whether a directory really is
 /// inside the workspace it claims.
 ///
-/// One authority for the rule: a LAN landing and the restore of a file the
+/// One authority for the rule: a sync landing and the restore of a file the
 /// recycle bin staged both ask it, so a refusal cannot differ between the two
 /// ways a file arrives. It lives here rather than beside either caller because
 /// the bin is a product on its own — it exists whether or not the device has

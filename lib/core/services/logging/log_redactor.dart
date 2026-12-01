@@ -79,18 +79,22 @@ class LogRedactor {
     r'(?<![A-Za-z0-9_\-])(?:sk-ant-|sk-|AIza|xai-|gsk_|hf_|AKIA)[A-Za-z0-9_\-]+',
   );
 
-  /// A tailcat endpoint host embeds a device's remote address, which is the
-  /// capability to reach it (ADR-0021). The sync code scrubs the lines it
-  /// writes itself; this net catches a print that bypasses that scrub, because
-  /// the persisted log file is what users attach to bug reports.
+  /// A tailcat address is the capability to reach a device (ADR-0022). The
+  /// sync code scrubs the lines it writes itself; this net catches a print that
+  /// bypasses that scrub, because the persisted log file is what users attach to
+  /// bug reports.
+  ///
+  /// Two shapes carry the address: the pairing QR payload, and the LAN-era
+  /// `tcat:` endpoint marker an old log line or a stale diagnostic can hold.
+  /// A bare address has no marker to key on — redacting any 40+ character
+  /// alphanumeric run would eat device ids, API keys' non-secret context and
+  /// ordinary base64 in stack traces — and libtailcat guarantees its exception
+  /// messages never contain one, which is what keeps the bare form out of logs.
+  static final RegExp _tailcatQrRe = RegExp(
+    r'cuplivo-tailcat:v1:[A-Za-z0-9_\-+=]+',
+  );
   static final RegExp _tailcatHostRe = RegExp(
     r'tcat:[A-Za-z0-9_\-+=.~]{16,2048}',
-  );
-
-  /// The same address as the host of a sync URL (`https://<address>:9527`):
-  /// the form a `HttpException` appends as `uri = ...`.
-  static final RegExp _tailcatUriRe = RegExp(
-    r'https://[A-Za-z0-9_\-+=.~]{16,2048}:9527',
   );
 
   static final RegExp _camelCaseRe = RegExp(r'(?<=[a-z0-9])(?=[A-Z])');
@@ -137,9 +141,11 @@ class LogRedactor {
   }
 
   static String _redactTailcatAddresses(String text) {
-    if (!text.contains('tcat:') && !text.contains('9527')) return text;
+    if (!text.contains('tcat:') && !text.contains('cuplivo-tailcat:')) {
+      return text;
+    }
     return text
-        .replaceAll(_tailcatUriRe, 'https://<redacted>:9527')
+        .replaceAll(_tailcatQrRe, 'cuplivo-tailcat:<redacted>')
         .replaceAll(_tailcatHostRe, 'tcat:<redacted>');
   }
 

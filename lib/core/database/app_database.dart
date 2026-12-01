@@ -61,7 +61,7 @@ class ConversationRows extends Table {
   TextColumn get chatSuggestionsJson =>
       text().withDefault(const Constant('[]'))();
   // No decision reads this column any more and it never crosses the wire — it
-  // used to record which snapshot the conversation had injected, and LAN sync
+  // used to record which snapshot the conversation had injected, and sync
   // overwrote it with the peer's value, who has its own carriers, so the two
   // disagreed and every memory change rewrote history from wherever the
   // snapshot happened to sit. Where the snapshot is now lives on the carrier's

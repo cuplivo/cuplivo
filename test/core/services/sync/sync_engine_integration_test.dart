@@ -10,49 +10,42 @@ import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
-import 'package:Cuplivo/core/models/message_part.dart';
-import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/skills/skill_directory_sync.dart';
 import 'package:Cuplivo/core/services/sync/blob_sync.dart';
-import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/sync/sync_admission.dart';
 import 'package:Cuplivo/core/services/sync/sync_client.dart';
 import 'package:Cuplivo/core/services/sync/sync_data_plane.dart';
-import 'package:Cuplivo/core/services/sync/sync_endpoint_prober.dart';
 import 'package:Cuplivo/core/services/sync/sync_family_registry.dart';
 import 'package:Cuplivo/core/services/sync/sync_engine.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_limits.dart';
-import 'package:Cuplivo/core/services/sync/sync_local_addresses.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
-import 'package:Cuplivo/core/services/sync/sync_pair_qr.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
-import '../../../support/sync_payload.dart';
 import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
 import 'package:Cuplivo/features/home/controllers/chat_controller.dart';
-import 'package:Cuplivo/features/sync/widgets/sync_pairing_dialogs.dart';
-import 'package:Cuplivo/features/sync/widgets/sync_peer_card.dart';
-import 'package:Cuplivo/l10n/app_localizations.dart';
-import 'package:Cuplivo/shared/widgets/custom_bottom_sheet.dart';
-import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
-import 'package:provider/provider.dart';
 
-/// End-to-end LAN sync over the real stack: two independent databases, two
-/// device identities, mutual TLS on loopback. This is the only place the wire
-/// format, the certificate pinning, the session beats and the apply/reload tail
-/// meet at once — slice 1 shipped without it, so the first execution is here.
+import '../../../support/sync_payload.dart';
+
+/// End-to-end sync over the tailcat transport seam: two independent databases,
+/// two device identities, one fake tailcat address each, plain HTTP inside a
+/// loopback tunnel. This is the only place the wire format, the pairing
+/// handshake, the session beats, the reverse dial and the apply/reload tail meet
+/// at once — a transport change is proved here or it is not proved.
+///
+/// What the fake replaces is only the socket: production hands the client an
+/// [HttpClient] whose `connectionFactory` opens a libtailcat tunnel, and this
+/// suite hands it one whose factory opens a plain socket to a peer's loopback
+/// listener. Everything above that — the surrogate URL, the auth headers, the
+/// JSON/gzip codecs, the deadlines, the pairing secret — is the shipping code.
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
@@ -410,93 +403,106 @@ class _LegacyPeerPlane extends SyncDataPlane {
   }
 }
 
-/// Pumps [frames] frames of [step]: what a panel that never settles needs.
+/// The fake tailcat network for the running test. One per test (rebuilt in
+/// `setUp`), shared by every side so a fake address has exactly one route, as
+/// tailcat's does.
+late _LoopbackTransport _tunnel;
+
+/// A fake tailcat address for [seed].
 ///
-/// `pumpAndSettle` waits for a frame-free quiet, and the pairing dialog never
-/// reaches one — its countdown is a `Timer.periodic` that calls `setState` every
-/// second and its progress bar is an `AnimationController.repeat(reverse: true)`
-/// (see `docs/flaky-tests.md` §15). So the call ran to its own ten-minute
-/// deadline and the case failed on the deadline rather than on an expectation,
-/// which is also why the eight cases after the first one hung: a deadline
-/// reached mid-`pumpAndSettle` leaves the binding's timers behind.
-///
-/// A bounded pump reaches the same widget state — every route transition and every
-/// rebuild these cases wait for is a frame or two — without waiting for a quiet
-/// that cannot arrive.
-Future<void> pumpPanel(
-  WidgetTester tester, {
-  int frames = 20,
-  Duration step = const Duration(milliseconds: 50),
-}) async {
-  for (var frame = 0; frame < frames; frame++) {
-    await tester.pump(step);
-  }
+/// Deterministic within a test process and shaped like the real thing in the
+/// only ways sync checks: long enough, and in the encoding's alphabet. Two
+/// sides in one test therefore have distinct address strings a case can assert
+/// on, which is what makes "the one stored address" provable.
+String fakeTailcatAddress(String seed) => 'fake_${seed}_${'A' * 40}';
+
+/// Counts addresses the tunnel cannot reach, so each is distinct.
+int _deadAddressCounter = 0;
+
+/// A tailcat address that answers nothing: registered against a loopback port
+/// nothing listens on. A dial through it fails the way a peer that moved, was
+/// unpaired or lost its keys fails — the one failure a tailcat pair has.
+Future<String> _deadTailcatAddress() async {
+  final address = fakeTailcatAddress('dead${_deadAddressCounter++}');
+  final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  _tunnel.ports[address] = socket.port;
+  await socket.close();
+  return address;
 }
 
-/// Closes one widget case's side in the real zone.
-///
-/// `testWidgets` runs its body under a fake clock, and `ChatService.close()` waits
-/// on drift's own shutdown — a future the fake clock never advances. Awaiting it
-/// in the body does not fail the case, it *deadlocks* it, and the database it
-/// leaves open is what wedged every case after it: those then hung inside the
-/// next case's `_Side.start`, which is why one stuck case used to cost eight
-/// ten-minute deadlines instead of one. `runAsync` puts the close back on the real
-/// event loop, where it completes.
-Future<void> _closePanel(
-  WidgetTester tester,
-  _Side side, {
-  ChangeNotifier? release,
-}) async {
-  await tester.runAsync(() async {
-    release?.dispose();
-    await side.chatService.close();
-    await side.repository.close();
-  });
+/// [peer] with its route replaced by [address] — same device identity, same
+/// secret, literally a different address. A test writes the result back
+/// through the store to build the "the stored address is stale" topology,
+/// which is exactly what a peer whose tailcat keys were reset leaves behind.
+SyncPeerRecord _routeTo(SyncPeerRecord peer, String address) => SyncPeerRecord(
+  deviceId: peer.deviceId,
+  secret: peer.secret,
+  address: address,
+  name: peer.name,
+  customName: peer.customName,
+  platform: peer.platform,
+  lastSyncedAt: peer.lastSyncedAt,
+  lastReport: peer.lastReport,
+);
+
+/// Points [owner]'s record of [peer] at a tailcat address nothing answers.
+Future<void> _repointToDead(SyncPeerRecord peer, _Side owner) async {
+  await owner.store.savePeer(_routeTo(peer, await _deadTailcatAddress()));
 }
 
-/// A [SyncTransport] that stands in for the tailcat tunnel on loopback.
+/// The fake tailcat tunnel: a tailcat address resolves to a peer's loopback
+/// listener.
 ///
-/// The production transport rewrites a `tcat:` endpoint into the tunnel's
-/// dialing form and supplies a factory whose socket is a plain loopback pipe;
-/// the sync client then performs its own TLS handshake over that socket (a
-/// `HttpClient` with a `connectionFactory` does not wrap it). This fake keeps
-/// that shape exactly: a `tcat:` endpoint resolves to the harness peer's real
-/// `127.0.0.1:<boundPort>` TLS listener, and the factory hands back a plain
-/// socket to it. Everything above the transport — the pinned TLS, the pairing
-/// PIN, the protocol — is the production code, so what a case proves is that
-/// the rewrite carries it.
-class _LoopbackTailcatTransport implements SyncTransport {
-  /// The real listener each tailcat address resolves to, keyed by the address
-  /// text the peer would store in a `tcat:` endpoint.
-  final Map<String, int> addresses = <String, int>{};
+/// It exists as an interface stand-in for exactly one reason — the sync stack
+/// above [SyncTransport] is the production stack, and replacing the libtailcat
+/// socket with a plain loopback socket is what lets the wire format, the
+/// pairing secret and the session beats run in a unit-test process without the
+/// native library.
+///
+/// An address is a capability: it reaches the one listener it was registered
+/// for, or it does not reach anything. There is no second address to fall back
+/// to, so a case that wants "unreachable" registers a closed port — not a
+/// second candidate.
+class _LoopbackTransport implements SyncTransport {
+  /// The listener each fake tailcat address reaches, by address text. A side
+  /// registers its own at start; [_deadTailcatAddress] registers a closed port.
+  final Map<String, int> ports = <String, int>{};
 
-  /// Every URI the sync client built for a remote endpoint, in order. The
-  /// rewrite is the only thing between a stored `tcat:` memory and this list,
-  /// so the entries show what the client actually dialed.
+  /// The answer [probePath] gives for an address, and the deterministic default
+  /// (direct, 7 ms) for one no test armed.
+  final Map<String, SyncTunnelPath> paths = <String, SyncTunnelPath>{};
+
+  /// The address text of every dial, in order. A tailcat peer has one route, so
+  /// more than one address here is the "tried another candidate" defect.
+  final List<String> dialedAddresses = <String>[];
+
+  /// The URL of every request, in order — always the surrogate host inside the
+  /// tunnel, never the peer's address.
   final List<Uri> dialed = <Uri>[];
 
   @override
-  SyncUriEndpoint uriEndpointFor(String host, int port) {
-    final address = tailcatAddressFromHost(host);
-    if (address == null) return (host: host, port: port);
-    final peerPort = addresses[address];
-    if (peerPort == null) {
-      throw StateError('no loopback peer registered for $address');
-    }
-    // The resolved form is an ordinary loopback address, so the sync client's
-    // `https://127.0.0.1:<port>` URL and its TLS handshake are the real ones.
-    return (host: '127.0.0.1', port: peerPort);
+  HttpClient httpClientFor(String address) {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10)
+      // The tunnel is the route: a surrogate host must never be resolved
+      // through an environment proxy, exactly as the production transport does.
+      ..findProxy = ((_) => 'DIRECT');
+    client.connectionFactory = (uri, proxyHost, proxyPort) async {
+      dialedAddresses.add(address);
+      dialed.add(uri);
+      final port = ports[address];
+      if (port == null) {
+        throw SocketException('no fake tunnel route to the address');
+      }
+      final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
+      return ConnectionTask.fromSocket(socket, () {});
+    };
+    return client;
   }
 
-  /// The plain tunnel socket: connected, not TLS-terminated, exactly the
-  /// contract [SyncTransport.connectionFactory] states (the sync client
-  /// completes the handshake over it).
   @override
-  Future<ConnectionTask<Socket>> Function(Uri, String?, int?)
-  get connectionFactory => (uri, proxyHost, proxyPort) {
-    dialed.add(uri);
-    return Socket.startConnect(uri.host, uri.port);
-  };
+  Future<SyncTunnelPath> probePath(String address) async =>
+      paths[address] ?? const SyncTunnelPath(isDirect: true, latencyMs: 7);
 }
 
 /// One device: its own sync directory, database, chat and business stores, and
@@ -512,7 +518,6 @@ class _Side {
     this.yieldedSessionTtl = SyncEngine.kYieldedSessionTtl,
     this.pageBytes = kSyncPageBytes,
     this.now,
-    this.transport,
   });
 
   final String label;
@@ -561,11 +566,6 @@ class _Side {
   /// for it. Null means the production `DateTime.now`.
   final DateTime Function()? now;
 
-  /// The transport this side's engine dials `tcat:` endpoints through. Null for
-  /// every side that only speaks the LAN path: the transport is what makes the
-  /// remote cases remote, and an unpaired side never needs it.
-  final SyncTransport? transport;
-
   late final Directory dir;
   late final AppDatabase database;
   late final ChatDatabaseRepository repository;
@@ -578,7 +578,16 @@ class _Side {
   late final WorkspaceContentSync workspaceContent;
   late final SyncDataPlane dataPlane;
   late final SyncEngine engine;
-  late final int port;
+
+  /// This side's fake tailcat address: the one string every peer stores and
+  /// dials, standing in for the address libtailcat would mint. It is long
+  /// enough and in the alphabet `looksLikeTailcatAddress` accepts, so the
+  /// production parser reads it.
+  late final String fakeAddress;
+
+  /// The socket the engine serves on, and the port [fakeAddress] resolves to in
+  /// the fake tunnel.
+  late final ServerSocket listener;
 
   /// How many times the engine reported a record-affecting change, and how many
   /// progress beats it published. Two channels on purpose: a blob pull fires the
@@ -699,17 +708,12 @@ class _Side {
         BusinessEntityKind.skill.wireName,
       )).contains(id);
 
-  /// Set when this side is driven through [SyncProvider] instead of a raw
-  /// engine — the provider owns the listener then (QR flow, foreground round).
-  SyncProvider? provider;
-
   /// The report of the last session this side *answered*, as the responder's
   /// card would render it.
   SyncSessionReport? responderReport;
 
   Future<void> start(
     Directory root, {
-    bool withEngine = true,
     Future<void> Function(String conversationId)? midPushWrite,
     Future<void> Function(String conversationId)? midApplyWrite,
     Future<void> Function()? vanishBlob,
@@ -720,6 +724,7 @@ class _Side {
     bool countCheckpointReads = false,
     Set<String> legacyPeerKeys = const {},
   }) async {
+    fakeAddress = fakeTailcatAddress(label);
     dir = Directory('${root.path}/$label');
     await dir.create(recursive: true);
     database = AppDatabase(NativeDatabase.memory());
@@ -861,12 +866,11 @@ class _Side {
             workspaceContent: workspaceContent,
             blobPathResolver: resolveBlob,
           );
-    if (!withEngine) return;
     engine = SyncEngine(
       identity: identity,
       store: store,
       dataPlane: dataPlane,
-      transport: transport,
+      transport: _tunnel,
       onStateChanged: () => stateChanges++,
       onProgressChanged: () => progressChanges++,
       // The responder's counterpart to the report `syncWithPeer` returns: what
@@ -879,54 +883,25 @@ class _Side {
       now: now,
       clockUs: () => DateTime.now().microsecondsSinceEpoch + clockOffsetUs,
     );
-    port = await engine.start(preferredPort: 0);
-  }
-
-  /// Drives this side through the real [SyncProvider] — the layer the QR
-  /// pairing and the foreground round live in. [addressSource] stands in for
-  /// the machine's interface enumeration, so a test can move this device to
-  /// another network without touching a real NIC, and [endpointProbe] stands in
-  /// for the online dot's authenticated probe, so a peer can go on- and offline
-  /// without a socket.
-  Future<SyncProvider> startProvider({
-    Future<List<LanAddress>> Function()? addressSource,
-    EndpointProbeFn? endpointProbe,
-  }) async {
-    final started = SyncProvider(
-      chatService: chatService,
-      repository: repository,
-      businessRepository: businessRepository,
-      businessPreferences: businessPreferences,
-      reloader: BusinessStateReloader(businessPreferences),
-      syncDirectory: () async => dir,
-      addressSource: addressSource,
-      endpointProbe: endpointProbe,
-    );
-    provider = started;
-    await started.start();
-    port = started.port ?? 0;
-    return started;
+    // The engine serves on a real loopback socket; the fake tunnel gives that
+    // socket a tailcat address, so both halves of a session run the production
+    // code and only the socket underneath is the harness's.
+    listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    _tunnel.ports[fakeAddress] = listener.port;
+    await engine.start(listener);
+    engine.localAddress = fakeAddress;
   }
 
   Future<void> dispose() async {
-    final viaProvider = provider;
-    if (viaProvider != null) {
-      // A provider-level pairing kicks its own first session (the window a
-      // first sync needs), so a test can end while one is still writing into
-      // the temp directory — and teardown's recursive delete then fails with
-      // "file in use" instead of reporting anything about the test. Bounded:
-      // against a live loopback peer a session drains in milliseconds, and a
-      // truly wedged one should surface as its own assertion failure rather
-      // than as a teardown that never returns.
-      final deadline = DateTime.now().add(const Duration(seconds: 20));
-      while (viaProvider.busyDeviceIds.isNotEmpty &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      await viaProvider.stop();
-      viaProvider.dispose();
-    } else {
-      await engine.stop();
+    await engine.stop();
+    // The route dies with the side: a dial to this address after teardown is
+    // the unreachable case, not a connection to something else.
+    _tunnel.ports.remove(fakeAddress);
+    try {
+      await listener.close();
+    } catch (_) {
+      // The engine's HttpServer already owns the socket; a second close is not
+      // a teardown failure.
     }
     await chatService.close();
     await repository.close();
@@ -962,103 +937,6 @@ class _Side {
     platform: 'test',
     manifest: const SyncManifest(<String, SyncManifestEntry>{}),
   );
-}
-
-/// Test fixture: [peer] remembers exactly this one address afterwards.
-///
-/// The whole-set replacement these tests used to call is gone — the panel
-/// repairs one address at a time now — so a fixture that wants "a peer whose
-/// only remembered address is this one" says so with the per-endpoint API the
-/// detail sheet drives.
-void _onlyEndpoint(SyncPeerRecord peer, String host, int port) {
-  for (final endpoint in List.of(peer.endpoints)) {
-    peer.removeEndpoint(endpoint.host, endpoint.port);
-  }
-  peer.addEndpoint(host, port);
-}
-
-/// A [SyncProvider] whose pairing verdict is canned, so the pairing dialog's own
-/// behavior — what it announces, and whether it tells a new pairing from an
-/// update — is testable without a listener or a socket.
-class _StubSyncProvider extends SyncProvider {
-  _StubSyncProvider(_Side side)
-    : super(
-        chatService: side.chatService,
-        repository: side.repository,
-        businessRepository: side.businessRepository,
-        businessPreferences: side.businessPreferences,
-        reloader: BusinessStateReloader(side.businessPreferences),
-        syncDirectory: () async => side.dir,
-      );
-
-  /// What [pairWith] answers; set before the dialog submits.
-  SyncPairOutcome outcome = const SyncPairOutcome.success();
-
-  /// The address repairs the detail sheet asked this provider to make, as
-  /// `(oldHost, oldPort, newHost, newPort)`, so a test can see both the form
-  /// that reached it and which tile it was aimed at.
-  final repaired = <(String, int, String, int)>[];
-
-  @override
-  Future<void> editPeerEndpoint(
-    String deviceId,
-    String host,
-    int port,
-    String newHost,
-    int newPort,
-  ) async {
-    repaired.add((host, port, newHost, newPort));
-  }
-
-  /// The addresses the detail sheet asked this provider to forget.
-  final deleted = <(String, int)>[];
-
-  @override
-  Future<void> removePeerEndpoint(
-    String deviceId,
-    String host,
-    int port,
-  ) async {
-    deleted.add((host, port));
-  }
-
-  @override
-  Future<SyncPairOutcome> pairWith({
-    required String host,
-    required int port,
-    required String pin,
-    String? expectedDeviceId,
-  }) async => outcome;
-
-  /// Marks a peer online the way a probe round does, so a test can watch the
-  /// card's reachability note come and go.
-  void markOnline(String deviceId) {
-    onlineDeviceIds.add(deviceId);
-    notifyListeners();
-  }
-}
-
-/// A provider whose foreground round records the address list it ran on, so a
-/// test can see whether the round waited for the enumeration.
-class _RoundRecordingProvider extends SyncProvider {
-  _RoundRecordingProvider({
-    required super.chatService,
-    required super.repository,
-    required super.businessRepository,
-    required super.businessPreferences,
-    required super.reloader,
-    required super.syncDirectory,
-    super.addressSource,
-  });
-
-  /// One entry per round that ran — the list the round would have ordered its
-  /// dials by.
-  final rounds = <List<LanAddress>>[];
-
-  @override
-  Future<void> autoSyncRound() async {
-    rounds.add(List.of(localAddresses));
-  }
 }
 
 /// Writes an assistant list the way a provider does: one whole-list rewrite of
@@ -1119,21 +997,6 @@ Future<List<String>> _workspaceIds(_Side side) async => [
     row.id,
 ];
 
-/// A loopback port nothing is listening on: bound once to learn a free number,
-/// then released.
-///
-/// What it makes constructible is the one topology a two-peer test cannot
-/// otherwise produce — a peer whose listener the other side cannot reach — and
-/// therefore the push fallback's whole reason to exist.
-Future<int> closedPort() async {
-  final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-  final port = socket.port;
-  await socket.close();
-  return port;
-}
-
-/// Forces a row's mutation clock, so a test can create the clock tie that the
-/// deviceId rule exists for.
 Future<void> _forceUpdatedAt(
   _Side side, {
   required String table,
@@ -1249,37 +1112,10 @@ Future<Set<String>> _assetPathsFor(_Side side, String revisionId) async {
   return {for (final row in rows) row.read<String>('path')};
 }
 
-/// A loopback port nothing is listening on (bound then released): the dead
-/// candidate the QR endpoint iteration must skip.
-Future<int> _unusedPort() async {
-  final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-  final port = socket.port;
-  await socket.close();
-  return port;
-}
-
-/// Unpair propagation is fire-and-forget on purpose (unpairing must not wait
-/// on a peer), so a test that asserts the *peer* reacted has to poll for it.
-/// A process-wide stand-in for a machine with a proxy exported: every client the
-/// code under test builds is born with the environment's decision, the way
-/// `findProxyFromEnvironment` would have given it one.
+/// Polls [check] until it answers true, or fails naming what never appeared.
 ///
-/// `HttpClient.findProxy` is write-only, so this is the only way to make the
-/// rule observable from inside the process that runs it. The alternative — the
-/// machine's own environment — is not test state, and on CI it decides DIRECT
-/// for every address, which is how a guard becomes decoration.
-class _ProxiedEnvironment extends HttpOverrides {
-  _ProxiedEnvironment(this.environment);
-
-  final Map<String, String> environment;
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      super.createHttpClient(context)
-        ..findProxy = (uri) =>
-            HttpClient.findProxyFromEnvironment(uri, environment: environment);
-}
-
+/// Unpair propagation is fire-and-forget on purpose (unpairing must not wait on
+/// a peer), so a test that asserts the *peer* reacted has to poll for it.
 Future<void> _waitUntil(
   Future<bool> Function() check, {
   Duration timeout = const Duration(seconds: 10),
@@ -1372,6 +1208,7 @@ void main() {
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('cuplivo_sync_it_');
+    _tunnel = _LoopbackTransport();
     previousPathProvider = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _FakePathProviderPlatform(root.path);
   });
@@ -1385,127 +1222,26 @@ void main() {
     await _deleteTree(root);
   });
 
-  test('a disposed provider is never notified again', () async {
-    // Deliberately not added to `sides`: this test disposes the provider itself,
-    // and the shared teardown would dispose it a second time (which
-    // ChangeNotifier asserts on). The cleanup below is what teardown would do.
-    final a = _Side('a');
-    await a.start(root, withEngine: false);
-    final provider = await a.startProvider(addressSource: () async => const []);
-
-    await provider.stop();
-    provider.dispose();
-
-    // Every unawaited tail the provider starts ends in a notification: the
-    // interface enumeration, the firewall child process, a session that
-    // outlives the screen. `ChangeNotifier` asserts on a notification after
-    // dispose, and that assertion surfaces as an unhandled async error — it is
-    // reported against whatever test happens to be running when it lands, not
-    // against the one that disposed the provider.
-    await provider.refreshPeers();
-    await provider.refreshLocalAddresses();
-
-    await a.chatService.close();
-    await a.repository.close();
-  });
-
-  test('an arrival that lands after teardown is dropped, not thrown', () async {
-    // Deliberately not added to `sides`: this test disposes its own provider
-    // while the engine keeps listening (that is the race), and the shared
-    // teardown would dispose it a second time — which ChangeNotifier asserts
-    // on. The cleanup below is what teardown would do. Only `b` joins `sides`.
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.add(b);
-
-    final provider = await a.startProvider();
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // The provider is torn down; its listener is not. `dispose` closes the
-    // arrival stream, and an unanswered `add` on a closed controller throws
-    // into whatever is running — here the peer's request, which the server
-    // answers as a 500 after the data has already been applied.
-    provider.dispose();
-
-    final inbound = await b.peer(a);
-    _onlyEndpoint(inbound, '127.0.0.1', a.port);
-    await b.store.savePeer(inbound);
-    await _seedConversation(b, id: 'conv-late', contents: ['after teardown']);
-    final report = await b.engine.syncWithPeer(inbound);
-
-    expect(
-      report.success,
-      isTrue,
-      reason: 'the peer must not be answered with an error: ${report.summary}',
+  /// Pairs two already-started sides through the responder's one tailcat
+  /// address. [pin] lets a test keep a window it opened (or show a wrong PIN);
+  /// [expectedDeviceId] drives the QR binding check.
+  Future<void> pairSides(
+    _Side initiator,
+    _Side responder, {
+    String? pin,
+    String? expectedDeviceId,
+  }) async {
+    final pairingPin = pin ?? responder.engine.openPairing();
+    await initiator.engine.pairWithAddress(
+      address: responder.fakeAddress,
+      pin: pairingPin,
+      expectedDeviceId: expectedDeviceId,
     );
-    expect(await _conversationIds(a), contains('conv-late'));
+  }
 
-    await provider.stop();
-    await a.chatService.close();
-    await a.repository.close();
-  });
-
-  test(
-    'a foreground round runs on the addresses the enumeration produced',
-    () async {
-      // Deliberately not added to `sides`: this test starts and disposes its own
-      // provider, and the shared teardown would dispose it a second time.
-      final a = _Side('a');
-      await a.start(root, withEngine: false);
-
-      const addresses = <LanAddress>[(name: 'en0', address: '192.168.1.20')];
-      final gates = <Completer<void>>[];
-      final provider = _RoundRecordingProvider(
-        chatService: a.chatService,
-        repository: a.repository,
-        businessRepository: a.businessRepository,
-        businessPreferences: a.businessPreferences,
-        reloader: BusinessStateReloader(a.businessPreferences),
-        syncDirectory: () async => a.dir,
-        addressSource: () async {
-          final gate = Completer<void>();
-          gates.add(gate);
-          await gate.future;
-          return addresses;
-        },
-      );
-
-      final starting = provider.start();
-      // The enumeration is in flight and blocked here, which is the window the
-      // round used to run in: it must be waiting behind it, not dialing with the
-      // empty list the same-subnet preference cannot read anything from.
-      await _waitUntil(() async => gates.isNotEmpty);
-      expect(provider.rounds, isEmpty);
-
-      gates[0].complete();
-      await starting;
-      await _waitUntil(() async => provider.rounds.isNotEmpty);
-      expect(provider.rounds.single, addresses);
-
-      // Resume goes through the same door, and the race is the same one: the
-      // device may have changed networks while the app was away.
-      provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
-      await _waitUntil(() async => gates.length == 2);
-      expect(provider.rounds.length, 1, reason: 'the resumed round waits too');
-
-      gates[1].complete();
-      await _waitUntil(() async => provider.rounds.length == 2);
-      expect(provider.rounds.last, addresses);
-
-      await provider.stop();
-      provider.dispose();
-      await a.chatService.close();
-      await a.repository.close();
-    },
-  );
-
+  /// Starts two sides and pairs them: the fixture nearly every case below uses.
   Future<(_Side, _Side)> pair({
     bool newerSchema = false,
-    String host = '127.0.0.1',
     bool aWithRecycle = false,
   }) async {
     final a = _Side('a', withRecycle: aWithRecycle);
@@ -1513,105 +1249,53 @@ void main() {
     await a.start(root);
     await b.start(root);
     sides.addAll([a, b]);
-    final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: host, port: b.port, pin: pin);
+    await pairSides(a, b);
     return (a, b);
   }
 
-  /// Pairs two already-started sides — the explicit form a three-device
-  /// topology needs, where not every pair is paired.
-  Future<void> pairSides(_Side initiator, _Side responder) async {
-    final pin = responder.engine.openPairing();
-    await initiator.engine.pairWith(
-      host: '127.0.0.1',
-      port: responder.port,
-      pin: pin,
-    );
-  }
-
-  /// Pairs [initiator] with [responder] over the loopback stand-in for the
-  /// tailcat tunnel: [initiator] is told only the responder's remote address,
-  /// which [transport] resolves to the responder's real listener.
-  Future<void> pairOverTailcat(
-    _Side initiator,
-    _Side responder,
-    _LoopbackTailcatTransport transport, {
-    required String address,
-  }) async {
-    transport.addresses[address] = responder.port;
-    final pin = responder.engine.openPairing();
-    await initiator.engine.pairWith(
-      host: tailcatHost(address),
-      port: kTailcatRemotePort,
-      pin: pin,
-      advertisedAddresses: [tailcatHost(address)],
-    );
-  }
-
-  test('the listener pairs and syncs over IPv6 loopback', () async {
-    final (a, b) = await pair(host: '::1');
-
-    // Stored bare on both sides: the socket wants `::1`, a URI wants `[::1]`,
-    // and the boundary that brackets it is the client's.
-    expect((await a.peer(b)).primaryEndpoint?.host, '::1');
-    expect(
-      (await b.peer(a)).primaryEndpoint?.host,
-      '::1',
-      reason: 'the responder learned the address the caller connected from',
-    );
-
-    await _seedConversation(a, id: 'conv-v6', contents: ['over v6']);
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-    expect(report.success, isTrue, reason: report.summary);
-    expect(await _conversationIds(b), contains('conv-v6'));
-  });
-
-  test('an IPv4 caller is stored as IPv4, not as its mapped form', () async {
+  test('pairing stores one tailcat address on each side', () async {
     final (a, b) = await pair();
 
-    // The listener is dual-stack, so an IPv4 caller arrives as
-    // `::ffff:127.0.0.1`. Stored as-is, that endpoint cannot be dialed back —
-    // `Uri.parse` refuses an unbracketed literal — so the server normalizes the
-    // address before the engine ever sees it.
-    final bPeer = await b.peer(a);
-    expect(bPeer.primaryEndpoint?.host, '127.0.0.1');
-    expect(
-      bPeer.endpoints.map((endpoint) => endpoint.host),
-      isNot(contains('::ffff:127.0.0.1')),
-    );
+    // The initiator stored the address it dialled; the responder stored the
+    // address the pairing request carried. An inbound tunneled socket says
+    // nothing about where the caller is, so the request body is its only way
+    // back — and it must be the caller's address, never its own.
+    expect((await a.peer(b)).address, b.fakeAddress);
+    expect((await b.peer(a)).address, a.fakeAddress);
+    expect((await b.peer(a)).address, isNot(b.fakeAddress));
+    expect((await a.peer(b)).deviceId, b.identity.deviceId);
+    expect((await b.peer(a)).deviceId, a.identity.deviceId);
+    expect(b.engine.isPairingOpen, isFalse, reason: 'the PIN is one-shot');
 
-    // The return direction works over that stored host.
-    final report = await a.engine.syncWithPeer(await a.peer(b));
+    // Every request went to the surrogate host inside the tunnel: the peer's
+    // address is never put into a URL, a log line or an exception.
+    expect(_tunnel.dialed, isNotEmpty);
+    expect(_tunnel.dialed.last.host, kSyncTunnelUrlHost);
+    expect(_tunnel.dialed.last.port, kSyncTunnelPort);
+
+    // The one stored address is what the reverse direction runs on too.
+    await _seedConversation(b, id: 'conv-b', contents: ['b1']);
+    final report = await b.engine.syncWithPeer(await b.peer(a));
     expect(report.success, isTrue, reason: report.summary);
+    expect(await _conversationIds(a), {'conv-b'});
   });
 
   test(
-    'pairing pins both sides and backfills the initiator endpoint',
+    'the responder can initiate a session with the address it learned at pairing',
     () async {
-      final a = _Side('a');
-      final b = _Side('b');
-      await a.start(root);
-      await b.start(root);
-      sides.addAll([a, b]);
+      final (a, b) = await pair();
+      await _seedConversation(b, id: 'conv-b', contents: ['b1']);
 
-      final pin = b.engine.openPairing();
-      expect(pin.length, 6);
-      expect(b.engine.isPairingOpen, isTrue);
-
-      await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-      expect(b.engine.isPairingOpen, isFalse, reason: 'the PIN is one-shot');
-
-      final aPeer = await a.peer(b);
-      expect(aPeer.primaryEndpoint?.host, '127.0.0.1');
-      expect(aPeer.primaryEndpoint?.port, b.port);
-      expect(aPeer.certPem, b.identity.certPem, reason: 'pinned certificate');
-
-      // The responder learns where the initiator connected from plus the
-      // listener port it advertised, so it can start sessions too.
-      final bPeer = await b.peer(a);
-      expect(bPeer.primaryEndpoint?.host, '127.0.0.1');
-      expect(bPeer.primaryEndpoint?.port, a.port);
-      expect(bPeer.certPem, a.identity.certPem);
+      // b was the responder during pairing; its record for a carries the
+      // address the pairing request advertised, which is its only route back.
+      final report = await b.engine.syncWithPeer(await b.peer(a));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(report.conversationsSent, 1);
+      expect(await _conversationIds(a), {'conv-b'});
+      expect(
+        await _partPayloads(a, 'conv-b'),
+        await _partPayloads(b, 'conv-b'),
+      );
     },
   );
 
@@ -1625,21 +1309,145 @@ void main() {
     final pin = b.engine.openPairing();
     final wrong = pin == '000000' ? '111111' : '000000';
     await expectLater(
-      a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: wrong),
-      throwsA(isA<Exception>()),
+      pairSides(a, b, pin: wrong),
+      throwsA(isA<SyncClientException>()),
     );
     expect(await a.store.findPeer(b.identity.deviceId), isNull);
     expect(b.engine.isPairingOpen, isTrue, reason: 'a failed attempt keeps it');
   });
 
-  /// A raw TLS client that accepts the self-signed listener — for /pair
-  /// requests no honest SyncClient would ever send.
+  test('a pair whose answer names another device is refused', () async {
+    final a = _Side('a');
+    final b = _Side('b');
+    final c = _Side('c'); // only a source of a wrong device identity
+    await a.start(root);
+    await b.start(root);
+    await c.start(root);
+    sides.addAll([a, b, c]);
+
+    final pin = b.engine.openPairing();
+    await expectLater(
+      pairSides(a, b, pin: pin, expectedDeviceId: c.identity.deviceId),
+      throwsA(
+        isA<SyncClientException>().having(
+          (error) => error.message,
+          'message',
+          'pair_identity_mismatch',
+        ),
+      ),
+    );
+    expect(await a.store.findPeer(b.identity.deviceId), isNull);
+    expect(
+      b.engine.isPairingOpen,
+      isFalse,
+      reason: 'the responder answered, so its PIN was spent',
+    );
+
+    // The very same PIN still pairs once the identity is the right one: the
+    // refusal cost the joiner nothing but the attempt. (The responder spent the
+    // one-shot window on the answer, so a fresh one is opened.)
+    await pairSides(a, b, expectedDeviceId: b.identity.deviceId);
+    expect(await a.store.findPeer(b.identity.deviceId), isNotNull);
+  });
+
+  test('five wrong PINs close the pairing window', () async {
+    final a = _Side('a');
+    final b = _Side('b');
+    await a.start(root);
+    await b.start(root);
+    sides.addAll([a, b]);
+
+    final pin = b.engine.openPairing();
+    final wrong = pin == '000000' ? '111111' : '000000';
+    for (var attempt = 0; attempt < 5; attempt++) {
+      await expectLater(
+        pairSides(a, b, pin: wrong),
+        throwsA(isA<SyncClientException>()),
+      );
+      expect(
+        b.engine.isPairingOpen,
+        attempt < 4,
+        reason: 'attempt ${attempt + 1}',
+      );
+    }
+    // A fresh window resets the counter and mints a new PIN.
+    final reopened = b.engine.openPairing();
+    await pairSides(a, b, pin: reopened);
+    expect(await a.peer(b), isNotNull);
+  });
+
+  test(
+    'a failed tunnel dial is the unreachable verdict, not a second address',
+    () async {
+      // A tailcat address is a capability, not a guess: when the dial fails
+      // there is no candidate walk left to run. The round must come back as
+      // `unreachable` after exactly one dial, never as a refusal and never as a
+      // second attempt at an address the pair does not have.
+      final (a, b) = await pair();
+      final dead = await _deadTailcatAddress();
+      await a.store.savePeer(_routeTo(await a.peer(b), dead));
+
+      final before = _tunnel.dialedAddresses.length;
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isFalse);
+      expect(report.refusal, isNull);
+      expect(report.failure, SyncFailureReason.unreachable);
+      expect(
+        _tunnel.dialedAddresses.length - before,
+        1,
+        reason: 'one stored address: a failed dial is the verdict',
+      );
+      expect(_tunnel.dialedAddresses.sublist(before), [dead]);
+    },
+  );
+
+  test(
+    're-pairing refreshes the stored address and rotates the secret',
+    () async {
+      final (a, b) = await pair();
+
+      // Pretend the peer's keys were reset and it paired here again: A still
+      // holds the route the previous pairing minted, and that route is gone.
+      final staleSecret = (await a.peer(b)).secret;
+      await _repointToDead(await a.peer(b), a);
+
+      final pin = b.engine.openPairing();
+      await pairSides(a, b, pin: pin);
+
+      final refreshed = await a.peer(b);
+      expect(
+        refreshed.address,
+        b.fakeAddress,
+        reason: 'the drifted address is replaced by the one pairing dialled',
+      );
+      expect(refreshed.secret, isNot(staleSecret), reason: 'a fresh secret');
+
+      // The secret the old pairing minted is dead on the responder.
+      final stale = SyncPeerRecord(
+        deviceId: b.identity.deviceId,
+        secret: staleSecret,
+        address: b.fakeAddress,
+        name: b.label,
+        platform: 'test',
+      );
+      final report = await a.engine.syncWithPeer(stale);
+      expect(report.success, isFalse);
+      expect(report.refusal, SyncRefusalReason.notPaired);
+      // A dead secret must land as a *refusal*, not as a raw transport error: the
+      // card renders the localized "no longer paired" line from this field.
+      final persisted = (await a.store.findPeer(b.identity.deviceId))!;
+      expect(persisted.lastReport?.refusal, SyncRefusalReason.notPaired);
+    },
+  );
+
+  /// A raw plain-HTTP client against one listener, for /pair requests no honest
+  /// [SyncClient] would ever send.
   Future<(int, String)> postPair(_Side target, String body) async {
-    final client = HttpClient()
-      ..badCertificateCallback = (cert, host, port) => true;
+    final client = HttpClient()..findProxy = ((_) => 'DIRECT');
     try {
       final request = await client.postUrl(
-        Uri.parse('https://127.0.0.1:${target.port}/pair'),
+        Uri.parse('http://127.0.0.1:${target.listener.port}/pair'),
       );
       request.headers.contentType = ContentType.json;
       request.write(body);
@@ -1668,14 +1476,15 @@ void main() {
     expect(bigStatus, HttpStatus.requestEntityTooLarge);
     expect(bigBody, contains('body_too_large'));
 
-    // An unparseable certificate is a client error too, not a 500.
-    final (badCertStatus, badCertBody) = await postPair(
+    // A pairing request carrying an address this build cannot dial is a client
+    // error too, not a 500 — the tunnel is addressed by that string.
+    final (badAddressStatus, badAddressBody) = await postPair(
       b,
-      '{"pin": "000000", "deviceId": "d", "deviceName": "", '
-      '"platform": "t", "certPem": "not-a-pem"}',
+      '{"pin": "000000", "deviceId": "${'a' * 64}", "deviceName": "", '
+      '"platform": "t", "address": "short"}',
     );
-    expect(badCertStatus, HttpStatus.badRequest);
-    expect(badCertBody, contains('bad_cert'));
+    expect(badAddressStatus, HttpStatus.badRequest);
+    expect(badAddressBody, contains('bad_request'));
 
     // A well-shaped request still reaches the pairing logic (refused here
     // because no window is open), so the guards gate nothing else.
@@ -1683,7 +1492,7 @@ void main() {
       b,
       '{"pin": "000000", "deviceId": "${b.identity.deviceId}", '
       '"deviceName": "", "platform": "t", '
-      '"certPem": ${jsonEncode(b.identity.certPem)}}',
+      '"address": "${fakeTailcatAddress('stranger')}"}',
     );
     expect(idleStatus, HttpStatus.forbidden);
     expect(idleBody, contains('invalid_pin'));
@@ -1704,19 +1513,19 @@ void main() {
     await b.start(root);
     sides.add(b);
     final server = SyncServer(
-      identity: b.identity,
       store: b.store,
       handler: b.engine,
       deadlineFor: (_) => const Duration(milliseconds: 300),
     );
-    final port = await server.start(address: '127.0.0.1', requestedPort: 0);
-    addTearDown(server.stop);
+    final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    await server.start(listener);
+    addTearDown(() async {
+      await server.stop();
+      await listener.close();
+    });
+    final port = listener.port;
 
-    final socket = await SecureSocket.connect(
-      '127.0.0.1',
-      port,
-      onBadCertificate: (_) => true,
-    );
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
     socket.write(
       'POST /pair HTTP/1.1\r\n'
       'Host: 127.0.0.1\r\n'
@@ -1728,11 +1537,10 @@ void main() {
     await socket.flush();
 
     // A normal request is served while the partial one is still open.
-    final client = HttpClient()
-      ..badCertificateCallback = (cert, host, port) => true;
+    final client = HttpClient()..findProxy = ((_) => 'DIRECT');
     try {
       final request = await client.postUrl(
-        Uri.parse('https://127.0.0.1:$port/pair'),
+        Uri.parse('http://127.0.0.1:$port/pair'),
       );
       request.headers.contentType = ContentType.json;
       request.write('{"hello": "world"}');
@@ -1889,20 +1697,19 @@ void main() {
     await a.start(root);
     sides.add(a);
     final pin = a.engine.openPairing();
-    const strangerId = 'stranger-device';
+    final strangerId = 'ab' * 32; // 64 lowercase hex: the shape of a device id
     final request = SyncPairRequest(
       pin: pin,
       deviceId: strangerId,
       deviceName: 'stranger',
       platform: 'test',
-      certPem: 'not-a-real-pem',
+      address: fakeTailcatAddress('stranger'),
     );
 
     Object? cancelled;
     try {
       await a.engine.handlePair(
         request,
-        '127.0.0.1',
         admission: a.spentGate(budget: const Duration(seconds: 60)),
       );
     } catch (error) {
@@ -1921,7 +1728,7 @@ void main() {
 
     // The same request with a live gate does pair, so the gate is what refused.
     expect(
-      await a.engine.handlePair(request, '127.0.0.1', admission: a.gate()),
+      await a.engine.handlePair(request, admission: a.gate()),
       isA<SyncPairAnswer>(),
     );
     expect(await a.store.findPeer(strangerId), isNotNull);
@@ -2025,11 +1832,7 @@ void main() {
   test('/sync/ping authenticates and is idempotent', () async {
     final (a, b) = await pair();
     final peer = await a.peer(b);
-    final session = a.engine.client.openSession(
-      peer,
-      host: '127.0.0.1',
-      port: b.port,
-    );
+    final session = a.engine.client.openSession(peer);
     addTearDown(session.close);
 
     // Repeating it proves exactly one thing each time and writes nothing: the
@@ -2039,12 +1842,12 @@ void main() {
     await session.ping();
 
     // Without a secret the same request is refused, so a success can only mean
-    // reachable *and* paired.
-    final client = HttpClient()
-      ..badCertificateCallback = (cert, host, port) => true;
+    // reachable *and* paired. The request is sent straight at the loopback
+    // listener because an honest client always authenticates.
+    final client = HttpClient()..findProxy = ((_) => 'DIRECT');
     try {
       final request = await client.postUrl(
-        Uri.parse('https://127.0.0.1:${b.port}${SyncServer.pingPath}'),
+        Uri.parse('http://127.0.0.1:${b.listener.port}${SyncServer.pingPath}'),
       );
       request.contentLength = 0;
       final response = await request.close();
@@ -2062,22 +1865,25 @@ void main() {
     // own lane.
     final (a, b) = await pair();
     final server = SyncServer(
-      identity: b.identity,
       store: b.store,
       handler: b.engine,
       // Long enough that the held request cannot free the lane on its own.
       deadlineFor: (_) => const Duration(minutes: 5),
     );
-    final port = await server.start(address: '127.0.0.1', requestedPort: 0);
-    addTearDown(server.stop);
-    final peer = await a.peer(b);
+    final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    await server.start(listener);
+    addTearDown(() async {
+      await server.stop();
+      await listener.close();
+    });
+    final port = listener.port;
+    // The session under test dials this second listener, so the peer's route
+    // is pointed at it — the one address a tailcat pair has, re-pointed.
+    final peer = _routeTo(await a.peer(b), fakeTailcatAddress('held-beat'));
+    _tunnel.ports[peer.address] = port;
 
     // Hold the serial lane with a request whose body never finishes arriving.
-    final socket = await SecureSocket.connect(
-      '127.0.0.1',
-      port,
-      onBadCertificate: (_) => true,
-    );
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
     socket.write(
       'PUT /sync/subtrees HTTP/1.1\r\n'
       'Host: 127.0.0.1\r\n'
@@ -2091,11 +1897,7 @@ void main() {
     await socket.flush();
     await Future<void>.delayed(const Duration(milliseconds: 150));
 
-    final session = a.engine.client.openSession(
-      peer,
-      host: '127.0.0.1',
-      port: port,
-    );
+    final session = a.engine.client.openSession(peer);
     final watch = Stopwatch()..start();
     try {
       await session.ping().timeout(const Duration(seconds: 3));
@@ -2118,18 +1920,15 @@ void main() {
     // busyDeviceIds would stay set and automatic rounds would stop for the life
     // of the process.
     final (a, b) = await pair();
-    final silent = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      b.identity.buildContext(),
-      requestClientCertificate: false,
-    );
+    // A listener that accepts the connection and never answers — a peer whose
+    // tunnel is up but whose application stopped.
+    final silent = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => silent.close(force: true));
+    final peer = _routeTo(await a.peer(b), fakeTailcatAddress('silent'));
+    _tunnel.ports[peer.address] = silent.port;
 
     final session = a.engine.client.openSession(
-      await a.peer(b),
-      host: '127.0.0.1',
-      port: silent.port,
+      peer,
       helloDeadline: const Duration(milliseconds: 300),
     );
     final started = DateTime.now();
@@ -2192,21 +1991,14 @@ void main() {
 
     // (2) An initiator round in flight here that has not heard the peer's hello
     // yet: the peer's hello is *accepted* and the local round yields. The target
-    // is a listener that speaks the peer's certificate and never answers, so the
-    // round is still dialing when the hello arrives — exactly the one-way LAN
-    // case, where refusing would leave both devices failing forever while the
+    // is a listener that accepts the connection and never answers, so the round
+    // is still dialing when the hello arrives — exactly the one-way tunnel case,
+    // where refusing would leave both devices failing forever while the
     // reachable direction sat idle.
-    final silent = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      b.identity.buildContext(),
-      requestClientCertificate: false,
-    );
-    final pending = a.engine.syncWithPeer(
-      aPeer,
-      host: '127.0.0.1',
-      port: silent.port,
-    );
+    final silent = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final dialTarget = _routeTo(aPeer, fakeTailcatAddress('silent-hold'));
+    _tunnel.ports[dialTarget.address] = silent.port;
+    final pending = a.engine.syncWithPeer(dialTarget);
     final answer = await a.engine.handleHello(
       b.identity.deviceId,
       SyncHello(
@@ -2254,38 +2046,31 @@ void main() {
     // `_sessions` was only swept at the top of `handleHello`, which is a call
     // a pair that refuses its own dials never makes.
     const window = Duration(seconds: 2);
-    final a = _Side('a', yieldedSessionTtl: window);
-    final b = _Side('b', yieldedSessionTtl: window);
+    var clock = DateTime.now();
+    final a = _Side('a', yieldedSessionTtl: window, now: () => clock);
+    final b = _Side('b', yieldedSessionTtl: window, now: () => clock);
     await a.start(root);
     await b.start(root);
     sides.addAll([a, b]);
     await pairSides(a, b);
 
-    // One listener per direction that completes the handshake and never
-    // answers a hello: each round is in flight and provably unanswered when
-    // the other side's hello arrives.
-    final silentForA = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      b.identity.buildContext(),
-      requestClientCertificate: false,
-    );
-    final silentForB = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      a.identity.buildContext(),
-      requestClientCertificate: false,
-    );
+    // One listener per direction that accepts the connection and never answers
+    // a hello: each round is in flight and provably unanswered when the other
+    // side's hello arrives.
+    final silentForA = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final silentForB = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     try {
+      // Each round is pointed at a dead-answer listener through the pair's one
+      // stored address, re-pointed for the dial only.
+      final silentAddressForA = fakeTailcatAddress('silent-a');
+      _tunnel.ports[silentAddressForA] = silentForA.port;
+      final silentAddressForB = fakeTailcatAddress('silent-b');
+      _tunnel.ports[silentAddressForB] = silentForB.port;
       final pendingA = a.engine.syncWithPeer(
-        await a.peer(b),
-        host: '127.0.0.1',
-        port: silentForA.port,
+        _routeTo(await a.peer(b), silentAddressForA),
       );
       final pendingB = b.engine.syncWithPeer(
-        await b.peer(a),
-        host: '127.0.0.1',
-        port: silentForB.port,
+        _routeTo(await b.peer(a), silentAddressForB),
       );
 
       final helloAtA = SyncHello(
@@ -2295,7 +2080,6 @@ void main() {
         deviceName: b.label,
         platform: 'test',
         manifest: await b.dataPlane.buildManifest(),
-        listenPort: b.port,
       );
       final helloAtB = SyncHello(
         protocolVersion: kSyncProtocolVersion,
@@ -2304,7 +2088,6 @@ void main() {
         deviceName: a.label,
         platform: 'test',
         manifest: await a.dataPlane.buildManifest(),
-        listenPort: a.port,
       );
       expect(
         await a.engine.handleHello(
@@ -2344,8 +2127,10 @@ void main() {
 
       // The window is all it takes: a yielded session the peer never came
       // back to push into is dropped, so the pair's next attempt is a real
-      // session over the address pairing proved.
-      await Future<void>.delayed(window + const Duration(milliseconds: 500));
+      // session over the address pairing proved. Time is moved rather than
+      // waited out, which is what makes this the window's test and not a
+      // two-second bet on the machine's load.
+      clock = clock.add(window + const Duration(seconds: 1));
       final recovered = await a.engine.syncWithPeer(await a.peer(b));
       expect(recovered.success, isTrue, reason: recovered.summary);
     } finally {
@@ -2390,8 +2175,7 @@ void main() {
     );
     clock = clock.add(const Duration(seconds: 1));
     final peer = await a.peer(b);
-    _onlyEndpoint(peer, '127.0.0.1', 1);
-    await a.store.savePeer(peer);
+    await _repointToDead(peer, a);
 
     // A local trigger — exactly what `SyncProvider.syncNow` does on a resume, a
     // panel round, or a busy retry.
@@ -2439,8 +2223,7 @@ void main() {
         isA<SyncHello>(),
       );
       final peer = await a.peer(b);
-      _onlyEndpoint(peer, '127.0.0.1', 1);
-      await a.store.savePeer(peer);
+      await _repointToDead(peer, a);
 
       clock = clock.add(const Duration(minutes: 3));
       final report = await a.engine.syncWithPeer(await a.peer(b));
@@ -2490,8 +2273,7 @@ void main() {
     // The push has now been running for longer than the whole idle window.
     clock = clock.add(const Duration(minutes: 3));
     final peer = await b.peer(a);
-    _onlyEndpoint(peer, '127.0.0.1', 1);
-    await b.store.savePeer(peer);
+    await _repointToDead(peer, b);
     final round = await b.engine.syncWithPeer(peer);
 
     expect(
@@ -2545,2199 +2327,6 @@ void main() {
     // pays for the re-convergence.
     final checkpoint = await a.store.loadCheckpoint(b.identity.deviceId);
     expect(checkpoint.peerEpoch, 1);
-  });
-
-  testWidgets('the pairing code dialog cannot be dismissed by a gesture', (
-    tester,
-  ) async {
-    // The pairing window outlives a dismissed dialog: the PIN and QR stay
-    // valid for five minutes and nothing else on screen shows it. The dialog
-    // therefore refuses barrier taps and system back.
-    final a = _Side('a');
-    // Real sockets and the identity filesystem do not complete under the
-    // widget tester's fake clock, so the setup runs on the real one.
-    late final SyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      sides.add(a);
-      provider = await a.startProvider();
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () =>
-                      showSyncPairingDialogs(context: context, showCode: true),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    // No pumpAndSettle: the dialog runs a one-second countdown ticker.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(provider.isPairingOpen, isTrue);
-
-    // A barrier tap must not close it — that is the path that used to leave
-    // an invisible open window behind.
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(provider.isPairingOpen, isTrue);
-
-    // The explicit close cancels the window with the dialog.
-    await tester.tap(find.text(l10n.lanSyncClosePairing));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(provider.isPairingOpen, isFalse);
-  });
-
-  testWidgets('closing the pairing code dialog pops only the dialog', (
-    tester,
-  ) async {
-    // Two closers race: the close button cancels the window (the expiry
-    // reads null from then on) and pops, but `mounted` stays true until the
-    // exit animation finishes — a countdown tick landing inside that window
-    // used to see the nulled expiry and pop a second time, taking the page
-    // beneath the dialog with it. The pumps below land a tick 50 ms into the
-    // exit animation, which reproduces the race deterministically.
-    final a = _Side('a');
-    late final SyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      sides.add(a);
-      provider = await a.startProvider();
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () =>
-                      showSyncPairingDialogs(context: context, showCode: true),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pump(); // Dialog built; the ticker's first tick is due at +1s.
-    // Stop 50 ms short of the tick, so the close below starts its exit
-    // animation with the next tick still ahead of it.
-    await tester.pump(const Duration(milliseconds: 950));
-    expect(find.byType(AlertDialog), findsOneWidget);
-
-    await tester.tap(find.text(l10n.lanSyncClosePairing));
-    // The due tick fires 50 ms into the exit animation, while the dialog's
-    // state is still mounted.
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(provider.isPairingOpen, isFalse);
-    // Exactly one pop: the page that hosted the dialog survived the close.
-    expect(find.text('open'), findsOneWidget);
-  });
-
-  testWidgets('the pairing QR is sized for an IPv6 endpoint', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: Center(child: PairingQrImage(data: 'cuplivo-pair:v1:whatever')),
-        ),
-      ),
-    );
-
-    final image = tester.widget<PairingQrImage>(find.byType(PairingQrImage));
-    expect(image.size, kPairingQrEdge);
-    expect(image.errorCorrectLevel, kPairingQrErrorCorrectLevel);
-    expect(kPairingQrErrorCorrectLevel, QrErrorCorrectLevel.L);
-    // The rendered square really is that size — the module size a camera sees
-    // is this number divided by the symbol's module count.
-    expect(tester.getSize(find.byType(PrettyQrView)), const Size(220, 220));
-  });
-
-  testWidgets('the pairing QR follows this device onto another network', (
-    tester,
-  ) async {
-    final a = _Side('a');
-    late final SyncProvider provider;
-    late final AppLocalizations l10n;
-    var source = <LanAddress>[(name: 'wlan0', address: '10.9.0.5')];
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      sides.add(a);
-      provider = await a.startProvider(addressSource: () async => source);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-      await pumpEventQueue();
-    });
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () =>
-                      showSyncPairingDialogs(context: context, showCode: true),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 950));
-
-    // What the image on screen actually encodes, not what the list says.
-    SyncPairQrPayload encoded() => SyncPairQrPayload.parse(
-      tester.widget<PairingQrImage>(find.byType(PairingQrImage)).data,
-    );
-    expect(encoded().endpoints, [('10.9.0.5', provider.port)]);
-
-    // The device joins another network while the dialog is open. The QR used to
-    // be encoded once, at open, so it kept advertising the network this device
-    // had just left while the list below it showed the new one.
-    source = [(name: 'wlan0', address: '192.168.44.9')];
-    await tester.runAsync(() => provider.refreshLocalAddresses());
-    await tester.pump(
-      const Duration(seconds: 1),
-    ); // the countdown tick rebuilds
-
-    expect(encoded().endpoints, [('192.168.44.9', provider.port)]);
-    // The addresses wait behind the dialog's disclosure now, so nothing on
-    // screen names them until it is opened — and once it is, the list and the
-    // image agree. The dialog scrolls, so the header has to be brought into the
-    // viewport before it can be tapped.
-    expect(find.text('192.168.44.9:${provider.port}'), findsNothing);
-    final disclosure = find.text(l10n.lanSyncShowAddresses);
-    await tester.ensureVisible(disclosure);
-    await tester.pump();
-    await tester.tap(disclosure);
-    await tester.pump();
-    expect(
-      find.text('192.168.44.9:${provider.port}'),
-      findsOneWidget,
-      reason: 'the image and the list agree',
-    );
-
-    // Close it, so the countdown ticker does not outlive the test.
-    await tester.tap(find.text(l10n.lanSyncClosePairing));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-  });
-
-  testWidgets('entering a code re-reads this device addresses first', (
-    tester,
-  ) async {
-    final a = _Side('a');
-    late final SyncProvider provider;
-    var source = <LanAddress>[(name: 'wlan0', address: '10.9.0.5')];
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      sides.add(a);
-      provider = await a.startProvider(addressSource: () async => source);
-      await pumpEventQueue();
-    });
-
-    // The device joined another network with the app in the foreground: no
-    // lifecycle event fires, so nothing has re-enumerated yet.
-    source = [(name: 'wlan0', address: '192.168.44.9')];
-    expect(provider.localAddresses.single.address, '10.9.0.5');
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () =>
-                      showSyncPairingDialogs(context: context, showCode: false),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // Opening the entering side is what re-reads them: the addresses this side
-    // advertises ride in the pairing request, and the peer remembers every
-    // candidate it is handed — a hint from the network this device just left is
-    // a dead candidate the peer would keep dialing.
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNWidgets(3), reason: 'the form opened');
-    expect(provider.localAddresses.single.address, '192.168.44.9');
-
-    // Dismissed, so no route outlives the test.
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('a hand-typed code announces the device it paired with', (
-    tester,
-  ) async {
-    // Deliberately not added to `sides`: this side runs no engine of its own —
-    // the dialog's provider is a stub — and the shared teardown disposes either
-    // an engine or a provider started through `startProvider`. The cleanup at
-    // the end of this test is what that teardown would do.
-    final a = _Side('a');
-    late final AppLocalizations l10n;
-    late final _StubSyncProvider provider;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () =>
-                      showSyncPairingDialogs(context: context, showCode: false),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    Future<void> pairByHand() async {
-      await tester.tap(find.text('open'));
-      await pumpPanel(tester);
-      await tester.enterText(find.byType(TextField).at(0), '192.168.1.7');
-      await tester.enterText(find.byType(TextField).at(1), '9527');
-      // Six digits submits the form, which is the path the phone user takes.
-      await tester.enterText(find.byType(TextField).at(2), '123456');
-      await pumpPanel(tester);
-    }
-
-    bool announced(String message) => AppSnackBarManager().activeToasts.any(
-      (toast) => toast.notification.message == message,
-    );
-
-    provider.outcome = const SyncPairOutcome.success(
-      peerName: 'Studio desktop',
-      peerDeviceId: 'abc1234567890def',
-    );
-    await pairByHand();
-
-    // Typing the code by hand used to pop in silence, so the one success the
-    // user had to trigger themselves was the only one with no confirmation.
-    expect(
-      announced(l10n.lanSyncPairSuccess('Studio desktop')),
-      isTrue,
-      reason: 'the manual path names the device it paired with',
-    );
-    expect(find.byType(AlertDialog), findsNothing, reason: 'paired: it closes');
-
-    // A device already in the list is an update rather than a new pairing — the
-    // same distinction the scanned path draws from the peer list.
-    provider.peers = [
-      SyncPeerRecord(
-        deviceId: 'abc1234567890def',
-        certPem: 'pem',
-        secret: 'secret',
-        name: 'Studio desktop',
-        platform: 'test',
-      ),
-    ];
-    await pairByHand();
-    expect(
-      announced(l10n.lanSyncPairUpdatedSnackbar('Studio desktop')),
-      isTrue,
-      reason: 're-pairing an existing device reads as an update',
-    );
-
-    // Let both toasts expire: neither their own timer nor their exit animation
-    // may outlive the test.
-    await tester.pump(const Duration(seconds: 4));
-    await pumpPanel(tester);
-    expect(AppSnackBarManager().activeToasts, isEmpty);
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  testWidgets('a peer card says how long ago, and one tile per address', (
-    tester,
-  ) async {
-    // Not added to `sides`, for the same reason as the pairing-dialog test
-    // above: this side runs no engine of its own.
-    final a = _Side('a');
-    late final _StubSyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    final copied = <MethodCall>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') copied.add(call);
-        return null;
-      },
-    );
-
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-1',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'android',
-      endpoints: [
-        SyncPeerEndpoint(host: '192.168.1.5', port: 9527),
-        SyncPeerEndpoint(host: 'fd00::5', port: 9527),
-      ],
-      lastSyncedAt: DateTime.now().subtract(const Duration(minutes: 4)),
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SyncPeerCard(peer: peer)),
-        ),
-      ),
-    );
-
-    // How long ago, not a timestamp — the tooltip keeps the exact time. The
-    // address is *not* on this line any more: it is a tile below.
-    final subtitle =
-        '${l10n.lanSyncPlatformAndroid} · ${l10n.lanSyncMinutesAgo(4)}';
-    expect(
-      find.text('$subtitle · ${l10n.lanSyncTemporarilyUnreachable}'),
-      findsOneWidget,
-      reason:
-          'nothing has answered for this peer yet, and being away is said '
-          'in the weakest voice the card has',
-    );
-
-    // A peer an answer has reached loses the note; the platform and the
-    // freshness stay.
-    provider.markOnline('peer-1');
-    await tester.pump();
-    expect(find.text(subtitle), findsOneWidget);
-
-    expect(
-      find.text('192.168.1.5:9527'),
-      findsNothing,
-      reason: 'the header leaves the addresses to the tiles',
-    );
-
-    // Two addresses are two tiles, named by their bare host until the user
-    // names them.
-    expect(find.text('192.168.1.5'), findsOneWidget);
-    expect(find.text('fd00::5'), findsOneWidget);
-    // Nothing has probed them in this launch, so neither has a figure — and a
-    // persisted one would be a stale claim.
-    expect(find.text('—'), findsNWidgets(2));
-
-    // The name is the rename target.
-    await tester.tap(find.text('192.168.1.5'));
-    await pumpPanel(tester);
-    expect(find.text(l10n.lanSyncRenameEndpointTitle), findsWidgets);
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-    await pumpPanel(tester);
-
-    // The latency is the detail target, and the detail is where the address is
-    // copied from.
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(
-          ValueKey('syncEndpointTile:${peer.endpoints.first.label}'),
-        ),
-        matching: find.text('—'),
-      ),
-    );
-    await pumpPanel(tester);
-    expect(find.text('192.168.1.5:9527'), findsOneWidget);
-    await tester.tap(find.text(l10n.lanSyncCopy));
-    await pumpPanel(tester);
-
-    expect(
-      (copied.single.arguments as Map)['text'],
-      '192.168.1.5:9527',
-      reason: 'the tile that was tapped is the address that is copied',
-    );
-    expect(
-      AppSnackBarManager().activeToasts.any(
-        (toast) => toast.notification.message == l10n.lanSyncAddressCopied,
-      ),
-      isTrue,
-      reason: 'a copy with no feedback is indistinguishable from a dead tap',
-    );
-
-    await tester.pump(const Duration(seconds: 4));
-    await pumpPanel(tester);
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      null,
-    );
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  testWidgets('the address repair stores the bare host, like pairing does', (
-    tester,
-  ) async {
-    // Not added to `sides`, for the same reason as the peer-card test above.
-    final a = _Side('a');
-    late final _StubSyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-1',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'linux',
-      endpoints: [SyncPeerEndpoint(host: 'fd00::5', port: 9527)],
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SyncPeerCard(peer: peer)),
-        ),
-      ),
-    );
-
-    // The repair lives in the address's own detail now, one tile deep.
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(
-          ValueKey('syncEndpointTile:${peer.endpoints.single.label}'),
-        ),
-        matching: find.text('—'),
-      ),
-    );
-    await pumpPanel(tester);
-    await tester.tap(find.text(l10n.lanSyncEditAddress));
-    await pumpPanel(tester);
-    // The bracketed literal is what the detail shows and copies, so pasting the
-    // address back into the repair field is the journey this field exists for —
-    // and storage keeps the bare host, which is what the dial needs.
-    await tester.enterText(find.byType(TextField).at(0), '[fd00::9]');
-    await tester.enterText(find.byType(TextField).at(1), '9528');
-    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
-    await pumpPanel(tester);
-
-    expect(provider.repaired.single, ('fd00::5', 9527, 'fd00::9', 9528));
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  testWidgets('deleting one address from its detail reaches the store', (
-    tester,
-  ) async {
-    // A started provider and a real store, because the point of this half is
-    // that the destructive action is a *persisted* one: an address that comes
-    // back after a restart is worse than one that was never deleted. The wiring
-    // from the tap to this call is the widget test below.
-    final a = _Side('a');
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      sides.add(a);
-      await a.store.savePeer(
-        SyncPeerRecord(
-          deviceId: 'peer-1',
-          certPem: 'pem',
-          secret: 'secret',
-          name: 'Studio desktop',
-          platform: 'android',
-          endpoints: [
-            SyncPeerEndpoint(host: '10.0.0.3', port: 9527),
-            SyncPeerEndpoint(host: '192.168.1.7', port: 9527),
-          ],
-        ),
-      );
-      final provider = await a.startProvider(
-        addressSource: () async => const [],
-      );
-      await provider.refreshPeers();
-
-      await provider.removePeerEndpoint('peer-1', '10.0.0.3', 9527);
-
-      expect(
-        provider.peers.single.endpoints.map((e) => e.host).toList(),
-        ['192.168.1.7'],
-        reason: 'the tile that was deleted is gone and the other is untouched',
-      );
-      final stored = await a.store.findPeer('peer-1');
-      expect(stored!.endpoints.map((e) => e.host).toList(), [
-        '192.168.1.7',
-      ], reason: 'a delete that does not survive a restart is not a delete');
-    });
-  });
-
-  testWidgets('the delete gesture in the detail is what asks for the delete', (
-    tester,
-  ) async {
-    final a = _Side('a');
-    late final _StubSyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-1',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'android',
-      endpoints: [
-        SyncPeerEndpoint(host: '10.0.0.3', port: 9527),
-        SyncPeerEndpoint(host: '192.168.1.7', port: 9527),
-      ],
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SyncPeerCard(peer: peer)),
-        ),
-      ),
-    );
-
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(
-          ValueKey('syncEndpointTile:${peer.endpoints.first.label}'),
-        ),
-        matching: find.text('—'),
-      ),
-    );
-    await pumpPanel(tester);
-    await tester.tap(find.text(l10n.lanSyncDeleteEndpoint));
-    await pumpPanel(tester);
-
-    expect(provider.deleted.single, (
-      '10.0.0.3',
-      9527,
-    ), reason: 'the tile the detail was opened for is the one that goes');
-    // The sheet is about an address that just stopped existing.
-    expect(find.byType(CustomBottomSheet), findsNothing);
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  testWidgets(
-    'the address detail is a sheet on a phone and a dialog on a desk',
-    (tester) async {
-      final a = _Side('a');
-      late final _StubSyncProvider provider;
-      late final AppLocalizations l10n;
-      await tester.runAsync(() async {
-        await a.start(root, withEngine: false);
-        provider = _StubSyncProvider(a);
-        l10n = await AppLocalizations.delegate.load(const Locale('en'));
-      });
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final peer = SyncPeerRecord(
-        deviceId: 'peer-1',
-        certPem: 'pem',
-        secret: 'secret',
-        name: 'Studio desktop',
-        platform: 'macos',
-        endpoints: [SyncPeerEndpoint(host: '192.168.1.5', port: 9527)],
-      );
-      final tile = find.descendant(
-        of: find.byKey(
-          ValueKey('syncEndpointTile:${peer.endpoints.single.label}'),
-        ),
-        matching: find.text('—'),
-      );
-
-      Future<void> openAt(Size size) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 3.0;
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpWidget(
-          ChangeNotifierProvider<SyncProvider>.value(
-            value: provider,
-            child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(body: SyncPeerCard(peer: peer)),
-            ),
-          ),
-        );
-        await tester.tap(tile);
-        await pumpPanel(tester);
-      }
-
-      // A phone: the app's sheet. A desk: a dialog — the app never puts a bottom
-      // sheet on a desktop, where the drag/expand gesture means nothing.
-      await openAt(const Size(390 * 3, 844 * 3));
-      expect(find.byType(CustomBottomSheet), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
-
-      await openAt(const Size(1440 * 3, 900 * 3));
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.byType(CustomBottomSheet), findsNothing);
-      // The same body either way, rows and the two repairs included.
-      expect(find.text(l10n.lanSyncEndpointLatency), findsOneWidget);
-      expect(find.text(l10n.lanSyncDeleteEndpoint), findsOneWidget);
-
-      await _closePanel(tester, a, release: provider);
-    },
-  );
-
-  testWidgets('a peer card renders its outcome as chips, not one joined line', (
-    tester,
-  ) async {
-    final a = _Side('a');
-    late final _StubSyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-1',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'android',
-      endpoints: [SyncPeerEndpoint(host: '192.168.1.5', port: 9527)],
-      lastSyncedAt: DateTime.now(),
-      lastReport: const SyncPeerReport(
-        success: true,
-        sent: 2,
-        received: 3,
-        upsertedMessages: 128,
-        blobsMoved: 2,
-        blobBytes: 3 * 1024 * 1024,
-        skillsUpdated: 1,
-        deferred: 1,
-      ),
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SyncPeerCard(peer: peer)),
-        ),
-      ),
-    );
-
-    expect(find.text(l10n.lanSyncReportSent(2)), findsOneWidget);
-    expect(find.text(l10n.lanSyncReportReceived(3)), findsOneWidget);
-    expect(find.text(l10n.lanSyncReportMessagesUpserted(128)), findsOneWidget);
-    expect(
-      find.text(l10n.lanSyncReportBlobsWithSize(2, '3.00 MB')),
-      findsOneWidget,
-      reason: 'a file count carries its size, formatted the app-wide way',
-    );
-    expect(find.text(l10n.lanSyncReportSkills(1)), findsOneWidget);
-    expect(
-      find.text(l10n.lanSyncReportDeferred(1)),
-      findsOneWidget,
-      reason: 'a deferred item is named, not left to a log',
-    );
-    // The single " · "-joined line is exactly what this replaced.
-    expect(
-      find.text(
-        '${l10n.lanSyncReportSent(2)} · ${l10n.lanSyncReportReceived(3)}',
-      ),
-      findsNothing,
-    );
-    // No probe has run, so the dot is the honest gray one.
-    expect(find.byTooltip(l10n.lanSyncOffline), findsOneWidget);
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  testWidgets('a settled session that moved nothing reads as up to date', (
-    tester,
-  ) async {
-    final a = _Side('a');
-    late final _StubSyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-1',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'linux',
-      endpoints: [SyncPeerEndpoint(host: '192.168.1.5', port: 9527)],
-      lastSyncedAt: DateTime.now(),
-      lastReport: const SyncPeerReport(success: true),
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SyncPeerCard(peer: peer)),
-        ),
-      ),
-    );
-
-    expect(find.text(l10n.lanSyncUpToDate), findsOneWidget);
-    expect(
-      find.text(l10n.lanSyncReportSent(0)),
-      findsNothing,
-      reason: '"0 sent" is noise; nothing moved is the fact',
-    );
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  testWidgets('a card shows the online dot and the first-sync warning', (
-    tester,
-  ) async {
-    final a = _Side('a');
-    late final _StubSyncProvider provider;
-    late final AppLocalizations l10n;
-    await tester.runAsync(() async {
-      await a.start(root, withEngine: false);
-      provider = _StubSyncProvider(a);
-      l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    });
-
-    // A session with this peer is running, and it is the first one ever.
-    provider.onlineDeviceIds.add('peer-1');
-    provider.busyDeviceIds.add('peer-1');
-
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-1',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'android',
-      endpoints: [SyncPeerEndpoint(host: '192.168.1.5', port: 9527)],
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<SyncProvider>.value(
-        value: provider,
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SyncPeerCard(peer: peer)),
-        ),
-      ),
-    );
-
-    expect(find.byTooltip(l10n.lanSyncOnline), findsOneWidget);
-    expect(
-      find.text(l10n.lanSyncFirstSyncHint),
-      findsOneWidget,
-      reason: 'the longest session is the one that needs both apps awake',
-    );
-    expect(
-      find.text(l10n.lanSyncPhaseConnecting),
-      findsOneWidget,
-      reason: 'no engine beat yet, so the card names the first one',
-    );
-    expect(
-      find.text(l10n.lanSyncSyncNow),
-      findsNothing,
-      reason: 'the button is replaced by the progress it started',
-    );
-
-    await _closePanel(tester, a, release: provider);
-  });
-
-  test('a QR-scanned fingerprint pairs without a typed PIN', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final pin = b.engine.openPairing();
-    await a.engine.pairWith(
-      host: '127.0.0.1',
-      port: b.port,
-      pin: pin,
-      expectedDeviceId: b.identity.deviceId,
-    );
-
-    final aPeer = await a.peer(b);
-    expect(aPeer.deviceId, b.identity.deviceId);
-    expect(aPeer.primaryEndpoint?.host, '127.0.0.1');
-    expect(aPeer.primaryEndpoint?.port, b.port);
-    expect(b.engine.isPairingOpen, isFalse, reason: 'the PIN is spent');
-  });
-
-  test(
-    'a QR-pinned remote pairing refuses a wrong fingerprint before the PIN',
-    () async {
-      // The QR hard pin is the one identity check the remote path must not lose:
-      // the certificate arrives inside the TLS handshake the sync client now
-      // performs over the tunnel socket, so a wrong scanned fingerprint has to be
-      // refused there — before the pairing body (the PIN) leaves this device.
-      const address = 'test-remote-address';
-      final transport = _LoopbackTailcatTransport();
-      final a = _Side('a', transport: transport);
-      final b = _Side('b');
-      await a.start(root);
-      await b.start(root);
-      sides.addAll([a, b]);
-      transport.addresses[address] = b.port;
-
-      final pin = b.engine.openPairing();
-      await expectLater(
-        a.engine.pairWith(
-          host: tailcatHost(address),
-          port: kTailcatRemotePort,
-          pin: pin,
-          expectedDeviceId: 'f' * 64,
-        ),
-        throwsA(
-          isA<SyncClientException>().having(
-            (error) => error.message,
-            'message',
-            'pair_fingerprint_mismatch',
-          ),
-        ),
-      );
-      expect(await a.store.findPeer(b.identity.deviceId), isNull);
-      expect(
-        b.engine.isPairingOpen,
-        isTrue,
-        reason: 'the handshake never completed, so nothing was spent here',
-      );
-
-      // The very same PIN still pairs once the fingerprint is the right one.
-      await a.engine.pairWith(
-        host: tailcatHost(address),
-        port: kTailcatRemotePort,
-        pin: pin,
-        expectedDeviceId: b.identity.deviceId,
-        advertisedAddresses: [tailcatHost(address)],
-      );
-      final aPeer = await a.peer(b);
-      expect(aPeer.primaryEndpoint?.host, tailcatHost(address));
-      expect(aPeer.primaryEndpoint?.port, kTailcatRemotePort);
-    },
-  );
-
-  test('a manually typed remote pairing stores the tcat endpoint', () async {
-    // The address + PIN path has no fingerprint to pin, so what this case
-    // proves is the transport half: the pairing reached the peer through the
-    // rewritten endpoint, and both records kept the remote memory — the
-    // initiator's proven endpoint and the responder's advertised candidate.
-    const address = 'test-remote-address';
-    final transport = _LoopbackTailcatTransport();
-    final a = _Side('a', transport: transport);
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    await pairOverTailcat(a, b, transport, address: address);
-
-    final aPeer = await a.peer(b);
-    expect(aPeer.primaryEndpoint?.host, tailcatHost(address));
-    expect(aPeer.primaryEndpoint?.port, kTailcatRemotePort);
-    expect(
-      transport.dialed,
-      isNotEmpty,
-      reason: 'pairing went through the storage-rewrite seam',
-    );
-    expect(
-      transport.dialed.every(
-        (uri) => uri.host == '127.0.0.1' && uri.port == b.port,
-      ),
-      isTrue,
-      reason: 'the tcat host never reached the socket layer',
-    );
-
-    // The responder learned the candidate the initiator advertised, on the
-    // remote port constant (a tcat endpoint's port is the protocol constant,
-    // not the peer's LAN listener port).
-    final bPeer = await b.peer(a);
-    expect(
-      bPeer.endpointFor(tailcatHost(address), kTailcatRemotePort),
-      isNotNull,
-    );
-    expect(
-      bPeer.endpoints.where((endpoint) => endpoint.host == '127.0.0.1'),
-      isEmpty,
-      reason:
-          'a relayed connection comes from this device\'s own loopback, and '
-          'the remote marker suppresses that source hint',
-    );
-  });
-
-  test('a tcat endpoint carries a later session over real TLS', () async {
-    // The paired memory must be dialable again: the session resolves the stored
-    // `tcat:` endpoint through the transport, completes a real TLS handshake
-    // over the returned plain socket and runs protocol 11 end to end.
-    const address = 'test-remote-address';
-    final transport = _LoopbackTailcatTransport();
-    final a = _Side('a', transport: transport);
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-    await pairOverTailcat(a, b, transport, address: address);
-    final dialsBeforeSession = transport.dialed.length;
-
-    await _seedConversation(
-      a,
-      id: 'conv-remote',
-      contents: ['over the tcat tunnel'],
-    );
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-
-    expect(report.success, isTrue, reason: report.summary);
-    expect(await _conversationIds(b), contains('conv-remote'));
-    final sessionDials = transport.dialed.sublist(dialsBeforeSession);
-    expect(
-      sessionDials,
-      isNotEmpty,
-      reason: 'the session dialed the stored tcat endpoint again',
-    );
-    expect(
-      sessionDials.every(
-        (uri) => uri.host == '127.0.0.1' && uri.port == b.port,
-      ),
-      isTrue,
-    );
-    // The hello carried the remote marker too: answering must not teach the
-    // responder that the peer's LAN address is its own loopback.
-    final bPeer = await b.peer(a);
-    expect(
-      bPeer.endpoints.where((endpoint) => endpoint.host == '127.0.0.1'),
-      isEmpty,
-    );
-  });
-
-  test('a remote session pulls an attachment back through the tunnel', () async {
-    // A responder answers a pushed attachment over a *separate* connection to
-    // the initiator's own listener — the session's connection points the wrong
-    // way. On a remote session that reverse connection must itself go through
-    // the tailcat transport; a LAN-shaped dial would treat `tcat:...` as a
-    // hostname, never reach the peer, and leave the picture a permanently
-    // pending blob that only a push can repair.
-    const addressA = 'test-remote-address-a';
-    const addressB = 'test-remote-address-b';
-    final aTransport = _LoopbackTailcatTransport();
-    final bTransport = _LoopbackTailcatTransport();
-    final a = _Side('a', transport: aTransport);
-    final b = _Side('b', transport: bTransport);
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-    aTransport.addresses[addressB] = b.port;
-    bTransport.addresses[addressA] = a.port;
-    // Each side advertises its own remote endpoint, so b learns where to dial a
-    // back from a's hello — that candidate is what the reverse pull uses.
-    a.engine.extraAdvertisedHosts = [tailcatHost(addressA)];
-    b.engine.extraAdvertisedHosts = [tailcatHost(addressB)];
-
-    // Pair a -> b over the tunnel: b's record of a is then a `tcat:` endpoint
-    // with no loopback address to fall back on.
-    final pin = b.engine.openPairing();
-    await a.engine.pairWith(
-      host: tailcatHost(addressB),
-      port: kTailcatRemotePort,
-      pin: pin,
-      advertisedAddresses: [tailcatHost(addressA)],
-    );
-
-    await _writeBlob(a, 'images/remote.png', 'a picture across networks');
-    await _seedConversationWithImage(
-      a,
-      id: 'conv-remote-image',
-      uri: 'kelivo-file:///images/remote.png',
-    );
-
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-    expect(report.success, isTrue, reason: report.summary);
-    expect(await _conversationIds(b), contains('conv-remote-image'));
-
-    // The bytes arrived, not only the row that references them: the pull is the
-    // step that makes an attachment an attachment rather than a broken image.
-    expect(
-      await _assetPathsFor(b, 'conv-remote-image-m0'),
-      contains('kelivo-file:///images/remote.png'),
-    );
-    final landed = File('${b.dir.path}/images/remote.png');
-    expect(await landed.exists(), isTrue);
-    expect(await landed.readAsString(), 'a picture across networks');
-    // b's own report carries the moved blob; a failed reverse dial would have
-    // recorded a miss instead (and the push fallback would be the repair).
-    final responder = (await b.peer(a)).lastReport!;
-    expect(responder.blobsMoved, 1);
-    expect(responder.blobsMissing, 0);
-
-    // The pull went back through the tunnel: b's transport is the only thing
-    // that rewrites a stored `tcat:` endpoint, and only it reaches a's listener.
-    expect(
-      bTransport.dialed,
-      isNotEmpty,
-      reason: 'the responder dialled back through the tailcat transport',
-    );
-    expect(
-      bTransport.dialed.every(
-        (uri) => uri.host == '127.0.0.1' && uri.port == a.port,
-      ),
-      isTrue,
-      reason:
-          'every reverse dial resolved the tcat endpoint to a loopback peer '
-          'listener',
-    );
-    // The reverse connection does not teach b a loopback address for a: the
-    // remote arrival is not a LAN endpoint.
-    final bPeer = await b.peer(a);
-    expect(
-      bPeer.endpoints.where((endpoint) => endpoint.host == '127.0.0.1'),
-      isEmpty,
-    );
-  });
-
-  test(
-    'a paged remote session opens no reverse tunnel for a page with nothing to pull',
-    () async {
-      // A push beat is one page since master's paging, and on a remote session
-      // opening the responder's reverse connection is a tunnel dial plus a ping.
-      // A text-only transfer has nothing to bring back, so the pages after the
-      // first — the only one that runs the workspace walk and skill planning —
-      // must not pay that per page.
-      const addressA = 'test-paged-address-a';
-      const addressB = 'test-paged-address-b';
-      const tinyPage = 1500;
-      final aTransport = _LoopbackTailcatTransport();
-      final bTransport = _LoopbackTailcatTransport();
-      final a = _Side('a', transport: aTransport, pageBytes: tinyPage);
-      final b = _Side('b', transport: bTransport);
-      await a.start(root);
-      await b.start(root);
-      sides.addAll([a, b]);
-      aTransport.addresses[addressB] = b.port;
-      bTransport.addresses[addressA] = a.port;
-      a.engine.extraAdvertisedHosts = [tailcatHost(addressA)];
-      b.engine.extraAdvertisedHosts = [tailcatHost(addressB)];
-
-      final pin = b.engine.openPairing();
-      await a.engine.pairWith(
-        host: tailcatHost(addressB),
-        port: kTailcatRemotePort,
-        pin: pin,
-        advertisedAddresses: [tailcatHost(addressA)],
-      );
-
-      // Six rows past a 1.5 kB page: the push crosses in several beats.
-      await _seedConversation(
-        a,
-        id: 'conv-paged',
-        contents: [for (var i = 0; i < 6; i++) 'row $i ${'x' * 900}'],
-      );
-      final reverseDialsBefore = bTransport.dialed.length;
-      final report = await a.engine.syncWithPeer(await a.peer(b));
-      expect(report.success, isTrue, reason: report.summary);
-      expect(await _messageIds(b, 'conv-paged'), hasLength(6));
-      expect(
-        bTransport.dialed.sublist(reverseDialsBefore),
-        isEmpty,
-        reason:
-            'no page carried a blob or a workspace file to pull back, so '
-            'the responder had nothing to open a tunnel for',
-      );
-    },
-  );
-
-  test(
-    'a LAN session exchanges the tailcat endpoints both ways, once',
-    () async {
-      // A pair made on the LAN becomes remote-capable the first time the two
-      // sessions meet: the initiator's hello advertises its tailcat endpoint
-      // beside its LAN addresses, the answer carries the responder's in the
-      // same optional field, and each side keeps what it is told. No second
-      // pairing step, no remote connection here — both sides dial 127.0.0.1.
-      const addressA = 'test-address-a';
-      const addressB = 'test-address-b';
-      final (a, b) = await pair();
-
-      a.engine.extraAdvertisedHosts = [tailcatHost(addressA)];
-      b.engine.extraAdvertisedHosts = [tailcatHost(addressB)];
-
-      // b initiates, so b's hello advertises b's remote endpoint to a, and a's
-      // answering hello advertises a's to b.
-      final first = await b.engine.syncWithPeer(await b.peer(a));
-      expect(first.success, isTrue, reason: first.summary);
-
-      final aOfB = await a.peer(b);
-      expect(
-        aOfB.endpointFor(tailcatHost(addressB), kTailcatRemotePort),
-        isNotNull,
-        reason:
-            'the responder keeps the remote endpoint the initiator advertised',
-      );
-      final bOfA = await b.peer(a);
-      expect(
-        bOfA.endpointFor(tailcatHost(addressA), kTailcatRemotePort),
-        isNotNull,
-        reason: 'the initiator keeps the remote endpoint the answer advertised',
-      );
-
-      // A repeated session is a read, not a write: the same advertisement must
-      // not add the endpoint a second time.
-      final aBefore = aOfB.endpoints.length;
-      final bBefore = bOfA.endpoints.length;
-      final second = await b.engine.syncWithPeer(await b.peer(a));
-      expect(second.success, isTrue, reason: second.summary);
-      final aAfter = await a.peer(b);
-      final bAfter = await b.peer(a);
-      expect(aAfter.endpoints.length, aBefore);
-      expect(bAfter.endpoints.length, bBefore);
-      expect(
-        aAfter.endpoints.where(
-          (endpoint) => endpoint.host == tailcatHost(addressB),
-        ),
-        hasLength(1),
-      );
-      expect(
-        bAfter.endpoints.where(
-          (endpoint) => endpoint.host == tailcatHost(addressA),
-        ),
-        hasLength(1),
-      );
-
-      // Additive: a peer that stops advertising (remote sync switched off) does
-      // not lose the memory — the pair can still reach it if it comes back.
-      a.engine.extraAdvertisedHosts = const [];
-      b.engine.extraAdvertisedHosts = const [];
-      final third = await b.engine.syncWithPeer(await b.peer(a));
-      expect(third.success, isTrue, reason: third.summary);
-      expect(
-        (await a.peer(
-          b,
-        )).endpointFor(tailcatHost(addressB), kTailcatRemotePort),
-        isNotNull,
-      );
-      expect(
-        (await b.peer(
-          a,
-        )).endpointFor(tailcatHost(addressA), kTailcatRemotePort),
-        isNotNull,
-      );
-    },
-  );
-
-  test('a mismatched fingerprint aborts before the PIN is spent', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    final c = _Side('c'); // only a source of a wrong fingerprint
-    await a.start(root);
-    await b.start(root);
-    await c.start(root);
-    sides.addAll([a, b, c]);
-
-    final pin = b.engine.openPairing();
-    await expectLater(
-      a.engine.pairWith(
-        host: '127.0.0.1',
-        port: b.port,
-        pin: pin,
-        expectedDeviceId: c.identity.deviceId,
-      ),
-      throwsA(
-        isA<SyncClientException>().having(
-          (error) => error.message,
-          'message',
-          'pair_fingerprint_mismatch',
-        ),
-      ),
-    );
-    expect(await a.store.findPeer(b.identity.deviceId), isNull);
-    expect(
-      b.engine.isPairingOpen,
-      isTrue,
-      reason: 'the handshake never completed, so nothing was spent here',
-    );
-
-    // The very same PIN still pairs once the fingerprint is the right one:
-    // the refusal cost the joiner nothing but the attempt.
-    await a.engine.pairWith(
-      host: '127.0.0.1',
-      port: b.port,
-      pin: pin,
-      expectedDeviceId: b.identity.deviceId,
-    );
-    expect(await a.store.findPeer(b.identity.deviceId), isNotNull);
-  });
-
-  test('five wrong PINs close the pairing window', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final pin = b.engine.openPairing();
-    final wrong = pin == '000000' ? '111111' : '000000';
-    for (var attempt = 0; attempt < 5; attempt++) {
-      await expectLater(
-        a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: wrong),
-        throwsA(isA<Exception>()),
-      );
-      expect(
-        b.engine.isPairingOpen,
-        attempt < 4,
-        reason: 'attempt ${attempt + 1}',
-      );
-    }
-    // A fresh window resets the counter and mints a new PIN.
-    final reopened = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: reopened);
-    expect(await a.peer(b), isNotNull);
-  });
-
-  test('re-pairing repairs the endpoint and rotates the secret', () async {
-    final (a, b) = await pair();
-
-    // Pretend the peer moved: A's remembered endpoint is stale.
-    final drifted = await a.peer(b);
-    final staleSecret = drifted.secret;
-    _onlyEndpoint(drifted, '10.255.255.1', 1);
-    await a.store.savePeer(drifted);
-
-    final pin = b.engine.openPairing();
-    await a.engine.pairWith(
-      host: '127.0.0.1',
-      port: b.port,
-      pin: pin,
-      expectedDeviceId: b.identity.deviceId,
-    );
-
-    final refreshed = await a.peer(b);
-    expect(refreshed.primaryEndpoint?.host, '127.0.0.1');
-    expect(
-      refreshed.primaryEndpoint?.port,
-      b.port,
-      reason: 'the drifted endpoint is repaired',
-    );
-    expect(refreshed.secret, isNot(staleSecret), reason: 'a fresh secret');
-
-    // The secret the old pairing minted is dead on the responder.
-    final stale = SyncPeerRecord(
-      deviceId: b.identity.deviceId,
-      certPem: b.identity.certPem,
-      secret: staleSecret,
-      name: b.label,
-      platform: 'test',
-      endpoints: [SyncPeerEndpoint(host: '127.0.0.1', port: b.port)],
-    );
-    final report = await a.engine.syncWithPeer(stale);
-    expect(report.success, isFalse);
-    expect(report.summary, contains('not_paired'));
-    // A dead secret must land as a *refusal*, not as a raw transport error:
-    // the card renders the localized "no longer paired" line from this field,
-    // and an unparsed 401 would leave the user staring at an exception string.
-    expect(report.refusal, SyncRefusalReason.notPaired);
-    final persisted = (await a.store.findPeer(b.identity.deviceId))!;
-    expect(persisted.lastReport?.refusal, SyncRefusalReason.notPaired);
-  });
-
-  test('a re-pair remembers the network the pair left', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final provider = await a.startProvider();
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-    expect((await a.peer(b)).endpoints.map((e) => e.port), [b.port]);
-
-    // The pair moves: nothing answers at the addresses both sides remember —
-    // the drift-repair journey's opening state. The address each side holds for
-    // the other stands in for the network they left.
-    final leftBehindOnA = await _unusedPort();
-    final movedA = await a.peer(b);
-    _onlyEndpoint(movedA, '127.0.0.1', leftBehindOnA);
-    await a.store.savePeer(movedA);
-    final leftBehindOnB = await _unusedPort();
-    final movedB = await b.peer(a);
-    _onlyEndpoint(movedB, '127.0.0.1', leftBehindOnB);
-    await b.store.savePeer(movedB);
-
-    // The repair gesture: pair again at the address that works now.
-    final secondPin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: secondPin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    final repaired = await a.peer(b);
-    expect(
-      repaired.primaryEndpoint?.port,
-      b.port,
-      reason: 'the address the pairing proved is the head',
-    );
-    expect(
-      repaired.endpoints.map((e) => e.port),
-      contains(leftBehindOnA),
-      reason:
-          'the network the pair left is still remembered as a hint behind '
-          'the new one — otherwise alternating two networks costs a re-scan '
-          'every time',
-    );
-    expect(
-      repaired.endpoints.where((e) => e.port == leftBehindOnA).length,
-      1,
-      reason: 'carried once, not duplicated',
-    );
-    // The responder keeps its own half of the memory: where this device last
-    // reached it.
-    expect(
-      (await b.peer(a)).endpoints.map((e) => e.port),
-      contains(leftBehindOnB),
-      reason: 'both sides of a pairing keep the networks they met',
-    );
-  });
-
-  test('a QR payload skips a dead endpoint and pairs on the live one', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-    final provider = await a.startProvider();
-
-    final deadPort = await _unusedPort();
-    final pin = b.engine.openPairing();
-    final payload = SyncPairQrPayload(
-      deviceId: b.identity.deviceId,
-      name: b.label,
-      endpoints: [('127.0.0.1', deadPort), ('127.0.0.1', b.port)],
-      pin: pin,
-    );
-
-    final result = await provider.pairWithQr(payload);
-    expect(result.outcome.success, isTrue, reason: result.outcome.errorDetail);
-    expect(result.wasKnownPeer, isFalse);
-
-    final peer = provider.peers.single;
-    expect(peer.deviceId, b.identity.deviceId);
-    expect(
-      peer.primaryEndpoint?.port,
-      b.port,
-      reason: 'the live candidate won',
-    );
-    // The endpoint that lost is remembered behind the winner: it is the
-    // candidate a later round tries when this network goes away.
-    expect(
-      peer.endpoints.map((e) => e.port),
-      contains(deadPort),
-      reason: 'the dead candidate was kept as a hint',
-    );
-    // The joiner advertised its own listener, so the responder can dial back.
-    expect((await b.peer(a)).primaryEndpoint?.port, provider.port);
-
-    // The first pairing kicked its own session (see [SyncProvider]): pairing
-    // again while that session is still beating drops the responder's secret
-    // rotation into the middle of it, and under load the pair itself can then
-    // come back as a failure even though the peer has already rotated. Let the
-    // kick settle — this assertion is about the re-pair, not that overlap.
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // Scanning a fresh code for the same device is the drift-repair journey,
-    // and the UI says so instead of pretending it is a first pairing.
-    final secondPin = b.engine.openPairing();
-    final second = await provider.pairWithQr(
-      SyncPairQrPayload(
-        deviceId: b.identity.deviceId,
-        name: b.label,
-        endpoints: [('127.0.0.1', b.port)],
-        pin: secondPin,
-      ),
-    );
-    expect(second.outcome.success, isTrue, reason: second.outcome.errorDetail);
-    expect(second.wasKnownPeer, isTrue);
-    expect(
-      provider.peers.length,
-      1,
-      reason: 'the record is updated, not added',
-    );
-  });
-
-  test('a QR payload with only dead endpoints reports unreachable', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-    final provider = await a.startProvider();
-
-    final pin = b.engine.openPairing();
-    final result = await provider.pairWithQr(
-      SyncPairQrPayload(
-        deviceId: b.identity.deviceId,
-        name: b.label,
-        endpoints: [('127.0.0.1', await _unusedPort())],
-        pin: pin,
-      ),
-    );
-    expect(result.outcome.success, isFalse);
-    expect(result.outcome.errorCode, 'unreachable');
-    expect(provider.peers, isEmpty);
-    expect(b.engine.isPairingOpen, isTrue, reason: 'nothing reached the peer');
-  });
-
-  test(
-    'a QR pairing moves past an endpoint answering with the wrong certificate',
-    () async {
-      final a = _Side('a');
-      final b = _Side('b');
-      final c = _Side('c'); // a live listener that is not the scanned device
-      await a.start(root, withEngine: false);
-      await b.start(root);
-      await c.start(root);
-      sides.addAll([a, b, c]);
-      final provider = await a.startProvider();
-
-      final pin = b.engine.openPairing();
-      // The scanned code lists another device's address first: a recycled lease,
-      // or a machine that happens to answer on the sync port. The fingerprint in
-      // the code is B's, so that address is refused inside the handshake — and
-      // B's own address is right behind it.
-      final payload = SyncPairQrPayload(
-        deviceId: b.identity.deviceId,
-        name: b.label,
-        endpoints: [('127.0.0.1', c.port), ('127.0.0.1', b.port)],
-        pin: pin,
-      );
-
-      final result = await provider.pairWithQr(payload);
-
-      expect(
-        result.outcome.success,
-        isTrue,
-        reason: result.outcome.errorDetail,
-      );
-      final peer = provider.peers.single;
-      expect(peer.deviceId, b.identity.deviceId);
-      expect(
-        peer.primaryEndpoint?.port,
-        b.port,
-        reason: 'the endpoint that actually presented the scanned certificate',
-      );
-      // A wrong certificate disqualifies the address, not the pairing: the
-      // refusal happened before any request byte, so nothing arrived at C, and
-      // the window B spent is the one this pairing used.
-      expect(await c.store.findPeer(a.identity.deviceId), isNull);
-      expect(b.engine.isPairingOpen, isFalse, reason: 'the PIN was spent on B');
-    },
-  );
-
-  test('a QR payload whose every endpoint answers as another device reports '
-      'fingerprint_mismatch', () async {
-    final a = _Side('a');
-    final b = _Side('b'); // the scanned device, on none of the endpoints
-    final c = _Side('c');
-    final d = _Side('d');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    await c.start(root);
-    await d.start(root);
-    sides.addAll([a, b, c, d]);
-    final provider = await a.startProvider();
-
-    final pin = b.engine.openPairing();
-    final result = await provider.pairWithQr(
-      SyncPairQrPayload(
-        deviceId: b.identity.deviceId,
-        name: b.label,
-        endpoints: [('127.0.0.1', c.port), ('127.0.0.1', d.port)],
-        pin: pin,
-      ),
-    );
-
-    expect(result.outcome.success, isFalse);
-    expect(
-      result.outcome.errorCode,
-      'fingerprint_mismatch',
-      reason:
-          'addresses answered, and none of them was the scanned device — '
-          'a re-scan is the fix, not a retry',
-    );
-    expect(provider.peers, isEmpty);
-    expect(b.engine.isPairingOpen, isTrue, reason: 'nothing reached B');
-  });
-
-  test('a session falls through a stale endpoint to the live one', () async {
-    final (a, b) = await pair();
-
-    // The peer moved: the remembered head is an address this device has left,
-    // and the one it is actually reachable at sits behind it in the set.
-    final drifted = await a.peer(b);
-    _onlyEndpoint(drifted, '127.0.0.1', await _unusedPort());
-    drifted.rememberEndpointCandidates([('127.0.0.1', b.port)]);
-    await a.store.savePeer(drifted);
-    expect(drifted.endpoints.length, 2);
-
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-    expect(report.success, isTrue, reason: report.summary);
-
-    // The candidate that worked is promoted, so the next round starts there
-    // instead of paying for the stale address again.
-    final refreshed = await a.peer(b);
-    expect(refreshed.primaryEndpoint?.port, b.port);
-    expect(
-      refreshed.endpoints.map((e) => e.port),
-      contains(drifted.endpoints.last.port),
-      reason: 'the stale endpoint is kept as a hint, not forgotten',
-    );
-  });
-
-  test(
-    'a session falls through an endpoint answering with the wrong certificate',
-    () async {
-      final (a, b) = await pair();
-      // A live sync listener that is not the peer: a recycled lease a second
-      // install now holds, or a machine that happens to answer on the sync port.
-      final c = _Side('c');
-      await c.start(root);
-      sides.add(c);
-
-      final drifted = await a.peer(b);
-      // The dial order is forced to meet the stranger first without depending on
-      // the prober's ordering: this device stands on 127.0.0.1, so the address
-      // sharing that subnet is dialed before the peer's ::1 one.
-      _onlyEndpoint(drifted, '::1', b.port);
-      drifted.rememberEndpointCandidates([('127.0.0.1', c.port)]);
-      await a.store.savePeer(drifted);
-      a.engine.localAddresses = [(name: 'en0', address: '127.0.0.1')];
-
-      final report = await a.engine.syncWithPeer(await a.peer(b));
-
-      // The peer was live right behind the stranger, so the session must have
-      // reached it: a refused certificate is a verdict on the address, not on
-      // the peer. Anything else ends the walk with the peer still untried.
-      expect(
-        report.success,
-        isTrue,
-        reason: '${report.summary} ${report.failure}',
-      );
-
-      // And the address that answered as another device is neither promoted
-      // over the endpoint that reached the peer, nor stamped as one that
-      // worked — nothing there ever answered as the peer.
-      final refreshed = await a.peer(b);
-      expect(refreshed.primaryEndpoint?.host, '::1');
-      expect(refreshed.primaryEndpoint?.port, b.port);
-      final stranger = refreshed.endpoints.firstWhere((e) => e.port == c.port);
-      expect(stranger.lastSuccessAt, isNull);
-    },
-  );
-
-  test('a session whose every address answers as another device reports '
-      'unreachable', () async {
-    final (a, b) = await pair();
-    final c = _Side('c');
-    final d = _Side('d');
-    await c.start(root);
-    await d.start(root);
-    sides.addAll([c, d]);
-
-    // Both remembered addresses are live listeners that are not the peer. The
-    // walk tries both and can then only report that nothing reached the peer;
-    // the addresses stay as hints, because the peer may sit behind one of them
-    // again after the next DHCP lease.
-    final drifted = await a.peer(b);
-    _onlyEndpoint(drifted, '127.0.0.1', c.port);
-    drifted.rememberEndpointCandidates([('127.0.0.1', d.port)]);
-    await a.store.savePeer(drifted);
-
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-
-    expect(report.success, isFalse);
-    expect(report.failure, SyncFailureReason.unreachable);
-    expect((await a.peer(b)).endpoints.length, 2);
-  });
-
-  test('a peer that remembers no address asks for one, not for a retry', () async {
-    final (a, b) = await pair();
-
-    // The record is real, its endpoint set is not: a peer paired without an
-    // address at all. Nothing was dialed, so "unreachable" would send the user
-    // to check the other device's power state instead of the missing address —
-    // which is the thing they can actually fix.
-    final record = await a.peer(b);
-    record.endpoints.clear();
-    await a.store.savePeer(record);
-
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-    expect(report.success, isFalse);
-    expect(report.summary, 'no_endpoint');
-    expect(report.failure, SyncFailureReason.noEndpoint);
-
-    // Persisted like every other outcome: the card renders `lastReport`, so a
-    // failure left out of the record would keep the previous success on screen.
-    final persisted = (await a.store.findPeer(b.identity.deviceId))!;
-    expect(persisted.lastReport?.failure, SyncFailureReason.noEndpoint);
-  });
-
-  test('a hand-typed pairing names the device it paired with', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-    final provider = await a.startProvider();
-
-    final pin = b.engine.openPairing();
-    final outcome = await provider.pairWith(
-      host: '127.0.0.1',
-      port: b.port,
-      pin: pin,
-    );
-    expect(outcome.success, isTrue, reason: outcome.errorCode);
-
-    // The manual form has no payload to read a device name out of, which is why
-    // this path used to announce nothing. The record the pairing wrote carries
-    // the name its card shows, so the announcement names that device.
-    expect(outcome.peerName, b.label);
-    expect(outcome.peerDeviceId, b.identity.deviceId);
-  });
-
-  test('pairing hands the responder the joiner addresses', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-    final provider = await a.startProvider();
-
-    // Deterministic advertisement: the addresses a peer is told about. The
-    // provider's own enumeration is asynchronous, so the machine's real
-    // interface list is not a stable expectation inside a test.
-    provider.localAddresses = [
-      (name: 'wlan0', address: '10.9.8.7'),
-      (name: 'eth0', address: '10.9.8.8'),
-    ];
-
-    final pin = b.engine.openPairing();
-    final result = await provider.pairWithQr(
-      SyncPairQrPayload(
-        deviceId: b.identity.deviceId,
-        name: b.label,
-        endpoints: [('127.0.0.1', b.port)],
-        pin: pin,
-      ),
-    );
-    expect(result.outcome.success, isTrue, reason: result.outcome.errorDetail);
-
-    // The responder remembers the address the pairing came from as the proven
-    // one, then the joiner's own advertised addresses behind it — the network
-    // knowledge that lets a peer which later roams keep syncing.
-    final bPeer = await b.peer(a);
-    expect(bPeer.primaryEndpoint?.host, '127.0.0.1');
-    expect(bPeer.primaryEndpoint?.port, provider.port);
-    expect(bPeer.endpoints.skip(1).map((endpoint) => endpoint.label).toList(), [
-      '10.9.8.7:${provider.port}',
-      '10.9.8.8:${provider.port}',
-    ], reason: 'only advertised candidates join the set, after the proven one');
-  });
-
-  test('a foreground round syncs paired peers, then throttles', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-    final provider = await a.startProvider();
-
-    // Nothing paired: the round is a no-op rather than an error.
-    await provider.autoSyncRound();
-    expect(provider.peers, isEmpty);
-
-    final pin = b.engine.openPairing();
-    await provider.pairWithQr(
-      SyncPairQrPayload(
-        deviceId: b.identity.deviceId,
-        name: b.label,
-        endpoints: [('127.0.0.1', b.port)],
-        pin: pin,
-      ),
-    );
-
-    // Pairing kicks its own first session (see the test below), so wait for it
-    // to settle: this test is about the round, and a round that lands while the
-    // pair is busy is skipped by design.
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    await _seedConversation(b, id: 'conv-b', contents: ['b1']);
-    await provider.autoSyncRound();
-    expect(await _conversationIds(a), contains('conv-b'));
-
-    // A second round inside the interval is skipped — the new conversation
-    // the peer just wrote stays put until the interval elapses or the user
-    // presses sync now.
-    await _seedConversation(b, id: 'conv-later', contents: ['b2']);
-    await provider.autoSyncRound();
-    expect(await _conversationIds(a), isNot(contains('conv-later')));
-
-    final report = await provider.syncNow(b.identity.deviceId);
-    expect(report?.success, isTrue, reason: report?.summary);
-    expect(await _conversationIds(a), contains('conv-later'));
-  });
-
-  test(
-    'an arrival is announced for an automatic session that brought data',
-    () async {
-      final a = _Side('a');
-      final b = _Side('b');
-      await a.start(root, withEngine: false);
-      await b.start(root);
-      sides.addAll([a, b]);
-
-      await _seedConversation(b, id: 'conv-seed', contents: ['seed']);
-      final provider = await a.startProvider();
-      final arrivals = <SyncArrival>[];
-      final subscription = provider.autoSyncArrivals.listen(arrivals.add);
-      addTearDown(subscription.cancel);
-
-      // Pairing kicks the first session, which carries the seed over —
-      // silently: the kick is not a quiet round, and the user is mid-pairing.
-      final pin = b.engine.openPairing();
-      await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-      await _waitUntil(
-        () async => (await _conversationIds(a)).contains('conv-seed'),
-      );
-      await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-      expect(arrivals, isEmpty, reason: 'the pairing kick is not announced');
-
-      // Converged devices: an automatic round that brings nothing says nothing —
-      // a toast per quiet round would train the user to dismiss toasts.
-      await provider.syncNow(b.identity.deviceId, automatic: true);
-      expect(arrivals, isEmpty, reason: 'nothing arrived, nothing to announce');
-
-      // New data on the peer: the same round announces exactly one arrival.
-      await _seedConversation(b, id: 'conv-new', contents: ['new']);
-      final report = await provider.syncNow(
-        b.identity.deviceId,
-        automatic: true,
-      );
-      expect(report?.success, isTrue, reason: report?.summary);
-      expect(arrivals, hasLength(1));
-      expect(arrivals.single.peerName, b.identity.name);
-      expect(arrivals.single.report.conversationsReceived, 1);
-
-      // A manual sync that brings data does not announce: the card already
-      // snackbar'd it, and its user is on the panel.
-      await _seedConversation(b, id: 'conv-manual', contents: ['manual']);
-      await provider.syncNow(b.identity.deviceId);
-      expect(arrivals, hasLength(1), reason: 'the manual press owns its toast');
-    },
-  );
-
-  test('a mounted sync panel silences the arrival announcement', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final provider = await a.startProvider();
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    final arrivals = <SyncArrival>[];
-    final subscription = provider.autoSyncArrivals.listen(arrivals.add);
-    addTearDown(subscription.cancel);
-
-    provider.panelOpened();
-    await _seedConversation(b, id: 'conv-panel', contents: ['panel']);
-    await provider.syncNow(b.identity.deviceId, automatic: true);
-    expect(
-      arrivals,
-      isEmpty,
-      reason: 'the panel shows the same news on its card',
-    );
-
-    provider.panelClosed();
-    await _seedConversation(b, id: 'conv-away', contents: ['away']);
-    await provider.syncNow(b.identity.deviceId, automatic: true);
-    expect(arrivals, hasLength(1));
-  });
-
-  test(
-    'a session the peer ran against this device announces its arrival',
-    () async {
-      final a = _Side('a');
-      final b = _Side('b');
-      await a.start(root, withEngine: false);
-      await b.start(root);
-      sides.addAll([a, b]);
-
-      final provider = await a.startProvider();
-      final pin = b.engine.openPairing();
-      await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-      await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-      final arrivals = <SyncArrival>[];
-      final subscription = provider.autoSyncArrivals.listen(arrivals.add);
-      addTearDown(subscription.cancel);
-
-      // The phone's own address is what it remembers of this device; pin it to
-      // the loopback this test dials on, so the inbound session is about the
-      // announcement, not about address discovery.
-      final inbound = await b.peer(a);
-      _onlyEndpoint(inbound, '127.0.0.1', a.port);
-      await b.store.savePeer(inbound);
-
-      // Nothing new on either side: the peer runs its session, this device
-      // answers, and a session that brought nothing here still says nothing.
-      await b.engine.syncWithPeer(inbound);
-      expect(arrivals, isEmpty, reason: 'nothing arrived, nothing to announce');
-
-      // New data on the peer — and the *peer* runs the session this time. This
-      // device starts nothing, the data lands on it anyway, and the user is away
-      // from the panel: without the responder announcing too, the most common
-      // arrival of all (the phone's round landing on the desktop) was silent.
-      await _seedConversation(b, id: 'conv-inbound', contents: ['in']);
-      await b.engine.syncWithPeer(inbound);
-      expect(await _conversationIds(a), contains('conv-inbound'));
-      expect(arrivals, hasLength(1));
-      expect(arrivals.single.peerName, b.identity.name);
-      expect(arrivals.single.report.conversationsReceived, 1);
-
-      // The panel gate covers inbound arrivals too: a mounted panel is already
-      // showing the same news on its cards.
-      provider.panelOpened();
-      await _seedConversation(b, id: 'conv-muted', contents: ['muted']);
-      await b.engine.syncWithPeer(inbound);
-      expect(await _conversationIds(a), contains('conv-muted'));
-      expect(
-        arrivals,
-        hasLength(1),
-        reason: 'the mounted panel shows it already',
-      );
-      provider.panelClosed();
-    },
-  );
-
-  test('a round that only pushes business rows does not announce', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final provider = await a.startProvider();
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    final arrivals = <SyncArrival>[];
-    final subscription = provider.autoSyncArrivals.listen(arrivals.add);
-    addTearDown(subscription.cancel);
-
-    // A synced preference this device just wrote: the peer owes nothing back,
-    // so the session moves rows in one direction only — out. The report still
-    // carries them (the card's "moved" chip counts both directions, which is
-    // right for a chip and wrong for an arrival), so the gate must not read
-    // that aggregate: nothing arrived here, and a toast would say otherwise.
-    await a.businessPreferences.setString('user_name', 'Alice');
-    final sent = await provider.syncNow(b.identity.deviceId, automatic: true);
-    expect(sent?.success, isTrue, reason: sent?.summary);
-    expect(
-      sent!.entityRows + sent.preferenceRows,
-      greaterThan(0),
-      reason: 'rows went out, so the report is not empty',
-    );
-    expect(
-      arrivals,
-      isEmpty,
-      reason: 'a session that only sent announces nothing',
-    );
-
-    // The mirror is the case the announcement exists for: the same kind of row
-    // arriving *here* — the peer's round landing a new assistant — is an
-    // arrival, and must survive the gate tightening.
-    final inbound = await b.peer(a);
-    _onlyEndpoint(inbound, '127.0.0.1', a.port);
-    await b.store.savePeer(inbound);
-    await _setAssistants(b, [(id: 'assistant-b', name: 'From the phone')]);
-    final received = await b.engine.syncWithPeer(inbound);
-    expect(received.success, isTrue, reason: received.summary);
-    expect(await _assistantsOf(a), contains('assistant-b'));
-    expect(arrivals, hasLength(1));
-    expect(arrivals.single.peerName, b.identity.name);
-    expect(arrivals.single.report.entityRows, greaterThan(0));
-  });
-
-  test(
-    'pairing starts the first session instead of waiting for a round',
-    () async {
-      final a = _Side('a');
-      final b = _Side('b');
-      await a.start(root, withEngine: false);
-      await b.start(root);
-      sides.addAll([a, b]);
-
-      // A's own history: this is the payload the first session carries, and what
-      // a full first sync is made of.
-      await _seedConversation(a, id: 'conv-first', contents: ['first sync']);
-      final provider = await a.startProvider();
-
-      await provider.pairWithQr(
-        SyncPairQrPayload(
-          deviceId: b.identity.deviceId,
-          name: b.label,
-          endpoints: [('127.0.0.1', b.port)],
-          pin: b.engine.openPairing(),
-        ),
-      );
-
-      // No round, no button: pairing itself is what proves the peer is reachable
-      // *now* — both apps are open — which is the window a first sync needs.
-      expect(
-        provider.busyDeviceIds,
-        contains(b.identity.deviceId),
-        reason: 'the session is running before the pairing call even returns',
-      );
-      await _waitUntil(
-        () async => (await _conversationIds(b)).contains('conv-first'),
-      );
-      // And it has to be over before teardown removes the temp directory.
-      await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-    },
-  );
-
-  test(
-    'the probe is asked about the card addresses, and a busy peer is left alone',
-    () async {
-      final a = _Side('a');
-      final b = _Side('b');
-      await a.start(root, withEngine: false);
-      await b.start(root);
-      sides.addAll([a, b]);
-
-      final probed = <(String, int)>[];
-      // The peer is up, so the probe answers — the ordinary state a busy peer
-      // is in: someone is mid-session while the address keeps working.
-      final provider = await a.startProvider(
-        endpointProbe: (host, port) async => probed.add((host, port)),
-      );
-
-      final pin = b.engine.openPairing();
-      await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-      await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-      await provider.refreshPresence();
-      expect(probed.last, (
-        '127.0.0.1',
-        b.port,
-      ), reason: 'the dot is about the addresses the card shows and dials');
-
-      // A peer mid-session is not probed again: the session files its own
-      // verdict when it lands, so the probe has nothing to add while it runs.
-      provider.busyDeviceIds.add(b.identity.deviceId);
-      final probesBefore = probed.length;
-      await provider.refreshPresence();
-      expect(probed.length, probesBefore, reason: 'nothing left to probe');
-
-      // The dot stays green — the busy flag itself is not evidence, but the
-      // pairing session answered seconds ago, which is.
-      expect(provider.isPeerOnline(b.identity.deviceId), isTrue);
-    },
-  );
-
-  test('a round in flight is an attempt, not an answer', () async {
-    final a = _Side('a');
-    await a.start(root, withEngine: false);
-    sides.add(a);
-
-    final probed = <(String, int)>[];
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {
-        probed.add((host, port));
-        throw const SocketException('probe refused');
-      },
-    );
-
-    // A peer with no session history, so no verdict holds the dot either way:
-    // exactly what an automatic round sees first.
-    await a.store.savePeer(
-      SyncPeerRecord(
-        deviceId: 'peer-busy',
-        certPem: 'pem',
-        secret: 'secret',
-        name: 'Studio desktop',
-        platform: 'android',
-        endpoints: [SyncPeerEndpoint(host: '10.0.0.9', port: 9527)],
-      ),
-    );
-    await provider.refreshPeers();
-
-    provider.busyDeviceIds.add('peer-busy');
-    await provider.refreshPresence();
-    expect(probed, isEmpty, reason: 'a mid-session peer is not probed');
-    expect(
-      provider.isPeerOnline('peer-busy'),
-      isFalse,
-      reason:
-          'the old rule painted this green: a running round "was" proof, '
-          'but its dial had not reached anything yet',
-    );
-  });
-
-  test(
-    'an automatic round does not paint the dot green while it dials',
-    () async {
-      final a = _Side('a');
-      await a.start(root, withEngine: false);
-      sides.add(a);
-
-      final provider = await a.startProvider(
-        endpointProbe: (host, port) async =>
-            throw const SocketException('probe refused'),
-      );
-      // A loopback port nothing listens on, so the dial fails fast instead of
-      // spending its whole budget — the assertion that matters runs before it.
-      final deadPort = await _unusedPort();
-      await a.store.savePeer(
-        SyncPeerRecord(
-          deviceId: 'peer-dead',
-          certPem: 'pem',
-          secret: 'secret',
-          name: 'Studio desktop',
-          platform: 'android',
-          endpoints: [SyncPeerEndpoint(host: '127.0.0.1', port: deadPort)],
-        ),
-      );
-      await provider.refreshPeers();
-
-      final session = provider.syncNow('peer-dead');
-      // `syncNow` runs to its first await synchronously, so this is the moment
-      // the round starts — the exact point the optimistic green used to appear.
-      expect(provider.busyDeviceIds.contains('peer-dead'), isTrue);
-      expect(
-        provider.isPeerOnline('peer-dead'),
-        isFalse,
-        reason: 'a round that has merely started has reached nothing',
-      );
-
-      final report = await session;
-      expect(report?.failure, SyncFailureReason.unreachable);
-      expect(
-        provider.isPeerOnline('peer-dead'),
-        isFalse,
-        reason: 'and the failed dial leaves no evidence behind',
-      );
-    },
-  );
-
-  test('resuming re-enumerates this device addresses', () async {
-    final a = _Side('a');
-    await a.start(root, withEngine: false);
-    sides.add(a);
-    var source = <LanAddress>[(name: 'wlan0', address: '10.9.0.5')];
-    final provider = await a.startProvider(addressSource: () async => source);
-    await pumpEventQueue();
-
-    expect(
-      provider.localAddresses.single.address,
-      '10.9.0.5',
-      reason: 'the address source is read on start',
-    );
-    expect(
-      provider.engine!.localAddresses.single.address,
-      '10.9.0.5',
-      reason: 'the dial orders candidates by the list the screen shows',
-    );
-
-    // The device moved to another network while it was in the background: the
-    // list it advertises — and the list the dial reads — has to describe where
-    // it is now.
-    source = [(name: 'wlan0', address: '192.168.44.9')];
-    provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await pumpEventQueue();
-
-    expect(provider.localAddresses.single.address, '192.168.44.9');
-    expect(provider.engine!.localAddresses.single.address, '192.168.44.9');
   });
 
   test(
@@ -4993,7 +2582,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
     await _seedConversation(a, id: 'conv-a', contents: ['a1', 'a2']);
     await _seedConversation(a, id: 'conv-b', contents: ['b1']);
     await a.engine.syncWithPeer(await a.peer(b));
@@ -5036,7 +2625,7 @@ void main() {
       await b.start(root);
       sides.addAll([a, b]);
       final pin = b.engine.openPairing();
-      await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+      await pairSides(a, b, pin: pin);
       await _seedConversation(a, id: 'conv-a', contents: ['a1']);
 
       // The push carries m0 only: m1 is written as the payload is packaged.
@@ -5150,7 +2739,7 @@ void main() {
       await b.start(root);
       sides.addAll([a, b]);
       final pin = b.engine.openPairing();
-      await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+      await pairSides(a, b, pin: pin);
 
       await _writeBlob(a, 'images/mine.png', 'mine');
       await _writeBlob(b, 'images/theirs.png', 'theirs');
@@ -5242,7 +2831,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
     await _seedConversation(a, id: 'conv-a', contents: ['a1']);
 
     // The session publishes that manifest on A's own push beat.
@@ -5381,7 +2970,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
 
     blob = File('${a.dir.path}/images/vanish.png');
     await blob.parent.create(recursive: true);
@@ -5500,11 +3089,7 @@ void main() {
       expect(await _conversationIds(a), isEmpty);
       final aPeer = await a.peer(b);
 
-      final session = a.engine.client.openSession(
-        aPeer,
-        host: '127.0.0.1',
-        port: b.port,
-      );
+      final session = a.engine.client.openSession(aPeer);
       final hello = await session.hello(
         SyncHello(
           protocolVersion: kSyncProtocolVersion,
@@ -5513,7 +3098,6 @@ void main() {
           deviceName: a.label,
           platform: 'test',
           manifest: await a.dataPlane.buildManifest(),
-          listenPort: a.port,
           clockUs: DateTime.now().microsecondsSinceEpoch,
         ),
       );
@@ -5566,9 +3150,9 @@ void main() {
     expect(await a.hasSkillRow('demo'), isTrue);
     final aPeer = await a.peer(b);
 
-    // The responder cannot reach the initiator's listener — the state the ADR
-    // documents for a Windows host whose firewall rule needed elevation. The
-    // body can only travel the other way.
+    // The responder cannot reach the initiator — the state a tunnel has when
+    // only the direction the initiator opened is up. The body can only travel
+    // the other way.
     await a.engine.stop();
     final first = await a.engine.syncWithPeer(aPeer);
     expect(first.success, isTrue, reason: first.summary);
@@ -5611,7 +3195,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
     await a.putSkill('demo', {'SKILL.md': '# demo'});
 
     final first = await a.engine.syncWithPeer(await a.peer(b));
@@ -5935,7 +3519,7 @@ void main() {
       await b.start(root);
       sides.addAll([a, b]);
       final pin = b.engine.openPairing();
-      await a.engine.pairWith(host: "127.0.0.1", port: b.port, pin: pin);
+      await pairSides(a, b, pin: pin);
       return (a, b);
     }
 
@@ -6673,25 +4257,6 @@ void main() {
     );
   });
 
-  test(
-    'the responder can initiate a session with the backfilled endpoint',
-    () async {
-      final (a, b) = await pair();
-      await _seedConversation(b, id: 'conv-b', contents: ['b1']);
-
-      // b was the responder during pairing; its record for a carries the
-      // endpoint it learned there.
-      final report = await b.engine.syncWithPeer(await b.peer(a));
-      expect(report.success, isTrue, reason: report.summary);
-      expect(report.conversationsSent, 1);
-      expect(await _conversationIds(a), {'conv-b'});
-      expect(
-        await _partPayloads(a, 'conv-b'),
-        await _partPayloads(b, 'conv-b'),
-      );
-    },
-  );
-
   test('the symmetric version gate refuses a newer peer', () async {
     // Initiator half: our own hello is accepted, their newer schema is not.
     final (a, newer) = await pair(newerSchema: true);
@@ -7404,7 +4969,8 @@ void main() {
     );
     expect(
       File(
-        '${a.dir.path}/sync/checkpoints/${b.identity.deviceId}.json.gz',
+        '${a.store.root.path}${Platform.pathSeparator}checkpoints'
+        '${Platform.pathSeparator}${b.identity.deviceId}.json.gz',
       ).existsSync(),
       isFalse,
       reason: 'a refused beat writes no checkpoint at all',
@@ -7444,12 +5010,13 @@ void main() {
         '<p>hi</p>',
         mtimeMs: 1000000,
       );
-      // A advertises a listener nothing answers on. That is the whole shape of a
-      // NAT'd peer — an Android emulator is the everyday one: A reaches B, B
-      // cannot reach A, so the only direction a file can travel in is the one A
-      // opened. Before slice 23 the file simply never moved, while both reports
-      // called the session a success.
-      a.engine.advertisedListenPort = await closedPort();
+      // B's stored address for A answers nothing — the shape of a peer whose
+      // tailcat keys were reset, or of a tunnel that is up only in the
+      // direction A opened. That is the whole reason the push fallback exists:
+      // A reaches B, B cannot reach A, so the only direction a file can travel
+      // in is the one A opened. Without it the file simply never moved, while
+      // both reports called the session a success.
+      await _repointToDead(await b.peer(a), b);
 
       final report = await a.engine.syncWithPeer(await a.peer(b));
 
@@ -7494,7 +5061,8 @@ void main() {
       expect(report.success, isTrue, reason: report.summary);
       expect(await b.workspaceFileContent('w1', 'a.txt'), 'aa');
       // B pulled it over the connection A opened. The push is a fallback, and a
-      // plain LAN pair must never start shipping every file a second time.
+      // pair whose tunnel works must never start shipping every file a second
+      // time.
       expect(report.summary, isNot(contains('workspace files pushed')));
       final responder = (await b.peer(a)).lastReport!;
       expect(responder.workspaceFiles, 1);
@@ -7502,218 +5070,227 @@ void main() {
     },
   );
 
-  test('a pushed file is written only for the version the session asked for', () async {
-    final (a, b) = await pair();
-    await _putWorkspace(b, id: 'w1', kind: 'managed');
-    const stamp = WorkspaceFileStamp(size: 2, mtimeMs: 1000000);
+  test(
+    'a pushed file is written only for the version the session asked for',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(b, id: 'w1', kind: 'managed');
+      const stamp = WorkspaceFileStamp(size: 2, mtimeMs: 1000000);
 
-    // A's hello carries no listener port at all, so B has nothing to dial back;
-    // the push it takes carries only A's file table. B therefore plans the file,
-    // cannot fetch it, and asks for it — the request set that authorizes the
-    // write, built from what A itself advertised.
-    expect(
-      await b.engine.handleHello(
+      // A's engine published no file table: this push is driven by hand, so no
+      // session of A's advertised anything to fetch. B therefore plans the file
+      // from the table the push carries, cannot fetch it, and asks for it — the
+      // request set that authorizes the write, built from what the caller
+      // advertised.
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      final ack = await b.engine.handleApplySubtrees(
         a.identity.deviceId,
-        a.hello(),
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          workspaceFiles: {
+            'w1': {'a.txt': stamp},
+          },
+        ),
         admission: b.gate(),
-      ),
-      isA<SyncHello>(),
-    );
-    final ack = await b.engine.handleApplySubtrees(
-      a.identity.deviceId,
-      const SyncDeltaBatch(
-        <SyncSubtreePayload>[],
-        workspaceFiles: {
-          'w1': {'a.txt': stamp},
-        },
-      ),
-      admission: b.gate(),
-    );
-    expect(ack.workspaceRequests, hasLength(1));
-    expect(ack.workspaceRequests.single.workspaceId, 'w1');
-    expect(ack.workspaceRequests.single.relPath, 'a.txt');
-    expect(ack.workspaceRequests.single.stamp, stamp);
+      );
+      expect(ack.workspaceRequests, hasLength(1));
+      expect(ack.workspaceRequests.single.workspaceId, 'w1');
+      expect(ack.workspaceRequests.single.relPath, 'a.txt');
+      expect(ack.workspaceRequests.single.stamp, stamp);
 
-    Future<bool> push(String relPath, int size, String body) =>
-        b.engine.handlePutWorkspaceFile(
+      Future<bool> push(String relPath, int size, String body) =>
+          b.engine.handlePutWorkspaceFile(
+            a.identity.deviceId,
+            'w1',
+            relPath,
+            size: size,
+            body: Stream.value(utf8.encode(body)),
+            admission: b.gate(),
+          );
+
+      // A pair nobody asked for: refused, and nothing reaches the disk. This is the
+      // route's whole authorization story — the request set is built from the table
+      // the caller advertised, so a crafted path cannot be written.
+      expect(await push('other.txt', 2, 'zz'), isFalse);
+      expect(await b.workspaceFileContent('w1', 'other.txt'), isNull);
+      // A file that *was* asked for, as a different version than the one whose
+      // stamp was agreed: refused too, and still nothing on disk.
+      expect(await push('a.txt', 3, 'aaa'), isFalse);
+      expect(await b.workspaceFileContent('w1', 'a.txt'), isNull);
+
+      // The commit point: the requested version, delivered under a gate whose
+      // budget is gone. The body arrives and is staged; the rename into the
+      // workspace must not happen, and the request set must stay intact.
+      Object? cancelled;
+      try {
+        await b.engine.handlePutWorkspaceFile(
           a.identity.deviceId,
           'w1',
-          relPath,
-          size: size,
-          body: Stream.value(utf8.encode(body)),
-          admission: b.gate(),
+          'a.txt',
+          size: 2,
+          body: Stream.value(utf8.encode('aa')),
+          admission: b.spentGate(),
         );
+      } catch (error) {
+        cancelled = error;
+      }
+      expect(cancelled, isA<SyncAdmissionLost>());
+      expect(
+        await b.workspaceFileContent('w1', 'a.txt'),
+        isNull,
+        reason: 'a cancelled put lands nothing',
+      );
 
-    // A pair nobody asked for: refused, and nothing reaches the disk. This is the
-    // route's whole authorization story — the request set is built from the table
-    // the caller advertised, so a crafted path cannot be written.
-    expect(await push('other.txt', 2, 'zz'), isFalse);
-    expect(await b.workspaceFileContent('w1', 'other.txt'), isNull);
-    // A file that *was* asked for, as a different version than the one whose
-    // stamp was agreed: refused too, and still nothing on disk.
-    expect(await push('a.txt', 3, 'aaa'), isFalse);
-    expect(await b.workspaceFileContent('w1', 'a.txt'), isNull);
+      expect(await push('a.txt', 2, 'aa'), isTrue);
+      expect(await b.workspaceFileContent('w1', 'a.txt'), 'aa');
+      // Delivered once: the pair left the request set, so a replayed body is not a
+      // second write.
+      expect(await push('a.txt', 2, 'aa'), isFalse);
 
-    // The commit point: the requested version, delivered under a gate whose
-    // budget is gone. The body arrives and is staged; the rename into the
-    // workspace must not happen, and the request set must stay intact.
-    Object? cancelled;
-    try {
-      await b.engine.handlePutWorkspaceFile(
+      await b.engine.handleFetchSubtrees(
+        a.identity.deviceId,
+        const SyncFetchRequest(),
+        admission: b.gate(),
+      );
+      final ledger = (await b.store.loadCheckpoint(
+        a.identity.deviceId,
+      )).workspaceFiles;
+      expect(
+        ledger['w1']?['a.txt']?.mine.size,
+        2,
+        reason: 'the bytes B landed',
+      );
+      expect(
+        ledger['w1']?['a.txt']?.peer.size,
+        2,
+        reason: 'the version asked for',
+      );
+      final responder = (await b.peer(a)).lastReport!;
+      expect(responder.workspaceFiles, 1);
+      expect(responder.workspaceFilesMissing, 0);
+    },
+  );
+
+  test(
+    'a put in flight is a beat: an idle sweep cannot kill the session',
+    () async {
+      var clock = DateTime(2026, 1, 1, 12);
+      final a = _Side('a');
+      final b = _Side('b', now: () => clock);
+      await a.start(root);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      await _putWorkspace(b, id: 'w1', kind: 'managed');
+      const stamp = WorkspaceFileStamp(size: 2, mtimeMs: 1000000);
+
+      // B plans two files it cannot fetch — A published no file table, because
+      // this push is driven by hand — so the push beat asks for both. That
+      // request set authorizes the writes the upload phase is about to spend.
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          workspaceFiles: {
+            'w1': {'a.txt': stamp, 'b.txt': stamp},
+          },
+        ),
+        admission: b.gate(),
+      );
+      expect(ack.workspaceRequests, hasLength(2));
+
+      // The first file's body is still arriving when more than the idle window
+      // passes and this device runs one of its own rounds. A put that is merely
+      // traffic is invisible to that sweep: it dropped the session mid-upload,
+      // the second file had no session to land on, and the fetch beat that
+      // finalises the ledger failed with `sessionMissing`.
+      final body = StreamController<List<int>>();
+      final firstPut = b.engine.handlePutWorkspaceFile(
         a.identity.deviceId,
         'w1',
         'a.txt',
         size: 2,
-        body: Stream.value(utf8.encode('aa')),
-        admission: b.spentGate(),
+        body: body.stream,
+        admission: b.gate(),
       );
-    } catch (error) {
-      cancelled = error;
-    }
-    expect(cancelled, isA<SyncAdmissionLost>());
-    expect(
-      await b.workspaceFileContent('w1', 'a.txt'),
-      isNull,
-      reason: 'a cancelled put lands nothing',
-    );
+      clock = clock.add(const Duration(minutes: 3));
+      // The cheapest way one of this device's rounds touches the sweeper: a hello
+      // from a device it is not paired with is refused, but only after the sweep
+      // at its top.
+      expect(
+        await b.engine.handleHello('f' * 64, a.hello(), admission: b.gate()),
+        isA<SyncHelloRefusal>(),
+        reason: 'only here to run the sweep, not to open a session',
+      );
 
-    expect(await push('a.txt', 2, 'aa'), isTrue);
-    expect(await b.workspaceFileContent('w1', 'a.txt'), 'aa');
-    // Delivered once: the pair left the request set, so a replayed body is not a
-    // second write.
-    expect(await push('a.txt', 2, 'aa'), isFalse);
+      body.add(utf8.encode('aa'));
+      await body.close();
+      expect(await firstPut, isTrue, reason: 'the body was never refused');
 
-    await b.engine.handleFetchSubtrees(
-      a.identity.deviceId,
-      const SyncFetchRequest(),
-      admission: b.gate(),
-    );
-    final ledger = (await b.store.loadCheckpoint(
-      a.identity.deviceId,
-    )).workspaceFiles;
-    expect(ledger['w1']?['a.txt']?.mine.size, 2, reason: 'the bytes B landed');
-    expect(
-      ledger['w1']?['a.txt']?.peer.size,
-      2,
-      reason: 'the version asked for',
-    );
-    final responder = (await b.peer(a)).lastReport!;
-    expect(responder.workspaceFiles, 1);
-    expect(responder.workspaceFilesMissing, 0);
-  });
+      // Same session, so the second file still has its authorization and the
+      // fetch beat can finalise the ledger.
+      expect(
+        await b.engine.handlePutWorkspaceFile(
+          a.identity.deviceId,
+          'w1',
+          'b.txt',
+          size: 2,
+          body: Stream.value(utf8.encode('bb')),
+          admission: b.gate(),
+        ),
+        isTrue,
+        reason: 'the sweep may not take the request set out of a live upload',
+      );
+      await expectLater(
+        b.engine.handleFetchSubtrees(
+          a.identity.deviceId,
+          const SyncFetchRequest(),
+          admission: b.gate(),
+        ),
+        completes,
+        reason: 'the session the upload ran inside is still there to finalise',
+      );
+      expect(await b.workspaceFileContent('w1', 'a.txt'), 'aa');
+      expect(await b.workspaceFileContent('w1', 'b.txt'), 'bb');
+    },
+  );
 
-  test('a put in flight is a beat: an idle sweep cannot kill the session', () async {
-    var clock = DateTime(2026, 1, 1, 12);
-    final a = _Side('a');
-    final b = _Side('b', now: () => clock);
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-    await pairSides(a, b);
-
-    await _putWorkspace(b, id: 'w1', kind: 'managed');
-    const stamp = WorkspaceFileStamp(size: 2, mtimeMs: 1000000);
-
-    // B plans two files it cannot fetch — A's hello advertises no listener port
-    // — so the push beat asks for both. That request set authorizes the writes
-    // the upload phase is about to spend.
-    expect(
-      await b.engine.handleHello(
-        a.identity.deviceId,
-        a.hello(),
-        admission: b.gate(),
-      ),
-      isA<SyncHello>(),
-    );
-    final ack = await b.engine.handleApplySubtrees(
-      a.identity.deviceId,
-      const SyncDeltaBatch(
-        <SyncSubtreePayload>[],
-        workspaceFiles: {
-          'w1': {'a.txt': stamp, 'b.txt': stamp},
-        },
-      ),
-      admission: b.gate(),
-    );
-    expect(ack.workspaceRequests, hasLength(2));
-
-    // The first file's body is still arriving when more than the idle window
-    // passes and this device runs one of its own rounds. A put that is merely
-    // traffic is invisible to that sweep: it dropped the session mid-upload,
-    // the second file had no session to land on, and the fetch beat that
-    // finalises the ledger failed with `sessionMissing`.
-    final body = StreamController<List<int>>();
-    final firstPut = b.engine.handlePutWorkspaceFile(
-      a.identity.deviceId,
-      'w1',
-      'a.txt',
-      size: 2,
-      body: body.stream,
-      admission: b.gate(),
-    );
-    clock = clock.add(const Duration(minutes: 3));
-    // The cheapest way one of this device's rounds touches the sweeper: a hello
-    // from a device it is not paired with is refused, but only after the sweep
-    // at its top.
-    expect(
-      await b.engine.handleHello('f' * 64, a.hello(), admission: b.gate()),
-      isA<SyncHelloRefusal>(),
-      reason: 'only here to run the sweep, not to open a session',
-    );
-
-    body.add(utf8.encode('aa'));
-    await body.close();
-    expect(await firstPut, isTrue, reason: 'the body was never refused');
-
-    // Same session, so the second file still has its authorization and the
-    // fetch beat can finalise the ledger.
-    expect(
-      await b.engine.handlePutWorkspaceFile(
-        a.identity.deviceId,
-        'w1',
-        'b.txt',
-        size: 2,
-        body: Stream.value(utf8.encode('bb')),
-        admission: b.gate(),
-      ),
-      isTrue,
-      reason: 'the sweep may not take the request set out of a live upload',
-    );
-    await expectLater(
-      b.engine.handleFetchSubtrees(
-        a.identity.deviceId,
-        const SyncFetchRequest(),
-        admission: b.gate(),
-      ),
-      completes,
-      reason: 'the session the upload ran inside is still there to finalise',
-    );
-    expect(await b.workspaceFileContent('w1', 'a.txt'), 'aa');
-    expect(await b.workspaceFileContent('w1', 'b.txt'), 'bb');
-  });
-
-  test('a responder does not remember its own address as the peer', () async {
+  test('a responder keeps the address the pairing request carried', () async {
     final (a, b) = await pair();
-    // B is told 127.0.0.1 is one of *its* addresses, which is exactly what a NAT
-    // rewrite makes true of the address a caller appears to connect from. The
-    // session must not turn that into an endpoint for A: dialling it reaches B
-    // itself, which is how the panel grew an address that could only fail.
-    b.engine.localAddresses = const [(name: 'loopback', address: '127.0.0.1')];
+
+    // The responder has no source address to learn from: an inbound tunneled
+    // connection is relayed by tailcat, so the socket says nothing about where
+    // the caller is. The pairing request's address is its only route back, and
+    // it must never be this device's own.
     final record = await b.peer(a);
-    record.endpoints.clear();
-    await b.store.savePeer(record);
+    expect(record.address, a.fakeAddress);
+    expect(record.address, isNot(b.fakeAddress));
 
+    // A session in the other direction does not turn this device's address into
+    // the peer's either.
+    await _seedConversation(b, id: 'conv-b', contents: ['b1']);
     final report = await a.engine.syncWithPeer(await a.peer(b));
-
     expect(report.success, isTrue, reason: report.summary);
-    expect(
-      (await b.peer(a)).endpoints,
-      isEmpty,
-      reason: 'a source address of this device is never where the peer is',
-    );
+    expect((await b.peer(a)).address, a.fakeAddress);
   });
 
-  // ---- slice 24: the blob a peer cannot fetch is pushed to it ----
+  // ---- the blob a peer cannot fetch is pushed to it ----
 
   test(
     'a peer that cannot be dialled back has its image pushed to the responder',
@@ -7727,10 +5304,10 @@ void main() {
       );
       // The topology that made the workspace case necessary, and the one a real
       // emulator always has: A can reach B, B cannot reach A, so the only
-      // direction an attachment can travel in is the one A opened. Before slice
-      // 24 the rows arrived and the picture never did, while both reports said
-      // the session succeeded.
-      a.engine.advertisedListenPort = await closedPort();
+      // direction an attachment can travel in is the one A opened. Without the
+      // fallback the rows arrived and the picture never did, while both reports
+      // said the session succeeded.
+      await _repointToDead(await b.peer(a), b);
 
       final report = await a.engine.syncWithPeer(await a.peer(b));
 
@@ -8011,7 +5588,7 @@ void main() {
         'from b!!',
         mtimeMs: 2000000,
       );
-      a.engine.advertisedListenPort = await closedPort();
+      await _repointToDead(await b.peer(a), b);
 
       final report = await a.engine.syncWithPeer(await a.peer(b));
 
@@ -8079,39 +5656,6 @@ void main() {
         reason: 'the dropped workspace is counted, not silently unsynced',
       );
       expect(report.summary, contains('workspaces omitted 1'));
-    },
-  );
-
-  test(
-    'the panel switch persists the choice and re-counts the folder',
-    () async {
-      final a = _Side('a');
-      await a.start(root, withEngine: false);
-      final provider = await a.startProvider(
-        addressSource: () async => const [],
-      );
-      sides.add(a);
-
-      await _putWorkspace(a, id: 'w1', kind: 'managed');
-      // The provider's plane resolves roots through `AppDirectories`, which the
-      // two-device harness cannot use (it would hand both peers one directory) —
-      // so this test writes where *production* puts a workspace's files.
-      final file = File('${root.path}/workspaces/w1/files/a.txt');
-      await file.parent.create(recursive: true);
-      await file.writeAsString('aa', flush: true);
-      await provider.refreshWorkspaceContent();
-
-      final summaries = provider.workspaceSummaries!;
-      expect(summaries.single.id, 'w1');
-      expect(summaries.single.enabled, isTrue, reason: 'on by default');
-      expect(summaries.single.fileCount, 1);
-      expect(summaries.single.totalBytes, 2);
-
-      await provider.setWorkspaceContentEnabled('w1', false);
-      expect(provider.workspaceSummaries!.single.enabled, isFalse);
-      expect(await SyncStore(a.dir).readWorkspaceContentDisabled(), {
-        'w1',
-      }, reason: 'the choice is what the next session reads');
     },
   );
 
@@ -8302,7 +5846,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
     await _seedConversation(a, id: 'conv-a', contents: ['a1']);
     await _seedConversation(a, id: 'conv-b', contents: ['b1']);
     await a.engine.syncWithPeer(await a.peer(b));
@@ -8344,7 +5888,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
     await _seedConversation(a, id: 'conv-doc', contents: ['hello']);
     await ExtensionEntityStore(a.database).upsert(
       'conversationCompression',
@@ -8578,7 +6122,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
     await _setAssistants(a, [(id: 'assistant-1', name: 'Researcher')]);
 
     final report = await a.engine.syncWithPeer(await a.peer(b));
@@ -8603,7 +6147,7 @@ void main() {
     await b.start(root);
     sides.addAll([a, b]);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
 
     final report = await a.engine.syncWithPeer(await a.peer(b));
     expect(report.success, isTrue, reason: report.summary);
@@ -8978,12 +6522,7 @@ void main() {
     // Re-pairing is the drift-repair journey, so it is routine: B opens a fresh
     // window and A pairs into it again.
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(
-      host: '127.0.0.1',
-      port: b.port,
-      pin: pin,
-      expectedDeviceId: b.identity.deviceId,
-    );
+    await pairSides(a, b, pin: pin, expectedDeviceId: b.identity.deviceId);
 
     expect(
       (await a.peer(b)).displayName,
@@ -9038,988 +6577,6 @@ void main() {
     controller.dispose();
   });
 
-  test('the dot needs two probe misses before it goes gray', () async {
-    final a = _Side('a');
-    await a.start(root, withEngine: false);
-    sides.add(a);
-
-    final probed = <(String, int)>[];
-    var reachable = true;
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {
-        probed.add((host, port));
-        if (!reachable) throw const SocketException('probe refused');
-      },
-    );
-    // A peer with no session history, so the probe is the only evidence: a fresh
-    // session verdict deliberately outranks it (the tests below assert that).
-    await a.store.savePeer(
-      SyncPeerRecord(
-        deviceId: 'peer-device',
-        certPem: 'pem',
-        secret: 'secret',
-        name: 'Studio desktop',
-        platform: 'android',
-        endpoints: [SyncPeerEndpoint(host: '10.0.0.9', port: 9527)],
-      ),
-    );
-    await provider.refreshPeers();
-
-    await provider.refreshPresence();
-    expect(probed.last, (
-      '10.0.0.9',
-      9527,
-    ), reason: 'the dot is about the addresses the card shows and dials');
-    expect(provider.isPeerOnline('peer-device'), isTrue);
-    expect(provider.peerPresenceSource('peer-device'), PresenceSource.probe);
-
-    // A single miss is a race — a Wi-Fi waking up, a probe that landed while
-    // the peer was mid-answer — so it must not flicker the dot.
-    reachable = false;
-    await provider.refreshPresence();
-    expect(
-      provider.isPeerOnline('peer-device'),
-      isTrue,
-      reason: 'one lost probe is not a peer that went away',
-    );
-
-    await provider.refreshPresence();
-    expect(
-      provider.isPeerOnline('peer-device'),
-      isFalse,
-      reason: 'the second miss in a row is the answer',
-    );
-    expect(provider.peerPresenceSource('peer-device'), PresenceSource.unknown);
-
-    // And one success is enough to come back.
-    reachable = true;
-    await provider.refreshPresence();
-    expect(provider.isPeerOnline('peer-device'), isTrue);
-  });
-
-  test('a session with nothing to dial does not leave the dot green', () async {
-    final a = _Side('a');
-    await a.start(root, withEngine: false);
-    sides.add(a);
-
-    // The presence rounds are held open, so nothing but the session's own
-    // bookkeeping can move the dot while this test asserts — that is the state
-    // the peer is left in when the round that would correct it is in flight.
-    final presenceGate = Completer<void>();
-    addTearDown(() {
-      if (!presenceGate.isCompleted) presenceGate.complete();
-    });
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {
-        await presenceGate.future;
-        throw const SocketException('probe refused');
-      },
-    );
-
-    // A peer recorded without an address: the state the card exists to let the
-    // user repair, and the one where a session has nothing to dial. No session
-    // has run against it, so no verdict is holding the dot either way.
-    await a.store.savePeer(
-      SyncPeerRecord(
-        deviceId: 'peer-no-address',
-        certPem: 'pem',
-        secret: 'secret',
-        name: 'Studio desktop',
-        platform: 'android',
-      ),
-    );
-    await provider.refreshPeers();
-
-    final report = await provider.syncNow('peer-no-address');
-    expect(report?.failure, SyncFailureReason.noEndpoint);
-
-    // A session that dialed nothing proved nothing, and the dot must not say
-    // otherwise: no beat past a dial ever happened, and with no endpoint no
-    // probe will ever supply evidence either.
-    expect(
-      provider.isPeerOnline('peer-no-address'),
-      isFalse,
-      reason: 'a session that dialed nothing proved nothing',
-    );
-    expect(
-      provider.peerPresenceSource('peer-no-address'),
-      PresenceSource.unknown,
-    );
-  });
-
-  test(
-    'the beat past the dial is what marks a running session online',
-    () async {
-      final a = _Side('a');
-      await a.start(root, withEngine: false);
-      sides.add(a);
-
-      // The probe never finds anything, so any green below can only come from
-      // the beat.
-      final provider = await a.startProvider(
-        endpointProbe: (host, port) async =>
-            throw const SocketException('probe refused'),
-      );
-      final engine = provider.engine!;
-      provider.busyDeviceIds.add('peer-live');
-
-      // Seed the engine's live progress map and fire the callback a real
-      // `_setProgress` would — a loopback session crosses these beats in
-      // microseconds, so racing it with a polling wait would only ever observe
-      // the verdict that follows. The dial beat alone must not mark the peer:
-      engine.initiatorProgress['peer-live'] = const SyncSessionProgress(
-        SyncSessionPhase.connecting,
-        address: '10.0.0.9:9527',
-      );
-      engine.onProgressChanged!();
-      expect(
-        provider.isPeerOnline('peer-live'),
-        isFalse,
-        reason: 'still dialing — nothing has answered yet',
-      );
-
-      // ...while `exchanging` means both hello manifests came back: the peer
-      // answered, bytes flowed, and the dot can say so while the session runs.
-      engine.initiatorProgress['peer-live'] = const SyncSessionProgress(
-        SyncSessionPhase.exchanging,
-      );
-      engine.onProgressChanged!();
-      expect(provider.isPeerOnline('peer-live'), isTrue);
-      expect(provider.peerPresenceSource('peer-live'), PresenceSource.session);
-    },
-  );
-
-  test('a failed session clears the dot, an answering probe restores it', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    // The probe's verdict is what the address really does. It used to be a bare
-    // TCP connect, which could answer while every session failed; now it is an
-    // authenticated request, so the two can only disagree while the peer is
-    // changing state between them.
-    var reachable = true;
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {
-        if (!reachable) throw const SocketException('probe refused');
-      },
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-    expect(provider.isPeerOnline(b.identity.deviceId), isTrue);
-
-    // The peer goes away, and the address goes with it.
-    reachable = false;
-    await b.engine.stop();
-    final report = await provider.syncNow(b.identity.deviceId);
-    expect(report?.success, isFalse);
-    expect(report?.failure, SyncFailureReason.unreachable);
-
-    expect(
-      provider.isPeerOnline(b.identity.deviceId),
-      isFalse,
-      reason: 'a session asked for a handshake and got nothing',
-    );
-    expect(
-      provider.peerPresenceSource(b.identity.deviceId),
-      PresenceSource.session,
-      reason:
-          'and the card can say the answer came from a session, not a probe',
-    );
-
-    // The probe runs right after the session and agrees: the dot stays gray.
-    await provider.refreshPresence();
-    expect(
-      provider.isPeerOnline(b.identity.deviceId),
-      isFalse,
-      reason: 'the address does not answer either',
-    );
-
-    // ...and when the address answers again, the authenticated probe is enough:
-    // success means reachable *and* the pairing secret is still good, which is
-    // the pair of facts a session would need.
-    //
-    // Waited for as a *state*, not as one call: the session's tail started a
-    // presence round of its own (`unawaited`), and a call raised while a round is
-    // in flight is coalesced rather than queued (see `refreshPresence`) — so the
-    // round that reports the answer may be the one already running.
-    reachable = true;
-    await _waitUntil(() async {
-      await provider.refreshPresence();
-      return provider.isPeerOnline(b.identity.deviceId);
-    });
-    expect(provider.isPeerOnline(b.identity.deviceId), isTrue);
-    expect(
-      provider.peerPresenceSource(b.identity.deviceId),
-      PresenceSource.probe,
-      reason: 'the fresh address evidence is what the dot reports now',
-    );
-  });
-
-  test('a mixed round does not darken the dot for a peer that answered', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    // The real address answers at first, so the dot is green on real evidence.
-    // Then it goes to "not now" — a 503, which arrives over the *pinned*
-    // handshake, so the device at that address proved it is this peer and then
-    // declined to be judged — while a second remembered address stays silent.
-    // That round is a *mix*, and requiring the whole round to be no-verdict made
-    // it a miss: two of them darkened the dot for a peer that had just answered.
-    const silentPort = 1;
-    var busy = false;
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {
-        if (port == silentPort) throw const SocketException('silent');
-        if (busy) throw const SyncClientException('ping_busy');
-      },
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-    await provider.addPeerEndpoint(
-      b.identity.deviceId,
-      '127.0.0.1',
-      silentPort,
-    );
-    await _waitUntil(
-      () async =>
-          provider.probeResultFor(
-            b.identity.deviceId,
-            '127.0.0.1',
-            silentPort,
-          ) !=
-          null,
-    );
-
-    await provider.refreshPresence();
-    expect(
-      provider.isPeerOnline(b.identity.deviceId),
-      isTrue,
-      reason:
-          'the address that answers is the dot, before the listener saturates',
-    );
-
-    busy = true;
-    // Two *full* rounds, through the one path that runs them: a full round walks
-    // the silent tail as well as the warm address, so it is the only shape in
-    // which "not now" and silence share one round. (A plain tick asks just the
-    // warm address, which is a round made of nothing but no-verdicts and so is
-    // suppressed by either rule.)
-    for (final probePort in [2, 3]) {
-      await provider.addPeerEndpoint(
-        b.identity.deviceId,
-        '127.0.0.1',
-        probePort,
-      );
-      await _waitUntil(
-        () async =>
-            provider.probeResultFor(
-              b.identity.deviceId,
-              '127.0.0.1',
-              probePort,
-            ) !=
-            null,
-      );
-    }
-    expect(
-      provider.isPeerOnline(b.identity.deviceId),
-      isTrue,
-      reason:
-          'a "not now" over the pinned handshake is presence, and it outranks '
-          'the silence of a memory beside it',
-    );
-    expect(
-      provider.peerPresenceSource(b.identity.deviceId),
-      PresenceSource.probe,
-    );
-  });
-
-  test('a saturated listener does not erase a working measurement', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    // The probe answers for the real address and is told "not now" (503,
-    // `ping_busy`) for a second remembered one — a listener that is too loaded
-    // to judge, which is not a verdict about that address.
-    const saturatedPort = 1;
-    var busyEverywhere = false;
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {
-        if (busyEverywhere || port == saturatedPort) {
-          throw const SyncClientException('ping_busy');
-        }
-      },
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // Through the provider's own "an address was added" path: that is the
-    // evidence-changing moment a *full* round exists for — the ten-second tick
-    // alone would only ask the address that already answered.
-    await provider.addPeerEndpoint(
-      b.identity.deviceId,
-      '127.0.0.1',
-      saturatedPort,
-    );
-    await _waitUntil(
-      () async =>
-          provider.probeResultFor(
-            b.identity.deviceId,
-            '127.0.0.1',
-            saturatedPort,
-          ) !=
-          null,
-    );
-
-    final answered = provider.probeResultFor(
-      b.identity.deviceId,
-      '127.0.0.1',
-      b.port,
-    );
-    final saturated = provider.probeResultFor(
-      b.identity.deviceId,
-      '127.0.0.1',
-      saturatedPort,
-    );
-    expect(answered?.answered, isTrue);
-    expect(saturated?.noVerdict, isTrue);
-    expect(saturated?.answered, isFalse);
-
-    // A round that answers "not now" for the very address whose figure is known
-    // must leave that figure alone — and leave its *age* alone too, which is
-    // what makes a kept measurement honest rather than a stale one dressed as
-    // fresh.
-    busyEverywhere = true;
-    await provider.refreshPresence();
-    final after = provider.probeResultFor(
-      b.identity.deviceId,
-      '127.0.0.1',
-      b.port,
-    );
-    expect(
-      after?.answered,
-      isTrue,
-      reason: 'a 503 is not a verdict about the address',
-    );
-    expect(after?.measuredAt, answered?.measuredAt);
-    expect(after?.latency, answered?.latency);
-
-    // The busy answer is kept as "no opinion", so a later round cannot paint
-    // the address offline and the *persisted* figures must not move either:
-    // `recordProbe(answered: false, latency: null)` would clear a latency and
-    // stamp a fresh "last measured" for an address nothing was learned about.
-    await provider.syncNow(b.identity.deviceId);
-    final stored = provider.peers.firstWhere(
-      (candidate) => candidate.deviceId == b.identity.deviceId,
-    );
-    expect(
-      stored.endpointFor('127.0.0.1', saturatedPort)?.lastProbedAt,
-      isNull,
-      reason: 'a 503 is not a measurement, so it does not stamp one',
-    );
-    expect(
-      stored.endpointFor('127.0.0.1', b.port)?.lastLatencyMs,
-      isNotNull,
-      reason: 'the address that answered keeps its figure',
-    );
-  });
-
-  test('a session own probe round cannot erase a working figure', () async {
-    // The review's fourth finding: "a 503 is not a verdict" had two call sites —
-    // the tick and the round a session runs for itself — and the rule lived on
-    // one of them. The other overwrote the latency *and* its age, so a peer with
-    // enough addresses to make the probe matter would show "unjudged" for every
-    // address it had just answered from.
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async {},
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-    await provider.refreshPresence();
-    final before = provider.probeResultFor(
-      b.identity.deviceId,
-      '127.0.0.1',
-      b.port,
-    );
-    expect(before?.answered, isTrue);
-
-    // The engine's own round, as the provider sees it: the consumer the engine
-    // was handed is invoked with a 503 for the address that just answered. That
-    // is the same call the session's fallback round makes (the network half of it
-    // is `syncEndpointProbe`'s, and is not what this rule is about).
-    final engine = provider.engine!;
-    engine.onProbes!(b.identity.deviceId, [
-      EndpointProbeResult(
-        host: '127.0.0.1',
-        port: b.port,
-        answered: false,
-        authenticated: false,
-        measuredAt: DateTime.now(),
-        errorCode: 'ping_busy',
-        noVerdict: true,
-      ),
-    ]);
-
-    final after = provider.probeResultFor(
-      b.identity.deviceId,
-      '127.0.0.1',
-      b.port,
-    );
-    expect(
-      after?.answered,
-      isTrue,
-      reason: 'a saturated listener is not a verdict on either path',
-    );
-    expect(
-      after?.measuredAt,
-      before?.measuredAt,
-      reason: 'and it does not re-stamp a figure nothing was learned about',
-    );
-
-    // The other direction, so the guard cannot pass by never storing anything: a
-    // silent answer *is* a verdict and does replace the figure.
-    engine.onProbes!(b.identity.deviceId, [
-      EndpointProbeResult(
-        host: '127.0.0.1',
-        port: b.port,
-        answered: false,
-        authenticated: false,
-        measuredAt: DateTime.now(),
-      ),
-    ]);
-    expect(
-      provider
-          .probeResultFor(b.identity.deviceId, '127.0.0.1', b.port)
-          ?.answered,
-      isFalse,
-      reason: 'silence about an address is evidence about it',
-    );
-  });
-
-  test('a peer at the address cap refuses one more, and says so', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async =>
-          throw const SocketException('probe refused'),
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // Fill the set through the provider's own add path — the one the card's
-    // add-address affordance drives. One address (the pairing one) is there
-    // already.
-    for (var i = 1; i < kMaxPeerEndpoints; i++) {
-      expect(
-        await provider.addPeerEndpoint(b.identity.deviceId, '10.0.0.$i', 9527),
-        SyncEndpointAdd.added,
-      );
-    }
-    expect(
-      provider.peers.single.endpoints,
-      hasLength(kMaxPeerEndpoints),
-      reason: 'the set is exactly full, not silently trimmed below it',
-    );
-
-    expect(
-      await provider.addPeerEndpoint(b.identity.deviceId, '10.0.0.99', 9527),
-      SyncEndpointAdd.full,
-      reason: 'the cap is a refusal the caller can see, not a silent trim',
-    );
-    expect(
-      provider.peers.single.endpointFor('10.0.0.99', 9527),
-      isNull,
-      reason: 'the thirteenth address is not remembered',
-    );
-    expect(
-      (await SyncStore(a.dir).readPeer(b.identity.deviceId))!.endpoints,
-      hasLength(kMaxPeerEndpoints),
-      reason: 'and nothing over the cap reached the file either',
-    );
-    expect(
-      provider.peers.single.endpointFor('127.0.0.1', b.port),
-      isNotNull,
-      reason: 'a refused add does not displace the address that works',
-    );
-  });
-
-  test('a crossing arms one retry instead of waiting for the next round', () async {
-    // The pair whose rounds land in the same instant: each side yields to the
-    // other's hello, so neither client drives either session and both rounds end
-    // `superseded`. Nothing used to arm a retry for that, so the pair sat on a
-    // refused dial until the next automatic trigger a minute later — and if the
-    // two triggers kept landing together, forever.
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-    final provider = await a.startProvider(
-      addressSource: () async => const [],
-      endpointProbe: (host, port) async {},
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // A listener that completes the handshake and never answers a hello: A's
-    // round is in flight and provably unanswered.
-    final silent = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      b.identity.buildContext(),
-      requestClientCertificate: false,
-    );
-    try {
-      final drifted = await a.peer(b);
-      _onlyEndpoint(drifted, '127.0.0.1', silent.port);
-      await a.store.savePeer(drifted);
-      await provider.refreshPeers();
-
-      final pending = provider.syncNow(b.identity.deviceId);
-      final engine = provider.engine!;
-      await _waitUntil(
-        () async => engine.initiatorProgress.containsKey(b.identity.deviceId),
-      );
-
-      // B's hello lands while that dial is unanswered: A yields and answers.
-      expect(
-        await engine.handleHello(
-          b.identity.deviceId,
-          b.hello(),
-          admission: a.gate(),
-        ),
-        isA<SyncHello>(),
-      );
-      await silent.close(force: true);
-      final report = await pending;
-      expect(report?.refusal, SyncRefusalReason.superseded);
-
-      expect(
-        provider.hasPendingRetry(b.identity.deviceId),
-        isTrue,
-        reason: 'the pair recovers by itself, not a minute later',
-      );
-    } finally {
-      await silent.close(force: true);
-    }
-  });
-
-  test(
-    'a probe that proved nothing guesses the address that answered last',
-    () async {
-      // The freshness rule keeps a minute-old measurement from *ordering* the
-      // dial, but the address it names is not a bad bet — and when the probe
-      // proved nothing, the raw head of the order is the memory's first address,
-      // which may be one that has never answered while the address that worked
-      // last time sits behind it. The single guess is the round's only chance to
-      // reach the peer before the next trigger, so it goes to the one with an
-      // answer on record.
-      final a = _Side('a');
-      final b = _Side('b');
-      await a.start(root);
-      await b.start(root);
-      sides.addAll([a, b]);
-      await pairSides(a, b);
-
-      final decoy = await closedPort();
-      final peer = await a.peer(b);
-      // Memory order puts the never-answered address first.
-      _onlyEndpoint(peer, '127.0.0.1', decoy);
-      peer.addEndpoint('127.0.0.1', b.port);
-      await a.store.savePeer(peer);
-
-      a.engine.endpointProbes = {
-        b.identity.deviceId: [
-          // Fresh silence for the decoy: enough to order the dial, so the round
-          // does not probe for itself and the fallback is what decides.
-          EndpointProbeResult(
-            host: '127.0.0.1',
-            port: decoy,
-            answered: false,
-            authenticated: false,
-            measuredAt: DateTime.now(),
-          ),
-          // The address that works, measured a minute ago: no longer fresh
-          // enough to order by, still the best thing known about it.
-          EndpointProbeResult(
-            host: '127.0.0.1',
-            port: b.port,
-            answered: true,
-            authenticated: true,
-            latency: const Duration(milliseconds: 1),
-            measuredAt: DateTime.now().subtract(const Duration(minutes: 1)),
-          ),
-        ],
-      };
-
-      final report = await a.engine.syncWithPeer(await a.peer(b));
-
-      expect(
-        report.success,
-        isTrue,
-        reason: 'the guess is the address with an answer, not the memory head',
-      );
-    },
-  );
-
-  test('a measurement older than the freshness window is not reused', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-    await pairSides(a, b);
-
-    // Two remembered addresses, so the dial has an order to build — and a
-    // snapshot whose only figure was measured a minute ago. The provider keeps
-    // the answers for endpoints a tick did not visit, so a snapshot is not
-    // young just because it was published young, and that figure must not
-    // decide this dial (nor bound its connect budget).
-    final peer = await a.peer(b);
-    _onlyEndpoint(peer, '127.0.0.1', b.port);
-    peer.addEndpoint('127.0.0.1', 1);
-    await a.store.savePeer(peer);
-
-    var probed = 0;
-    a.engine.onProbes = (deviceId, results) => probed += results.length;
-    a.engine.endpointProbes = {
-      b.identity.deviceId: [
-        EndpointProbeResult(
-          host: '127.0.0.1',
-          port: b.port,
-          answered: true,
-          authenticated: true,
-          latency: const Duration(milliseconds: 1),
-          measuredAt: DateTime.now().subtract(const Duration(minutes: 1)),
-        ),
-      ],
-    };
-
-    final stale = await a.engine.syncWithPeer(await a.peer(b));
-    expect(stale.success, isTrue, reason: stale.summary);
-    expect(
-      probed,
-      greaterThan(0),
-      reason:
-          'a minute-old figure is not evidence about this network, so the '
-          'dial asks again instead of ordering by it',
-    );
-
-    // The same snapshot, measured just now, is spent rather than re-bought.
-    probed = 0;
-    a.engine.endpointProbes = {
-      b.identity.deviceId: [
-        EndpointProbeResult(
-          host: '127.0.0.1',
-          port: b.port,
-          answered: true,
-          authenticated: true,
-          latency: const Duration(milliseconds: 1),
-          measuredAt: DateTime.now(),
-        ),
-      ],
-    };
-    final fresh = await a.engine.syncWithPeer(await a.peer(b));
-    expect(fresh.success, isTrue, reason: fresh.summary);
-    expect(probed, 0, reason: 'a fresh measurement is not paid for twice');
-  });
-
-  test('a refusal is an answer: the peer is there', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    // The probe never finds anything, so every green here has to come from the
-    // session itself.
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async =>
-          throw const SocketException('probe refused'),
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // A secret the peer no longer knows: it answers, and refuses.
-    final stale = await a.peer(b);
-    stale.secret = 'stale-secret';
-    await a.store.savePeer(stale);
-    await provider.refreshPeers();
-
-    final report = await provider.syncNow(b.identity.deviceId);
-    expect(report?.refusal, SyncRefusalReason.notPaired);
-
-    expect(
-      provider.isPeerOnline(b.identity.deviceId),
-      isTrue,
-      reason: 'being refused proves the peer answered',
-    );
-    expect(
-      provider.peerPresenceSource(b.identity.deviceId),
-      PresenceSource.session,
-    );
-  });
-
-  test('a session the peer ran here is presence evidence too', () async {
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root, withEngine: false);
-    await b.start(root);
-    sides.addAll([a, b]);
-
-    // The probe never finds anything, so every green below has to come from a
-    // session — the strongest evidence there is.
-    final provider = await a.startProvider(
-      endpointProbe: (host, port) async =>
-          throw const SocketException('probe refused'),
-    );
-    final pin = b.engine.openPairing();
-    await provider.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
-    await _waitUntil(() async => provider.busyDeviceIds.isEmpty);
-
-    // Park this device's dial on a port nothing listens on: the next round it
-    // starts cannot talk, which is the gray the dot has to show. The peer's own
-    // record of this device is untouched, so it can still dial in.
-    final parked = await a.peer(b);
-    _onlyEndpoint(parked, '127.0.0.1', await _unusedPort());
-    await a.store.savePeer(parked);
-    await provider.refreshPeers();
-
-    final silent = await provider.syncNow(b.identity.deviceId);
-    expect(silent?.failure, SyncFailureReason.unreachable);
-    expect(
-      provider.peerPresenceSource(b.identity.deviceId),
-      PresenceSource.session,
-      reason: 'the round this device started reached nothing',
-    );
-
-    // Now the peer runs the session and this device answers it, starting
-    // nothing of its own — so the responder path is the only place a verdict
-    // can come from. Without one the dot stays gray right after a session that
-    // demonstrably got an answer.
-    final inbound = await b.peer(a);
-    _onlyEndpoint(inbound, '127.0.0.1', a.port);
-    await b.store.savePeer(inbound);
-    final received = await b.engine.syncWithPeer(inbound);
-    expect(received.success, isTrue, reason: received.summary);
-
-    expect(
-      provider.peerPresenceSource(b.identity.deviceId),
-      PresenceSource.session,
-    );
-    expect(provider.isPeerOnline(b.identity.deviceId), isTrue);
-  });
-
-  test('a dial names the address it dials, and never a rank', () async {
-    // The beat that can hang is the dial, so the label has to say *which*
-    // address is hanging — otherwise a stuck address is indistinguishable from
-    // a stuck comparison. It never says which *number* candidate it is: the
-    // probe ranked every address in parallel, and the dial only spends that
-    // answer.
-    final (a, b) = await pair();
-    final seen = <SyncSessionProgress>[];
-    late final SyncEngine engine;
-    engine = SyncEngine(
-      identity: a.identity,
-      store: a.store,
-      dataPlane: a.dataPlane,
-      onStateChanged: () {
-        final progress = engine.initiatorProgress[b.identity.deviceId];
-        if (progress != null) seen.add(progress);
-      },
-    );
-
-    final report = await engine.syncWithPeer(await a.peer(b));
-    expect(report.success, isTrue, reason: report.summary);
-
-    final dials = seen.where(
-      (p) => p.phase == SyncSessionPhase.connecting && p.address != null,
-    );
-    expect(
-      dials.map((p) => p.address),
-      contains('127.0.0.1:${b.port}'),
-      reason: 'the card shows the address being dialed',
-    );
-
-    // "Comparing data" may only appear once the peer actually answered: the
-    // hello round trip is where a silent address spends its whole budget.
-    final order = seen.map((p) => p.phase).toList();
-    expect(
-      order.indexOf(SyncSessionPhase.exchanging),
-      greaterThan(order.lastIndexOf(SyncSessionPhase.connecting)),
-      reason: 'the dial beat must come first, or the label lies about the wait',
-    );
-  });
-
-  test('a probe that proved nothing buys one dial, not a walk', () async {
-    // The probe asks every remembered address at once, and the dial spends that
-    // answer: an address the probe found silent is not dialed. The old
-    // behaviour walked the whole set one address at a time — which spent a
-    // connect budget per address and is what put "the second of three" on the
-    // card. Two refused addresses make the difference countable: this run takes
-    // one dial and used to take two.
-    final a = _Side('a');
-    await a.start(root);
-    sides.add(a);
-
-    // A second engine on the same side, purely to read the beats: the side's own
-    // engine reports progress through counters, not content.
-    final seen = <SyncSessionProgress>[];
-    late final SyncEngine engine;
-    engine = SyncEngine(
-      identity: a.identity,
-      store: a.store,
-      dataPlane: a.dataPlane,
-      onStateChanged: () {
-        final progress = engine.initiatorProgress['peer-dead'];
-        if (progress != null) seen.add(progress);
-      },
-    );
-
-    // A closed loopback port refuses instantly, so both addresses are silent
-    // without a timeout, and the one guess the dial is allowed fails just as
-    // fast. Distinct by construction: the count below only means anything if the
-    // two addresses really are two.
-    final headPort = await _unusedPort();
-    var tailPort = await _unusedPort();
-    while (tailPort == headPort) {
-      tailPort = await _unusedPort();
-    }
-    final peer = SyncPeerRecord(
-      deviceId: 'peer-dead',
-      certPem: 'pem',
-      secret: 'secret',
-      name: 'Studio desktop',
-      platform: 'android',
-      endpoints: [
-        SyncPeerEndpoint(host: '127.0.0.1', port: headPort),
-        SyncPeerEndpoint(host: '127.0.0.1', port: tailPort),
-      ],
-    );
-    await a.store.savePeer(peer);
-
-    final report = await engine.syncWithPeer(peer);
-    expect(report.failure, SyncFailureReason.unreachable);
-
-    // One dial emits its beat more than once — every state notification while
-    // that beat is live re-reads it — so the run is counted by *changes* of
-    // address, not by emissions.
-    final dials = <String>[];
-    for (final progress in seen) {
-      final address = progress.phase == SyncSessionPhase.connecting
-          ? progress.address
-          : null;
-      if (address == null) continue;
-      if (dials.isNotEmpty && dials.last == address) continue;
-      dials.add(address);
-    }
-    expect(
-      dials,
-      ['127.0.0.1:$headPort'],
-      reason:
-          'the probe proved nothing, so one guess is spent — on the head of the '
-          'set — and walking the rest would re-ask, serially, what the probe '
-          'just asked in parallel',
-    );
-  });
-
-  test('a peer dial is always direct, never through a proxy', () async {
-    // Dart's default `findProxy` is `findProxyFromEnvironment`, and the addresses
-    // a real pairing remembers — a NAT'd public one, an IPv6 one — are not in a
-    // typical NO_PROXY, which lists private ranges only. `HttpClient.findProxy`
-    // is write-only, so the rule cannot be asserted as a value; what is
-    // assertable is the behaviour it exists for, with the environment that would
-    // swallow the dial *installed* instead of hoped for. Relying on the machine
-    // running the test to export a proxy made this pass on CI whether or not the
-    // rule was there, which guards nothing.
-    final side = _Side('a');
-    sides.add(side);
-    await side.start(root);
-
-    final deadProxy = await _unusedPort();
-    final proxyEnvironment = <String, String>{
-      'http_proxy': 'http://127.0.0.1:$deadProxy',
-      'https_proxy': 'http://127.0.0.1:$deadProxy',
-      'all_proxy': 'socks5://127.0.0.1:$deadProxy',
-    };
-    // The environment under test is one the SDK would really dial through, so a
-    // green subject case below cannot be an empty environment in disguise.
-    expect(
-      HttpClient.findProxyFromEnvironment(
-        Uri.parse('https://183.173.213.34:9527/sync/hello'),
-        environment: proxyEnvironment,
-      ),
-      isNot('DIRECT'),
-    );
-
-    final socket = await ServerSocket.bind(InternetAddress('127.0.0.2'), 0);
-    try {
-      final previousOverrides = HttpOverrides.current;
-      HttpOverrides.global = _ProxiedEnvironment(proxyEnvironment);
-      addTearDown(() => HttpOverrides.global = previousOverrides);
-
-      Future<int> dial(HttpClient client) async {
-        final request = await client.getUrl(
-          Uri.parse('http://127.0.0.2:${socket.port}/sync/hello'),
-        );
-        // The request waits for a response, so it is answered by hand below. A
-        // raw socket is the point: what is asserted is *which* endpoint the
-        // bytes reached — a proxied dial connects to the proxy's port instead
-        // and leaves the accept() below to time out.
-        final response = await request.close();
-        return response.statusCode;
-      }
-
-      // The control half, and what makes the subject half mean anything: a client
-      // built the plain way — which is what the code would be if the rule were
-      // dropped — is handed to the proxy and never reaches the listener.
-      final plain = HttpClient();
-      addTearDown(() => plain.close(force: true));
-      await expectLater(
-        dial(plain),
-        throwsA(isA<SocketException>()),
-        reason: 'the installed environment really does swallow a plain dial',
-      );
-
-      // The subject: the one factory every peer dial goes through.
-      final direct = SyncClient.directClient(side.identity.buildContext());
-      addTearDown(() => direct.close(force: true));
-      final pending = dial(direct);
-      final connection = await socket.first.timeout(const Duration(seconds: 5));
-      connection.write('HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n');
-      await connection.flush();
-      expect(await pending, HttpStatus.ok);
-      connection.destroy();
-    } finally {
-      await socket.close();
-    }
-  });
-
   test('a re-pair keeps the last-sync stamp and the checkpoint', () async {
     final (a, b) = await pair();
     await _seedConversation(a, id: 'conv-a', contents: ['hello from a']);
@@ -10034,12 +6591,10 @@ void main() {
 
     // The peer moved: A's remembered address is stale, which is exactly when a
     // re-pair happens.
-    final drifted = await a.peer(b);
-    _onlyEndpoint(drifted, '10.255.255.1', 1);
-    await a.store.savePeer(drifted);
+    await _repointToDead(await a.peer(b), a);
 
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await pairSides(a, b, pin: pin);
 
     final repaired = await a.peer(b);
     expect(
@@ -10100,6 +6655,7 @@ void main() {
       identity: a.identity,
       store: a.store,
       dataPlane: a.dataPlane,
+      transport: _tunnel,
       onStateChanged: () {
         final progress = engine.initiatorProgress[b.identity.deviceId];
         if (progress != null) seen.add(progress.phase);

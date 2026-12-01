@@ -4,6 +4,14 @@ import 'dart:io';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The device identity after the tailcat takeover: a stable deviceId and a
+/// name, and nothing else.
+///
+/// The deviceId is what every peer record, checkpoint, manifest and merge
+/// tie-break keys on, so a reload must reproduce it exactly. The certificate
+/// material that used to live here was the LAN transport's identity and went
+/// with it (ADR-0022); an `identity.json` written by that era must still keep
+/// its deviceId and lose the key bytes.
 void main() {
   late Directory directory;
 
@@ -15,8 +23,44 @@ void main() {
     if (await directory.exists()) await directory.delete(recursive: true);
   });
 
+  File identityFile() =>
+      File('${directory.path}${Platform.pathSeparator}identity.json');
+
+  Future<Map<String, dynamic>> readJson() async =>
+      jsonDecode(await identityFile().readAsString()) as Map<String, dynamic>;
+
   test(
-    'the identity is stable across loads and keyed by the certificate',
+    'a first load mints a 64-lowercase-hex id and the fallback name',
+    () async {
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'device-a',
+      );
+
+      expect(identity.deviceId, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(identity.name, 'device-a');
+      expect(await identityFile().exists(), isTrue);
+    },
+  );
+
+  test(
+    'the persisted file carries deviceId, name and createdAtMs only',
+    () async {
+      await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'device-a',
+      );
+
+      final json = await readJson();
+      expect(json.keys.toSet(), {'deviceId', 'name', 'createdAtMs'});
+      expect(json['deviceId'], matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(json['name'], 'device-a');
+      expect(json['createdAtMs'], isA<int>());
+    },
+  );
+
+  test(
+    'a reload is the same identity and never overwrites the stored name',
     () async {
       final first = await SyncDeviceIdentity.loadOrCreate(
         directory,
@@ -27,39 +71,146 @@ void main() {
         fallbackName: 'device-b',
       );
 
-      // deviceId is the trust anchor every pin compares against, so a reload
-      // must reproduce it exactly — and the fallback name must not overwrite the
-      // stored one.
       expect(second.deviceId, first.deviceId);
-      expect(second.certPem, first.certPem);
-      expect(second.keyPem, first.keyPem);
       expect(second.name, 'device-a');
     },
   );
 
-  test('both TLS credential forms load', () async {
-    final identity = await SyncDeviceIdentity.loadOrCreate(
-      directory,
-      fallbackName: 'device',
+  test(
+    'a legacy certificate-era file is upgraded and keeps its deviceId',
+    () async {
+      // A file this repository wrote before the tailcat takeover: the deviceId
+      // was the certificate's SHA-256 and the key material sat beside it.
+      final storedId = '0123456789abcdef' * 4;
+      await identityFile().writeAsString(
+        jsonEncode({
+          'deviceId': storedId,
+          'name': 'laptop',
+          'createdAtMs': 1700000000000,
+          'certPem':
+              '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n',
+          'keyPem':
+              '-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n',
+          'p12Base64': 'cDEy',
+        }),
+      );
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'fallback',
+      );
+
+      expect(identity.deviceId, storedId);
+      expect(identity.name, 'laptop');
+
+      // The rewrite is what retires the key bytes from disk, not a conditional
+      // migration: the new file has the current shape exactly.
+      final json = await readJson();
+      expect(json.keys.toSet(), {'deviceId', 'name', 'createdAtMs'});
+      expect(json.containsKey('certPem'), isFalse);
+      expect(json.containsKey('keyPem'), isFalse);
+      expect(json.containsKey('p12Base64'), isFalse);
+      expect(json['deviceId'], storedId);
+    },
+  );
+
+  test('a legacy file without a name takes the fallback', () async {
+    await identityFile().writeAsString(
+      jsonEncode({'deviceId': 'a' * 64, 'certPem': 'pem', 'keyPem': 'key'}),
     );
 
-    // Other platforms use the PEM pair, which the end-to-end suite exercises
-    // by handshaking. The PKCS#12 container is what iOS alone consumes, so it
-    // cannot be reached by a test here — but it can still be proven
-    // well-formed: BoringSSL parses the same format on every platform, so a
-    // generation bug (rather than an OS difference) surfaces as a throw.
-    expect(
-      () => SecurityContext(withTrustedRoots: false)
-        ..useCertificateChainBytes(utf8.encode(identity.certPem))
-        ..usePrivateKeyBytes(utf8.encode(identity.keyPem)),
-      returnsNormally,
+    final identity = await SyncDeviceIdentity.loadOrCreate(
+      directory,
+      fallbackName: 'fallback-name',
     );
-    expect(
-      () => SecurityContext(withTrustedRoots: false).usePrivateKeyBytes(
-        base64Decode(identity.p12Base64),
-        password: SyncDeviceIdentity.p12Password,
-      ),
-      returnsNormally,
+    expect(identity.deviceId, 'a' * 64);
+    expect(identity.name, 'fallback-name');
+  });
+
+  test('a malformed id is replaced, never repaired', () async {
+    // The id is a device's name in every checkpoint; one this file cannot
+    // prove is one the peer records cannot either.
+    for (final badId in ['not-a-real-id', 'a' * 63, 'g' * 64, 'A' * 64]) {
+      await identityFile().writeAsString(
+        jsonEncode({'deviceId': badId, 'name': 'stale'}),
+      );
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'fresh',
+      );
+
+      expect(
+        identity.deviceId,
+        matches(RegExp(r'^[0-9a-f]{64}$')),
+        reason: 'a $badId id had to be replaced',
+      );
+      expect(identity.deviceId, isNot(badId));
+      final json = await readJson();
+      expect(json['deviceId'], identity.deviceId);
+      expect(json['name'], 'stale', reason: 'the name is still readable');
+    }
+  });
+
+  test('a file that is not a JSON object is replaced', () async {
+    for (final text in ['', '{not json', '[]', '"a string"']) {
+      await identityFile().writeAsString(text);
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'fresh',
+      );
+
+      expect(identity.deviceId, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(identity.name, 'fresh');
+      expect(await readJson(), containsPair('deviceId', identity.deviceId));
+    }
+  });
+
+  test('a blank fallback name still names the device', () async {
+    for (final fallback in ['', '   ', '\n']) {
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: fallback,
+      );
+      expect(identity.name, 'Cuplivo');
+    }
+  });
+
+  test(
+    'a stored blank name is replaced by the fallback and trimmed names win',
+    () async {
+      await identityFile().writeAsString(
+        jsonEncode({'deviceId': 'b' * 64, 'name': '   '}),
+      );
+      final blank = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'fallback',
+      );
+      expect(blank.name, 'fallback');
+
+      await identityFile().writeAsString(
+        jsonEncode({'deviceId': 'b' * 64, 'name': '  laptop  '}),
+      );
+      final named = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'fallback',
+      );
+      expect(named.name, 'laptop');
+    },
+  );
+
+  test('persist writes the renamed identity in the current shape', () async {
+    final identity = await SyncDeviceIdentity.loadOrCreate(
+      directory,
+      fallbackName: 'device-a',
     );
+    identity.name = 'renamed';
+    await identity.persist(identityFile());
+
+    final json = await readJson();
+    expect(json.keys.toSet(), {'deviceId', 'name', 'createdAtMs'});
+    expect(json['deviceId'], identity.deviceId);
+    expect(json['name'], 'renamed');
   });
 }

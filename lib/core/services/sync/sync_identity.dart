@@ -1,58 +1,44 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:math';
 
-import 'package:basic_utils/basic_utils.dart';
-import 'package:crypto/crypto.dart' as crypto;
-
-/// Per-install sync identity (ADR-0003): a self-signed certificate IS the
-/// device identity — `deviceId` is the SHA-256 of its DER encoding, and the
-/// certificate doubles as the TLS credential so pairing = certificate pinning.
+/// Per-install sync identity.
 ///
-/// Generated lazily on first use and stored under the app's `sync/` directory,
-/// which is deliberately outside the backup face: the private key must never
-/// travel in a backup or a sync payload.
+/// The identity is deliberately thin now that tailcat owns the connection: the
+/// transport identifies and authenticates a peer, so the only facts sync itself
+/// needs are a stable [deviceId] (peer record keys, checkpoints, manifests and
+/// the deterministic merge tie-break all key on it) and the human-readable
+/// [name].
+///
+/// There is no key material here. It used to hold a self-signed certificate and
+/// its private key, because that certificate *was* the transport's identity:
+/// its SHA-256 was the deviceId and pairing pinned it. tailcat's tunnel
+/// authenticates the peer instead, and the address-embedded node key is the
+/// identity the transport checks, so the certificate was deleted with the rest
+/// of the LAN connection layer (ADR-0022).
+///
+/// Stored under the app's `sync/` directory, which is outside the backup face:
+/// a deviceId is device-local by definition.
 class SyncDeviceIdentity {
   final String deviceId;
-  final String certPem;
-  final String keyPem;
-
-  /// PKCS#12 container holding the same key and certificate, base64 (standard
-  /// alphabet). iOS is the reason it exists: `SecurityContext` there accepts
-  /// only PKCS#12, and in a single `usePrivateKey` call rather than the
-  /// certificate-chain + private-key pair. Every other platform uses the PEM
-  /// fields directly.
-  final String p12Base64;
-
   String name;
 
-  /// Password on the PKCS#12 blob. It sits beside the unprotected private key
-  /// in the same file, so it is a container format requirement, not a secret.
-  static const p12Password = 'cuplivo-sync';
+  SyncDeviceIdentity._({required this.deviceId, required this.name});
 
-  SyncDeviceIdentity._({
-    required this.deviceId,
-    required this.certPem,
-    required this.keyPem,
-    required this.p12Base64,
-    required this.name,
-  });
+  /// A deviceId is 64 lowercase hex characters — the shape this file has always
+  /// written, so an id minted by the certificate era stays valid and keeps every
+  /// checkpoint keyed to it.
+  static final RegExp _deviceIdPattern = RegExp(r'^[0-9a-f]{64}$');
 
-  static String _deviceIdForCertPem(String certPem) => crypto.sha256
-      .convert(CryptoUtils.getBytesFromPEMString(certPem))
-      .toString();
-
-  static String _p12For(String keyPem, String certPem) => base64Encode(
-    Pkcs12Utils.generatePkcs12(
-      keyPem,
-      [certPem],
-      password: p12Password,
-      friendlyName: 'cuplivo-sync',
-    ),
-  );
-
-  /// Loads the identity from [directory]/identity.json, creating it on first
+  /// Loads the identity from `directory/identity.json`, creating it on first
   /// use. [fallbackName] seeds the human-readable device name.
+  ///
+  /// An existing identity written before the tailcat takeover still carries
+  /// `certPem`/`keyPem`/`p12Base64`. Its `deviceId` is kept — it is a random
+  /// value derived once from the certificate, and it names this device in every
+  /// peer record and checkpoint — while the key material is dropped: the file is
+  /// rewritten in the current shape, which is what makes the old certificate
+  /// bytes disappear from disk.
   static Future<SyncDeviceIdentity> loadOrCreate(
     Directory directory, {
     required String fallbackName,
@@ -61,83 +47,67 @@ class SyncDeviceIdentity {
       '${directory.path}${Platform.pathSeparator}identity.json',
     );
     if (await file.exists()) {
-      final map = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      final certPem = map['certPem'] as String;
-      final keyPem = map['keyPem'] as String;
-      final identity = SyncDeviceIdentity._(
-        deviceId: map['deviceId'] as String,
-        certPem: certPem,
-        keyPem: keyPem,
-        // Rebuilt when absent rather than refusing the identity: the PEM pair
-        // is the source of truth and the container is derived from it.
-        p12Base64: (map['p12Base64'] as String?) ?? _p12For(keyPem, certPem),
-        name: (map['name'] as String?) ?? fallbackName,
-      );
-      if (_deviceIdForCertPem(identity.certPem) != identity.deviceId) {
-        throw const SyncIdentityException('sync_identity_corrupt');
+      Map<String, dynamic>? map;
+      try {
+        map = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      } on FormatException {
+        map = null;
+      } on TypeError {
+        map = null;
       }
-      return identity;
+      final storedId = map?['deviceId'];
+      if (storedId is String && _deviceIdPattern.hasMatch(storedId)) {
+        final identity = SyncDeviceIdentity._(
+          deviceId: storedId,
+          name: _readName(map, fallbackName),
+        );
+        // Rewriting is not conditional on the old fields: it is what retires
+        // them from disk. The write is idempotent for a current file.
+        await directory.create(recursive: true);
+        await identity.persist(file);
+        return identity;
+      }
+      // An unreadable or shapeless identity is replaced, never repaired from
+      // guesses: a deviceId this file cannot prove is a deviceId the peer
+      // records cannot either.
     }
 
-    final keyPair = CryptoUtils.generateRSAKeyPair(keySize: 2048);
-    final privateKey = keyPair.privateKey as RSAPrivateKey;
-    final publicKey = keyPair.publicKey as RSAPublicKey;
-    final csr = X509Utils.generateRsaCsrPem(
-      {'CN': 'cuplivo-sync'},
-      privateKey,
-      publicKey,
-    );
-    final certPem = X509Utils.generateSelfSignedCertificate(
-      privateKey,
-      csr,
-      // ~20 years; the certificate is pinned by hash, not by expiry windows.
-      7300,
-      serialNumber: DateTime.now().microsecondsSinceEpoch.toString(),
-    );
-    final keyPem = CryptoUtils.encodeRSAPrivateKeyToPem(privateKey);
     final identity = SyncDeviceIdentity._(
-      deviceId: _deviceIdForCertPem(certPem),
-      certPem: certPem,
-      keyPem: keyPem,
-      p12Base64: _p12For(keyPem, certPem),
-      name: fallbackName,
+      deviceId: _newDeviceId(),
+      name: _sanitizeName(fallbackName),
     );
     await directory.create(recursive: true);
-    await file.writeAsString(jsonEncode(identity._toJson()));
+    await identity.persist(file);
     return identity;
+  }
+
+  static String _readName(Map<String, dynamic>? map, String fallback) {
+    final stored = map?['name'];
+    if (stored is! String) return _sanitizeName(fallback);
+    final trimmed = stored.trim();
+    return trimmed.isEmpty ? _sanitizeName(fallback) : trimmed;
+  }
+
+  static String _sanitizeName(String raw) {
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? 'Cuplivo' : trimmed;
+  }
+
+  /// 32 random bytes as lowercase hex. A tie-break in the merge compares
+  /// deviceIds lexicographically, so the id must be fixed-width and lowercase.
+  static String _newDeviceId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
   }
 
   Map<String, dynamic> _toJson() => {
     'deviceId': deviceId,
-    'certPem': certPem,
-    'keyPem': keyPem,
-    'p12Base64': p12Base64,
     'name': name,
     'createdAtMs': DateTime.now().millisecondsSinceEpoch,
   };
 
   Future<void> persist(File file) => file.writeAsString(jsonEncode(_toJson()));
-
-  /// DER bytes of the certificate, for pinning checks.
-  Uint8List get certDer => CryptoUtils.getBytesFromPEMString(certPem);
-
-  /// The TLS credential. `useCertificateChainBytes`/`usePrivateKeyBytes` read
-  /// PEM (or PKCS#12) containers — passing the DER bytes of the certificate
-  /// fails the handshake at startup with `BAD_PKCS12_DATA`; iOS accepts only
-  /// the PKCS#12 form.
-  SecurityContext buildContext() {
-    final context = SecurityContext(withTrustedRoots: false);
-    if (Platform.isIOS) {
-      context.usePrivateKeyBytes(
-        base64Decode(p12Base64),
-        password: p12Password,
-      );
-    } else {
-      context.useCertificateChainBytes(utf8.encode(certPem));
-      context.usePrivateKeyBytes(utf8.encode(keyPem));
-    }
-    return context;
-  }
 }
 
 class SyncIdentityException implements Exception {

@@ -460,7 +460,7 @@ class SettingsSearchIndex {
       (l) => l.settingsPageSync,
       page: true,
       keywords:
-          'lan sync remote tailcat device pair pairing local network 局域网 區域網路 同步 配对 配對 设备 裝置 局域网同步 远程 遠端',
+          'sync tailcat device pair pairing direct relay tunnel 同步 配对 配對 设备 裝置 直连 直連 中继 中繼 隧道',
     );
     if (!desktop) {
       add(

@@ -4,15 +4,13 @@ import 'package:intl/intl.dart';
 import '../../core/providers/sync_provider.dart';
 import '../../core/services/sync/sync_engine.dart';
 import '../../core/services/sync/sync_models.dart';
-import '../../core/services/sync/sync_pair_qr.dart';
-import '../../core/services/sync/sync_transport.dart';
 import '../../core/services/sync/tailcat_pair_qr.dart';
 import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/utils/format_bytes.dart';
 
-/// Localized text for the LAN sync surface. Pure mapping — no widget state,
-/// so both the mobile page and the desktop pane render identical wording.
+/// Localized text for the sync surface. Pure mapping — no widget state, so the
+/// mobile page and the desktop pane render identical wording.
 
 String syncPlatformLabel(AppLocalizations l10n, String platform) {
   switch (platform) {
@@ -44,90 +42,40 @@ IconData syncPlatformIcon(String platform) {
   }
 }
 
-String syncPairErrorMessage(AppLocalizations l10n, SyncPairOutcome outcome) {
-  switch (outcome.errorCode) {
-    case 'invalid_pin':
-      return l10n.lanSyncPairErrorInvalidPin;
-    case 'no_certificate':
-      return l10n.lanSyncPairErrorNoCertificate;
-    case 'id_mismatch':
-      return l10n.lanSyncPairErrorIdMismatch;
-    case 'fingerprint_mismatch':
-      return l10n.lanSyncPairErrorFingerprintMismatch;
-    case 'no_endpoint_in_qr':
-      return l10n.lanSyncPairErrorNoEndpointInQr;
-    case 'no_listener':
-      return l10n.lanSyncPairErrorNoListener;
-    case 'busy':
-      return l10n.lanSyncPairErrorBusy;
-    case 'unreachable':
-      return l10n.lanSyncPairErrorUnreachable;
-    default:
-      return l10n.lanSyncPairErrorUnknown(
-        outcome.errorDetail ?? outcome.errorCode ?? 'unknown',
-      );
-  }
-}
-
 /// The digits of a typed pairing code. The app shows the code as `123 456`, so
 /// the space a user copies from the screen is not a wrong code.
 String normalizePairingCode(String raw) => raw.replaceAll(RegExp(r'\s+'), '');
 
-/// The error for the manual pairing form, or null when it can be submitted.
-/// The address and port are named separately from the code: a mistyped address
-/// must not send the user to re-check the other device's screen.
-String? manualPairingFormError({
-  required AppLocalizations l10n,
-  required String host,
-  required String port,
-  required String pin,
-}) {
-  if (host.trim().isEmpty || int.tryParse(port.trim()) == null) {
-    return l10n.lanSyncPairErrorInvalidAddress;
-  }
-  if (pin.length != 6) return l10n.lanSyncPairErrorInvalidPin;
-  return null;
-}
-
-/// Message for a scanned string that is not a usable pairing QR.
-String syncQrErrorMessage(AppLocalizations l10n, SyncPairQrException error) {
-  switch (error.code) {
-    case 'bad_version':
-      return l10n.lanSyncPairErrorQrBadVersion;
-    case 'malformed':
-      return l10n.lanSyncPairErrorInvalidQr;
-    case 'not_pairing_qr':
-    default:
-      return l10n.lanSyncPairErrorNotPairingQr;
-  }
-}
-
-/// Message for a failed remote pairing attempt.
+/// Message for a failed pairing attempt.
 ///
-/// The two codes only a remote attempt produces (`invalid_remote_address`,
-/// `remote_unavailable`) get their own lines; everything a remote attempt can
-/// fail with in common with a LAN one — a wrong PIN, an unreachable device —
-/// reuses the LAN table, which already says what to do about it.
+/// The codes are the provider's stable `mapPairError` vocabulary: `invalid_pin`,
+/// `busy` and `unreachable` are shared with every pairing attempt, while
+/// `remote_unavailable` and `invalid_remote_address` only a tailcat attempt can
+/// produce. Everything else — including a code a newer build adds — falls back
+/// to the generic line with the detail left in the logs.
 String tailcatSyncPairErrorMessage(
   AppLocalizations l10n,
   SyncPairOutcome outcome,
 ) {
   switch (outcome.errorCode) {
-    case 'invalid_remote_address':
-      return l10n.remoteSyncPairErrorInvalidAddress;
+    case 'invalid_pin':
+      return l10n.lanSyncPairErrorInvalidPin;
+    case 'busy':
+      return l10n.lanSyncPairErrorBusy;
+    case 'unreachable':
+      return l10n.lanSyncPairErrorUnreachable;
     case 'remote_unavailable':
       return l10n.remoteSyncPairErrorUnavailable;
-    case 'unknown':
-    case null:
+    case 'invalid_remote_address':
+      return l10n.remoteSyncPairErrorInvalidAddress;
+    default:
       return l10n.remoteSyncPairErrorUnknown(
         outcome.errorDetail ?? outcome.errorCode ?? 'unknown',
       );
-    default:
-      return syncPairErrorMessage(l10n, outcome);
   }
 }
 
-/// Message for a scanned string that is not a remote pairing QR.
+/// Message for a scanned string that is not a pairing QR.
 String tailcatQrErrorMessage(
   AppLocalizations l10n,
   TailcatPairQrException error,
@@ -169,8 +117,6 @@ String syncRefusalMessage(AppLocalizations l10n, SyncRefusalReason reason) {
 /// back to the generic line, with the detail left in the logs.
 String syncFailureMessage(AppLocalizations l10n, SyncFailureReason? reason) {
   switch (reason) {
-    case SyncFailureReason.noEndpoint:
-      return l10n.lanSyncReportNoEndpoint;
     case SyncFailureReason.unreachable:
       return l10n.lanSyncReportUnreachable;
     case SyncFailureReason.timeout:
@@ -186,26 +132,14 @@ String syncFailureMessage(AppLocalizations l10n, SyncFailureReason? reason) {
 /// The label for one beat of a running session: what the card says instead of
 /// a bare spinner while a first sync moves a whole history.
 ///
-/// The dial beat names the address, because that is the one beat that can sit
-/// for seconds on an address that will never answer — an unqualified
-/// "connecting…" turns a diagnosable wait into a mystery. It never names a rank
-/// among candidates: the probe ranked them all at once and the dial only walks
-/// the addresses the probe reached, so "the second of three" would describe an
-/// implementation detail the user cannot act on. A remote (`tcat:`) endpoint is
-/// the exception: its host is the capability to reach the peer, so the beat says
-/// the tunnel is being dialed and nothing more.
+/// The dial beat names the tunnel rather than an address: the peer's tailcat
+/// address is the capability to reach it, so it never reaches a label. A
+/// "connecting…" that names nothing would turn a diagnosable wait into a
+/// mystery, which is why this beat still has its own line.
 String syncPhaseLabel(AppLocalizations l10n, SyncSessionProgress progress) {
   switch (progress.phase) {
     case SyncSessionPhase.connecting:
-      final address = progress.address;
-      if (address == null) return l10n.lanSyncPhaseConnecting;
-      // A remote session dials the peer's tailcat address, which is the
-      // capability to reach that device — a secret, and far too long for a
-      // card's line. The card only needs to say that this wait is the tunnel's.
-      if (address.startsWith(kTailcatHostPrefix)) {
-        return l10n.remoteSyncPhaseConnecting;
-      }
-      return l10n.lanSyncPhaseConnectingTo(address);
+      return l10n.remoteSyncPhaseConnecting;
     case SyncSessionPhase.exchanging:
       return l10n.lanSyncPhaseExchanging;
     case SyncSessionPhase.preparing:
@@ -244,10 +178,10 @@ String syncPhaseLabel(AppLocalizations l10n, SyncSessionProgress progress) {
 /// (its counter chips), a refusal (with the repair gesture that comes with it),
 /// or a failure that is not the routine absence.
 ///
-/// A peer that did not answer is the common case on a LAN — asleep, off the
-/// Wi-Fi — and the card's subtitle already says so. A report row repeating it
-/// would make a routine state look like an incident, and would be the third
-/// place the same fact is written.
+/// A peer that did not answer is the common case — asleep, off the network —
+/// and the card's subtitle already says so. A report row repeating it would
+/// make a routine state look like an incident, and would be the third place the
+/// same fact is written.
 bool syncReportHasRow(SyncPeerReport report) =>
     report.success ||
     report.refusal != null ||
@@ -415,25 +349,3 @@ String _relativeSyncTime(AppLocalizations l10n, Duration elapsed) {
   if (elapsed.inDays < 1) return l10n.lanSyncHoursAgo(elapsed.inHours);
   return l10n.lanSyncDaysAgo(elapsed.inDays);
 }
-
-/// A bare elapsed-time phrase for an endpoint detail row — "8 min ago", "3 d
-/// ago", or "never" when [at] is null. What it does *not* carry is the
-/// sentence around it: these rows are label/value pairs, so the value has to
-/// stand alone.
-String syncElapsedLabel(AppLocalizations l10n, DateTime? at, {DateTime? now}) {
-  if (at == null) return l10n.lanSyncNever;
-  final elapsed = (now ?? DateTime.now()).difference(at.toLocal());
-  // A stamp in the future — a peer whose clock ran ahead — reads as "just now"
-  // rather than as a countdown on a row about the past.
-  if (elapsed.isNegative || elapsed.inMinutes < 1) {
-    return l10n.lanSyncJustNow;
-  }
-  if (elapsed.inDays >= 7) return _syncAbsoluteStamp(at);
-  return _relativeSyncTime(l10n, elapsed);
-}
-
-/// The absolute date an endpoint was added, for the detail's "added" row: which
-/// day it joined is the question ("was this the address the office gave me in
-/// March?"), and the minute it joined never is.
-String syncAddedAtLabel(AppLocalizations l10n, DateTime at) =>
-    DateFormat('yyyy-MM-dd').format(at.toLocal());

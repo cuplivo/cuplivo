@@ -1,136 +1,31 @@
-// The LAN sync listener belongs to the running process, not to a window
-// (#1036).
+// The tailcat listener belongs to the running process, not to a window (#1036).
 //
-// `stop()` used to be registered in the exit-flush registry, and `onExitRequested`
-// runs that registry for a close that only hides to the tray — so hiding the
-// window closed port 9527, with the process still alive. And because `stop()`
-// left `_stopRequested` set, no later `start()` could ever bind again: the panel
-// kept saying "listener not running" until the app was restarted.
+// Two invariants a regression broke once, and the repair paths that keep them
+// true:
 //
-// These are the two invariants that regression broke: an exit *flush* leaves the
-// listener up, and a listener that is down can be started again by the moments
-// the app is usable again (a resume, the panel opening).
+// * an exit *flush* drains writes and leaves the listener up — the window
+//   hiding to the tray is not proof the process is going away (`stop` is
+//   registered with `AppShutdown`, not `AppExitFlush`);
+// * a listener that is down can be started again by the moments the app is
+//   usable again (a resume, the panel opening, the pairing dialog), and a start
+//   requested twice joins the first instead of binding twice.
+//
+// A third rule is at the launch edge: a device that has never paired keeps its
+// listener down — minting keys and joining a relay is the user's opt-in, and
+// opening the panel or scanning a code is where that opt-in happens.
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:Cuplivo/core/database/app_database.dart';
-import 'package:Cuplivo/core/database/business_preferences.dart';
-import 'package:Cuplivo/core/database/business_repository.dart';
-import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/app_exit_flush.dart';
-import 'package:Cuplivo/core/services/chat/chat_service.dart';
-import 'package:Cuplivo/core/services/business_state_reloader.dart';
-import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-class _FakePathProviderPlatform extends PathProviderPlatform {
-  _FakePathProviderPlatform(this.path);
-
-  final String path;
-
-  @override
-  Future<String?> getApplicationSupportPath() async => path;
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-
-  @override
-  Future<String?> getApplicationCachePath() async => '$path/cache';
-
-  @override
-  Future<String?> getTemporaryPath() async => '$path/tmp';
-}
-
-/// One provider over a throwaway database and sync directory.
-class _Harness {
-  _Harness(this.dir);
-
-  final Directory dir;
-  late final AppDatabase database;
-  late final ChatDatabaseRepository repository;
-  late final ChatService chatService;
-  late final BusinessRepository businessRepository;
-  late final BusinessPreferences businessPreferences;
-  SyncProvider? provider;
-
-  /// Builds the provider over a throwaway database and an empty sync directory.
-  ///
-  /// [syncDirectory] and [start] exist for the concurrency test, which has to
-  /// hold the directory future open and call `start()` itself.
-  Future<SyncProvider> startProvider({
-    Future<Directory> Function()? syncDirectory,
-    bool start = true,
-  }) async {
-    database = AppDatabase(NativeDatabase.memory());
-    repository = ChatDatabaseRepository(database);
-    await repository.ensureReady();
-    businessRepository = BusinessRepository(database);
-    businessPreferences = BusinessPreferences(businessRepository);
-    await businessPreferences.load();
-    chatService = ChatService(existingRepository: repository);
-    await chatService.init();
-    final started = SyncProvider(
-      chatService: chatService,
-      repository: repository,
-      businessRepository: businessRepository,
-      businessPreferences: businessPreferences,
-      reloader: BusinessStateReloader(businessPreferences),
-      syncDirectory: syncDirectory ?? () async => dir,
-      // No NIC: the address list is not what these tests are about.
-      addressSource: () async => const [],
-      endpointProbe: (host, port) async {},
-    );
-    provider = started;
-    if (start) await started.start();
-    return started;
-  }
-
-  Future<void> dispose() async {
-    final started = provider;
-    if (started != null) {
-      await started.stop();
-      started.dispose();
-    }
-    await chatService.close();
-    await repository.close();
-  }
-}
-
-Future<void> _waitUntil(Future<bool> Function() condition) async {
-  // Shorter than the default per-test timeout on purpose: a condition that
-  // never becomes true has to fail with this message, not with a bare timeout.
-  final deadline = DateTime.now().add(const Duration(seconds: 10));
-  while (!await condition()) {
-    if (DateTime.now().isAfter(deadline)) {
-      throw StateError('condition never became true');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-  }
-}
-
-/// Whether anything is listening on [port] at all. A sync request would need the
-/// pinned certificate; "the socket accepts a connection" is exactly the
-/// statement these tests make — the port stopped listening in #1036.
-Future<bool> _portAcceptsConnections(int port) async {
-  Socket? socket;
-  try {
-    socket = await Socket.connect(
-      '127.0.0.1',
-      port,
-      timeout: const Duration(seconds: 2),
-    );
-    return true;
-  } catch (_) {
-    return false;
-  } finally {
-    socket?.destroy();
-  }
-}
+import '../services/sync/sync_test_support.dart';
+import 'sync_provider_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -138,17 +33,14 @@ void main() {
 
   late Directory root;
   late PathProviderPlatform previousPathProvider;
-  late _Harness harness;
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('cuplivo_listener_life_');
     previousPathProvider = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _FakePathProviderPlatform(root.path);
-    harness = _Harness(root);
+    PathProviderPlatform.instance = FakeSyncPathProvider(root.path);
   });
 
   tearDown(() async {
-    await harness.dispose();
     PathProviderPlatform.instance = previousPathProvider;
     AppExitFlush.debugReset();
     AppShutdown.debugReset();
@@ -157,117 +49,225 @@ void main() {
     } catch (_) {}
   });
 
-  test('an exit flush leaves the listener running', () async {
-    final provider = await harness.startProvider();
-    final port = provider.port;
-    expect(provider.started, isTrue);
-    expect(port, isNotNull);
-    expect(
-      await _portAcceptsConnections(port!),
-      isTrue,
-      reason: 'the listener is up before the flush',
+  test('a device that has never paired stays down at launch', () async {
+    final harness = SyncProviderHarness(root: root, label: 'fresh');
+    await harness.setUp();
+    addTearDown(harness.dispose);
+
+    // `start()` ran: it resolved the identity and built the service, and asked
+    // whether this device ever started tailcat. It did not mint keys or join a
+    // relay for an app that has not opted into sync.
+    expect(harness.provider.started, isFalse);
+    expect(harness.provider.starting, isFalse);
+    expect(harness.provider.startError, isNull);
+    expect(harness.service.hasIdentityCalls, 1);
+    expect(harness.service.startCalls, 0);
+    expect(harness.provider.remoteAddress, isNull);
+  });
+
+  test('a device with keys is listening from launch', () async {
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'paired',
+      hasKeys: true,
     );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+
+    expect(harness.provider.started, isTrue);
+    expect(harness.provider.remoteAddress, isNotNull);
+    expect(harness.service.startCalls, 1);
+    expect(await listenerAnswers(harness.service.port!), isTrue);
+    // The engine advertises this address in every pairing request and dials
+    // peers through the service's transport; both come from the running epoch.
+    expect(
+      harness.provider.engine!.localAddress,
+      harness.provider.remoteAddress,
+    );
+  });
+
+  test('an exit flush leaves the listener running', () async {
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'flush',
+      hasKeys: true,
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    final address = harness.provider.remoteAddress;
+    expect(harness.provider.started, isTrue);
 
     // Exactly what `AppLifecycleListener.onExitRequested` runs for a close that
     // only hides the window.
     await AppExitFlush.flushAll();
 
     expect(
-      provider.started,
+      harness.provider.started,
       isTrue,
       reason: 'a flush drains writes; it must not tear the listener down',
     );
-    expect(provider.port, port);
-    expect(await _portAcceptsConnections(port), isTrue);
+    expect(harness.provider.remoteAddress, address);
+    expect(harness.service.stopCalls, 0);
+    expect(await listenerAnswers(harness.service.port!), isTrue);
   });
 
-  test('the listener can be started again after a stop', () async {
-    final provider = await harness.startProvider();
-    expect(provider.started, isTrue);
+  test('opening the panel brings a first-time device up', () async {
+    // The panel is where the pairing QR is opened; that is the user's opt-in,
+    // so unlike the launch path it is allowed to mint the keys.
+    final harness = SyncProviderHarness(root: root, label: 'panel-first');
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    expect(harness.provider.started, isFalse);
 
-    await provider.stop();
-    expect(provider.started, isFalse);
-    expect(provider.port, isNull);
+    await harness.provider.ensureListening();
 
-    await provider.start();
-
-    expect(
-      provider.started,
-      isTrue,
-      reason: 'a real stop must not make the provider unstartable forever',
-    );
-    expect(provider.port, isNotNull);
-    expect(await _portAcceptsConnections(provider.port!), isTrue);
+    expect(harness.provider.started, isTrue);
+    expect(harness.service.startCalls, 1);
+    expect(harness.provider.remoteAddress, isNotNull);
   });
 
-  test('a resume restarts a listener that is down', () async {
-    final provider = await harness.startProvider();
-    await provider.stop();
-    expect(provider.started, isFalse);
-
-    // The tray restore path: the window is shown again and the engine reports
-    // `resumed`.
-    provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
-
-    await _waitUntil(() async => provider.started);
-    expect(provider.port, isNotNull);
-    expect(await _portAcceptsConnections(provider.port!), isTrue);
-  });
-
-  test('a resume leaves a running listener alone', () async {
-    final provider = await harness.startProvider();
-    final port = provider.port;
-
-    provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-
-    expect(provider.port, port, reason: 'no rebind on every focus gain');
-  });
-
-  // `start()` is called from more than one moment (the launch callback, a
-  // resume, the panel opening), so two of them can land together. This covers
-  // the `_startFuture` join: the second call arrives after the first start's
-  // future exists, so it waits on that future instead of beginning its own.
   test(
-    'a second start while one is in flight does not begin another',
+    'ensureListening does not start a listener that is already up',
     () async {
-      var directoryReads = 0;
-      final gate = Completer<Directory>();
-      final provider = await harness.startProvider(
-        syncDirectory: () {
-          directoryReads++;
-          return gate.future;
-        },
-        start: false,
+      final harness = SyncProviderHarness(
+        root: root,
+        label: 'ensure',
+        hasKeys: true,
       );
+      await harness.setUp();
+      addTearDown(harness.dispose);
+      expect(harness.service.startCalls, 1);
 
-      final first = provider.start();
-      // `_start`'s synchronous prefix is what sets these, so the first start is
-      // in flight without any pumping.
-      expect(directoryReads, 1);
-      expect(provider.starting, isTrue);
+      await harness.provider.ensureListening();
+      await harness.provider.ensureListening();
 
-      final second = provider.start();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      expect(
-        directoryReads,
-        1,
-        reason: 'the second start must join the first, not begin its own',
-      );
-      expect(provider.starting, isTrue);
-
-      gate.complete(harness.dir);
-      await Future.wait([first, second]);
-
-      expect(provider.started, isTrue);
-      expect(provider.port, isNotNull);
-      expect(directoryReads, 1);
+      expect(harness.service.startCalls, 1);
+      expect(harness.provider.started, isTrue);
     },
   );
 
-  // The other guard, and the one the test above cannot reach: `_start` notifies
-  // its listeners *before* its first `await`, which is before `_startFuture`
+  test('the listener can be started again after a stop', () async {
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'restart',
+      hasKeys: true,
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    expect(harness.provider.started, isTrue);
+
+    await harness.provider.stop();
+    expect(harness.provider.started, isFalse);
+    expect(harness.provider.remoteAddress, isNull);
+    expect(harness.provider.engine, isNull);
+    expect(harness.service.stopCalls, 1);
+
+    await harness.provider.start();
+
+    expect(
+      harness.provider.started,
+      isTrue,
+      reason: 'a real stop must not make the provider unstartable forever',
+    );
+    expect(harness.provider.remoteAddress, isNotNull);
+    expect(harness.service.startCalls, 2);
+    expect(await listenerAnswers(harness.service.port!), isTrue);
+  });
+
+  test('a resume restarts a listener that is down', () async {
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'resume-down',
+      hasKeys: true,
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    await harness.provider.stop();
+    expect(harness.provider.started, isFalse);
+
+    // The tray restore path: the window is shown again and the engine reports
+    // `resumed`.
+    harness.provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+    await waitUntil(
+      () async => harness.provider.started,
+      what: 'the resume brought the listener back',
+    );
+    expect(harness.provider.remoteAddress, isNotNull);
+    expect(await listenerAnswers(harness.service.port!), isTrue);
+  });
+
+  test('a resume leaves a running listener alone', () async {
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'resume-up',
+      hasKeys: true,
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    final address = harness.provider.remoteAddress;
+
+    harness.provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(
+      harness.provider.remoteAddress,
+      address,
+      reason: 'no rebind on focus',
+    );
+    expect(harness.service.startCalls, 1);
+  });
+
+  // `start()` is called from more than one moment (the launch callback, a
+  // resume, the panel opening, a pairing dialog), so two of them can land
+  // together. This covers the `_setupFuture` join: the second call arrives after
+  // the first start's future exists, so it waits on that future instead of
+  // beginning its own.
+  test('a second start while one is in flight does not begin another', () async {
+    var directoryReads = 0;
+    final gate = Completer<Directory>();
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'join',
+      autoStart: false,
+      syncDirectory: () {
+        directoryReads++;
+        return gate.future;
+      },
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+
+    final first = harness.provider.start();
+    // `_setup`'s synchronous prefix is what sets these, so the first start is in
+    // flight without any pumping.
+    expect(directoryReads, 1);
+    expect(harness.provider.starting, isTrue);
+
+    final second = harness.provider.start();
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      directoryReads,
+      1,
+      reason: 'the second start must join the first, not begin its own',
+    );
+    expect(harness.provider.starting, isTrue);
+
+    gate.complete(harness.dir);
+    await Future.wait([first, second]);
+
+    // A concurrent caller is one of the "app is usable" moments (a resume, a
+    // panel, the pairing dialog), so the joined start brings the listener up on
+    // a first-time device — but the setup ran exactly once.
+    expect(directoryReads, 1);
+    expect(harness.provider.started, isTrue);
+    expect(harness.provider.starting, isFalse);
+    expect(harness.provider.startError, isNull);
+    expect(harness.service.startCalls, 1);
+  });
+
+  // The other guard, and the one the test above cannot reach: `_setup` notifies
+  // its listeners *before* its first `await`, which is before `_setupFuture`
   // exists. A listener that asks for a start from inside that notification is
   // stopped by `starting` alone; delete that term and this records two starts.
   test(
@@ -275,22 +275,26 @@ void main() {
     () async {
       var directoryReads = 0;
       final gate = Completer<Directory>();
-      final provider = await harness.startProvider(
+      final harness = SyncProviderHarness(
+        root: root,
+        label: 'reentrant',
+        autoStart: false,
         syncDirectory: () {
           directoryReads++;
           return gate.future;
         },
-        start: false,
       );
+      await harness.setUp();
+      addTearDown(harness.dispose);
 
       var reentered = false;
-      provider.addListener(() {
-        if (reentered || !provider.starting) return;
+      harness.provider.addListener(() {
+        if (reentered || !harness.provider.starting) return;
         reentered = true;
-        unawaited(provider.start());
+        unawaited(harness.provider.start());
       });
 
-      final first = provider.start();
+      final first = harness.provider.start();
 
       expect(
         reentered,
@@ -302,24 +306,40 @@ void main() {
       gate.complete(harness.dir);
       await first;
 
-      expect(provider.started, isTrue);
       expect(
         directoryReads,
         1,
         reason: 'the re-entrant request must not begin a second start',
       );
+      expect(
+        harness.service.hasIdentityCalls,
+        1,
+        reason: 'a second setup would ask the service about its keys again',
+      );
+      expect(harness.provider.startError, isNull);
     },
   );
 
   test('opening the panel restarts a listener that is down', () async {
-    final provider = await harness.startProvider();
-    await provider.stop();
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'panel-repair',
+      hasKeys: true,
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    await harness.provider.stop();
+    expect(harness.provider.started, isFalse);
 
-    provider.panelOpened();
+    harness.provider.panelOpened();
 
-    await _waitUntil(() async => provider.started);
-    provider.panelClosed();
-  }, timeout: const Timeout(Duration(minutes: 2)));
+    await waitUntil(
+      () async => harness.provider.started,
+      what: 'opening the panel repaired the listener',
+    );
+    harness.provider.panelClosed();
+    expect(harness.service.startCalls, 2);
+  });
 
   test('a store that could not be opened is opened again, not cached', () async {
     // The store is created once and shared, which is what keeps the MCP form and
@@ -328,25 +348,31 @@ void main() {
     // panel's repair path, and every later hold write would keep getting the
     // same rejected future. The retry is the whole point of the repair path.
     var directoryReads = 0;
-    final provider = await harness.startProvider(
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'store-retry',
       syncDirectory: () async {
         directoryReads++;
         throw const FileSystemException('no directory');
       },
-      start: false,
     );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+
+    expect(harness.provider.started, isFalse);
+    expect(harness.provider.startError, isNotNull);
 
     await expectLater(
-      provider.readLocalOnlyKeys(),
+      harness.provider.readLocalOnlyKeys(),
       throwsA(isA<FileSystemException>()),
     );
     await expectLater(
-      provider.setLocalOnly('mcp_server_rows\u0000m1', true),
+      harness.provider.setLocalOnly('mcp_server_rows\u0000m1', true),
       throwsA(isA<FileSystemException>()),
     );
     expect(
       directoryReads,
-      2,
+      3,
       reason: 'each attempt has to resolve the root again',
     );
   });

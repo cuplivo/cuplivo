@@ -9,17 +9,22 @@ import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
+import 'package:Cuplivo/core/services/sync/sync_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'sync_test_support.dart';
 
 /// The lanes one listener serves, what may run beside what, and what a request's
 /// budget is spent on at both ends.
 ///
-/// These cells use a real [SyncServer] over loopback TLS and a handler that
-/// answers instantly, so what they measure is the *lane*, not an engine: a
-/// request whose body never finishes arriving holds the write lane for as long
-/// as the test likes, and every other request is observed against that. The last
-/// cell turns the same trick around: a peer that accepts a push and never reads
-/// it is what a transfer budget is for.
+/// These cells use a real [SyncServer] on a plain loopback `ServerSocket` (the
+/// tailcat takeover deleted the LAN TLS layer, so the listener speaks plain
+/// HTTP inside the tunnel) and a handler that answers instantly, so what they
+/// measure is the *lane*, not an engine: a request whose body never finishes
+/// arriving holds the write lane for as long as the test likes, and every other
+/// request is observed against that. The last cell turns the same trick around:
+/// a peer that accepts a push and never reads it is what a transfer budget is
+/// for.
 ///
 /// The engine-level halves of the same table (a ring of three devices, a
 /// cancelled handler that must not write) live in
@@ -36,6 +41,7 @@ void main() {
   const blobHash =
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
+  /// The device identity a [SyncClient] needs; no transport reads it.
   late SyncDeviceIdentity identity;
   late Directory root;
 
@@ -53,6 +59,19 @@ void main() {
     } catch (_) {}
   });
 
+  /// A transport that treats its only address as [port] on loopback: the
+  /// client-side cells talk to a bare `HttpServer` peer this way.
+  SyncTransport fixedTransport(int port) => _FixedTransport(port);
+
+  SyncClientSession openSession(
+    int port, {
+    Duration blobDeadline = kSyncBlobDeadline,
+  }) => SyncClient(identity: identity, transport: fixedTransport(port))
+      .openSession(
+        testPeerRecord(deviceId: peerId, secret: secret),
+        blobDeadline: blobDeadline,
+      );
+
   Future<SyncServer> startServer(
     _RecordingHandler handler, {
     Duration? deadline,
@@ -61,7 +80,6 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('sync-admission-');
     final store = SyncStore(directory);
     final server = SyncServer(
-      identity: identity,
       store: store,
       handler: handler,
       deadlineFor: deadlineFor ?? (deadline == null ? null : (_) => deadline),
@@ -72,31 +90,20 @@ void main() {
         await directory.delete(recursive: true);
       } catch (_) {}
     });
-    final port = await server.start(address: '127.0.0.1', requestedPort: 0);
+    final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    await server.start(listener);
     // After start(): it reloads the peer set from the store, so a record
     // remembered before the bind would be cleared.
-    server.rememberPeer(
-      SyncPeerRecord(
-        deviceId: peerId,
-        certPem: '',
-        secret: secret,
-        name: 'peer',
-        platform: 'test',
-      ),
-    );
-    expect(port, greaterThan(0));
+    server.rememberPeer(testPeerRecord(deviceId: peerId, secret: secret));
+    expect(server.port, greaterThan(0));
     return server;
   }
 
   /// Holds the write lane with a request that announced a body and then stopped
   /// sending it. The handler is never reached, so nothing but the lane is
   /// occupied — which is exactly the state a twenty-minute push beat leaves.
-  Future<SecureSocket> holdWriteLane(int port) async {
-    final socket = await SecureSocket.connect(
-      '127.0.0.1',
-      port,
-      onBadCertificate: (_) => true,
-    );
+  Future<Socket> holdWriteLane(int port) async {
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
     addTearDown(socket.destroy);
     socket.write(
       'PUT /sync/subtrees HTTP/1.1\r\n'
@@ -116,7 +123,7 @@ void main() {
   }
 
   HttpClient client() {
-    final http = HttpClient()..badCertificateCallback = (_, _, _) => true;
+    final http = HttpClient();
     addTearDown(() => http.close(force: true));
     return http;
   }
@@ -128,7 +135,7 @@ void main() {
 
   Future<HttpClientResponse> getBlob(HttpClient http, int port) async {
     final request = await http.getUrl(
-      Uri.parse('https://127.0.0.1:$port${SyncServer.blobPathPrefix}$blobHash'),
+      Uri.parse('http://127.0.0.1:$port${SyncServer.blobPathPrefix}$blobHash'),
     );
     authenticate(request);
     return request.close();
@@ -139,7 +146,7 @@ void main() {
     int port,
   ) async {
     final request = await http.postUrl(
-      Uri.parse('https://127.0.0.1:$port${SyncServer.workspaceFilePath}'),
+      Uri.parse('http://127.0.0.1:$port${SyncServer.workspaceFilePath}'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -198,7 +205,7 @@ void main() {
 
     final http = client();
     final request = await http.getUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     authenticate(request);
     final response = await request.close().timeout(const Duration(seconds: 2));
@@ -217,7 +224,7 @@ void main() {
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -237,7 +244,7 @@ void main() {
 
     final http = client();
     final request = await http.getUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/nothing-here'),
+      Uri.parse('http://127.0.0.1:${server.port!}/nothing-here'),
     );
     final response = await request.close().timeout(const Duration(seconds: 2));
     await response.drain<void>();
@@ -259,7 +266,7 @@ void main() {
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -297,7 +304,7 @@ void main() {
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -307,10 +314,12 @@ void main() {
     await response.drain<void>();
 
     expect(response.statusCode, HttpStatus.gatewayTimeout);
-    expect(
-      handler.helloGateLostWhenReleased,
-      isTrue,
-      reason: 'the handler must be able to see that its budget is gone',
+    // The 504 is written from the server's own deadline, so the handler's
+    // observation of the same loss may land a turn later: poll for it instead
+    // of assuming the two callbacks ran in one order.
+    await waitUntil(
+      () async => handler.helloGateLostWhenReleased == true,
+      what: 'the handler saw that its budget was gone',
     );
   });
 
@@ -320,12 +329,7 @@ void main() {
     // the session behind it) pending forever. The budget belongs to the whole
     // transfer, and the request is aborted when it runs out — a `.timeout` alone
     // leaves the socket open for the next request to queue behind.
-    final peer = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      identity.buildContext(),
-      requestClientCertificate: false,
-    );
+    final peer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => peer.close(force: true));
     // Accepted and never read: this is the peer that stops reading, and the
     // socket's own buffers are what the client gets to fill.
@@ -336,16 +340,8 @@ void main() {
     final payload = File('${directory.path}${Platform.pathSeparator}x.bin');
     await payload.writeAsBytes(List.filled(32 * 1024 * 1024, 7));
 
-    final session = SyncClient(identity: identity).openSession(
-      SyncPeerRecord(
-        deviceId: identity.deviceId,
-        certPem: identity.certPem,
-        secret: secret,
-        name: 'self',
-        platform: 'test',
-      ),
-      host: '127.0.0.1',
-      port: peer.port,
+    final session = openSession(
+      peer.port,
       blobDeadline: const Duration(milliseconds: 500),
     );
     addTearDown(session.close);
@@ -403,12 +399,12 @@ void main() {
       'deviceId': identity.deviceId,
       'deviceName': 'stranger',
       'platform': 'test',
-      'certPem': identity.certPem,
+      'address': testTailcatAddress('initiator'),
     });
 
     Future<HttpClientResponse> postPair() async {
       final request = await http.postUrl(
-        Uri.parse('https://127.0.0.1:${server.port!}/pair'),
+        Uri.parse('http://127.0.0.1:${server.port!}/pair'),
       );
       request.headers.contentType = ContentType.json;
       request.write(pairBody);
@@ -445,7 +441,7 @@ void main() {
     expect(blob.statusCode, HttpStatus.notFound);
 
     final hello = await http.postUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     authenticate(hello);
     hello.headers.contentType = ContentType.json;
@@ -473,7 +469,7 @@ void main() {
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     request.headers.set(SyncServer.deviceHeader, 'stranger');
     request.headers.set(SyncServer.tokenHeader, 'not-the-secret');
@@ -505,7 +501,7 @@ void main() {
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -537,12 +533,7 @@ void main() {
     // A refusal is drained so the connection can be reused, and a body that then
     // stops arriving used to leave that drain pending forever — the peer had
     // answered, and the caller still hung.
-    final peer = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      identity.buildContext(),
-      requestClientCertificate: false,
-    );
+    final peer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => peer.close(force: true));
     peer.listen((request) {
       request.response.statusCode = HttpStatus.notFound;
@@ -555,16 +546,8 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     final destination = File('${directory.path}${Platform.pathSeparator}x.bin');
 
-    final session = SyncClient(identity: identity).openSession(
-      SyncPeerRecord(
-        deviceId: identity.deviceId,
-        certPem: identity.certPem,
-        secret: secret,
-        name: 'self',
-        platform: 'test',
-      ),
-      host: '127.0.0.1',
-      port: peer.port,
+    final session = openSession(
+      peer.port,
       blobDeadline: const Duration(milliseconds: 400),
     );
     addTearDown(session.close);
@@ -608,15 +591,6 @@ void main() {
     // itself rests on Dart's evaluation order rather than on a red test.
     final handler = _RecordingHandler();
     final server = await startServer(handler);
-    server.rememberPeer(
-      SyncPeerRecord(
-        deviceId: identity.deviceId,
-        certPem: identity.certPem,
-        secret: secret,
-        name: 'self',
-        platform: 'test',
-      ),
-    );
 
     final directory = await Directory.systemTemp.createTemp(
       'sync-zero-budget-',
@@ -625,18 +599,7 @@ void main() {
     final payload = File('${directory.path}${Platform.pathSeparator}x.bin');
     await payload.writeAsBytes(const [1, 2, 3, 4]);
 
-    final session = SyncClient(identity: identity).openSession(
-      SyncPeerRecord(
-        deviceId: identity.deviceId,
-        certPem: identity.certPem,
-        secret: secret,
-        name: 'self',
-        platform: 'test',
-      ),
-      host: '127.0.0.1',
-      port: server.port!,
-      blobDeadline: Duration.zero,
-    );
+    final session = openSession(server.port!, blobDeadline: Duration.zero);
     addTearDown(session.close);
 
     final zoneErrors = <Object>[];
@@ -675,12 +638,7 @@ void main() {
     // be reused. A peer that writes a refusal and then drops the connection
     // mid-body used to surface as a transport error — the caller learned the
     // network broke when the peer had in fact said "no".
-    final peer = await HttpServer.bindSecure(
-      InternetAddress.loopbackIPv4,
-      0,
-      identity.buildContext(),
-      requestClientCertificate: false,
-    );
+    final peer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => peer.close(force: true));
     peer.listen((request) async {
       await request.drain<void>();
@@ -698,16 +656,8 @@ void main() {
     final payload = File('${directory.path}${Platform.pathSeparator}x.bin');
     await payload.writeAsBytes(const [1, 2, 3, 4]);
 
-    final session = SyncClient(identity: identity).openSession(
-      SyncPeerRecord(
-        deviceId: identity.deviceId,
-        certPem: identity.certPem,
-        secret: secret,
-        name: 'self',
-        platform: 'test',
-      ),
-      host: '127.0.0.1',
-      port: peer.port,
+    final session = openSession(
+      peer.port,
       blobDeadline: const Duration(seconds: 5),
     );
     addTearDown(session.close);
@@ -760,7 +710,7 @@ void main() {
 
     Future<HttpClientResponse> hello() async {
       final request = await http.postUrl(
-        Uri.parse('https://127.0.0.1:${server.port!}/sync/hello'),
+        Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
       );
       authenticate(request);
       request.headers.contentType = ContentType.json;
@@ -808,7 +758,7 @@ void main() {
     final http = client();
     final request = await http.putUrl(
       Uri.parse(
-        'https://127.0.0.1:${server.port!}${SyncServer.workspaceFilePath}',
+        'http://127.0.0.1:${server.port!}${SyncServer.workspaceFilePath}',
       ),
     );
     authenticate(request);
@@ -945,7 +895,7 @@ void main() {
       final http = client();
       final request = await http.openUrl(
         method,
-        Uri.parse('https://127.0.0.1:${server.port!}$path'),
+        Uri.parse('http://127.0.0.1:${server.port!}$path'),
       );
       authenticate(request);
       request.headers.contentType = ContentType.json;
@@ -1057,7 +1007,6 @@ class _RecordingHandler implements SyncServerHandler {
   Future<Object> handleHello(
     String peerDeviceId,
     SyncHello initiatorHello, {
-    String? remoteAddress,
     required SyncAdmission admission,
   }) async {
     hellos++;
@@ -1181,8 +1130,7 @@ class _RecordingHandler implements SyncServerHandler {
 
   @override
   Future<SyncPairAnswer?> handlePair(
-    SyncPairRequest request,
-    String? initiatorHost, {
+    SyncPairRequest request, {
     required SyncAdmission admission,
   }) async {
     pairs++;
@@ -1202,4 +1150,35 @@ class _RecordingHandler implements SyncServerHandler {
     String peerDeviceId, {
     required SyncAdmission admission,
   }) async {}
+}
+
+/// A transport whose only address is one loopback port.
+///
+/// The client-side cells talk to a bare [HttpServer] peer this way: the tunnel
+/// is the production seam, so a client test only has to say where its far end
+/// lives.
+class _FixedTransport implements SyncTransport {
+  _FixedTransport(this.port);
+
+  final int port;
+
+  @override
+  HttpClient httpClientFor(String address) {
+    final client = HttpClient()
+      ..findProxy = ((_) => 'DIRECT')
+      ..connectionTimeout = const Duration(seconds: 10);
+    client.connectionFactory = (uri, proxyHost, proxyPort) async {
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        port,
+        timeout: const Duration(seconds: 10),
+      );
+      return ConnectionTask.fromSocket(socket, () {});
+    };
+    return client;
+  }
+
+  @override
+  Future<SyncTunnelPath> probePath(String address) async =>
+      const SyncTunnelPath(isDirect: true, latencyMs: 1);
 }

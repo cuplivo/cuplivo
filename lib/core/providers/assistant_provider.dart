@@ -67,7 +67,7 @@ class AssistantProvider extends ChangeNotifier {
   /// the read would answer with the *first* assistant instead of the chosen one.
   bool get isLoaded => _isLoaded;
 
-  /// Re-reads assistants after LAN sync wrote business rows outside this
+  /// Re-reads assistants after sync wrote business rows outside this
   /// provider's own write path (ADR-0003 apply → reload).
   Future<void> reloadAfterExternalChange() async {
     await _load();

@@ -1,16 +1,16 @@
 import 'dart:convert';
 
-import 'package:Cuplivo/core/services/sync/sync_pair_qr.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
 import 'package:Cuplivo/core/services/sync/tailcat_pair_qr.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The remote pairing code (ADR-0021, decision 6): a separate scheme from the
-/// LAN QR on purpose, because an old build must answer "not a sync code" rather
-/// than misread it, and the remote address it carries is a capability.
+/// The one pairing code (ADR-0022): the scheme stays `cuplivo-tailcat:v1:` so a
+/// LAN-era build answers "not a sync code" rather than misreading it, and the
+/// body carries `{d, n, a, pin}` — the device identity, its name, the tailcat
+/// address (a capability, hence only in the pairing flow) and the one-shot PIN.
 ///
-/// The scheme is `cuplivo-tailcat:v1:<base64url(JSON)>` with `{d, n, a, pin}`,
-/// where `d` is the same certificate fingerprint the LAN QR pins.
+/// There is no endpoint set in the payload: one peer is one address, and the
+/// LAN-era candidate list is gone with the transport that learned it.
 void main() {
   // SHA-256-sized lowercase hex, as identities produce.
   final deviceId = '0123456789abcdef' * 4;
@@ -41,9 +41,17 @@ void main() {
   String bodyOf(String raw) => raw.substring('cuplivo-tailcat:v1:'.length);
 
   group('wire format', () {
+    test('the scheme is the documented stable prefix', () {
+      expect(TailcatPairQrPayload.scheme, 'cuplivo-tailcat:');
+      expect(
+        payload().toQrString(),
+        startsWith('cuplivo-tailcat:v1:'),
+        reason: 'the version rides inside the scheme',
+      );
+    });
+
     test('the encoded body is the documented {d, n, a, pin} map', () {
       final raw = payload().toQrString();
-      expect(raw, startsWith('cuplivo-tailcat:v1:'));
       expect(jsonDecode(utf8.decode(base64Url.decode(bodyOf(raw)))), {
         'd': deviceId,
         'n': 'desktop',
@@ -60,54 +68,27 @@ void main() {
       expect(parsed.pin, pin);
     });
 
-    test('the only endpoint candidate is the address on the remote port', () {
-      final parsed = TailcatPairQrPayload.parse(payload().toQrString());
-      expect(parsed.endpoints, [(tailcatHost(address), kTailcatRemotePort)]);
-      expect(kTailcatRemotePort, 9527);
-    });
-
-    test('the LAN parser refuses a remote code as a foreign code', () {
-      // The two schemes must not collide: this is the "an old app says not a
-      // sync code" half of decision 6, checked from the other side.
-      expect(
-        () => SyncPairQrPayload.parse(payload().toQrString()),
-        throwsA(
-          isA<SyncPairQrException>().having(
-            (e) => e.code,
-            'code',
-            'not_pairing_qr',
-          ),
-        ),
-      );
+    test('the address normalises like a pasted one', () {
+      final padded = payload(qrAddress: ' $address\n').toQrString();
+      expect(TailcatPairQrPayload.parse(padded).address, address);
     });
   });
 
-  group('a foreign string is not a remote code', () {
-    test('a LAN pairing code is not a remote code', () {
-      final lan = SyncPairQrPayload(
-        deviceId: deviceId,
-        name: 'desktop',
-        endpoints: const [('192.168.1.7', 9527)],
-        pin: pin,
-      );
-      expect(
-        () => TailcatPairQrPayload.parse(lan.toQrString()),
-        throwsQrCode('not_tailcat_qr'),
-      );
-    });
-
-    test('a random string is not a remote code', () {
-      expect(
-        () => TailcatPairQrPayload.parse('hello, this is not a pairing code'),
-        throwsQrCode('not_tailcat_qr'),
-      );
-    });
-
-    test('an empty string is not a remote code', () {
-      expect(
-        () => TailcatPairQrPayload.parse(''),
-        throwsQrCode('not_tailcat_qr'),
-      );
+  group('a foreign string is not a pairing code', () {
+    test('a random string, an empty string and bare JSON are foreign', () {
+      for (final raw in [
+        '',
+        'hello, this is not a pairing code',
+        '192.168.1.7:9527',
+        'cuplivo-lan:v1:eyJkIjoieCJ9',
+        jsonEncode({'d': deviceId, 'a': address, 'pin': pin}),
+      ]) {
+        expect(
+          () => TailcatPairQrPayload.parse(raw),
+          throwsQrCode('not_tailcat_qr'),
+          reason: raw,
+        );
+      }
     });
   });
 
@@ -137,20 +118,19 @@ void main() {
       expectMalformed(
         'cuplivo-tailcat:v1:${base64UrlEncode(utf8.encode('not json'))}',
       );
-      // Valid JSON, but not the object the payload is.
       expectMalformed(
         'cuplivo-tailcat:v1:${base64UrlEncode(utf8.encode('[]'))}',
       );
     });
 
     test('a missing required field is malformed', () {
-      // `d` (fingerprint), `a` (address) and `pin` are required; `n` is not.
+      // `d` (identity), `a` (address) and `pin` are required; `n` is not.
       expectMalformed(rawQr({'n': 'desktop', 'a': address, 'pin': pin}));
       expectMalformed(rawQr({'d': deviceId, 'n': 'desktop', 'pin': pin}));
       expectMalformed(rawQr({'d': deviceId, 'n': 'desktop', 'a': address}));
     });
 
-    test('a fingerprint that is not 64 hex is malformed', () {
+    test('a deviceId that is not 64 hex is malformed', () {
       expectMalformed(rawQr({'d': 'a' * 63, 'a': address, 'pin': pin}));
       expectMalformed(rawQr({'d': 'g' * 64, 'a': address, 'pin': pin}));
       expectMalformed(rawQr({'d': 42, 'a': address, 'pin': pin}));
@@ -164,15 +144,13 @@ void main() {
 
     test('an address that cannot be a tailcat address is malformed', () {
       expectMalformed(rawQr({'d': deviceId, 'a': 42, 'pin': pin}));
-      // Too short, a character a URI host cannot carry, the stored `tcat:`
-      // form instead of the bare text, and one past the cap.
+      // Too short, characters no encoding uses, the stored `tcat:` form
+      // instead of the bare text, and one past the cap.
       expectMalformed(rawQr({'d': deviceId, 'a': 'short', 'pin': pin}));
       expectMalformed(
         rawQr({'d': deviceId, 'a': 'contains/slash/$address', 'pin': pin}),
       );
-      expectMalformed(
-        rawQr({'d': deviceId, 'a': tailcatHost(address), 'pin': pin}),
-      );
+      expectMalformed(rawQr({'d': deviceId, 'a': 'tcat:$address', 'pin': pin}));
       expectMalformed(rawQr({'d': deviceId, 'a': 'a' * 2049, 'pin': pin}));
     });
 
@@ -190,46 +168,33 @@ void main() {
       expect(parsed.address, address);
     });
 
-    test('an uppercase fingerprint is stored lowercase', () {
+    test('an uppercase deviceId is stored lowercase', () {
       final parsed = TailcatPairQrPayload.parse(
         rawQr({'d': deviceId.toUpperCase(), 'a': address, 'pin': pin}),
       );
       expect(parsed.deviceId, deviceId);
-    });
-
-    test('whitespace around a pasted address is stripped before storing', () {
-      final parsed = TailcatPairQrPayload.parse(
-        rawQr({'d': deviceId, 'n': 'desktop', 'a': '  $address\n', 'pin': pin}),
-      );
-      expect(parsed.address, address);
-      expect(parsed.endpoints, [(tailcatHost(address), kTailcatRemotePort)]);
-
-      // The same tolerance on the encoding side: a payload built from padded
-      // text still parses to the bare address.
-      final padded = payload(qrAddress: '\n$address ').toQrString();
-      expect(TailcatPairQrPayload.parse(padded).address, address);
     });
   });
 
   group('secrecy', () {
     test('toString never carries the address or the pin', () {
       final text = payload().toString();
-      // The field, not the bare value: a six-digit pin that happens to appear
-      // inside the fingerprint (hex digits) is still not the pin leaking.
       expect(
         text,
         isNot(contains('address: $address')),
-        reason: 'the address is a secret',
+        reason: 'the address is the capability to reach the device',
       );
       expect(text, isNot(contains('pin: $pin')), reason: 'the pin is one-shot');
       expect(text, contains('address: <redacted>'));
       expect(text, contains('pin: <redacted>'));
-      expect(text, contains(deviceId), reason: 'the fingerprint is not secret');
+      expect(text, contains(deviceId), reason: 'the identity is not secret');
     });
 
     test('the exception carries a stable code and no payload', () {
-      final text = const TailcatPairQrException('malformed').toString();
-      expect(text, 'TailcatPairQrException(malformed)');
+      expect(
+        const TailcatPairQrException('malformed').toString(),
+        'TailcatPairQrException(malformed)',
+      );
     });
   });
 }

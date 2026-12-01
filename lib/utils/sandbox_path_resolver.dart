@@ -61,7 +61,7 @@ class SandboxPathResolver {
   /// `kelivo-file:` URI, anything else is canonicalized when it can be and
   /// repaired to the live container otherwise.
   ///
-  /// A stored spelling is what travels — in a backup, and over LAN sync — so
+  /// A stored spelling is what travels — in a backup, and over sync — so
   /// one form has to be chosen once here rather than per caller: two devices
   /// that spell the same avatar differently would otherwise exchange it back
   /// and forth as an edit on every round.

@@ -32,10 +32,33 @@ flutter test integration_test/plugin_web_render_test.dart -d windows
 它会打印 `plugin-web | first … ms | steady median … ms (…–…, n=10)`。
 在那之前，任何"比 Lua 快多少"的说法都是没有测量支撑的。
 
+## Android（次日 00:05–00:28，模拟器 API 36）
+
+三个集成测试全绿，真引擎、真 WebView：
+
+```
+plugin-web   | first 2756 ms | steady median 31 ms (21–41, n=10)
+plugin-sandbox | {fetch: blocked, websocket: blocked, fileRead: blocked,
+                  navigation: blocked, inlineScript: blocked, dataImage: allowed}
+plugin-panel | before="loads=1" after="loads=1"
+```
+
+引擎自己的 console 还给了沙箱第二份证词：
+
+```
+Refused to connect to 'file:///C:/Windows/win.ini' because it violates "connect-src 'none'"
+Refused to execute inline script because it violates "script-src 'sha256-…' 'sha256-…'"
+```
+
+**第一次 Android 运行是失败的**（`__cuplivo is not defined`）：宿主给
+`InAppWebView` 传了 `initialUrlRequest: about:blank`，那份空文档的 `onLoadStop`
+把"就绪"提前完成了，渲染跑在空文档上。修法是结构性的——不再要初始 URL，
+`ready` 在 `loadDocument` 里重新武装，所以应答它的加载只能是它自己的。
+
 ## 仍然没验证的
 
 - **面板**：本轮刚把面板改成"同一份页面换位置"，用户那次构建里还没有这个改动。
 - **沙箱真的挡住了什么**：CSP 是否拦住了 `fetch`、导航是否真的被 CANCEL —
   页脚跑通只证明"该放行的放行了"，没证明"该拦的拦住了"。要验这个，需要一个
   故意联网、故意跳转的插件。
-- **Android / iOS / macOS**：只在 Windows 上跑过。
+- **iOS / macOS**：没有跑过；Android 已在模拟器上验过三个集成测试。

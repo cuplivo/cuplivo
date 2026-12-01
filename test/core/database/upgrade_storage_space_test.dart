@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import 'package:Cuplivo/core/database/app_database.dart';
@@ -166,7 +167,9 @@ void main() {
       final scratch = File('${source.path}.upgrade-copy.tmp');
       final fault = FaultDurability()
         ..onSync = (file) async {
-          if (file.path == scratch.path) {
+          // Windows spells the same file with backslashes; compare paths, not
+          // strings, or the injected fault never fires.
+          if (p.equals(file.path, scratch.path)) {
             throw const FileSystemException('Interrupted backup flush');
           }
         };

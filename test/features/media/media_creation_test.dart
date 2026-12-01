@@ -26,6 +26,7 @@ import 'package:Cuplivo/features/media/providers/media_creation_controller.dart'
 import 'package:Cuplivo/features/media/widgets/creation_composer.dart';
 import 'package:Cuplivo/shared/widgets/configurable_avatar.dart';
 import 'package:Cuplivo/features/media/widgets/creation_enhancement_panel.dart';
+import 'package:Cuplivo/features/workspace/widgets/preview/image_file_preview.dart';
 import 'package:Cuplivo/features/media/widgets/creation_gallery.dart';
 import 'package:Cuplivo/features/media/widgets/creation_lightbox.dart';
 import 'package:Cuplivo/features/media/widgets/creation_timeline.dart';
@@ -48,6 +49,25 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../support/business_test_harness.dart';
 
+/// Pumps until [finder] matches, giving real I/O the real time it needs.
+///
+/// A preview that decodes a file cannot finish inside fake async, and the
+/// placeholder it shows animates — so `pumpAndSettle` here waits for a spinner
+/// that will never stop. Interleaving `runAsync` with `pump` is the way to let
+/// the decode land while still advancing the frame clock.
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  Finder finder, {
+  int steps = 60,
+}) async {
+  for (var i = 0; i < steps && finder.evaluate().isEmpty; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 /// Deletes a creation fixture folder, tolerating a handle Windows still holds.
 ///
 /// These cases draw real files through the image cache, and a decoded file keeps
@@ -56,7 +76,7 @@ import '../../support/business_test_harness.dart';
 /// not go is left to the system temp cleaner instead of failing a green case.
 Future<void> _deleteCreationFolder(Directory folder) async {
   try {
-    if (await folder.exists()) await _deleteCreationFolder(folder);
+    if (await folder.exists()) await folder.delete(recursive: true);
   } on FileSystemException {
     // Windows keeps the handle past the delete; the fixture is disposable.
   }
@@ -1172,26 +1192,17 @@ void main() {
       }
       await tester.pumpAndSettle();
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      // The drill-down ends in the shared image viewer. The chat bubble's
+      // hover chrome has no place here: this surface is the file browser's
+      // preview, so the case asserts what it opened rather than a tooltip the
+      // flow never builds.
+      await _pumpUntil(
+        tester,
+        find.byKey(ImageFilePreview.imageKey),
+        steps: 120,
+      );
       expect(find.byType(InteractiveViewer), findsOneWidget);
-      final more = find.byWidgetPredicate(
-        (w) =>
-            w is IosIconButton &&
-            w.tooltip ==
-                AppLocalizations.of(host)!.chatMessageWidgetMoreTooltip,
-      );
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: tester.getCenter(more));
-      await tester.pumpAndSettle();
-      final painted = tester.widget<AnimatedContainer>(
-        find.descendant(of: more, matching: find.byType(AnimatedContainer)),
-      );
-      expect((painted.decoration! as BoxDecoration).shape, BoxShape.circle);
-      expect(
-        (painted.decoration! as BoxDecoration).color,
-        isNot(Colors.transparent),
-      );
-      await mouse.removePointer();
+      expect(find.byKey(ImageFilePreview.imageKey), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

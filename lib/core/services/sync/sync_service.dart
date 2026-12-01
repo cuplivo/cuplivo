@@ -177,7 +177,7 @@ class TailcatSyncService implements SyncListenerService {
   /// failure it was.
   String _scrubError(Object error, _TailcatIdentity? identity) {
     var text = redactSyncText(
-      error is StateError ? '${error.message}' : '$error',
+      error is StateError ? error.message.toString() : error.toString(),
     );
     for (final secret in [
       identity?.privateKey,

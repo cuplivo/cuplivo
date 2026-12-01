@@ -1804,7 +1804,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// provider holds.
   String _scrubError(Object error) {
     var text = redactSyncText(
-      error is StateError ? '${error.message}' : '$error',
+      error is StateError ? error.message.toString() : error.toString(),
     );
     for (final peer in peers) {
       if (peer.address.isNotEmpty) {

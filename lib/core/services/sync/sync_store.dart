@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'sync_identity.dart';
 import 'sync_models.dart';
 import 'sync_transport.dart';
 
@@ -98,7 +99,7 @@ class SyncStore {
   /// directory — and a record whose id has another shape cannot be keyed in the
   /// first place.
   File _peerFile(String deviceId) {
-    if (!_deviceIdPattern.hasMatch(deviceId)) {
+    if (!isSyncDeviceId(deviceId)) {
       throw ArgumentError.value(deviceId, 'deviceId', 'not a sync device id');
     }
     return File('${_peersDir.path}${Platform.pathSeparator}$deviceId.json');

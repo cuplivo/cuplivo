@@ -16,9 +16,15 @@
 
 ## 还没做
 
-- [ ] 设备上跑一次：`cpl-hello` 与两个样例真的出现在页脚、生词本真的能存，
-      且 CSP 与内联脚本在真引擎上按预期工作
-- [ ] 性能复测：同一张表用 JS 重跑，与 Lua 的数字并列记录
+- [x] 设备上跑一次：Windows 上页脚两行都出来了
+      （`docs/design/plugin-system/rounds/device-run-2026-12-01.md`）
+- [ ] 性能复测：用户报告“达标”，但**数字没有记录**。跑
+      `flutter test integration_test/plugin_web_render_test.dart -d windows`
+      拿到 first / steady 的毫秒数，填进 `u-runtime-webview.md` 的表
+- [ ] 沙箱真的挡住了什么：CSP 拦 `fetch`、导航被 CANCEL、`file://` 读不到
+      邻居——要一个故意违规的插件来验，不能因为“该放行的放行了”就算过
+- [ ] Android / iOS / macOS 各跑一次（目前只验过 Windows）
+- [ ] 面板（同一份页面换位置）在这台机器上验一次，用户上次构建里不含它
 
 ## 保留不动
 

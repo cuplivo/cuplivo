@@ -402,3 +402,19 @@ Kelivo 兼容归档是 `chatbox-backup` 格式（`BackupArchiveFormat`，当前�
 全关；`shouldOverrideUrlLoading` 一律 CANCEL。
 代价：v1 插件必须是单文件（三个样例都是），额外 `.js` 尚不支持；页面里的
 `<script src=…>` 在合成时被删掉，而不是留着静默失败。
+
+## U-Device-Run — Windows 页脚跑通（2026-12-01）
+
+**已验**：release 构建 + 装 `cpl-hello` / `cpl-token-ratio` 后，页脚显示
+
+```
+Hello from a plugin · drawn 2 times
+今日 0 tokens · 谷价 · 10h 3m 后切换
+```
+
+两条合起来证明：文档合成 → CSP（内联脚本按哈希放行）→ JS 求值 → 桥往返 →
+能力门控（`store`、`clock`）→ GenUI 文本 → Flutter 渲染，整条链路在真引擎上通。
+`drawn 2 times` 说明存储真的落盘读回；倒计时说明北京时间字段被正确消费。
+
+**未验**：性能数字（用户只说了"达标"）、沙箱的拦截侧（CSP 挡 `fetch`、导航 CANCEL）、
+面板（那次构建不含）、Android/iOS/macOS。

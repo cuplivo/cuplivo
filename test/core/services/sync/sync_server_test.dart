@@ -112,7 +112,7 @@ void main() {
       final server = await startServer();
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/pair',
         pairBody(addr: ' $address\n'),
       );
@@ -144,7 +144,7 @@ void main() {
       );
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/pair',
         pairBody(),
       );
@@ -163,7 +163,7 @@ void main() {
         pairBody(addr: '$address/any'),
         pairBody(addr: 'tcat:$address'),
       ]) {
-        final response = await postJson(client(), server.port!, '/pair', body);
+        final response = await postJson(client(), server.port, '/pair', body);
         final decoded = await readJson(response);
         expect(response.statusCode, HttpStatus.badRequest, reason: '$body');
         expect(decoded?['error'], 'bad_request');
@@ -175,7 +175,7 @@ void main() {
       final server = await startServer();
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/pair',
         '{not json',
       );
@@ -191,7 +191,7 @@ void main() {
       final oversized = {...pairBody(), 'padding': 'x' * (70 * 1024)};
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/pair',
         oversized,
       );
@@ -203,7 +203,7 @@ void main() {
     test('a method other than POST is refused before the handler', () async {
       final server = await startServer();
       final response = await client().getUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}/pair'),
+        Uri.parse('http://127.0.0.1:${server.port}/pair'),
       );
       final httpResponse = await response.close();
       await httpResponse.drain<void>();
@@ -217,7 +217,7 @@ void main() {
       final server = await startServer();
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/sync/hello',
         _helloBody(),
       );
@@ -230,7 +230,7 @@ void main() {
       final server = await startServer();
       final http = client();
       final request = await http.postUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+        Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
       );
       request.headers.set(SyncServer.deviceHeader, peerId);
       request.headers.set(SyncServer.tokenHeader, 'not-the-secret');
@@ -245,7 +245,7 @@ void main() {
       final server = await startServer();
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/sync/hello',
         _helloBody(),
         authenticateRequest: true,
@@ -260,7 +260,7 @@ void main() {
     test('an unpaired path answers 404', () async {
       final server = await startServer();
       final response = await client().getUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}/nothing-here'),
+        Uri.parse('http://127.0.0.1:${server.port}/nothing-here'),
       );
       final httpResponse = await response.close();
       await httpResponse.drain<void>();
@@ -271,7 +271,7 @@ void main() {
       final server = await startServer();
       final http = client();
       final request = await http.getUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+        Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
       );
       authenticate(request);
       final response = await request.close();
@@ -285,7 +285,7 @@ void main() {
       final server = await startServer();
       final http = client();
       final request = await http.postUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}${SyncServer.pingPath}'),
+        Uri.parse('http://127.0.0.1:${server.port}${SyncServer.pingPath}'),
       );
       authenticate(request);
       request.contentLength = 0;
@@ -303,7 +303,7 @@ void main() {
     test('an unauthenticated probe is 401, not a false online dot', () async {
       final server = await startServer();
       final request = await client().postUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}${SyncServer.pingPath}'),
+        Uri.parse('http://127.0.0.1:${server.port}${SyncServer.pingPath}'),
       );
       request.contentLength = 0;
       final response = await request.close();
@@ -315,7 +315,7 @@ void main() {
       final server = await startServer();
       final http = client();
       final request = await http.getUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}${SyncServer.pingPath}'),
+        Uri.parse('http://127.0.0.1:${server.port}${SyncServer.pingPath}'),
       );
       authenticate(request);
       final response = await request.close();
@@ -329,7 +329,7 @@ void main() {
       final server = await startServer();
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/sync/revoke',
         {},
         authenticateRequest: true,
@@ -343,7 +343,7 @@ void main() {
       final server = await startServer();
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/sync/revoke',
         {},
       );
@@ -359,7 +359,7 @@ void main() {
 
       // The plain-HTTP request above already proved the listener's protocol:
       // no TLS handshake is expected on this socket.
-      final port = server.port!;
+      final port = server.port;
       await server.stop();
 
       Object? failure;
@@ -395,7 +395,7 @@ void main() {
       // Nothing remembered in memory: the pairing has to come from disk.
       final response = await postJson(
         client(),
-        server.port!,
+        server.port,
         '/sync/ping',
         {},
         authenticateRequest: true,

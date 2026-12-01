@@ -161,10 +161,10 @@ void main() {
     // other and none of them can answer.
     final handler = _RecordingHandler();
     final server = await startServer(handler, deadline: null);
-    await holdWriteLane(server.port!);
+    await holdWriteLane(server.port);
 
     final watch = Stopwatch()..start();
-    final response = await getBlob(client(), server.port!);
+    final response = await getBlob(client(), server.port);
     await response.drain<void>();
     watch.stop();
 
@@ -184,10 +184,10 @@ void main() {
   test('the read direction of /sync/wsfile answers beside a write', () async {
     final handler = _RecordingHandler();
     final server = await startServer(handler, deadline: null);
-    await holdWriteLane(server.port!);
+    await holdWriteLane(server.port);
 
     final watch = Stopwatch()..start();
-    final response = await postWorkspaceFile(client(), server.port!);
+    final response = await postWorkspaceFile(client(), server.port);
     await response.drain<void>();
     watch.stop();
 
@@ -201,11 +201,11 @@ void main() {
     // answered beside the lane even though its path is the write route's.
     final handler = _RecordingHandler();
     final server = await startServer(handler, deadline: null);
-    await holdWriteLane(server.port!);
+    await holdWriteLane(server.port);
 
     final http = client();
     final request = await http.getUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     authenticate(request);
     final response = await request.close().timeout(const Duration(seconds: 2));
@@ -220,11 +220,11 @@ void main() {
     // request runs at once". A hello is a write, and a write waits.
     final handler = _RecordingHandler();
     final server = await startServer(handler, deadline: null);
-    await holdWriteLane(server.port!);
+    await holdWriteLane(server.port);
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -240,11 +240,11 @@ void main() {
   test('a path this listener does not serve answers without a lane', () async {
     final handler = _RecordingHandler();
     final server = await startServer(handler, deadline: null);
-    await holdWriteLane(server.port!);
+    await holdWriteLane(server.port);
 
     final http = client();
     final request = await http.getUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/nothing-here'),
+      Uri.parse('http://127.0.0.1:${server.port}/nothing-here'),
     );
     final response = await request.close().timeout(const Duration(seconds: 2));
     await response.drain<void>();
@@ -262,11 +262,11 @@ void main() {
           ? const Duration(milliseconds: 400)
           : const Duration(minutes: 30),
     );
-    final holder = await holdWriteLane(server.port!);
+    final holder = await holdWriteLane(server.port);
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -304,7 +304,7 @@ void main() {
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -404,7 +404,7 @@ void main() {
 
     Future<HttpClientResponse> postPair() async {
       final request = await http.postUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}/pair'),
+        Uri.parse('http://127.0.0.1:${server.port}/pair'),
       );
       request.headers.contentType = ContentType.json;
       request.write(pairBody);
@@ -436,12 +436,12 @@ void main() {
 
     // The data plane is untouched, in both directions: a read answers beside the
     // full pairing lane, and so does a write.
-    final blob = await getBlob(http, server.port!);
+    final blob = await getBlob(http, server.port);
     await blob.drain<void>();
     expect(blob.statusCode, HttpStatus.notFound);
 
     final hello = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     authenticate(hello);
     hello.headers.contentType = ContentType.json;
@@ -465,11 +465,11 @@ void main() {
     // paired peer's beat with requests that were only ever going to be refused.
     final handler = _RecordingHandler();
     final server = await startServer(handler, deadline: null);
-    final holder = await holdWriteLane(server.port!);
+    final holder = await holdWriteLane(server.port);
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     request.headers.set(SyncServer.deviceHeader, 'stranger');
     request.headers.set(SyncServer.tokenHeader, 'not-the-secret');
@@ -497,11 +497,11 @@ void main() {
           ? const Duration(milliseconds: 600)
           : const Duration(minutes: 30),
     );
-    final holder = await holdWriteLane(server.port!);
+    final holder = await holdWriteLane(server.port);
 
     final http = client();
     final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -599,7 +599,7 @@ void main() {
     final payload = File('${directory.path}${Platform.pathSeparator}x.bin');
     await payload.writeAsBytes(const [1, 2, 3, 4]);
 
-    final session = openSession(server.port!, blobDeadline: Duration.zero);
+    final session = openSession(server.port, blobDeadline: Duration.zero);
     addTearDown(session.close);
 
     final zoneErrors = <Object>[];
@@ -710,7 +710,7 @@ void main() {
 
     Future<HttpClientResponse> hello() async {
       final request = await http.postUrl(
-        Uri.parse('http://127.0.0.1:${server.port!}/sync/hello'),
+        Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
       );
       authenticate(request);
       request.headers.contentType = ContentType.json;
@@ -758,7 +758,7 @@ void main() {
     final http = client();
     final request = await http.putUrl(
       Uri.parse(
-        'http://127.0.0.1:${server.port!}${SyncServer.workspaceFilePath}',
+        'http://127.0.0.1:${server.port}${SyncServer.workspaceFilePath}',
       ),
     );
     authenticate(request);
@@ -891,11 +891,11 @@ void main() {
     for (final (method, path, writes) in cases) {
       final handler = _RecordingHandler();
       final server = await startServer(handler, deadline: null);
-      final holder = await holdWriteLane(server.port!);
+      final holder = await holdWriteLane(server.port);
       final http = client();
       final request = await http.openUrl(
         method,
-        Uri.parse('http://127.0.0.1:${server.port!}$path'),
+        Uri.parse('http://127.0.0.1:${server.port}$path'),
       );
       authenticate(request);
       request.headers.contentType = ContentType.json;

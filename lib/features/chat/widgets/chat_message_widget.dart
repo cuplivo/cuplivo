@@ -1500,6 +1500,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   List<Map<String, dynamic>>? _searchItemsCache;
   Map<String, String> _citationIndexLookup = const {};
   String? Function(String) _citationIndexResolver = (_) => null;
+  Map<Object, String> _citationUrlLookup = const {};
+  String? Function(String) _citationUrlResolver = (id) =>
+      resolveCitationUrl(const {}, id);
   final _localTimelineStorage = PageStorageBucket();
   final _thinkingWidgets = Expando<(Object, Widget)>();
   List<ReasoningSegment>? _currentReasoningSegments;
@@ -3022,6 +3025,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               ),
         onCitationTap: _handleCitationTap,
         citationIndexResolver: citationIndexResolver,
+        citationUrlResolver: _citationUrlResolver,
         baseStyle: TextStyle(fontSize: baseAssistant, height: 1.5),
         streaming: widget.message.isStreaming,
         conversationId: widget.message.conversationId,
@@ -4391,6 +4395,13 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     if (!mapEquals(lookup, _citationIndexLookup)) {
       _citationIndexLookup = lookup;
       _citationIndexResolver = (id) => resolveCitationIndex(lookup, id);
+    }
+    // Hovering a citation chip needs the source URL, not just its number; the
+    // map is rebuilt only when the search results behind it move.
+    final urls = citationUrlLookup(items);
+    if (!mapEquals(urls, _citationUrlLookup)) {
+      _citationUrlLookup = urls;
+      _citationUrlResolver = (id) => resolveCitationUrl(urls, id);
     }
     return _citationIndexResolver;
   }

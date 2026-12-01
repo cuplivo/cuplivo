@@ -8,9 +8,11 @@ import 'package:Cuplivo/shared/widgets/export_capture_scope.dart';
 import 'citation_syntax.dart';
 import 'highlight_adapter.dart';
 import 'kelivo_markdown_extensions.dart';
+import 'link_actions.dart';
 import 'link_image_handlers.dart';
 import 'markdown_theme_mapper.dart';
 import 'math_adapter.dart';
+import '../../utils/platform_utils.dart';
 import '../../utils/unicode_sanitizer.dart';
 
 /// App fonts, settings and platform actions around the native Markdown renderer.
@@ -20,6 +22,7 @@ class MarkdownWithCodeHighlight extends StatefulWidget {
     required this.text,
     this.onCitationTap,
     this.citationIndexResolver,
+    this.citationUrlResolver,
     this.baseStyle,
     this.streaming = false,
     this.useBlockRendering = false,
@@ -36,6 +39,7 @@ class MarkdownWithCodeHighlight extends StatefulWidget {
   final Object? detailsStateKey;
   final void Function(String id)? onCitationTap;
   final String? Function(String id)? citationIndexResolver;
+  final String? Function(String id)? citationUrlResolver;
   final TextStyle? baseStyle;
   final bool streaming;
 
@@ -106,6 +110,14 @@ class _MarkdownWithCodeHighlightState extends State<MarkdownWithCodeHighlight> {
       exporting: exporting,
       cullToViewport: !exporting,
     );
+    final content = widget.uiHost == null
+        ? view
+        : UiHostScope(
+            binding: widget.uiHost!,
+            renderOwner: view,
+            exporting: exporting,
+            child: view,
+          );
     return MarkdownLinkScope(
       source: _source,
       conversationId: widget.conversationId,
@@ -113,14 +125,15 @@ class _MarkdownWithCodeHighlightState extends State<MarkdownWithCodeHighlight> {
       child: CitationScope(
         onTap: widget.onCitationTap,
         resolve: widget.citationIndexResolver,
-        child: widget.uiHost == null
-            ? view
-            : UiHostScope(
-                binding: widget.uiHost!,
-                renderOwner: view,
-                exporting: exporting,
-                child: view,
-              ),
+        resolveUrl: widget.citationUrlResolver,
+        // A desktop reader gets a preview on hover and a context menu on
+        // right-click for every link and citation chip; mobile taps instead.
+        child: PlatformUtils.isDesktopTarget && !exporting
+            ? DesktopMarkdownLinks(
+                resolve: KelivoLinkHandler.resolve,
+                child: content,
+              )
+            : content,
       ),
     );
   }

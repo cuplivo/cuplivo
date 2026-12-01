@@ -12,15 +12,14 @@ import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/group_chat.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A group chat is three schema-5 extension points, no new tables and no new
-/// schema version: entity rows for the group, conversation extras for the link,
-/// and `message_rows.sender_id` for who wrote a reply.
+/// A group chat adds no table and moves no schema version of its own: entity
+/// rows for the group, conversation extras for the link, and
+/// `message_rows.sender_id` for who wrote a reply. The number the schema *is*
+/// at belongs to the baseline this line follows (v1.3.8 arrives at 8), so the
+/// invariant asserted here is "no table", not a version literal that every
+/// re-base would have to edit.
 void main() {
   group('schema', () {
-    test('stays at version 5', () {
-      expect(AppDatabase.currentSchemaVersion, 5);
-    });
-
     test('a group is an extension entity row, not a table', () {
       const kind = BusinessEntityKind.groupChat;
       expect(kind.sourceKey, 'group_chats_v1');

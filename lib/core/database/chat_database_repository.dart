@@ -403,6 +403,22 @@ class ChatDatabaseRepository {
   /// Operates on a staged copy; the archive itself is never touched, so the
   /// data dropped here is still present if the same backup is later restored
   /// into a build that understands it.
+  /// Tables this build's schema creates, read from the schema itself.
+  ///
+  /// [currentSchemaColumns] answers a different question — which tables a sync
+  /// peer may write — so a table it does not name (v1.3.8's creation tables are
+  /// not synced) is still this build's own. Reading the list from drift keeps
+  /// one authority: a table added to the schema is a table a restore no longer
+  /// drops as a stranger.
+  static Future<Set<String>> _currentTableNames() async {
+    final probe = AppDatabase(NativeDatabase.memory());
+    try {
+      return probe.allTables.map((table) => table.entityName).toSet();
+    } finally {
+      await probe.close();
+    }
+  }
+
   static Future<void> normalizeForwardCompatibleSnapshot(File file) async {
     final database = sqlite.sqlite3.open(file.absolute.path);
     try {
@@ -425,6 +441,7 @@ class ChatDatabaseRepository {
           'DROP INDEX IF EXISTS idx_timeline_generation_target;',
         );
         GenUiDerivedSchema.discard(database);
+        final knownTables = await _currentTableNames();
         final presentTables = database
             .select("SELECT name FROM sqlite_master WHERE type = 'table';")
             .map((row) => row['name'])
@@ -433,7 +450,7 @@ class ChatDatabaseRepository {
             .toList(growable: false);
 
         for (final table in presentTables) {
-          if (!currentSchemaColumns.containsKey(table)) {
+          if (!knownTables.contains(table)) {
             database.execute('DROP TABLE IF EXISTS "$table";');
           }
         }

@@ -80,11 +80,12 @@ final class KelivoVocabulary {
   /// restore code, not from the data files: the reader stages a candidate and
   /// then compares the manifest's root key set exactly, so a key outside this
   /// set is refused after the user has agreed to the restore.
-  static const v1_3_2 = KelivoVocabulary._(
-    release: '1.3.2',
-    archiveFormatVersion: 3,
-    schemaVersion: 5,
-    entitySourceKeys: {
+  /// The entity keys, categories and manifest root keys every pinned Kelivo
+  /// release carries. Measured, not assumed: `git diff 885be3b2e --
+  /// lib/core/database/business_data.dart` is empty against the v1.3.2 pin, so
+  /// one set serves both vocabularies and a release that adds a kind has to
+  /// change this list once.
+  static const _entitySourceKeys = {
       'assistants_v1',
       'provider_configs_v1',
       'provider_groups_v1',
@@ -100,8 +101,9 @@ final class KelivoVocabulary {
       'workspaces_v1',
       'skills_v1',
       'user_profile_fields_v1',
-    },
-    categories: {
+  };
+
+  static const _categories = {
       'chats',
       'files',
       'assistants',
@@ -117,8 +119,9 @@ final class KelivoVocabulary {
       'searchServices',
       'speechServices',
       'settings',
-    },
-    manifestRootKeys: {
+  };
+
+  static const _manifestRootKeys = {
       'format',
       'formatVersion',
       'payloadKind',
@@ -133,7 +136,29 @@ final class KelivoVocabulary {
       'secretsIncluded',
       'businessEntityRowIds',
       'minimumReadableFormatVersion',
-    },
+  };
+
+  static const v1_3_2 = KelivoVocabulary._(
+    release: '1.3.2',
+    archiveFormatVersion: 3,
+    schemaVersion: 5,
+    entitySourceKeys: _entitySourceKeys,
+    categories: _categories,
+    manifestRootKeys: _manifestRootKeys,
+  );
+
+  /// The baseline this line now shares. Two things moved with it: v1.3.8 writes
+  /// schema 8, which a v1.3.2 reader cannot open, and it adds the `creations`
+  /// category for the creation surface. The floor moves with the baseline — that
+  /// is what the pin exists to say out loud — and an archive written for it
+  /// carries creations, because the release that reads it has a name for them.
+  static const v1_3_8 = KelivoVocabulary._(
+    release: '1.3.8',
+    archiveFormatVersion: 3,
+    schemaVersion: 8,
+    entitySourceKeys: _entitySourceKeys,
+    categories: {..._categories, 'creations'},
+    manifestRootKeys: _manifestRootKeys,
   );
 }
 
@@ -147,9 +172,9 @@ enum BackupTarget {
   /// This build: every kind, and the current archive format.
   cuplivo(null),
 
-  /// The Kelivo line, written for the floor release [KelivoVocabulary.v1_3_2]
+  /// The Kelivo line, written for the floor release [KelivoVocabulary.v1_3_8]
   /// names — and therefore readable by every release from there on.
-  kelivo(KelivoVocabulary.v1_3_2);
+  kelivo(KelivoVocabulary.v1_3_8);
 
   const BackupTarget(this.vocabulary);
 

@@ -28,6 +28,7 @@ import '../../../theme/app_font_weights.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../desktop/desktop_settings_navigation_bus.dart';
+import '../../../desktop/desktop_tab.dart';
 
 class ModelSelection {
   final String providerKey;
@@ -2533,7 +2534,12 @@ class _DesktopModelSelectDialogBodyState
                     nav.push(
                       PageRouteBuilder(
                         pageBuilder: (_, __, ___) => DesktopHomePage(
-                          initialTabIndex: 3,
+                          // Not a literal: the enum's order is the stack's
+                          // order, and a tab inserted ahead of settings moves
+                          // it. Ask the enum where settings is.
+                          initialTabIndex: DesktopTab.values.indexOf(
+                            DesktopTab.settings,
+                          ),
                           initialProviderKey: providerKey,
                         ),
                         transitionDuration: const Duration(milliseconds: 220),

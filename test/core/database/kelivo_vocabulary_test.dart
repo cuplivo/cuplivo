@@ -21,7 +21,7 @@ import 'package:Cuplivo/core/services/backup/backup_archive_format.dart';
 /// which readers the archive is for. These tests make that decision unavoidable:
 /// a new kind fails here until someone writes down what happens to it.
 void main() {
-  final pinned = KelivoVocabulary.v1_3_2;
+  final pinned = KelivoVocabulary.v1_3_8;
 
   test('every business kind is readable by the pinned release or dispositioned', () {
     final unreadable = unreadableEntitySourceKeys(BackupTarget.kelivo);
@@ -134,7 +134,7 @@ void main() {
     // The tile builds its row from this string; 4.7.0 shipped a literal that
     // stopped at 1.3.4 while the archive worked through 1.3.6. Asserting the
     // pin's release here keeps the label honest without pinning the ARB text.
-    expect(pinned.release, '1.3.2');
+    expect(pinned.release, '1.3.8');
     expect(BackupTarget.kelivo.vocabulary, same(pinned));
   });
 

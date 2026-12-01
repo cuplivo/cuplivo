@@ -11,15 +11,19 @@ void main() {
     // the shell (the model sheet passes 3 for Settings). Reordering this list
     // silently sends the stack and that deep link somewhere else, so the order
     // is asserted rather than assumed.
+    // v1.3.8 brought `media` in ahead of the fork's tabs; the order is asserted
+    // because the stack indexes into it, and the settings deep link asks the
+    // enum rather than passing a literal that a new tab silently moves.
     expect(DesktopTab.values, const [
       DesktopTab.chat,
+      DesktopTab.media,
       DesktopTab.translate,
       DesktopTab.storage,
       DesktopTab.settings,
       DesktopTab.markdownImage,
       DesktopTab.lanSync,
     ]);
-    expect(DesktopTab.values[3], DesktopTab.settings);
+    expect(DesktopTab.values.indexOf(DesktopTab.settings), 4);
   });
 
   test('every tool has its own tab, and it is a tool tab', () {

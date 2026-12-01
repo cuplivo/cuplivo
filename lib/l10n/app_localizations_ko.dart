@@ -19284,13 +19284,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backupPageTargetTitle => '백업 대상';
 
   @override
-  String get backupPageTargetCuplivo => 'Cuplivo';
+  String backupPageTargetCuplivo(String version) {
+    return 'Cuplivo';
+  }
 
   @override
   String get backupPageTargetCuplivoNote => '이 버전에서 복원할 수 있는 모든 항목, 그룹 채팅 포함';
 
   @override
-  String backupPageTargetKelivo(String version) {
+  String backupPageTargetKelivo(Object version) {
     return 'Kelivo $version+';
   }
 

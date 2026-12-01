@@ -18739,13 +18739,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupPageTargetTitle => '备份目标';
 
   @override
-  String get backupPageTargetCuplivo => 'Cuplivo';
+  String backupPageTargetCuplivo(String version) {
+    return 'Cuplivo';
+  }
 
   @override
   String get backupPageTargetCuplivoNote => '当前版本可恢复的全部内容，含群聊';
 
   @override
-  String backupPageTargetKelivo(String version) {
+  String backupPageTargetKelivo(Object version) {
     return 'Kelivo $version+';
   }
 
@@ -39582,13 +39584,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get backupPageTargetTitle => '备份目标';
 
   @override
-  String get backupPageTargetCuplivo => 'Cuplivo';
+  String backupPageTargetCuplivo(String version) {
+    return 'Cuplivo';
+  }
 
   @override
   String get backupPageTargetCuplivoNote => '当前版本可恢复的全部内容，含群聊';
 
   @override
-  String backupPageTargetKelivo(String version) {
+  String backupPageTargetKelivo(Object version) {
     return 'Kelivo $version+';
   }
 
@@ -60494,13 +60498,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupPageTargetTitle => '備份目標';
 
   @override
-  String get backupPageTargetCuplivo => 'Cuplivo';
+  String backupPageTargetCuplivo(String version) {
+    return 'Cuplivo';
+  }
 
   @override
   String get backupPageTargetCuplivoNote => '目前版本可還原的全部內容，含群組聊天';
 
   @override
-  String backupPageTargetKelivo(String version) {
+  String backupPageTargetKelivo(Object version) {
     return 'Kelivo $version+';
   }
 

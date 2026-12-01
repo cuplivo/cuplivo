@@ -19999,14 +19999,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get backupPageTargetTitle => 'Yedek hedefi';
 
   @override
-  String get backupPageTargetCuplivo => 'Cuplivo';
+  String backupPageTargetCuplivo(String version) {
+    return 'Cuplivo';
+  }
 
   @override
   String get backupPageTargetCuplivoNote =>
       'Bu sürümün geri yükleyebildiği her şey, grup sohbetleri dahil';
 
   @override
-  String backupPageTargetKelivo(String version) {
+  String backupPageTargetKelivo(Object version) {
     return 'Kelivo $version+';
   }
 

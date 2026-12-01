@@ -3154,7 +3154,7 @@ abstract class AppLocalizations {
   /// **'Choose a backup folder'**
   String get backupPageChooseBackupFolder;
 
-  /// Error shown when an iOS local backup destination is inside the app container. No file is copied and the backup is not counted as successful. Ask the user to choose a folder that survives deleting Kelivo.
+  /// Error shown when an iOS local backup destination is inside the app container. No file is copied and the backup is not counted as successful. Ask the user to choose a folder that survives deleting Cuplivo.
   ///
   /// In en, this message translates to:
   /// **'Choose iCloud Drive or a folder outside On My iPhone > Cuplivo. Files in the Cuplivo folder are deleted with the app. The backup was not saved.'**
@@ -3304,7 +3304,7 @@ abstract class AppLocalizations {
   /// **'Restart Required'**
   String get backupPageRestartRequired;
 
-  /// Dialog body shown after a successful import, instructing the user to restart Kelivo to apply changes safely.
+  /// Dialog body shown after a successful import, instructing the user to restart Cuplivo to apply changes safely.
   ///
   /// In en, this message translates to:
   /// **'Import successful. Restart Cuplivo to apply it safely.'**
@@ -3316,7 +3316,7 @@ abstract class AppLocalizations {
   /// **'Import completed, but {count} conversations with invalid message ordering were skipped. Restart Cuplivo to apply the imported data safely.'**
   String backupPageRestartContentWithSkipped(int count);
 
-  /// Error message shown when automatic app restart fails, asking the user to fully close and reopen Kelivo.
+  /// Error message shown when automatic app restart fails, asking the user to fully close and reopen Cuplivo.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo could not restart automatically. Fully close it, then open it again.'**
@@ -3358,19 +3358,19 @@ abstract class AppLocalizations {
   /// **'Restore requires attention'**
   String get backupRestoreFailureTitle;
 
-  /// Body text explaining Kelivo could not verify complete old or new data, so chat data was not opened, and advising restart and keeping the diagnostic code.
+  /// Body text explaining Cuplivo could not verify complete old or new data, so chat data was not opened, and advising restart and keeping the diagnostic code.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo could not verify a complete old or new data set, so chat data was not opened. Close Cuplivo and try again. If this repeats, keep the diagnostic code for support.'**
   String get backupRestoreFailureContent;
 
-  /// Restore failure title shown when another Kelivo process holds the data lock.
+  /// Restore failure title shown when another Cuplivo process holds the data lock.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo is already running'**
   String get backupRestoreBusinessLeaseUnavailableTitle;
 
-  /// Body explaining Kelivo's data is in use by another process, asking to close other windows and restart, noting chat data was not opened.
+  /// Body explaining Cuplivo's data is in use by another process, asking to close other windows and restart, noting chat data was not opened.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo\'s data is still in use by another app process. Close any other Cuplivo window, then restart. Your chat data has not been opened by this process.'**
@@ -3382,13 +3382,13 @@ abstract class AppLocalizations {
   /// **'Updating your chat database'**
   String get databaseUpgradeTitle;
 
-  /// Startup database upgrade stage while Kelivo saves a temporary safety copy of the installed database before changing it.
+  /// Startup database upgrade stage while Cuplivo saves a temporary safety copy of the installed database before changing it.
   ///
   /// In en, this message translates to:
   /// **'Backing up your chat history'**
   String get databaseUpgradeStageBackup;
 
-  /// Startup database upgrade stage while Kelivo applies the new database structure to existing chat data.
+  /// Startup database upgrade stage while Cuplivo applies the new database structure to existing chat data.
   ///
   /// In en, this message translates to:
   /// **'Updating database tables and indexes'**
@@ -3400,7 +3400,7 @@ abstract class AppLocalizations {
   /// **'Checking the chat database'**
   String get databaseUpgradeStageCheck;
 
-  /// Startup database upgrade stage while Kelivo restores the safety copy after a failed or interrupted upgrade.
+  /// Startup database upgrade stage while Cuplivo restores the safety copy after a failed or interrupted upgrade.
   ///
   /// In en, this message translates to:
   /// **'Restoring the pre-upgrade backup'**
@@ -3424,7 +3424,7 @@ abstract class AppLocalizations {
   /// **'Restoring your backup'**
   String get restoreProgressTitle;
 
-  /// Warning on the restore progress screen telling the user to keep Kelivo open or the restore restarts on next launch.
+  /// Warning on the restore progress screen telling the user to keep Cuplivo open or the restore restarts on next launch.
   ///
   /// In en, this message translates to:
   /// **'Keep Cuplivo open until this finishes. If you close it now, the next launch starts this over.'**
@@ -3466,7 +3466,7 @@ abstract class AppLocalizations {
   /// **'Finishing up'**
   String get restoreProgressStageFinishing;
 
-  /// Button on the restore failure screen that restarts Kelivo; shown instead of the continue button when the restore cannot be resumed.
+  /// Button on the restore failure screen that restarts Cuplivo; shown instead of the continue button when the restore cannot be resumed.
   ///
   /// In en, this message translates to:
   /// **'Restart Cuplivo'**
@@ -3508,7 +3508,7 @@ abstract class AppLocalizations {
   /// **'Export a copy of my data'**
   String get startupRecoveryExportButton;
 
-  /// Button that starts Kelivo with a new empty chat list, keeping the current database and existing copies.
+  /// Button that starts Cuplivo with a new empty chat list, keeping the current database and existing copies.
   ///
   /// In en, this message translates to:
   /// **'Start with an empty chat list'**
@@ -3538,7 +3538,7 @@ abstract class AppLocalizations {
   /// **'Repair could not complete. Your data is preserved; choose a validated copy or export your data for further diagnosis.'**
   String get startupRecoveryRepairFailed;
 
-  /// Error message shown when resetting after a startup failure fails; instructs the user to fully close and reopen Kelivo.
+  /// Error message shown when resetting after a startup failure fails; instructs the user to fully close and reopen Cuplivo.
   ///
   /// In en, this message translates to:
   /// **'Reset failed. Fully close Cuplivo, then open it again.'**
@@ -3760,13 +3760,13 @@ abstract class AppLocalizations {
   /// **'I choose to continue with an empty chat list without recovering my chats now.'**
   String get startupRecoveryResetAcknowledge;
 
-  /// Headline on the update-required screen shown at startup when the local database was created by a newer Kelivo version.
+  /// Headline on the update-required screen shown at startup when the local database was created by a newer Cuplivo version.
   ///
   /// In en, this message translates to:
   /// **'Update Cuplivo to continue'**
   String get startupDatabaseUpdateRequiredTitle;
 
-  /// Body text on the update-required screen explaining the database is from a newer version, data is unchanged, and the user should install the latest Kelivo.
+  /// Body text on the update-required screen explaining the database is from a newer version, data is unchanged, and the user should install the latest Cuplivo.
   ///
   /// In en, this message translates to:
   /// **'The chat database on this device was created by a newer version of Cuplivo and cannot be opened by this version. Your data has not been changed. Install the latest version of Cuplivo, then open it again.'**
@@ -3784,7 +3784,7 @@ abstract class AppLocalizations {
   /// **'This version cannot open the database on this device. If you must keep using an older version, follow the steps below. Do not delete or overwrite the data here until you have a backup.'**
   String get startupDatabaseUpdateRequiredDowngradeIntro;
 
-  /// First numbered step on the update-required screen: install latest Kelivo and export a backup from Settings → Backup.
+  /// First numbered step on the update-required screen: install latest Cuplivo and export a backup from Settings → Backup.
   ///
   /// In en, this message translates to:
   /// **'Install and open the latest Cuplivo, then export a backup from Settings → Backup.'**
@@ -3874,7 +3874,7 @@ abstract class AppLocalizations {
   /// **'Restore'**
   String get backupPageRestore;
 
-  /// Dialog title warning that the selected backup was created by a newer Kelivo version.
+  /// Dialog title warning that the selected backup was created by a newer Cuplivo version.
   ///
   /// In en, this message translates to:
   /// **'Backup is from a newer version'**
@@ -3898,7 +3898,7 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get backupPageForwardCompatCancel;
 
-  /// Message shown when a backup's schema is too new to read, advising the user to update Kelivo and retry.
+  /// Message shown when a backup's schema is too new to read, advising the user to update Cuplivo and retry.
   ///
   /// In en, this message translates to:
   /// **'This backup was created by a newer version of Cuplivo and cannot be read by this version. Please update Cuplivo and try again.'**
@@ -4150,7 +4150,7 @@ abstract class AppLocalizations {
   /// **'Newer Chatbox and Cherry Studio 2.x backups, plus ChatGPT, Claude, DeepSeek, Gemini, Grok, Open WebUI, NextChat, and LobeChat. Converts locally in your browser into a Kelivo backup; the file is not uploaded.'**
   String get backupPageImportFromOtherAppsSubtitle;
 
-  /// Action in the backup import failure dialog and notification. Opens the official Kelivo conversion toolbox in the system browser.
+  /// Action in the backup import failure dialog and notification. Opens the official Cuplivo conversion toolbox in the system browser.
   ///
   /// In en, this message translates to:
   /// **'Open Toolbox'**
@@ -4318,7 +4318,7 @@ abstract class AppLocalizations {
   /// **'Local Backup'**
   String get backupPageLocalBackup;
 
-  /// Note below Local Backup on iOS. Distinguishes iCloud device backups from an exported backup in iCloud Drive, and explains that the app-owned Kelivo folder is deleted when the app is deleted.
+  /// Note below Local Backup on iOS. Distinguishes iCloud device backups from an exported backup in iCloud Drive, and explains that the app-owned Cuplivo folder is deleted when the app is deleted.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo\'s local data is excluded from iCloud device backups. Before changing devices or deleting the app, back up to iCloud Drive or another folder outside Cuplivo. Files in On My iPhone > Cuplivo are deleted with the app.'**
@@ -8095,13 +8095,13 @@ abstract class AppLocalizations {
   /// **'Leave empty to use default'**
   String get providerDetailPageApiKeyHint;
 
-  /// Sean AI's sponsor description at the top of its provider details in Kelivo. The 20 free trials are chat requests. Keep the model brand 入梦 recognizable.
+  /// Sean AI's sponsor description at the top of its provider details in Cuplivo. The 20 free trials are chat requests. Keep the model brand 入梦 recognizable.
   ///
   /// In en, this message translates to:
   /// **'Start chatting right away with 20 free trials, no signup or API key required. Monthly plans on the official website offer unlimited chats without tracking credits. Sign up and check in daily to earn free credits. Popular models including Rumeng (入梦), DeepSeek, Gemini, and Claude are available for companionship, creative writing, and everyday chat.'**
   String get providerSponsorSeanAiDescription;
 
-  /// Mumu API's sponsor description at the top of its provider details in Kelivo. Keep the promo code kelivo lowercase and preserve the line break.
+  /// Mumu API's sponsor description at the top of its provider details in Cuplivo. Keep the promo code kelivo lowercase and preserve the line break.
   ///
   /// In en, this message translates to:
   /// **'Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.\nEnter kelivo to claim exclusive limited-time credits!'**
@@ -9913,25 +9913,25 @@ abstract class AppLocalizations {
   /// **'Nice!'**
   String get aboutPageEasterEggButton;
 
-  /// No description provided for @aboutPageCuplivoSearchUnlocked.
+  /// Success notification shown when a hidden feature is unlocked via the about page easter egg, hinting to look in Settings.
   ///
   /// In en, this message translates to:
   /// **'An unnamed door opened a crack. You might find it in Settings.'**
   String get aboutPageCuplivoSearchUnlocked;
 
-  /// No description provided for @aboutPageCuplivoSearchAlreadyUnlocked.
+  /// Success notification shown when the hidden feature was already unlocked previously.
   ///
   /// In en, this message translates to:
   /// **'You\'ve already been through this door.'**
   String get aboutPageCuplivoSearchAlreadyUnlocked;
 
-  /// The app name 'Kelivo' displayed in the about page header and desktop home page.
+  /// The app name 'Cuplivo' displayed in the about page header and desktop home page.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo'**
   String get aboutPageAppName;
 
-  /// Short tagline under the app name on the about page describing Kelivo as an open-source AI assistant.
+  /// Short tagline under the app name on the about page describing Cuplivo as an open-source AI assistant.
   ///
   /// In en, this message translates to:
   /// **'Open-source AI Assistant'**
@@ -10009,13 +10009,13 @@ abstract class AppLocalizations {
   /// **'Other ({os})'**
   String aboutPagePlatformOther(String os);
 
-  /// Row label linking to the Kelivo official website.
+  /// Row label linking to the Cuplivo official website.
   ///
   /// In en, this message translates to:
   /// **'Website'**
   String get aboutPageWebsite;
 
-  /// Row label linking to the Kelivo GitHub repository.
+  /// Row label linking to the Cuplivo GitHub repository.
   ///
   /// In en, this message translates to:
   /// **'GitHub'**
@@ -10057,7 +10057,7 @@ abstract class AppLocalizations {
   /// **'Cuplivo Group 3'**
   String get aboutPageQQGroupThree;
 
-  /// Row label linking to the Kelivo Discord server invite.
+  /// Row label linking to the Cuplivo Discord server invite.
   ///
   /// In en, this message translates to:
   /// **'Join us on Discord'**
@@ -10507,7 +10507,7 @@ abstract class AppLocalizations {
   /// **'characters'**
   String get displaySettingsPageLongPasteAsFileThresholdUnit;
 
-  /// Behavior settings row and edit dialog title on mobile and desktop. The user sets how many mebibytes of each plain-text attachment Kelivo reads into a chat message.
+  /// Behavior settings row and edit dialog title on mobile and desktop. The user sets how many mebibytes of each plain-text attachment Cuplivo reads into a chat message.
   ///
   /// In en, this message translates to:
   /// **'Text attachment read limit (MiB)'**
@@ -10639,7 +10639,7 @@ abstract class AppLocalizations {
   /// **'Hide system title bar'**
   String get linuxHideTitleBarTitle;
 
-  /// Switch in Windows and macOS display settings controlling the visibility of the button that keeps the Kelivo window above other windows.
+  /// Switch in Windows and macOS display settings controlling the visibility of the button that keeps the Cuplivo window above other windows.
   ///
   /// In en, this message translates to:
   /// **'Show window pin button'**
@@ -10651,7 +10651,7 @@ abstract class AppLocalizations {
   /// **'Pinning lasts until you unpin or quit Cuplivo, even if you hide the button.'**
   String get desktopShowWindowPinButtonDescription;
 
-  /// Tooltip and accessibility label on the desktop window pin button when the window is unpinned. Activating it keeps Kelivo above other windows.
+  /// Tooltip and accessibility label on the desktop window pin button when the window is unpinned. Activating it keeps Cuplivo above other windows.
   ///
   /// In en, this message translates to:
   /// **'Keep window on top'**
@@ -12049,7 +12049,7 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String imageViewerPageSaveFailed(String error);
 
-  /// Share message text for the app (Kelivo - Open Source AI Assistant); its share button usage is commented out in settings.
+  /// Share message text for the app (Cuplivo - Open Source AI Assistant); its share button usage is commented out in settings.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo - Open Source AI Assistant'**
@@ -12451,7 +12451,7 @@ abstract class AppLocalizations {
   /// **'Maximum tokens must be between 1024 and 32768.'**
   String get searchServicesDialogMaximumTokensInvalid;
 
-  /// No description provided for @searchServiceNameCuplivo.
+  /// Display name for the built-in Cuplivo search provider, returned by a switch on the service type in the search services settings pane and editor page.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo'**
@@ -12973,7 +12973,7 @@ abstract class AppLocalizations {
   /// **'Health Data'**
   String get healthDataSettingsTitle;
 
-  /// Introductory description on the Health Data settings page explaining the switches control what Kelivo may try to read while iOS manages actual access.
+  /// Introductory description on the Health Data settings page explaining the switches control what Cuplivo may try to read while iOS manages actual access.
   ///
   /// In en, this message translates to:
   /// **'HealthKit signals available to the current assistant in daily conversation. Switches control what Cuplivo may try to read; iOS still manages actual Health access.'**
@@ -16633,7 +16633,7 @@ abstract class AppLocalizations {
   /// **'Upgrade Complete'**
   String get migrationCompleteTitle;
 
-  /// Header subtitle after completion telling the user to restart Kelivo to enter the upgraded app.
+  /// Header subtitle after completion telling the user to restart Cuplivo to enter the upgraded app.
   ///
   /// In en, this message translates to:
   /// **'Your chat history is now stored in SQLite. Restart Cuplivo to enter the upgraded app.'**
@@ -16669,7 +16669,7 @@ abstract class AppLocalizations {
   /// **'Missing files'**
   String get migrationMissingFilesCount;
 
-  /// Primary button on the Hive-to-SQLite migration page that restarts Kelivo; disabled when the onRestart callback is null.
+  /// Primary button on the Hive-to-SQLite migration page that restarts Cuplivo; disabled when the onRestart callback is null.
   ///
   /// In en, this message translates to:
   /// **'Restart Cuplivo'**
@@ -16717,7 +16717,7 @@ abstract class AppLocalizations {
   /// **'Skip migration?'**
   String get migrationSkipDialogTitle;
 
-  /// Dialog body warning that Kelivo will start with an empty chat database, old history is kept on disk with a .retired suffix but not migrated, and a backup ZIP is needed to recover.
+  /// Dialog body warning that Cuplivo will start with an empty chat database, old history is kept on disk with a .retired suffix but not migrated, and a backup ZIP is needed to recover.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo will start with an empty chat database. Your old chat history stays on disk (renamed with a .retired suffix) but will NOT be migrated and will not appear in the app. Use your backup ZIP if you need to recover it later.'**
@@ -17527,7 +17527,7 @@ abstract class AppLocalizations {
   /// **'Keep local copies'**
   String get localSnapshotEnabledTitle;
 
-  /// Explanation that Kelivo periodically saves a local database copy so data is never stored only once.
+  /// Explanation that Cuplivo periodically saves a local database copy so data is never stored only once.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo periodically saves a copy of its database on this device, so it is never the only one.'**
@@ -19039,7 +19039,7 @@ abstract class AppLocalizations {
   /// **'You\'re up to date'**
   String get workspaceEnvUpToDate;
 
-  /// Banner text prompting the user to restart Kelivo to complete sandbox installation.
+  /// Banner text prompting the user to restart Cuplivo to complete sandbox installation.
   ///
   /// In en, this message translates to:
   /// **'Restart Cuplivo to finish'**
@@ -19243,7 +19243,7 @@ abstract class AppLocalizations {
   /// **'Restart required'**
   String get workspaceEnvChipRestart;
 
-  /// Section footer in the environment pane explaining that on desktop Kelivo uses the system shell rather than a Linux sandbox.
+  /// Section footer in the environment pane explaining that on desktop Cuplivo uses the system shell rather than a Linux sandbox.
   ///
   /// In en, this message translates to:
   /// **'On desktop, Cuplivo uses your system shell instead of a Linux sandbox.'**
@@ -20907,7 +20907,7 @@ abstract class AppLocalizations {
   /// **'Choose an existing folder or enter its absolute path.'**
   String get workspaceDesktopFolderMissing;
 
-  /// Hint in the create dialog explaining Kelivo creates and manages a folder for a managed project.
+  /// Hint in the create dialog explaining Cuplivo creates and manages a folder for a managed project.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo creates and manages a folder for this project.'**
@@ -21393,7 +21393,7 @@ abstract class AppLocalizations {
   /// **'Selected folders are mounted at /mounts/<name> and shared across workspaces. AI tools, Shell and the file browser can access them. Up to 10 folders.'**
   String get workspaceExternalMountSubtitle;
 
-  /// Title of a confirmation dialog asking the user to allow Kelivo file access before mounting external folders; paired with a message and a confirm button.
+  /// Title of a confirmation dialog asking the user to allow Cuplivo file access before mounting external folders; paired with a message and a confirm button.
   ///
   /// In en, this message translates to:
   /// **'Allow file access'**
@@ -22047,7 +22047,7 @@ abstract class AppLocalizations {
   /// **'Floating icon'**
   String get backgroundOverlayIcon;
 
-  /// Row action that resets the overlay icon to the default Kelivo app icon.
+  /// Row action that resets the overlay icon to the default Cuplivo app icon.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo icon'**
@@ -22455,7 +22455,7 @@ abstract class AppLocalizations {
   /// **'Recover from a local copy'**
   String get startupRecoverySnapshotTitle;
 
-  /// Explanatory text describing snapshot recovery and warning that uninstalling Kelivo deletes the snapshots.
+  /// Explanatory text describing snapshot recovery and warning that uninstalling Cuplivo deletes the snapshots.
   ///
   /// In en, this message translates to:
   /// **'Choose a snapshot on this device to recover your chats and settings, even when the database cannot open. Do not uninstall Cuplivo: uninstalling also removes these snapshots.'**
@@ -22473,7 +22473,7 @@ abstract class AppLocalizations {
   /// **'Choose a copy to recover'**
   String get startupRecoverySnapshotButton;
 
-  /// Confirmation dialog text asking to restore chats and settings from a snapshot at {when}, noting later changes are excluded and Kelivo will restart.
+  /// Confirmation dialog text asking to restore chats and settings from a snapshot at {when}, noting later changes are excluded and Cuplivo will restart.
   ///
   /// In en, this message translates to:
   /// **'Restore chats and settings from {when}? Changes made after this snapshot will not be included. Existing attachment files and the snapshot will be kept. Cuplivo will restart to complete the restore.'**
@@ -22485,7 +22485,7 @@ abstract class AppLocalizations {
   /// **'Could not prepare the snapshot restore: {reason}'**
   String startupRecoverySnapshotFailed(String reason);
 
-  /// Status message indicating the snapshot is prepared and Kelivo must restart to finish restoring.
+  /// Status message indicating the snapshot is prepared and Cuplivo must restart to finish restoring.
   ///
   /// In en, this message translates to:
   /// **'The snapshot is ready. Restart Cuplivo to complete the restore.'**
@@ -22965,7 +22965,7 @@ abstract class AppLocalizations {
   /// **'No scheduled tasks'**
   String get scheduledTasksDesktopEmpty;
 
-  /// Informational note on the desktop scheduled-tasks page explaining that tasks run only while Kelivo is running (including minimized/tray), missed times are skipped, and the app does not auto-start.
+  /// Informational note on the desktop scheduled-tasks page explaining that tasks run only while Cuplivo is running (including minimized/tray), missed times are skipped, and the app does not auto-start.
   ///
   /// In en, this message translates to:
   /// **'Tasks run only while Cuplivo is running, including when minimized or in the system tray. Missed times are skipped after quitting or computer sleep. Cuplivo will not start automatically.'**
@@ -23763,7 +23763,7 @@ abstract class AppLocalizations {
   /// **'Cancelled'**
   String get scheduledTasksCancelled;
 
-  /// Notification body text sent when a scheduled task is due, prompting the user to open Kelivo.
+  /// Notification body text sent when a scheduled task is due, prompting the user to open Cuplivo.
   ///
   /// In en, this message translates to:
   /// **'Your scheduled task is due. Open Cuplivo to continue.'**
@@ -24606,7 +24606,7 @@ abstract class AppLocalizations {
   /// **'Copies were found, but none passed validation. The originals have been kept. You can export your data for further diagnosis.'**
   String get recoveryNoValidCopies;
 
-  /// Warning that storage is insufficient to prepare data, advising freeing space and keeping Kelivo data and copies intact.
+  /// Warning that storage is insufficient to prepare data, advising freeing space and keeping Cuplivo data and copies intact.
   ///
   /// In en, this message translates to:
   /// **'There is not enough storage to safely prepare your data. Free space in system settings, then reopen Cuplivo or recheck the copies below. Keep Cuplivo installed and leave its data and local copies in place.'**
@@ -25062,7 +25062,7 @@ abstract class AppLocalizations {
   /// **'Restore tabs'**
   String get browserRestoreTabs;
 
-  /// Subtitle under the restore-tabs switch explaining tabs reopen when Kelivo starts.
+  /// Subtitle under the restore-tabs switch explaining tabs reopen when Cuplivo starts.
   ///
   /// In en, this message translates to:
   /// **'Reopen your tabs when Cuplivo starts.'**
@@ -28008,7 +28008,7 @@ abstract class AppLocalizations {
   /// **'Remove the retained copy from the directory below? Data in the current directory will be kept. Files changed since the move will not be deleted.'**
   String get dataDirectoryCleanConfirm;
 
-  /// Progress message shown during startup while data is being moved and verified, asking the user to keep Kelivo open.
+  /// Progress message shown during startup while data is being moved and verified, asking the user to keep Cuplivo open.
   ///
   /// In en, this message translates to:
   /// **'Moving and verifying data… Please keep Cuplivo open.'**
@@ -28080,7 +28080,7 @@ abstract class AppLocalizations {
   /// **'The destination contains unexpected or changed files. The original data has been kept. Check the destination before retrying.'**
   String get dataDirectoryCopyChanged;
 
-  /// Fallback error message for a failed data directory operation; suggests checking disk space, permissions, and other Kelivo processes, noting data was kept.
+  /// Fallback error message for a failed data directory operation; suggests checking disk space, permissions, and other Cuplivo processes, noting data was kept.
   ///
   /// In en, this message translates to:
   /// **'The operation could not finish. Check available disk space, folder permissions and whether another Cuplivo process is running, then retry. Existing data has been kept.'**
@@ -28554,7 +28554,7 @@ abstract class AppLocalizations {
   /// **'Last check: {available} available; at least {required} of free space is needed to prepare your data safely.'**
   String recoverySpaceAmount(String required, String available);
 
-  /// Message on the restore failure screen warning some copies come from a newer Kelivo version and require an app update; copies kept.
+  /// Message on the restore failure screen warning some copies come from a newer Cuplivo version and require an app update; copies kept.
   ///
   /// In en, this message translates to:
   /// **'Some copies were made by a newer version of Cuplivo. Update Cuplivo before restoring them. These copies have been kept.'**
@@ -30714,7 +30714,7 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get workspaceEnvNativeShellSave;
 
-  /// Desktop display settings, tray section: switch to register Kelivo to start when the user logs in to this device. Disabled by default.
+  /// Desktop display settings, tray section: switch to register Cuplivo to start when the user logs in to this device. Disabled by default.
   ///
   /// In en, this message translates to:
   /// **'Launch at startup'**
@@ -30726,7 +30726,7 @@ abstract class AppLocalizations {
   /// **'Start Cuplivo when you sign in to this computer.'**
   String get desktopAutostartDescription;
 
-  /// Desktop display settings, tray section: switch to keep the main window hidden only when the system starts Kelivo at login.
+  /// Desktop display settings, tray section: switch to keep the main window hidden only when the system starts Cuplivo at login.
   ///
   /// In en, this message translates to:
   /// **'Hide to tray on automatic startup'**
@@ -31392,7 +31392,7 @@ abstract class AppLocalizations {
   /// **'Back up automatically when due'**
   String get backupAutoEnableTitle;
 
-  /// Shown in external backup settings or completion notifications. When the scheduled time arrives, Kelivo backs up while the app is in the foreground. If the app is closed or killed, the backup does not keep running and is not resumed; the next time you open the app, a single full backup runs if it is still due.
+  /// Shown in external backup settings or completion notifications. When the scheduled time arrives, Cuplivo backs up while the app is in the foreground. If the app is closed or killed, the backup does not keep running and is not resumed; the next time you open the app, a single full backup runs if it is still due.
   ///
   /// In en, this message translates to:
   /// **'When the scheduled time arrives, Cuplivo backs up while the app is in the foreground. If the app is closed or killed, the backup does not keep running and is not resumed; the next time you open the app, a single full backup runs if it is still due.'**
@@ -31482,13 +31482,13 @@ abstract class AppLocalizations {
   /// **'Back up to this folder now'**
   String get backupAutoLocalNow;
 
-  /// Desktop automatic backup folder settings or write result. Can't write to the chosen folder. Check that it is still available, or choose another one. Kelivo won't change the saved location on its own.
+  /// Desktop automatic backup folder settings or write result. Can't write to the chosen folder. Check that it is still available, or choose another one. Cuplivo won't change the saved location on its own.
   ///
   /// In en, this message translates to:
   /// **'Can\'t write to the chosen folder. Check that it is still available, or choose another one. Cuplivo won\'t change the saved location on its own.'**
   String get backupAutoLocalDirUnavailable;
 
-  /// Desktop automatic backup folder settings or write result. You don't have permission to write to the chosen folder. Please choose the folder again. Kelivo won't change the saved location on its own.
+  /// Desktop automatic backup folder settings or write result. You don't have permission to write to the chosen folder. Please choose the folder again. Cuplivo won't change the saved location on its own.
   ///
   /// In en, this message translates to:
   /// **'You don\'t have permission to write to the chosen folder. Please choose the folder again. Cuplivo won\'t change the saved location on its own.'**
@@ -31500,7 +31500,7 @@ abstract class AppLocalizations {
   /// **'There isn\'t enough disk space, so the backup didn\'t finish. Your earlier backups are still there.'**
   String get backupAutoLocalDirFull;
 
-  /// Desktop automatic backup folder settings or write result. Kelivo can't access the chosen folder. Please choose it again. The saved location won't be changed automatically.
+  /// Desktop automatic backup folder settings or write result. Cuplivo can't access the chosen folder. Please choose it again. The saved location won't be changed automatically.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo can\'t access the chosen folder. Please choose it again. The saved location won\'t be changed automatically.'**
@@ -32496,7 +32496,7 @@ abstract class AppLocalizations {
   /// **'These values are sent with each request. You can override them in More options.'**
   String get creationExtraJsonHint;
 
-  /// Status banner in the generation options section when Kelivo knows the model schema.
+  /// Status banner in the generation options section when Cuplivo knows the model schema.
   ///
   /// In en, this message translates to:
   /// **'Defaults come from Cuplivo’s built-in model data. Changes apply to this model only.'**
@@ -33966,7 +33966,7 @@ abstract class AppLocalizations {
   /// **'Update in the App Store'**
   String get appUpdateStoreHint;
 
-  /// Update card subtitle when the user can download an installer from the official Kelivo website.
+  /// Update card subtitle when the user can download an installer from the official Cuplivo website.
   ///
   /// In en, this message translates to:
   /// **'Update from the Cuplivo website'**
@@ -34116,7 +34116,7 @@ abstract class AppLocalizations {
   /// **'Resume download'**
   String get appUpdateResumeDownload;
 
-  /// Update details button that opens the official Kelivo downloads page for a manual download.
+  /// Update details button that opens the official Cuplivo downloads page for a manual download.
   ///
   /// In en, this message translates to:
   /// **'Download from the Cuplivo website'**
@@ -34176,7 +34176,7 @@ abstract class AppLocalizations {
   /// **'Android requires the “Install unknown apps” permission for Cuplivo to install its own updates.'**
   String get appUpdatePermissionHint;
 
-  /// Open the Android permission screen for Kelivo.
+  /// Open the Android permission screen for Cuplivo.
   ///
   /// In en, this message translates to:
   /// **'Open settings'**
@@ -34638,25 +34638,25 @@ abstract class AppLocalizations {
   /// **'Backup target'**
   String get backupPageTargetTitle;
 
-  /// Backup target option: a Cuplivo archive, restorable here with every kind.
+  /// Backup target option: an archive every Cuplivo release from {version} on can import.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo'**
-  String get backupPageTargetCuplivo;
+  String backupPageTargetCuplivo(String version);
 
-  /// One-line explanation under the Cuplivo backup target.
+  /// One-line explanation under the Cuplivo backup target: it imports there, but group chats are not in it.
   ///
   /// In en, this message translates to:
   /// **'Everything this version can restore, group chats included'**
   String get backupPageTargetCuplivoNote;
 
-  /// Backup target option: an archive every Kelivo release from {version} on can import.
+  /// No description provided for @backupPageTargetKelivo.
   ///
   /// In en, this message translates to:
   /// **'Kelivo {version}+'**
-  String backupPageTargetKelivo(String version);
+  String backupPageTargetKelivo(Object version);
 
-  /// One-line explanation under the Kelivo backup target: it imports there, but group chats are not in it.
+  /// No description provided for @backupPageTargetKelivoNote.
   ///
   /// In en, this message translates to:
   /// **'Imports into Kelivo, but group chats are lost'**

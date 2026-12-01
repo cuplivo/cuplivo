@@ -1,0 +1,141 @@
+// The panel's one promise: it shows the *same* document, so opening it never
+// reloads anything and closing it loses nothing.
+//
+// A reload is easy to hide in a screenshot — the page looks the same either way.
+// So the plugin counts its own loads at top level and prints that counter, and
+// the test asserts it stays 1 across a render, a panel open and a close.
+//
+//   flutter test integration_test/plugin_web_panel_test.dart -d windows
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:path/path.dart' as p;
+
+const String _pluginId = 'cpl-panel';
+
+/// `window.__loads` counts top-level executions. A reload resets it to 1; a page
+/// that was never reloaded keeps counting up, so the count *and* the text both
+/// say whether the document survived.
+const String _entry = r'''
+window.__loads = (window.__loads || 0) + 1;
+
+async function render(slot, inputs) {
+  return 'root = Text(text="loads=' + window.__loads + '", variant="caption")';
+}
+''';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('opening and closing the panel never reloads the page', (
+    tester,
+  ) async {
+    final root = await Directory.systemTemp.createTemp('plugin_panel');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+
+    final plugins = Directory(p.join(root.path, 'plugins'));
+    final dir = Directory(p.join(plugins.path, _pluginId));
+    await dir.create(recursive: true);
+    await File(p.join(dir.path, 'plugin.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'schema': 1,
+        'id': _pluginId,
+        'name': 'Panel',
+        'description': 'counts its own loads',
+        'version': '1.0.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'capabilities': <String>['storage', 'footer'],
+      }),
+    );
+    await File(p.join(dir.path, 'main.js')).writeAsString(_entry);
+    // A page, so the panel has markup of its own to show.
+    final ui = Directory(p.join(dir.path, 'ui'));
+    await ui.create(recursive: true);
+    await File(p.join(ui.path, 'index.html')).writeAsString(
+      '<!doctype html><html><head><meta charset="utf-8"></head>'
+      '<body><h1>panel</h1></body></html>',
+    );
+
+    PluginWebHostState? host;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PluginWebHost(
+          buildHost: (state) => host = state,
+          child: const Scaffold(body: Text('under the panel')),
+        ),
+      ),
+    );
+
+    final client = PluginWebClient(
+      catalog: PluginCatalog(directory: plugins),
+      storeRoot: (id) => p.join(plugins.path, id, PluginCatalog.dataDirName),
+      mountView: (id) => host!.viewFor(id),
+    );
+    addTearDown(client.dispose);
+
+    Future<String> renderNow() async {
+      late String source;
+      await tester.runAsync(() async {
+        final pending = client.render(_pluginId, slot: 'chat.footer');
+        var done = false;
+        Object? failure;
+        unawaited(
+          pending.then<void>(
+            (value) {
+              source = value;
+              done = true;
+            },
+            onError: (Object error) {
+              failure = error;
+              done = true;
+            },
+          ),
+        );
+        final deadline = DateTime.now().add(const Duration(seconds: 60));
+        while (!done && DateTime.now().isBefore(deadline)) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        if (!done) throw StateError('render never finished');
+        if (failure != null) throw failure!;
+      });
+      return source;
+    }
+
+    final before = await renderNow();
+    expect(before, contains('loads=1'), reason: 'the document loaded once');
+
+    // Open the panel: the same page, a bigger box. The app's own tree stays
+    // mounted underneath, because this is not a route.
+    await tester.runAsync(() => host!.openPanel(_pluginId));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(host!.panelOpen, isTrue);
+    expect(find.text('under the panel'), findsOneWidget);
+
+    await tester.runAsync(() async => host!.closePanel());
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(host!.panelOpen, isFalse);
+
+    final after = await renderNow();
+    expect(
+      after,
+      contains('loads=1'),
+      reason: 'opening and closing a panel must not reload the page',
+    );
+
+    // ignore: avoid_print
+    print('plugin-panel | before="$before" after="$after"');
+  });
+}

@@ -373,3 +373,32 @@ Kelivo 兼容归档是 `chatbox-backup` 格式（`BackupArchiveFormat`，当前�
 文档合成的规则进测试：有 `ui/index.html` 就在那份页面里跑（入口脚本注入到 `</body>` 前），
 页面自己已经引了入口就不再注入第二次（两次求值会让插件的每个顶层绑定翻倍），
 没有页面的插件给一份最小壳。
+
+## U-WebView-Sandbox — 沙箱：CSP 随文档走，能力决定出口
+
+**已定**（2026-12-01）：`connect-src` 由清单的 `http.allow` 决定，能力决定是否开网：
+
+| 清单 | `connect-src` |
+|---|---|
+| 没有 `http` 能力 | `'none'` |
+| 有 `http` 能力、没写 `allow` | `*`（要能力就是要网络，空列表不是更窄的请求） |
+| 有 `http.allow` | 原样照填 |
+
+`http.allow` 接受 `host`、`*.host`、`https:`、`*`（C2：能放行尽量放行）。宿主替作者补两件事：
+裸主机补 `https://`（无 scheme 的主机在 `loadData` 文档里永远配不上），
+`*.example.com` 同时放行 `example.com`（CSP 只匹配子域，而作者的意思是"我的供应商"）。
+
+`script-src` 用**哈希**而不是 `'unsafe-inline'`：文档由宿主合成，需要跑的每个内联脚本都有摘要；
+运行期注入的内容（比如模型回复被当 HTML 渲染）没有摘要，不会执行。
+
+`style-src 'unsafe-inline'` 保留：样式不能外传，而且每个样例面板都是 `<style>`。
+
+## U-WebView-Sandbox — 引擎设置与文档形状
+
+**已定**（2026-12-01）：入口**内联**进文档，因此 `allowFileAccess` 可以关掉——
+页面读不到自己文件夹以外的任何东西（包括另一个插件的数据）。
+`allowContentAccess`、`allowFileAccessFromFileURLs`、`allowUniversalAccessFromFileURLs`、
+`geolocationEnabled`、`javaScriptCanOpenWindowsAutomatically`、`supportMultipleWindows`
+全关；`shouldOverrideUrlLoading` 一律 CANCEL。
+代价：v1 插件必须是单文件（三个样例都是），额外 `.js` 尚不支持；页面里的
+`<script src=…>` 在合成时被删掉，而不是留着静默失败。

@@ -141,12 +141,27 @@ class PluginWebHostState extends State<PluginWebHost> {
                       initialUrlRequest: URLRequest(url: WebUri('about:blank')),
                       initialSettings: InAppWebViewSettings(
                         javaScriptEnabled: true,
-                        // The page draws nothing visible and never navigates; a
-                        // plugin that tries to leave its own document is a bug.
                         disableContextMenu: true,
                         transparentBackground: true,
                         supportZoom: false,
+                        // The entry is inlined, so the page needs no file
+                        // access at all — and without it the page cannot read
+                        // a neighbouring plugin's data.
+                        allowFileAccess: false,
+                        allowContentAccess: false,
+                        allowFileAccessFromFileURLs: false,
+                        allowUniversalAccessFromFileURLs: false,
+                        javaScriptCanOpenWindowsAutomatically: false,
+                        supportMultipleWindows: false,
+                        geolocationEnabled: false,
+                        // No downloads, no media autoplay: a plugin renders
+                        // GenUI, it does not get to start background audio.
+                        allowBackgroundAudioPlaying: false,
                       ),
+                      // Anything that would leave the document is a bug in
+                      // the plugin, not a destination the user asked for.
+                      shouldOverrideUrlLoading: (_, action) async =>
+                          NavigationActionPolicy.CANCEL,
                       onWebViewCreated: (controller) {
                         final view = InAppWebViewPluginView(
                           controller: controller,

@@ -1,0 +1,218 @@
+import 'dart:convert';
+
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_sandbox.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+PluginManifest manifest({
+  List<String> capabilities = const <String>[],
+  List<String>? httpAllow,
+  String? page,
+}) => PluginManifest.fromJson(<String, Object?>{
+  'schema': 1,
+  'id': 'cpl-sandbox',
+  'name': 'Sandbox',
+  'description': 'test',
+  'version': '1.0.0',
+  'api': 1,
+  'runtime': 'js',
+  'entry': 'main.js',
+  'capabilities': capabilities,
+  if (httpAllow != null) 'http': <String, Object?>{'allow': httpAllow},
+});
+
+String hashOf(String script) =>
+    base64.encode(sha256.convert(utf8.encode(script)).bytes);
+
+void main() {
+  group('connect-src', () {
+    test('no http capability means no way out', () {
+      final csp = PluginSandbox.policy(
+        manifest: manifest(),
+        inlineScripts: const <String>['render()'],
+      );
+      expect(csp, contains("connect-src 'none'"));
+    });
+
+    test('the capability without a list means the network, not silence', () {
+      final csp = PluginSandbox.policy(
+        manifest: manifest(capabilities: const <String>['http']),
+        inlineScripts: const <String>['render()'],
+      );
+      expect(csp, contains('connect-src *'));
+    });
+
+    test(
+      'a bare host gets a scheme, because a scheme-less host never matches',
+      () {
+        final source = PluginSandbox.connectSource(
+          manifest(
+            capabilities: const <String>['http'],
+            httpAllow: const <String>['api.deepseek.com'],
+          ),
+        );
+        expect(source, 'https://api.deepseek.com');
+      },
+    );
+
+    test('a subdomain wildcard also allows the bare domain', () {
+      // CSP matches `*.bigmodel.cn` against subdomains only; a plugin author who
+      // writes it means "my provider", which includes bigmodel.cn itself.
+      final source = PluginSandbox.connectSource(
+        manifest(
+          capabilities: const <String>['http'],
+          httpAllow: const <String>['*.bigmodel.cn'],
+        ),
+      );
+      expect(source, contains('https://*.bigmodel.cn'));
+      expect(source, contains('https://bigmodel.cn'));
+    });
+
+    test('a scheme wildcard is passed through', () {
+      final source = PluginSandbox.connectSource(
+        manifest(
+          capabilities: const <String>['http'],
+          httpAllow: const <String>['https:'],
+        ),
+      );
+      expect(source, 'https:');
+    });
+
+    test('a star means everything, and short-circuits the rest', () {
+      final source = PluginSandbox.connectSource(
+        manifest(
+          capabilities: const <String>['http'],
+          httpAllow: const <String>['api.deepseek.com', '*'],
+        ),
+      );
+      expect(source, '*');
+    });
+  });
+
+  group('script-src', () {
+    test(
+      'an inline script is admitted by its hash, never by unsafe-inline',
+      () {
+        const script = 'async function render(slot) { return {}; }';
+        final csp = PluginSandbox.policy(
+          manifest: manifest(),
+          inlineScripts: const <String>[script],
+        );
+        expect(csp, contains("'sha256-${hashOf(script)}'"));
+        final scriptSrc = csp
+            .split('; ')
+            .firstWhere((directive) => directive.startsWith('script-src'));
+        // Styles are allowed inline (they cannot exfiltrate); scripts are not.
+        expect(scriptSrc, isNot(contains("'unsafe-inline'")));
+      },
+    );
+
+    test('a script with no hash does not run', () {
+      final csp = PluginSandbox.policy(
+        manifest: manifest(),
+        inlineScripts: const <String>['render()'],
+      );
+      // Anything injected at render time carries a different digest, so the
+      // policy that admits the entry cannot admit it.
+      expect(csp, isNot(contains("'sha256-${hashOf('fetch("/steal")')}'")));
+    });
+
+    test('no scripts at all refuses them outright', () {
+      final csp = PluginSandbox.policy(
+        manifest: manifest(),
+        inlineScripts: const <String>[],
+      );
+      expect(csp, contains("script-src 'none'"));
+    });
+  });
+
+  group('document', () {
+    test('the policy travels in the document', () {
+      final html = PluginSandbox.document(
+        page: null,
+        entrySource: 'render();',
+        policy: "default-src 'none'",
+      );
+      expect(html, contains('http-equiv="Content-Security-Policy"'));
+      expect(html, contains('content="default-src \'none\'"'));
+    });
+
+    test('the entry is inlined, not fetched', () {
+      final html = PluginSandbox.document(
+        page: null,
+        entrySource: 'render();',
+        policy: 'p',
+      );
+      expect(html, contains('<script>render();</script>'));
+      expect(html, isNot(contains('src=')));
+    });
+
+    test("a page keeps its own markup and gets the policy in its head", () {
+      final html = PluginSandbox.document(
+        page:
+            '<html><head><title>x</title></head><body><h1>hi</h1></body></html>',
+        entrySource: 'render();',
+        policy: 'p',
+      );
+      expect(html, contains('<h1>hi</h1>'));
+      final meta = html.indexOf('http-equiv');
+      expect(meta, greaterThan(html.indexOf('<head>')));
+      expect(meta, lessThan(html.indexOf('<title>')));
+      expect(
+        html.indexOf('<script>render()'),
+        lessThan(html.indexOf('</body>')),
+      );
+    });
+
+    test('a page with no head still gets a policy', () {
+      final html = PluginSandbox.document(
+        page: '<div id="app"></div>',
+        entrySource: 'render();',
+        policy: 'p',
+      );
+      expect(html, contains('http-equiv="Content-Security-Policy"'));
+    });
+  });
+
+  group('the composed plugin document', () {
+    test('admits the page scripts it ships and inlines the entry', () async {
+      const page =
+          '<html><head></head><body><script>var a = 1;</script>'
+          '</body></html>';
+      final html = await PluginWebClient.documentFor(
+        'cpl-sandbox',
+        manifest: manifest(capabilities: const <String>['http']),
+        readFile: (relative) async => switch (relative) {
+          'main.js' => 'function render() { return {}; }',
+          'ui/index.html' => page,
+          _ => null,
+        },
+      );
+      expect(
+        html,
+        contains("'sha256-${hashOf('function render() { return {}; }')}'"),
+      );
+      expect(html, contains("'sha256-${hashOf('var a = 1;')}'"));
+      expect(html, contains('connect-src *'));
+      expect(html, isNot(contains('src="main.js"')));
+    });
+
+    test(
+      'only the entry is admitted when the page has no inline script',
+      () async {
+        final html = await PluginWebClient.documentFor(
+          'cpl-sandbox',
+          manifest: manifest(),
+          readFile: (relative) async => switch (relative) {
+            'main.js' => 'render();',
+            _ => null,
+          },
+        );
+        expect(html, contains("'sha256-${hashOf('render();')}'"));
+        expect(html, contains("connect-src 'none'"));
+      },
+    );
+  });
+}

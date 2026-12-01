@@ -548,6 +548,12 @@ class PluginManifest {
       errors.add('footer requires the "storage" capability');
     }
 
+    // `http.allow` is the page's `connect-src`, so it accepts exactly what a
+    // CSP source list accepts: a host, a `*.` subdomain wildcard, a scheme
+    // wildcard (`https:`), or `*`. Round U-WebView-Connect-Decl chose to pass
+    // these through rather than police them — the consent card names what the
+    // plugin asked for, and a list that cannot be read is the author's problem,
+    // not a restriction the user never sees.
     final http = <String>[];
     final rawHttp = json['http'];
     if (rawHttp is Map) {
@@ -556,10 +562,13 @@ class PluginManifest {
         for (final host in allow) {
           final value = host is String ? host.trim().toLowerCase() : '';
           if (value.isEmpty ||
-              value.contains('/') ||
-              value.contains(':') ||
-              value.contains(' ')) {
-            errors.add('http.allow entries must be bare host names');
+              value.contains(' ') ||
+              (value.contains('/') && !value.contains('://')) ||
+              value.contains('?') ||
+              value.contains('#')) {
+            errors.add(
+              'http.allow entries must be a host, *.host, https: or *',
+            );
           } else {
             http.add(value);
           }

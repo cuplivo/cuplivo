@@ -1,0 +1,128 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
+import 'plugin_manifest.dart';
+
+/// What a plugin page is allowed to reach, expressed as the one thing a browser
+/// actually enforces: a Content-Security-Policy.
+///
+/// The Lua kernel was deny-by-default because it had no I/O at all. A page is the
+/// opposite — it can `fetch` anything — so the policy has to be written down and
+/// handed to the engine with the document. The capability decides whether the
+/// network is open; the manifest's `http.allow` decides how wide.
+abstract final class PluginSandbox {
+  PluginSandbox._();
+
+  /// The `connect-src` value for [manifest].
+  ///
+  /// - no `http` capability → `'none'`: the capability is what makes the consent
+  ///   card true, so a plugin without it cannot talk to anything.
+  /// - capability but no `http.allow` → `*`: asking for the capability is asking
+  ///   for the network, and a blank list is not a narrower request.
+  /// - otherwise exactly what the manifest lists, with two repairs that are the
+  ///   host's job rather than the author's:
+  ///   a bare host gets `https://` (a scheme-less host can never match a
+  ///   `loadData` document), and `*.example.com` also allows `example.com`
+  ///   (CSP matches subdomains only, which silently breaks the common case of
+  ///   "my provider and its API subdomain").
+  static String connectSource(PluginManifest manifest) {
+    if (!manifest.capabilities.contains(PluginCapabilities.http)) {
+      return "'none'";
+    }
+    final declared = manifest.httpAllow;
+    if (declared.isEmpty) return '*';
+
+    final sources = <String>{};
+    for (final raw in declared) {
+      final entry = raw.trim().toLowerCase();
+      if (entry.isEmpty) continue;
+      if (entry == '*') return '*';
+      if (entry.endsWith(':') && !entry.contains('/')) {
+        // A scheme wildcard such as `https:` — the author asked for the whole
+        // web over one scheme.
+        sources.add(entry);
+        continue;
+      }
+      final withScheme = entry.contains('://') ? entry : 'https://$entry';
+      sources.add(withScheme);
+      final host = Uri.tryParse(withScheme)?.host ?? '';
+      if (host.startsWith('*.')) {
+        sources.add(withScheme.replaceFirst('*.', ''));
+      }
+    }
+    if (sources.isEmpty) return "'none'";
+    return sources.join(' ');
+  }
+
+  /// The full policy. Scripts are admitted by hash, never by `'unsafe-inline'`:
+  /// the document is composed here, so every script it needs has a digest, and
+  /// anything injected at runtime — a model reply rendered as HTML, say — has
+  /// none and does not run.
+  static String policy({
+    required PluginManifest manifest,
+    required Iterable<String> inlineScripts,
+  }) {
+    final hashes = <String>{
+      for (final script in inlineScripts) "sha256-${_digest(script)}",
+    };
+    final buffers = <String>[
+      "default-src 'none'",
+      "script-src ${hashes.isEmpty ? "'none'" : hashes.map((h) => "'$h'").join(' ')}",
+      // Inline styles stay allowed: they cannot exfiltrate, and every sample
+      // panel is a <style> block.
+      "style-src 'unsafe-inline'",
+      'img-src data:',
+      'font-src data:',
+      "connect-src ${connectSource(manifest)}",
+      "form-action 'none'",
+      "frame-src 'none'",
+      "object-src 'none'",
+      "base-uri 'none'",
+    ];
+    return buffers.join('; ');
+  }
+
+  /// The document a plugin runs in.
+  ///
+  /// The entry is inlined rather than fetched from `file://`: that is what lets
+  /// `allowFileAccess` stay off, so a page cannot read its neighbours — another
+  /// plugin's data included. A plugin that ships extra scripts is therefore not
+  /// supported yet; the three bundled samples are single-file.
+  static String document({
+    required String? page,
+    required String entrySource,
+    required String policy,
+  }) {
+    final meta =
+        '<meta http-equiv="Content-Security-Policy" content="$policy">';
+    final script = '<script>$entrySource</script>';
+    if (page == null || page.trim().isEmpty) {
+      return '<!doctype html><html><head><meta charset="utf-8">$meta'
+          '<meta name="viewport" content="width=device-width, initial-scale=1">'
+          '</head><body>$script</body></html>';
+    }
+    // An external script cannot load (no file access, and its hash is not
+    // admitted), so leaving the tag would be a promise the sandbox will not
+    // keep. Dropped, not rewritten: the entry is inlined below.
+    var html = page.replaceAll(
+      RegExp(r'<script\b[^>]*\bsrc=[^>]*>\s*</script>', caseSensitive: false),
+      '',
+    );
+    final head = html.toLowerCase().indexOf('<head');
+    if (head == -1) {
+      // No head to put the policy in: prepend one. A policy that is not in the
+      // document is not a policy.
+      html = '<head>$meta</head>$html';
+    } else {
+      final close = html.toLowerCase().indexOf('>', head);
+      html = '${html.substring(0, close + 1)}$meta${html.substring(close + 1)}';
+    }
+    final bodyClose = html.toLowerCase().lastIndexOf('</body>');
+    if (bodyClose == -1) return '$html$script';
+    return '${html.substring(0, bodyClose)}$script${html.substring(bodyClose)}';
+  }
+
+  static String _digest(String text) =>
+      base64.encode(sha256.convert(utf8.encode(text)).bytes);
+}

@@ -10,6 +10,7 @@ import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
 import 'plugin_web_runtime.dart';
+import 'plugin_web_sandbox.dart';
 
 /// The plugin runtime, end to end: a pool of browsers, one page each, and the
 /// capability gate in front of every call the page makes.
@@ -131,33 +132,45 @@ class PluginWebClient implements PluginRenderer {
   /// The one document a plugin runs in.
   ///
   /// A plugin with a page (`ui/index.html`) runs *in that page* — it is both the
-  /// panel and the slot runtime — and the host injects the entry script so the
-  /// plugin does not have to know the host's file layout. A plugin without one
-  /// gets a minimal shell. Either way the document is loaded once
-  /// (round U-WebView-Instances), and visibility is what changes later.
+  /// panel and the slot runtime — and a plugin without one gets a minimal shell.
+  /// Either way the entry is inlined (so the engine needs no file access), the
+  /// policy travels with the document, and the document is loaded once
+  /// (round U-WebView-Instances).
   static Future<String> documentFor(
     String pluginId, {
     required PluginManifest manifest,
     Future<String?> Function(String relativePath)? readFile,
   }) async {
     final read = readFile;
-    final entry = manifest.entry;
-    final importTag = '<script src="$entry"></script>';
-    if (read != null) {
-      final page = await read('ui/index.html');
-      if (page != null && page.trim().isNotEmpty) {
-        final lower = page.toLowerCase();
-        // The plugin's own page may already load its entry; injecting twice
-        // would evaluate the script twice and double every top-level binding.
-        if (lower.contains(entry.toLowerCase())) return page;
-        final close = lower.lastIndexOf('</body>');
-        if (close == -1) return '$page\n$importTag\n';
-        return '${page.substring(0, close)}$importTag\n${page.substring(close)}';
-      }
+    final entrySource = (await read?.call(manifest.entry)) ?? '';
+    final page = await read?.call('ui/index.html');
+    final inlineScripts = <String>[
+      entrySource,
+      ..._inlineScriptBodies(page ?? ''),
+    ];
+    final policy = PluginSandbox.policy(
+      manifest: manifest,
+      inlineScripts: inlineScripts,
+    );
+    return PluginSandbox.document(
+      page: page,
+      entrySource: entrySource,
+      policy: policy,
+    );
+  }
+
+  /// The bodies of a page's own inline scripts, so their hashes can be
+  /// admitted. `<script src=…>` blocks are not admitted at all: the sandbox
+  /// loads no external scripts.
+  static Iterable<String> _inlineScriptBodies(String html) sync* {
+    final pattern = RegExp(
+      r'<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>',
+      caseSensitive: false,
+    );
+    for (final match in pattern.allMatches(html)) {
+      final body = match.group(1);
+      if (body != null && body.trim().isNotEmpty) yield body;
     }
-    return '<!doctype html><html><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        '</head><body><script src="$entry"></script></body></html>';
   }
 
   @visibleForTesting

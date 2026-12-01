@@ -122,10 +122,18 @@ void main() {
             return await file.exists() ? file.readAsString() : null;
           },
         );
+        final entrySource = File(
+          p.join(root.path, id, manifest.entry),
+        ).readAsStringSync();
         expect(
-          RegExp(RegExp.escape(manifest.entry)).allMatches(html).length,
+          entrySource.allMatches(html).length,
           1,
           reason: '$id must run its entry exactly once',
+        );
+        expect(
+          html.contains('src="${manifest.entry}"'),
+          isFalse,
+          reason: '$id must inline its entry, not fetch it',
         );
       }
     },

@@ -1,5 +1,13 @@
 # 插件系统：文档地图
 
+> **2026-12-01 起：运行时已从 Lua-in-WASM 换成 WebView + JS。**
+> 本目录里 2026-12-01 之前写的主文档（`architecture.md`、`pseudocode.md`、
+> `implementation-plan.md`、`runtime-measurements.md`、`r*` 各轮）描述的是 **Lua 内核**，
+> 保留作为决策记录，不再代表当前实现。当前形状看：
+> `rounds/decisions.md`（每条已定决策）、`rounds/u-runtime-webview.md`（为什么换）、
+> `rounds/perf-webview-2026-12-01.md`（并列的性能表）、`CONTEXT.md` 的 Plugins 一节。
+> Lua 的代码在 `backup/plugins-lua-03056757f` 分支上，不再维护。
+
 > 给审阅用。**状态**列：`已定` = 轮次里定过；`待批` = 需要你看；`输入` = 只作背景。
 
 ## 待你决定（还剩 3 件）

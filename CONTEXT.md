@@ -1459,22 +1459,32 @@ Confirmed limitations (evidence first, carried by ADR-0013):
 
 ## Plugins (插件) — issue #1126
 
-- **插件 (plugin)**: A folder under `<appData>/plugins/<id>/` holding a `plugin.json` manifest, a Lua entry script, and
-  whatever else it ships (icons, `ui/*.html`). It draws with the GenUI catalog or its own page, and its code runs in the
-  Lua-in-WASM kernel — never as Dart, never as a native library, so a user never recompiles the app to install one.
-- **内核 (kernel)**: `assets/plugins/lua.wasm` — Lua 5.4.7 plus `bridge.c`, built by `tool/lua-plugin-runtime/build.ps1`
-  with wasi-sdk 25. Its hash is recorded in that folder's README and asserted by `plugin_kernel_test.dart`, because a
-  rebuild is the only way the prelude changes and a silent swap would misdescribe every plugin's environment.
-- **预置 (prelude)**: `tool/lua-plugin-runtime/lua/bootstrap.lua`, compiled *into* the kernel. The plugin-visible API is
-  exactly what it exposes (`cuplivo.log/store/http/ui/providers/usage/clock/llm/genui`); adding one is a rebuild, not an
-  app change.
+- **插件 (plugin)**: A folder under `<appData>/plugins/<id>/` holding a `plugin.json` manifest, a JavaScript entry
+  file, and whatever else it ships (an icon, optionally `ui/index.html`). It draws with the GenUI catalog or its own page,
+  and its code runs in a WebView — never as Dart, never as a native library, so a user never recompiles the app to
+  install one.
+- **运行时 (runtime)**: The repository's own `flutter_inappwebview`, one page per plugin (`PluginWebHost`). The manifest
+  says `"runtime": "js"` and nothing else: there is no second engine to keep honest. The Lua-in-WASM kernel this replaced
+  lives only on `backup/plugins-lua-03056757f`.
+- **文档 (document)**: The single page a plugin runs in. The entry is **inlined**, so the engine needs no file access; the
+  host supplies the `ui … catalog …` header and a Content-Security-Policy admitting exactly the scripts the document ships
+  (by SHA-256, never `'unsafe-inline'`). A plugin with `ui/index.html` runs in that page; one without gets a minimal shell.
+  Loaded once, never reloaded.
+- **伴侣接口 (bridge)**: `window.cuplivo` — `log/store/clock/llm/providers/usage` — plus `render(slot, inputs)`, which
+  returns GenUI **source text**. Each call is one `callHandler` round trip whose promise resolves with the host's answer;
+  a refusal rejects with an `Error` rather than resolving to `undefined`.
+- **面板 (panel)**: The same document, given a full-screen box instead of its one pixel. Opening one never reloads or
+  re-evaluates anything, and pins that runtime against eviction.
+- **运行时池 (runtime pool)**: At most 6 live pages on a desktop and 3 on a phone — the app browser's own numbers. The
+  oldest **unpinned** runtime is evicted, where "pinned" means a panel is open or a render is in flight, because a slot
+  runtime is never visible (it returns GenUI and Flutter draws it). Everything is released after 30 idle minutes.
 - **能力 (capability)**: One of the seventeen names in `PluginCapabilities`. Declared in the manifest, granted once at
-  install by the consent card, enforced at a single choke point (`PluginCapabilityGate`) for every host call. `llm` is
-  the only one that spends the user's tokens.
+  install by the consent card, enforced at a single choke point (`PluginCapabilityGate`) for every host call, and mirrored
+  as the page's Content-Security-Policy: without the `http` capability `connect-src` is `'none'`, so the card's "uses the
+  network" is literally true. `llm` is the only one that spends the user's tokens.
 - **槽位 (slot)**: A named surface a plugin contributes to (`chat.footer`, `selection.actions`, …). The slot name and its
-  inputs reach the plugin as `panel_state(config)` — `config.slot` and `config.inputs` — because the kernel replaces
-  `env.config` on every call. A slot is mounted only where the app actually renders it; the rest are vocabulary the
-  manifest may use and no surface answers yet.
+  inputs reach the plugin as `render(slot, inputs)`. A slot is mounted only where the app actually renders it; the rest
+  are vocabulary the manifest may use and no surface answers yet.
 - **模型角色 (model role)**: A purpose a plugin names under `llm.roles` ("definition & origin"). The plugin never names a
   provider or a model; it asks by role, and the host resolves the role to a model at call time.
 - **模型绑定 (model binding)**: This device's answer to which model pays for one role: follow the chat model, follow one of
@@ -1487,8 +1497,8 @@ Confirmed limitations (evidence first, carried by ADR-0013):
 - **更新 (update)**: All-or-nothing: the code files move to `<plugins>/.trash/<id>-<stamp>/`, `data/` stays, the bundled
   version is installed over it. The confirmation appears only when there is a newer bundled version *and* the folder no
   longer matches its install record.
-- **插件数据 (plugin data)**: `<plugin>/data/`, reached only through `cuplivo.store` and capped per value by the kernel's
-  64 KiB reply buffer (the store enforces 60 KiB). It is the part that travels: sync and merge rules are declared in the
+- **插件数据 (plugin data)**: `<plugin>/data/`, reached only through `cuplivo.store` and capped per value (60 KiB); a
+  footer that wants a day's totals reads its `.sum.json`, not the records. It is the part that travels: sync and merge rules are declared in the
   manifest per path.
 - **插件行 (plugin row)**: The `extension_entity_rows` document with `kind: 'plugin'` — one per installed plugin, written
   on install and refreshed with the folder hash on every refresh. It is a business entity like `skill`, so sync carries

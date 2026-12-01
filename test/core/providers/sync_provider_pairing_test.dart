@@ -8,6 +8,7 @@
 // persisted records, the first session and the unpair revocation all cross the
 // production router.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/sync/tailcat_pair_qr.dart';
@@ -280,6 +281,71 @@ void main() {
       expect(await listenerAnswers(a.service.port!), isTrue);
     },
   );
+
+  test(
+    'a reset that cannot restart reports the failure and can be retried',
+    () async {
+      await pairFromA();
+      await waitUntil(
+        () async => a.provider.peers.isNotEmpty,
+        what: 'the pairing record landed',
+      );
+
+      // The fake fails the restart after stop, the shape of a relay that is
+      // unreachable after the key file was already removed.
+      a.service.failStartReason = 'relay unreachable';
+      await expectLater(
+        a.provider.resetKeys(),
+        throwsA(isA<StateError>()),
+        reason: 'the reset has to fail loudly, not report success',
+      );
+
+      expect(a.provider.started, isFalse);
+      expect(a.provider.startError, contains('relay unreachable'));
+      expect(
+        a.provider.peers,
+        isNotEmpty,
+        reason: 'a rotation that never reached a new address does not unpair',
+      );
+
+      // The finally in resetKeys clears the in-flight marker even on this path:
+      // a later start must actually run rather than return early forever.
+      a.service.failStartReason = null;
+      await a.provider.start();
+
+      expect(a.provider.started, isTrue);
+      expect(a.provider.startError, isNull);
+      expect(a.provider.peers, isNotEmpty);
+    },
+  );
+
+  test('a stop during a reset does not wedge later starts', () async {
+    await pairFromA();
+    await waitUntil(
+      () async => a.provider.peers.isNotEmpty,
+      what: 'the pairing record landed',
+    );
+
+    final gate = Completer<void>();
+    a.service.resetGate = gate;
+    final reset = a.provider.resetKeys();
+    await waitUntil(
+      () async => a.service.resetKeysCalls == 1 && !a.service.isRunning,
+      what: 'the reset is waiting between stop and start',
+    );
+
+    // A stop in that window owns the service cycle and bumps the generation.
+    // The reset's finally must still clear the in-flight marker, or every
+    // later start returns early forever.
+    await a.provider.stop();
+    gate.complete();
+    await reset;
+
+    a.service.resetGate = null;
+    await a.provider.start();
+
+    expect(a.provider.started, isTrue);
+  });
 
   test(
     'unpairing removes the record here and, best effort, over there',

@@ -66,6 +66,7 @@ void main() {
         directory,
         fallbackName: 'device-a',
       );
+      final firstBytes = await identityFile().readAsString();
       final second = await SyncDeviceIdentity.loadOrCreate(
         directory,
         fallbackName: 'device-b',
@@ -73,6 +74,11 @@ void main() {
 
       expect(second.deviceId, first.deviceId);
       expect(second.name, 'device-a');
+      expect(
+        await identityFile().readAsString(),
+        firstBytes,
+        reason: 'a current identity is not rewritten on every launch',
+      );
     },
   );
 

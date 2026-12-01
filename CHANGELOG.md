@@ -6,7 +6,7 @@
 
 - **Sync has one transport now: tailcat** — every device syncs through the embedded tailcat WireGuard tunnel, on the same network or not: direct peer-to-peer when NAT traversal succeeds, Tailscale's public DERP relays otherwise, with no account and no port forwarding. There is no LAN Sync / Remote Sync split any more: the mode selector, the experimental label and the second transport are gone.
 - **Upgrading is breaking: protocol 12, and every device pairs again** — both ends must be on this build before syncing, and existing pairings do not carry over, because the old LAN transport never stored a tailcat address. Pair again from either device; a device's tailcat address is shown only in the pairing dialog.
-- **The peer card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself. The online dot still comes from the authenticated ping, so it means reachable *and* still paired.
+- **The peer card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself. The online dot still comes from the authenticated ping: an answer means the peer is reachable, a `204` also proves the pairing is still there, and a `401` still proves the device is there.
 - **Reset key now unpairs all devices** — it mints a new tailcat address, so every pairing has to be made again.
 - **The tunnel's native library is bundled on every platform** — about 6 MB compressed (14–17 MB uncompressed) per shipped architecture, including for users who never pair.
 

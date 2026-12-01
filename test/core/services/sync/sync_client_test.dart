@@ -119,6 +119,79 @@ void main() {
       },
     );
 
+    test('a deviceId that is not the id shape is refused', () async {
+      // A remote answer becomes a peer record key and, in the store, a file
+      // name. `../identity` is the shortest path out of the peers directory;
+      // it must never reach the engine.
+      responder.handler = (_) async => (
+        status: HttpStatus.ok,
+        body: {
+          'deviceId': '../identity',
+          'deviceName': 'the peer',
+          'platform': 'test',
+          'secret': 'minted-secret',
+        },
+      );
+
+      await expectLater(
+        newClient(
+          myAddress: testTailcatAddress('mine'),
+        ).pair(address: peerAddress, pin: '123456'),
+        throwsA(
+          isA<SyncClientException>().having(
+            (error) => error.message,
+            'message',
+            'pair_malformed_response',
+          ),
+        ),
+      );
+    });
+
+    test('an empty secret is refused before it can be stored', () async {
+      responder.handler = (_) async => (
+        status: HttpStatus.ok,
+        body: {
+          'deviceId': testDeviceId(2),
+          'deviceName': 'the peer',
+          'platform': 'test',
+          'secret': '',
+        },
+      );
+
+      await expectLater(
+        newClient(
+          myAddress: testTailcatAddress('mine'),
+        ).pair(address: peerAddress, pin: '123456'),
+        throwsA(
+          isA<SyncClientException>().having(
+            (error) => error.message,
+            'message',
+            'pair_malformed_response',
+          ),
+        ),
+      );
+    });
+
+    test('a missing deviceId is refused, not a cast error', () async {
+      responder.handler = (_) async => (
+        status: HttpStatus.ok,
+        body: {'deviceName': 'the peer', 'secret': 'minted-secret'},
+      );
+
+      await expectLater(
+        newClient(
+          myAddress: testTailcatAddress('mine'),
+        ).pair(address: peerAddress, pin: '123456'),
+        throwsA(
+          isA<SyncClientException>().having(
+            (error) => error.message,
+            'message',
+            'pair_malformed_response',
+          ),
+        ),
+      );
+    });
+
     test('a stopped listener cannot pair, and dials nothing', () async {
       // The responder dials the initiator back later, so a pairing sent from a
       // stopped listener would have no return address.

@@ -136,19 +136,24 @@ class TailcatSyncService implements SyncListenerService {
           presharedKey: TailcatPresharedKey(identity.presharedKey),
         ),
       );
+      // Published before the listener: a `listen` failure must still close the
+      // server this attempt created, and `_closeResources` can only see fields.
+      _server = server;
       if (_stopped) {
         await server.close(drain: false);
+        _server = null;
         return;
       }
       final listener = await server.listen(port: kSyncTunnelPort);
+      _listener = listener;
       if (_stopped) {
         await listener.close();
         await server.close(drain: false);
+        _listener = null;
+        _server = null;
         return;
       }
-      _server = server;
       _address = server.address.reveal();
-      _listener = listener;
       _transport = TailcatTransport();
       debugPrint('sync: tailcat listener is up');
     } catch (error) {
@@ -171,7 +176,9 @@ class TailcatSyncService implements SyncListenerService {
   /// placeholder; the type is kept so a bug report still says what kind of
   /// failure it was.
   String _scrubError(Object error, _TailcatIdentity? identity) {
-    var text = redactSyncText('$error');
+    var text = redactSyncText(
+      error is StateError ? '${error.message}' : '$error',
+    );
     for (final secret in [
       identity?.privateKey,
       identity?.presharedKey,
@@ -270,6 +277,12 @@ class TailcatSyncService implements SyncListenerService {
     }
   }
 
+  /// Loads the fixed keys, or mints them on a first run.
+  ///
+  /// A malformed file is not replaced: minting a new key is a new address, and
+  /// every peer record still names the old one. Reset key is the path that
+  /// rotates the identity and unpairs; this path fails closed so a corrupt file
+  /// cannot silently orphan every pairing.
   Future<_TailcatIdentity> _loadOrCreateIdentity() async {
     final file = _identityFile;
     if (await file.exists()) {
@@ -288,21 +301,19 @@ class TailcatSyncService implements SyncListenerService {
             );
           }
         }
-        debugPrint('sync: tailcat identity is malformed; replacing it');
       } catch (_) {
         // Deliberately not the exception: a `FormatException` from
         // `jsonDecode` carries the file text — the private key — as its source,
         // and this log is not the place for it.
-        debugPrint('sync: tailcat identity is unreadable; replacing it');
       }
-      // A malformed identity cannot be repaired into the old address: the
-      // keys are the address. Minting a new one is the only way to a working
-      // listener, and peers are told exactly what a reset means in the panel.
-      try {
-        await file.delete();
-      } catch (_) {
-        // The write below still fails loudly if the file cannot be replaced.
-      }
+      // A malformed identity cannot be repaired into the old address: the keys
+      // *are* the address. Minting a new one here would rotate the device
+      // silently while every peer record still names the old address, so the
+      // user would see pairings that can never be reached. Reset key is the
+      // explicit path, and it also unpairs.
+      throw StateError(
+        'the tailcat identity is unreadable; use Reset key to pair again',
+      );
     }
     final keys = TailcatKeys.generate();
     final identity = _TailcatIdentity(

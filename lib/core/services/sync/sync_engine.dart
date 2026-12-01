@@ -655,7 +655,20 @@ class SyncEngine implements SyncServerHandler {
   }) async {
     onStateChanged();
     if (round.cancelled) return null;
-    final session = client.openSession(peer);
+    final SyncClientSession session;
+    try {
+      session = client.openSession(peer);
+    } on IOException catch (error) {
+      // Opening the session is where the stored address is parsed. A closed
+      // transport or an address this build cannot parse is the same verdict as
+      // a dial that fails below: the peer is unreachable, not an internal
+      // error, so the round must not throw out of here.
+      debugPrint(
+        'sync: opening a session with ${peer.deviceId} failed: '
+        '${redactSyncText('$error')}',
+      );
+      return null;
+    }
     // Published on the round so a hello arriving while this one is in flight
     // can break it: a round that yields must not keep a socket, a request or a
     // checkpoint write alive behind the session that superseded it.
@@ -1985,8 +1998,9 @@ class SyncEngine implements SyncServerHandler {
   Future<SyncClientSession?> _openReverseConnection(String peerDeviceId) async {
     final peer = await store.findPeer(peerDeviceId);
     if (peer == null) return null;
-    final opened = client.openSession(peer);
+    SyncClientSession? opened;
     try {
+      opened = client.openSession(peer);
       await opened.ping();
       return opened;
     } catch (error) {
@@ -1994,7 +2008,7 @@ class SyncEngine implements SyncServerHandler {
         'sync: dialling back $peerDeviceId failed: '
         '${redactSyncText('$error')}',
       );
-      opened.close();
+      opened?.close();
       return null;
     }
   }

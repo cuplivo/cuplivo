@@ -1049,6 +1049,22 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
   }
 
+  /// Forgets every pairing after the address changed. A record whose address
+  /// names the old keys can never be reached again, so it must not sit on the
+  /// panel looking paired; its checkpoint goes with it.
+  Future<void> _deleteAllPeers(SyncStore store) async {
+    for (final peer in await store.listPeers()) {
+      await store.deletePeer(peer.deviceId);
+    }
+    onlineDeviceIds.clear();
+    _probeMisses.clear();
+    _sessionEvidence.clear();
+    _peerPaths.clear();
+    busyDeviceIds.clear();
+    lastReport = null;
+    peers = await store.listPeers();
+  }
+
   /// Replaces this device's tailcat keys; its address changes.
   ///
   /// This is the documented revocation path, so it is also an unpair of every
@@ -1081,10 +1097,28 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
     try {
       await engine?.stop();
+      // A listener that is already starting shares the service's one start
+      // future. Let it settle before rotating: asking the service to reset
+      // while that attempt is in flight makes the new start join the old one,
+      // which then returns without an address after the key file is gone.
+      final listening = _listenFuture;
+      if (listening != null) {
+        try {
+          await listening;
+        } catch (_) {
+          // The reset owns the service cycle now; a failed in-flight listen is
+          // already on startError and must not skip the rotation.
+        }
+      }
       // Stops the service, deletes the key file and starts it again with a new
       // address. It reports its own scrubbed reason.
       await service.resetKeys();
-      if (_disposed || generation != _generation) return;
+      if (_disposed || generation != _generation) {
+        // A stop/dispose during the rotation owns the service now; a listener
+        // this reset brought up must not be left behind.
+        await service.stop();
+        return;
+      }
       if (!service.isRunning) {
         throw StateError(
           service.startError ?? 'the tailcat listener did not start',
@@ -1095,16 +1129,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       // are deleted *before* the engine starts: `SyncServer.start` re-reads the
       // peer secrets into memory, and a deletion after it would leave the old
       // pairings authenticating against a listener that no longer matches them.
-      for (final peer in await store.listPeers()) {
-        await store.deletePeer(peer.deviceId);
-      }
-      onlineDeviceIds.clear();
-      _probeMisses.clear();
-      _sessionEvidence.clear();
-      _peerPaths.clear();
-      busyDeviceIds.clear();
-      lastReport = null;
-      peers = await store.listPeers();
+      await _deleteAllPeers(store);
       final rebuilt = await _buildEngine(service);
       final listener = await service.listen();
       await rebuilt.start(listener);
@@ -1124,6 +1149,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       _onListenerStarted();
     } catch (error) {
       if (generation == _generation && !_disposed) {
+        if (service.isRunning) {
+          // The rotation got as far as a live listener, so the old records are
+          // dead even though the engine rebuild failed. Finishing the unpair
+          // keeps the panel honest; a cleanup failure must not replace the
+          // error being reported.
+          try {
+            await _deleteAllPeers(store);
+          } catch (_) {}
+        }
         started = false;
         startError = service.startError ?? _scrubError(error);
         _notify();
@@ -1134,7 +1168,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         starting = false;
         _notify();
       }
-      if (generation == _generation) _resetInFlight = false;
+      _resetInFlight = false;
     }
   }
 
@@ -1385,8 +1419,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         break;
       case _PingVerdict.miss:
         if (!_probeMisses.add(deviceId)) {
-          // The second miss in a row: the peer is not answering.
+          // The second miss in a row: the peer is not answering. The session
+          // that once proved it is not current evidence either, or the tooltip
+          // would say "the last sync could not connect" about a connection that
+          // did succeed, while the dot is grey.
           onlineDeviceIds.remove(deviceId);
+          _sessionEvidence.remove(deviceId);
         }
     }
     final path = probe.path;
@@ -1765,7 +1803,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// the peer addresses are scrubbed here because they are the secrets this
   /// provider holds.
   String _scrubError(Object error) {
-    var text = redactSyncText('$error');
+    var text = redactSyncText(
+      error is StateError ? '${error.message}' : '$error',
+    );
     for (final peer in peers) {
       if (peer.address.isNotEmpty) {
         text = text.replaceAll(peer.address, '<redacted>');

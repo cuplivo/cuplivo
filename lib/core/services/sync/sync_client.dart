@@ -127,11 +127,25 @@ class SyncClient {
       if (body == null) {
         throw const SyncClientException('pair_malformed_response');
       }
+      // The answer is remote input that becomes a record key and a file name.
+      // Validate it here, before the engine can save anything: a deviceId that
+      // is not the 64-hex shape must never reach `SyncStore`.
+      final rawDeviceId = body['deviceId'];
+      final rawSecret = body['secret'];
+      if (rawDeviceId is! String || rawSecret is! String || rawSecret.isEmpty) {
+        throw const SyncClientException('pair_malformed_response');
+      }
+      final deviceId = rawDeviceId.toLowerCase();
+      if (!isSyncDeviceId(deviceId)) {
+        throw const SyncClientException('pair_malformed_response');
+      }
+      final deviceName = body['deviceName'];
+      final platform = body['platform'];
       final answer = SyncPairAnswer(
-        deviceId: (body['deviceId'] as String).toLowerCase(),
-        deviceName: (body['deviceName'] as String?) ?? '',
-        platform: (body['platform'] as String?) ?? '',
-        secret: body['secret'] as String,
+        deviceId: deviceId,
+        deviceName: deviceName is String ? deviceName : '',
+        platform: platform is String ? platform : '',
+        secret: rawSecret,
       );
       if (expectedDeviceId != null &&
           answer.deviceId != expectedDeviceId.toLowerCase()) {

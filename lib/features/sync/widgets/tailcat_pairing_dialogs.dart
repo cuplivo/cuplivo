@@ -211,7 +211,11 @@ class _TailcatPairingCodeDialogState extends State<_TailcatPairingCodeDialog> {
                 const SizedBox(height: 14),
                 _FirstSyncNote(text: l10n.lanSyncPairFirstSyncNote),
               ] else
-                _DialogError(message: l10n.remoteSyncPairErrorUnavailable),
+                _DialogError(
+                  message:
+                      widget.provider.startError ??
+                      l10n.remoteSyncPairErrorUnavailable,
+                ),
             ],
           ),
         ),

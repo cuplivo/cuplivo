@@ -81,7 +81,10 @@ class SyncStore {
           );
         }
       } catch (error) {
-        debugPrint('sync store: skipping unreadable peer file: $error');
+        debugPrint(
+          'sync store: skipping an unreadable peer file: '
+          '${error.runtimeType}',
+        );
       }
     }
     records.sort((a, b) => a.displayName.compareTo(b.displayName));
@@ -90,14 +93,23 @@ class SyncStore {
 
   Future<SyncPeerRecord?> findPeer(String deviceId) => readPeer(deviceId);
 
+  /// The one place a peer id becomes a path. A pairing answer is remote input,
+  /// so an id that is not the 64-hex shape must never escape the peers
+  /// directory — and a record whose id has another shape cannot be keyed in the
+  /// first place.
+  File _peerFile(String deviceId) {
+    if (!_deviceIdPattern.hasMatch(deviceId)) {
+      throw ArgumentError.value(deviceId, 'deviceId', 'not a sync device id');
+    }
+    return File('${_peersDir.path}${Platform.pathSeparator}$deviceId.json');
+  }
+
   /// Reads one peer record. The file name *is* the deviceId, so this is a
   /// single-file read. It retries once: [savePeer] publishes through a rename,
   /// which on Windows needs the target removed first, so a reader can still
   /// catch the file mid-swap.
   Future<SyncPeerRecord?> readPeer(String deviceId) async {
-    final file = File(
-      '${_peersDir.path}${Platform.pathSeparator}$deviceId.json',
-    );
+    final file = _peerFile(deviceId);
     for (var attempt = 0; attempt < 2; attempt++) {
       if (!await file.exists()) return null;
       try {
@@ -123,7 +135,10 @@ class SyncStore {
           await Future<void>.delayed(const Duration(milliseconds: 40));
           continue;
         }
-        debugPrint('sync store: skipping unreadable peer file: $error');
+        debugPrint(
+          'sync store: skipping an unreadable peer file: '
+          '${error.runtimeType}',
+        );
         return null;
       }
     }
@@ -167,9 +182,7 @@ class SyncStore {
   /// call it from inside its own section rather than deadlocking on it.
   Future<void> _writePeerWhole(SyncPeerRecord peer) async {
     await _peersDir.create(recursive: true);
-    final file = File(
-      '${_peersDir.path}${Platform.pathSeparator}${peer.deviceId}.json',
-    );
+    final file = _peerFile(peer.deviceId);
     await _writeAtomic(file, utf8.encode(jsonEncode(peer.toJson())));
   }
 
@@ -228,13 +241,9 @@ class SyncStore {
   /// a peer the panel no longer lists and the store still authenticates.
   Future<void> deletePeer(String deviceId) {
     return _serializePeerWrite(deviceId, () async {
-      final file = File(
-        '${_peersDir.path}${Platform.pathSeparator}$deviceId.json',
-      );
+      final file = _peerFile(deviceId);
       if (await file.exists()) await file.delete();
-      final checkpoint = File(
-        '${_checkpointsDir.path}${Platform.pathSeparator}$deviceId.json.gz',
-      );
+      final checkpoint = _checkpointFile(deviceId);
       if (await checkpoint.exists()) await checkpoint.delete();
     });
   }

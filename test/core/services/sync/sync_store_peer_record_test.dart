@@ -233,6 +233,22 @@ void main() {
       expect(await store.listPeers(), isEmpty);
     });
 
+    test('a deviceId that is not the id shape cannot name a file', () async {
+      // The client validates the pairing answer first; this is the store's
+      // own guard, so a future caller cannot turn a remote id into `../`.
+      await expectLater(
+        store.savePeer(testPeerRecord(deviceId: '../identity')),
+        throwsArgumentError,
+      );
+      expect(
+        await File(
+          '${root.path}${Platform.pathSeparator}identity.json',
+        ).exists(),
+        isFalse,
+        reason: 'the traversal target must not be written',
+      );
+    });
+
     test('listPeers skips a legacy record instead of listing it', () async {
       // A LAN-era file on disk plus one current pairing: the panel shows one
       // peer, and the old one needs pairing again.

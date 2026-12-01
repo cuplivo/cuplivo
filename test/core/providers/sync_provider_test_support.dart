@@ -80,6 +80,10 @@ class FakeSyncListenerService implements SyncListenerService {
   /// a relay that is unreachable at launch.
   String? failStartReason;
 
+  /// When set, [resetKeys] waits on this after stopping and before starting —
+  /// the window a stop or dispose can land in.
+  Completer<void>? resetGate;
+
   @override
   final LoopbackTailcatTransport transport = LoopbackTailcatTransport();
 
@@ -171,6 +175,8 @@ class FakeSyncListenerService implements SyncListenerService {
     resetKeysCalls++;
     hasKeys = true;
     await stop();
+    final gate = resetGate;
+    if (gate != null) await gate.future;
     await start();
   }
 }

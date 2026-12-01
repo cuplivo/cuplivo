@@ -25,20 +25,17 @@ class SyncDeviceIdentity {
 
   SyncDeviceIdentity._({required this.deviceId, required this.name});
 
-  /// A deviceId is 64 lowercase hex characters — the shape this file has always
-  /// written, so an id minted by the certificate era stays valid and keeps every
-  /// checkpoint keyed to it.
-  static final RegExp _deviceIdPattern = RegExp(r'^[0-9a-f]{64}$');
-
   /// Loads the identity from `directory/identity.json`, creating it on first
   /// use. [fallbackName] seeds the human-readable device name.
   ///
   /// An existing identity written before the tailcat takeover still carries
   /// `certPem`/`keyPem`/`p12Base64`. Its `deviceId` is kept — it is a random
   /// value derived once from the certificate, and it names this device in every
-  /// peer record and checkpoint — while the key material is dropped: the file is
-  /// rewritten in the current shape, which is what makes the old certificate
-  /// bytes disappear from disk.
+  /// peer record and checkpoint — while the key material is dropped: a legacy
+  /// file is rewritten once in the current shape, which is what makes the old
+  /// certificate bytes disappear from disk. A file already in the current shape
+  /// is left untouched; rewriting it on every launch serves no migration and
+  /// only exposes the id to a torn write.
   static Future<SyncDeviceIdentity> loadOrCreate(
     Directory directory, {
     required String fallbackName,
@@ -57,17 +54,26 @@ class SyncDeviceIdentity {
       } on TypeError {
         map = null;
       }
-      final storedId = map?['deviceId'];
-      if (storedId is String && _deviceIdPattern.hasMatch(storedId)) {
-        final identity = SyncDeviceIdentity._(
-          deviceId: storedId,
-          name: _readName(map, fallbackName),
-        );
-        // Rewriting is not conditional on the old fields: it is what retires
-        // them from disk. The write is idempotent for a current file.
-        await directory.create(recursive: true);
-        await identity.persist(file);
-        return identity;
+      final stored = map;
+      if (stored != null) {
+        final storedId = stored['deviceId'];
+        if (storedId is String && isSyncDeviceId(storedId)) {
+          final identity = SyncDeviceIdentity._(
+            deviceId: storedId,
+            name: _readName(stored, fallbackName),
+          );
+          // Rewriting a legacy file is what retires its key material; a
+          // current file needs no write at all.
+          final legacyKeyMaterial =
+              stored.containsKey('certPem') ||
+              stored.containsKey('keyPem') ||
+              stored.containsKey('p12Base64');
+          if (legacyKeyMaterial) {
+            await directory.create(recursive: true);
+            await identity.persist(file);
+          }
+          return identity;
+        }
       }
       // An unreadable or shapeless identity is replaced, never repaired from
       // guesses: a deviceId this file cannot prove is a deviceId the peer
@@ -110,8 +116,32 @@ class SyncDeviceIdentity {
     'createdAtMs': DateTime.now().millisecondsSinceEpoch,
   };
 
-  Future<void> persist(File file) => file.writeAsString(jsonEncode(_toJson()));
+  /// Writes through a sibling temporary file, so a crash mid-write leaves the
+  /// previous identity rather than a truncated one: the deviceId names every
+  /// peer record and checkpoint, and losing it is losing every pairing.
+  Future<void> persist(File file) async {
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsString(jsonEncode(_toJson()), flush: true);
+    try {
+      await temporary.rename(file.path);
+    } on FileSystemException {
+      // Windows refuses to rename over an existing file.
+      if (await file.exists()) await file.delete();
+      await temporary.rename(file.path);
+    }
+  }
 }
+
+/// Whether [value] is the shape every sync record keys on: 64 lowercase hex
+/// characters.
+///
+/// The identity has always written this shape, so an id minted by the
+/// certificate era stays valid and keeps every checkpoint keyed to it. The
+/// pairing client also checks a remote answer with this before the id can name
+/// a record or a file.
+bool isSyncDeviceId(String value) => _deviceIdPattern.hasMatch(value);
+
+final RegExp _deviceIdPattern = RegExp(r'^[0-9a-f]{64}$');
 
 class SyncIdentityException implements Exception {
   final String message;

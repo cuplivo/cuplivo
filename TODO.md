@@ -8,7 +8,8 @@
 - [x] `cpl-hello` 移植到 JS（内置样例仍有真实资产可测）
 - [x] 桥接协议：`{kind,id,op,payload}` / `{kind:'rendered'}`，一次调用一次往返（批处理留待需要时）
 - [ ] 清单改成 `runtime: "js"` + 入口与资源加载方式
-- [ ] 一插件一 WebView 的生命周期：启动、超时、崩溃、卸载、更新回收
+- [x] 一插件一 WebView：一份文档两用（槽位不可见 / 面板显示），无重载、无二次求值
+- [x] 运行时池：照抄浏览器（桌面 6 / 移动 3、淘汰未钉住的最旧、静置 30 分钟释放），7 条测试
 - [x] 能力门控接到 JS 桥（同一套 `PluginCapabilityGate`，已测：授予的落盘、未授予的拒绝）
 - [ ] 真实 WebView 宿主：把 `PluginHost` 换成 web 实现，删掉 `plugin_host.dart` / `plugin_runtime.dart`
 - [ ] `PluginCreator` 在 web 运行时上重做（它现在没有运行时可用，测试随之删除）

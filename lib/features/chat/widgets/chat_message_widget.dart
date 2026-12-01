@@ -2576,12 +2576,29 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     final l10n = AppLocalizations.of(context)!;
     final roleKey = alignEnd ? 'user' : 'assistant';
 
+    // A removed photo is not a mystery box: the label says what happened, and
+    // the tile stays inert so a tap cannot open a viewer for nothing.
     Widget unavailableImagePlaceholder() => Container(
       width: 112,
       height: 112,
       color: cs.onSurface.withValues(alpha: isDark ? 0.08 : 0.06),
       alignment: Alignment.center,
-      child: Icon(Lucide.ImageOff, color: cs.onSurface.withValues(alpha: 0.45)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Lucide.ImageOff, color: cs.onSurface.withValues(alpha: 0.45)),
+          const SizedBox(height: 6),
+          Text(
+            l10n.storageAttachmentImageDeleted,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.25,
+              color: cs.onSurface.withValues(alpha: 0.45),
+            ),
+          ),
+        ],
+      ),
     );
 
     final viewablePaths = <String>[];
@@ -3188,6 +3205,56 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     required String imageKey,
     required List<String> group,
   }) {
+    // A removed photo is a placeholder, not a broken image: the sentinel has no
+    // file behind it, so asking the viewer for it would fail silently.
+    if (uri == ImagePart.deleted.uri) {
+      final cs = Theme.of(context).colorScheme;
+      final l10n = AppLocalizations.of(context)!;
+      return SizedBox(
+        width: double.infinity,
+        child: _buildAssistantBubbleContainer(
+          context: context,
+          child: IosCardPress(
+            key: ValueKey('$imageKey:deleted'),
+            baseColor: Colors.transparent,
+            pressedScale: 0.985,
+            borderRadius: BorderRadius.circular(10),
+            padding: EdgeInsets.zero,
+            // Nothing to open: the file is gone.
+            onTap: null,
+            child: Container(
+            width: 112,
+            height: 112,
+            color: cs.onSurface.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark
+                  ? 0.08
+                  : 0.06,
+            ),
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Lucide.ImageOff,
+                  color: cs.onSurface.withValues(alpha: 0.45),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.storageAttachmentImageDeleted,
+                  textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.25,
+                      color: cs.onSurface.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return _plainImageBlock(context, uri, imageKey: imageKey, group: group);
   }
 

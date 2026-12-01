@@ -425,7 +425,11 @@ String timelineToolStepKey({
 /// hole where the illustration was announced.
 bool timelineImagePartFlushesBlock(ImagePart part) {
   if (part.uri.trim().isEmpty) return false;
-  return part.hasBytes ? !part.unavailable : true;
+  // Every remaining case has something to draw: bytes, a job's own state, or the
+  // removed-photo placeholder. The old `hasBytes ? !unavailable : true` dropped
+  // exactly that last one, which silently shortened a reply whose photo the
+  // reader had deleted.
+  return true;
 }
 
 /// Project assistant timeline blocks using the same rules as the renderer:

@@ -19886,16 +19886,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupPageTargetTitle => 'Backup target';
 
   @override
-  String backupPageTargetCuplivo(String version) {
-    return 'Cuplivo';
-  }
+  String get backupPageTargetCuplivo => 'Cuplivo';
 
   @override
   String get backupPageTargetCuplivoNote =>
       'Everything this version can restore, group chats included';
 
   @override
-  String backupPageTargetKelivo(Object version) {
+  String backupPageTargetKelivo(String version) {
     return 'Kelivo $version+';
   }
 

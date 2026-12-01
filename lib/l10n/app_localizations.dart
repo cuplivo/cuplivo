@@ -34638,11 +34638,11 @@ abstract class AppLocalizations {
   /// **'Backup target'**
   String get backupPageTargetTitle;
 
-  /// Backup target option: an archive every Cuplivo release from {version} on can import.
+  /// Backup target option: a Cuplivo archive, restorable here with every kind.
   ///
   /// In en, this message translates to:
   /// **'Cuplivo'**
-  String backupPageTargetCuplivo(String version);
+  String get backupPageTargetCuplivo;
 
   /// One-line explanation under the Cuplivo backup target: it imports there, but group chats are not in it.
   ///
@@ -34650,11 +34650,11 @@ abstract class AppLocalizations {
   /// **'Everything this version can restore, group chats included'**
   String get backupPageTargetCuplivoNote;
 
-  /// No description provided for @backupPageTargetKelivo.
+  /// Backup target option: an archive every Kelivo release from {version} on can import.
   ///
   /// In en, this message translates to:
   /// **'Kelivo {version}+'**
-  String backupPageTargetKelivo(Object version);
+  String backupPageTargetKelivo(String version);
 
   /// No description provided for @backupPageTargetKelivoNote.
   ///

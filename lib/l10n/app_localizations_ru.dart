@@ -20243,16 +20243,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backupPageTargetTitle => 'Цель резервной копии';
 
   @override
-  String backupPageTargetCuplivo(String version) {
-    return 'Cuplivo';
-  }
+  String get backupPageTargetCuplivo => 'Cuplivo';
 
   @override
   String get backupPageTargetCuplivoNote =>
       'Всё, что эта версия может восстановить, включая групповые чаты';
 
   @override
-  String backupPageTargetKelivo(Object version) {
+  String backupPageTargetKelivo(String version) {
     return 'Kelivo $version+';
   }
 

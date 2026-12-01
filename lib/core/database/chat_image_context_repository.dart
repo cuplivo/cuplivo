@@ -4,7 +4,8 @@ extension ChatImageContextRepository on ChatDatabaseRepository {
   Future<List<ChatMessage>> readImageContextHistory(
     String id, {
     String? throughMessageId,
-  }) => _db.transaction(() async {
+  }) async {
+    return _db.transaction(() async {
     final operations = await readContextOperations(id);
     final metadata = await _contextMetadata(id);
     final cutoff = throughMessageId == null
@@ -55,7 +56,8 @@ extension ChatImageContextRepository on ChatDatabaseRepository {
           parts: byId[message.id] ?? [],
         ),
     ];
-  });
+    });
+  }
 
   Future<ImageContextSettings> readImageContextSettings(String id) async {
     final row =

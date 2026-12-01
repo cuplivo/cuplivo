@@ -25756,7 +25756,16 @@
   "backupPageTargetCuplivo": "Cuplivo",
   "backupPageTargetCuplivoNote": "Everything this version can restore, group chats included",
   "backupPageTargetKelivo": "Kelivo {version}+",
-  "@backupPageTargetCuplivo": {"description": "Backup target option: an archive every Cuplivo release from {version} on can import.", "placeholders": {"version": {"type": "String", "example": "1.3.2"}}},
+  "@backupPageTargetKelivo": {
+    "description": "Backup target option: an archive every Kelivo release from {version} on can import.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.3.2"
+      }
+    }
+  },
+  "@backupPageTargetCuplivo": {"description": "Backup target option: a Cuplivo archive, restorable here with every kind."},
   "backupPageTargetKelivoNote": "Imports into Kelivo, but group chats are lost",
   "@backupPageTargetCuplivoNote": {"description": "One-line explanation under the Cuplivo backup target: it imports there, but group chats are not in it."},
   "chatToolsEmptyModelCannotUseTools": "This member's model cannot call tools.",

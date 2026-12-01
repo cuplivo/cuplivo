@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:Cuplivo/core/services/sync/sync_transport.dart';
 import 'package:Cuplivo/core/services/sync/tailcat_pair_qr.dart';
 import 'package:flutter_test/flutter_test.dart';
 

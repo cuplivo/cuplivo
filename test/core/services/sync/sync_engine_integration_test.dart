@@ -9,6 +9,7 @@ import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
@@ -495,7 +496,7 @@ class _LoopbackTransport implements SyncTransport {
         throw SocketException('no fake tunnel route to the address');
       }
       final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
-      return ConnectionTask.fromSocket(socket, () {});
+      return ConnectionTask.fromSocket(Future<Socket>.value(socket), () {});
     };
     return client;
   }

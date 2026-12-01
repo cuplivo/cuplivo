@@ -17,7 +17,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/app_exit_flush.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

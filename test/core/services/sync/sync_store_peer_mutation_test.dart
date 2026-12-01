@@ -111,7 +111,11 @@ void main() {
     // after the next launch.
     await store.savePeer(record());
     for (var round = 0; round < 40; round++) {
-      final rePaired = record()..secret = 'secret-$round';
+      final rePaired = testPeerRecord(
+        deviceId: peerId,
+        name: 'Peer',
+        secret: 'secret-$round',
+      );
       final pairing = store.savePeer(rePaired);
       final session = store.mutatePeer(peerId, (peer) {
         peer.lastSyncedAt = DateTime.now();
@@ -135,7 +139,9 @@ void main() {
     // The chain decides the order, so a mutation queued behind a pairing reads
     // what the pairing wrote — which is the point of reading inside the section.
     await store.savePeer(record());
-    final pairing = store.savePeer(record()..secret = 'rotated');
+    final pairing = store.savePeer(
+      testPeerRecord(deviceId: peerId, name: 'Peer', secret: 'rotated'),
+    );
     final session = store.mutatePeer(peerId, (peer) {
       peer.customName = 'named-later';
       return true;

@@ -160,7 +160,7 @@ void main() {
     });
 
     test('a successful outcome names the device it wrote', () {
-      const outcome = SyncPairOutcome.success(
+      final outcome = SyncPairOutcome.success(
         peerName: 'laptop',
         peerDeviceId: 'a' * 64,
       );

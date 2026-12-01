@@ -80,6 +80,7 @@ class FakeSyncListenerService implements SyncListenerService {
   /// a relay that is unreachable at launch.
   String? failStartReason;
 
+  @override
   final LoopbackTailcatTransport transport = LoopbackTailcatTransport();
 
   bool _starting = false;
@@ -135,7 +136,7 @@ class FakeSyncListenerService implements SyncListenerService {
       }
       _address = testTailcatAddress('$tag-${_rotation++}');
       _listener = listener;
-      _transport.registerListener(_address!, listener);
+      transport.registerListener(_address!, listener);
       _running = true;
       _startError = null;
     } finally {

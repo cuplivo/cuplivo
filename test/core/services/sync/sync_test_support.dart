@@ -105,7 +105,7 @@ class LoopbackTailcatTransport implements SyncTransport {
         port,
         timeout: const Duration(seconds: 10),
       );
-      return ConnectionTask.fromSocket(socket, () {});
+      return ConnectionTask.fromSocket(Future<Socket>.value(socket), () {});
     };
     return client;
   }

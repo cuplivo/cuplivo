@@ -9,6 +9,7 @@ import '../../utils/app_directories.dart';
 import '../database/business_preferences.dart';
 import '../database/business_repository.dart';
 import '../database/chat_database_repository.dart';
+import '../services/app_exit_flush.dart';
 import '../services/business_state_reloader.dart';
 import '../services/chat/chat_service.dart';
 import '../services/recycle/recycle_service.dart';
@@ -480,8 +481,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final isLaunchStart = !_launchStartSeen;
     _launchStartSeen = true;
     if (!_initialized) {
-      var pending = _setupFuture;
-      if (pending == null) pending = _beginSetup();
+      final pending = _setupFuture ?? _beginSetup();
       // Publishing the setup future *before* `_setup` runs is what makes a
       // reentrant caller safe: `_setup` notifies its listeners before its first
       // `await`, and one of those listeners may call `start()` from inside that

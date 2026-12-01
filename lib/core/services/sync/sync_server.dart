@@ -271,6 +271,13 @@ class SyncServer {
     unawaited(_serve(server));
   }
 
+  /// The port the HTTP server is listening on, or 0 before [start].
+  ///
+  /// Production always serves on the tunnel's own listener; the tests bind a
+  /// loopback socket on an ephemeral port and dial it directly, so they need
+  /// the number the OS picked.
+  int get port => _server?.port ?? 0;
+
   Future<void> stop() async {
     final server = _server;
     _server = null;

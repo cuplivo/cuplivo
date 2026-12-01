@@ -1619,8 +1619,6 @@ class SyncEngine implements SyncServerHandler {
       epochAtHello: myEpoch,
       businessSkipKeys: businessSkipKeys,
       startedAt: now(),
-      myHosts: _myHosts,
-      initiatorHost: remoteAddress,
       clockSkewMs: _clockSkewMs(myClockUs, initiatorHello.clockUs),
       peerReplaced: peerReplaced,
       yielded: yielded,

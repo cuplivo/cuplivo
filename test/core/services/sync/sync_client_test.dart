@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/sync/sync_client.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sync_test_support.dart';
@@ -457,6 +458,17 @@ class _RecordedRequest {
 }
 
 /// A loopback HTTP peer that answers via [handler] and records every request.
+/// The request's headers as a lowercased name -> value map.
+///
+/// `HttpHeaders` has no `names` getter; `forEach` is the SDK's way to walk it.
+Map<String, String> _headersOf(HttpHeaders headers) {
+  final result = <String, String>{};
+  headers.forEach((name, values) {
+    result[name.toLowerCase()] = values.join(', ');
+  });
+  return result;
+}
+
 class _FakeResponder {
   HttpServer? _server;
 
@@ -477,10 +489,7 @@ class _FakeResponder {
         final recorded = _RecordedRequest(
           method: request.method,
           path: request.uri.path,
-          headers: {
-            for (final name in request.headers.names)
-              name.toLowerCase(): request.headers.value(name) ?? '',
-          },
+          headers: _headersOf(request.headers),
           body: body,
         );
         requests.add(recorded);

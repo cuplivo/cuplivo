@@ -10,7 +10,6 @@
 
 import 'dart:io';
 
-import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/tailcat_pair_qr.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages

@@ -8,8 +8,8 @@ Map<String, dynamic> validJson() => {
   'description': {'en': '独立用量面板', 'zh': '独立用量面板'},
   'version': '0.1.0',
   'api': 1,
-  'runtime': 'lua',
-  'entry': 'main.lua',
+  'runtime': 'js',
+  'entry': 'main.js',
   'capabilities': ['panel', 'tools', 'storage'],
   'tools': [
     {
@@ -41,7 +41,7 @@ void main() {
     final badId = validJson()..['id'] = 'dev..evil';
     expect(() => PluginManifest.fromJson(badId), throwsFormatException);
 
-    final badEntry = validJson()..['entry'] = '../main.lua';
+    final badEntry = validJson()..['entry'] = '../main.js';
     expect(() => PluginManifest.fromJson(badEntry), throwsFormatException);
   });
 
@@ -58,14 +58,21 @@ void main() {
     expect(() => PluginManifest.fromJson(json), throwsFormatException);
   });
 
-  test('accepts only the lua runtime', () {
+  test('accepts only the js runtime', () {
+    // The Lua interpreter was replaced by a real engine (U-Runtime-WebView):
+    // a tiny render cost 2 s there, so a drawn UI could not exist. `lua` is
+    // refused rather than carried as a second runtime this branch must keep
+    // honest, and it has no users to migrate.
+    for (final runtime in const ['wasm', 'lua']) {
+      expect(
+        () => PluginManifest.fromJson(validJson()..['runtime'] = runtime),
+        throwsA(isA<FormatException>()),
+        reason: 'only js is a runtime',
+      );
+    }
     expect(
-      () => PluginManifest.fromJson(validJson()..['runtime'] = 'wasm'),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      PluginManifest.fromJson(validJson()..['runtime'] = 'lua').runtime,
-      'lua',
+      PluginManifest.fromJson(validJson()..['runtime'] = 'js').runtime,
+      'js',
     );
   });
 
@@ -219,8 +226,8 @@ void main() {
       'description': '专注看板',
       'version': '0.1.0',
       'api': 1,
-      'runtime': 'lua',
-      'entry': 'main.lua',
+      'runtime': 'js',
+      'entry': 'main.js',
       'icon': 'icon.svg',
       'capabilities': ['workspace', 'storage'],
       'ui': 'ui/index.html',
@@ -286,8 +293,8 @@ void main() {
       'description': 'd',
       'version': '1.0.0',
       'api': 1,
-      'runtime': 'lua',
-      'entry': 'main.lua',
+      'runtime': 'js',
+      'entry': 'main.js',
     };
 
     expect(
@@ -308,8 +315,8 @@ void main() {
       'description': 'd',
       'version': '1.0.0',
       'api': 1,
-      'runtime': 'lua',
-      'entry': 'main.lua',
+      'runtime': 'js',
+      'entry': 'main.js',
     };
 
     final manifest = PluginManifest.fromJson(
@@ -348,8 +355,8 @@ void main() {
       'description': 'd',
       'version': '1.0.0',
       'api': 1,
-      'runtime': 'lua',
-      'entry': 'main.lua',
+      'runtime': 'js',
+      'entry': 'main.js',
     };
 
     expect(
@@ -384,8 +391,8 @@ void main() {
       'description': 'test',
       'version': '1.0.0',
       'api': 1,
-      'runtime': 'lua',
-      'entry': 'main.lua',
+      'runtime': 'js',
+      'entry': 'main.js',
       'capabilities': ['llm'],
       'llm': {'roles': roles},
     };
@@ -453,8 +460,8 @@ void main() {
           'description': 'test',
           'version': '1.0.0',
           'api': 1,
-          'runtime': 'lua',
-          'entry': 'main.lua',
+          'runtime': 'js',
+          'entry': 'main.js',
           'sync': {
             'merge': [rule],
           },

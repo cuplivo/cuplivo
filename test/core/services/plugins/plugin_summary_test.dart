@@ -33,8 +33,8 @@ void main() {
         'description': {'zh': '最小的插件'},
         'version': '0.1.0',
         'api': 1,
-        'runtime': 'lua',
-        'entry': 'main.lua',
+        'runtime': 'js',
+        'entry': 'main.js',
         'icon': 'icon.svg',
         'capabilities': ['footer', 'storage'],
         'contributes': {
@@ -72,7 +72,7 @@ void main() {
         'version': '0.1.0',
         'api': 1,
         'runtime': 'wasm',
-        'entry': 'main.lua',
+        'entry': 'main.js',
         'capabilities': <String>[],
       }),
     );
@@ -85,7 +85,7 @@ void main() {
     );
 
     expect(summary.broken, isTrue);
-    expect(summary.error, contains('runtime must be "lua"'));
+    expect(summary.error, contains('runtime must be "js"'));
     expect(summary.name, 'cpl-bad');
     expect(summary.iconPath, isNull);
   });

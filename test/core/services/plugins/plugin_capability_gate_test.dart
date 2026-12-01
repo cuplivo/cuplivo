@@ -13,8 +13,8 @@ PluginManifest manifestWith(List<String> capabilities) {
     'description': '测试门',
     'version': '0.1.0',
     'api': 1,
-    'runtime': 'lua',
-    'entry': 'main.lua',
+    'runtime': 'js',
+    'entry': 'main.js',
     'capabilities': capabilities,
     // Two capabilities carry a structural requirement of their own.
     if (capabilities.contains(PluginCapabilities.workspace))

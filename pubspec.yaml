@@ -272,9 +272,6 @@ flutter:
     # its own line here, alongside its entry in builtin/index.json.
     - assets/plugins/builtin/
     - assets/plugins/builtin/cpl-hello/
-    - assets/plugins/builtin/cpl-token-ratio/
-    - assets/plugins/builtin/cpl-token-ratio/ui/
-    - assets/plugins/builtin/cpl-new-words/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

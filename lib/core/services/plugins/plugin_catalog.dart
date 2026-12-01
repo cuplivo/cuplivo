@@ -29,7 +29,7 @@ class PluginEntry {
 /// Layout per plugin:
 /// ```
 /// <id>/plugin.json      the manifest (validated on every read)
-/// <id>/main.lua         the entry (path from the manifest)
+/// <id>/main.js          the entry (path from the manifest)
 /// <id>/ui/*.html        optional workspace surface
 /// <id>/data/**          the plugin's own storage (PluginDataStore)
 /// <id>/disabled         marker: present means "installed but not running"

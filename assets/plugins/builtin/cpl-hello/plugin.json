@@ -5,8 +5,8 @@
   "description": { "zh": "最小的插件：在页脚说一句话", "en": "The smallest plugin: one line in the footer" },
   "version": "0.1.0",
   "api": 1,
-  "runtime": "lua",
-  "entry": "main.lua",
+  "runtime": "js",
+  "entry": "main.js",
   "icon": "icon.svg",
   "capabilities": ["footer", "storage"],
   "contributes": {

@@ -157,13 +157,13 @@ void main() {
     'the plugin code travels too, so a device that never installed it gets it',
     () async {
       await a.write('plugin.json', '{"id":"cpl-x","version":"2"}');
-      await a.write('main.lua', 'function panel_state() end');
+      await a.write('main.js', 'function panel_state() end');
 
       final zip = await a.sync.exportZip('cpl-x');
       await b.sync.applyZip('cpl-x', zip.bytes, remoteIsNewer: true);
 
       expect(b.read('plugin.json'), contains('"version":"2"'));
-      expect(b.read('main.lua'), isNotNull);
+      expect(b.read('main.js'), isNotNull);
     },
   );
 }

@@ -6,24 +6,7 @@
       "files": [
         "plugin.json",
         "icon.svg",
-        "main.lua"
-      ]
-    },
-    {
-      "id": "cpl-token-ratio",
-      "files": [
-        "plugin.json",
-        "icon.svg",
-        "main.lua",
-        "ui/index.html"
-      ]
-    },
-    {
-      "id": "cpl-new-words",
-      "files": [
-        "plugin.json",
-        "icon.svg",
-        "main.lua"
+        "main.js"
       ]
     }
   ]

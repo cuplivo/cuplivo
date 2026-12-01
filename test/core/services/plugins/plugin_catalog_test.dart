@@ -10,7 +10,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
 Future<void> writePlugin(
   Directory root,
   String id, {
-  String runtime = 'lua',
+  String runtime = 'js',
   List<String> capabilities = const ['storage'],
   bool writeEntry = true,
   Map<String, Object?>? extra,
@@ -26,14 +26,14 @@ Future<void> writePlugin(
       'version': '0.1.0',
       'api': 1,
       'runtime': runtime,
-      'entry': 'main.lua',
+      'entry': 'main.js',
       'capabilities': capabilities,
       ...?extra,
     }),
   );
   if (writeEntry) {
     await File(
-      p.join(dir.path, 'main.lua'),
+      p.join(dir.path, 'main.js'),
     ).writeAsString('function panel_state() return {} end');
   }
 }
@@ -65,7 +65,7 @@ void main() {
     expect(entries.map((e) => e.id), ['cpl-bad', 'cpl-good']);
     final broken = entries.firstWhere((e) => e.id == 'cpl-bad');
     expect(broken.isInstalled, isFalse);
-    expect(broken.error, contains('runtime must be "lua"'));
+    expect(broken.error, contains('runtime must be "js"'));
     expect(entries.last.isInstalled, isTrue);
   });
 
@@ -82,8 +82,8 @@ void main() {
           'description': '测试插件',
           'version': '0.1.0',
           'api': 1,
-          'runtime': 'lua',
-          'entry': 'main.lua',
+          'runtime': 'js',
+          'entry': 'main.js',
           'capabilities': <String>[],
         }),
       );
@@ -113,7 +113,7 @@ void main() {
       final manifest = await catalog.install(source);
       expect(manifest.id, 'download');
       expect(
-        await File(p.join(plugins.path, 'download', 'main.lua')).exists(),
+        await File(p.join(plugins.path, 'download', 'main.js')).exists(),
         isTrue,
       );
 
@@ -146,7 +146,7 @@ void main() {
     expect(source.split('\n').first, contains('function panel_state'));
   });
 
-  test('installs the shipped sample from its asset, then renders', () async {
+  test('installs the shipped sample from its asset', () async {
     final manifest = await catalog.installBuiltin('cpl-hello');
     expect(manifest.id, 'cpl-hello');
     expect(manifest.displayName('zh'), '你好');
@@ -160,7 +160,7 @@ void main() {
     );
     expect(
       await catalog.readScript('cpl-hello'),
-      contains('function panel_state'),
+      contains('async function render'),
     );
   });
 
@@ -221,9 +221,9 @@ void main() {
     await staging.create(recursive: true);
     await File(p.join(staging.path, 'plugin.json')).writeAsString(
       '{"schema":1,"id":"cpl-half","name":"Half","description":"d",'
-      '"version":"1.0.0","api":1,"runtime":"lua","entry":"main.lua"}',
+      '"version":"1.0.0","api":1,"runtime":"js","entry":"main.js"}',
     );
-    await File(p.join(staging.path, 'main.lua')).writeAsString('');
+    await File(p.join(staging.path, 'main.js')).writeAsString('');
 
     final entries = await catalog.scan();
     expect(entries.map((entry) => entry.id), contains('cpl-half'));
@@ -317,7 +317,7 @@ void main() {
       expect(await catalog.isModified('cpl-x'), isFalse);
 
       await File(
-        p.join(plugins.path, 'cpl-x', 'main.lua'),
+        p.join(plugins.path, 'cpl-x', 'main.js'),
       ).writeAsString('function panel_state() return {} end -- mine');
       expect(await catalog.isModified('cpl-x'), isTrue);
     });
@@ -351,8 +351,8 @@ void main() {
       // something this device already has".
       await catalog.installBuiltin('cpl-hello');
       final dir = Directory(p.join(plugins.path, 'cpl-hello'));
-      final original = File(p.join(dir.path, 'main.lua')).readAsStringSync();
-      await File(p.join(dir.path, 'main.lua')).writeAsString('-- mine');
+      final original = File(p.join(dir.path, 'main.js')).readAsStringSync();
+      await File(p.join(dir.path, 'main.js')).writeAsString('-- mine');
       await File(
         p.join(dir.path, 'data', 'notes.json'),
       ).create(recursive: true);
@@ -364,11 +364,11 @@ void main() {
       // survived, and the code went back to what ships.
       expect(staged, isNotNull);
       expect(
-        File(p.join(staged!.path, 'main.lua')).readAsStringSync(),
+        File(p.join(staged!.path, 'main.js')).readAsStringSync(),
         '-- mine',
       );
       expect(File(p.join(dir.path, 'data', 'notes.json')).existsSync(), isTrue);
-      expect(File(p.join(dir.path, 'main.lua')).readAsStringSync(), original);
+      expect(File(p.join(dir.path, 'main.js')).readAsStringSync(), original);
       // And the version record now describes the new install, not the old one.
       expect(await catalog.isModified('cpl-hello'), isFalse);
     });

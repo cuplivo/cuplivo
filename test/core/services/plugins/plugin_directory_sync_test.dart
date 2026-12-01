@@ -162,7 +162,7 @@ void main() {
   test('the hash the engine advertises ignores scratch and cache', () async {
     final device = PluginDirectorySync(deviceA);
     await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x"}');
-    await write(deviceA, 'cpl-x', 'main.lua', 'ui = 1');
+    await write(deviceA, 'cpl-x', 'main.js', 'ui = 1');
     final clean = await device.hashOf('cpl-x');
     expect(clean, isNotNull);
 
@@ -173,7 +173,7 @@ void main() {
     expect(await device.hashOf('cpl-x'), clean);
 
     // A real edit does move it, and `hashesOf` reports the same value.
-    await write(deviceA, 'cpl-x', 'main.lua', 'ui = 2');
+    await write(deviceA, 'cpl-x', 'main.js', 'ui = 2');
     final edited = await device.hashOf('cpl-x');
     expect(edited, isNot(clean));
     expect(await device.hashesOf({'cpl-x'}), {'cpl-x': edited!});
@@ -196,7 +196,7 @@ void main() {
 
     // The folder moved on: the hash the peer was told about is no longer this
     // folder, so the old zip must not be handed out as if it were.
-    await write(deviceA, 'cpl-x', 'main.lua', 'ui = 3');
+    await write(deviceA, 'cpl-x', 'main.js', 'ui = 3');
     expect(await device.zipToCache(pluginId: 'cpl-x', dirHash: hash), isNull);
   });
 

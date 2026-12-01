@@ -438,19 +438,21 @@ class PluginManifest {
     }
     if (api != 1) errors.add('api must be 1');
 
-    // Round 4+5 froze the runtime to `lua`: the prototype rejected `wasm` while
-    // running lua.wasm itself, which is the contradiction this closes.
-    final runtime = _string(json['runtime'], 'lua');
-    if (runtime != 'lua') {
-      errors.add('runtime must be "lua"');
+    // Round U-Runtime-WebView replaced the Lua interpreter with a real engine:
+    // a tiny render cost 2 s under it, so a drawn UI could not exist. `lua` is
+    // gone rather than accepted alongside `js` — this branch has no users, and a
+    // second runtime is a second thing to keep honest.
+    final runtime = _string(json['runtime'], 'js');
+    if (runtime != 'js') {
+      errors.add('runtime must be "js"');
     }
 
-    final entry = _string(json['entry'], 'main.lua');
+    final entry = _string(json['entry'], 'main.js');
     if (!_isSafeRelativeFile(entry)) {
       errors.add('entry must be a relative file inside the plugin folder');
     }
-    if (runtime == 'lua' && !entry.endsWith('.lua')) {
-      errors.add('a lua plugin entry must end with .lua');
+    if (!entry.endsWith('.js')) {
+      errors.add('a js plugin entry must end with .js');
     }
 
     final icon = _string(json['icon']);

@@ -150,16 +150,3 @@ void main() {
     expect(summary['total'], 80 * 125);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }
-
-Future<int> _countOn(Directory root, String day) async {
-  var total = 0;
-  final dir = Directory(p.join(root.path, 'ledger'));
-  if (!await dir.exists()) return 0;
-  await for (final entity in dir.list()) {
-    final name = p.basename(entity.path);
-    if (!name.startsWith('$day') || name.contains('.sum.')) continue;
-    final decoded = jsonDecode(await (entity as File).readAsString());
-    total += (decoded as List).length;
-  }
-  return total;
-}

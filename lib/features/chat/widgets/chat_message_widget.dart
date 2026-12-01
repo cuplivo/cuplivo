@@ -107,6 +107,7 @@ import 'incremental_timeline_projection.dart';
 import 'viewport_block_list.dart';
 import '../../../core/models/message_part_snapshot.dart';
 import 'select_copy_sheet.dart';
+import 'chat_creation_images.dart';
 import 'timeline_visibility.dart';
 import 'citation_sources_sheet.dart';
 import '../../../shared/markdown/citation_syntax.dart';
@@ -3535,6 +3536,25 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       reasoningSegments: effectiveReasoningSegments,
       sourceMap: mappedVisual.sourceMap,
     );
+    // A generation's pictures belong beside the call that asked for them; what
+    // no call claims stays below the reply.
+    final inlineChatImages = context.select<SettingsProvider, bool>(
+      (settings) => settings.inlineChatImages,
+    );
+    final creationAttachments = widget.message.parts
+        .whereType<ImagePart>()
+        .where((part) => part.generationItemId != null)
+        .toList();
+    final imagePlacement = inlineChatImages
+        ? ChatImagePlacement.resolve(
+            context,
+            widget.message.id,
+            creationAttachments,
+            timelineProjection,
+          )
+        : null;
+    final imageOrdinals =
+        imagePlacement?.atCall.keys.toSet() ?? const <int>{};
     final mediaPreview = _buildAttachmentPreview(
       context,
       parts: timelineProjection.fromParts
@@ -3647,6 +3667,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 timelineProjection,
                 showThinkingCards: showThinkingCards,
                 showToolCards: showToolCards,
+                imageCallOrdinals: imageOrdinals,
                 isPendingApproval: isPending,
               );
               if (visibleBlocks.isEmpty &&
@@ -3720,9 +3741,10 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                   index,
                   block.isText
                       ? 'text'
-                      : block.isImage
-                      ? block.imageKey
-                      : block.thinkingSteps.first.sourceOrdinal,
+                      : block.imageCallOrdinal ??
+                            (block.isImage
+                                ? block.imageKey
+                                : block.thinkingSteps.first.sourceOrdinal),
                 );
               }
 
@@ -3793,6 +3815,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                   },
                   itemBuilder: (context, index) {
                     final block = visibleBlocks[index];
+                    if (block.imageCallOrdinal case final ordinal?) {
+                      return ChatCreationImages.forSlots(
+                        messageId: widget.message.id,
+                        key: ValueKey(blockKey(index)),
+                        slots: imagePlacement!.atCall[ordinal]!,
+                        streaming: widget.message.isStreaming,
+                      );
+                    }
                     if (block.isImage) {
                       return _buildAssistantImageBlock(
                         context,
@@ -3872,6 +3902,23 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               }
               return widgets;
             }(),
+            // Unclaimed results: a picture whose call has scrolled out of the
+            // message, or one an import left behind. They still belong to the
+            // reply, just not to any step in it.
+            if (imagePlacement != null)
+              ChatCreationImages.forSlots(
+                messageId: widget.message.id,
+                key: ValueKey(('creation-images', widget.message.id)),
+                slots: imagePlacement.footer,
+                streaming: widget.message.isStreaming,
+              )
+            else
+              ChatCreationImages(
+                key: ValueKey(('creation-images', widget.message.id)),
+                messageId: widget.message.id,
+                attachments: creationAttachments,
+                streaming: widget.message.isStreaming,
+              ),
             if (showProducedFiles &&
                 _producedWorkspaceParts(widget.toolParts).isNotEmpty) ...[
               const SizedBox(height: 8),

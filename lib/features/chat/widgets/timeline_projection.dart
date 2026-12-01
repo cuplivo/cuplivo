@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:Cuplivo/utils/protected_text.dart';
 import 'package:Cuplivo/utils/source_text_map.dart';
 import 'package:markstream/markstream_core.dart' show SourceSpan;
@@ -294,7 +295,8 @@ class TimelineProjection {
 /// One visible assistant block after role settings and approval filters.
 class TimelineVisibleBlock {
   const TimelineVisibleBlock.text(this.text, {this.uiSource, this.sourceMap})
-    : imageUri = null,
+    : imageCallOrdinal = null,
+      imageUri = null,
       imageKey = null,
       aspectRatio = null,
       thinkingSteps = const [];
@@ -303,19 +305,34 @@ class TimelineVisibleBlock {
     this.imageUri, {
     this.imageKey,
     this.aspectRatio,
-  }) : text = null,
+  }) : imageCallOrdinal = null,
+       text = null,
        uiSource = null,
        sourceMap = null,
        thinkingSteps = const [];
 
   const TimelineVisibleBlock.thinking(this.thinkingSteps)
-    : text = null,
+    : imageCallOrdinal = null,
+      text = null,
       uiSource = null,
       sourceMap = null,
       imageUri = null,
       imageKey = null,
       aspectRatio = null;
 
+  /// The pictures a `generate_image` call produced, drawn where the call is
+  /// rather than in a separate block: the reply's own order is the answer the
+  /// model gave, and a result belongs beside the step that asked for it.
+  const TimelineVisibleBlock.chatImage(this.imageCallOrdinal)
+    : text = null,
+      uiSource = null,
+      sourceMap = null,
+      imageUri = null,
+      imageKey = null,
+      aspectRatio = null,
+      thinkingSteps = const [];
+
+  final int? imageCallOrdinal;
   final String? text;
   final UiTextSlice? uiSource;
   final SourceTextMap? sourceMap;
@@ -1218,19 +1235,63 @@ List<TimelineVisibleBlock> visibleAssistantTimeline(
   TimelineProjection projection, {
   required bool showThinkingCards,
   required bool showToolCards,
+  Set<int> imageCallOrdinals = const {},
   required bool Function(TimelineToolRef tool) isPendingApproval,
 }) {
-  return [
-    for (final block in projection.blocks)
-      if (_visibleAssistantBlock(
-            block,
-            showThinkingCards: showThinkingCards,
-            showToolCards: showToolCards,
-            isPendingApproval: isPendingApproval,
-          )
-          case final visible?)
-        visible,
-  ];
+  final visible = <TimelineVisibleBlock>[];
+  for (final block in projection.blocks) {
+    _appendVisibleAssistantBlocks(
+      visible,
+      block,
+      showThinkingCards: showThinkingCards,
+      showToolCards: showToolCards,
+      imageCallOrdinals: imageCallOrdinals,
+      isPendingApproval: isPendingApproval,
+    );
+  }
+  return visible;
+}
+
+/// A thinking block that owns an image call is split around it, so the pictures
+/// land between the steps that came before the call and the ones after it.
+void _appendVisibleAssistantBlocks(
+  List<TimelineVisibleBlock> visible,
+  TimelineProjectedBlock block, {
+  required bool showThinkingCards,
+  required bool showToolCards,
+  required Set<int> imageCallOrdinals,
+  required bool Function(TimelineToolRef tool) isPendingApproval,
+}) {
+  void append(TimelineProjectedBlock part) {
+    final result = _visibleAssistantBlock(
+      part,
+      showThinkingCards: showThinkingCards,
+      showToolCards: showToolCards,
+      isPendingApproval: isPendingApproval,
+    );
+    if (result != null) visible.add(result);
+  }
+
+  var start = 0;
+  if (imageCallOrdinals.isNotEmpty) {
+    for (var i = 0; i < block.steps.length; i++) {
+      final step = block.steps[i];
+      if (step.tool?.toolName != LocalToolNames.generateImage ||
+          !imageCallOrdinals.contains(step.sourceOrdinal)) {
+        continue;
+      }
+      if (start < i) {
+        append(TimelineProjectedBlock.thinking(block.steps.sublist(start, i)));
+      }
+      visible.add(TimelineVisibleBlock.chatImage(step.sourceOrdinal));
+      start = i + 1;
+    }
+  }
+  if (start == 0) {
+    append(block);
+  } else if (start < block.steps.length) {
+    append(TimelineProjectedBlock.thinking(block.steps.sublist(start)));
+  }
 }
 
 /// Per-message visibility state. Only a changed suffix visits the block memo;
@@ -1240,16 +1301,21 @@ class TimelineVisibilityCache {
   List<TimelineVisibleBlock> _visible = const [];
   final _visiblePrefixCounts = <int>[0];
   bool? _showThinkingCards, _showToolCards;
+  Set<int> _imageCallOrdinals = const {};
   int filteredBlockCount = 0;
 
   List<TimelineVisibleBlock> project(
     TimelineProjection projection, {
     required bool showThinkingCards,
     required bool showToolCards,
+    Set<int> imageCallOrdinals = const {},
     required bool Function(TimelineToolRef tool) isPendingApproval,
   }) {
+    // The ordinals decide where a block is split, so a changed set invalidates
+    // the memo exactly as a changed switch does.
     final canReuse =
         showToolCards &&
+        setEquals(_imageCallOrdinals, imageCallOrdinals) &&
         _showToolCards == showToolCards &&
         _showThinkingCards == showThinkingCards;
     if (canReuse && identical(projection, _projection)) return _visible;
@@ -1263,18 +1329,20 @@ class TimelineVisibilityCache {
     _visiblePrefixCounts.length = prefix + 1;
     for (var i = prefix; i < projection.blocks.length; i++) {
       filteredBlockCount++;
-      final block = _visibleAssistantBlock(
+      _appendVisibleAssistantBlocks(
+        visible,
         projection.blocks[i],
         showThinkingCards: showThinkingCards,
         showToolCards: showToolCards,
+        imageCallOrdinals: imageCallOrdinals,
         isPendingApproval: isPendingApproval,
       );
-      if (block != null) visible.add(block);
       _visiblePrefixCounts.add(visible.length);
     }
     _projection = projection;
     _showThinkingCards = showThinkingCards;
     _showToolCards = showToolCards;
+    _imageCallOrdinals = imageCallOrdinals;
     return _visible = List.unmodifiable(visible);
   }
 }

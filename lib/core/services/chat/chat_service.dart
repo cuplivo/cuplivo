@@ -835,7 +835,16 @@ class ChatService extends ChangeNotifier {
     bool fromStart = false,
     int limit = 40,
   }) async {
-    if (limit <= 0 || getConversation(conversationId) == null) return null;
+    if (!_initialized || limit <= 0) return null;
+    if (getConversation(conversationId) == null) {
+      // A conversation written by someone else — a backup import, the Hive
+      // migration, a sync apply — exists in the database before this service's
+      // cache has heard of it. Reading the row once is bounded; reporting an
+      // empty window because the cache was cold left the user on a blank chat
+      // until the next full reload.
+      await _refreshConversation(conversationId);
+      if (getConversation(conversationId) == null) return null;
+    }
     await loadContextOperations(conversationId);
     if (_temporaryConversationIds.contains(conversationId)) {
       return _loadTemporaryTimelinePage(

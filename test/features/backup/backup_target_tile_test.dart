@@ -42,7 +42,10 @@ void main() {
     );
 
     expect(find.text('Backup target'), findsOneWidget);
-    expect(find.text('Kelivo 1.3.2+'), findsOneWidget);
+    // The release comes from the Kelivo vocabulary the target points at, so
+    // this literal moves with `BackupTarget.kelivo` — that is the promise the
+    // row makes: an archive the named reader can open.
+    expect(find.text('Kelivo 1.3.8+'), findsOneWidget);
   });
 
   testWidgets('choosing Kelivo reports it, and the picker states the cost', (

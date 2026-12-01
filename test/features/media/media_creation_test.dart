@@ -20,7 +20,6 @@ import 'package:Cuplivo/core/services/tools/generate_image_tool.dart';
 import 'package:Cuplivo/features/settings/widgets/storage_contents_list.dart';
 import 'package:Cuplivo/core/services/storage/storage_usage_service.dart';
 import 'package:Cuplivo/features/workspace/widgets/files/file_browser.dart';
-import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/features/media/pages/media_creation_page.dart';
 import 'package:Cuplivo/features/media/providers/media_creation_controller.dart';
 import 'package:Cuplivo/features/media/widgets/creation_composer.dart';

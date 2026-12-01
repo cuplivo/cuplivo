@@ -1925,9 +1925,7 @@ class HomePageController extends ChangeNotifier {
           _userMessageEditState?.messageId == editState.messageId) {
         _exitUserMessageEdit(clearDraft: false);
       }
-      await regenerateAtMessage(
-        newMsg,
-      );
+      await regenerateAtMessage(newMsg);
       return ChatInputSubmissionResult.sent;
     }
     if (currentConversation == null) {
@@ -2230,9 +2228,7 @@ class HomePageController extends ChangeNotifier {
     streamingContentNotifier.notifyToolHeightChanged(message.id);
     notifyListeners();
 
-    await _viewModel.continueAssistantMessageAfterToolAnswer(
-      message,
-    );
+    await _viewModel.continueAssistantMessageAfterToolAnswer(message);
   }
 
   Future<void> cancelStreaming() async {
@@ -4947,7 +4943,7 @@ class HomePageController extends ChangeNotifier {
     _scrollCtrl.dispose();
     try {
       _chatActionSub?.cancel();
-    _chatNavigationSub?.cancel();
+      _chatNavigationSub?.cancel();
     } catch (_) {}
     try {
       _notificationTapSub?.cancel();

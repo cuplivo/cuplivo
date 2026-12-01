@@ -62,7 +62,6 @@ Future<void> _deleteCreationFolder(Directory folder) async {
   }
 }
 
-
 const _model = 'gpt-image-2';
 final _provider = ProviderConfig(
   id: 'media-fixture',

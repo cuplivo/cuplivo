@@ -8,7 +8,10 @@ import '../core/providers/settings_provider.dart';
 import 'user_profile_dialog.dart';
 import '../icons/lucide_adapter.dart' as lucide;
 import '../utils/sandbox_path_resolver.dart';
-import '../shared/navigation/app_tools.dart';
+import '../core/models/sidebar_layout.dart';
+import '../shared/widgets/sidebar_entry_labels.dart';
+import 'desktop_context_menu.dart';
+import 'desktop_sidebar_customization.dart';
 import 'desktop_tab.dart';
 import '../theme/app_font_weights.dart';
 import 'widgets/desktop_pane_surface.dart';
@@ -20,8 +23,7 @@ class DesktopNavRail extends StatelessWidget {
     required this.activeTab,
     this.globalSearchActive = false,
     required this.onTapChat,
-    required this.onTapGlobalSearch,
-    required this.onSelectTool,
+    required this.onTapEntry,
     required this.onTapSettings,
   });
 
@@ -30,24 +32,56 @@ class DesktopNavRail extends StatelessWidget {
   final DesktopTab activeTab;
   final bool globalSearchActive;
   final VoidCallback onTapChat;
-  final VoidCallback onTapGlobalSearch;
 
-  /// Opens a tool's own tab. Every tool gets its own rail button, so this is
-  /// one tap, not a menu.
-  final ValueChanged<AppTool> onSelectTool;
+  /// Opens an entry's own tab. Which entries the rail shows, in which order and
+  /// whether one is tucked into the overflow, comes from
+  /// `settings.desktopRailEntries` — the same map the settings editor writes.
+  final ValueChanged<SidebarEntry> onTapEntry;
   final VoidCallback onTapSettings;
 
   static const double width = 64.0;
+
+  bool _isActive(SidebarEntry entry) => switch (entry) {
+    SidebarEntry.search => globalSearchActive,
+    SidebarEntry.history => false,
+    _ => activeTab == desktopTabForEntry(entry),
+  };
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
     final isMac = Platform.isMacOS;
     final double topGap = isMac ? 36.0 : 8.0;
     final isChatActive = activeTab == DesktopTab.chat && !globalSearchActive;
-    final isGlobalSearchActive = globalSearchActive;
     final isSettingsActive = activeTab == DesktopTab.settings;
+
+    // History is reached from the chat surface, so the rail does not repeat it.
+    final shown = sidebarEntriesWithVisibility(
+      settings.desktopRailEntries,
+      SidebarVisibility.show,
+    ).where((entry) => entry != SidebarEntry.history);
+    final more = sidebarEntriesWithVisibility(
+      settings.desktopRailEntries,
+      SidebarVisibility.more,
+    );
+
+    Widget entryButton(SidebarEntry entry) => _CircleAction(
+      key: ValueKey(entry),
+      tooltip: entry.label(l10n),
+      icon: entry.icon,
+      unread: entry == SidebarEntry.media && !settings.mediaEntrySeen,
+      onTap: () => onTapEntry(entry),
+      onSecondaryTapDown: (details) => showDesktopSidebarEntryMenu(
+        context,
+        details.globalPosition,
+        entry: entry,
+      ),
+      size: 40,
+      iconSize: 18,
+      iconColor: _isActive(entry) ? cs.primary : null,
+    );
 
     return SizedBox(
       width: width,
@@ -61,34 +95,56 @@ class DesktopNavRail extends StatelessWidget {
               tooltip: l10n.desktopNavChatTooltip,
               icon: lucide.Lucide.MessageCircle,
               onTap: onTapChat,
+              onSecondaryTapDown: (details) =>
+                  showDesktopSidebarEntryMenu(context, details.globalPosition),
               size: 40,
               iconSize: 18,
               iconColor: isChatActive ? cs.primary : null,
             ),
-            const SizedBox(height: 8),
-            _CircleAction(
-              tooltip: l10n.desktopNavGlobalSearchTooltip,
-              icon: lucide.Lucide.Search,
-              onTap: onTapGlobalSearch,
-              size: 40,
-              iconSize: 18,
-              iconColor: isGlobalSearchActive ? cs.primary : null,
-            ),
-            const SizedBox(height: 8),
-            // One button per tool: the rail has the room, and a user who came
-            // for Translate should not have to open a menu first.
-            for (final tool in AppTool.values) ...[
-              _CircleAction(
-                tooltip: tool.label(l10n),
-                icon: tool.icon,
-                onTap: () => onSelectTool(tool),
-                size: 40,
-                iconSize: 18,
-                iconColor: activeTab == desktopTabForTool(tool)
-                    ? cs.primary
-                    : null,
-              ),
+            for (final entry in shown) ...[
               const SizedBox(height: 8),
+              entryButton(entry),
+            ],
+            if (more.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Builder(
+                builder: (buttonContext) => _CircleAction(
+                  tooltip: l10n.sidebarMore,
+                  icon: lucide.Lucide.Ellipsis,
+                  onTap: () {
+                    final box = buttonContext.findRenderObject()! as RenderBox;
+                    showDesktopContextMenuAt(
+                      context,
+                      globalPosition: box.localToGlobal(
+                        Offset(box.size.width, 0),
+                      ),
+                      items: [
+                        for (final entry in more)
+                          DesktopContextMenuItem(
+                            icon: entry.icon,
+                            label: entry.label(l10n),
+                            checked: _isActive(entry),
+                            onTap: () => onTapEntry(entry),
+                          ),
+                        DesktopContextMenuItem(
+                          icon: lucide.Lucide.panelLeft,
+                          label: l10n.sidebarCustomize,
+                          startsGroup: true,
+                          onTap: () {
+                            if (context.mounted) {
+                              const DesktopCustomizeSidebarNotification()
+                                  .dispatch(context);
+                            }
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                  size: 40,
+                  iconSize: 18,
+                  iconColor: more.any(_isActive) ? cs.primary : null,
+                ),
+              ),
             ],
             const Spacer(),
             _ThemeCycleButton(),
@@ -208,9 +264,12 @@ class _UserAvatarButtonState extends State<_UserAvatarButton> {
 
 class _CircleAction extends StatelessWidget {
   const _CircleAction({
+    super.key,
     required this.icon,
     required this.onTap,
     required this.tooltip,
+    this.onSecondaryTapDown,
+    this.unread = false,
     this.size = 44,
     this.iconSize = 20,
     this.iconColor,
@@ -218,6 +277,8 @@ class _CircleAction extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final String tooltip;
+  final GestureTapDownCallback? onSecondaryTapDown;
+  final bool unread;
   final double size;
   final double iconSize;
   final Color? iconColor;
@@ -230,12 +291,14 @@ class _CircleAction extends StatelessWidget {
       waitDuration: const Duration(milliseconds: 300),
       child: GestureDetector(
         onTap: onTap,
+        onSecondaryTapDown: onSecondaryTapDown,
         child: _HoverCircle(
           size: size,
-          child: Icon(
-            icon,
+          child: SidebarEntryGlyph(
+            icon: icon,
             size: iconSize,
             color: (iconColor ?? cs.onSurface.withValues(alpha: 0.8)),
+            unread: unread,
           ),
         ),
       ),

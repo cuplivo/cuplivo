@@ -11,6 +11,8 @@ import 'package:http/http.dart' as http;
 import '../../../icons/lucide_adapter.dart';
 import 'package:provider/provider.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/models/sidebar_layout.dart';
+import '../../../shared/widgets/sidebar_entry_labels.dart';
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/logging/flutter_logger.dart';
 import '../../../core/providers/settings_provider.dart';
@@ -4253,11 +4255,11 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       context,
       anchorKey: _toolsMenuKey,
       items: [
-        for (final tool in AppTool.values)
+        for (final entry in toolSidebarEntries)
           ActionSheetItem(
-            icon: tool.icon,
-            label: tool.label(l10n),
-            onTap: () => tool.push(context),
+            icon: entry.icon,
+            label: entry.label(l10n),
+            onTap: () => entry.push(context),
           ),
       ],
     );
@@ -4556,10 +4558,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                               ),
                             ],
                           ),
+
                           // The notes are per-locale sections in v1.3.8; the
                           // drawer keeps the one-line prompt and leaves the
                           // release notes to the About page.
-
                         ],
                       ),
                     ),

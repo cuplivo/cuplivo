@@ -1802,7 +1802,6 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-
   /// Hosts an earlier build of this fork wrote into the retired built-in
   /// provider.
   ///
@@ -4453,7 +4452,6 @@ You need to summarize the conversation between user and assistant into a short t
 
   Future<void> resetTitlePrompt() async => setTitlePrompt(defaultTitlePrompt);
 
-
   // Proactive care ("Ta的来信") decision model
   static const String _proactiveCareDecisionModelKey =
       'proactive_care_decision_model_v1';
@@ -6920,7 +6918,6 @@ Requirements:
     final prefs = _preferences;
     await prefs.setBool(_displayKeepAssistantListExpandedOnSidebarCloseKey, v);
   }
-
 
   // Display: assistants and groups as two sections instead of one mixed list.
   // The sidebar and Settings › Assistants and groups read this one value.

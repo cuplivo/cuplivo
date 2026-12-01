@@ -586,10 +586,7 @@ class AssistantProvider extends ChangeNotifier {
       final original = _assistants[index];
       final toSave = List<Assistant>.of(_assistants)
         ..[index] = original.copyWith(systemPrompt: text);
-      await preferences.setString(
-        _assistantsKey,
-        Assistant.encodeList(toSave),
-      );
+      await preferences.setString(_assistantsKey, Assistant.encodeList(toSave));
 
       final currentIndex = _assistants.indexWhere((a) => a.id == id);
       if (currentIndex < 0) return;

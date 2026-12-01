@@ -606,122 +606,118 @@ void main() {
       },
     );
 
-    test(
-      'tool follow-up keeps the assistant picture off the wire',
-      () async {
-        final dir = await Directory.systemTemp.createTemp(
-          'kelivo_tool_asst_media_',
+    test('tool follow-up keeps the assistant picture off the wire', () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'kelivo_tool_asst_media_',
+      );
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final file = File('${dir.path}/assistant.png');
+      await file.writeAsBytes(const [9, 8, 7, 6]);
+
+      final requestBodies = <Map<String, dynamic>>[];
+      var requestCount = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        await server.close(force: true);
+      });
+
+      server.listen((request) async {
+        requestCount += 1;
+        final raw = await utf8.decoder.bind(request).join();
+        requestBodies.add((jsonDecode(raw) as Map).cast<String, dynamic>());
+
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType(
+          'text',
+          'event-stream',
+          charset: 'utf-8',
         );
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        final file = File('${dir.path}/assistant.png');
-        await file.writeAsBytes(const [9, 8, 7, 6]);
 
-        final requestBodies = <Map<String, dynamic>>[];
-        var requestCount = 0;
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        addTearDown(() async {
-          await server.close(force: true);
-        });
-
-        server.listen((request) async {
-          requestCount += 1;
-          final raw = await utf8.decoder.bind(request).join();
-          requestBodies.add((jsonDecode(raw) as Map).cast<String, dynamic>());
-
-          request.response.statusCode = HttpStatus.ok;
-          request.response.headers.contentType = ContentType(
-            'text',
-            'event-stream',
-            charset: 'utf-8',
-          );
-
-          if (requestCount == 1) {
-            request.response.write(
-              'data: ${jsonEncode({
-                'id': 'cmpl-1',
-                'object': 'chat.completion.chunk',
-                'choices': [
-                  {
-                    'index': 0,
-                    'delta': {
-                      'role': 'assistant',
-                      'content': 'checking',
-                      'tool_calls': [
-                        {
-                          'index': 0,
-                          'id': 'call_asst_media_1',
-                          'type': 'function',
-                          'function': {'name': 'lookup', 'arguments': '{}'},
-                        },
-                      ],
-                    },
-                    'finish_reason': 'tool_calls',
+        if (requestCount == 1) {
+          request.response.write(
+            'data: ${jsonEncode({
+              'id': 'cmpl-1',
+              'object': 'chat.completion.chunk',
+              'choices': [
+                {
+                  'index': 0,
+                  'delta': {
+                    'role': 'assistant',
+                    'content': 'checking',
+                    'tool_calls': [
+                      {
+                        'index': 0,
+                        'id': 'call_asst_media_1',
+                        'type': 'function',
+                        'function': {'name': 'lookup', 'arguments': '{}'},
+                      },
+                    ],
                   },
-                ],
-              })}\n\n',
-            );
-          } else {
-            request.response.write(
-              'data: ${jsonEncode({
-                'id': 'cmpl-2',
-                'object': 'chat.completion.chunk',
-                'choices': [
-                  {
-                    'index': 0,
-                    'delta': {'role': 'assistant', 'content': 'done'},
-                    'finish_reason': 'stop',
-                  },
-                ],
-              })}\n\n',
-            );
-          }
-          request.response.write('data: [DONE]\n\n');
-          await request.response.close();
-        });
-
-        final baseUrl = 'http://${server.address.address}:${server.port}/v1';
-        await ChatApiService.sendMessageStream(
-          config: _openAiConfig(baseUrl),
-          modelId: 'gpt-4.1',
-          messages: [
-            {
-              'role': 'assistant',
-              'content': 'prior image',
-              multimodalInternalMediaPathsKey: [
-                {'uri': file.path, 'mime': 'image/png'},
-              ],
-            },
-            {'role': 'user', 'content': 'use a tool about that image'},
-          ],
-          tools: const [
-            {
-              'type': 'function',
-              'function': {
-                'name': 'lookup',
-                'description': 'Lookup helper',
-                'parameters': {
-                  'type': 'object',
-                  'properties': <String, dynamic>{},
+                  'finish_reason': 'tool_calls',
                 },
+              ],
+            })}\n\n',
+          );
+        } else {
+          request.response.write(
+            'data: ${jsonEncode({
+              'id': 'cmpl-2',
+              'object': 'chat.completion.chunk',
+              'choices': [
+                {
+                  'index': 0,
+                  'delta': {'role': 'assistant', 'content': 'done'},
+                  'finish_reason': 'stop',
+                },
+              ],
+            })}\n\n',
+          );
+        }
+        request.response.write('data: [DONE]\n\n');
+        await request.response.close();
+      });
+
+      final baseUrl = 'http://${server.address.address}:${server.port}/v1';
+      await ChatApiService.sendMessageStream(
+        config: _openAiConfig(baseUrl),
+        modelId: 'gpt-4.1',
+        messages: [
+          {
+            'role': 'assistant',
+            'content': 'prior image',
+            multimodalInternalMediaPathsKey: [
+              {'uri': file.path, 'mime': 'image/png'},
+            ],
+          },
+          {'role': 'user', 'content': 'use a tool about that image'},
+        ],
+        tools: const [
+          {
+            'type': 'function',
+            'function': {
+              'name': 'lookup',
+              'description': 'Lookup helper',
+              'parameters': {
+                'type': 'object',
+                'properties': <String, dynamic>{},
               },
             },
-          ],
-          onToolCall: (_, __, {toolCallId}) async => 'ok',
-        ).toList();
+          },
+        ],
+        onToolCall: (_, __, {toolCallId}) async => 'ok',
+      ).toList();
 
-        expect(requestBodies, hasLength(2));
-        final secondMessages = (requestBodies[1]['messages'] as List)
-            .cast<Map>();
-        // Cuplivo does not hand the assistant's own picture to the user turn:
-        // the text is the only thing that travels, and `view_image` recalls the
-        // bytes. Upstream moves the media instead, which made the model treat
-        // its old work as a fresh upload.
-        final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
-        expect(userMsg['content'], 'use a tool about that image');
-      },
-    );
+      expect(requestBodies, hasLength(2));
+      final secondMessages = (requestBodies[1]['messages'] as List).cast<Map>();
+      // Cuplivo does not hand the assistant's own picture to the user turn:
+      // the text is the only thing that travels, and `view_image` recalls the
+      // bytes. Upstream moves the media instead, which made the model treat
+      // its old work as a fresh upload.
+      final userMsg = secondMessages.firstWhere((m) => m['role'] == 'user');
+      expect(userMsg['content'], 'use a tool about that image');
+    });
 
     test('tool follow-up keeps bare userImagePaths on last user', () async {
       final dir = await Directory.systemTemp.createTemp(

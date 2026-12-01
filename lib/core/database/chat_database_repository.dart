@@ -241,7 +241,6 @@ class ChatDatabaseRepository {
   late final MediaRepository mediaRepository = MediaRepository(_db);
   late final UsageLedgerRepository usageLedger = UsageLedgerRepository(_db);
 
-
   /// The recycle bin, when one is installed for this database: the delete paths
   /// stage what they remove through it before committing.
   final RecycleService? recycle;

@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../shared/navigation/app_tools.dart';
+import '../core/models/sidebar_layout.dart';
 
 /// The desktop shell's tabs, in the order its stack lays them out.
 ///
@@ -18,12 +18,17 @@ enum DesktopTab {
   lanSync,
 }
 
-/// The tab that shows [tool].
-DesktopTab desktopTabForTool(AppTool tool) => switch (tool) {
-  AppTool.translate => DesktopTab.translate,
-  AppTool.storage => DesktopTab.storage,
-  AppTool.markdownImage => DesktopTab.markdownImage,
-  AppTool.lanSync => DesktopTab.lanSync,
+/// The tab that shows [entry].
+///
+/// Search and history are actions against the chat surface, so they name the
+/// chat tab; the shell decides what to do once it is there.
+DesktopTab desktopTabForEntry(SidebarEntry entry) => switch (entry) {
+  SidebarEntry.search || SidebarEntry.history => DesktopTab.chat,
+  SidebarEntry.media => DesktopTab.media,
+  SidebarEntry.translate => DesktopTab.translate,
+  SidebarEntry.storage => DesktopTab.storage,
+  SidebarEntry.markdownImage => DesktopTab.markdownImage,
+  SidebarEntry.lanSync => DesktopTab.lanSync,
 };
 
 /// Whether the desktop tab around [context] is the one on screen.

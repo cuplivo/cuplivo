@@ -13,6 +13,7 @@ bool needsBusinessJsonWorker(Iterable<int> lengths) {
   }
   return false;
 }
+
 typedef BusinessEntityRowIds = Map<String, List<String>>;
 
 typedef BusinessSettingsExport = ({

@@ -79,7 +79,6 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -223,10 +222,7 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
 }
 
 class _AppHeaderCard extends StatefulWidget {
-  const _AppHeaderCard({
-    required this.description,
-    this.onIconLongPress,
-  });
+  const _AppHeaderCard({required this.description, this.onIconLongPress});
 
   final String description;
   final VoidCallback? onIconLongPress;

@@ -2,7 +2,30 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-enum SidebarEntry { search, media, history, translate, storage }
+/// Every navigation entry the app can offer, in one list.
+///
+/// The desktop rail, the mobile drawer and the settings editor all read this
+/// enum, so a new entry is one value here plus one arm in [SidebarEntryLabels]
+/// — never a second list that drifts from this one. `markdownImage` and
+/// `lanSync` are this fork's own tools; the rest come from Kelivo.
+enum SidebarEntry {
+  search,
+  media,
+  history,
+  translate,
+  storage,
+  markdownImage,
+  lanSync,
+}
+
+/// The entries that are screens of their own, in the order a footer lists
+/// them. Search and history are actions against the conversation list.
+const toolSidebarEntries = <SidebarEntry>[
+  SidebarEntry.translate,
+  SidebarEntry.storage,
+  SidebarEntry.markdownImage,
+  SidebarEntry.lanSync,
+];
 
 enum SidebarVisibility { show, more, hidden }
 
@@ -121,6 +144,11 @@ const defaultDesktopSidebarEntries = {
   SidebarEntry.translate: SidebarVisibility.show,
   SidebarEntry.storage: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
+  // The fork's own tools start in the overflow: the rail keeps upstream's
+  // length, and the "more" menu is where a rarely used entry belongs until the
+  // reader moves it up.
+  SidebarEntry.markdownImage: SidebarVisibility.more,
+  SidebarEntry.lanSync: SidebarVisibility.more,
 };
 
 Map<SidebarEntry, SidebarVisibility> decodeSidebarEntries(

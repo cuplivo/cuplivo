@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Cuplivo/desktop/desktop_tab.dart';
-import 'package:Cuplivo/shared/navigation/app_tools.dart';
+import 'package:Cuplivo/core/models/sidebar_layout.dart';
 
 void main() {
   test('the tab order is what other code indexes into', () {
@@ -26,14 +26,22 @@ void main() {
     expect(DesktopTab.values.indexOf(DesktopTab.settings), 4);
   });
 
-  test('every tool has its own tab, and it is a tool tab', () {
-    final tabs = AppTool.values.map(desktopTabForTool).toList();
-    // Two tools sharing a tab would send both to the same page.
-    expect(tabs.toSet().length, AppTool.values.length);
-    for (final tool in AppTool.values) {
-      expect(desktopTabForTool(tool), isNot(DesktopTab.chat));
-      expect(desktopTabForTool(tool), isNot(DesktopTab.settings));
+  test('every tool entry has its own tab, and it is a tool tab', () {
+    final tabs = toolSidebarEntries.map(desktopTabForEntry).toList();
+    // Two entries sharing a tab would send both to the same page.
+    expect(tabs.toSet().length, toolSidebarEntries.length);
+    for (final entry in toolSidebarEntries) {
+      expect(desktopTabForEntry(entry), isNot(DesktopTab.chat));
+      expect(desktopTabForEntry(entry), isNot(DesktopTab.settings));
     }
+  });
+
+  test('search and history name the chat surface, media names its own', () {
+    // They are actions against the conversation list, so the shell lands on chat
+    // and then fires the action; media has a tab of its own since v1.3.8.
+    expect(desktopTabForEntry(SidebarEntry.search), DesktopTab.chat);
+    expect(desktopTabForEntry(SidebarEntry.history), DesktopTab.chat);
+    expect(desktopTabForEntry(SidebarEntry.media), DesktopTab.media);
   });
 
   testWidgets('a page outside the desktop shell is always visible', (

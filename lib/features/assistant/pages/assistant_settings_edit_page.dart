@@ -1326,94 +1326,94 @@ Widget _iosNavRow(
         children: [
           Expanded(
             child: _TactileRow(
-            onTap: onTap,
-            haptics: true,
-            builder: (pressed) {
-              final baseColor = cs.onSurface.withValues(alpha: 0.9);
-              return _AnimatedPressColor(
-                pressed: pressed,
-                base: baseColor,
-                builder: (c) {
-                  return Row(
-                    children: [
-                      SizedBox(
-                        width: 36,
-                        child: Icon(icon, size: 20, color: c),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: subtitle == null
-                            ? Text(
-                                label,
-                                style: TextStyle(fontSize: 15, color: c),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    label,
-                                    style: TextStyle(fontSize: 15, color: c),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    subtitle,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: cs.onSurface.withValues(
-                                        alpha: 0.6,
+              onTap: onTap,
+              haptics: true,
+              builder: (pressed) {
+                final baseColor = cs.onSurface.withValues(alpha: 0.9);
+                return _AnimatedPressColor(
+                  pressed: pressed,
+                  base: baseColor,
+                  builder: (c) {
+                    return Row(
+                      children: [
+                        SizedBox(
+                          width: 36,
+                          child: Icon(icon, size: 20, color: c),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: subtitle == null
+                              ? Text(
+                                  label,
+                                  style: TextStyle(fontSize: 15, color: c),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      label,
+                                      style: TextStyle(fontSize: 15, color: c),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      subtitle,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: cs.onSurface.withValues(
+                                          alpha: 0.6,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        if (tip != null) TipIcon(message: tip),
-        // The trailing group keeps its natural width so the value and the
-        // chevron stay flush right, but it is bounded to half the row: past
-        // that the value ellipsizes instead of squeezing the label to a sliver.
-        // Both halves are needed — an unbounded group starves the label, a
-        // flexible one leaves a gap between the value and the row's edge.
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.5),
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (detailText != null)
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Text(
-                        detailText,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: cs.onSurface.withValues(alpha: 0.6),
+                                  ],
+                                ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                if (accessory != null) accessory,
-                if (interactive)
-                  Icon(Lucide.ChevronRight, size: 16, color: cs.onSurface),
-              ],
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           ),
-        ),
+          if (tip != null) TipIcon(message: tip),
+          // The trailing group keeps its natural width so the value and the
+          // chevron stay flush right, but it is bounded to half the row: past
+          // that the value ellipsizes instead of squeezing the label to a sliver.
+          // Both halves are needed — an unbounded group starves the label, a
+          // flexible one leaves a gap between the value and the row's edge.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.5),
+            child: GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (detailText != null)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Text(
+                          detailText,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: cs.onSurface.withValues(alpha: 0.6),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  if (accessory != null) accessory,
+                  if (interactive)
+                    Icon(Lucide.ChevronRight, size: 16, color: cs.onSurface),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     ),

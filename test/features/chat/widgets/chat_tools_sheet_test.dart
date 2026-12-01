@@ -283,7 +283,7 @@ void main() {
   }
 
   for (final desktop in [false, true]) {
-        testWidgets('local tools omit the image recall switch, desktop=$desktop', (
+    testWidgets('local tools omit the image recall switch, desktop=$desktop', (
       tester,
     ) async {
       final l10n = await pumpSheet(
@@ -481,7 +481,7 @@ void main() {
     );
   }
 
-    testWidgets('tool sheet has no standalone browser entry', (tester) async {
+  testWidgets('tool sheet has no standalone browser entry', (tester) async {
     await pumpSheet(tester);
     expect(find.byKey(const ValueKey('chat-tools-open-browser')), findsNothing);
   });
@@ -1122,5 +1122,4 @@ void main() {
       },
     );
   }
-
 }

@@ -10,6 +10,8 @@ extension SidebarEntryLabels on SidebarEntry {
     SidebarEntry.history => l10n.sideDrawerHistory,
     SidebarEntry.translate => l10n.desktopNavTranslateTooltip,
     SidebarEntry.storage => l10n.desktopNavStorageTooltip,
+    SidebarEntry.markdownImage => l10n.markdownExportTitle,
+    SidebarEntry.lanSync => l10n.settingsPageSync,
   };
 
   IconData get icon => switch (this) {
@@ -18,6 +20,8 @@ extension SidebarEntryLabels on SidebarEntry {
     SidebarEntry.history => Lucide.History,
     SidebarEntry.translate => Lucide.Languages,
     SidebarEntry.storage => Lucide.Folder,
+    SidebarEntry.markdownImage => Lucide.Image,
+    SidebarEntry.lanSync => Lucide.RefreshCw,
   };
 }
 

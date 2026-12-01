@@ -117,5 +117,8 @@ Future<String> _waitForLog(File file, {required List<String> expected}) async {
     }
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
-  fail('Request log never carried ${[for (final e in expected) if (!last.contains(e)) e]}.\n$last');
+  fail(
+    'Request log never carried ${[for (final e in expected)
+      if (!last.contains(e)) e]}.\n$last',
+  );
 }

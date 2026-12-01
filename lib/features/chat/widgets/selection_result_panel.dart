@@ -149,8 +149,7 @@ Future<void> showSelectionTranslationPanel(
       supportedLanguages
           .where(
             (language) =>
-                language.code == preferred ||
-                language.displayName == preferred,
+                language.code == preferred || language.displayName == preferred,
           )
           .firstOrNull ??
       supportedLanguages.first;

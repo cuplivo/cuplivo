@@ -53,10 +53,22 @@ void main() {
       encodeSidebarEntries(entries),
       defaultDesktopSidebarEntries,
     );
-    expect(restored.keys, orderedEquals(entries.keys));
+    // Decoding fills anything the stored layout does not name, so the two
+    // entries added after it was written arrive in their default position —
+    // after it — instead of being dropped.
+    expect(
+      restored.keys,
+      orderedEquals([
+        ...entries.keys,
+        SidebarEntry.markdownImage,
+        SidebarEntry.lanSync,
+      ]),
+    );
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.more), [
       SidebarEntry.storage,
       SidebarEntry.search,
+      SidebarEntry.markdownImage,
+      SidebarEntry.lanSync,
     ]);
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.hidden), [
       SidebarEntry.history,

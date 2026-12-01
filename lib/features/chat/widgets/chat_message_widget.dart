@@ -3203,7 +3203,6 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     );
   }
 
-
   Widget _buildAssistantImageBlock(
     BuildContext context,
     String uri, {
@@ -3228,25 +3227,25 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
             // Nothing to open: the file is gone.
             onTap: null,
             child: Container(
-            width: 112,
-            height: 112,
-            color: cs.onSurface.withValues(
-              alpha: Theme.of(context).brightness == Brightness.dark
-                  ? 0.08
-                  : 0.06,
-            ),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Lucide.ImageOff,
-                  color: cs.onSurface.withValues(alpha: 0.45),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  l10n.storageAttachmentImageDeleted,
-                  textAlign: TextAlign.center,
+              width: 112,
+              height: 112,
+              color: cs.onSurface.withValues(
+                alpha: Theme.of(context).brightness == Brightness.dark
+                    ? 0.08
+                    : 0.06,
+              ),
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Lucide.ImageOff,
+                    color: cs.onSurface.withValues(alpha: 0.45),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.storageAttachmentImageDeleted,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11,
                       height: 1.25,
@@ -3557,8 +3556,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
             timelineProjection,
           )
         : null;
-    final imageOrdinals =
-        imagePlacement?.atCall.keys.toSet() ?? const <int>{};
+    final imageOrdinals = imagePlacement?.atCall.keys.toSet() ?? const <int>{};
     final mediaPreview = _buildAttachmentPreview(
       context,
       parts: timelineProjection.fromParts

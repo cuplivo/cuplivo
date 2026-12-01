@@ -59,7 +59,8 @@ class DesktopSettingsNavigationBus {
 
 /// A subscription that reports its own cancellation, so [hasPaneListener] stays
 /// true only while a surface is really mounted.
-class _CountedSubscription implements StreamSubscription<DesktopSettingsNavigationTarget> {
+class _CountedSubscription
+    implements StreamSubscription<DesktopSettingsNavigationTarget> {
   _CountedSubscription(this._inner, this._onCancel);
 
   final StreamSubscription<DesktopSettingsNavigationTarget> _inner;

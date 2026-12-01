@@ -22,6 +22,10 @@ import 'dart:async';
 import 'hotkeys/hotkey_event_bus.dart';
 import 'hotkeys/chat_action_bus.dart';
 import 'desktop_settings_navigation_bus.dart';
+import 'desktop_sidebar_customization.dart';
+import '../core/models/sidebar_layout.dart';
+import '../core/providers/settings_provider.dart';
+import 'package:provider/provider.dart';
 import '../core/services/notification_service.dart';
 import '../features/chat/widgets/chat_assistant_background.dart';
 import '../features/chat/widgets/frosted/chat_frosted_backdrop.dart';
@@ -50,6 +54,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
   bool _lanSyncVisited = false;
   bool _mediaVisited = false;
   bool _navigationOpen = false;
+  bool _customizeSidebarOpen = false;
   bool _globalSearchActive = false;
   StreamSubscription<HotkeyAction>? _hotkeySub;
   StreamSubscription<ChatAction>? _chatActionSub;
@@ -218,6 +223,26 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
     });
   }
 
+  void _selectSidebarEntry(SidebarEntry entry) {
+    switch (entry) {
+      case SidebarEntry.search:
+        _selectTab(DesktopTab.chat, search: true);
+      case SidebarEntry.history:
+        _selectTab(DesktopTab.chat);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ChatActionBus.instance.fire(ChatAction.openHistory);
+        });
+      case SidebarEntry.media:
+        unawaited(context.read<SettingsProvider>().markMediaEntrySeen());
+        _selectTab(DesktopTab.media);
+      case SidebarEntry.translate:
+      case SidebarEntry.storage:
+      case SidebarEntry.markdownImage:
+      case SidebarEntry.lanSync:
+        _selectTab(desktopTabForEntry(entry));
+    }
+  }
+
   void _selectTab(DesktopTab tab, {bool search = false}) {
     setState(() {
       _tab = tab;
@@ -243,9 +268,10 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
     // stack would otherwise build at launch: it watches a controller that only
     // `main.dart` installs, so building it for a shell that never opens the tab
     // is both wasted work and a dependency on a surface nobody asked for.
-    DesktopTab.media => _mediaVisited
-        ? const DesktopMediaCreationPage(key: ValueKey('media_creation_page'))
-        : const SizedBox.shrink(),
+    DesktopTab.media =>
+      _mediaVisited
+          ? const DesktopMediaCreationPage(key: ValueKey('media_creation_page'))
+          : const SizedBox.shrink(),
     DesktopTab.translate => const DesktopTranslatePage(
       key: ValueKey('translate_page'),
     ),
@@ -297,102 +323,116 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         ).surfaceFill,
         child: const ChatAssistantBackground(desktop: true),
       ),
-      child: Column(
-        children: [
-          if (isWindows)
-            WindowTitleBar(
-              leftChildren: [if (compact) menu, const _TitleBarLeading()],
-            )
-          else
-            SizedBox(
-              height: compact ? 40 : 0,
-              child: Offstage(
-                offstage: !compact,
-                child: Stack(
-                  children: [
-                    const Positioned.fill(
-                      child: DragToMoveArea(child: SizedBox.expand()),
-                    ),
-                    Row(
-                      children: [
-                        if (isMac) const SizedBox(width: 72),
-                        menu,
-                        const _TitleBarLeading(),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  key: const ValueKey('desktop-pages'),
-                  child: Row(
+      child: NotificationListener<DesktopCustomizeSidebarNotification>(
+        onNotification: (_) {
+          setState(() {
+            _customizeSidebarOpen = true;
+            _navigationOpen = false;
+          });
+          return true;
+        },
+        child: Column(
+          children: [
+            if (isWindows)
+              WindowTitleBar(
+                leftChildren: [if (compact) menu, const _TitleBarLeading()],
+              )
+            else
+              SizedBox(
+                height: compact ? 40 : 0,
+                child: Offstage(
+                  offstage: !compact,
+                  child: Stack(
                     children: [
-                      SizedBox(width: compact ? 0 : DesktopNavRail.width),
-                      Expanded(
-                        // Keep the same subtree across resizing and tab changes.
-                        child: ClipRect(
-                          key: const ValueKey('desktopWorkspaceFrame'),
-                          child: IndexedStack(
-                            index: DesktopTab.values.indexOf(_tab),
-                            children: [
-                              for (final tab in DesktopTab.values)
-                                // A hidden tab is still built and laid out: it
-                                // must neither take focus nor answer a drop
-                                // meant for the tab on screen.
-                                DesktopTabVisibility(
-                                  visible: tab == _tab,
-                                  child: ExcludeFocus(
-                                    excluding: tab != _tab,
-                                    child: _pageFor(tab),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+                      const Positioned.fill(
+                        child: DragToMoveArea(child: SizedBox.expand()),
+                      ),
+                      Row(
+                        children: [
+                          if (isMac) const SizedBox(width: 72),
+                          menu,
+                          const _TitleBarLeading(),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                if (compact && _navigationOpen)
+              ),
+            Expanded(
+              child: Stack(
+                children: [
                   Positioned.fill(
-                    child: ModalBarrier(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.scrim.withValues(alpha: .16),
-                      onDismiss: () => setState(() => _navigationOpen = false),
+                    key: const ValueKey('desktop-pages'),
+                    child: Row(
+                      children: [
+                        SizedBox(width: compact ? 0 : DesktopNavRail.width),
+                        Expanded(
+                          // Keep the same subtree across resizing and tab changes.
+                          child: ClipRect(
+                            key: const ValueKey('desktopWorkspaceFrame'),
+                            child: IndexedStack(
+                              index: DesktopTab.values.indexOf(_tab),
+                              children: [
+                                for (final tab in DesktopTab.values)
+                                  // A hidden tab is still built and laid out: it
+                                  // must neither take focus nor answer a drop
+                                  // meant for the tab on screen.
+                                  DesktopTabVisibility(
+                                    visible: tab == _tab,
+                                    child: ExcludeFocus(
+                                      excluding: tab != _tab,
+                                      child: _pageFor(tab),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                Positioned(
-                  key: const ValueKey('desktop-navigation'),
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: DesktopNavRail.width,
-                  child: ExcludeFocus(
-                    excluding: compact && !_navigationOpen,
-                    child: Offstage(
-                      offstage: compact && !_navigationOpen,
-                      child: DesktopNavRail(
-                        activeTab: _tab,
-                        globalSearchActive: _globalSearchActive,
-                        onTapChat: () => _selectTab(DesktopTab.chat),
-                        onTapGlobalSearch: () =>
-                            _selectTab(DesktopTab.chat, search: true),
-                        onSelectTool: (tool) =>
-                            _selectTab(desktopTabForTool(tool)),
-                        onTapSettings: () => _selectTab(DesktopTab.settings),
+                  if (compact && _navigationOpen)
+                    Positioned.fill(
+                      child: ModalBarrier(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.scrim.withValues(alpha: .16),
+                        onDismiss: () =>
+                            setState(() => _navigationOpen = false),
+                      ),
+                    ),
+                  Positioned(
+                    key: const ValueKey('desktop-navigation'),
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: DesktopNavRail.width,
+                    child: ExcludeFocus(
+                      excluding: compact && !_navigationOpen,
+                      child: Offstage(
+                        offstage: compact && !_navigationOpen,
+                        child: DesktopNavRail(
+                          activeTab: _tab,
+                          globalSearchActive: _globalSearchActive,
+                          onTapChat: () => _selectTab(DesktopTab.chat),
+                          onTapEntry: _selectSidebarEntry,
+                          onTapSettings: () => _selectTab(DesktopTab.settings),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  Positioned.fill(
+                    child: DesktopSidebarCustomization(
+                      open: _customizeSidebarOpen,
+                      onClose: () =>
+                          setState(() => _customizeSidebarOpen = false),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

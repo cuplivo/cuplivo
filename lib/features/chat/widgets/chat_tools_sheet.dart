@@ -626,7 +626,11 @@ class _LocalToolsGroup extends StatelessWidget {
 /// on/off, and *what it does it with* is the next level down. Collapsed, a phone
 /// shows nothing extra and a desktop keeps the summary in the row's detail.
 class _ToolsSubRow extends StatelessWidget {
-  const _ToolsSubRow({required this.label, required this.configured, required this.onTap});
+  const _ToolsSubRow({
+    required this.label,
+    required this.configured,
+    required this.onTap,
+  });
 
   final String label;
   final bool configured;
@@ -671,7 +675,6 @@ class _ToolsSubRow extends StatelessWidget {
     );
   }
 }
-
 
 class _McpGroup extends StatelessWidget {
   const _McpGroup({

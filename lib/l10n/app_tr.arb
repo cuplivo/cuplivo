@@ -5772,6 +5772,7 @@
   "pluginErrorNotInstalled": "Bu eklenti yüklü değil",
   "pluginErrorBroken": "Bu eklentinin bildirimi okunamıyor",
   "pluginErrorDisabled": "Bu eklenti devre dışı",
+  "pluginUnsupportedPlatform": "Eklentiler gömülü bir tarayıcı gerektirir ve bu sistemde yok. Android, iOS, macOS ve Windows'ta çalışırlar.",
   "pluginErrorFailed": "Bu eklenti durdu",
   "pluginErrorNotGenUi": "Bu eklenti bir arayüz döndürmedi",
   "pluginDetailCapabilities": "Neler yapabilir",

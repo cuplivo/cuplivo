@@ -19338,6 +19338,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginErrorDisabled => '이 플러그인은 사용 중지되었습니다';
 
   @override
+  String get pluginUnsupportedPlatform =>
+      '플러그인은 내장 브라우저가 필요하며 이 시스템에는 없습니다. Android, iOS, macOS, Windows에서 동작합니다.';
+
+  @override
   String get pluginErrorFailed => '이 플러그인이 멈췄습니다';
 
   @override

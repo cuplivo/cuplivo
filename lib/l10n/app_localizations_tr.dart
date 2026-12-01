@@ -20053,6 +20053,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginErrorDisabled => 'Bu eklenti devre dışı';
 
   @override
+  String get pluginUnsupportedPlatform =>
+      'Eklentiler gömülü bir tarayıcı gerektirir ve bu sistemde yok. Android, iOS, macOS ve Windows\'ta çalışırlar.';
+
+  @override
   String get pluginErrorFailed => 'Bu eklenti durdu';
 
   @override

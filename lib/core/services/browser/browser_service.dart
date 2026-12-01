@@ -17,6 +17,7 @@ import 'browser_workspace_resources.dart';
 import 'browser_favicon_loader.dart';
 import 'browser_native_engine.dart';
 import 'browser_store.dart';
+import '../../../utils/platform_utils.dart';
 
 /// Owns browsing state independently of pages and conversation widget lifetimes.
 class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
@@ -127,13 +128,7 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
   );
   String? persistenceError;
 
-  bool get isSupported =>
-      _supported ??
-      (!kIsWeb &&
-          (Platform.isAndroid ||
-              Platform.isIOS ||
-              Platform.isMacOS ||
-              Platform.isWindows));
+  bool get isSupported => _supported ?? PlatformUtils.hasEmbeddedWebView;
   bool get supportsWebsiteDataClear => isSupported && !Platform.isWindows;
   bool get isInitialized => _initialized;
   List<BrowserTab> get tabs => List.unmodifiable(_tabs);

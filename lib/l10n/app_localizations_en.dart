@@ -19950,6 +19950,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginErrorDisabled => 'This plugin is switched off';
 
   @override
+  String get pluginUnsupportedPlatform =>
+      'Plugins need an embedded browser, which this system does not provide. They work on Android, iOS, macOS and Windows.';
+
+  @override
   String get pluginErrorFailed => 'This plugin stopped';
 
   @override

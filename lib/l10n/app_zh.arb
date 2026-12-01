@@ -7206,6 +7206,7 @@
   "pluginErrorNotInstalled": "这个插件没有安装",
   "pluginErrorBroken": "这个插件的清单读不出来",
   "pluginErrorDisabled": "这个插件已停用",
+  "pluginUnsupportedPlatform": "插件需要内嵌浏览器，本系统没有。插件支持 Android、iOS、macOS 与 Windows。",
   "pluginErrorFailed": "这个插件停下来了",
   "pluginErrorNotGenUi": "这个插件没有返回界面",
   "pluginDetailCapabilities": "它能做什么",

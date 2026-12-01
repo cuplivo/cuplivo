@@ -5813,5 +5813,6 @@
   "pluginModelPickSpecific": "771929640ee873f9350489182f08bb479b80284c49755654e194189340435c3b",
   "pluginModelDisabled": "f6b0bd9e2db94f9190728dfa2d27fc7dcbaca230f9e7cdef43fb65966a5294f5",
   "pluginModelDisabledHint": "c12642d122c05db7597177a5dcb7f8f307741f1ff92fff2e735f71cd1760addf",
-  "pluginConsentModels": "84cb14ddc8bcb552e72cc672461daf9602769991df86568d57a97825ad6b149b"
+  "pluginConsentModels": "84cb14ddc8bcb552e72cc672461daf9602769991df86568d57a97825ad6b149b",
+  "pluginUnsupportedPlatform": "1640c67a8867663a0937693c5d2c9eaa2990cd841df4ef4ae7f05317d94b861c"
 }

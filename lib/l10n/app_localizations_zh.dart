@@ -18842,6 +18842,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginErrorDisabled => '这个插件已停用';
 
   @override
+  String get pluginUnsupportedPlatform =>
+      '插件需要内嵌浏览器，本系统没有。插件支持 Android、iOS、macOS 与 Windows。';
+
+  @override
   String get pluginErrorFailed => '这个插件停下来了';
 
   @override
@@ -37811,6 +37815,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginErrorDisabled => '这个插件已停用';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      '插件需要内嵌浏览器，本系统没有。插件支持 Android、iOS、macOS 与 Windows。';
 
   @override
   String get pluginErrorFailed => '这个插件停下来了';
@@ -56832,6 +56840,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginErrorDisabled => '這個外掛已停用';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      '外掛需要內嵌瀏覽器，本系統沒有。外掛支援 Android、iOS、macOS 與 Windows。';
 
   @override
   String get pluginErrorFailed => '這個外掛停下來了';

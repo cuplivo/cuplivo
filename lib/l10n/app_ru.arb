@@ -5772,6 +5772,7 @@
   "pluginErrorNotInstalled": "Этот плагин не установлен",
   "pluginErrorBroken": "Не удаётся прочитать манифест плагина",
   "pluginErrorDisabled": "Плагин отключён",
+  "pluginUnsupportedPlatform": "Плагинам нужен встроенный браузер, которого в этой системе нет. Они работают на Android, iOS, macOS и Windows.",
   "pluginErrorFailed": "Плагин остановился",
   "pluginErrorNotGenUi": "Плагин не вернул интерфейс",
   "pluginDetailCapabilities": "Что ему разрешено",

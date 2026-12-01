@@ -20282,6 +20282,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginErrorDisabled => 'Плагин отключён';
 
   @override
+  String get pluginUnsupportedPlatform =>
+      'Плагинам нужен встроенный браузер, которого в этой системе нет. Они работают на Android, iOS, macOS и Windows.';
+
+  @override
   String get pluginErrorFailed => 'Плагин остановился';
 
   @override

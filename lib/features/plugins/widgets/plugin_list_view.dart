@@ -121,6 +121,21 @@ class _PluginListViewState extends State<PluginListView> {
         if (provider.loading && provider.installed.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
+        // A plugin is a page, and a page needs an engine: Linux and web have
+        // none (round U-Runtime-WebView). Saying so beats a feature that
+        // fails on first render.
+        if (!provider.supported) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                AppLocalizations.of(context)!.pluginUnsupportedPlatform,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          );
+        }
         return PluginsList(
           installed: [
             for (final summary in provider.installed)

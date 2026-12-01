@@ -5772,6 +5772,7 @@
   "pluginErrorNotInstalled": "이 플러그인이 설치되어 있지 않습니다",
   "pluginErrorBroken": "이 플러그인의 매니페스트를 읽을 수 없습니다",
   "pluginErrorDisabled": "이 플러그인은 사용 중지되었습니다",
+  "pluginUnsupportedPlatform": "플러그인은 내장 브라우저가 필요하며 이 시스템에는 없습니다. Android, iOS, macOS, Windows에서 동작합니다.",
   "pluginErrorFailed": "이 플러그인이 멈췄습니다",
   "pluginErrorNotGenUi": "이 플러그인이 화면을 반환하지 않았습니다",
   "pluginDetailCapabilities": "할 수 있는 일",

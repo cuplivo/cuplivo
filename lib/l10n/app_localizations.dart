@@ -34764,6 +34764,12 @@ abstract class AppLocalizations {
   /// **'This plugin is switched off'**
   String get pluginErrorDisabled;
 
+  /// Shown instead of the plugin list on a platform with no embedded WebView (Linux, web). Names the platforms where plugins do work.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins need an embedded browser, which this system does not provide. They work on Android, iOS, macOS and Windows.'**
+  String get pluginUnsupportedPlatform;
+
   /// Slot error line: the plugin failed while rendering.
   ///
   /// In en, this message translates to:

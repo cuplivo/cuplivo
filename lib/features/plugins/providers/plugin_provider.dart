@@ -18,6 +18,7 @@ import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
 import '../../../core/services/plugins/plugin_model_bindings.dart';
+import '../../../utils/platform_utils.dart';
 
 /// Owns the plugin services for the whole app: one catalog, one host, one
 /// creator, created on first use.
@@ -86,6 +87,10 @@ class PluginProvider extends ChangeNotifier {
   }
 
   PluginWebClient? get client => _client;
+
+  /// Whether this build can run a plugin at all: a plugin is a page, and a
+  /// page needs an embedded WebView.
+  bool get supported => PlatformUtils.hasEmbeddedWebView;
 
   /// The widget that owns the pages. A WebView is a widget, so the app shell
   /// hands its host here once and the client asks it for one by id.

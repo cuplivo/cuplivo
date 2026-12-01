@@ -25707,6 +25707,10 @@
   "@pluginErrorDisabled": {
     "description": "Slot error line: the plugin is installed but switched off."
   },
+  "pluginUnsupportedPlatform": "Plugins need an embedded browser, which this system does not provide. They work on Android, iOS, macOS and Windows.",
+  "@pluginUnsupportedPlatform": {
+    "description": "Shown instead of the plugin list on a platform with no embedded WebView (Linux, web). Names the platforms where plugins do work."
+  },
   "pluginErrorFailed": "This plugin stopped",
   "@pluginErrorFailed": {
     "description": "Slot error line: the plugin failed while rendering."

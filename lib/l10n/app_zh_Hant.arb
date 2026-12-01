@@ -5772,6 +5772,7 @@
   "pluginErrorNotInstalled": "這個外掛沒有安裝",
   "pluginErrorBroken": "這個外掛的清單讀不出來",
   "pluginErrorDisabled": "這個外掛已停用",
+  "pluginUnsupportedPlatform": "外掛需要內嵌瀏覽器，本系統沒有。外掛支援 Android、iOS、macOS 與 Windows。",
   "pluginErrorFailed": "這個外掛停下來了",
   "pluginErrorNotGenUi": "這個外掛沒有回傳介面",
   "pluginDetailCapabilities": "它能做什麼",

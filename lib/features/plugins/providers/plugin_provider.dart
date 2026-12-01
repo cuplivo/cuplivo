@@ -421,6 +421,8 @@ class PluginProvider extends ChangeNotifier {
       mountView: (pluginId) async {
         final host = PluginWebHostState.instance;
         if (host == null) {
+          // ignore: avoid_print
+          debugPrint('plugin: no host attached when $pluginId asked');
           throw PluginHostException(
             PluginHostErrorCode.failed,
             'plugin pages need a mounted host',

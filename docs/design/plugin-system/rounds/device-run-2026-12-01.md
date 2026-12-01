@@ -55,6 +55,28 @@ Refused to execute inline script because it violates "script-src 'sha256-…' 's
 把"就绪"提前完成了，渲染跑在空文档上。修法是结构性的——不再要初始 URL，
 `ready` 在 `loadDocument` 里重新武装，所以应答它的加载只能是它自己的。
 
+## Android 上的界面（次日 01:0x，第二台模拟器）
+
+第一台 AVD 的窗口状态是坏的：`dumpsys window` 里我们的窗口
+`shown=false / mShownAlpha=0.0 / mDrawState=HAS_DRAWN` —— Flutter 画完了，WindowManager
+始终没把这块表面显示出来。对照组（把 `PluginWebHost` 从树上摘掉）同样黑屏，所以与插件无关。
+换一台新模拟器后界面完全正常。
+
+在第二台模拟器上走完了整条路：
+
+| 步骤 | 观察到的 |
+|---|---|
+| 抽屉 → 工具 → 插件 | 插件页显示"已安装"与三个内置样例：你好 / 生词本 / 用量与峰谷 |
+| 安装"你好" | 授权卡：`cpl-hello`、"出现在页脚"、"保存自己的数据"、"权限可随时停用，数据可单独删除" |
+| 确认安装 → 回对话 | 页脚：`Hello from a plugin · drawn 1 times` |
+
+顺带发现两件事：
+
+- 页脚一度报 `plugin pages need a mounted host`。原因是装在模拟器上的 APK 正是对照组
+  那个（`PluginWebHost` 被摘掉的构建），宿主确实不在树上，报错完全正确。
+- 一台旧安装 `dev.cuplivo.sample`（Lua 时代留下的）显示为"有问题 · runtime must be js"。
+  这是"不做迁移"策略的预期表现，不是缺陷。
+
 ## 仍然没验证的
 
 - **面板**：本轮刚把面板改成"同一份页面换位置"，用户那次构建里还没有这个改动。

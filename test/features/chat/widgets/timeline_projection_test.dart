@@ -50,6 +50,12 @@ void main() {
       expect(timelineImagePartFlushesBlock(missing), false);
     });
 
+    test('a photo the reader removed keeps its placeholder', () {
+      // The sentinel is not a missing file: the reply still has to show that
+      // there was a picture and that it is gone.
+      expect(timelineImagePartFlushesBlock(ImagePart.deleted), true);
+    });
+
     test('a picture with bytes and a file starts a block', () {
       const here = ImagePart(uri: '/data/images/here.png');
       expect(timelineImagePartFlushesBlock(here), true);

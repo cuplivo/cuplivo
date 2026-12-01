@@ -425,11 +425,12 @@ String timelineToolStepKey({
 /// hole where the illustration was announced.
 bool timelineImagePartFlushesBlock(ImagePart part) {
   if (part.uri.trim().isEmpty) return false;
-  // Every remaining case has something to draw: bytes, a job's own state, or the
-  // removed-photo placeholder. The old `hasBytes ? !unavailable : true` dropped
-  // exactly that last one, which silently shortened a reply whose photo the
-  // reader had deleted.
-  return true;
+  // A photo the reader removed on purpose is a fact about the reply, not a
+  // missing file: the sentinel keeps a block so the placeholder can say so.
+  // Every other unavailable part without a promise stays hidden — a vanished
+  // import must not cost a placeholder in the reply.
+  if (part.uri == ImagePart.deleted.uri) return true;
+  return part.hasBytes ? !part.unavailable : true;
 }
 
 /// Project assistant timeline blocks using the same rules as the renderer:

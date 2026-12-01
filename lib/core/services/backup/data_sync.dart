@@ -1129,6 +1129,10 @@ class DataSync {
     BackupProgressSink? onProgress,
     BackupCancelToken? cancelToken,
   }) async {
+    // A damaged family is refused before the host is asked where to stage the
+    // repair: the check needs nothing but the files, and a caller with a
+    // truncated archive should get that answer, not a platform error.
+    await DatabaseFamilyPreserver.validateSource(sourceDatabase);
     final stagingDirectory = await BackupStaging.createDirectory(
       'kelivo_adopt_${const Uuid().v4()}',
     );

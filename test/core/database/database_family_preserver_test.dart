@@ -37,6 +37,9 @@ class _InterruptRetirement implements RestoreDurability {
 }
 
 void main() {
+  // The retirement path reaches widget-layer services (the platform's app-data
+  // directory) before it writes anything, so the binding has to exist here.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   setUp(
     () async =>

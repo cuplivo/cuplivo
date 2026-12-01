@@ -247,6 +247,10 @@ void main() {
         isFalse,
         reason: 'the traversal target must not be written',
       );
+      // A lookup is also how the server asks whether a caller is paired: an
+      // unknown id answers null, and `../` cannot become a read either.
+      expect(await store.readPeer('../identity'), isNull);
+      expect(await store.readPeer('nobody-in-the-peer-store'), isNull);
     });
 
     test('listPeers skips a legacy record instead of listing it', () async {

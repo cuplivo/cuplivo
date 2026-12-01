@@ -109,7 +109,13 @@ class SyncStore {
   /// single-file read. It retries once: [savePeer] publishes through a rename,
   /// which on Windows needs the target removed first, so a reader can still
   /// catch the file mid-swap.
+  ///
+  /// An id that is not the record shape names no peer here. A lookup is how the
+  /// server asks "is this caller paired?", and its answer for an unknown value
+  /// is null, not an exception; the shape check also keeps `../` from becoming
+  /// a read outside the peers directory.
   Future<SyncPeerRecord?> readPeer(String deviceId) async {
+    if (!isSyncDeviceId(deviceId)) return null;
     final file = _peerFile(deviceId);
     for (var attempt = 0; attempt < 2; attempt++) {
       if (!await file.exists()) return null;

@@ -274,33 +274,33 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
   }
 
   void _applyPaneRequest(DesktopSettingsNavigationTarget target) {
-      final providerKey = target.providerKey;
-      // Settings is mounted under something else — an editor dialog, a sheet,
-      // a task the reader has not saved. Switching a pane they cannot see looks
-      // like the request was ignored, so the provider opens on top of it.
-      if (providerKey != null && !(ModalRoute.of(context)?.isCurrent ?? true)) {
-        _showDesktopProviderDialog(context, providerKey);
-        return;
-      }
-      // A link from chat can arrive while settings still holds an unsaved task.
-      if (providerKey != null &&
-          _tasksNavigatorKey?.currentState?.canPop() == true) {
-        _showDesktopProviderDialog(context, providerKey);
-        return;
-      }
-      setState(() {
-        final menu = switch (target.pane) {
-          DesktopSettingsPane.topicPosition => _SettingsMenuItem.display,
-          DesktopSettingsPane.backup => _SettingsMenuItem.backup,
-          DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
-          DesktopSettingsPane.providers => _SettingsMenuItem.providers,
-          DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
-        };
-        _selectMenuItem(menu, providerKey: providerKey);
-        if (menu == _SettingsMenuItem.providers) _providerNavigation++;
-        _showTopicPosition = target.pane == DesktopSettingsPane.topicPosition;
-        _searchNavigation++;
-      });
+    final providerKey = target.providerKey;
+    // Settings is mounted under something else — an editor dialog, a sheet,
+    // a task the reader has not saved. Switching a pane they cannot see looks
+    // like the request was ignored, so the provider opens on top of it.
+    if (providerKey != null && !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      _showDesktopProviderDialog(context, providerKey);
+      return;
+    }
+    // A link from chat can arrive while settings still holds an unsaved task.
+    if (providerKey != null &&
+        _tasksNavigatorKey?.currentState?.canPop() == true) {
+      _showDesktopProviderDialog(context, providerKey);
+      return;
+    }
+    setState(() {
+      final menu = switch (target.pane) {
+        DesktopSettingsPane.topicPosition => _SettingsMenuItem.display,
+        DesktopSettingsPane.backup => _SettingsMenuItem.backup,
+        DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
+        DesktopSettingsPane.providers => _SettingsMenuItem.providers,
+        DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
+      };
+      _selectMenuItem(menu, providerKey: providerKey);
+      if (menu == _SettingsMenuItem.providers) _providerNavigation++;
+      _showTopicPosition = target.pane == DesktopSettingsPane.topicPosition;
+      _searchNavigation++;
+    });
   }
 
   @override

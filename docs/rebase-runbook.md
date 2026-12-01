@@ -1205,7 +1205,7 @@ re-base). The force-push of `master` is the repository owner's to run.
 ## Verification of the `885be3b2e` replay (v1.3.8)
 
 The tree is identical to `6e5f32045` on `reorg/series-v1.3.8` (same tree hash, 18 commits, ancestry
-asserted), and `replay/v1.3.8` re-plays those 18 onto v1.3.8 minus two units. 42 commits above the
+asserted), and `replay/v1.3.8` re-plays those 18 onto v1.3.8 minus two units. 52 commits above the
 baseline at the time of writing: the 18 units, the salvage commit, and the second-gate repairs.
 
 ### What the baseline gave, and what the fork kept
@@ -1263,13 +1263,15 @@ classes, each one a rule worth keeping:
 - `dart analyze --fatal-infos lib test integration_test tool` — clean.
 - `flutter test`, measured per directory so one runaway case cannot inflate the process: `test/features`
   5,832 passed / 2 skipped · `test/core` + `test/shared` + `test/support` 8,160 · `test/desktop` +
-  `intelligent_ui` + `mcp` + `workspace` 1,553 · root-level files 890 — **green**, after the last four
-  repairs. The one suite still red is `chat_send_race_test` (10 cases, parked as `*.hold`): its first
-  send case times out waiting for `checkpointEntered`, and the nine after it are the binding's fallout
-  (`NavigatorState … disposed with an active Ticker`, `Reentrant call to runAsync() denied`). Probes put
-  the stall inside `_imageContext` → `chatService.imageContextHistory`, where `readImageContextHistory`
-  never enters its own `_db.transaction` — something holds one open across the send. One stall, not ten
-  defects.
+  `intelligent_ui` + `mcp` + `workspace` 1,553 · root-level files 890 · `chat_send_race_test` 147 —
+  **green**, with no known red case left in the package.
+- The last suite to go green, `chat_send_race_test`, was one defect and nine cascades: a non-stream send
+  spent **9.85 s** inside `captureMcpToolRoutes` (`prepareRoutesForAssistant` awaited
+  `Future.wait([provider.loaded, assistants.loaded])` before asking whether any MCP server was
+  selected), against a test budget of ten seconds for `checkpointEntered`. Everything after it read as a
+  timeout, a ticker leak or a reentrant `runAsync`. The lesson is the one the earlier replays already
+  taught: **a cascade is one defect with a deadline**, and the way to find it is to timestamp every phase
+  of the send rather than to read the ten failures.
 - `dependencies/markstream` — `dart analyze` clean; `flutter test` 412 passed with three failures that
   are artifacts of running it from the repository root (the cases list `lib/src/core/*` relative to the
   package), so it must be run from `dependencies/markstream` as CI does.
@@ -1280,6 +1282,14 @@ classes, each one a rule worth keeping:
   the merge. One `translate.py sync` resolves them; the translatable strings themselves did not change.
 - The ARB merge had also duplicated metadata blocks (613 in `app_en.arb`, 48 in `app_zh.arb`), which
   `translate.py` refuses outright — deduped, with three lost descriptions restored.
+- `python -m unittest discover -s tool/l10n` (7 tests) and `-s tool/identity` (11) pass, `dart format
+  --output=none --set-exit-if-changed` reports 0 changed in both packages with the pinned Dart 3.13.0,
+  and `dependencies/markstream` analyzes clean. Its tests must be run from that package's directory —
+  their fixtures name `lib/src/core/*` relative to the cwd — which the sandbox cannot do
+  (`flutter` outside `bridge_run` dies on a named pipe, and `bridge_run` has no `cwd`); from the
+  repository root they fail as a path artefact, not as defects.
+- `tool/e2e/test_build_report.py` decodes its child's GBK console output as UTF-8 on Windows and dies;
+  CI runs it on Linux.
 
 ## Verification of the v1.3.6 replay
 

@@ -91,12 +91,17 @@ abstract final class PluginSandbox {
   /// supported yet; the three bundled samples are single-file.
   static String document({
     required String? page,
+    required String shimSource,
     required String entrySource,
     required String policy,
   }) {
     final meta =
         '<meta http-equiv="Content-Security-Policy" content="$policy">';
-    final script = '<script>$entrySource</script>';
+    // The shim is the first script in the document, not a later `evaluate`:
+    // `loadData` is async, and a script injected before the document is in
+    // place lands in the previous one and disappears with it.
+    final script =
+        '<script>$shimSource</script>\n<script>$entrySource</script>';
     if (page == null || page.trim().isEmpty) {
       return '<!doctype html><html><head><meta charset="utf-8">$meta'
           '<meta name="viewport" content="width=device-width, initial-scale=1">'

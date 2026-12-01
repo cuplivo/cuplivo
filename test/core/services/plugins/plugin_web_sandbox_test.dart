@@ -132,6 +132,7 @@ void main() {
     test('the policy travels in the document', () {
       final html = PluginSandbox.document(
         page: null,
+        shimSource: 'shim();',
         entrySource: 'render();',
         policy: "default-src 'none'",
       );
@@ -142,6 +143,7 @@ void main() {
     test('the entry is inlined, not fetched', () {
       final html = PluginSandbox.document(
         page: null,
+        shimSource: 'shim();',
         entrySource: 'render();',
         policy: 'p',
       );
@@ -153,6 +155,7 @@ void main() {
       final html = PluginSandbox.document(
         page:
             '<html><head><title>x</title></head><body><h1>hi</h1></body></html>',
+        shimSource: 'shim();',
         entrySource: 'render();',
         policy: 'p',
       );
@@ -169,6 +172,7 @@ void main() {
     test('a page with no head still gets a policy', () {
       final html = PluginSandbox.document(
         page: '<div id="app"></div>',
+        shimSource: 'shim();',
         entrySource: 'render();',
         policy: 'p',
       );

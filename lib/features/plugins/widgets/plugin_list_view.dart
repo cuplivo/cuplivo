@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../pages/plugin_detail_page.dart';
-import '../pages/plugin_panel_page.dart';
 import '../providers/plugin_provider.dart';
+import 'plugin_web_host.dart';
 import 'plugin_consent_card.dart';
 import 'plugin_list.dart';
 import '../../../l10n/app_localizations.dart';
@@ -145,11 +145,8 @@ class _PluginListViewState extends State<PluginListView> {
             for (final summary in provider.available)
               PluginTileData(summary: summary, state: _stateOf(summary)),
           ],
-          onOpen: (tile) => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => PluginPanelPage(pluginId: tile.summary.id),
-            ),
-          ),
+          onOpen: (tile) =>
+              PluginWebHostState.instance?.openPanel(tile.summary.id),
           onManage: (tile) => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => PluginDetailPage(pluginId: tile.summary.id),

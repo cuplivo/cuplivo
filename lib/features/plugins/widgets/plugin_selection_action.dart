@@ -5,8 +5,8 @@ import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../shared/widgets/custom_bottom_sheet.dart';
 import '../../../utils/platform_utils.dart';
 import '../providers/plugin_provider.dart';
+import 'plugin_web_host.dart';
 import 'plugin_slot_view.dart';
-import '../pages/plugin_panel_page.dart';
 
 /// Runs one `selection.actions` contribution and shows what it produced.
 ///
@@ -23,9 +23,9 @@ Future<void> showPluginSelectionAction(
   // "Open the word book" from inside the result: the page push needs this
   // context, and the provider only knows the plugin id.
   provider.openPanel = (id) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => PluginPanelPage(pluginId: id)));
+    // The panel is the plugin's own page made visible, not a route: pushing one
+    // would mount a second document (round U-Panel-Surface).
+    PluginWebHostState.instance?.openPanel(id);
   };
   final host = await provider.renderer();
   if (!context.mounted) return;

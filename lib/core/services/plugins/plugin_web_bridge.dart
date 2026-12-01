@@ -39,7 +39,8 @@ const String pluginWebShim = r'''
     });
   }
 
-  window.addEventListener('flutterInAppWebViewPlatformReady', function () {
+  function flush() {
+    if (ready) return;
     ready = true;
     var queued = waiting;
     waiting = [];
@@ -48,7 +49,25 @@ const String pluginWebShim = r'''
         .callHandler('cuplivo', queued[i].message)
         .then(queued[i].resolve, queued[i].reject);
     }
-  });
+  }
+
+  window.addEventListener('flutterInAppWebViewPlatformReady', flush);
+
+  // Not every implementation dispatches that event, so poll for the object
+  // itself. Waiting only for the event meant a bridge that was already there
+  // but silent never got used, and the render simply timed out.
+  var tries = 0;
+  var poll = setInterval(function () {
+    if (window.flutter_inappwebview) {
+      clearInterval(poll);
+      flush();
+      return;
+    }
+    if (++tries === 100) {
+      clearInterval(poll);
+      console.error('cuplivo: the host bridge never appeared');
+    }
+  }, 50);
 
   // A host call resolves with its value and rejects with its error, so plugin
   // code reads like ordinary async JavaScript and a refusal is a thrown Error

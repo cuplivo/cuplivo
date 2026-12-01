@@ -20,9 +20,13 @@ abstract interface class PluginWebView {
   /// its visibility does (round U-WebView-Instances).
   Future<void> loadDocument({required String html, required String baseUrl});
 
-  /// Runs [script] in the page. Used to ask for a render; the tree comes back
+  /// Runs [script] in the page. Used to ask for a render; the source comes back
   /// over the handler, because a platform call cannot await a JS promise.
   Future<void> evaluate(String script);
+
+  /// Completes when the document is in place and its scripts have run.
+  /// Evaluating before this lands in the *previous* document.
+  Future<void> get ready;
 
   Future<void> dispose();
 }
@@ -59,7 +63,6 @@ class PluginWebRuntime implements DisposableRuntime {
     if (_loaded) return;
     view.handleCalls(_onMessage);
     await view.loadDocument(html: html, baseUrl: baseUrl);
-    await view.evaluate(pluginWebShim);
     _loaded = true;
   }
 
@@ -72,6 +75,7 @@ class PluginWebRuntime implements DisposableRuntime {
     final completer = Completer<PluginRenderMessage>();
     _renders[id] = completer;
     try {
+      await view.ready;
       await view.evaluate(renderScript(id: id, slot: slot, inputs: inputs));
       final message = await completer.future.timeout(
         timeout,

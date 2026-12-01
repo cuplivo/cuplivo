@@ -40,6 +40,9 @@ final class FakeWebView implements PluginWebView {
   }
 
   @override
+  Future<void> get ready async {}
+
+  @override
   Future<void> evaluate(String script) async {
     scripts.add(script);
     onEvaluate?.call(script);
@@ -91,11 +94,12 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  test('the shim is installed before the page runs', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+  test('loading hands the document over and runs nothing in it', () async {
+    await runtime.load(html: '<html></html>', baseUrl: 'about:blank');
     expect(view.documents, hasLength(1));
-    expect(view.scripts.single, contains('window.cuplivo'));
-    expect(view.scripts.single, contains('flutterInAppWebViewPlatformReady'));
+    // The shim travels inside the document; evaluating it afterwards used to
+    // land in the previous one and vanish with it.
+    expect(view.scripts, isEmpty);
   });
 
   test('a render is a round trip that returns the source', () async {

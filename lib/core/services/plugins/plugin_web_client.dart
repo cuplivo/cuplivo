@@ -9,6 +9,7 @@ import 'plugin_data_store.dart';
 import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
+import 'plugin_web_bridge.dart';
 import 'plugin_web_runtime.dart';
 import 'plugin_web_sandbox.dart';
 
@@ -78,6 +79,12 @@ class PluginWebClient implements PluginRenderer {
     });
   }
 
+  /// A panel is the only surface that is ever *shown*, so it pins the runtime
+  /// (`PluginRuntimePool.setPanelOpen`): a plugin the user is looking at is not
+  /// the one to evict.
+  void setPanelOpen(String pluginId, bool open) =>
+      _pool.setPanelOpen(pluginId, open);
+
   /// One plugin's page is going away: dropped by the pool, disabled, or
   /// uninstalled. The catalog entry stays; only the engine goes.
   Future<void> stop(String pluginId) async {
@@ -145,6 +152,7 @@ class PluginWebClient implements PluginRenderer {
     final entrySource = (await read?.call(manifest.entry)) ?? '';
     final page = await read?.call('ui/index.html');
     final inlineScripts = <String>[
+      pluginWebShim,
       entrySource,
       ..._inlineScriptBodies(page ?? ''),
     ];
@@ -154,6 +162,7 @@ class PluginWebClient implements PluginRenderer {
     );
     return PluginSandbox.document(
       page: page,
+      shimSource: pluginWebShim,
       entrySource: entrySource,
       policy: policy,
     );

@@ -10,8 +10,8 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
 import '../widgets/plugin_capability_labels.dart';
+import '../widgets/plugin_web_host.dart';
 import '../widgets/plugin_list.dart';
-import 'plugin_panel_page.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart'
     show syncBusinessKey;
@@ -215,11 +215,10 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
           if (manifest != null && manifest.ui.isNotEmpty) ...[
             const SizedBox(height: 6),
             FilledButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PluginPanelPage(pluginId: widget.pluginId),
-                ),
-              ),
+              // The host shows the page that already exists; no route, no second
+              // document (round U-Panel-Surface).
+              onPressed: () =>
+                  PluginWebHostState.instance?.openPanel(widget.pluginId),
               child: Text(l10n.pluginDetailOpenPanel),
             ),
           ],

@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../../core/services/plugins/plugin_web_runtime.dart';
+
+/// One plugin's page, in the engine the app already ships for its browser.
+///
+/// `addJavaScriptHandler` hands the Dart return value back to JavaScript as the
+/// promise's result, so a host call is one round trip. The page's own `render()`
+/// answers over the same handler: a platform call cannot await a JavaScript
+/// promise, so the tree travels as a message rather than as a return value.
+class InAppWebViewPluginView implements PluginWebView {
+  InAppWebViewPluginView({
+    required this.controller,
+    this.onTerminated,
+  });
+
+  static const String handlerName = 'cuplivo';
+
+  final InAppWebViewController controller;
+
+  /// The platform killed the page (Android renderer gone, or WebKit's content
+  /// process terminated). The owner drops this runtime and rebuilds on the next
+  /// render — there is no way to revive a dead page in place.
+  final void Function()? onTerminated;
+
+  Future<Object?> Function(Object? message)? _handler;
+
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {
+    _handler = handler;
+    controller.addJavaScriptHandler(
+      handlerName: handlerName,
+      callback: (args) async {
+        final handler = _handler;
+        if (handler == null) return null;
+        return handler(args.isEmpty ? null : args.first);
+      },
+    );
+  }
+
+  @override
+  Future<void> loadDocument({
+    required String html,
+    required String baseUrl,
+  }) async {
+    await controller.loadData(
+      data: html,
+      mimeType: 'text/html',
+      encoding: 'utf-8',
+      baseUrl: WebUri(baseUrl),
+    );
+  }
+
+  @override
+  Future<void> evaluate(String script) async {
+    await controller.evaluateJavascript(source: script);
+  }
+
+  @override
+  Future<void> dispose() async {
+    // `dispose` is sync and returns nothing; awaiting it was a mistake the
+    // analyzer caught, not a platform quirk.
+    controller.dispose();
+  }
+}
+
+/// Mounts the pages behind the pool.
+///
+/// A plugin's slot runtime is never visible — slots return a GenUI tree and
+/// Flutter draws that — but a platform view still has to be in the tree for its
+/// engine to exist. So each live plugin gets a one-pixel, non-interactive page
+/// in an overlay, and nothing else on screen knows it is there.
+///
+/// The host is the only place that knows a plugin id has a page; the pool asks
+/// for one and gets a view back.
+class PluginWebHost extends StatefulWidget {
+  const PluginWebHost({super.key, required this.buildHost});
+
+  /// Called with the state so the app can request pages without holding the
+  /// widget itself: `key.currentState!.viewFor(id)`.
+  final void Function(PluginWebHostState state)? buildHost;
+
+  @override
+  State<PluginWebHost> createState() => PluginWebHostState();
+}
+
+class PluginWebHostState extends State<PluginWebHost> {
+  final _mounted = <String, _MountedPlugin>{};
+
+  @override
+  void initState() {
+    super.initState();
+    widget.buildHost?.call(this);
+  }
+
+  /// The page for [pluginId], mounting one if there is none.
+  Future<PluginWebView> viewFor(String pluginId) {
+    final existing = _mounted[pluginId];
+    if (existing != null) return existing.ready.future;
+    final mounted = _MountedPlugin();
+    _mounted[pluginId] = mounted;
+    setState(() {});
+    return mounted.ready.future;
+  }
+
+  /// The page died or the pool evicted it: drop it, so the next request mounts a
+  /// fresh engine rather than handing back a corpse.
+  void unmount(String pluginId) {
+    final mounted = _mounted.remove(pluginId);
+    if (mounted == null) return;
+    mounted.view?.dispose();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_mounted.isEmpty) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          for (final entry in _mounted.entries)
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 1,
+              height: 1,
+              child: InAppWebView(
+                key: ValueKey(entry.key),
+                initialUrlRequest: URLRequest(url: WebUri('about:blank')),
+                initialSettings: InAppWebViewSettings(
+                  javaScriptEnabled: true,
+                  // The page draws nothing visible and never navigates; a plugin
+                  // that tries to leave its own document is a bug, not a feature.
+                  disableContextMenu: true,
+                  transparentBackground: true,
+                  supportZoom: false,
+                ),
+                onWebViewCreated: (controller) {
+                  final view = InAppWebViewPluginView(
+                    controller: controller,
+                    onTerminated: () => unmount(entry.key),
+                  );
+                  entry.value.view = view;
+                  entry.value.ready.complete(view);
+                },
+                onWebContentProcessDidTerminate: (_) => unmount(entry.key),
+                onReceivedError: (_, __, ___) {},
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MountedPlugin {
+  final ready = Completer<PluginWebView>();
+  InAppWebViewPluginView? view;
+}

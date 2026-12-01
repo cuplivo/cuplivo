@@ -22,24 +22,47 @@ const int shimVersion = 1;
 const String pluginWebShim = r'''
 (function () {
   if (window.__cuplivo) return;
-  var pending = new Map();
-  var nextId = 1;
 
-  function post(message) {
-    if (window.CuplivoBridge && window.CuplivoBridge.postMessage) {
-      window.CuplivoBridge.postMessage(JSON.stringify(message));
+  // `callHandler` answers with a Promise of what the Dart handler returned, so a
+  // host call is one round trip. It only exists after the platform announces
+  // itself, so anything the page calls before that waits here rather than
+  // failing — a plugin's top-level code often runs before the bridge is ready.
+  var ready = false;
+  var waiting = [];
+
+  function send(message) {
+    if (ready && window.flutter_inappwebview) {
+      return window.flutter_inappwebview.callHandler('cuplivo', message);
     }
-  }
-
-  function call(op, payload) {
-    var id = nextId++;
     return new Promise(function (resolve, reject) {
-      pending.set(id, { resolve: resolve, reject: reject });
-      post({ kind: 'call', id: id, op: op, payload: payload === undefined ? null : payload });
+      waiting.push({ message: message, resolve: resolve, reject: reject });
     });
   }
 
-  var api = {
+  window.addEventListener('flutterInAppWebViewPlatformReady', function () {
+    ready = true;
+    var queued = waiting;
+    waiting = [];
+    for (var i = 0; i < queued.length; i++) {
+      window.flutter_inappwebview
+        .callHandler('cuplivo', queued[i].message)
+        .then(queued[i].resolve, queued[i].reject);
+    }
+  });
+
+  // A host call resolves with its value and rejects with its error, so plugin
+  // code reads like ordinary async JavaScript and a refusal is a thrown Error
+  // rather than a silently undefined value.
+  function call(op, payload) {
+    return send({ kind: 'call', op: op, payload: payload === undefined ? null : payload })
+      .then(function (answer) {
+        if (answer && answer.ok === true) return answer.result;
+        var message = answer && answer.error ? answer.error : 'host call failed';
+        throw new Error(String(message));
+      });
+  }
+
+  window.cuplivo = {
     log: function (message) { return call('log', { message: String(message) }); },
     store: function (op, key, value) {
       return call('store', { op: op, key: key, value: value });
@@ -51,38 +74,35 @@ const String pluginWebShim = r'''
     usage: function () { return call('usage.summary', {}); }
   };
 
-  window.cuplivo = api;
   window.__cuplivo = {
     version: 1,
-    // Dart → JS: run the page's own render and post the tree back.
+    // Dart -> JS: run the page's own render and post the tree back. The answer
+    // travels as a message, not as the return value, because `render` may be
+    // async and a platform call cannot await a JavaScript promise.
     render: function (id, slot, inputsJson) {
       var inputs = {};
       try { inputs = JSON.parse(inputsJson || '{}'); } catch (e) { inputs = {}; }
-      var send = function (message) { post({ kind: 'rendered', id: id, message: message }); };
+      function report(message) {
+        send({ kind: 'rendered', id: id, message: message }).catch(function () {});
+      }
       try {
         if (typeof window.render !== 'function') {
-          send({ ok: false, error: 'this plugin has no render() function' });
+          report({ ok: false, error: 'this plugin has no render() function' });
           return;
         }
         var tree = window.render(slot, inputs);
-        if (!tree) {
-          send({ ok: false, error: 'render() returned nothing' });
+        if (tree && typeof tree.then === 'function') {
+          tree.then(function (value) {
+            report(value ? { ok: true, tree: value } : { ok: false, error: 'render() returned nothing' });
+          }, function (error) {
+            report({ ok: false, error: String(error && error.message ? error.message : error) });
+          });
           return;
         }
-        send({ ok: true, tree: tree });
+        report(tree ? { ok: true, tree: tree } : { ok: false, error: 'render() returned nothing' });
       } catch (error) {
-        send({ ok: false, error: String(error && error.message ? error.message : error) });
+        report({ ok: false, error: String(error && error.message ? error.message : error) });
       }
-    },
-    // Dart → JS: the answer to one host call.
-    answer: function (id, ok, payload) {
-      var entry = pending.get(id);
-      if (!entry) return;
-      pending.delete(id);
-      var value = payload;
-      try { value = JSON.parse(payload || 'null'); } catch (e) { value = null; }
-      if (ok) entry.resolve(value);
-      else entry.reject(new Error(String(value)));
     }
   };
 })();
@@ -92,34 +112,44 @@ const String pluginWebShim = r'''
 sealed class PluginWebMessage {
   const PluginWebMessage();
 
-  static PluginWebMessage? decode(String raw) {
-    Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      return null;
+  /// Decodes one message. Accepts the map the platform already parsed, or a
+  /// JSON string — a test and a real handler should not disagree about what the
+  /// channel carries.
+  static PluginWebMessage? decode(Object? raw) {
+    var decoded = raw;
+    if (raw is String) {
+      try {
+        decoded = jsonDecode(raw);
+      } on FormatException {
+        return null;
+      }
     }
     if (decoded is! Map) return null;
     final map = decoded.cast<String, Object?>();
-    final id = map['id'];
-    if (id is! int) return null;
     switch (map['kind']) {
       case 'call':
+        // No id: the platform hands the handler's return value straight back
+        // as the promise's result, so there is nothing to correlate.
         final op = map['op'];
         if (op is! String || op.isEmpty) return null;
         final payload = map['payload'];
         return PluginHostCallMessage(
-          id: id,
           op: op,
           payload: payload is Map
               ? payload.cast<String, dynamic>()
               : <String, dynamic>{},
         );
       case 'rendered':
-        final ok = map['ok'] == true;
-        final message = map['message'];
-        final error = message is Map ? message['error'] : null;
-        final tree = message is Map ? message['tree'] : null;
+        // A render *is* correlated: Dart asked for id 7, and the page may
+        // answer several renders in whatever order they finish.
+        final id = map['id'];
+        if (id is! int) return null;
+        // `ok` lives inside the page's own report, which is the object the
+        // shim builds: {kind, id, message: {ok, tree | error}}.
+        final report = map['message'];
+        final ok = report is Map && report['ok'] == true;
+        final error = report is Map ? report['error'] : null;
+        final tree = report is Map ? report['tree'] : null;
         return PluginRenderMessage(
           id: id,
           ok: ok,
@@ -134,13 +164,8 @@ sealed class PluginWebMessage {
 
 /// The page asking the host for something (`cuplivo.store`, `cuplivo.llm`, …).
 final class PluginHostCallMessage extends PluginWebMessage {
-  const PluginHostCallMessage({
-    required this.id,
-    required this.op,
-    required this.payload,
-  });
+  const PluginHostCallMessage({required this.op, required this.payload});
 
-  final int id;
   final String op;
   final Map<String, dynamic> payload;
 }
@@ -169,11 +194,4 @@ String renderScript({
   final slotLiteral = jsonEncode(slot);
   final inputsLiteral = jsonEncode(jsonEncode(inputs));
   return '__cuplivo.render($id, $slotLiteral, $inputsLiteral)';
-}
-
-/// The script that hands one host answer back to the page.
-String answerScript({required int id, required Map<String, Object?> answer}) {
-  final ok = answer['ok'] == true;
-  final value = ok ? answer['result'] : answer['error'];
-  return '__cuplivo.answer($id, $ok, ${jsonEncode(jsonEncode(value))})';
 }

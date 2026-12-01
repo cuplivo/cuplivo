@@ -9,17 +9,21 @@ import 'plugin_web_bridge.dart';
 /// The one engine surface the runtime needs, so the protocol can be tested
 /// without a browser.
 ///
-/// A real implementation is a `WebViewController` (or `webview_windows`) plus a
-/// JavaScript channel that forwards to [PluginWebRuntime.onMessage]; a test
+/// A real implementation is an `InAppWebView` plus its controller; a test
 /// implementation records scripts and answers them.
 abstract interface class PluginWebView {
+  /// The page's questions and answers: one handler, one return value.
+  ///
+  /// Registered before the document loads — a page may call `cuplivo` from its
+  /// top-level code, and a handler installed afterwards would miss it.
+  void handleCalls(Future<Object?> Function(Object? message) handler);
+
   /// Loads the page. Called once per runtime: the document never changes, only
   /// its visibility does (round U-WebView-Instances).
   Future<void> loadDocument({required String html, required String baseUrl});
 
-  /// Runs [script] in the page. The result is ignored for bridge traffic — the
-  /// page answers over the channel — but it is the return value for a page that
-  /// chooses to use one.
+  /// Runs [script] in the page. Used to ask for a render; the tree comes back
+  /// over the handler, because a platform call cannot await a JS promise.
   Future<void> evaluate(String script);
 
   Future<void> dispose();
@@ -51,10 +55,11 @@ class PluginWebRuntime implements DisposableRuntime {
   final _renders = <int, Completer<PluginRenderMessage>>{};
   bool _loaded = false;
 
-  /// Loads the plugin's page once. The shim goes first so the page's own code
+  /// Loads the plugin's page once. The shim goes in first so the page's own code
   /// already sees `cuplivo` when it starts.
   Future<void> load({required String html, required String baseUrl}) async {
     if (_loaded) return;
+    view.handleCalls(_onMessage);
     await view.loadDocument(html: html, baseUrl: baseUrl);
     await view.evaluate(pluginWebShim);
     _loaded = true;
@@ -89,18 +94,21 @@ class PluginWebRuntime implements DisposableRuntime {
 
   /// One message from the page. Every host call goes through the gate first; the
   /// page cannot reach an op the manifest did not grant, whatever its code says.
-  Future<void> onMessage(String raw) async {
+  ///
+  /// The return value is what the platform hands back to JavaScript as the
+  /// resolved value of its promise.
+  Future<Object?> _onMessage(Object? raw) async {
     final message = PluginWebMessage.decode(raw);
-    if (message == null) return;
+    if (message == null) return null;
     switch (message) {
       case PluginHostCallMessage():
-        final answer = await gate.call(message.op, message.payload);
-        await view.evaluate(answerScript(id: message.id, answer: answer));
+        return gate.call(message.op, message.payload);
       case PluginRenderMessage():
         final completer = _renders[message.id];
         if (completer != null && !completer.isCompleted) {
           completer.complete(message);
         }
+        return null;
     }
   }
 

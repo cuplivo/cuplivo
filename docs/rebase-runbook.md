@@ -1246,15 +1246,30 @@ classes, each one a rule worth keeping:
    (`'C:\…\kelivo.db'` vs `'C:/…/kelivo.db'`) and a `testWidgets` teardown that needs a real delay it
    cannot have. Both are the class the runbook already names for 4.4 and `e15df5485`.
 
+### Two lessons this replay adds to the list
+
+- **A cache-first guard fails silently.** `loadTimelinePage` returned null whenever
+  `getConversation(id) == null`, which is "not loaded yet", not "not there". A conversation written by
+  another path — backup import, Hive migration, a sync apply under an open window — therefore rendered
+  as an empty chat with no error, and 15k green cases said nothing. When a service keeps a cache, ask it
+  what the *database* says before answering "nothing".
+- **A request answered during `initState` cannot read its own route.** The settings page received a pane
+  request while it was still building; `ModalRoute.of` asserts there, so "am I covered?" was unanswerable
+  and every branch taken in that frame was a guess. Answering after the frame made the same question
+  legal and the fix four lines long.
+
 ### The gates, as measured at `c28776a40`
 
 - `dart analyze --fatal-infos lib test integration_test tool` — clean.
-- `flutter test` — 15,376 passed / 31 failed at the second inventory; the remaining known failures are
-  four (`startup_database_admission` and `upgrade_storage_space` since fixed; `chat_tools_sheet` and
-  `desktop_provider_detail_pane` open) plus `chat_send_race_test`, which also blocks its isolate for
-  ten minutes and is parked as `*.hold` for full runs. Its ten failures are one defect: a non-stream
-  send stalls inside `_imageContext` → `chatService.imageContextHistory` and never reaches
-  `_executeGeneration`, so no checkpoint carries tool events.
+- `flutter test`, measured per directory so one runaway case cannot inflate the process: `test/features`
+  5,832 passed / 2 skipped · `test/core` + `test/shared` + `test/support` 8,160 · `test/desktop` +
+  `intelligent_ui` + `mcp` + `workspace` 1,553 · root-level files 890 — **green**, after the last four
+  repairs. The one suite still red is `chat_send_race_test` (10 cases, parked as `*.hold`): its first
+  send case times out waiting for `checkpointEntered`, and the nine after it are the binding's fallout
+  (`NavigatorState … disposed with an active Ticker`, `Reentrant call to runAsync() denied`). Probes put
+  the stall inside `_imageContext` → `chatService.imageContextHistory`, where `readImageContextHistory`
+  never enters its own `_db.transaction` — something holds one open across the send. One stall, not ten
+  defects.
 - `dependencies/markstream` — `dart analyze` clean; `flutter test` 412 passed with three failures that
   are artifacts of running it from the repository root (the cases list `lib/src/core/*` relative to the
   package), so it must be run from `dependencies/markstream` as CI does.

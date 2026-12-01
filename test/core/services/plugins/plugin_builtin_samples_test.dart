@@ -1,0 +1,133 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+/// The bundled samples are the only plugins a user can try without writing one,
+/// and they are what the docs point at. Their manifests, entry files and pages
+/// are checked here so a sample cannot rot into an install that fails.
+void main() {
+  final root = Directory('assets/plugins/builtin');
+  late Map<String, List<String>> index;
+
+  setUpAll(() {
+    index = <String, List<String>>{};
+    final decoded =
+        jsonDecode(File(p.join(root.path, 'index.json')).readAsStringSync())
+            as Map;
+    for (final entry in (decoded['plugins'] as List)) {
+      final map = entry as Map;
+      index[map['id'] as String] = <String>[
+        for (final file in (map['files'] as List)) file as String,
+      ];
+    }
+  });
+
+  for (final id in <String>['cpl-hello', 'cpl-new-words', 'cpl-token-ratio']) {
+    group(id, () {
+      late PluginManifest manifest;
+
+      setUpAll(() {
+        final raw = jsonDecode(
+          File(p.join(root.path, id, 'plugin.json')).readAsStringSync(),
+        );
+        manifest = PluginManifest.fromJson(
+          (raw as Map).cast<String, Object?>(),
+        );
+      });
+
+      test('is listed in the bundled index with every file it ships', () {
+        expect(index.containsKey(id), isTrue);
+        final files = index[id]!;
+        expect(files, contains('plugin.json'));
+        expect(files, contains(manifest.entry));
+        for (final file in files) {
+          expect(
+            File(p.join(root.path, id, file)).existsSync(),
+            isTrue,
+            reason: '$file is listed but missing',
+          );
+        }
+      });
+
+      test('is a js plugin whose entry ends in .js', () {
+        expect(manifest.id, id);
+        expect(manifest.entry.endsWith('.js'), isTrue);
+        expect(
+          File(p.join(root.path, id, manifest.entry)).existsSync(),
+          isTrue,
+        );
+      });
+
+      test('declares the slots it claims to contribute', () {
+        expect(manifest.slots, isNotEmpty);
+        for (final slot in manifest.slots) {
+          expect(slot.slot, isNotEmpty);
+        }
+      });
+
+      test('its page, if it has one, is a document the host can load', () {
+        final page = File(p.join(root.path, id, 'ui', 'index.html'));
+        if (!page.existsSync()) {
+          // No page: the runtime builds a shell and the panel is absent. That is
+          // a complete plugin, not an unfinished one.
+          expect(manifest.ui, isEmpty);
+          return;
+        }
+        expect(manifest.ui, isNotEmpty);
+        final html = page.readAsStringSync();
+        expect(html.toLowerCase(), contains('<html'));
+        // The page may not inline the entry twice: the host injects it when the
+        // page does not, and two copies would evaluate the plugin twice.
+        expect(
+          RegExp(RegExp.escape(manifest.entry)).allMatches(html).length,
+          lessThanOrEqualTo(1),
+        );
+      });
+    });
+  }
+
+  test('the token-ratio page asks the host instead of being fed globals', () {
+    // The Lua-era panel was handed `__CUPLIVO_LEDGER__` in the HTML. Under the
+    // web runtime the page reads through the bridge, which is the whole point of
+    // the pivot — a page that still expects injected globals would show zeroes.
+    final page = File(
+      p.join(root.path, 'cpl-token-ratio', 'ui', 'index.html'),
+    ).readAsStringSync();
+    expect(page, contains('cuplivo.store'));
+    expect(page, isNot(contains('__CUPLIVO_LEDGER__')));
+  });
+
+  test(
+    'every sample composes a document that loads its entry exactly once',
+    () async {
+      for (final id in index.keys) {
+        final manifest = PluginManifest.fromJson(
+          (jsonDecode(
+                    File(
+                      p.join(root.path, id, 'plugin.json'),
+                    ).readAsStringSync(),
+                  )
+                  as Map)
+              .cast<String, Object?>(),
+        );
+        final html = await PluginWebClient.documentFor(
+          id,
+          manifest: manifest,
+          readFile: (relative) async {
+            final file = File(p.join(root.path, id, relative));
+            return await file.exists() ? file.readAsString() : null;
+          },
+        );
+        expect(
+          RegExp(RegExp.escape(manifest.entry)).allMatches(html).length,
+          1,
+          reason: '$id must run its entry exactly once',
+        );
+      }
+    },
+  );
+}

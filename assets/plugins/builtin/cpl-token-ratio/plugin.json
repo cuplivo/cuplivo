@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "cpl-token-ratio",
+  "name": {
+    "zh": "用量与峰谷",
+    "en": "Usage and peak hours"
+  },
+  "description": {
+    "zh": "页脚显示今日 token 用量与峰谷倒计时",
+    "en": "Today's tokens and the price window, in the chat footer"
+  },
+  "version": "0.2.0",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "icon": "icon.svg",
+  "capabilities": [
+    "workspace",
+    "events",
+    "usage",
+    "footer",
+    "storage"
+  ],
+  "contributes": {
+    "slots": [
+      {
+        "slot": "chat.footer",
+        "refresh": {
+          "visibleEverySec": 30
+        }
+      }
+    ]
+  },
+  "ui": "ui/index.html",
+  "sync": {
+    "merge": [
+      {
+        "path": "data/ledger/**",
+        "mode": "union",
+        "recordKey": [
+          "at",
+          "provider",
+          "model",
+          "conversation"
+        ],
+        "recordClock": "updatedAt"
+      }
+    ]
+  }
+}

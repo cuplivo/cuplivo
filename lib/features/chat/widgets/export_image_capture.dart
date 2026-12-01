@@ -174,6 +174,19 @@ Future<ProcessedExportImage> captureExportWidget(
     ),
   );
   Overlay.of(context).insert(entry);
+  var mounted = true;
+  // The captured tree is a full-height copy of the document. Once the slices
+  // are bytes it must go before the isolate starts: processing a 5000px export
+  // while still holding its render tree is the allocation peak this export is
+  // designed to avoid.
+  void unmount() {
+    if (!mounted) return;
+    mounted = false;
+    entry.remove();
+    entry.dispose();
+    viewport.dispose();
+  }
+
   try {
     // Retain the existing initial asset settling window; subsequent slices use
     // the same mounted images and only wait for their updated viewport to paint.
@@ -250,6 +263,11 @@ Future<ProcessedExportImage> captureExportWidget(
         );
       }
     }
+    unmount();
+    // Removal is scheduled for the next frame; let the disposal happen before
+    // the processing stage is announced, because that is the moment a caller
+    // may stop holding the document itself.
+    await WidgetsBinding.instance.endOfFrame;
     onProgress?.call(const ExportImageProgress(ExportImageStage.processing));
     final processed = await compute(
       processExportImage,
@@ -270,8 +288,6 @@ Future<ProcessedExportImage> captureExportWidget(
       appliedRatio: ratio,
     );
   } finally {
-    entry.remove();
-    entry.dispose();
-    viewport.dispose();
+    unmount();
   }
 }

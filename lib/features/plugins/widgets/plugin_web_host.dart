@@ -12,10 +12,7 @@ import '../../../core/services/plugins/plugin_web_runtime.dart';
 /// answers over the same handler: a platform call cannot await a JavaScript
 /// promise, so the tree travels as a message rather than as a return value.
 class InAppWebViewPluginView implements PluginWebView {
-  InAppWebViewPluginView({
-    required this.controller,
-    this.onTerminated,
-  });
+  InAppWebViewPluginView({required this.controller, this.onTerminated});
 
   static const String handlerName = 'cuplivo';
 
@@ -77,11 +74,19 @@ class InAppWebViewPluginView implements PluginWebView {
 /// The host is the only place that knows a plugin id has a page; the pool asks
 /// for one and gets a view back.
 class PluginWebHost extends StatefulWidget {
-  const PluginWebHost({super.key, required this.buildHost});
+  const PluginWebHost({
+    super.key,
+    required this.buildHost,
+    required this.child,
+  });
 
   /// Called with the state so the app can request pages without holding the
   /// widget itself: `key.currentState!.viewFor(id)`.
   final void Function(PluginWebHostState state)? buildHost;
+
+  /// The app's own tree. The pages ride above it in a one-pixel overlay
+  /// instead of beside it, so a plugin's engine cannot affect layout.
+  final Widget child;
 
   @override
   State<PluginWebHost> createState() => PluginWebHostState();
@@ -117,41 +122,49 @@ class PluginWebHostState extends State<PluginWebHost> {
 
   @override
   Widget build(BuildContext context) {
-    if (_mounted.isEmpty) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: Stack(
-        children: [
-          for (final entry in _mounted.entries)
-            Positioned(
-              left: 0,
-              top: 0,
-              width: 1,
-              height: 1,
-              child: InAppWebView(
-                key: ValueKey(entry.key),
-                initialUrlRequest: URLRequest(url: WebUri('about:blank')),
-                initialSettings: InAppWebViewSettings(
-                  javaScriptEnabled: true,
-                  // The page draws nothing visible and never navigates; a plugin
-                  // that tries to leave its own document is a bug, not a feature.
-                  disableContextMenu: true,
-                  transparentBackground: true,
-                  supportZoom: false,
-                ),
-                onWebViewCreated: (controller) {
-                  final view = InAppWebViewPluginView(
-                    controller: controller,
-                    onTerminated: () => unmount(entry.key),
-                  );
-                  entry.value.view = view;
-                  entry.value.ready.complete(view);
-                },
-                onWebContentProcessDidTerminate: (_) => unmount(entry.key),
-                onReceivedError: (_, __, ___) {},
-              ),
+    if (_mounted.isEmpty) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Stack(
+              children: [
+                for (final entry in _mounted.entries)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    width: 1,
+                    height: 1,
+                    child: InAppWebView(
+                      key: ValueKey(entry.key),
+                      initialUrlRequest: URLRequest(url: WebUri('about:blank')),
+                      initialSettings: InAppWebViewSettings(
+                        javaScriptEnabled: true,
+                        // The page draws nothing visible and never navigates; a
+                        // plugin that tries to leave its own document is a bug.
+                        disableContextMenu: true,
+                        transparentBackground: true,
+                        supportZoom: false,
+                      ),
+                      onWebViewCreated: (controller) {
+                        final view = InAppWebViewPluginView(
+                          controller: controller,
+                          onTerminated: () => unmount(entry.key),
+                        );
+                        entry.value.view = view;
+                        entry.value.ready.complete(view);
+                      },
+                      onWebContentProcessDidTerminate: (_) =>
+                          unmount(entry.key),
+                      onReceivedError: (_, __, ___) {},
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

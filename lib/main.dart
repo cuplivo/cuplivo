@@ -143,6 +143,7 @@ import 'core/services/workspace/workspace_paths.dart';
 import 'core/services/conversation_tool_permissions.dart';
 import 'core/services/plugins/plugin_llm.dart';
 import 'core/services/plugins/plugin_model_bindings.dart';
+import 'features/plugins/widgets/plugin_web_host.dart';
 
 final RouteObserver<ModalRoute<dynamic>> routeObserver =
     RouteObserver<ModalRoute<dynamic>>();
@@ -1668,7 +1669,15 @@ class MyApp extends StatelessWidget {
                           // itself wherever the user is; the announcer renders
                           // nothing of its own.
                           child: SyncArrivalAnnouncer(
-                            child: child ?? const SizedBox.shrink(),
+                            // Plugin pages live here: one pixel per live
+                            // plugin, above every route, because a slot can
+                            // render from any screen and its engine has to
+                            // exist before the first render asks for it.
+                            child: PluginWebHost(
+                              buildHost: (host) =>
+                                  ctx.read<PluginProvider>().webHost = host,
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

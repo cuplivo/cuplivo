@@ -442,6 +442,12 @@ class PluginCatalog {
     return false;
   }
 
+  /// The folder an installed plugin lives in. Public because the
+  /// runtime needs a base URL that resolves a page's relative assets
+  /// (`file://<dir>/`), and rebuilding that path elsewhere would
+  /// duplicate the safety check inside [_dir].
+  String dirOf(String id) => _dir(id).path;
+
   Directory _dir(String id) {
     if (id.isEmpty || id.contains('..') || p.basename(id) != id) {
       throw FormatException('unsafe plugin id: $id');

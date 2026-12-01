@@ -46,7 +46,7 @@ class _PluginFooterSlotState extends State<PluginFooterSlot> {
 
     final ids = _ids;
     if (ids == null || ids.isEmpty) return const SizedBox.shrink();
-    final host = provider.host;
+    final host = provider.client;
     if (host == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),

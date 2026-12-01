@@ -7,8 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/services/plugins/plugin_catalog.dart';
-import '../../../core/services/plugins/plugin_creator.dart';
-import '../../../core/services/plugins/plugin_host.dart';
+import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../core/services/plugins/plugin_web_client.dart';
+import '../widgets/plugin_web_host.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_data_store.dart';
 import '../../../core/services/plugins/plugin_events.dart';
@@ -47,8 +48,7 @@ class PluginProvider extends ChangeNotifier {
 
   Directory? _directory;
   PluginCatalog? _catalog;
-  PluginHost? _host;
-  PluginCreator? _creator;
+  PluginWebClient? _client;
   Future<void>? _preparing;
   bool _disposed = false;
 
@@ -85,7 +85,11 @@ class PluginProvider extends ChangeNotifier {
     return _catalog ??= PluginCatalog(directory: directory);
   }
 
-  PluginHost? get host => _host;
+  PluginWebClient? get client => _client;
+
+  /// The widget that owns the pages. A WebView is a widget, so the app shell
+  /// hands its host here once and the client asks it for one by id.
+  PluginWebHostState? webHost;
 
   /// What "open this plugin's page" means on the surface that is asking.
   /// A selection action sets it for the duration of one tap, because a page
@@ -128,13 +132,10 @@ class PluginProvider extends ChangeNotifier {
 
   /// The host, prepared — a slot that renders on first tap cannot wait for
   /// a page to have warmed it up.
-  Future<PluginHost> renderer() async {
+  Future<PluginRenderer> renderer() async {
     await _prepare();
-    return _host!;
+    return _client!;
   }
-
-  /// `plugin_check` / `plugin_try`; both need the kernel but no catalog.
-  PluginCreator? get creator => _creator;
 
   /// Loads the kernel and fills the two lists. Safe to call repeatedly.
   void _listenToGenerationEvents() {
@@ -270,7 +271,7 @@ class PluginProvider extends ChangeNotifier {
   /// this method does not prompt.
   Future<Directory?> update(PluginSummary summary) async {
     await _prepare();
-    await _host?.stop(summary.id);
+    await _client?.stop(summary.id);
     final staged = await catalog.updateBuiltin(summary.id);
     await refresh();
     final refreshed = installed.where((entry) => entry.id == summary.id);
@@ -294,13 +295,13 @@ class PluginProvider extends ChangeNotifier {
   Future<void> setEnabled(PluginSummary summary, bool enabled) async {
     await _prepare();
     await catalog.setEnabled(summary.id, enabled);
-    if (!enabled) await _host?.stop(summary.id);
+    if (!enabled) await _client?.stop(summary.id);
     await refresh();
   }
 
   Future<void> remove(PluginSummary summary, {bool keepData = true}) async {
     await _prepare();
-    await _host?.stop(summary.id);
+    await _client?.stop(summary.id);
     await catalog.remove(summary.id, keepData: keepData);
     await refresh();
     await writeSyncRow?.call(summary.id, null);
@@ -407,12 +408,23 @@ class PluginProvider extends ChangeNotifier {
 
   Future<void> _prepareOnce() async {
     _directory = await directoryLoader();
-    final kernel = await _assets('assets/plugins/lua.wasm');
-    final bytes = assetBytes(kernel);
-    _creator = PluginCreator(kernel: bytes);
-    _host = PluginHost(
+    // A WebView is a widget, so the pages are mounted by the shell and this
+    // client only asks for one by id (see PluginWebHost). Until a shell
+    // attaches, a render reports "not wired" instead of pretending.
+    _client = PluginWebClient(
       catalog: catalog,
-      kernel: bytes,
+      storeRoot: (pluginId) =>
+          p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
+      mountView: (pluginId) async {
+        final host = webHost;
+        if (host == null) {
+          throw PluginHostException(
+            PluginHostErrorCode.failed,
+            'plugin pages need a mounted host',
+          );
+        }
+        return host.viewFor(pluginId);
+      },
       complete: (pluginId, prompt, role) {
         final service = llm;
         if (service == null || role == null) return Future<String?>.value();
@@ -463,7 +475,7 @@ class PluginProvider extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _eventsSub?.cancel();
-    _host?.dispose();
+    _client?.dispose();
     super.dispose();
   }
 

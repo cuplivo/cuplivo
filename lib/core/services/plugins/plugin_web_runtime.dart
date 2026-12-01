@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'plugin_capability_gate.dart';
 import 'plugin_manifest.dart';
-import 'plugin_runtime.dart';
+import 'plugin_renderer.dart';
 import 'plugin_web_bridge.dart';
 
 /// The one engine surface the runtime needs, so the protocol can be tested
@@ -77,12 +77,16 @@ class PluginWebRuntime implements DisposableRuntime {
       await view.evaluate(renderScript(id: id, slot: slot, inputs: inputs));
       final message = await completer.future.timeout(
         timeout,
-        onTimeout: () => throw PluginRuntimeException(
+        onTimeout: () => throw PluginHostException(
+          PluginHostErrorCode.failed,
           'plugin $pluginId did not draw "$slot" within ${timeout.inSeconds}s',
         ),
       );
       if (!message.ok) {
-        throw PluginRuntimeException(message.error ?? 'render failed');
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          message.error ?? 'render failed',
+        );
       }
       // The tree goes back through the same JSON the Lua kernel produced, so the
       // renderer keeps one input shape across both runtimes.

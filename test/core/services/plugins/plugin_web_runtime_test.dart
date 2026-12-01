@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_runtime.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -51,19 +51,18 @@ final class FakeWebView implements PluginWebView {
   }
 }
 
-PluginManifest manifestWith(List<String> capabilities) => PluginManifest.fromJson(
-  <String, Object?>{
-    'schema': 1,
-    'id': 'cpl-web',
-    'name': 'Web',
-    'description': 'test',
-    'version': '1.0.0',
-    'api': 1,
-    'runtime': 'js',
-    'entry': 'main.js',
-    'capabilities': capabilities,
-  },
-);
+PluginManifest manifestWith(List<String> capabilities) =>
+    PluginManifest.fromJson(<String, Object?>{
+      'schema': 1,
+      'id': 'cpl-web',
+      'name': 'Web',
+      'description': 'test',
+      'version': '1.0.0',
+      'api': 1,
+      'runtime': 'js',
+      'entry': 'main.js',
+      'capabilities': capabilities,
+    });
 
 void main() {
   late Directory root;
@@ -127,22 +126,25 @@ void main() {
     expect(source, contains('"today 125 tok"'));
   });
 
-  test('a page that never answers fails the render, it does not hang', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
-    view.onEvaluate = (_) {}; // silence
+  test(
+    'a page that never answers fails the render, it does not hang',
+    () async {
+      await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+      view.onEvaluate = (_) {}; // silence
 
-    await expectLater(
-      PluginWebRuntime(
-        pluginId: 'cpl-web',
-        manifest: manifestWith(const <String>[]),
-        gate: gate,
-        view: view,
-        timeout: const Duration(milliseconds: 120),
-      ).render(slot: 'chat.footer', inputs: const <String, Object?>{}),
-      throwsA(isA<PluginRuntimeException>()),
-      reason: 'silence is a failure the owner answers by restarting the view',
-    );
-  });
+      await expectLater(
+        PluginWebRuntime(
+          pluginId: 'cpl-web',
+          manifest: manifestWith(const <String>[]),
+          gate: gate,
+          view: view,
+          timeout: const Duration(milliseconds: 120),
+        ).render(slot: 'chat.footer', inputs: const <String, Object?>{}),
+        throwsA(isA<PluginHostException>()),
+        reason: 'silence is a failure the owner answers by restarting the view',
+      );
+    },
+  );
 
   test('a host call from the page is answered through the gate', () async {
     await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');

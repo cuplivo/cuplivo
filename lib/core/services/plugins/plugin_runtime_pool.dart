@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'plugin_runtime.dart';
+import 'plugin_renderer.dart';
 
 /// Keeps at most [limit] plugin runtimes alive, the way the app's own browser
 /// keeps at most `liveViewLimit` WebViews (round U-Runtime-Pool: same rules, the
@@ -139,7 +139,8 @@ class PluginRuntimePool {
       }
     }
     if (victim == null) {
-      throw PluginRuntimeException(
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
         'plugin_runtime_limit: $limit plugins are each showing something',
       );
     }

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../icons/lucide_adapter.dart';
 
-import '../../../core/services/plugins/plugin_host.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../intelligent_ui/runtime/ui_surface_controller.dart';
 import '../../intelligent_ui/runtime/ui_surface_state.dart';
@@ -158,7 +157,6 @@ class PluginSlotViewState extends State<PluginSlotView> {
         PluginHostErrorCode.brokenManifest =>
           error.detail ?? l10n.pluginErrorBroken,
         PluginHostErrorCode.disabled => l10n.pluginErrorDisabled,
-        PluginHostErrorCode.notGenUi => l10n.pluginErrorNotGenUi,
         PluginHostErrorCode.failed =>
           error.detail?.isNotEmpty == true
               ? error.detail!

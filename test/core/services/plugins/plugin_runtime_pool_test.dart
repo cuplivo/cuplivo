@@ -1,4 +1,4 @@
-import 'package:Cuplivo/core/services/plugins/plugin_runtime.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -103,7 +103,7 @@ void main() {
       await expectLater(
         pool.acquire('cpl-d'),
         throwsA(
-          isA<PluginRuntimeException>().having(
+          isA<PluginHostException>().having(
             (error) => error.toString(),
             'message',
             contains('plugin_runtime_limit'),

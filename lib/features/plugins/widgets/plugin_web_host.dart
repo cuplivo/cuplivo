@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../core/services/plugins/plugin_web_runtime.dart';
 
 /// One plugin's page, in the engine the app already ships for its browser.
@@ -78,11 +79,19 @@ class PluginWebHost extends StatefulWidget {
     super.key,
     required this.buildHost,
     required this.child,
+    this.mountTimeout = const Duration(seconds: 15),
   });
 
   /// Called with the state so the app can request pages without holding the
   /// widget itself: `key.currentState!.viewFor(id)`.
   final void Function(PluginWebHostState state)? buildHost;
+
+  /// How long a page may take to come up.
+  ///
+  /// A platform view that never calls back would otherwise leave every slot
+  /// waiting forever — a spinner with no end is worse than an error the user
+  /// can read and the next render can retry.
+  final Duration mountTimeout;
 
   /// The app's own tree. The pages ride above it in a one-pixel overlay
   /// instead of beside it, so a plugin's engine cannot affect layout.
@@ -102,13 +111,27 @@ class PluginWebHostState extends State<PluginWebHost> {
   }
 
   /// The page for [pluginId], mounting one if there is none.
-  Future<PluginWebView> viewFor(String pluginId) {
+  Future<PluginWebView> viewFor(String pluginId) async {
     final existing = _mounted[pluginId];
-    if (existing != null) return existing.ready.future;
+    if (existing != null) return _awaitReady(pluginId, existing);
     final mounted = _MountedPlugin();
     _mounted[pluginId] = mounted;
     setState(() {});
-    return mounted.ready.future;
+    return _awaitReady(pluginId, mounted);
+  }
+
+  Future<PluginWebView> _awaitReady(String pluginId, _MountedPlugin mounted) {
+    return mounted.ready.future.timeout(
+      widget.mountTimeout,
+      onTimeout: () {
+        unmount(pluginId);
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'the plugin engine did not start within '
+          '${widget.mountTimeout.inSeconds}s',
+        );
+      },
+    );
   }
 
   /// The page died or the pool evicted it: drop it, so the next request mounts a
@@ -116,9 +139,22 @@ class PluginWebHostState extends State<PluginWebHost> {
   void unmount(String pluginId) {
     final mounted = _mounted.remove(pluginId);
     if (mounted == null) return;
+    if (!mounted.ready.isCompleted) {
+      // Anyone already waiting must hear about it; a dropped page that leaves
+      // its callers hanging is the bug this whole timeout exists for.
+      mounted.ready.completeError(
+        PluginHostException(
+          PluginHostErrorCode.failed,
+          'the plugin page went away before it started',
+        ),
+      );
+    }
     mounted.view?.dispose();
     setState(() {});
   }
+
+  @visibleForTesting
+  Set<String> get mountedIds => _mounted.keys.toSet();
 
   @override
   Widget build(BuildContext context) {

@@ -18,7 +18,6 @@
 
 - [ ] 设备上跑一次：`cpl-hello` 与两个样例真的出现在页脚、生词本真的能存，
       且 CSP 与内联脚本在真引擎上按预期工作
-- [ ] `PluginCreator` 在 web 运行时上重做（`plugin_check` / `plugin_try` 目前没有实现）
 - [ ] 性能复测：同一张表用 JS 重跑，与 Lua 的数字并列记录
 
 ## 保留不动
@@ -26,6 +25,11 @@
 - [x] 清单、17 个能力、GenUI、槽位、存储、模型角色与绑定
 - [x] 同步：kind/family/`plugin-dir` blob/两引擎测试/删除语义
 - [x] 安装记录与更新（`.install.json`、`.trash`、data 保留）
+
+## 不做
+
+- `PluginCreator`：查过备份分支，它在 Lua 时代也**没有任何调用方**——`plugin_check` /
+  `plugin_try` 从没注册到任何工具面。重建它等于造一个没人用的东西，等有人要再说。
 
 ## 已知取舍
 

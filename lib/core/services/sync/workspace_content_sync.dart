@@ -128,7 +128,7 @@ class WorkspaceContentOutcome {
   final int workspacesOmitted;
 }
 
-/// The workspace *content* plane for LAN sync (ADR-0003 slice 18).
+/// The workspace *content* plane for sync (ADR-0003 slice 18).
 ///
 /// The row side of a workspace is an ordinary business row; this is the folder
 /// behind it, moved file by file. Three properties shape everything here:

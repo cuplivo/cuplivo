@@ -26691,29 +26691,9 @@
   "@settingsPageSync": {
     "description": "Settings entry and page title for syncing with other devices, over the local network or remotely."
   },
-  "lanSyncThisDevice": "This device",
-  "@lanSyncThisDevice": {
-    "description": "Section header in LAN sync settings for this device's own listener and addresses."
-  },
-  "lanSyncListenerStarting": "Starting listener…",
-  "@lanSyncListenerStarting": {
-    "description": "Status text while the sync listener on this device is starting up."
-  },
-  "lanSyncListenerNotRunning": "Listener not running",
-  "@lanSyncListenerNotRunning": {
-    "description": "Status text when the sync listener on this device is not running."
-  },
-  "lanSyncListenerFailed": "Listener failed to start: {error}",
-  "@lanSyncListenerFailed": {
-    "description": "Status text when the sync listener failed to start; error is the reason it reported."
-  },
   "lanSyncPairSectionTitle": "Pair a device",
   "@lanSyncPairSectionTitle": {
     "description": "Section header for pairing another device."
-  },
-  "lanSyncPairIntro": "Two devices on the same LAN: one shows the QR code, the other scans it.",
-  "@lanSyncPairIntro": {
-    "description": "Explanation under that header, saying two devices on the same network pair by showing a QR code on one and scanning it with the other."
   },
   "lanSyncPairFirstSyncNote": "After pairing, the first sync starts automatically and can take a while. Keep the desktop app running and this app in the foreground on mobile.",
   "@lanSyncPairFirstSyncNote": {
@@ -26735,21 +26715,9 @@
   "@lanSyncPairingExpiresIn": {
     "description": "Countdown under the displayed pairing code; time is the remaining time before the window closes."
   },
-  "lanSyncPairingEndpointHint": "Enter this on the other device",
-  "@lanSyncPairingEndpointHint": {
-    "description": "Hint above the addresses shown in the pairing window, telling the user to enter them on the other device."
-  },
-  "lanSyncPairingNoIpHint": "No LAN address was found. The other device can still reach this one by its IP or hostname.",
-  "@lanSyncPairingNoIpHint": {
-    "description": "Shown in the pairing window when no LAN address was found, noting the other device can still connect by IP or hostname."
-  },
   "lanSyncHostLabel": "Address",
   "@lanSyncHostLabel": {
-    "description": "Label of the address field where the other device's IP or hostname is typed."
-  },
-  "lanSyncPortLabel": "Port",
-  "@lanSyncPortLabel": {
-    "description": "Label of the port field where the other device's sync port is typed."
+    "description": "Label of the address field where the other device's tailcat address is typed."
   },
   "lanSyncPairButton": "Pair",
   "@lanSyncPairButton": {
@@ -26771,29 +26739,9 @@
   "@lanSyncPairErrorInvalidPin": {
     "description": "Pairing error shown when the code does not match or the other device's pairing window has already closed."
   },
-  "lanSyncPairErrorInvalidAddress": "Enter the other device's address and port.",
-  "@lanSyncPairErrorInvalidAddress": {
-    "description": "Pairing error shown when the address or port field is empty or not a valid number."
-  },
-  "lanSyncPairErrorUnreachable": "Could not reach the device. Check the address and port, and that both devices are on the same network.",
+  "lanSyncPairErrorUnreachable": "Could not reach the device. Check the address, and that both devices are online.",
   "@lanSyncPairErrorUnreachable": {
-    "description": "Pairing error shown when the other device could not be reached, suggesting the address, port and network are checked."
-  },
-  "lanSyncPairErrorNoCertificate": "The other device did not identify itself. Pairing aborted.",
-  "@lanSyncPairErrorNoCertificate": {
-    "description": "Pairing error shown when the other device did not present a certificate, so pairing was aborted."
-  },
-  "lanSyncPairErrorIdMismatch": "The other device's identity could not be verified. Pairing aborted.",
-  "@lanSyncPairErrorIdMismatch": {
-    "description": "Pairing error shown when the other device's identity could not be verified, so pairing was aborted."
-  },
-  "lanSyncPairErrorNoListener": "The sync listener on this device is not running yet.",
-  "@lanSyncPairErrorNoListener": {
-    "description": "Pairing error shown when this device's sync listener is not running yet."
-  },
-  "lanSyncPairErrorUnknown": "Pairing failed: {error}",
-  "@lanSyncPairErrorUnknown": {
-    "description": "Fallback pairing error carrying the underlying failure; error is that reason."
+    "description": "Pairing error shown when the other device could not be reached; suggests checking the address and that both devices are online."
   },
   "lanSyncScanQr": "Scan pairing QR",
   "@lanSyncScanQr": {
@@ -26806,26 +26754,6 @@
   "lanSyncPairUpdatedSnackbar": "Pairing with {name} updated",
   "@lanSyncPairUpdatedSnackbar": {
     "description": "Toast confirming that pairing was refreshed for a device that was already known; name is that device's display name."
-  },
-  "lanSyncPairErrorFingerprintMismatch": "The device's certificate does not match the scanned code. Pairing aborted.",
-  "@lanSyncPairErrorFingerprintMismatch": {
-    "description": "Pairing error shown when the other device's certificate does not match the one carried by the scanned code, so pairing was aborted."
-  },
-  "lanSyncPairErrorNoEndpointInQr": "The code carries no address. Enter one below to pair.",
-  "@lanSyncPairErrorNoEndpointInQr": {
-    "description": "Pairing error shown when the scanned code carries no address and one must be entered by hand."
-  },
-  "lanSyncPairErrorNotPairingQr": "This is not a Cuplivo pairing code.",
-  "@lanSyncPairErrorNotPairingQr": {
-    "description": "Pairing error shown when the scanned code is not a Cuplivo pairing code at all."
-  },
-  "lanSyncPairErrorInvalidQr": "The pairing code could not be read.",
-  "@lanSyncPairErrorInvalidQr": {
-    "description": "Pairing error shown when the scanned pairing code could not be read."
-  },
-  "lanSyncPairErrorQrBadVersion": "This pairing code is from a newer version. Update the app and try again.",
-  "@lanSyncPairErrorQrBadVersion": {
-    "description": "Pairing error shown when the scanned code was written by a newer app version, suggesting an update."
   },
   "lanSyncClosePairing": "Close pairing window",
   "@lanSyncClosePairing": {
@@ -26943,10 +26871,6 @@
   "@lanSyncOfflineFromSession": {
     "description": "Presence tooltip saying the device is offline because the last sync could not connect to it."
   },
-  "lanSyncPhaseConnectingTo": "Connecting to {address}…",
-  "@lanSyncPhaseConnectingTo": {
-    "description": "Progress line during a sync while connecting to the other device; address is the address being dialled."
-  },
   "lanSyncOffline": "Offline",
   "@lanSyncOffline": {
     "description": "Presence label saying the other device is not currently reachable."
@@ -26954,10 +26878,6 @@
   "lanSyncUpToDate": "Up to date",
   "@lanSyncUpToDate": {
     "description": "Result shown after a sync when there was nothing to exchange."
-  },
-  "lanSyncPhaseConnecting": "Connecting…",
-  "@lanSyncPhaseConnecting": {
-    "description": "Progress line during a sync while a connection is being opened."
   },
   "lanSyncPhaseExchanging": "Comparing data…",
   "@lanSyncPhaseExchanging": {
@@ -26989,15 +26909,11 @@
   },
   "lanSyncRename": "Rename",
   "@lanSyncRename": {
-    "description": "Menu action that renames a paired device or one of its addresses."
+    "description": "Menu action that renames a paired device."
   },
   "lanSyncRenameTitle": "Device name",
   "@lanSyncRenameTitle": {
     "description": "Title and field label of the dialog that renames a paired device."
-  },
-  "lanSyncEditAddress": "Edit address",
-  "@lanSyncEditAddress": {
-    "description": "Button and dialog title for changing the address the app uses to reach the other device."
   },
   "lanSyncAddressCopied": "Address copied",
   "@lanSyncAddressCopied": {
@@ -27103,13 +27019,9 @@
   "@lanSyncReportClockSkew": {
     "description": "Sync report warning that the two devices' clocks differ, so the times of the sync cannot be trusted; n is the difference in minutes."
   },
-  "lanSyncReportUnreachable": "Sync failed: the other device could not be reached. It may be offline or on another network — rescan its QR code, or edit its address on the card.",
+  "lanSyncReportUnreachable": "Sync failed: the other device could not be reached. It may be offline — try again later, or pair again.",
   "@lanSyncReportUnreachable": {
-    "description": "Sync failure message saying the other device could not be reached, suggesting a rescan of its QR code or an address edit."
-  },
-  "lanSyncReportNoEndpoint": "Sync failed: no address is stored for the other device. Rescan its QR code, or enter the address on its card.",
-  "@lanSyncReportNoEndpoint": {
-    "description": "Sync failure message saying no address is stored for the other device, suggesting a rescan or entering the address."
+    "description": "Sync failure message saying the other device could not be reached; the repair is trying again later or pairing again."
   },
   "lanSyncReportTimeout": "Sync failed: the other device stopped responding.",
   "@lanSyncReportTimeout": {
@@ -27143,22 +27055,6 @@
   "@lanSyncRefusedBusy": {
     "description": "Refusal shown when another sync session is already running, asking the user to try again shortly."
   },
-  "lanSyncFirewallTitle": "Windows Firewall",
-  "@lanSyncFirewallTitle": {
-    "description": "Section header on Windows for the firewall rule that lets other devices reach the sync listener."
-  },
-  "lanSyncFirewallHint": "The inbound rule for port {port} needs one-time administrator approval.",
-  "@lanSyncFirewallHint": {
-    "description": "Explanation that the inbound rule for one port needs a one-time administrator approval; port is that port number."
-  },
-  "lanSyncFirewallFix": "Allow access (UAC)",
-  "@lanSyncFirewallFix": {
-    "description": "Button that asks for the Windows elevation prompt and adds the firewall rule."
-  },
-  "lanSyncFirewallFixed": "Inbound access allowed.",
-  "@lanSyncFirewallFixed": {
-    "description": "Confirmation shown after that firewall rule was added, so inbound sync traffic is now allowed."
-  },
   "lanSyncArrivalToast": "Synced with {name}",
   "@lanSyncArrivalToast": {
     "description": "Toast announcing that a sync triggered by the other device has finished; name is that device's display name."
@@ -27167,105 +27063,17 @@
   "@lanSyncArrivalDetails": {
     "description": "Action on that toast that opens the report of what the sync changed."
   },
-  "lanSyncNever": "Never",
-  "@lanSyncNever": {
-    "description": "Shown as a value when something has no recorded date, such as an address that was never added or reached."
-  },
   "lanSyncTemporarilyUnreachable": "Can't reach right now",
   "@lanSyncTemporarilyUnreachable": {
     "description": "Note appended to a device card when a probe could not reach the device at this moment."
-  },
-  "lanSyncListening": "Listening",
-  "@lanSyncListening": {
-    "description": "Status text on this device's card showing that the sync listener is running; the port number follows it."
-  },
-  "lanSyncCopy": "Copy",
-  "@lanSyncCopy": {
-    "description": "Button that copies an address from the endpoint detail sheet to the clipboard."
   },
   "lanSyncMoreActions": "More actions",
   "@lanSyncMoreActions": {
     "description": "Tooltip of the menu button on a paired device card."
   },
-  "lanSyncEndpointTip": "One tile per address: tap the name to rename it, tap the latency for details — when it was last measured, how many syncs it has carried, when it was added. Edit or delete the address there.",
-  "@lanSyncEndpointTip": {
-    "description": "Help text for the paired-devices section, explaining that each address has its own tile and where renaming, details, editing and deletion happen."
-  },
-  "lanSyncJustNow": "Just now",
-  "@lanSyncJustNow": {
-    "description": "Relative time label used when something happened less than a minute ago."
-  },
-  "lanSyncShowAddresses": "Addresses",
-  "@lanSyncShowAddresses": {
-    "description": "Toggle that reveals the list of addresses this device can be reached at."
-  },
-  "lanSyncPairTrustTip": "Use a code only on a network you trust: it stops a passive eavesdropper, not a machine in the middle. The QR carries the other device's certificate fingerprint, which is why it is the safer half.",
-  "@lanSyncPairTrustTip": {
-    "description": "Help text for pairing, explaining what a pairing code protects against and why the QR code is the safer half."
-  },
-  "lanSyncNoAddress": "No address is remembered for this device.",
-  "@lanSyncNoAddress": {
-    "description": "Shown on a paired device with no stored address, so it cannot be reached until one is added."
-  },
-  "lanSyncAddAddress": "Add address",
-  "@lanSyncAddAddress": {
-    "description": "Button and dialog title for adding another address for a paired device."
-  },
-  "lanSyncAddressLimit": "This device already remembers {count} addresses for that device. Remove one before adding another.",
-  "@lanSyncAddressLimit": {
-    "description": "Warning shown when the device already stores the maximum number of addresses for that peer; count is that limit."
-  },
-  "lanSyncRenameEndpointTitle": "Address name",
-  "@lanSyncRenameEndpointTitle": {
-    "description": "Title, field label and accessibility label of the dialog that names one address of a paired device."
-  },
-  "lanSyncRenameEndpointHint": "e.g. Home network",
-  "@lanSyncRenameEndpointHint": {
-    "description": "Example placeholder in that dialog, showing a name such as the network the address belongs to."
-  },
-  "lanSyncEndpointLatency": "Latency",
-  "@lanSyncEndpointLatency": {
-    "description": "Field label showing how long the address took to answer the last probe."
-  },
-  "lanSyncEndpointLastMeasured": "Last measured",
-  "@lanSyncEndpointLastMeasured": {
-    "description": "Field label with the time the address's latency was last measured."
-  },
-  "lanSyncEndpointLastReached": "Last connected",
-  "@lanSyncEndpointLastReached": {
-    "description": "Field label with the time a sync last connected through that address."
-  },
-  "lanSyncEndpointSuccessCount": "Syncs",
-  "@lanSyncEndpointSuccessCount": {
-    "description": "Field label for the number of syncs carried by that address."
-  },
-  "lanSyncEndpointAddedAt": "Added",
-  "@lanSyncEndpointAddedAt": {
-    "description": "Field label with the date the address was added to the device."
-  },
-  "lanSyncEndpointSuccessTimes": "{n} times",
-  "@lanSyncEndpointSuccessTimes": {
-    "description": "Value beside the sync count; n is how many successful syncs that address has carried."
-  },
-  "lanSyncDeleteEndpoint": "Delete this address",
-  "@lanSyncDeleteEndpoint": {
-    "description": "Button that removes one address from a paired device."
-  },
-  "lanSyncEndpointUnreachable": "Not reachable",
-  "@lanSyncEndpointUnreachable": {
-    "description": "Shown as an address's latency when the last probe got no answer."
-  },
   "lanSyncSupersededByPeer": "The other device is running this sync.",
   "@lanSyncSupersededByPeer": {
     "description": "Status shown when the other device is the one running the current sync, so this device stays quiet."
-  },
-  "remoteSyncTabLan": "LAN Sync",
-  "@remoteSyncTabLan": {
-    "description": "Tab label that switches the sync settings panel to local network sync."
-  },
-  "remoteSyncTabRemote": "Remote Sync (Experimental)",
-  "@remoteSyncTabRemote": {
-    "description": "Tab label that switches the sync settings panel to remote sync over tailcat; the feature is experimental."
   },
   "remoteSyncThisDevice": "This device",
   "@remoteSyncThisDevice": {
@@ -27287,29 +27095,13 @@
   "@remoteSyncStatusFailed": {
     "description": "Remote listener status when starting failed; error is the reason reported by the service."
   },
-  "remoteSyncPairSectionTitle": "Pair a device",
-  "@remoteSyncPairSectionTitle": {
-    "description": "Section header for pairing another device over remote sync."
-  },
   "remoteSyncPairIntro": "Devices on any network can pair: one shows the remote pairing QR code, the other scans it or pastes the address.",
   "@remoteSyncPairIntro": {
     "description": "Explanation under that header: two devices on any networks pair by showing a remote pairing QR code on one and scanning or pasting the address on the other."
   },
-  "remoteSyncShowCode": "Show remote pairing QR",
-  "@remoteSyncShowCode": {
-    "description": "Button that opens the remote pairing dialog and shows this device's QR code."
-  },
   "remoteSyncEnterCode": "Scan or paste pairing code",
   "@remoteSyncEnterCode": {
     "description": "Button and dialog title for pairing remotely by scanning a QR code or pasting the other device's address and code."
-  },
-  "remoteSyncPairingCode": "Remote pairing code",
-  "@remoteSyncPairingCode": {
-    "description": "Title of the dialog that displays this device's remote pairing code; also the label of the code field on the joining side."
-  },
-  "remoteSyncAddressLabel": "Remote address",
-  "@remoteSyncAddressLabel": {
-    "description": "Label of the field where the other device's remote address is pasted, and of the address shown in this device's pairing dialog."
   },
   "remoteSyncAddressHint": "Paste the remote address shown on the other device",
   "@remoteSyncAddressHint": {
@@ -27327,37 +27119,21 @@
   "@remoteSyncCopyAddress": {
     "description": "Tooltip and button label for copying this device's remote address in the pairing dialog."
   },
-  "remoteSyncAddressCopied": "Remote address copied",
-  "@remoteSyncAddressCopied": {
-    "description": "Toast confirming that the remote address was copied to the clipboard."
-  },
   "remoteSyncAddressEmpty": "The remote address is not available yet. Wait a moment and try again.",
   "@remoteSyncAddressEmpty": {
     "description": "Shown in the remote pairing dialog when this device's remote address is not available yet."
   },
   "remoteSyncPhaseConnecting": "Connecting over the remote tunnel…",
   "@remoteSyncPhaseConnecting": {
-    "description": "Progress text on a device card while a sync session is connecting over the remote tunnel instead of a local network address."
-  },
-  "remoteSyncPairedDevices": "Paired devices",
-  "@remoteSyncPairedDevices": {
-    "description": "Section header listing devices that have a remote sync pairing."
-  },
-  "remoteSyncNoDevices": "No devices are paired over remote sync yet.",
-  "@remoteSyncNoDevices": {
-    "description": "Empty state under that header when no device has been paired over remote sync."
-  },
-  "remoteSyncEndpointRemote": "Remote (tailcat)",
-  "@remoteSyncEndpointRemote": {
-    "description": "Label shown in a paired device's card for its remote endpoint, instead of the long remote address."
+    "description": "Progress text on a device card while a sync session is connecting over the tunnel."
   },
   "remoteSyncKeySection": "Remote key",
   "@remoteSyncKeySection": {
     "description": "Section header for the remote key that determines this device's remote address."
   },
-  "remoteSyncKeyIntro": "Remote sync uses a fixed remote identity, so this device's remote address stays the same across restarts. Resetting the key changes that address. Devices paired over remote sync must pair again; local network sync is not affected.",
+  "remoteSyncKeyIntro": "Sync runs over the tailcat tunnel. This device keeps a fixed remote identity, so its remote address stays the same across restarts. Resetting the key changes that address, and every paired device must pair again.",
   "@remoteSyncKeyIntro": {
-    "description": "Explanation that remote sync uses a fixed remote identity, so this device's remote address survives restarts, and that resetting the key changes that address and requires remote-paired devices to pair again while local network sync is unaffected."
+    "description": "Explanation that sync runs over the tailcat tunnel, that this device's fixed remote identity keeps its remote address stable across restarts, and that resetting the key changes that address and requires every paired device to pair again."
   },
   "remoteSyncResetKey": "Reset key",
   "@remoteSyncResetKey": {
@@ -27367,9 +27143,9 @@
   "@remoteSyncResetTitle": {
     "description": "Confirmation dialog title shown before the remote key is reset."
   },
-  "remoteSyncResetBody": "This device gets a new remote address. Devices paired over remote sync must pair again; local network sync is not affected.",
+  "remoteSyncResetBody": "This device gets a new remote address, and every paired device must pair again.",
   "@remoteSyncResetBody": {
-    "description": "Confirmation body explaining what resetting the remote key changes for remote pairings, and that local network sync is unaffected."
+    "description": "Confirmation body explaining that resetting the remote key gives this device a new remote address and requires every paired device to pair again."
   },
   "remoteSyncResetDone": "Remote key reset",
   "@remoteSyncResetDone": {
@@ -27391,7 +27167,7 @@
   "@remoteSyncLearnMore": {
     "description": "Link label that opens the tailcat website for more information."
   },
-  "remoteSyncAboutTransport": "Most of the time devices connect directly through NAT traversal, just like local network sync. When that fails, data is relayed through Tailscale's public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.",
+  "remoteSyncAboutTransport": "Most of the time devices connect directly through NAT traversal. When that fails, data is relayed through Tailscale's public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.",
   "@remoteSyncAboutTransport": {
     "description": "About-section paragraph explaining that devices usually connect directly through NAT traversal, fall back to Tailscale's public DERP relays when that fails, that content stays WireGuard-encrypted either way, and that Cuplivo runs no DERP servers of its own but welcomes offers."
   },
@@ -28449,5 +28225,26 @@
   "assistantHarnessWebUiUrlLabel": "Enter the DeepSeek Harness WebUI access link",
   "@assistantHarnessWebUiUrlLabel": {
     "description": "Label of the field where the user enters the access link of a DeepSeek Harness WebUI. WebUI is a product term and is not translated."
+  },
+  "remoteSyncPathDirect": "Direct · {ms} ms",
+  "remoteSyncPathRelay": "Relay {region} · {ms} ms",
+  "@remoteSyncPathDirect": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Path chip on a paired device's card showing that traffic takes a direct tunnel connection, with the measured latency; ms is the round-trip time in milliseconds."
+  },
+  "@remoteSyncPathRelay": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Path chip on a paired device's card showing that traffic is relayed and which relay region carries it, with the measured latency; region is the relay's region code and ms the round-trip time in milliseconds."
   }
 }

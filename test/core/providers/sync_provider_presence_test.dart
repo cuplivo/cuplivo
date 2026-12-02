@@ -1,0 +1,199 @@
+// Presence is two measurements, and the panel's two surfaces read one each:
+//
+// * the online dot is an authenticated `POST /sync/ping` over the peer's
+//   tailcat address — reachable *and* still paired. A `ping_busy` is forgiven
+//   (it is the peer's load, not the peer), a 401 still proves the peer is there,
+//   and it takes two consecutive misses to darken a dot that was green, because
+//   a tunnel that is still traversing NAT can lose one race.
+// * the path chip is the tunnel's own `discoPing` — direct or relayed and the
+//   round trip. A failed measurement clears the chip rather than leaving a
+//   stale figure on the card.
+//
+// The peers are seeded into the store instead of being paired, because pairing
+// is covered by its own file: here the subject is what a tick does with a peer
+// that is already in the record.
+
+import 'dart:io';
+
+import 'package:Cuplivo/core/providers/sync_provider.dart';
+import 'package:Cuplivo/core/services/sync/sync_store.dart';
+import 'package:Cuplivo/core/services/sync/sync_transport.dart';
+import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../services/sync/sync_test_support.dart';
+import 'sync_provider_test_support.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+
+  late Directory root;
+  late PathProviderPlatform previousPathProvider;
+  late SyncProviderHarness harness;
+  late SyncPeerRecord peer;
+  late LoopbackPeerServer server;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('cuplivo_presence_');
+    previousPathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = FakeSyncPathProvider(root.path);
+    harness = SyncProviderHarness(root: root, label: 'presence', hasKeys: true);
+    await harness.setUp();
+    peer = testPeerRecord(
+      deviceId: testDeviceId(11),
+      address: testTailcatAddress('peer'),
+    );
+    await harness.seedPeer(peer);
+    server = await LoopbackPeerServer.start();
+    harness.service.reach(peer.address, server.port);
+  });
+
+  tearDown(() async {
+    await server.close();
+    await harness.dispose();
+    PathProviderPlatform.instance = previousPathProvider;
+    try {
+      await root.delete(recursive: true);
+    } catch (_) {}
+  });
+
+  test('an answered ping and the measured path light the card', () async {
+    await harness.provider.refreshPresence();
+
+    expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+    expect(
+      harness.provider.peerPresenceSource(peer.deviceId),
+      PresenceSource.probe,
+      reason: 'the dot follows the last thing that saw the peer',
+    );
+    final path = harness.provider.peerPath(peer.deviceId);
+    expect(path, isNotNull);
+    expect(path!.isDirect, isTrue);
+    expect(path.latencyMs, 12);
+    expect(path.relayRegion, isNull);
+    expect(harness.service.transport.lastProbedAddress, peer.address);
+  });
+
+  test('a relayed path is the chip, with the relay named', () async {
+    harness.service.transport.pathFor = (address) => const SyncTunnelPath(
+      isDirect: false,
+      latencyMs: 48,
+      relayRegion: 'nyc',
+    );
+    await harness.provider.refreshPresence();
+
+    final path = harness.provider.peerPath(peer.deviceId);
+    expect(path, isNotNull);
+    expect(path!.isDirect, isFalse);
+    expect(path.relayRegion, 'nyc');
+    expect(path.latencyMs, 48);
+  });
+
+  test(
+    'a path that could not be measured clears the chip, not the dot',
+    () async {
+      await harness.provider.refreshPresence();
+      expect(harness.provider.peerPath(peer.deviceId), isNotNull);
+
+      // The ping still answers; only the tunnel's own measurement fails.
+      harness.service.transport.probeError = StateError('no path');
+      await harness.provider.refreshPresence();
+
+      expect(
+        harness.provider.peerPath(peer.deviceId),
+        isNull,
+        reason: 'a figure that could not be measured is not a current figure',
+      );
+      expect(
+        harness.provider.isPeerOnline(peer.deviceId),
+        isTrue,
+        reason: 'the dot is the ping, and the ping answered',
+      );
+    },
+  );
+
+  test('a busy listener is forgiven, not reported as offline', () async {
+    await harness.provider.refreshPresence();
+    expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+
+    // 503 `ping_busy`: the peer answered and said "not now". Its load is not
+    // its reachability, so nothing here may darken the dot.
+    server.onRequest = LoopbackPeerServer.jsonError(503, 'ping_busy');
+    await harness.provider.refreshPresence();
+
+    expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+  });
+
+  test('a 401 is an answer: the peer is there, the pairing is gone', () async {
+    // `not_paired` comes *from* the peer, which is the strongest proof it is
+    // online; the next session's refusal is what asks the user to pair again.
+    server.onRequest = LoopbackPeerServer.jsonError(401, 'not_paired');
+    await harness.provider.refreshPresence();
+
+    expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+  });
+
+  test('two misses in a row darken the dot; one miss does not', () async {
+    await harness.provider.refreshPresence();
+    expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+
+    // The peer goes away: its listener closes and the tunnel cannot be
+    // measured either.
+    await server.close();
+    harness.service.transport.probeError = StateError('no path');
+
+    await harness.provider.refreshPresence();
+    expect(
+      harness.provider.isPeerOnline(peer.deviceId),
+      isTrue,
+      reason:
+          'one lost race is not a verdict — a dot that flickers is worse '
+          'than one tick stale',
+    );
+
+    await harness.provider.refreshPresence();
+    expect(harness.provider.isPeerOnline(peer.deviceId), isFalse);
+    expect(
+      harness.provider.peerPresenceSource(peer.deviceId),
+      PresenceSource.unknown,
+    );
+    expect(harness.provider.peerPath(peer.deviceId), isNull);
+  });
+
+  test('a peer mid-session is not probed', () async {
+    final before = harness.service.transport.probeCount;
+    harness.provider.busyDeviceIds.add(peer.deviceId);
+
+    await harness.provider.refreshPresence();
+
+    expect(
+      harness.service.transport.probeCount,
+      before,
+      reason: 'a session in flight files the verdict; the probe would race it',
+    );
+    expect(harness.provider.peerPath(peer.deviceId), isNull);
+  });
+
+  test('a stopped provider does not measure anything', () async {
+    await harness.provider.stop();
+    final before = harness.service.transport.probeCount;
+
+    await harness.provider.refreshPresence();
+
+    expect(harness.service.transport.probeCount, before);
+  });
+
+  test('unpairing a peer takes its dot and path with it', () async {
+    await harness.provider.refreshPresence();
+    expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+    expect(harness.provider.peerPath(peer.deviceId), isNotNull);
+
+    await harness.provider.unpair(peer.deviceId);
+
+    expect(harness.provider.peers, isEmpty);
+    expect(harness.provider.isPeerOnline(peer.deviceId), isFalse);
+    expect(harness.provider.peerPath(peer.deviceId), isNull);
+  });
+}

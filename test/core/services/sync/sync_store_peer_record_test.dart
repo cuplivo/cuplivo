@@ -1,0 +1,333 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
+import 'package:Cuplivo/core/services/sync/sync_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'sync_test_support.dart';
+
+/// One paired device after the tailcat takeover: `{deviceId, secret, name,
+/// platform, address, customName?, lastSyncedAt, lastReport}`.
+///
+/// The address is required. A record written by the LAN era has none — it
+/// described an endpoint set this build cannot dial — so the store treats it as
+/// absent rather than as a peer: the pairing must be made again, and a record
+/// that cannot be reached must not sit on the panel looking paired.
+void main() {
+  late Directory root;
+  late SyncStore store;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('cuplivo_peer_record_');
+    store = SyncStore(root);
+  });
+
+  tearDown(() async {
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  final deviceId = testDeviceId(1);
+  final address = testTailcatAddress('a');
+
+  Map<String, dynamic> rawRecord({
+    Object? id,
+    Object? secret = 'peer-secret',
+    Object? addressValue,
+    String name = 'laptop',
+  }) => {
+    'deviceId': id ?? deviceId,
+    'secret': secret,
+    'address': addressValue ?? address,
+    'name': name,
+    'platform': 'windows',
+  };
+
+  group('SyncPeerRecord.tryFromJson', () {
+    test('reads a current record', () {
+      final record = SyncPeerRecord.tryFromJson({
+        ...rawRecord(),
+        'customName': '  study laptop  ',
+        'lastSyncedAtMs': 1700000000000,
+        'lastReport': {'success': true, 'sent': 2, 'received': 3},
+      });
+
+      expect(record, isNotNull);
+      expect(record!.deviceId, deviceId);
+      expect(record.secret, 'peer-secret');
+      expect(record.address, address);
+      expect(record.name, 'laptop');
+      expect(record.customName, 'study laptop');
+      expect(record.displayName, 'study laptop');
+      expect(record.platform, 'windows');
+      expect(
+        record.lastSyncedAt,
+        DateTime.fromMillisecondsSinceEpoch(1700000000000),
+      );
+      expect(record.lastReport?.success, isTrue);
+      expect(record.lastReport?.sent, 2);
+      expect(record.lastReport?.received, 3);
+    });
+
+    test('a record without an address is a LAN pairing, not a peer', () {
+      // Exactly what the old build wrote: a certificate, an endpoint set, no
+      // tailcat address. It parses to null, so the store skips it and asks the
+      // user to pair again rather than reporting unreachable.
+      expect(
+        SyncPeerRecord.tryFromJson({
+          'deviceId': deviceId,
+          'secret': 'peer-secret',
+          'name': 'laptop',
+          'platform': 'windows',
+          'certPem': 'pem',
+          'keyPem': 'key',
+          'endpoints': [
+            {'host': '192.168.1.7', 'port': 41000},
+          ],
+        }),
+        isNull,
+      );
+    });
+
+    test('the stored address must be the exact normalised form', () {
+      expect(
+        SyncPeerRecord.tryFromJson(rawRecord(addressValue: ' $address ')),
+        isNull,
+        reason: 'two spellings of one address would be two dials',
+      );
+      expect(
+        SyncPeerRecord.tryFromJson(
+          rawRecord(addressValue: address.replaceFirst('t', 'T\n')),
+        ),
+        isNull,
+      );
+      // And it has to look like an address at all.
+      for (final bad in ['', 'short', '$address/any', 'tcat:$address']) {
+        expect(
+          SyncPeerRecord.tryFromJson(rawRecord(addressValue: bad)),
+          isNull,
+          reason: bad,
+        );
+      }
+      expect(SyncPeerRecord.tryFromJson(rawRecord(addressValue: 42)), isNull);
+    });
+
+    test('the deviceId must be 64 lowercase hex', () {
+      for (final bad in [
+        'a' * 63,
+        'a' * 65,
+        'A' * 64,
+        'g' * 64,
+        'peer-1',
+        '',
+        42,
+      ]) {
+        expect(
+          SyncPeerRecord.tryFromJson(rawRecord(id: bad)),
+          isNull,
+          reason: '$bad',
+        );
+      }
+    });
+
+    test('the secret is required and must not be empty', () {
+      for (final bad in [null, '', 42]) {
+        expect(
+          SyncPeerRecord.tryFromJson(rawRecord(secret: bad)),
+          isNull,
+          reason: 'the secret is what proves the pairing on every request',
+        );
+      }
+    });
+
+    test('a missing name falls back to the head of the deviceId', () {
+      final record = SyncPeerRecord.tryFromJson({
+        'deviceId': deviceId,
+        'secret': 'peer-secret',
+        'address': address,
+      });
+      expect(record, isNotNull);
+      expect(record!.name, deviceId.substring(0, 8));
+      expect(record.platform, '');
+      expect(record.customName, isNull);
+      expect(record.displayName, record.name);
+    });
+
+    test('a blank customName is not a name', () {
+      for (final blank in ['', '   ']) {
+        final record = SyncPeerRecord.tryFromJson({
+          ...rawRecord(),
+          'customName': blank,
+        });
+        expect(record!.customName, isNull);
+      }
+    });
+  });
+
+  group('SyncPeerRecord JSON', () {
+    test('round-trips through toJson/tryFromJson', () {
+      final record =
+          testPeerRecord(
+              deviceId: deviceId,
+              secret: 'peer-secret',
+              address: address,
+              customName: 'named',
+            )
+            ..lastSyncedAt = DateTime.fromMillisecondsSinceEpoch(1700000000000)
+            ..lastReport = const SyncPeerReport(
+              success: false,
+              failure: SyncFailureReason.unreachable,
+            );
+
+      final json = record.toJson();
+      final decoded = SyncPeerRecord.tryFromJson(json);
+
+      expect(decoded, isNotNull);
+      expect(decoded!.deviceId, record.deviceId);
+      expect(decoded.secret, record.secret);
+      expect(decoded.address, record.address);
+      expect(decoded.name, record.name);
+      expect(decoded.customName, record.customName);
+      expect(decoded.platform, record.platform);
+      expect(decoded.lastSyncedAt, record.lastSyncedAt);
+      expect(decoded.lastReport?.failure, SyncFailureReason.unreachable);
+      expect(decoded.toJson(), json);
+    });
+
+    test('an empty optional field stays out of the JSON', () {
+      final json = testPeerRecord().toJson();
+      expect(json.keys.toSet(), {
+        'deviceId',
+        'secret',
+        'address',
+        'name',
+        'platform',
+      });
+    });
+
+    test(
+      'displayName prefers the user name and hasAddress compares exactly',
+      () {
+        final record = testPeerRecord(customName: 'named');
+        expect(record.displayName, 'named');
+        expect(record.hasAddress(record.address), isTrue);
+        expect(record.hasAddress(' ${record.address}'), isFalse);
+        expect(record.hasAddress('other'), isFalse);
+      },
+    );
+  });
+
+  group('SyncStore peer files', () {
+    test('save, read, find and delete work', () async {
+      final record = testPeerRecord();
+      await store.savePeer(record);
+
+      final read = await store.readPeer(record.deviceId);
+      expect(read?.deviceId, record.deviceId);
+      expect(read?.secret, record.secret);
+      expect((await store.findPeer(record.deviceId))?.address, record.address);
+      expect(await store.listPeers(), hasLength(1));
+
+      await store.deletePeer(record.deviceId);
+      expect(await store.readPeer(record.deviceId), isNull);
+      expect(await store.listPeers(), isEmpty);
+    });
+
+    test('a deviceId that is not the id shape cannot name a file', () async {
+      // The client validates the pairing answer first; this is the store's
+      // own guard, so a future caller cannot turn a remote id into `../`.
+      await expectLater(
+        store.savePeer(testPeerRecord(deviceId: '../identity')),
+        throwsArgumentError,
+      );
+      expect(
+        await File(
+          '${root.path}${Platform.pathSeparator}identity.json',
+        ).exists(),
+        isFalse,
+        reason: 'the traversal target must not be written',
+      );
+      // A lookup is also how the server asks whether a caller is paired: an
+      // unknown id answers null, and `../` cannot become a read either.
+      expect(await store.readPeer('../identity'), isNull);
+      expect(await store.readPeer('nobody-in-the-peer-store'), isNull);
+    });
+
+    test('listPeers skips a legacy record instead of listing it', () async {
+      // A LAN-era file on disk plus one current pairing: the panel shows one
+      // peer, and the old one needs pairing again.
+      final legacyId = testDeviceId(3);
+      final peersDir = Directory('${root.path}${Platform.pathSeparator}peers');
+      await peersDir.create(recursive: true);
+      await File(
+        '${peersDir.path}${Platform.pathSeparator}$legacyId.json',
+      ).writeAsString(
+        jsonEncode({
+          'deviceId': legacyId,
+          'secret': 'legacy-secret',
+          'name': 'old phone',
+          'platform': 'android',
+          'certPem': 'pem',
+        }),
+      );
+      await store.savePeer(testPeerRecord());
+
+      final peers = await store.listPeers();
+      expect(peers, hasLength(1));
+      expect(peers.single.deviceId, isNot(legacyId));
+      expect(await store.readPeer(legacyId), isNull);
+      expect(await store.findPeer(legacyId), isNull);
+    });
+
+    test('listPeers orders the panel by display name', () async {
+      await store.savePeer(
+        testPeerRecord(deviceId: testDeviceId(4), name: 'zebra'),
+      );
+      await store.savePeer(
+        testPeerRecord(
+          deviceId: testDeviceId(5),
+          name: 'alpha-device',
+          customName: 'alpha',
+        ),
+      );
+
+      expect((await store.listPeers()).map((peer) => peer.displayName), [
+        'alpha',
+        'zebra',
+      ]);
+    });
+
+    test('an unreadable peer file reads as absent', () async {
+      final peersDir = Directory('${root.path}${Platform.pathSeparator}peers');
+      await peersDir.create(recursive: true);
+      await File(
+        '${peersDir.path}${Platform.pathSeparator}${testDeviceId(6)}.json',
+      ).writeAsString('{not json');
+      expect(await store.readPeer(testDeviceId(6)), isNull);
+      expect(await store.listPeers(), isEmpty);
+    });
+
+    test('a peer file with an unnormalised address is not a peer', () async {
+      // The store never repairs a spelling it cannot prove: two spellings of
+      // one address would mean two dials, so the record is skipped like a
+      // legacy one instead of being normalised on read.
+      final id = testDeviceId(7);
+      final peersDir = Directory('${root.path}${Platform.pathSeparator}peers');
+      await peersDir.create(recursive: true);
+      await File(
+        '${peersDir.path}${Platform.pathSeparator}$id.json',
+      ).writeAsString(
+        jsonEncode({
+          'deviceId': id,
+          'secret': 'peer-secret',
+          'address': ' ${testTailcatAddress('c')} ',
+          'name': 'padded',
+          'platform': 'test',
+        }),
+      );
+
+      expect(await store.readPeer(id), isNull);
+      expect(await store.listPeers(), isEmpty);
+    });
+  });
+}

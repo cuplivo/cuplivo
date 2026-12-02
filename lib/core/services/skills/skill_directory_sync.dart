@@ -27,7 +27,7 @@ Future<void> _renameDirectory(String from, String to) async {
   await Directory(from).rename(to);
 }
 
-/// Skill-directory carriage for LAN sync (ADR-0003 slice 3): a skill travels as
+/// Skill-directory carriage for sync (ADR-0003 slice 3): a skill travels as
 /// its entity record plus its on-disk directory as one zip blob keyed by a
 /// directory hash — sha256 over the sorted `relpath\0fileDigest` lines (see
 /// `skill_body_policy.dart`, which owns what a body is). The record's

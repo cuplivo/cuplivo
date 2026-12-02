@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/sync_provider.dart';
@@ -15,26 +18,26 @@ import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../scan/pages/qr_scan_page.dart';
 import '../sync_messages.dart';
-import 'sync_pairing_dialogs.dart' show PairingQrImage, canScanPairingQr;
 
-/// The remote pairing surface (ADR-0021): the tailcat counterpart of the LAN
-/// pairing dialogs.
+/// The pairing surface: tailcat is the only sync transport, so this is the
+/// only way two devices pair.
 ///
-/// Showing side: the QR that carries this device's remote address, the one-shot
+/// Showing side: the QR that carries this device's tailcat address, the one-shot
 /// PIN and — behind a disclosure, because the address is the capability to
 /// reach the device — the address text to copy onto a device that cannot scan.
 /// Joining side: scan the other device's QR, or paste its address and type the
-/// PIN. Dialogs on both form factors, like the LAN flow.
+/// PIN. Dialogs on both form factors, like the rest of this surface.
 
-/// Opens the pairing dialog that displays this device's remote pairing QR.
+/// Opens the pairing dialog that displays this device's pairing QR.
 ///
-/// The remote address exists only while the remote listener runs, so this
-/// starts it first (idempotent). A failed start still opens the dialog — it is
-/// where the encoded error can be explained — and the dialog then shows why
-/// there is no code to display.
+/// The tailcat address exists only while the listener runs, so this starts the
+/// listener first (idempotent, and on a never-paired device this is the opt-in
+/// that mints the keys). A failed start still opens the dialog — it is where the
+/// encoded error can be explained — and the dialog then shows why there is no
+/// code to display.
 Future<void> showTailcatPairingCodeDialog(BuildContext context) async {
   final provider = context.read<SyncProvider>();
-  await provider.ensureRemoteStarted();
+  await provider.ensureListening();
   if (!context.mounted) return;
   final pin = provider.openPairing();
   await showDialog<void>(
@@ -47,12 +50,12 @@ Future<void> showTailcatPairingCodeDialog(BuildContext context) async {
   );
 }
 
-/// Opens the dialog that pairs with a device showing its remote pairing QR:
-/// scan the code, or paste the other device's remote address and type the PIN.
+/// Opens the dialog that pairs with a device showing its pairing QR: scan the
+/// code, or paste the other device's address and type the PIN.
 Future<void> showTailcatEnterCodeDialog(BuildContext context) async {
-  // The joining side advertises its own remote endpoint in the request, so its
-  // listener has to exist first — the same reason the shown side starts one.
-  await context.read<SyncProvider>().ensureRemoteStarted();
+  // The joining side advertises its own address in the request, so its listener
+  // has to exist first — the same reason the shown side starts one.
+  await context.read<SyncProvider>().ensureListening();
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,
@@ -66,7 +69,7 @@ class _TailcatPairingCodeDialog extends StatefulWidget {
   final SyncProvider provider;
 
   /// The one-shot PIN when the pairing window could be opened, or null when the
-  /// remote side is not ready to show a code at all.
+  /// listener is not ready to show a code at all.
   final String? pin;
 
   @override
@@ -79,7 +82,7 @@ class _TailcatPairingCodeDialogState extends State<_TailcatPairingCodeDialog> {
   Duration _remaining = Duration.zero;
 
   /// Encoded once: the data the window pins (this device's address, PIN and
-  /// fingerprint) is fixed for the window's lifetime.
+  /// identity) is fixed for the window's lifetime.
   String? _qrData;
 
   @override
@@ -160,7 +163,7 @@ class _TailcatPairingCodeDialogState extends State<_TailcatPairingCodeDialog> {
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        title: Text(l10n.remoteSyncPairingCode),
+        title: Text(l10n.lanSyncPairingCode),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -206,9 +209,13 @@ class _TailcatPairingCodeDialogState extends State<_TailcatPairingCodeDialog> {
                   address: widget.provider.remoteAddress,
                 ),
                 const SizedBox(height: 14),
-                _TailcatFirstSyncNote(text: l10n.lanSyncPairFirstSyncNote),
+                _FirstSyncNote(text: l10n.lanSyncPairFirstSyncNote),
               ] else
-                _DialogError(message: l10n.remoteSyncPairErrorUnavailable),
+                _DialogError(
+                  message:
+                      widget.provider.startError ??
+                      l10n.remoteSyncPairErrorUnavailable,
+                ),
             ],
           ),
         ),
@@ -253,7 +260,7 @@ class _RemoteAddressDisclosureState extends State<_RemoteAddressDisclosure> {
     try {
       showAppSnackBar(
         context,
-        message: l10n.remoteSyncAddressCopied,
+        message: l10n.lanSyncAddressCopied,
         type: NotificationType.success,
       );
     } catch (_) {
@@ -273,7 +280,7 @@ class _RemoteAddressDisclosureState extends State<_RemoteAddressDisclosure> {
           children: [
             Expanded(
               child: Text(
-                l10n.remoteSyncAddressLabel,
+                l10n.lanSyncHostLabel,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: AppFontWeights.semibold,
@@ -382,7 +389,7 @@ class _TailcatEnterCodeDialogState extends State<_TailcatEnterCodeDialog> {
       _error = null;
     });
     final provider = context.read<SyncProvider>();
-    final result = await provider.pairWithRemoteQr(payload);
+    final result = await provider.pairWithQr(payload);
     if (!mounted) return;
     if (result.outcome.success) {
       _notifyPaired(l10n, _pairedName(result.outcome), result.wasKnownPeer);
@@ -418,7 +425,7 @@ class _TailcatEnterCodeDialogState extends State<_TailcatEnterCodeDialog> {
     // outcome carries the paired device's id, so which line to show is decided
     // against the list as it stood.
     final knownBefore = {for (final peer in provider.peers) peer.deviceId};
-    final outcome = await provider.pairWithRemote(address: address, pin: pin);
+    final outcome = await provider.pairWithAddress(address: address, pin: pin);
     if (!mounted) return;
     if (outcome.success) {
       _notifyPaired(
@@ -469,7 +476,7 @@ class _TailcatEnterCodeDialogState extends State<_TailcatEnterCodeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TailcatFirstSyncNote(text: l10n.lanSyncPairFirstSyncNote),
+            _FirstSyncNote(text: l10n.lanSyncPairFirstSyncNote),
             const SizedBox(height: 12),
             if (canScanPairingQr) ...[
               OutlinedButton.icon(
@@ -480,7 +487,7 @@ class _TailcatEnterCodeDialogState extends State<_TailcatEnterCodeDialog> {
               const SizedBox(height: 10),
             ],
             IosFormTextField(
-              label: l10n.remoteSyncAddressLabel,
+              label: l10n.lanSyncHostLabel,
               controller: _address,
               hintText: l10n.remoteSyncAddressHint,
               inlineLabel: false,
@@ -503,7 +510,7 @@ class _TailcatEnterCodeDialogState extends State<_TailcatEnterCodeDialog> {
             ),
             const SizedBox(height: 12),
             IosFormTextField(
-              label: l10n.remoteSyncPairingCode,
+              label: l10n.lanSyncPairingCode,
               controller: _pin,
               hintText: '123 456',
               inlineLabel: false,
@@ -563,9 +570,9 @@ class _DialogError extends StatelessWidget {
 }
 
 /// The "keep both devices awake for the first sync" advisory both halves of the
-/// remote pairing surface carry — the same note the LAN pairing dialogs show.
-class _TailcatFirstSyncNote extends StatelessWidget {
-  const _TailcatFirstSyncNote({required this.text});
+/// pairing surface carry.
+class _FirstSyncNote extends StatelessWidget {
+  const _FirstSyncNote({required this.text});
 
   final String text;
 
@@ -598,6 +605,78 @@ class _TailcatFirstSyncNote extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Platforms whose scanner can actually be offered: Android and iOS.
+///
+/// `mobile_scanner` also ships a macOS implementation, but this app's macOS
+/// target declares neither `NSCameraUsageDescription` nor the camera
+/// entitlement, and an undeclared camera access is a process kill there — so
+/// macOS shows its QR or types the code, and the phone is the scanner (the
+/// primary journey). Windows and Linux have no implementation at all.
+bool get canScanPairingQr => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+/// The side length of the pairing QR's square.
+///
+/// Sized for the worst case the payload can reach: a tailcat address is a long
+/// opaque string, and 220 px keeps the modules above 3 px even for the longest
+/// encoding this payload produces.
+const double kPairingQrEdge = 220;
+
+/// Error correction for the pairing QR.
+///
+/// `L` rather than `M`: the two correct about 7% and 15% of the symbol
+/// respectively, while the levels differ by roughly one QR version at these
+/// payload sizes — and a version step costs more scannability than the extra
+/// correction buys, since this code is scanned at close range off a clean
+/// screen rather than printed and handled.
+const int kPairingQrErrorCorrectLevel = QrErrorCorrectLevel.L;
+
+/// The pairing QR image: the encoded payload on the one background that keeps a
+/// code scannable, dark on light.
+///
+/// A named widget rather than a bare `PrettyQrView.data` call because the
+/// library's data view is not exported — this makes the payload that is
+/// actually on screen an assertable input, which is what the pairing window's
+/// tests need.
+class PairingQrImage extends StatelessWidget {
+  const PairingQrImage({
+    super.key,
+    required this.data,
+    this.size = kPairingQrEdge,
+    this.errorCorrectLevel = kPairingQrErrorCorrectLevel,
+  });
+
+  /// The encoded `cuplivo-tailcat:v1:` payload this image carries.
+  final String data;
+
+  /// Side length of the square the code is drawn into.
+  final double size;
+
+  /// Error correction level, see [kPairingQrErrorCorrectLevel].
+  final int errorCorrectLevel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        // Always white: a QR must stay dark-on-light to scan.
+        color: Colors.white, // color-gate: ignore (QR scannability)
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: PrettyQrView.data(
+          data: data,
+          errorCorrectLevel: errorCorrectLevel,
+          decoration: const PrettyQrDecoration(
+            shape: PrettyQrSmoothSymbol(roundFactor: 1),
+          ),
+        ),
       ),
     );
   }

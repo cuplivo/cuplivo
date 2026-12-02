@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,17 +11,28 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/format_bytes.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/tip_icon.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
+import '../../../utils/url_launcher_ext.dart';
 import '../sync_messages.dart';
-import 'sync_pairing_dialogs.dart';
 import 'sync_peer_card.dart';
+import 'tailcat_pairing_dialogs.dart';
 
-/// The LAN sync panel, shared by the mobile settings page and the desktop
-/// pane: this device, the pairing entry, one card per paired device. Each host
-/// owns its own chrome (Scaffold and AppBar on mobile, pane container on
-/// desktop) and scroll view.
+/// Where "learn more" about the transport goes.
+const String _tailcatLearnMoreUrl = 'https://tailscale.com/tailcat';
+
+/// Where a DERP-server offer or any other feedback lands: the project's issues.
+const String _projectFeedbackUrl = 'https://github.com/cuplivo/cuplivo';
+
+/// The sync panel, shared by the mobile settings page and the desktop pane:
+/// this device, the workspace content switches, the pairing entry, one card per
+/// paired device, the key reset and what the transport is.
+///
+/// tailcat is the only sync transport, so there is no mode switch and no second
+/// panel: this body is the whole sync surface. Each host owns its own chrome
+/// (Scaffold and AppBar on mobile, pane container on desktop) and scroll view.
 ///
 /// Stateful for one reason: the user is looking at the cards, so
 /// [SyncProvider.panelOpened]/[panelClosed] gate the app-level arrival
@@ -43,12 +56,15 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
   /// Whether this panel currently counts as a viewer of the cards.
   bool _isViewer = false;
 
+  /// Whether a key reset is in flight; the button is disabled until it lands.
+  bool _resetting = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _provider ??= context.read<SyncProvider>();
     // Visibility, not mount state: the desktop home page keeps its tabs alive
-    // in an `IndexedStack`, so once the user has opened Settings → LAN Sync the
+    // in an `IndexedStack`, so once the user has opened Settings → Sync the
     // panel stays mounted — and would keep counting — after they switch back to
     // the chat tab, muting every arrival for the rest of the launch. Every
     // `IndexedStack` child carries a visibility scope, so this is the signal
@@ -74,6 +90,57 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
     super.dispose();
   }
 
+  void _showSnack(String message, NotificationType type) {
+    try {
+      showAppSnackBar(context, message: message, type: type);
+    } catch (_) {
+      // No overlay above this point; the panel state itself already changed.
+    }
+  }
+
+  Future<void> _confirmResetKey() async {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.remoteSyncResetTitle),
+        content: Text(l10n.remoteSyncResetBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: cs.error),
+            child: Text(l10n.remoteSyncResetKey),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final provider = context.read<SyncProvider>();
+    setState(() => _resetting = true);
+    try {
+      await provider.resetKeys();
+      if (!mounted) return;
+      _showSnack(l10n.remoteSyncResetDone, NotificationType.success);
+    } catch (_) {
+      // The provider reports the scrubbed reason; the raw exception never
+      // reaches this snackbar because it can name the peer's address.
+      if (!mounted) return;
+      _showSnack(
+        l10n.remoteSyncResetFailed(
+          provider.startError ?? 'sync could not reset',
+        ),
+        NotificationType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -83,48 +150,11 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionHeader(text: l10n.lanSyncThisDevice),
+        _SectionHeader(text: l10n.remoteSyncThisDevice),
         SectionCard(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [_ThisDeviceCard(provider: provider)],
         ),
-
-        if (Platform.isWindows && provider.firewallNeedsElevation) ...[
-          const SizedBox(height: 12),
-          _SectionHeader(text: l10n.lanSyncFirewallTitle),
-          SectionCard(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Lucide.Shield,
-                    size: 18,
-                    color: context.appColors.warning,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.lanSyncFirewallHint(provider.port ?? 0),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: cs.onSurface.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => provider.elevateFirewall(),
-                  child: Text(l10n.lanSyncFirewallFix),
-                ),
-              ),
-            ],
-          ),
-        ],
 
         // Workspaces: which folders sync their files, how big they are, and the
         // switch that decides whether their *files* ride. The section is absent
@@ -160,42 +190,30 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
         const SizedBox(height: 12),
         _SectionHeader(
           text: l10n.lanSyncPairSectionTitle,
-          tip: l10n.lanSyncPairTrustTip,
+          tip: l10n.remoteSyncPairIntro,
         ),
         SectionCard(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
           children: [
-            Text(
-              l10n.lanSyncPairIntro,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: cs.onSurface.withValues(alpha: 0.7),
-              ),
-            ),
-            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  onPressed: provider.started
-                      ? () => showSyncPairingDialogs(
-                          context: context,
-                          showCode: true,
-                        )
-                      : null,
+                  // The dialogs start the listener themselves, so the buttons
+                  // stay live through a failed start — that is the retry. Only
+                  // a start already in flight makes a tap meaningless.
+                  onPressed: provider.starting
+                      ? null
+                      : () => showTailcatPairingCodeDialog(context),
                   icon: Icon(Lucide.KeyRound, size: 16),
                   label: Text(l10n.lanSyncShowCode),
                 ),
                 OutlinedButton.icon(
-                  onPressed: provider.started
-                      ? () => showSyncPairingDialogs(
-                          context: context,
-                          showCode: false,
-                        )
-                      : null,
+                  onPressed: provider.starting
+                      ? null
+                      : () => showTailcatEnterCodeDialog(context),
                   icon: Icon(Lucide.Link2, size: 16),
                   label: Text(l10n.lanSyncEnterCode),
                 ),
@@ -205,10 +223,7 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
         ),
 
         const SizedBox(height: 12),
-        _SectionHeader(
-          text: l10n.lanSyncPairedDevices,
-          tip: l10n.lanSyncEndpointTip,
-        ),
+        _SectionHeader(text: l10n.lanSyncPairedDevices),
         SectionCard(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: provider.peers.isEmpty
@@ -234,20 +249,72 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
                   ],
                 ],
         ),
+
+        const SizedBox(height: 12),
+        _SectionHeader(text: l10n.remoteSyncKeySection),
+        SectionCard(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          children: [
+            Text(
+              l10n.remoteSyncKeyIntro,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: cs.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _resetting ? null : _confirmResetKey,
+                style: TextButton.styleFrom(foregroundColor: cs.error),
+                icon: Icon(Lucide.RotateCcw, size: 16),
+                label: Text(l10n.remoteSyncResetKey),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 12),
+        _SectionHeader(text: l10n.remoteSyncAboutSection),
+        SectionCard(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          children: [
+            _AboutParagraph(
+              text: l10n.remoteSyncAboutTailcat,
+              linkText: l10n.remoteSyncLearnMore,
+              url: _tailcatLearnMoreUrl,
+            ),
+            const SizedBox(height: 10),
+            _AboutParagraph(
+              text: l10n.remoteSyncAboutTransport,
+              linkText: l10n.remoteSyncContactUs,
+              url: _projectFeedbackUrl,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.remoteSyncMetadataNote,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: cs.onSurface.withValues(alpha: 0.55),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 24),
       ],
     );
   }
 }
 
-/// This device's row: what it is called, that its listener is up, and the port
-/// it is bound to — and no addresses at all.
+/// This device's row: what it is called and whether its listener is up.
 ///
-/// The addresses were the longest, least stable and most repeated string on
-/// this screen, and they are not what a user acts on here: they belong to the
-/// pairing dialog (where someone types them into the other device) and to each
-/// peer's tiles (where they are managed). The one thing this row owes is "am I
-/// reachable at all", which the listener state and the port answer.
+/// The tailcat address is deliberately absent: it is a secret, it lives only in
+/// the pairing dialog, and "am I reachable" is what this row answers.
 class _ThisDeviceCard extends StatelessWidget {
   const _ThisDeviceCard({required this.provider});
 
@@ -257,20 +324,24 @@ class _ThisDeviceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final provider = this.provider;
+    final colors = context.appColors;
 
-    final String state;
-    if (provider.starting) {
-      state = l10n.lanSyncListenerStarting;
-    } else if (provider.started) {
-      state =
-          '${syncPlatformLabel(l10n, Platform.operatingSystem)} · '
-          '${l10n.lanSyncListening} ${provider.port ?? 0}';
+    final String status;
+    final Color statusColor;
+    if (provider.started) {
+      status = l10n.remoteSyncStatusRunning;
+      statusColor = colors.success;
+    } else if (provider.starting) {
+      status = l10n.remoteSyncStatusStarting;
+      statusColor = cs.onSurface.withValues(alpha: 0.6);
     } else if (provider.startError != null) {
-      state = l10n.lanSyncListenerFailed(provider.startError!);
+      status = l10n.remoteSyncStatusFailed(provider.startError!);
+      statusColor = cs.error;
     } else {
-      state = l10n.lanSyncListenerNotRunning;
+      status = l10n.remoteSyncStatusStopped;
+      statusColor = cs.onSurface.withValues(alpha: 0.6);
     }
+    final failed = provider.startError != null;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -295,7 +366,7 @@ class _ThisDeviceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  Platform.localHostname,
+                  provider.deviceName ?? Platform.localHostname,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -304,17 +375,31 @@ class _ThisDeviceCard extends StatelessWidget {
                     color: cs.onSurface.withValues(alpha: 0.92),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  state,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: provider.startError != null
-                        ? cs.error
-                        : cs.onSurface.withValues(alpha: 0.6),
-                  ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        status,
+                        maxLines: failed ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.3,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -481,6 +566,45 @@ class _SectionHeader extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// A sentence followed by an inline link, opening [url] in the browser.
+class _AboutParagraph extends StatelessWidget {
+  const _AboutParagraph({
+    required this.text,
+    required this.linkText,
+    required this.url,
+  });
+
+  final String text;
+  final String linkText;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '$text '),
+          TextSpan(
+            text: linkText,
+            style: TextStyle(
+              color: cs.primary,
+              fontWeight: AppFontWeights.semibold,
+            ),
+            recognizer: TapGestureRecognizer()
+              ..onTap = () => unawaited(context.openUrl(url)),
+          ),
+        ],
+      ),
+      style: TextStyle(
+        fontSize: 13,
+        height: 1.4,
+        color: cs.onSurface.withValues(alpha: 0.7),
       ),
     );
   }

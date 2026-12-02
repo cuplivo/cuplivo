@@ -20568,25 +20568,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPageSync => 'Convenient Sync';
 
   @override
-  String get lanSyncThisDevice => 'This device';
-
-  @override
-  String get lanSyncListenerStarting => 'Starting listener…';
-
-  @override
-  String get lanSyncListenerNotRunning => 'Listener not running';
-
-  @override
-  String lanSyncListenerFailed(Object error) {
-    return 'Listener failed to start: $error';
-  }
-
-  @override
   String get lanSyncPairSectionTitle => 'Pair a device';
-
-  @override
-  String get lanSyncPairIntro =>
-      'Two devices on the same LAN: one shows the QR code, the other scans it.';
 
   @override
   String get lanSyncPairFirstSyncNote =>
@@ -20607,17 +20589,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => 'Enter this on the other device';
-
-  @override
-  String get lanSyncPairingNoIpHint =>
-      'No LAN address was found. The other device can still reach this one by its IP or hostname.';
-
-  @override
   String get lanSyncHostLabel => 'Address';
-
-  @override
-  String get lanSyncPortLabel => 'Port';
 
   @override
   String get lanSyncPairButton => 'Pair';
@@ -20638,29 +20610,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Wrong pairing code, or the other device\'s pairing window is closed.';
 
   @override
-  String get lanSyncPairErrorInvalidAddress =>
-      'Enter the other device\'s address and port.';
-
-  @override
   String get lanSyncPairErrorUnreachable =>
-      'Could not reach the device. Check the address and port, and that both devices are on the same network.';
-
-  @override
-  String get lanSyncPairErrorNoCertificate =>
-      'The other device did not identify itself. Pairing aborted.';
-
-  @override
-  String get lanSyncPairErrorIdMismatch =>
-      'The other device\'s identity could not be verified. Pairing aborted.';
-
-  @override
-  String get lanSyncPairErrorNoListener =>
-      'The sync listener on this device is not running yet.';
-
-  @override
-  String lanSyncPairErrorUnknown(Object error) {
-    return 'Pairing failed: $error';
-  }
+      'Could not reach the device. Check the address, and that both devices are online.';
 
   @override
   String get lanSyncScanQr => 'Scan pairing QR';
@@ -20673,25 +20624,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String lanSyncPairUpdatedSnackbar(Object name) {
     return 'Pairing with $name updated';
   }
-
-  @override
-  String get lanSyncPairErrorFingerprintMismatch =>
-      'The device\'s certificate does not match the scanned code. Pairing aborted.';
-
-  @override
-  String get lanSyncPairErrorNoEndpointInQr =>
-      'The code carries no address. Enter one below to pair.';
-
-  @override
-  String get lanSyncPairErrorNotPairingQr =>
-      'This is not a Cuplivo pairing code.';
-
-  @override
-  String get lanSyncPairErrorInvalidQr => 'The pairing code could not be read.';
-
-  @override
-  String get lanSyncPairErrorQrBadVersion =>
-      'This pairing code is from a newer version. Update the app and try again.';
 
   @override
   String get lanSyncClosePairing => 'Close pairing window';
@@ -20800,18 +20732,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Offline — the last sync could not connect';
 
   @override
-  String lanSyncPhaseConnectingTo(Object address) {
-    return 'Connecting to $address…';
-  }
-
-  @override
   String get lanSyncOffline => 'Offline';
 
   @override
   String get lanSyncUpToDate => 'Up to date';
-
-  @override
-  String get lanSyncPhaseConnecting => 'Connecting…';
 
   @override
   String get lanSyncPhaseExchanging => 'Comparing data…';
@@ -20842,9 +20766,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanSyncRenameTitle => 'Device name';
-
-  @override
-  String get lanSyncEditAddress => 'Edit address';
 
   @override
   String get lanSyncAddressCopied => 'Address copied';
@@ -20973,11 +20894,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanSyncReportUnreachable =>
-      'Sync failed: the other device could not be reached. It may be offline or on another network — rescan its QR code, or edit its address on the card.';
-
-  @override
-  String get lanSyncReportNoEndpoint =>
-      'Sync failed: no address is stored for the other device. Rescan its QR code, or enter the address on its card.';
+      'Sync failed: the other device could not be reached. It may be offline — try again later, or pair again.';
 
   @override
   String get lanSyncReportTimeout =>
@@ -21011,20 +20928,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another sync session is in progress. Try again shortly.';
 
   @override
-  String get lanSyncFirewallTitle => 'Windows Firewall';
-
-  @override
-  String lanSyncFirewallHint(Object port) {
-    return 'The inbound rule for port $port needs one-time administrator approval.';
-  }
-
-  @override
-  String get lanSyncFirewallFix => 'Allow access (UAC)';
-
-  @override
-  String get lanSyncFirewallFixed => 'Inbound access allowed.';
-
-  @override
   String lanSyncArrivalToast(Object name) {
     return 'Synced with $name';
   }
@@ -21033,86 +20936,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncArrivalDetails => 'Details';
 
   @override
-  String get lanSyncNever => 'Never';
-
-  @override
   String get lanSyncTemporarilyUnreachable => 'Can\'t reach right now';
-
-  @override
-  String get lanSyncListening => 'Listening';
-
-  @override
-  String get lanSyncCopy => 'Copy';
 
   @override
   String get lanSyncMoreActions => 'More actions';
 
   @override
-  String get lanSyncEndpointTip =>
-      'One tile per address: tap the name to rename it, tap the latency for details — when it was last measured, how many syncs it has carried, when it was added. Edit or delete the address there.';
-
-  @override
-  String get lanSyncJustNow => 'Just now';
-
-  @override
-  String get lanSyncShowAddresses => 'Addresses';
-
-  @override
-  String get lanSyncPairTrustTip =>
-      'Use a code only on a network you trust: it stops a passive eavesdropper, not a machine in the middle. The QR carries the other device\'s certificate fingerprint, which is why it is the safer half.';
-
-  @override
-  String get lanSyncNoAddress => 'No address is remembered for this device.';
-
-  @override
-  String get lanSyncAddAddress => 'Add address';
-
-  @override
-  String lanSyncAddressLimit(Object count) {
-    return 'This device already remembers $count addresses for that device. Remove one before adding another.';
-  }
-
-  @override
-  String get lanSyncRenameEndpointTitle => 'Address name';
-
-  @override
-  String get lanSyncRenameEndpointHint => 'e.g. Home network';
-
-  @override
-  String get lanSyncEndpointLatency => 'Latency';
-
-  @override
-  String get lanSyncEndpointLastMeasured => 'Last measured';
-
-  @override
-  String get lanSyncEndpointLastReached => 'Last connected';
-
-  @override
-  String get lanSyncEndpointSuccessCount => 'Syncs';
-
-  @override
-  String get lanSyncEndpointAddedAt => 'Added';
-
-  @override
-  String lanSyncEndpointSuccessTimes(Object n) {
-    return '$n times';
-  }
-
-  @override
-  String get lanSyncDeleteEndpoint => 'Delete this address';
-
-  @override
-  String get lanSyncEndpointUnreachable => 'Not reachable';
-
-  @override
   String get lanSyncSupersededByPeer =>
       'The other device is running this sync.';
-
-  @override
-  String get remoteSyncTabLan => 'LAN Sync';
-
-  @override
-  String get remoteSyncTabRemote => 'Remote Sync (Experimental)';
 
   @override
   String get remoteSyncThisDevice => 'This device';
@@ -21132,23 +20963,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get remoteSyncPairSectionTitle => 'Pair a device';
-
-  @override
   String get remoteSyncPairIntro =>
       'Devices on any network can pair: one shows the remote pairing QR code, the other scans it or pastes the address.';
 
   @override
-  String get remoteSyncShowCode => 'Show remote pairing QR';
-
-  @override
   String get remoteSyncEnterCode => 'Scan or paste pairing code';
-
-  @override
-  String get remoteSyncPairingCode => 'Remote pairing code';
-
-  @override
-  String get remoteSyncAddressLabel => 'Remote address';
 
   @override
   String get remoteSyncAddressHint =>
@@ -21165,9 +20984,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remoteSyncCopyAddress => 'Copy address';
 
   @override
-  String get remoteSyncAddressCopied => 'Remote address copied';
-
-  @override
   String get remoteSyncAddressEmpty =>
       'The remote address is not available yet. Wait a moment and try again.';
 
@@ -21175,21 +20991,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remoteSyncPhaseConnecting => 'Connecting over the remote tunnel…';
 
   @override
-  String get remoteSyncPairedDevices => 'Paired devices';
-
-  @override
-  String get remoteSyncNoDevices =>
-      'No devices are paired over remote sync yet.';
-
-  @override
-  String get remoteSyncEndpointRemote => 'Remote (tailcat)';
-
-  @override
   String get remoteSyncKeySection => 'Remote key';
 
   @override
   String get remoteSyncKeyIntro =>
-      'Remote sync uses a fixed remote identity, so this device\'s remote address stays the same across restarts. Resetting the key changes that address. Devices paired over remote sync must pair again; local network sync is not affected.';
+      'Sync runs over the tailcat tunnel. This device keeps a fixed remote identity, so its remote address stays the same across restarts. Resetting the key changes that address, and every paired device must pair again.';
 
   @override
   String get remoteSyncResetKey => 'Reset key';
@@ -21199,7 +21005,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteSyncResetBody =>
-      'This device gets a new remote address. Devices paired over remote sync must pair again; local network sync is not affected.';
+      'This device gets a new remote address, and every paired device must pair again.';
 
   @override
   String get remoteSyncResetDone => 'Remote key reset';
@@ -21221,7 +21027,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteSyncAboutTransport =>
-      'Most of the time devices connect directly through NAT traversal, just like local network sync. When that fails, data is relayed through Tailscale\'s public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.';
+      'Most of the time devices connect directly through NAT traversal. When that fails, data is relayed through Tailscale\'s public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.';
 
   @override
   String get remoteSyncContactUs => 'Contact us';
@@ -22057,4 +21863,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantHarnessWebUiUrlLabel =>
       'Enter the DeepSeek Harness WebUI access link';
+
+  @override
+  String remoteSyncPathDirect(int ms) {
+    return 'Direct · $ms ms';
+  }
+
+  @override
+  String remoteSyncPathRelay(String region, int ms) {
+    return 'Relay $region · $ms ms';
+  }
 }

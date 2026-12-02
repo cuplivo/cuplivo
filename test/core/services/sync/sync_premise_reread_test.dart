@@ -37,6 +37,8 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+import 'sync_test_support.dart';
+
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
 
@@ -70,7 +72,12 @@ class _Side {
   late final SyncStore store;
   late final SyncDataPlane dataPlane;
   late final SyncEngine engine;
-  int port = 0;
+
+  /// This device's loopback transport and the address peers dial it by. The
+  /// address is the fake tunnel's, never a real tailcat one.
+  late final LoopbackTailcatTransport transport;
+  late final String address;
+  late final ServerSocket listener;
 
   /// Runs once, at the one moment a session has packed its business rows and
   /// has not yet advanced the checkpoint for them — the window in which a user
@@ -91,13 +98,21 @@ class _Side {
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = SyncStore(dir);
     dataPlane = _PremisePlane(this);
+    transport = LoopbackTailcatTransport();
+    address = testTailcatAddress(label);
     engine = SyncEngine(
       identity: identity,
       store: store,
       dataPlane: dataPlane,
+      transport: transport,
       onStateChanged: () {},
     );
-    port = await engine.start(preferredPort: 0);
+    // In production the provider sets this from the running service; a pairing
+    // request advertises it so the responder can dial back.
+    engine.localAddress = address;
+    listener = await bindTestListener();
+    transport.registerListener(address, listener);
+    await engine.start(listener);
   }
 
   Future<SyncPeerRecord> peer(_Side other) async {
@@ -214,8 +229,12 @@ void main() {
     await a.start(root);
     final b = _Side('b');
     await b.start(root);
+    // Both directions of the loopback tunnel: the pairing dials b's address,
+    // and b's reverse dial (blob and workspace pulls) comes back to a's.
+    a.transport.registerListener(b.address, b.listener);
+    b.transport.registerListener(a.address, a.listener);
     final pin = b.engine.openPairing();
-    await a.engine.pairWith(host: '127.0.0.1', port: b.port, pin: pin);
+    await a.engine.pairWithAddress(address: b.address, pin: pin);
     addTearDown(() async {
       await a.dispose();
       await b.dispose();

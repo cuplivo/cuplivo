@@ -165,7 +165,7 @@ class WorldBookProvider with ChangeNotifier {
     return result;
   }
 
-  /// Re-reads world books after LAN sync wrote them outside this provider.
+  /// Re-reads world books after sync wrote them outside this provider.
   Future<void> reloadAfterExternalChange() async {
     await loadAll();
     notifyListeners();

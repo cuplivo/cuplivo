@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart'
 /// registered with the OS, so it is deliberately not accepted here.
 ///
 /// A link is a pointer, not a copy: it resolves only where the conversation
-/// exists — the install that copied it, or a device LAN sync carried it to
+/// exists — the install that copied it, or a device sync carried it to
 /// (merged rows keep their ids). The same URL crosses the mobile bridges whole, so
 /// the Live Activity widget's id and a copied link are read by one grammar.
 class ConversationLink {

@@ -24,7 +24,7 @@ bool isSafePathSegment(String segment) {
 /// Whether [id] may name a directory under `<appData>/workspaces`.
 ///
 /// This device creates workspace ids as UUIDs, but an id also arrives from the
-/// wire (LAN sync) and from a backup. It is a single path segment or it is not
+/// wire (sync) and from a backup. It is a single path segment or it is not
 /// a workspace id at all: `..` would name a directory *outside* the managed
 /// tree, which the file plane would then index, advertise to the peer and — on
 /// a delete — remove recursively.
@@ -168,7 +168,7 @@ class AppDirectories {
   /// storage-space report measures it by name while walking that root.
   static const recycleDirName = 'recycle';
 
-  /// LAN sync device state: `<appData>/sync` (identity, peers, checkpoints).
+  /// sync device state: `<appData>/sync` (identity, peers, checkpoints).
   /// Deliberately outside the backup face — the device private key and the
   /// per-peer checkpoints are device-local by definition (ADR-0003).
   static Future<Directory> getSyncDirectory() => _ensureSubdir(syncDirName);

@@ -1,4 +1,4 @@
-/// The raw SQLite column list of every table LAN sync may write, keyed by table
+/// The raw SQLite column list of every table sync may write, keyed by table
 /// name. It exists so a wire row can never steer SQL: statements are built from
 /// these names (which are schema facts) and the row map only supplies values,
 /// so a peer cannot smuggle a column or a clause in through a crafted key.

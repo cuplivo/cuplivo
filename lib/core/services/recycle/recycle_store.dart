@@ -77,7 +77,7 @@ enum RecycleOrigin {
   /// A delete this device performed (its own UI, or a cascade it ran).
   local('local'),
 
-  /// A change that arrived over LAN sync.
+  /// A change that arrived over sync.
   remote('remote');
 
   const RecycleOrigin(this.wire);

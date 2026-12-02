@@ -244,11 +244,17 @@ void main() {
       expect(endpoint, isNot(contains(address)));
       expect(endpoint, contains('tcat:<redacted>'));
 
-      final uri = LogRedactor.redactText(
-        'HttpException: closed, uri = https://$address:9527/sync/hello',
-      );
-      expect(uri, isNot(contains(address)));
-      expect(uri, contains('https://<redacted>:9527'));
+      // A pairing payload is the other place the address is written down.
+      final qr = LogRedactor.redactText('scanned cuplivo-tailcat:v1:$address');
+      expect(qr, isNot(contains(address)));
+      expect(qr, contains('cuplivo-tailcat:<redacted>'));
+
+      // The client dials the fixed surrogate host, not the address, so an
+      // address-shaped URL is not something sync produces and cannot leak from
+      // it: the redactor leaves it alone rather than pretending otherwise.
+      const uri =
+          'HttpException: closed, uri = https://tailcat:9527/sync/hello';
+      expect(LogRedactor.redactText(uri), uri);
     });
 
     test('leaves a LAN URL and an already-redacted endpoint unchanged', () {

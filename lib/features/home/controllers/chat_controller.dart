@@ -90,7 +90,7 @@ class ChatController extends ChangeNotifier {
 
   /// Per conversation, the [ChatService.externalWriteRevision] the loaded
   /// window was built from. A window holding fewer than the service's count was
-  /// written into by LAN sync since it was rendered and is rebuilt on the next
+  /// written into by sync since it was rendered and is rebuilt on the next
   /// notification.
   final Map<String, int> _renderedExternalRevisions = <String, int>{};
 
@@ -143,7 +143,7 @@ class ChatController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // The conversation still exists, but an external writer (LAN sync's apply)
+    // The conversation still exists, but an external writer (sync's apply)
     // may have written into it: the loaded window is a snapshot, so it has to be
     // rebuilt or the user keeps reading pre-sync content until they leave the
     // conversation and come back. The counter is compared against the one the
@@ -161,7 +161,7 @@ class ChatController extends ChangeNotifier {
     unawaited(_reloadAfterExternalWrite(conversation.id));
   }
 
-  /// Rebuilds the loaded window after LAN sync wrote into [conversationId], and
+  /// Rebuilds the loaded window after sync wrote into [conversationId], and
   /// refreshes the conversation row the page renders outside the window (title,
   /// pin, timestamps).
   ///

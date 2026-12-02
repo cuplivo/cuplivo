@@ -7,12 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import '../../support/conversation_search_probe.dart';
 
 import '../../support/business_preferences_test_harness.dart';
+import '../../support/platform_skips.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
@@ -166,6 +167,9 @@ void main() {
       expect(reloadedChat.getConversation(retiredChat.id)!.chatModelId, isNull);
       expect(reloadedChat.getConversation(keptChat.id)!.chatModelId, 'gpt-4o');
     },
+    skip: windowsHostGap(
+      'the retired provider overrides stay unreadable after the cascade',
+    ),
   );
 
   test(

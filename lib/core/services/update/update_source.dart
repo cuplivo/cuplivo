@@ -90,9 +90,10 @@ class UpdateSource {
     final json = kDebugMode && local.isNotEmpty
         ? jsonDecode(await File(local).readAsString()) as Map<String, dynamic>
         : await _json(
-            Uri.https('kelivo.psycheas.top', '/release.json', {
-              'kelivo': DateTime.now().millisecondsSinceEpoch.toString(),
-            }),
+            Uri.https(
+              'github.com',
+              '/cuplivo/cuplivo/releases/latest/download/release.json',
+            ),
           );
     final manifest = UpdateManifest.fromJson(json);
     if (UpdateManifest.compareVersions(manifest.version, currentVersion) <= 0) {

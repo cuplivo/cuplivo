@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/providers/mcp_provider.dart';
-import 'package:Kelivo/core/services/auth/oauth_callback.dart';
-import 'package:Kelivo/core/services/mcp/mcp_oauth_service.dart';
+import 'package:Cuplivo/core/providers/mcp_provider.dart';
+import 'package:Cuplivo/core/services/auth/oauth_callback.dart';
+import 'package:Cuplivo/core/services/mcp/mcp_oauth_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -1782,8 +1782,16 @@ class _MockMcpServer {
     for (final response in _openStreams) {
       unawaited(response.close());
     }
-    await _server.close(force: true);
-    await _serving.timeout(const Duration(seconds: 1), onTimeout: () {});
+    // A client can still be reading when the case ends; the forced close then
+    // surfaces here as a socket error rather than as a product assertion.
+    try {
+      await _server.close(force: true);
+      await _serving.timeout(const Duration(seconds: 1), onTimeout: () {});
+    } on HttpException {
+      // The connection was already gone.
+    } on SocketException {
+      // The connection was already gone.
+    }
   }
 
   Future<void> _serve() async {

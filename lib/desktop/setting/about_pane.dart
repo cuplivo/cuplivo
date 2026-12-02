@@ -6,19 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../icons/lucide_adapter.dart' as lucide;
 import '../../l10n/app_localizations.dart';
-import '../../core/providers/settings_provider.dart';
-import '../../core/services/haptics.dart';
 import '../../features/settings/pages/debug_page.dart';
 import '../../features/dev/pages/markdown_playground_page.dart';
 import '../../shared/widgets/qq_group_join_sheet.dart';
-import '../../shared/widgets/snackbar.dart';
 import '../../theme/app_font_weights.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 class DesktopAboutPane extends StatefulWidget {
   const DesktopAboutPane({super.key});
@@ -34,8 +30,6 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
   String _buildNumber = '';
   String _systemInfo = '';
   _InfoLoadState _infoLoadState = _InfoLoadState.loading;
-  int _appNameTapCount = 0;
-  DateTime? _lastAppNameTap;
 
   @override
   void initState() {
@@ -83,30 +77,6 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
     } catch (_) {
       await launchUrl(uri);
     }
-  }
-
-  Future<void> _onAppNameTap() async {
-    final now = DateTime.now();
-    if (_lastAppNameTap == null ||
-        now.difference(_lastAppNameTap!) > const Duration(seconds: 2)) {
-      _appNameTapCount = 0;
-    }
-    _lastAppNameTap = now;
-    _appNameTapCount++;
-    if (_appNameTapCount < 7) return;
-
-    _appNameTapCount = 0;
-    Haptics.medium();
-    final added = await context.read<SettingsProvider>().unlockKelivoSearch();
-    if (!mounted) return;
-    final l10n = AppLocalizations.of(context)!;
-    showAppSnackBar(
-      context,
-      message: added
-          ? l10n.aboutPageKelivoSearchUnlocked
-          : l10n.aboutPageKelivoSearchAlreadyUnlocked,
-      type: NotificationType.success,
-    );
   }
 
   @override
@@ -175,7 +145,6 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
                         systemDetail,
                       )
                     : systemDetail,
-                onNameTap: _onAppNameTap,
                 onIconLongPress: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const DebugPage()),
@@ -212,15 +181,14 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
                   _DeskNavRowSvg(
                     svgAsset: 'assets/icons/github.svg',
                     label: l10n.aboutPageGithub,
-                    onTap: () =>
-                        _openUrl('https://github.com/Chevey339/kelivo'),
+                    onTap: () => _openUrl('https://github.com/cuplivo/cuplivo'),
                   ),
                   const _DeskRowDivider(),
                   _DeskNavRow(
                     icon: lucide.Lucide.FileText,
                     label: l10n.aboutPageLicense,
                     onTap: () => _openUrl(
-                      'https://github.com/Chevey339/kelivo/blob/master/LICENSE',
+                      'https://github.com/cuplivo/cuplivo/blob/master/LICENSE',
                     ),
                   ),
                   const _DeskRowDivider(),
@@ -253,15 +221,10 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
 }
 
 class _AppHeaderCard extends StatefulWidget {
-  const _AppHeaderCard({
-    required this.description,
-    this.onIconLongPress,
-    this.onNameTap,
-  });
+  const _AppHeaderCard({required this.description, this.onIconLongPress});
 
   final String description;
   final VoidCallback? onIconLongPress;
-  final VoidCallback? onNameTap;
 
   @override
   State<_AppHeaderCard> createState() => _AppHeaderCardState();
@@ -330,16 +293,12 @@ class _AppHeaderCardState extends State<_AppHeaderCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: widget.onNameTap,
-                          child: Text(
-                            l10n.aboutPageAppName,
-                            key: const ValueKey('about-page-app-name'),
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: AppFontWeights.emphasis,
-                            ),
+                        Text(
+                          l10n.aboutPageAppName,
+                          key: const ValueKey('about-page-app-name'),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: AppFontWeights.emphasis,
                           ),
                         ),
                         const SizedBox(height: 4),

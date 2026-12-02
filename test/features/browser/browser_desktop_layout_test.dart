@@ -1,15 +1,15 @@
-import 'package:Kelivo/features/browser/widgets/browser_agent_status_chip.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/features/browser/widgets/browser_agent_status_chip.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/features/browser/pages/browser_desktop_layout.dart';
-import 'package:Kelivo/features/browser/widgets/browser_desktop_toolbar.dart';
-import 'package:Kelivo/features/browser/widgets/browser_tabs.dart';
-import 'package:Kelivo/features/browser/widgets/browser_glass.dart';
-import 'package:Kelivo/features/browser/models/browser_models.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/features/browser/pages/browser_desktop_layout.dart';
+import 'package:Cuplivo/features/browser/widgets/browser_desktop_toolbar.dart';
+import 'package:Cuplivo/features/browser/widgets/browser_tabs.dart';
+import 'package:Cuplivo/features/browser/widgets/browser_glass.dart';
+import 'package:Cuplivo/features/browser/models/browser_models.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 import '../../support/business_test_harness.dart';
@@ -113,6 +113,10 @@ void main() {
         windowChannel,
         (call) async {
           calls.add(call.method);
+          // window_manager 0.5.2's `startDragging` asks `isFullScreen` first on
+          // Windows hosts; an unanswered channel hands back null and the await
+          // then throws instead of starting the drag.
+          if (call.method == 'isFullScreen') return false;
           return null;
         },
       );

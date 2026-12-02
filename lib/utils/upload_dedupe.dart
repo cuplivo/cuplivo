@@ -177,7 +177,14 @@ class UploadDedupe {
     return _sha256Bytes(bytes);
   }
 
-  static String _key(String path) => p.normalize(p.absolute(path));
+  /// Two spellings of one Windows path — `C:/a` from the canonical form and
+  /// `C:\a` from `File.path`, in any case — are the same file to the
+  /// filesystem, so they must not produce two marks here. On POSIX the join is
+  /// the identity.
+  static String _key(String path) {
+    final joined = p.joinAll(p.split(p.absolute(path)));
+    return Platform.isWindows ? joined.toLowerCase() : joined;
+  }
 }
 
 List<int> _sha256Bytes(Uint8List bytes) => sha256.convert(bytes).bytes;

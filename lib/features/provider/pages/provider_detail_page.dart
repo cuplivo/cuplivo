@@ -47,8 +47,8 @@ import '../../provider/widgets/provider_balance_badge.dart';
 import '../../provider/widgets/provider_avatar.dart';
 import '../../../utils/model_grouping.dart';
 import '../../../theme/app_font_weights.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
-import 'package:Kelivo/shared/widgets/section_card.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/shared/widgets/section_card.dart';
 
 class ProviderDetailPage extends StatefulWidget {
   const ProviderDetailPage({
@@ -742,8 +742,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         // Top iOS-style section card for key settings
         SectionCard(
           children: [
-            if (!_cfg.isFal && widget.keyName.toLowerCase() != 'kelivoin')
-              _providerKindRow(context),
+            if (!_cfg.isFal) _providerKindRow(context),
             _providerGroupRow(context, groupName: groupName),
             _iosRow(
               context,
@@ -921,13 +920,11 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
           label: l10n.providerDetailPageNameLabel,
           controller: _nameCtrl,
           hint: widget.displayName,
-          enabled: widget.keyName.toLowerCase() != 'kelivoin',
           onChanged: (_) => _save(),
         ),
         const SizedBox(height: 12),
         if (!(_kind == ProviderKind.google && _vertexAI)) ...[
-          if (widget.keyName.toLowerCase() != 'kelivoin' &&
-              !_multiKeyEnabled) ...[
+          if (!_multiKeyEnabled) ...[
             _inputRow(
               context,
               label: l10n.multiKeyPageKey,
@@ -962,14 +959,10 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
             onDetachedUndo: (bare, replaced) =>
                 undoSavedProviderUrl(sp, widget.keyName, bare, replaced),
             restoreDefault: SettingsProvider.isBuiltInProvider(widget.keyName),
-            enabled: widget.keyName.toLowerCase() != 'kelivoin',
             onCommit: _applyBaseUrlCommit,
           ),
         ],
-        if (_kind == ProviderKind.openai &&
-            !_cfg.isFal &&
-            widget.keyName.toLowerCase() != 'kelivoin' &&
-            !_useResp) ...[
+        if (_kind == ProviderKind.openai && !_cfg.isFal && !_useResp) ...[
           const SizedBox(height: 12),
           _inputRow(
             context,

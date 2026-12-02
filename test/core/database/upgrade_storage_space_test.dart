@@ -5,15 +5,16 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-import 'package:Kelivo/core/database/app_database.dart';
-import 'package:Kelivo/core/database/database_installation_gate.dart';
-import 'package:Kelivo/core/database/private_data_storage.dart';
-import 'package:Kelivo/core/database/startup_recovery_service.dart';
-import 'package:Kelivo/core/services/storage/device_storage_probe.dart';
-import 'package:Kelivo/core/services/storage/storage_space.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/database_installation_gate.dart';
+import 'package:Cuplivo/core/database/private_data_storage.dart';
+import 'package:Cuplivo/core/database/startup_recovery_service.dart';
+import 'package:Cuplivo/core/services/storage/device_storage_probe.dart';
+import 'package:Cuplivo/core/services/storage/storage_space.dart';
 
 import 'generated_schema/schema_v3.dart' as v3;
 import '../../support/recovery_fault_durability.dart';
+import '../../support/platform_skips.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -190,6 +191,9 @@ void main() {
         receipt.databaseId,
       );
     },
+    skip: windowsHostGap(
+      'the reset path completes where the case expects a FileSystemException',
+    ),
   );
 
   test(

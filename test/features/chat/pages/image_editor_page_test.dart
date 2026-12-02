@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'package:provider/provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import '../../../support/business_test_harness.dart';
+import '../../../support/temp_directory_cleanup.dart';
 import 'dart:io';
-import 'package:Kelivo/core/models/image_edit_document.dart';
-import 'package:Kelivo/features/chat/pages/image_editor_page.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Cuplivo/core/models/image_edit_document.dart';
+import 'package:Cuplivo/features/chat/pages/image_editor_page.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +24,11 @@ void main() {
     path = '${directory.path}/source.png';
     await File(path).writeAsBytes(image.encodePng(bitmap));
   });
-  tearDown(() async => directory.delete(recursive: true));
+  // The editor's decoded bitmap outlives the last frame on Windows, so the
+  // unlink cannot win the race; see the helper's doc comment.
+  tearDown(
+    () => deleteDirectoryWhenReleased(directory, keepLockedLeftovers: true),
+  );
 
   Future<void> open(
     WidgetTester tester, {

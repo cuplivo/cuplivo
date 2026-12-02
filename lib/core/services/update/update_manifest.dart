@@ -36,7 +36,7 @@ class UpdatePlatform {
 
   static Future<UpdatePlatform> detect() async {
     const skia = bool.fromEnvironment('KELIVO_NO_IMPELLER');
-    if (Platform.isIOS) return const UpdatePlatform(UpdateTarget.appStore);
+    if (Platform.isIOS) return const UpdatePlatform(UpdateTarget.releasePage);
     if (Platform.isMacOS) {
       return const UpdatePlatform(UpdateTarget.macos, noImpeller: skia);
     }
@@ -211,33 +211,35 @@ class UpdateManifest {
     final id = '$version+$build';
     final suffix = platform.noImpeller ? '-NoImpeller' : '';
     return switch (platform.target) {
-      UpdateTarget.macos => 'Kelivo_macos_$id$suffix.dmg',
-      UpdateTarget.windowsSetup => 'Kelivo_windows_$id${suffix}_setup.exe',
-      UpdateTarget.windowsPortable => 'Kelivo_windows_$id$suffix.zip',
+      UpdateTarget.macos => 'Cuplivo_macos_$id$suffix.dmg',
+      UpdateTarget.windowsSetup => 'Cuplivo_windows_$id${suffix}_setup.exe',
+      UpdateTarget.windowsPortable => 'Cuplivo_windows_$id$suffix.zip',
       UpdateTarget.linuxAppImage =>
-        'Kelivo-$id$suffix-${platform.arch}.AppImage',
-      UpdateTarget.linuxDeb => 'Kelivo_linux_$id${suffix}_${platform.arch}.deb',
-      UpdateTarget.linuxRpm => 'Kelivo_linux_$id$suffix.rpm',
-      UpdateTarget.linuxTarGz => 'Kelivo_linux_$id$suffix.tar.gz',
-      UpdateTarget.android => 'Kelivo_android_${id}_${platform.arch}.apk',
+        'Cuplivo-$id$suffix-${platform.arch}.AppImage',
+      UpdateTarget.linuxDeb =>
+        'Cuplivo_linux_$id${suffix}_${platform.arch}.deb',
+      UpdateTarget.linuxRpm => 'Cuplivo_linux_$id$suffix.rpm',
+      UpdateTarget.linuxTarGz => 'Cuplivo_linux_$id$suffix.tar.gz',
+      UpdateTarget.android => 'Cuplivo_android_${id}_${platform.arch}.apk',
       UpdateTarget.appStore || UpdateTarget.releasePage => null,
     };
   }
 
   Uri get releasePage =>
-      Uri.https('github.com', '/Chevey339/kelivo/releases/tag/v$version');
-  static final downloadPage = Uri.https('kelivo.psycheas.top', '/downloads');
+      Uri.https('github.com', '/cuplivo/cuplivo/releases/tag/v$version');
+  static final downloadPage = Uri.https(
+    'github.com',
+    '/cuplivo/cuplivo/releases',
+  );
   static final appStore = Uri.https('apps.apple.com', '/app/id6752122930');
   List<Uri> packageUrls(UpdatePlatform platform) {
     final name = filename(platform);
     if (name == null) return const [];
     return [
-      Uri.https('kelivo.psycheas.top', '/dl/v$version/$name'),
-      if (!platform.target.isLinuxManualPackage)
-        Uri.https(
-          'github.com',
-          '/Chevey339/kelivo/releases/download/v$version/$name',
-        ),
+      Uri.https(
+        'github.com',
+        '/cuplivo/cuplivo/releases/download/v$version/$name',
+      ),
     ];
   }
 }

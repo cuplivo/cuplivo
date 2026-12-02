@@ -4,15 +4,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/models/chat_input_data.dart';
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/storage/windows_data_directory.dart';
-import 'package:Kelivo/desktop/windows_paste_fix.dart';
-import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
-import 'package:Kelivo/icons/lucide_adapter.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/utils/image_compressor.dart';
+import 'package:Cuplivo/core/models/chat_input_data.dart';
+import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/storage/windows_data_directory.dart';
+import 'package:Cuplivo/desktop/windows_paste_fix.dart';
+import 'package:Cuplivo/features/home/widgets/chat_input_bar.dart';
+import 'package:Cuplivo/icons/lucide_adapter.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/utils/image_compressor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -918,7 +918,7 @@ void main() {
     await tester.tap(find.byIcon(Lucide.ArrowUp));
     await tester.pumpAndSettle();
 
-    expect(submitted?.imagePaths.single, product.path);
+    expect(p.equals(submitted!.imagePaths.single, product.path), isTrue);
     expect(await fileExists(tester, source), isTrue);
 
     controller.dispose();
@@ -965,10 +965,12 @@ void main() {
     for (var remaining = 1; remaining >= 0; remaining--) {
       await tester.tap(find.byKey(const ValueKey('chat-input-image-remove:0')));
       await tester.pumpAndSettle();
-      expect(
-        changedDraft!.imagePaths,
-        sources.skip(2 - remaining).map((f) => f.path),
-      );
+      final expected = sources.skip(2 - remaining).map((f) => f.path).toList();
+      final actual = changedDraft!.imagePaths;
+      expect(actual.length, expected.length);
+      for (var i = 0; i < expected.length; i++) {
+        expect(p.equals(actual[i], expected[i]), isTrue);
+      }
       expect(controller.text, 'history caption');
       expect(submissions, 0);
       expect(tester.takeException(), isNull);
@@ -1141,7 +1143,7 @@ void main() {
       final subscription = uploadDir
           .watch(events: FileSystemEvent.create | FileSystemEvent.delete)
           .listen((event) {
-            if (event.path != product.path) return;
+            if (!p.equals(event.path, product.path)) return;
             if (event.type == FileSystemEvent.create) {
               sawProductCreated = true;
             } else if (event.type == FileSystemEvent.delete &&

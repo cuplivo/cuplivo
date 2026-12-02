@@ -11,9 +11,9 @@ import '../../intelligent_ui/models/ui_context_attachment.dart';
 import '../../intelligent_ui/host/ui_composer_context_chip.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../theme/app_semantic_colors.dart';
-import 'package:Kelivo/features/chat/widgets/tool_permission_widgets.dart';
+import 'package:Cuplivo/features/chat/widgets/tool_permission_widgets.dart';
 import '../services/composer_clipboard.dart';
-import 'package:Kelivo/shared/text_input/message_editing_controller.dart';
+import 'package:Cuplivo/shared/text_input/message_editing_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/rendering.dart';
@@ -68,7 +68,7 @@ import '../../../shared/widgets/app_text_selection_toolbar.dart';
 import '../services/context_usage_service.dart';
 import '../services/composer_document_route.dart';
 import '../../../core/services/chat/document_text_extractor.dart';
-import 'package:Kelivo/theme/app_font_weights.dart';
+import 'package:Cuplivo/theme/app_font_weights.dart';
 import '../../../core/models/composer_draft.dart';
 import '../../../core/database/composer_draft_store.dart';
 
@@ -4129,6 +4129,12 @@ class _ChatInputBarState extends State<ChatInputBar>
     Iterable<String> paths,
   ) async {
     if (paths.isEmpty) return;
+    // A decoded preview maps the file, and Windows will not unlink a mapped
+    // file; both branches below delete through `UploadDedupe`, so the cache
+    // entry has to go first.
+    for (final path in paths) {
+      await FileImage(File(path)).evict();
+    }
     try {
       final store = target._root.draftStore;
       final owner = target._owner ?? target._root.draftOwnerId;
@@ -4138,9 +4144,11 @@ class _ChatInputBarState extends State<ChatInputBar>
         final directory = await target.uploadDirectory();
         for (final path in paths.toSet()) {
           if (p.isWithin(directory.path, path) &&
-              !_docs.any((doc) => doc.path == path) &&
+              !_docs.any((doc) => p.equals(doc.path, path)) &&
               !_images.any(
-                (image) => image.path == path || image.sourcePath == path,
+                (image) =>
+                    p.equals(image.path, path) ||
+                    p.equals(image.sourcePath ?? '', path),
               )) {
             await UploadDedupe.deleteIfUnshared(path);
           }

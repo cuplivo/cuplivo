@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/services/workspace/workspace_text_file.dart';
-import 'package:Kelivo/core/services/workspace/workspace_file_permissions.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_text_file.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_file_permissions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

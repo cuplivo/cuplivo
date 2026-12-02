@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:Kelivo/shared/utils/save_file_picker.dart';
+import 'package:Cuplivo/shared/utils/save_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -144,6 +144,11 @@ void main() {
         );
         expect(await source.readAsString(), 'hello 世界');
       },
+      // NTFS strips the trailing space, so `'${source.path} '` and `source`
+      // are one file here; the case is about a POSIX-only name.
+      skip: Platform.isWindows
+          ? 'Windows file names cannot end in a space'
+          : null,
     );
   }
 

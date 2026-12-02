@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:Kelivo/core/services/workspace/workspace_paths.dart';
-import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_paths.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
 
 void main() {
   late Directory tmp;
@@ -179,11 +179,16 @@ void main() {
         p.canonicalize(p.join(session.path, 'out')),
       );
       final climb = List<String>.filled(24, '..').join('/');
-      expect(paths.normalizeCwd('$climb/etc'), p.canonicalize('/etc'));
+      // Climbing out of a workspace lands on that workspace's drive root, not
+      // on whatever drive the test process happens to start from.
+      expect(
+        paths.normalizeCwd('$climb/etc'),
+        p.canonicalize(p.join(p.rootPrefix(workspace.path), 'etc')),
+      );
     });
 
     test('system temp is outside the conversation temporary zone', () {
-      expect(paths.tmpHostRoot, p.join(session.path, 'tmp'));
+      expect(p.equals(paths.tmpHostRoot, p.join(session.path, 'tmp')), isTrue);
       expect(
         paths.resolve('../x.txt', cwd: workspace.path).zone,
         WorkspaceZone.outside,

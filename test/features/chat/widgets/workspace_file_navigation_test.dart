@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:Kelivo/features/chat/widgets/produced_files_row.dart';
-import 'package:Kelivo/features/workspace/widgets/files/workspace_file_thumbnail.dart';
+import 'package:Cuplivo/features/chat/widgets/produced_files_row.dart';
+import 'package:Cuplivo/features/workspace/widgets/files/workspace_file_thumbnail.dart';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -9,22 +9,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
-import 'package:Kelivo/core/database/app_database.dart';
-import 'package:Kelivo/core/database/extension_entity_store.dart';
-import 'package:Kelivo/core/models/conversation.dart';
-import 'package:Kelivo/core/models/workspace.dart';
-import 'package:Kelivo/core/models/workspace_binding.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/providers/workspace_provider.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/core/services/workspace/workspace_tool_metadata.dart';
-import 'package:Kelivo/features/chat/widgets/workspace_tool_ui.dart';
-import 'package:Kelivo/features/workspace/widgets/files/file_browser.dart';
-import 'package:Kelivo/features/workspace/widgets/preview/file_preview.dart';
-import 'package:Kelivo/features/workspace/widgets/preview/code_file_preview.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/markdown/markdown_with_code_highlight.dart';
-import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/extension_entity_store.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/models/workspace.dart';
+import 'package:Cuplivo/core/models/workspace_binding.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/providers/workspace_provider.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_tool_metadata.dart';
+import 'package:Cuplivo/features/chat/widgets/workspace_tool_ui.dart';
+import 'package:Cuplivo/features/workspace/widgets/files/file_browser.dart';
+import 'package:Cuplivo/features/workspace/widgets/preview/file_preview.dart';
+import 'package:Cuplivo/features/workspace/widgets/preview/code_file_preview.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/markdown/markdown_with_code_highlight.dart';
+import 'package:Cuplivo/shared/widgets/snackbar.dart';
 
 import '../../../support/business_test_harness.dart';
 import '../../../support/file_browser_test_helpers.dart';
@@ -140,11 +140,14 @@ void main() {
       await settle(tester);
       expect(find.byType(FilePreviewFrame), findsOneWidget);
       expect(
-        tester
-            .widget<FilePreviewFrame>(find.byType(FilePreviewFrame))
-            .file
-            .path,
-        p.join(root.path, 'note.txt'),
+        p.equals(
+          tester
+              .widget<FilePreviewFrame>(find.byType(FilePreviewFrame))
+              .file
+              .path,
+          p.join(root.path, 'note.txt'),
+        ),
+        isTrue,
       );
       expect(tester.takeException(), isNull);
     },
@@ -182,10 +185,16 @@ void main() {
         expect(find.byType(FileBrowser), findsOneWidget);
         final browser = tester.widget<FileBrowser>(find.byType(FileBrowser));
         expect(browser.readOnly, isTrue);
-        expect(browser.root.path, p.join(root.path, 'folder'));
         expect(
-          browser.modelPathOf(p.join(root.path, 'folder', 'child.txt')),
-          p.join(root.path, 'folder', 'child.txt'),
+          p.equals(browser.root.path, p.join(root.path, 'folder')),
+          isTrue,
+        );
+        expect(
+          p.equals(
+            browser.modelPathOf(p.join(root.path, 'folder', 'child.txt')),
+            p.join(root.path, 'folder', 'child.txt'),
+          ),
+          isTrue,
         );
         expect(find.text('child.txt'), findsOneWidget);
         Navigator.of(tester.element(find.byType(FileBrowser))).pop();
@@ -233,7 +242,7 @@ void main() {
       await settle(tester);
 
       final browser = tester.widget<FileBrowser>(find.byType(FileBrowser));
-      expect(browser.root.path, p.join(root.path, 'folder'));
+      expect(p.equals(browser.root.path, p.join(root.path, 'folder')), isTrue);
       expect(browser.rootLabel, folderPath);
     },
     variant: const TargetPlatformVariant({
@@ -280,11 +289,14 @@ void main() {
     await settle(tester);
     expect(find.byType(WorkspaceFileThumbnail), findsOneWidget);
     expect(
-      tester
-          .widget<WorkspaceFileThumbnail>(find.byType(WorkspaceFileThumbnail))
-          .entry
-          .hostPath,
-      imageFile.path,
+      p.equals(
+        tester
+            .widget<WorkspaceFileThumbnail>(find.byType(WorkspaceFileThumbnail))
+            .entry
+            .hostPath,
+        imageFile.path,
+      ),
+      isTrue,
     );
     expect(tester.takeException(), isNull);
   });

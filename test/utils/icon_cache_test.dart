@@ -4,13 +4,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:Kelivo/utils/icon_cache.dart';
-import 'package:Kelivo/utils/avatar_cache.dart';
+import 'package:Cuplivo/utils/icon_cache.dart';
+import 'package:Cuplivo/utils/avatar_cache.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.root);
@@ -234,7 +235,10 @@ void main() {
       await restored.parent.create(recursive: true);
       await File(stored).copy(restored.path);
       PathProviderPlatform.instance = _Paths('${directory.path}/after');
-      expect(await IconCache.localPath(name), restored.path);
+      expect(
+        p.equals((await IconCache.localPath(name))!, restored.path),
+        isTrue,
+      );
       expect(await restored.readAsBytes(), png);
       expect(await IconCache.localPath('../upload.png'), isNull);
     },

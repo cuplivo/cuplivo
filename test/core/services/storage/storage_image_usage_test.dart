@@ -4,15 +4,16 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:Kelivo/core/models/avatar_config.dart';
-import 'package:Kelivo/core/models/message_part.dart';
-import 'package:Kelivo/utils/icon_cache.dart';
-import 'package:Kelivo/core/services/storage/storage_attachment_usage.dart';
-import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
-import 'package:Kelivo/features/search/widgets/search_service_avatar.dart';
-import 'package:Kelivo/utils/app_directories.dart';
-import 'package:Kelivo/utils/markdown_media_sanitizer.dart';
-import 'package:Kelivo/utils/sandbox_path_resolver.dart';
+import 'package:path/path.dart' as p;
+import 'package:Cuplivo/core/models/avatar_config.dart';
+import 'package:Cuplivo/core/models/message_part.dart';
+import 'package:Cuplivo/utils/icon_cache.dart';
+import 'package:Cuplivo/core/services/storage/storage_attachment_usage.dart';
+import 'package:Cuplivo/core/services/storage/storage_usage_service.dart';
+import 'package:Cuplivo/features/search/widgets/search_service_avatar.dart';
+import 'package:Cuplivo/utils/app_directories.dart';
+import 'package:Cuplivo/utils/markdown_media_sanitizer.dart';
+import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
 
@@ -273,7 +274,8 @@ void main() {
       for (final entry in entries) {
         expect(
           entry.imageKind,
-          entry.path == code.path || entry.path == inlineCode.path
+          p.equals(entry.path, code.path) ||
+                  p.equals(entry.path, inlineCode.path)
               ? isNull
               : StorageImageKind.chat,
           reason: entry.name,
@@ -309,15 +311,17 @@ void main() {
       ]);
 
       final images = await StorageUsageService.listUploadEntries(images: true);
-      expect(images.single.path, image.path);
+      expect(p.equals(images.single.path, image.path), isTrue);
       expect(images.single.isInUse, isTrue);
       expect(images.single.imageKind, StorageImageKind.tool);
       final files = await StorageUsageService.listUploadEntries(images: false);
-      final document = files.singleWhere((entry) => entry.path == pdf.path);
+      final document = files.singleWhere(
+        (entry) => p.equals(entry.path, pdf.path),
+      );
       expect(document.isInUse, isTrue);
       expect(document.conversations.values, ['Images']);
       expect(
-        files.singleWhere((entry) => entry.path == unused.path).isInUse,
+        files.singleWhere((entry) => p.equals(entry.path, unused.path)).isInUse,
         isFalse,
       );
 
@@ -388,7 +392,7 @@ void main() {
         ),
       ]);
       final files = await StorageUsageService.listUploadEntries(images: false);
-      expect(files.single.path, unused.path);
+      expect(p.equals(files.single.path, unused.path), isTrue);
       expect(files.single.isInUse, isFalse);
       expect(
         await StorageUsageService.deleteUploadFiles([
@@ -424,7 +428,7 @@ void main() {
       final entries = await StorageUsageService.listUploadEntries(
         images: false,
       );
-      expect(entries.single.path, path);
+      expect(p.equals(entries.single.path, path), isTrue);
       expect(entries.single.isInUse, isTrue);
       expect(
         await StorageUsageService.deleteUploadFiles([path], images: false),
@@ -460,7 +464,7 @@ void main() {
         ]),
       );
       final entries = await StorageUsageService.listUploadEntries(images: true);
-      expect(entries.single.path, path);
+      expect(p.equals(entries.single.path, path), isTrue);
       expect(entries.single.isInUse, isTrue);
       expect(
         await StorageUsageService.deleteUploadFiles([path], images: true),

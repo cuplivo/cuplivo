@@ -503,10 +503,14 @@ class ComposerDraftStore extends ChangeNotifier {
     );
   }
 
-  bool sameOwnedFile(String id, String stored, String source) =>
-      stored == source ||
-      stored ==
-          _ownedPaths['$id\u0000${SandboxPathResolver.resolveForIo(source)}'];
+  bool sameOwnedFile(String id, String stored, String source) {
+    // One file, two spellings: the map records whatever `ownFile` resolved, and
+    // the caller may hold the other separator.
+    if (p.equals(stored, source)) return true;
+    final owned =
+        _ownedPaths['$id\u0000${SandboxPathResolver.resolveForIo(source)}'];
+    return owned != null && p.equals(stored, owned);
+  }
 
   Future<String> ownFile(String id, String path) async {
     if (path.startsWith('data:') ||
@@ -1037,8 +1041,12 @@ class ComposerDraftStore extends ChangeNotifier {
         if (draft == null || suspended || _deleted.contains(id)) return true;
         final directory = await directoryFor(id);
         String ownedPath(String raw) {
-          final fixed = SandboxPathResolver.fix(raw);
-          return p.normalize(_ownedPaths['$id\u0000$fixed'] ?? fixed);
+          // `ownFile` keys its map on `resolveForIo`; looking the release up
+          // through `fix` would miss on a host whose `File.path` spelling
+          // differs from the canonical one, and the private copy would then
+          // never be released.
+          final resolved = SandboxPathResolver.resolveForIo(raw) ?? raw;
+          return p.normalize(_ownedPaths['$id\u0000$resolved'] ?? resolved);
         }
 
         for (final path in candidates.map(ownedPath).toSet()) {
@@ -1046,14 +1054,17 @@ class ComposerDraftStore extends ChangeNotifier {
           // Wait for the next durable version before deciding which files go.
           if (_dirty.contains(id)) return false;
           if (!p.isWithin(directory.path, path) ||
-              draft.paths.any((live) => ownedPath(live) == path) ||
+              draft.paths.any((live) => p.equals(ownedPath(live), path)) ||
               UploadDedupe.isShared(path)) {
             continue;
           }
-          // Re-adding the same external file must import it again.
+          // Re-adding the same external file must import it again. Compare with
+          // path semantics: `directoryFor` can spell the same file with either
+          // separator, and `==` would leave the memo pointing at a file that is
+          // about to be deleted.
           for (final alias
               in _ownedPaths.keys
-                  .where((k) => _ownedPaths[k] == path)
+                  .where((k) => p.equals(_ownedPaths[k]!, path))
                   .toList()) {
             _ownedPaths.remove(alias);
             _imports.removeWhere((key, _) => key.startsWith('$alias\u0000'));

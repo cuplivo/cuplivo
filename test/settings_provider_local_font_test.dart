@@ -2,11 +2,12 @@ import "support/business_test_harness.dart";
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/utils/sandbox_path_resolver.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 const _fixtureFontPath = 'test/fixtures/fonts/JetBrainsMono-Regular.ttf';
 
@@ -68,8 +69,11 @@ void main() {
       final prefs = harness.preferences;
       final storedPath = prefs.getString('display_app_font_local_path_v1');
       expect(storedPath, isNotNull);
-      expect(storedPath, startsWith('${tempDir.path}/fonts/'));
-      expect(await File(storedPath!).exists(), isTrue);
+      expect(
+        p.equals(p.dirname(storedPath!), p.join(tempDir.path, 'fonts')),
+        isTrue,
+      );
+      expect(await File(storedPath).exists(), isTrue);
       expect(storedPath, isNot(sourceFile.path));
       expect(prefs.getString('display_app_font_local_alias_v1'), isNotEmpty);
     });

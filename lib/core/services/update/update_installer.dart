@@ -127,7 +127,7 @@ class UpdateInstaller {
         throw UpdateImageUnavailable(e);
       }
       mounted = true;
-      final app = Directory(p.join(mount.path, 'kelivo.app'));
+      final app = Directory(p.join(mount.path, 'cuplivo.app'));
       final source = await app.exists() ? app : mount;
       final info = p.join(source.path, 'Contents', 'Info.plist');
       Future<String> field(String plist, String key) async {

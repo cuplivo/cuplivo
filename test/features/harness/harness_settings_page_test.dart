@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:Cuplivo/core/models/assistant.dart';
 import 'package:Cuplivo/core/models/harness_tailcat_endpoint.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
 import 'package:Cuplivo/core/providers/harness_connection_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/harness/harness_connection_probe.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_identity.dart';
 import 'package:Cuplivo/core/services/harness/harness_web_view_keep_alives.dart';
@@ -247,6 +249,9 @@ Future<AppLocalizations> _pumpPage(
         ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
         ChangeNotifierProvider<HarnessConnectionProvider>.value(
           value: connections,
+        ),
+        ChangeNotifierProvider<SettingsProvider>(
+          create: (_) => SettingsProvider(createBusinessTestPreferences()),
         ),
         Provider<HarnessTailcatIdentityStore>.value(
           value: identityStore ?? _FakeIdentityStore(),
@@ -899,19 +904,27 @@ void main() {
   );
 
   testWidgets('the open action embeds the WebUI page it names', (tester) async {
-    final seeded = await _seedHarness(tester, storedUrl: _storedUrl);
-    await _pumpPage(
-      tester,
-      assistants: seeded.assistants,
-      connections: seeded.connections,
-      assistantId: seeded.id,
-    );
+    // The pushed page embeds a native WebView. Pin the unsupported platform so
+    // the widget test exercises the fallback instead of constructing the real
+    // plugin, which has no implementation under `flutter test`.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      final seeded = await _seedHarness(tester, storedUrl: _storedUrl);
+      await _pumpPage(
+        tester,
+        assistants: seeded.assistants,
+        connections: seeded.connections,
+        assistantId: seeded.id,
+      );
 
-    await tester.tap(find.byKey(const Key('harness-open-webui')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('harness-open-webui')));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(HarnessWebPage), findsOneWidget);
-    expect(find.byKey(const Key('harness-web-view')), findsOneWidget);
+      expect(find.byType(HarnessWebPage), findsOneWidget);
+      expect(find.byKey(const Key('harness-web-view')), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('the launch switch names this assistant and can clear it', (

@@ -173,6 +173,22 @@ class HarnessTailcatTunnel {
     }
   }
 
+  /// Asks the client which path it currently takes and how long a discovery
+  /// round trip takes, or `null` when this dialer cannot report a path.
+  ///
+  /// A failure is a missing reading, not a broken tunnel: the path is a
+  /// diagnostic and the forwarded bytes have their own error reporting.
+  Future<HarnessTailcatPath?> ping() async {
+    if (_closed) return null;
+    final dialer = _dialer;
+    if (dialer is! HarnessTailcatPathProbe) return null;
+    try {
+      return await dialer.ping().timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Stops accepting and tears down every forwarded connection and the client.
   Future<void> close() async {
     if (_closed) return;

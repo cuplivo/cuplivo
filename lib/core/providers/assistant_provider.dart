@@ -22,12 +22,20 @@ import '../../utils/app_directories.dart';
 class AssistantProvider extends ChangeNotifier {
   static const String _assistantsKey = 'assistants_v1';
   static const String _currentAssistantKey = 'current_assistant_id_v1';
+  static const String _harnessAutoOpenKey = 'harness_auto_open_assistant_id_v1';
   static const String _orphanedAssistantKey =
       'orphaned_conversations_assistant_id_v1';
 
   final BusinessPreferences preferences;
   final List<Assistant> _assistants = <Assistant>[];
   String? _currentAssistantId;
+
+  /// The one assistant Cuplivo opens at launch instead of the chat list.
+  ///
+  /// A device preference about *where this device starts*, not part of the
+  /// assistant: it is stored separately from the assistant rows, validated
+  /// against them at load, and cleared when the row it names is deleted.
+  String? _harnessAutoOpenId;
   String? _orphanedAssistantId;
   final ChatService? chatService;
   bool _isLoaded = false;
@@ -56,6 +64,58 @@ class AssistantProvider extends ChangeNotifier {
   }
 
   bool get currentSearchEnabled => currentAssistant?.searchEnabled ?? false;
+
+  /// The assistant chosen to open at launch, or `null` when the launch should
+  /// land on the chat list.
+  ///
+  /// Reads through the live list every time: a stale id (deleted on another
+  /// device, or a row that is no longer a configured Harness) must never
+  /// become a route.
+  String? get harnessAutoOpenAssistantId {
+    final id = _harnessAutoOpenId;
+    if (id == null) return null;
+    final assistant = getById(id);
+    return assistant != null &&
+            assistant.isDeepSeekHarness &&
+            assistant.hasHarnessConnection
+        ? id
+        : null;
+  }
+
+  /// The chosen assistant as a value, for the launch path that needs its
+  /// connection state rather than only its id.
+  Assistant? get harnessAutoOpenAssistant {
+    final id = harnessAutoOpenAssistantId;
+    return id == null ? null : getById(id);
+  }
+
+  /// Chooses which assistant opens at launch. [assistantId] must name a
+  /// configured DeepSeek Harness; `null` clears the choice.
+  ///
+  /// The choice is exclusive by construction: one id, replacing the previous
+  /// one. A value that cannot be a launch target is ignored rather than
+  /// throwing at a switch the UI only shows for a valid target.
+  Future<void> setHarnessAutoOpen(String? assistantId) async {
+    if (!_isLoaded) await loaded;
+    String? next;
+    if (assistantId != null) {
+      final target = getById(assistantId);
+      if (target == null ||
+          !target.isDeepSeekHarness ||
+          !target.hasHarnessConnection) {
+        return;
+      }
+      next = target.id;
+    }
+    if (_harnessAutoOpenId == next) return;
+    _harnessAutoOpenId = next;
+    if (next == null) {
+      await preferences.remove(_harnessAutoOpenKey);
+    } else {
+      await preferences.setString(_harnessAutoOpenKey, next);
+    }
+    notifyListeners();
+  }
 
   AssistantProvider({required this.preferences, this.chatService}) {
     loaded = _load();
@@ -144,6 +204,22 @@ class AssistantProvider extends ChangeNotifier {
     await _ensureOrphanedAssistant();
     if (_currentAssistantId != null && savedValue != _currentAssistantId) {
       await preferences.setString(_currentAssistantKey, _currentAssistantId!);
+    }
+    // A launch choice restored from a backup names an assistant by id. The id
+    // is only meaningful in the list that arrived with it; a deleted or
+    // non-Harness or unconfigured row (or a sync apply that dropped it)
+    // clears the choice
+    // instead of leaving a route to nowhere.
+    final autoValue = preferences.get(_harnessAutoOpenKey);
+    final autoId = autoValue is String ? autoValue : null;
+    final autoAssistant = autoId == null ? null : getById(autoId);
+    if (autoAssistant != null &&
+        autoAssistant.isDeepSeekHarness &&
+        autoAssistant.hasHarnessConnection) {
+      _harnessAutoOpenId = autoAssistant.id;
+    } else {
+      _harnessAutoOpenId = null;
+      if (autoId != null) await preferences.remove(_harnessAutoOpenKey);
     }
     _isLoaded = true;
     notifyListeners();
@@ -693,6 +769,13 @@ class AssistantProvider extends ChangeNotifier {
     }
     _assistants[currentIndex] = next;
     await _persist();
+    // Losing the connection leaves the launch choice pointing at a page that
+    // cannot open. Drop it here, where the credential stops existing, rather
+    // than trusting the launch path to skip it every time.
+    if (_harnessAutoOpenId == next.id && !next.hasHarnessConnection) {
+      _harnessAutoOpenId = null;
+      await preferences.remove(_harnessAutoOpenKey);
+    }
     notifyListeners();
     // Proactive care: flipping the master switch changes eligibility for
     // every owned conversation's schedule; the wiring in main.dart re-arms
@@ -787,6 +870,10 @@ class AssistantProvider extends ChangeNotifier {
       await preferences.setString(_currentAssistantKey, _currentAssistantId!);
     } else {
       await preferences.remove(_currentAssistantKey);
+    }
+    if (_harnessAutoOpenId == id) {
+      _harnessAutoOpenId = null;
+      await preferences.remove(_harnessAutoOpenKey);
     }
     notifyListeners();
     return true;

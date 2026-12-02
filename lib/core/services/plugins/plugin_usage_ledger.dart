@@ -149,9 +149,15 @@ class PluginUsageLedger {
       final names = await store.list();
       for (final name in names) {
         if (!name.startsWith('$directory/')) continue;
+        // The day file is `2026-11-30.json`, its summary is
+        // `2026-11-30.sum.json`, and a shard is `2026-11-30-2.json`. All three
+        // belong to the same day and all three have to age out together —
+        // stripping only `.json` leaves `2026-11-30.sum`, which reads as an
+        // unknown file and is therefore kept forever.
         final stem = name
             .substring(directory.length + 1)
-            .replaceAll('.json', '');
+            .replaceFirst(RegExp(r'\.json$'), '')
+            .replaceFirst(RegExp(r'\.sum$'), '');
         // `2026-11-30` or a shard `2026-11-30-2`; the day itself already
         // ends in `-DD`, so a bare `-\d+$` strip would eat it.
         final match = RegExp(

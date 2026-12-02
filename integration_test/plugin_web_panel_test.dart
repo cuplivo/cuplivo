@@ -15,6 +15,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
@@ -63,9 +64,15 @@ void main() {
     // A page, so the panel has markup of its own to show.
     final ui = Directory(p.join(dir.path, 'ui'));
     await ui.create(recursive: true);
+    // The whole page is one big button. A panel the user cannot tap is the
+    // bug this test exists for, so the markup has to be able to notice a tap.
     await File(p.join(ui.path, 'index.html')).writeAsString(
-      '<!doctype html><html><head><meta charset="utf-8"></head>'
-      '<body><h1>panel</h1></body></html>',
+      '<!doctype html><html><head><meta charset="utf-8">'
+      '<style>#hit{position:fixed;inset:0;font-size:20px}</style></head>'
+      '<body><button id="hit">panel</button>'
+      '<script>window.__hits=0;'
+      'document.getElementById("hit").addEventListener("click",function(){'
+      'window.__hits++;});</script></body></html>',
     );
 
     PluginWebHostState? host;
@@ -123,6 +130,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(host!.panelOpen, isTrue);
     expect(find.text('under the panel'), findsOneWidget);
+
+    // The panel is interactive: a slot page is one invisible pixel and ignores
+    // pointers, the panel is the same page at full size and must not.
+    //
+    // Asserted at the framework level rather than with a tap: a synthesised
+    // pointer in this harness never reaches a platform view, so a tap would
+    // report zero either way. `IgnorePointer` works by removing its subtree
+    // from the hit path, so the panel's own render object being *in* the path
+    // at the centre of the screen is exactly the property under test.
+    final panelPage = tester.renderObject(
+      find.descendant(
+        of: find.byType(IgnorePointer).last,
+        matching: find.byType(InAppWebView),
+      ),
+    );
+    final hit = tester.hitTestOnBinding(
+      tester.getCenter(find.byType(MaterialApp)),
+    );
+    expect(
+      hit.path.map((entry) => entry.target),
+      contains(panelPage),
+      reason: 'the panel page must be hit-testable once it is open',
+    );
 
     await tester.runAsync(() async => host!.closePanel());
     await tester.pump(const Duration(milliseconds: 200));

@@ -138,8 +138,10 @@ class PluginWebClient implements PluginRenderer {
 
   /// The one document a plugin runs in.
   ///
-  /// A plugin with a page (`ui/index.html`) runs *in that page* — it is both the
-  /// panel and the slot runtime — and a plugin without one gets a minimal shell.
+  /// A plugin that declares a page runs *in that page* — it is both the panel and
+  /// the slot runtime — and a plugin without one gets a minimal shell. The path
+  /// comes from the manifest, because the manifest is what the list reads to
+  /// decide whether to offer a panel at all.
   /// Either way the entry is inlined (so the engine needs no file access), the
   /// policy travels with the document, and the document is loaded once
   /// (round U-WebView-Instances).
@@ -150,7 +152,7 @@ class PluginWebClient implements PluginRenderer {
   }) async {
     final read = readFile;
     final entrySource = (await read?.call(manifest.entry)) ?? '';
-    final page = await read?.call('ui/index.html');
+    final page = manifest.ui.isEmpty ? null : await read?.call(manifest.ui);
     final inlineScripts = <String>[
       pluginWebShim,
       entrySource,

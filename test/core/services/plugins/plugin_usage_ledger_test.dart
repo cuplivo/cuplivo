@@ -80,6 +80,10 @@ void main() {
 
     expect(await ledger.store.read('ledger/2026-01-01.json'), isNull);
     expect(await ledger.store.read('ledger/2026-11-29.json'), isNotNull);
+    // The summary travels with its day. Keeping it would leave one orphan file
+    // per day, per plugin, growing without bound.
+    expect(await ledger.store.read('ledger/2026-01-01.sum.json'), isNull);
+    expect(await ledger.store.read('ledger/2026-11-29.sum.json'), isNotNull);
   });
 
   test('a day also gets a summary small enough for a host call', () async {

@@ -93,7 +93,8 @@ void main() {
       final view = runtime?.view;
       if (view is InAppWebViewPluginView) {
         final probe = await view.controller.evaluateJavascript(
-          source: 'JSON.stringify({'
+          source:
+              'JSON.stringify({'
               'scripts: document.scripts.length,'
               'cuplivo: typeof window.cuplivo,'
               'cuplivoPrivate: typeof window.__cuplivo,'

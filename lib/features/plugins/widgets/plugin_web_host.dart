@@ -279,19 +279,29 @@ class PluginWebHostState extends State<PluginWebHost> {
       children: [
         widget.child,
         Positioned.fill(
-          child: IgnorePointer(
-            child: Stack(
-              children: [
-                for (final entry in _mounted.entries)
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    // The panel is the *same* page with a bigger box; giving
-                    // it a second InAppWebView would be a second document.
-                    width: entry.key == panel ? null : 1,
-                    height: entry.key == panel ? null : 1,
-                    right: entry.key == panel ? 0 : null,
-                    bottom: entry.key == panel ? 0 : null,
+          // Not `IgnorePointer` around the whole stack: the panel is this
+          // stack's full-size page and the user is meant to tap and scroll it.
+          // Each page decides for itself — a slot page is one invisible pixel
+          // and must never take input (the browser's own hidden/active tab
+          // pair does exactly this).
+          child: Stack(
+            children: [
+              for (final entry in _mounted.entries)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  // The panel is the *same* page with a bigger box; giving
+                  // it a second InAppWebView would be a second document.
+                  width: entry.key == panel ? null : 1,
+                  height: entry.key == panel ? null : 1,
+                  right: entry.key == panel ? 0 : null,
+                  bottom: entry.key == panel ? 0 : null,
+                  child: IgnorePointer(
+                    // Toggling this instead of wrapping only when open keeps
+                    // the page at one tree position: moving an
+                    // `InAppWebView` to another parent recreates it, and a
+                    // recreated page is a reloaded document.
+                    ignoring: entry.key != panel,
                     child: InAppWebView(
                       key: ValueKey(entry.key),
                       initialSettings: InAppWebViewSettings(
@@ -350,8 +360,8 @@ class PluginWebHostState extends State<PluginWebHost> {
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
         if (panel != null)

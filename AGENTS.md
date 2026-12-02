@@ -21,7 +21,7 @@ Four version numbers describe four different promises, and each one is enforced 
 | --- | --- | --- | --- |
 | Database schema | `currentSchemaVersion` 5, `publishedSchemaVersions` `{1,2,3,5}` | `lib/core/database/app_database.dart:835` | the five-step procedure below |
 | Backup archive | `current` 4, `minimumReadable` 4 | `lib/core/services/backup/backup_archive_format.dart:13` | a reader and a writer that disagree reject this build's own archive |
-| Sync protocol | `kSyncProtocolVersion` 11 | `lib/core/services/sync/sync_models.dart:110` | the hello handler refuses any other value (`sync_engine.dart:1860`), so both ends move or nothing syncs |
+| Sync protocol | `kSyncProtocolVersion` 12 | `lib/core/services/sync/sync_models.dart:110` | the hello handler refuses any other value (`sync_engine.dart:1860`), so both ends move or nothing syncs |
 | Kelivo vocabulary | schema 5 from v1.3.2 on, archive format 3 | `lib/core/database/kelivo_vocabulary.dart` | a release that cannot read a Kelivo archive is a shipped regression |
 
 **A backup written for a Kelivo reader is format 3, not `current` (4).** `backup_archive_format.dart:20`
@@ -313,7 +313,7 @@ flutter test test/perf/timeline_scroll_bench.dart
 
 - **Peers exchange rows, never files.** No database file or backup archive is handed to a peer; each side applies rows through its own repositories (`docs/adr/0003-lan-sync-architecture.md:27`). A backup archive is a different axis with its own format number.
 - **Merge is deterministic and symmetric** — newer `COALESCE(updated_at, timestamp)` wins, ties fall to the higher device id — so "which side wins" is never a question for the user, and a UI control that asks it is a bug (`:30`).
-- **"Both ends upgraded" is literal.** `kSyncProtocolVersion` is 11 and the hello handler refuses any other value, so the copy is "update both devices", never "the newer one wins".
+- **"Both ends upgraded" is literal.** `kSyncProtocolVersion` is 12 and the hello handler refuses any other value, so the copy is "update both devices", never "the newer one wins".
 - **Three grains decide what does not travel**: a device-local family, a device-local column (stripped on the wire read, restored when applied), and a key inside a column that does travel. A new setting is a `BusinessKeyRegistry` row with a `KeyPolicy`; unregistered means never synced and never backed up.
 - **Pairing lives on the device** — keypair, QR/PIN, pinned certificate, per-peer secret (`lib/features/sync/widgets/sync_pairing_dialogs.dart:36`); no server of ours brokers it. Remote sync is the same engine over the tailcat tunnel: the address is a capability, the secret authenticates, and the pinned certificate still decides the peer (`docs/adr/0021-remote-sync-over-tailcat.md:246`).
 - **Report state per peer**, and remember a workspace switch governs only that workspace's files — the record always travels, or the peer reads its absence as a deletion (`lib/features/sync/widgets/sync_panel_body.dart:333`).

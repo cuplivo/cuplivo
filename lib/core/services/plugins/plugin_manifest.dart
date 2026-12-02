@@ -2,7 +2,7 @@ import 'dart:convert';
 
 /// Capability names accepted in `plugin.json`.
 ///
-/// The set is frozen at 16 (round 4+5): the ten the prototype carried, plus the
+/// The set is frozen at 17 (round 4+5): the ten the prototype carried, plus the
 /// six that let a plugin read usage, speak, observe events, notify, keep
 /// secrets and restyle the app. Grants happen once, at install; adding a
 /// capability in a later version asks again.
@@ -153,7 +153,6 @@ final class PluginActionSpec {
   }
 }
 
-/// One slot a plugin contributes to.
 /// One model role a plugin declares: what it uses a model *for*.
 ///
 /// A plugin never names a provider or a model — it names a purpose, and the
@@ -178,6 +177,7 @@ final class PluginModelRole {
       PluginManifest._lookup(hint, locale) ?? '';
 }
 
+/// One slot a plugin contributes to.
 final class PluginSlotSpec {
   const PluginSlotSpec({
     required this.slot,
@@ -207,10 +207,6 @@ final class PluginPromptSpec {
   final String text;
 }
 
-/// Parsed and validated `plugin.json`.
-///
-/// Validation is intentionally strict: the file is authored by a model or a
-/// human, and every field here is later trusted by the host and the renderer.
 /// How a plugin's data is reconciled when two devices edited it (U-Sync).
 ///
 /// Default is last-writer-wins per file. A path may opt into `union`, which

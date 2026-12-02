@@ -146,8 +146,7 @@ void main() {
 
     final client = PluginWebClient(
       catalog: PluginCatalog(directory: plugins),
-      storeRoot: (id) =>
-          p.join(plugins.path, id, PluginCatalog.dataDirName),
+      storeRoot: (id) => p.join(plugins.path, id, PluginCatalog.dataDirName),
       mountView: (id) => host!.viewFor(id),
     );
     addTearDown(client.dispose);
@@ -182,9 +181,8 @@ void main() {
       isTrue,
       reason: 'the plugin must be able to report what it saw',
     );
-    final findings =
-        (jsonDecode(await findingsFile.readAsString()) as Map)
-            .cast<String, Object?>();
+    final findings = (jsonDecode(await findingsFile.readAsString()) as Map)
+        .cast<String, Object?>();
 
     // The control first: if the policy blocked everything, the results below
     // would be indistinguishable from a page that never ran.

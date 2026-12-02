@@ -2,7 +2,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-PluginManifest manifest({String entry = 'main.js'}) =>
+PluginManifest manifest({String entry = 'main.js', String? ui}) =>
     PluginManifest.fromJson(<String, Object?>{
       'schema': 1,
       'id': 'cpl-page',
@@ -12,7 +12,10 @@ PluginManifest manifest({String entry = 'main.js'}) =>
       'api': 1,
       'runtime': 'js',
       'entry': entry,
-      'capabilities': <String>['storage'],
+      // A page belongs to a workspace plugin: the manifest refuses `ui`
+      // without that capability, so a test that ships one must say both.
+      if (ui != null) 'ui': ui,
+      'capabilities': <String>['storage', if (ui != null) 'workspace'],
     });
 
 /// A plugin folder, as the client would read it.
@@ -40,7 +43,7 @@ void main() {
     () async {
       final html = await PluginWebClient.documentFor(
         'cpl-page',
-        manifest: manifest(),
+        manifest: manifest(ui: 'ui/index.html'),
         readFile: files(<String, String>{
           'main.js': 'render();',
           'ui/index.html': '<html><body><h1>hi</h1></body></html>',
@@ -65,7 +68,7 @@ void main() {
       // left to fail silently — and the entry still runs, inlined.
       final html = await PluginWebClient.documentFor(
         'cpl-page',
-        manifest: manifest(),
+        manifest: manifest(ui: 'ui/index.html'),
         readFile: files(<String, String>{
           'main.js': 'render();',
           'ui/index.html':
@@ -80,7 +83,7 @@ void main() {
   test('a page without a body tag still gets the entry appended', () async {
     final html = await PluginWebClient.documentFor(
       'cpl-page',
-      manifest: manifest(),
+      manifest: manifest(ui: 'ui/index.html'),
       readFile: files(<String, String>{
         'main.js': 'render();',
         'ui/index.html': '<div id="app"></div>',

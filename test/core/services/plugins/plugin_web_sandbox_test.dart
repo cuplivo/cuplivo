@@ -19,7 +19,8 @@ PluginManifest manifest({
   'api': 1,
   'runtime': 'js',
   'entry': 'main.js',
-  'capabilities': capabilities,
+  'capabilities': <String>[if (page != null) 'workspace', ...capabilities],
+  if (page != null) 'ui': page,
   if (httpAllow != null) 'http': <String, Object?>{'allow': httpAllow},
 });
 
@@ -38,7 +39,10 @@ void main() {
 
     test('the capability without a list means the network, not silence', () {
       final csp = PluginSandbox.policy(
-        manifest: manifest(capabilities: const <String>['http']),
+        manifest: manifest(
+          capabilities: const <String>['http'],
+          page: 'ui/index.html',
+        ),
         inlineScripts: const <String>['render()'],
       );
       expect(csp, contains('connect-src *'));
@@ -187,7 +191,10 @@ void main() {
           '</body></html>';
       final html = await PluginWebClient.documentFor(
         'cpl-sandbox',
-        manifest: manifest(capabilities: const <String>['http']),
+        manifest: manifest(
+          capabilities: const <String>['http'],
+          page: 'ui/index.html',
+        ),
         readFile: (relative) async => switch (relative) {
           'main.js' => 'function render() { return {}; }',
           'ui/index.html' => page,

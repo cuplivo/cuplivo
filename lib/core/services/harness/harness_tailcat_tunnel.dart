@@ -180,13 +180,14 @@ class HarnessTailcatTunnel {
   /// diagnostic and the forwarded bytes have their own error reporting.
   Future<HarnessTailcatPath?> ping() async {
     if (_closed) return null;
-    final dialer = _dialer;
-    if (dialer is! HarnessTailcatPathProbe) return null;
-    try {
-      return await dialer.ping().timeout(const Duration(seconds: 5));
-    } catch (_) {
-      return null;
+    if (_dialer case final HarnessTailcatPathProbe probe) {
+      try {
+        return await probe.ping().timeout(const Duration(seconds: 5));
+      } catch (_) {
+        return null;
+      }
     }
+    return null;
   }
 
   /// Stops accepting and tears down every forwarded connection and the client.

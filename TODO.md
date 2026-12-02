@@ -29,6 +29,23 @@
 - [x] `CONTEXT.md` 的 Plugins 一节改成 WebView + JS 的事实
 - [x] `docs/design/plugin-system/README.md` 标出旧文档描述的是 Lua
 
+## 评审发现、尚未处理（合并前要定）
+
+- [ ] **插件目录同步：发起方永远赢**（评审 #1，Sev 7）。`sync_data_plane.dart:1057`
+      给 `applyZip` 传的是字面量 `remoteIsNewer: true`，于是响应方的非 union 文件
+      必被覆盖，而响应方在推送后才广播自己的哈希，发起方也就永远拉不到对方的版本。
+      设计文档要的是**逐文件 LWW**，但它需要的时钟从来不存在。三种改法：
+      (a) 由目录行的 `updatedAt` 判定整包方向；(b) 给每个文件一个时钟；
+      (c) 冲突时两边都留（`.conflict` 副本），让人来选。我倾向 (a)+保留副本。
+- [ ] **被同步挤掉的插件目录被当成"技能正文"暂存**（评审 #3，Sev 6）。
+      `sync_provider.dart:665-677` 调 `stageSkillBody`，还原时写进**技能**根目录，
+      随后被 rescan 收成一个新技能。`plugin_catalog.dart:378-383` 的注释已经说过
+      插件目录不是回收站的已知类型——本地更新路径因此用自己的 `.trash/`，
+      同步路径却反过来。要么给回收站加一个 `pluginDir` 类型，要么这条路径也走 `.trash/`。
+- [ ] **`plugin_model_v1` 是一个没人读写的 synced 键**（评审 #5，Sev 3）。
+      真正的决定在设备本地文件里（`plugin_model_bindings.dart`）。按"一个决定一个
+      权威"的规矩，应该把这个键连同 `SettingsProvider` 的字段一起删掉。
+
 ## 可以合并后补
 
 - [ ] release 构建的性能数字（现在只有 debug：592–742 ms / 2–5 ms；Android 模拟器 2756 ms / 31 ms）

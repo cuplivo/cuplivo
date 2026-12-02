@@ -21,13 +21,25 @@ Future<void> openHarnessWebUi(BuildContext context, String assistantId) {
   );
 }
 
+/// The route "go to this harness" resolves to.
+///
+/// Separate from the context-taking helpers because the launch path owns the
+/// root navigator instead of a page's [BuildContext], and it must choose the
+/// same destination: a configured harness opens its WebUI, an unconfigured one
+/// opens the page that configures it.
+Route<void> harnessRouteForAssistant(Assistant assistant) {
+  return MaterialPageRoute<void>(
+    builder: (_) => assistant.hasHarnessConnection
+        ? HarnessWebPage(assistantId: assistant.id)
+        : HarnessSettingsPage(assistantId: assistant.id),
+  );
+}
+
 /// The one entry point for "go to this harness": a connection that was never
 /// set up opens the page that sets it, instead of an empty view.
 Future<void> openHarnessForAssistant(
   BuildContext context,
   Assistant assistant,
 ) {
-  return assistant.hasHarnessConnection
-      ? openHarnessWebUi(context, assistant.id)
-      : openHarnessSettings(context, assistant.id);
+  return Navigator.of(context).push<void>(harnessRouteForAssistant(assistant));
 }

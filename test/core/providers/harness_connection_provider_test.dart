@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Cuplivo/core/models/assistant.dart';
@@ -10,6 +11,7 @@ import 'package:Cuplivo/core/services/harness/harness_connection_probe.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_dialer.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_probe.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_tunnels.dart';
+import 'package:Cuplivo/core/services/harness/harness_web_view_keep_alives.dart';
 
 import '../../support/business_test_harness.dart';
 
@@ -549,4 +551,103 @@ void main() {
       );
     },
   );
+
+  test('a connected answer exposes its latency and path until reset', () async {
+    final pending = connections.check(assistants.getById(linked.id)!);
+    probe.answer(
+      0,
+      const HarnessConnectionResult.connected(
+        latency: Duration(milliseconds: 31),
+        relayed: true,
+        relayLabel: 'fra',
+      ),
+    );
+    await pending;
+
+    expect(connections.latencyOf(linked.id), const Duration(milliseconds: 31));
+    expect(connections.relayedOf(linked.id), isTrue);
+    expect(connections.relayLabelOf(linked.id), 'fra');
+
+    connections.reset(linked.id);
+
+    expect(connections.latencyOf(linked.id), isNull);
+    expect(connections.relayedOf(linked.id), isNull);
+    expect(connections.relayLabelOf(linked.id), isNull);
+  });
+
+  test('a failed answer carries no latency or path', () async {
+    final pending = connections.check(assistants.getById(linked.id)!);
+    probe.answer(
+      0,
+      const HarnessConnectionResult.failed(
+        HarnessConnectionFailure.unreachable,
+      ),
+    );
+    await pending;
+
+    expect(connections.phaseOf(linked.id), HarnessConnectionPhase.failed);
+    expect(
+      connections.failureOf(linked.id),
+      HarnessConnectionFailure.unreachable,
+    );
+    expect(connections.latencyOf(linked.id), isNull);
+    expect(connections.relayedOf(linked.id), isNull);
+    expect(connections.relayLabelOf(linked.id), isNull);
+  });
+
+  test('resetting a connection releases its kept WebUI page', () async {
+    final disposed = <InAppWebViewKeepAlive>[];
+    final cache = HarnessWebViewKeepAlives(
+      dispose: (keepAlive) async => disposed.add(keepAlive),
+    );
+    addTearDown(cache.dispose);
+    final provider = HarnessConnectionProvider(
+      assistants: assistants,
+      probe: probe,
+      keepAlives: cache,
+    );
+    addTearDown(provider.dispose);
+    final page = cache.acquire(
+      assistantId: linked.id,
+      key: '${linked.id}|https://one/ui/',
+    );
+
+    provider.reset(linked.id);
+
+    expect(cache.isLive('${linked.id}|https://one/ui/'), isFalse);
+    expect(disposed, <InAppWebViewKeepAlive>[page]);
+  });
+
+  test('deleting an assistant releases its kept WebUI page', () async {
+    final disposed = <InAppWebViewKeepAlive>[];
+    final cache = HarnessWebViewKeepAlives(
+      dispose: (keepAlive) async => disposed.add(keepAlive),
+    );
+    addTearDown(cache.dispose);
+    final provider = HarnessConnectionProvider(
+      assistants: assistants,
+      probe: probe,
+      keepAlives: cache,
+    );
+    addTearDown(provider.dispose);
+    final linkedPage = cache.acquire(
+      assistantId: linked.id,
+      key: '${linked.id}|https://one/ui/',
+    );
+    // A page survives only while its assistant is a configured harness; make
+    // the neighbour real so this proves the deletion's scope, not the guard.
+    final otherId = await assistants.addHarnessAssistant(name: 'Other');
+    await assistants.updateAssistant(
+      assistants
+          .getById(otherId)!
+          .copyWith(harnessUrl: 'http://127.0.0.1:11/?token=launch'),
+    );
+    cache.acquire(assistantId: otherId, key: '$otherId|https://two/ui/');
+
+    expect(await assistants.deleteAssistant(linked.id), isTrue);
+
+    expect(cache.isLive('${linked.id}|https://one/ui/'), isFalse);
+    expect(cache.isLive('$otherId|https://two/ui/'), isTrue);
+    expect(disposed, <InAppWebViewKeepAlive>[linkedPage]);
+  });
 }

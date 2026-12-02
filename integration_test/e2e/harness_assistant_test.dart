@@ -195,8 +195,9 @@ void main() {
       maxFrames: 150,
     );
     await _settleRoute(tester);
-    expect(find.text(l10n.assistantHarnessRemoteSubtitle), findsOneWidget);
     if (live) {
+      // A connected row keeps the remote subtitle and gains the dot.
+      expect(find.text(l10n.assistantHarnessRemoteSubtitle), findsOneWidget);
       await pumpUntil(
         tester,
         () => find
@@ -207,6 +208,9 @@ void main() {
       );
       expect(find.byKey(const Key('harness-connected-dot')), findsOneWidget);
     } else {
+      // The open-time probe failed against the placeholder link, so the row
+      // must say so instead of presenting a remote that is not there.
+      expect(find.text(l10n.assistantHarnessOffline), findsOneWidget);
       expect(find.byKey(const Key('harness-connected-dot')), findsNothing);
     }
     await _capture(tester, binding, 'harness_03_assistant_list');
@@ -380,13 +384,19 @@ void main() {
       expect(find.text(l10n.assistantHarnessTailcatPluginNote), findsOneWidget);
       expect(find.byKey(const Key('harness-tailcat-scan')), findsOneWidget);
       // The client public key is the allow-list half of this connection: it is
-      // prepared and shown next to the field.
+      // prepared and shown next to the field. The status card pushes it below
+      // the fold on a phone, so scroll to it rather than assuming it was built.
+      final publicKey = find.byKey(const Key('harness-tailcat-public-key'));
+      if (publicKey.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          publicKey,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       await pumpUntil(
         tester,
-        () => find
-            .byKey(const Key('harness-tailcat-public-key'))
-            .evaluate()
-            .isNotEmpty,
+        () => publicKey.evaluate().isNotEmpty,
         maxFrames: 300,
       );
       expect(find.byKey(const Key('harness-tailcat-copy-key')), findsOneWidget);

@@ -22099,6 +22099,36 @@ class AppLocalizationsTr extends AppLocalizations {
       'Eklenti aracılığıyla uzak erişim. DeepSeek Harness üzerine @ds-hu/dsh-tailcat-remote kurun; Cuplivo bir bağlantı noktası açığa çıkarmadan WebUI\'sini açabilir.';
 
   @override
+  String get assistantHarnessOpen => 'DeepSeek Harness\'i aç';
+
+  @override
+  String get assistantHarnessCheckConnection => 'Bağlantıyı denetle';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => 'Doğrudan';
+
+  @override
+  String get assistantHarnessPathRelayed => 'Röle üzerinden';
+
+  @override
+  String get assistantHarnessOffline => 'Erişilemiyor';
+
+  @override
+  String get assistantHarnessAutoOpen => 'Cuplivo açıldığında aç';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      'Cuplivo açıldığında sohbet listesi yerine bu DeepSeek Harness açılır. Bu şekilde yalnızca bir asistan açılabilir.';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => 'Bağlantı durumu';
+
+  @override
   String get statsPageRangePreviousMonth => 'Geçen Ay';
 
   @override

@@ -22353,6 +22353,36 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удалённый доступ через плагин. Установите @ds-hu/dsh-tailcat-remote на DeepSeek Harness, и Cuplivo сможет открыть его WebUI без открытия порта.';
 
   @override
+  String get assistantHarnessOpen => 'Открыть DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => 'Проверить подключение';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms мс';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => 'Напрямую';
+
+  @override
+  String get assistantHarnessPathRelayed => 'Через ретранслятор';
+
+  @override
+  String get assistantHarnessOffline => 'Недоступно';
+
+  @override
+  String get assistantHarnessAutoOpen => 'Открывать при запуске Cuplivo';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      'При запуске Cuplivo открывать этот DeepSeek Harness вместо списка чатов. Так можно открывать только одного ассистента.';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => 'Состояние подключения';
+
+  @override
   String get statsPageRangePreviousMonth => 'Прошлый месяц';
 
   @override

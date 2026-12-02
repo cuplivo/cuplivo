@@ -20710,6 +20710,36 @@ class AppLocalizationsZh extends AppLocalizations {
       '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
 
   @override
+  String get assistantHarnessOpen => '打开 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => '检查连接';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '直连';
+
+  @override
+  String get assistantHarnessPathRelayed => '经中继';
+
+  @override
+  String get assistantHarnessOffline => '无法连接';
+
+  @override
+  String get assistantHarnessAutoOpen => '启动时打开';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      '启动 Cuplivo 时直接打开这个 DeepSeek Harness，而不是聊天列表。只能有一个助手这样做。';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '连接状态';
+
+  @override
   String get statsPageRangePreviousMonth => '上个月';
 
   @override
@@ -41551,6 +41581,36 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
+
+  @override
+  String get assistantHarnessOpen => '打开 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => '检查连接';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '直连';
+
+  @override
+  String get assistantHarnessPathRelayed => '经中继';
+
+  @override
+  String get assistantHarnessOffline => '无法连接';
+
+  @override
+  String get assistantHarnessAutoOpen => '启动时打开';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      '启动 Cuplivo 时直接打开这个 DeepSeek Harness，而不是聊天列表。只能有一个助手这样做。';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '连接状态';
 
   @override
   String get statsPageRangePreviousMonth => '上个月';
@@ -62463,6 +62523,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '透過外掛即可遠端存取：只需在 DeepSeek Harness 上安裝 @ds-hu/dsh-tailcat-remote，Cuplivo 就能開啟它的 WebUI，無需暴露連接埠。';
+
+  @override
+  String get assistantHarnessOpen => '開啟 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => '檢查連線';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '直連';
+
+  @override
+  String get assistantHarnessPathRelayed => '經中繼';
+
+  @override
+  String get assistantHarnessOffline => '無法連線';
+
+  @override
+  String get assistantHarnessAutoOpen => '啟動時開啟';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      '啟動 Cuplivo 時直接開啟這個 DeepSeek Harness，而不是聊天列表。只能有一個助手這樣做。';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '連線狀態';
 
   @override
   String get statsPageRangePreviousMonth => '上個月';

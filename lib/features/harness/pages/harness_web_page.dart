@@ -5,35 +5,74 @@ import 'package:provider/provider.dart';
 
 import '../../../core/models/assistant.dart';
 import '../../../core/providers/assistant_provider.dart';
+import '../../../core/providers/harness_connection_provider.dart';
 import '../../../core/services/harness/harness_tailcat_dialer.dart';
 import '../../../core/services/harness/harness_tailcat_tunnels.dart';
+import '../../../core/services/harness/harness_web_view_keep_alives.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../theme/app_font_weights.dart';
+import '../widgets/harness_connection_copy.dart';
 import '../widgets/harness_status.dart';
 import '../widgets/harness_web_view.dart';
 
 /// The remote DeepSeek Harness, embedded.
 ///
 /// The page is deliberately thin: the instance runs its own WebUI, which owns
-/// everything below the bar. Cuplivo adds only the return bar and the platform
-/// fallbacks inside [HarnessWebView], so the remote product and this app cannot
-/// drift into two half-copies of one screen.
+/// everything below the bar. Cuplivo adds only the return bar, the live
+/// connection line and the platform fallbacks inside [HarnessWebView], so the
+/// remote product and this app cannot drift into two half-copies of one screen.
 ///
 /// A public-link harness loads its launch link directly. A tailcat harness
 /// cannot: the WebView speaks HTTP, not tailnet, so that mode first has to open
 /// the tunnel ([_TailcatHarnessView]) and loads its loopback origin instead.
-class HarnessWebPage extends StatelessWidget {
+class HarnessWebPage extends StatefulWidget {
   const HarnessWebPage({super.key, required this.assistantId});
 
   final String assistantId;
 
   @override
+  State<HarnessWebPage> createState() => _HarnessWebPageState();
+}
+
+class _HarnessWebPageState extends State<HarnessWebPage> {
+  bool _probeScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Opening the page is the moment the user expects an answer, so prove the
+    // saved link unless the settings page just proved it. The page still loads
+    // while the check runs: a slow probe must never delay the WebUI.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _probeScheduled) return;
+      _probeScheduled = true;
+      _probeIfNeeded();
+    });
+  }
+
+  void _probeIfNeeded() {
+    final assistant = context.read<AssistantProvider>().getById(
+      widget.assistantId,
+    );
+    if (assistant == null || !assistant.hasHarnessConnection) return;
+    final connections = context.read<HarnessConnectionProvider>();
+    final phase = connections.phaseOf(assistant.id);
+    if (phase == HarnessConnectionPhase.connected ||
+        phase == HarnessConnectionPhase.checking) {
+      return;
+    }
+    unawaited(connections.check(assistant));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final assistant = context.watch<AssistantProvider>().getById(assistantId);
+    final assistant = context.watch<AssistantProvider>().getById(
+      widget.assistantId,
+    );
     if (assistant == null || !assistant.hasHarnessConnection) {
       // Deleted underneath the page (or opened with no credential): there is
       // nothing to show. Leave on the next frame rather than keep a dead page.
@@ -43,6 +82,8 @@ class HarnessWebPage extends StatelessWidget {
       return const Scaffold(body: SizedBox.shrink());
     }
 
+    final connections = context.watch<HarnessConnectionProvider>();
+    final keepAlives = context.read<HarnessWebViewKeepAlives>();
     return Scaffold(
       key: const Key('harness-web-page'),
       appBar: AppBar(
@@ -61,22 +102,76 @@ class HarnessWebPage extends StatelessWidget {
           onTap: () => Navigator.of(context).maybePop(),
         ),
         titleSpacing: 2,
-        title: Text(
-          assistant.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 16, fontWeight: AppFontWeights.medium),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              assistant.name.isNotEmpty
+                  ? assistant.name
+                  : l10n.assistantHarnessDefaultName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 16, fontWeight: AppFontWeights.medium),
+            ),
+            if (_statusLine(l10n, connections, assistant.id)
+                case final String line)
+              Text(
+                line,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+          ],
         ),
       ),
       body: switch (assistant.harnessConnectionMode) {
         HarnessConnectionMode.publicLink => HarnessWebView(
+          assistantId: assistant.id,
           url: assistant.harnessUrl!.trim(),
+          keepAlives: keepAlives,
         ),
         HarnessConnectionMode.tailcat => _TailcatHarnessView(
           assistant: assistant,
+          keepAlives: keepAlives,
         ),
       },
     );
+  }
+
+  /// The one-line reading under the assistant name, or `null` while there is
+  /// nothing true to say.
+  ///
+  /// A remote Harness is only as good as its link, so the page states what the
+  /// last check measured instead of leaving the user to guess from a spinner.
+  static String? _statusLine(
+    AppLocalizations l10n,
+    HarnessConnectionProvider connections,
+    String assistantId,
+  ) {
+    final phase = connections.phaseOf(assistantId);
+    if (phase == HarnessConnectionPhase.failed) {
+      return l10n.assistantHarnessOffline;
+    }
+    if (phase != HarnessConnectionPhase.connected) return null;
+    final parts = <String>[l10n.assistantHarnessConnected];
+    final latency = connections.latencyOf(assistantId);
+    if (latency != null) {
+      parts.add(l10n.assistantHarnessLatencyMs(latency.inMilliseconds));
+    }
+    final path = harnessPathLabel(
+      l10n,
+      connections.relayedOf(assistantId),
+      connections.relayLabelOf(assistantId),
+    );
+    if (path != null) parts.add(path);
+    return parts.join(' · ');
   }
 }
 
@@ -89,9 +184,13 @@ class HarnessWebPage extends StatelessWidget {
 /// states below exist for the open-from-list path and for a tunnel that broke
 /// while the app was in the background.
 class _TailcatHarnessView extends StatefulWidget {
-  const _TailcatHarnessView({required this.assistant});
+  const _TailcatHarnessView({
+    required this.assistant,
+    required this.keepAlives,
+  });
 
   final Assistant assistant;
+  final HarnessWebViewKeepAlives keepAlives;
 
   @override
   State<_TailcatHarnessView> createState() => _TailcatHarnessViewState();
@@ -175,7 +274,11 @@ class _TailcatHarnessViewState extends State<_TailcatHarnessView> {
     }
     final origin = _origin;
     if (origin == null) return const _TunnelOpeningView();
-    return HarnessWebView(url: origin.toString());
+    return HarnessWebView(
+      assistantId: widget.assistant.id,
+      url: origin.toString(),
+      keepAlives: widget.keepAlives,
+    );
   }
 }
 

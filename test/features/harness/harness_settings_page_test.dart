@@ -12,7 +12,9 @@ import 'package:Cuplivo/core/providers/assistant_provider.dart';
 import 'package:Cuplivo/core/providers/harness_connection_provider.dart';
 import 'package:Cuplivo/core/services/harness/harness_connection_probe.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_identity.dart';
+import 'package:Cuplivo/core/services/harness/harness_web_view_keep_alives.dart';
 import 'package:Cuplivo/features/harness/pages/harness_settings_page.dart';
+import 'package:Cuplivo/features/harness/pages/harness_web_page.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 
@@ -94,8 +96,41 @@ class _InMemoryAssistantProvider extends AssistantProvider {
     final index = _rows.indexWhere((assistant) => assistant.id == id);
     if (index == -1) return false;
     _rows.removeAt(index);
+    if (_autoOpenId == id) _autoOpenId = null;
     notifyListeners();
     return true;
+  }
+
+  // The launch choice is covered against the real provider in
+  // assistant_provider_harness_test.dart; here it only has to be the same
+  // synchronous contract the page sees, without a Drift write inside fake
+  // async.
+  String? _autoOpenId;
+
+  @override
+  String? get harnessAutoOpenAssistantId => _autoOpenId;
+
+  @override
+  Assistant? get harnessAutoOpenAssistant =>
+      _autoOpenId == null ? null : getById(_autoOpenId!);
+
+  @override
+  Future<void> setHarnessAutoOpen(String? assistantId) async {
+    if (assistantId == null) {
+      if (_autoOpenId == null) return;
+      _autoOpenId = null;
+      notifyListeners();
+      return;
+    }
+    final target = getById(assistantId);
+    if (target == null ||
+        !target.isDeepSeekHarness ||
+        !target.hasHarnessConnection) {
+      return;
+    }
+    if (_autoOpenId == target.id) return;
+    _autoOpenId = target.id;
+    notifyListeners();
   }
 }
 
@@ -109,6 +144,8 @@ class _StubHarnessConnections extends HarnessConnectionProvider {
   final List<String> resets = <String>[];
   final Map<String, HarnessConnectionPhase> _phases =
       <String, HarnessConnectionPhase>{};
+  final Map<String, HarnessConnectionResult> _answers =
+      <String, HarnessConnectionResult>{};
 
   @override
   HarnessConnectionPhase phaseOf(String assistantId) =>
@@ -117,12 +154,26 @@ class _StubHarnessConnections extends HarnessConnectionProvider {
   @override
   Future<HarnessConnectionResult> check(Assistant assistant) async {
     checked.add(assistant);
+    _answers[assistant.id] = result;
     _phases[assistant.id] = result.isConnected
         ? HarnessConnectionPhase.connected
         : HarnessConnectionPhase.failed;
     notifyListeners();
     return result;
   }
+
+  @override
+  HarnessConnectionFailure? failureOf(String assistantId) =>
+      _answers[assistantId]?.failure;
+
+  @override
+  Duration? latencyOf(String assistantId) => _answers[assistantId]?.latency;
+
+  @override
+  bool? relayedOf(String assistantId) => _answers[assistantId]?.relayed;
+
+  @override
+  String? relayLabelOf(String assistantId) => _answers[assistantId]?.relayLabel;
 
   @override
   void reset(String assistantId) {
@@ -199,6 +250,9 @@ Future<AppLocalizations> _pumpPage(
         ),
         Provider<HarnessTailcatIdentityStore>.value(
           value: identityStore ?? _FakeIdentityStore(),
+        ),
+        Provider<HarnessWebViewKeepAlives>(
+          create: (_) => HarnessWebViewKeepAlives(dispose: (_) async {}),
         ),
       ],
       child: MaterialApp(
@@ -800,4 +854,91 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'a saved link that fails on open is explained in the status card',
+    (tester) async {
+      final seeded = await _seedHarness(tester, storedUrl: _storedUrl);
+      seeded.connections.result = const HarnessConnectionResult.failed(
+        HarnessConnectionFailure.unreachable,
+      );
+      final l10n = await _pumpPage(
+        tester,
+        assistants: seeded.assistants,
+        connections: seeded.connections,
+        assistantId: seeded.id,
+      );
+
+      expect(
+        find.byKey(const Key('harness-connection-status')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.assistantHarnessUnreachable), findsOneWidget);
+      expect(find.byKey(const Key('harness-connected-status')), findsNothing);
+      expect(find.byKey(const Key('harness-open-webui')), findsNothing);
+
+      seeded.connections.result = const HarnessConnectionResult.connected(
+        latency: Duration(milliseconds: 37),
+        relayed: false,
+      );
+      await tester.tap(find.byKey(const Key('harness-check-connection')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(seeded.connections.checked, hasLength(2));
+      expect(find.byKey(const Key('harness-connected-status')), findsOneWidget);
+      expect(find.byKey(const Key('harness-open-webui')), findsOneWidget);
+      expect(
+        find.text(
+          '${l10n.assistantHarnessLatencyMs(37)} · '
+          '${l10n.assistantHarnessPathDirect}',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('the open action embeds the WebUI page it names', (tester) async {
+    final seeded = await _seedHarness(tester, storedUrl: _storedUrl);
+    await _pumpPage(
+      tester,
+      assistants: seeded.assistants,
+      connections: seeded.connections,
+      assistantId: seeded.id,
+    );
+
+    await tester.tap(find.byKey(const Key('harness-open-webui')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HarnessWebPage), findsOneWidget);
+    expect(find.byKey(const Key('harness-web-view')), findsOneWidget);
+  });
+
+  testWidgets('the launch switch names this assistant and can clear it', (
+    tester,
+  ) async {
+    final seeded = await _seedHarness(tester, storedUrl: _storedUrl);
+    final l10n = await _pumpPage(
+      tester,
+      assistants: seeded.assistants,
+      connections: seeded.connections,
+      assistantId: seeded.id,
+    );
+    final toggle = find.byKey(const Key('harness-auto-open-switch'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.assistantHarnessAutoOpenHelp), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump();
+
+    expect(seeded.assistants.harnessAutoOpenAssistantId, seeded.id);
+
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump();
+
+    expect(seeded.assistants.harnessAutoOpenAssistantId, isNull);
+  });
 }

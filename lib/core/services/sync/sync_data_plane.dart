@@ -1054,6 +1054,9 @@ class SyncDataPlane {
     // Already this content: nothing to do, and re-extracting would rewrite the
     // folder for no reason.
     if (current == dirHash) return true;
+    // No whole-folder verdict: the file's own mtime decides, per file, inside
+    // `applyZip`. The flag is now only the union merge's fallback for a
+    // record that carries no clock of its own.
     await dirs.applyZip(pluginId, await zip.readAsBytes(), remoteIsNewer: true);
     return true;
   }

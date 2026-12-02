@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path/path.dart' as p;
 
-import '../skills/skill_archive.dart' show encodeSkillZip, safeZipEntryName;
+import '../skills/skill_archive.dart' show safeZipEntryName;
 import 'plugin_data_merge.dart';
 import 'plugin_manifest.dart';
 
@@ -51,8 +51,9 @@ class PluginDirectorySync {
     if (!await folder.exists()) {
       throw FormatException('no plugin "$pluginId"');
     }
-    final files = <String, List<int>>{};
+    final archive = Archive();
     final digests = <String>[];
+    final stamps = <String, int>{};
     await for (final entity in folder.list(
       recursive: true,
       followLinks: false,
@@ -61,14 +62,25 @@ class PluginDirectorySync {
       final relative = p.posix.joinAll(
         p.split(p.relative(entity.path, from: folder.path)),
       );
-      if (_isScratch(relative)) continue;
+      if (!_travels(relative)) continue;
       final bytes = await entity.readAsBytes();
-      files[relative] = bytes;
+      final stat = await entity.stat();
+      // The clock travels in a manifest rather than in the zip's date field:
+      // that field is a DOS timestamp, and it does not survive a round trip
+      // across timezones (measured here: it decoded eight hours off, which
+      // made every peer copy look older and froze LWW on the local side).
+      stamps[relative] = stat.modified.millisecondsSinceEpoch;
+      archive.addFile(ArchiveFile.bytes(relative, bytes));
       digests.add('$relative\u0000${sha256.convert(bytes)}');
     }
     digests.sort();
     final hash = sha256.convert(utf8.encode(digests.join('\n'))).toString();
-    return (hash: hash, bytes: encodeSkillZip(files));
+    // Not a plugin file: `_travels` keeps the same name out of `hashOf`, and
+    // `_extract` never writes it to disk. It only carries the clocks.
+    archive.addFile(
+      ArchiveFile.bytes(stampsName, utf8.encode(jsonEncode(stamps))),
+    );
+    return (hash: hash, bytes: ZipEncoder().encodeBytes(archive));
   }
 
   /// Applies a peer's zip. Returns the files it merged rather than replaced.
@@ -91,7 +103,10 @@ class PluginDirectorySync {
     if (await staging.exists()) await staging.delete(recursive: true);
     await staging.create(recursive: true);
 
-    await _extract(bytes, staging);
+    // The unpacker hands back each entry's own clock: the staging file it
+    // writes carries a fresh mtime, and the zip's date field is the only
+    // record of when the sender last touched it.
+    final stamps = await _extract(bytes, staging);
 
     final merged = <String>[];
     final written = <String>[];
@@ -107,9 +122,24 @@ class PluginDirectorySync {
       final rule = _ruleFor(rules, relative);
       final isUnion = rule != null && rule.mode == PluginMergeMode.union;
 
-      // LWW is decided per file, not per folder: swapping the whole tree in
-      // would replace a newer local file with an older peer copy.
-      if (!isUnion && await local.exists() && !remoteIsNewer) continue;
+      // LWW is decided per file, not per folder, and the clock is the file's
+      // own mtime (ADR 0003's file family: "a file is what its size and mtime
+      // say it is"). `remoteIsNewer` is the caller's whole-folder guess and is
+      // only used as the union merge's fallback now.
+      if (!isUnion && await local.exists()) {
+        final localStat = await local.stat();
+        final localHash = sha256.convert(await local.readAsBytes()).toString();
+        final peerHash = sha256.convert(await entity.readAsBytes()).toString();
+        if (!_peerFileWins(
+          peerMtimeMs: stamps[relative] ?? 0,
+          peerHash: peerHash,
+          localMtimeMs: localStat.modified.millisecondsSinceEpoch,
+          localHash: localHash,
+        )) {
+          continue;
+        }
+        await _stageSuperseded(target, relative, local);
+      }
 
       await local.parent.create(recursive: true);
       if (isUnion && await local.exists()) {
@@ -142,6 +172,58 @@ class PluginDirectorySync {
     return merged;
   }
 
+  /// Which of two versions of the same file wins.
+  ///
+  /// The newer mtime wins. An exact tie — two writes inside the same second,
+  /// which is all a zip can express — falls to the larger content hash, so both
+  /// devices reach the same verdict from the same two values and the folder
+  /// still converges. (`peerWorkspaceFileWins` breaks its tie by device id, but
+  /// that decision sits where both ids are in scope; this one is reached from
+  /// four call sites that do not carry them, and symmetry is what matters.)
+  static bool _peerFileWins({
+    required int peerMtimeMs,
+    required String peerHash,
+    required int localMtimeMs,
+    required String localHash,
+  }) {
+    if (peerMtimeMs != localMtimeMs) return peerMtimeMs > localMtimeMs;
+    return peerHash.compareTo(localHash) > 0;
+  }
+
+  /// Keeps the copy the merge is about to replace.
+  ///
+  /// Outside `data/` and outside the plugin's own sight: `_travels` keeps it
+  /// out of the next export, and `sweep` does not touch it — it is the user's
+  /// only way back to a file a peer overwrote.
+  Future<void> _stageSuperseded(
+    Directory target,
+    String relative,
+    File local,
+  ) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final copy = File(
+      p.join(
+        target.path,
+        supersededDirName,
+        '$stamp',
+        p.joinAll(relative.split('/')),
+      ),
+    );
+    await copy.parent.create(recursive: true);
+    await local.copy(copy.path);
+  }
+
+  /// Local files that ride the wire as they are.
+  bool _travels(String relative) =>
+      !_isScratch(relative) && !relative.startsWith('$supersededDirName/');
+
+  static const String supersededDirName = '.superseded';
+
+  /// Carried inside the archive, never written to the plugin folder: it is
+  /// the file clocks, and it starts with `.sync-` so `_travels` and `sweep`
+  /// both leave it alone even if one ever lands on disk.
+  static const String stampsName = '.sync-stamps.json';
+
   static const int maxZipBytes = 64 * 1024 * 1024;
   static const int maxExtractedBytes = 128 * 1024 * 1024;
 
@@ -151,16 +233,31 @@ class PluginDirectorySync {
   /// to a skill root and insists on `SKILL.md`, which a plugin does not have.
   /// What is reused is the part that matters — `safeZipEntryName` refuses
   /// zip-slip — plus the same size discipline.
-  Future<void> _extract(List<int> bytes, Directory staging) async {
+  Future<Map<String, int>> _extract(List<int> bytes, Directory staging) async {
     if (bytes.length > maxZipBytes) {
       throw const FormatException('plugin zip exceeds 64 MB');
     }
     final archive = ZipDecoder().decodeBytes(bytes);
     final entries = <String, ArchiveFile>{};
+    final stamps = <String, int>{};
     for (final file in archive) {
       if (!file.isFile || file.isSymbolicLink) continue;
       final name = safeZipEntryName(file.name);
       if (name == null) continue;
+      if (name == stampsName) {
+        try {
+          final decoded = jsonDecode(utf8.decode(file.content as List<int>));
+          if (decoded is Map) {
+            for (final e in decoded.entries) {
+              final value = e.value;
+              if (value is int) stamps[e.key as String] = value;
+            }
+          }
+        } catch (error) {
+          debugPrint('plugin sync: unreadable stamp manifest: $error');
+        }
+        continue;
+      }
       entries[name] = file;
     }
     if (entries.isEmpty) {
@@ -181,6 +278,7 @@ class PluginDirectorySync {
       await destination.parent.create(recursive: true);
       await destination.writeAsBytes(entry.value.content as List<int>);
     }
+    return stamps;
   }
 
   /// Folder hashes for [ids] that exist on this device.
@@ -207,7 +305,7 @@ class PluginDirectorySync {
       final relative = p.posix.joinAll(
         p.split(p.relative(entity.path, from: folder.path)),
       );
-      if (_isScratch(relative)) continue;
+      if (!_travels(relative)) continue;
       digests.add(
         '$relative\u0000${sha256.convert(await entity.readAsBytes())}',
       );

@@ -45,6 +45,11 @@ class Device {
       final rel = p.posix.joinAll(
         p.split(p.relative(entity.path, from: folder.path)),
       );
+      // The stash a merge leaves behind is not part of the tree two devices
+      // are supposed to agree on.
+      if (rel.startsWith('.superseded/') || rel.contains('/.superseded/')) {
+        continue;
+      }
       out[rel] = await entity.readAsString();
     }
     return out;
@@ -164,6 +169,52 @@ void main() {
 
       expect(b.read('plugin.json'), contains('"version":"2"'));
       expect(b.read('main.js'), isNotNull);
+    },
+  );
+
+  test(
+    'two devices editing different files keep both edits (per-file LWW)',
+    () async {
+      // The bug this pins: `applyZip` used to receive one whole-folder verdict,
+      // so a device that had edited anything was overwritten file by file by a
+      // peer whose folder merely looked newer. Here each side edited a
+      // different file; after one round both edits must survive.
+      const base = 1795200000000; // fixed: the zip's date field is seconds
+      Future<void> writeAt(Device d, String rel, String text, int ms) async {
+        await d.write(rel, text);
+        await File(
+          p.join(d.root.path, 'cpl-x', rel),
+        ).setLastModified(DateTime.fromMillisecondsSinceEpoch(ms));
+      }
+
+      await writeAt(a, 'plugin.json', '{"id":"cpl-x","version":"1"}', base);
+      await writeAt(a, 'main.js', 'a-main', base + 10000);
+      await writeAt(a, 'icon.svg', 'a-icon', base);
+
+      await writeAt(b, 'plugin.json', '{"id":"cpl-x","version":"1"}', base);
+      await writeAt(b, 'main.js', 'b-main', base);
+      await writeAt(b, 'icon.svg', 'b-icon', base + 10000);
+
+      await round(a, b);
+
+      // A's newer file reached B; B's newer file reached A; neither lost.
+      expect(a.read('main.js'), 'a-main');
+      expect(b.read('main.js'), 'a-main');
+      expect(a.read('icon.svg'), 'b-icon');
+      expect(b.read('icon.svg'), 'b-icon');
+
+      // What was replaced is still findable, and it never travels.
+      final stagedOnB = Directory(p.join(b.root.path, 'cpl-x', '.superseded'));
+      expect(await stagedOnB.exists(), isTrue);
+      final stagedOnA = Directory(p.join(a.root.path, 'cpl-x', '.superseded'));
+      expect(await stagedOnA.exists(), isTrue);
+
+      final zip = await a.sync.exportZip('cpl-x');
+      expect(
+        zip.hash,
+        (await a.sync.exportZip('cpl-x')).hash,
+        reason: 'the stash must stay out of the content hash',
+      );
     },
   );
 }

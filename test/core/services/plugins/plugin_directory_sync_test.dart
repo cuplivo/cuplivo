@@ -25,6 +25,12 @@ Future<void> write(
   await file.writeAsString(text);
 }
 
+/// Gives a file a clock the test chose, so "which is newer" is not a race
+/// between two writes a millisecond apart.
+Future<void> stamp(Directory root, String pluginId, String rel, int ms) => File(
+  p.join(root.path, pluginId, rel),
+).setLastModified(DateTime.fromMillisecondsSinceEpoch(ms));
+
 String? readSync(Directory root, String pluginId, String rel) {
   final file = File(p.join(root.path, pluginId, rel));
   return file.existsSync() ? file.readAsStringSync() : null;
@@ -98,8 +104,12 @@ void main() {
   });
 
   test('an undeclared path is replaced, not merged', () async {
+    // "Replaced, not merged" is the claim; which side wins is the file's mtime,
+    // so the newer copy is stated rather than assumed from write order.
     await write(deviceA, 'cpl-x', 'data/config.json', '{"theme":"dark"}');
     await write(deviceB, 'cpl-x', 'data/config.json', '{"theme":"light"}');
+    await stamp(deviceA, 'cpl-x', 'data/config.json', 2000);
+    await stamp(deviceB, 'cpl-x', 'data/config.json', 1000);
 
     final zip = await PluginDirectorySync(deviceA).exportZip('cpl-x');
     await PluginDirectorySync(deviceB).applyZip(
@@ -117,6 +127,8 @@ void main() {
     () async {
       await write(deviceA, 'cpl-x', 'data/config.json', '{"v":"old"}');
       await write(deviceB, 'cpl-x', 'data/config.json', '{"v":"new"}');
+      await stamp(deviceA, 'cpl-x', 'data/config.json', 1000);
+      await stamp(deviceB, 'cpl-x', 'data/config.json', 2000);
 
       final zip = await PluginDirectorySync(deviceA).exportZip('cpl-x');
       await PluginDirectorySync(

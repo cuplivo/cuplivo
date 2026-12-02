@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/models/assistant.dart';
 import 'package:Cuplivo/core/models/harness_tailcat_endpoint.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/harness_connection_provider.dart';
 import 'package:Cuplivo/features/assistant/pages/assistant_settings_page.dart';
 import 'package:Cuplivo/features/harness/pages/harness_settings_page.dart';
 import 'package:Cuplivo/features/harness/pages/harness_web_page.dart';
@@ -180,9 +181,18 @@ void main() {
       );
       await _capture(tester, binding, 'harness_02_settings_connected');
     } else {
-      // Hermetic open-time probe fails against the seeded placeholder link;
-      // let it finish so the capture is the page, not the failure toast.
-      await pumpFrames(tester, frames: 60);
+      // Hermetic open-time probe fails against the seeded placeholder link.
+      // Wait for the provider to settle rather than a fixed number of frames:
+      // the failure, and the list row below, are read from that state.
+      final connections = Provider.of<HarnessConnectionProvider>(
+        tester.element(find.byType(HarnessSettingsPage)),
+        listen: false,
+      );
+      await pumpUntil(
+        tester,
+        () => connections.phaseOf(harness.id) == HarnessConnectionPhase.failed,
+        maxFrames: 450,
+      );
       await _waitForNotificationsToClear(tester);
       await _capture(tester, binding, 'harness_02_settings_hermetic');
     }

@@ -6,7 +6,7 @@
 |---|---|---|
 | 静态分析 | `dart analyze --fatal-infos lib test integration_test tool` | ✅ 干净 |
 | 插件测试 | `flutter test test/core/services/plugins test/features/plugins` | ✅ 147 通过 |
-| 全量测试 | `flutter test` | ✅ 15,128 通过 / 95 跳过 / 3 失败——三条都是 `sync` 的时序测试（`/sync/ping` ×2、前提重读 ×1），**单独重跑 199 条全过**，判定为全量并发下的 flake |
+| 全量测试 | `flutter test` | ⚠️ 15,122 通过 / 95 跳过；11 条 `quote_source_mapping` 报**did not complete**（超时，不是断言失败）。该文件**单独重跑 21 条全过**；同一测试在这台机器更早的两次全量跑里也是 0 失败。记为负载敏感的超时，不是回归 |
 | 本地化 | `python tool/l10n/translate.py check` | ✅ 0 pending |
 | 格式 | `dart format --output=none --set-exit-if-changed`（改动文件） | ✅ 干净 |
 | 集成·渲染 | `flutter test integration_test/plugin_web_render_test.dart -d emulator-5554` | ✅ Android 首次 2756 ms / 稳态 31 ms；Windows 592 ms / 5 ms |

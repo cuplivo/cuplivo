@@ -1296,6 +1296,19 @@ classes, each one a rule worth keeping:
 - The ARB merge had also duplicated metadata blocks (613 in `app_en.arb`, 48 in `app_zh.arb`), which
   `translate.py` refuses outright — deduped, with three lost descriptions restored.
 
+### How far the green was re-measured
+
+The per-directory numbers above were taken on the tree the replay produced *before* the last two
+repairs (the drawing handler and this document). Both are one handler branch and one test file, and
+`dart analyze --fatal-infos` plus `dart format --set-exit-if-changed` were re-run on the final tree —
+but the full chunked suite was not re-run against it, so "green" there means "green on a tree that
+differs from this one by one branch". Re-measure before quoting it as this tree's result.
+
+A debug probe for the one open question is installed in `FlutterLogger.installGlobalHandlers`: a
+`!debugNeedsLayout` hit-test assertion now prints the offending `RenderFractionalTranslation`'s
+`debugCreator`, once, so the next repro names its widget instead of only its render class. It is
+temporary scaffolding — delete it and this paragraph together.
+
 ### What this replay dropped that nothing reported
 
 Three features were declared and unreachable, and the suite stayed green through all of them:

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../utils/app_directories.dart';
 import 'log_redactor.dart';
@@ -50,6 +52,17 @@ class FlutterLogger {
           tag: 'FlutterError',
         );
       } catch (_) {}
+
+      // A `!debugNeedsLayout` hit-test assertion names the render class but not
+      // the widget that owns it. Walk the tree once and print the creator.
+      if (kDebugMode && !_namedDirtyTranslation) {
+        try {
+          if (details.exceptionAsString().contains('debugNeedsLayout')) {
+            _namedDirtyTranslation = true;
+            _reportDirtyTranslation();
+          }
+        } catch (_) {}
+      }
 
       final original = _originalFlutterOnError;
       if (original != null) {
@@ -173,5 +186,23 @@ class FlutterLogger {
 
   static void logPrint(String line) {
     log(line, tag: 'print');
+  }
+
+  /// Printed once per session: which widget still owed layout when a pointer
+  /// was hit-tested. Temporary scaffolding — delete it once the widget that
+  /// trips `RenderFractionalTranslation`'s assertion is named and fixed.
+  static bool _namedDirtyTranslation = false;
+
+  static void _reportDirtyTranslation() {
+    void visit(RenderObject node) {
+      if (node is RenderFractionalTranslation && node.debugNeedsLayout) {
+        debugPrint('LAYOUT PROBE dirty fractional translation: ${node.debugCreator}');
+      }
+      node.visitChildren(visit);
+    }
+
+    for (final view in RendererBinding.instance.renderViews) {
+      visit(view);
+    }
   }
 }

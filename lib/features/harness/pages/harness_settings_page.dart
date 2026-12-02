@@ -1176,12 +1176,17 @@ class _HarnessPrimaryButtonState extends State<_HarnessPrimaryButton> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  widget.label,
-                  style: TextStyle(
-                    color: cs.onPrimary,
-                    fontSize: 16,
-                    fontWeight: AppFontWeights.semibold,
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: cs.onPrimary,
+                      fontSize: 16,
+                      fontWeight: AppFontWeights.semibold,
+                    ),
                   ),
                 ),
               ],

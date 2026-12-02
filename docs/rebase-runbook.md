@@ -428,7 +428,7 @@ right answer was to leave `.github/workflows/` untouched. Check that first (`git
 
 The carry itself is a union, not a checkout: `pubspec.yaml` takes upstream's file (its new
 dependencies, path overrides and the `shaders:` section) and re-applies the fork's deltas — `name:
-Cuplivo`, the fork's `version:` line, `device_info_plus`, `basic_utils`, `pdf` with the `archive`
+Cuplivo`, the fork's `version:` line, `device_info_plus`, `pdf` with the `archive`
 override, and the About-mark asset. Same shape for `.gitignore` (ours wins) and the two READMEs (ours,
 with the baseline fact re-read from upstream's tree).
 
@@ -679,7 +679,7 @@ deleted both ceilings while resolving the very commit that had added them. The m
 here; the constraint does not need to.
 
 **The rule for a fork:** it cannot inherit upstream's lock verbatim, because it adds packages upstream
-does not have (`pdf`, `basic_utils`, `device_info_plus` here). Seed, then re-resolve once: the lock
+does not have (`pdf`, `device_info_plus` here). Seed, then re-resolve once: the lock
 arrives with the baseline, a single `flutter pub get` keeps every version it can still satisfy (all
 four above stayed put) and adds only the fork's own packages, and that result is committed. Prove it
 with `flutter pub get --enforce-lockfile` — exactly what CI runs — and put that command in the gate

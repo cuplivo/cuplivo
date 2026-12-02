@@ -14,7 +14,7 @@ import 'business_data.dart';
 /// (`BackupPortability.devicePreferenceKeys`): a business preference this device
 /// keeps to itself.
 enum KeyPolicy {
-  /// A business preference that rides LAN sync and a travelling backup.
+  /// A business preference that rides sync and a travelling backup.
   synced,
 
   /// A business preference that rides a backup but never a pairing.
@@ -1509,7 +1509,7 @@ final class BusinessKeyRegistry {
 
   static KeyPolicy? policyOf(String key) => rules[key]?.policy;
 
-  /// Whether LAN sync carries this key (ADR-0003 decision 6).
+  /// Whether sync carries this key (ADR-0003 decision 6).
   static bool isSynced(String key) => policyOf(key) == KeyPolicy.synced;
 
   static bool isDeviceLocal(String key) =>
@@ -1840,7 +1840,7 @@ final class BusinessSettingsRouter {
   /// has none.
   ///
   /// One table, because the rows reach the app through more than one entrance: a
-  /// settings import and a LAN-sync apply must be held to the same reader. The
+  /// settings import and a sync apply must be held to the same reader. The
   /// compression kinds are why this matters — `CompressionRepository` decodes
   /// every template of the kind in one loop, so a row these decoders reject is
   /// not a row that looks odd, it is a library that cannot be listed at all.

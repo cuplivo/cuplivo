@@ -147,7 +147,7 @@ bool _didEnsureAssistants = false; // ensure defaults after l10n ready
 bool _didWireWorkspace = false;
 bool _didWireSyncReloaders = false;
 
-/// Tells LAN sync how to refresh the providers that read business state, so a
+/// Tells sync how to refresh the providers that read business state, so a
 /// session that applied entity or preference rows shows up without a restart
 /// (ADR-0003 decision 8: apply → one state reload).
 ///
@@ -902,7 +902,7 @@ void _installExitFlush(
       // WM_CLOSE, so the tray controller has to answer it here: hide, and tell
       // the engine not to exit (`cancel` is what stops it re-dispatching the
       // close). Nothing is flushed — the process keeps running, queues included,
-      // and the LAN sync listener stays bound (#1036).
+      // and the tailcat sync listener stays up (#1036).
       try {
         if (await DesktopTrayController.instance.hideForExitRequest()) {
           return AppExitResponse.cancel;
@@ -910,8 +910,8 @@ void _installExitFlush(
       } catch (_) {}
       // Not a hide: the controller has also cleared the close-to-tray gate, so
       // the close the engine re-dispatches after our `exit` below really lands.
-      // Resources that live with the process are handed back first — the LAN
-      // sync listener and its firewall rule — and the flush second, which stops
+      // Resources that live with the process are handed back first — the
+      // tailcat listener and its tunnel — and the flush second, which stops
       // the producers, drains the write queues and closes the database once.
       // Both are idempotent and both are bounded: a stuck handler must not
       // leave the process unkillable after macOS answers NSTerminateLater.
@@ -1558,8 +1558,10 @@ class MyApp extends StatelessWidget {
                     });
                   }
 
-                  // LAN sync listener starts with the app (pairing is the
-                  // opt-in; the pairing window stays closed until opened).
+                  // Sync starts with the app. A device that has paired before
+                  // brings its listener up now; a device that never did stays
+                  // idle until the panel or the pairing dialog asks for it, so
+                  // opening the app is not an opt-in to a relay registration.
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     try {
                       unawaited(ctx.read<SyncProvider>().start());
@@ -1627,7 +1629,7 @@ class MyApp extends StatelessWidget {
                     child: LocalSnapshotScheduler(
                       child: ExternalBackupAutoScheduler(
                         child: AppOverlays(
-                          // An automatic LAN sync that brings data announces
+                          // An automatic sync that brings data announces
                           // itself wherever the user is; the announcer renders
                           // nothing of its own.
                           child: SyncArrivalAnnouncer(

@@ -25,8 +25,8 @@ class SyncReportBreakdown extends StatelessWidget {
   final SyncPeerReport report;
 
   /// Reopens the pairing dialog for the peer this report belongs to. The card
-  /// supplies it, because only the card knows the peer and its remembered
-  /// address: a refusal that says "pair again" should come with the gesture.
+  /// supplies it: a refusal that says "pair again" should come with the gesture,
+  /// and re-pairing is the only repair a tailcat pairing has.
   final VoidCallback? onPairAgain;
 
   @override
@@ -55,13 +55,12 @@ class SyncReportBreakdown extends StatelessWidget {
       );
     }
     if (!report.success) {
-      // A peer that did not answer is the common case on a LAN — asleep, on
-      // another network — and this card draws nothing for it: the subtitle
-      // already carries the state, and a row repeating it would dress a routine
-      // absence up as an incident. The manual press still gets the actionable
-      // "rescan or edit the address" line in its snackbar. The card asks
-      // `syncReportHasRow` before this area is rendered at all, so an empty
-      // result here also means no stray gap above it.
+      // A peer that did not answer is the common case — asleep, off the network
+      // — and this card draws nothing for it: the subtitle already carries the
+      // state, and a row repeating it would dress a routine absence up as an
+      // incident. The manual press still gets the actionable line in its
+      // snackbar. The card asks `syncReportHasRow` before this area is rendered
+      // at all, so an empty result here also means no stray gap above it.
       if (report.failure == SyncFailureReason.unreachable) {
         return const SizedBox.shrink();
       }

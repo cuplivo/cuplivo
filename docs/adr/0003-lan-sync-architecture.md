@@ -1,6 +1,12 @@
 # ADR-0003: LAN sync — entity-row payload, deterministic symmetric merge, per-device pairing
 
-**Status:** Accepted (2026-09)
+**Status:** Accepted (2026-09); **superseded in part (2026-12) by
+[ADR-0022](0022-tailcat-sole-sync-transport.md)**. Decision 5's keypair / QR / pinned-certificate
+model and the slice-1b amendment's TLS-and-pinning mechanism describe the deleted LAN connection
+layer. Everything the ADR says about *content* still stands and is still binding — entity rows, the
+deterministic symmetric merge, the schema gate, the preferences classifier, skills as record + blob,
+apply without restart and the foreground trigger. Read the superseded parts as history, the rest as
+current.
 **Deciders:** cuplivo
 
 ## Context

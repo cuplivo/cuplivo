@@ -10,9 +10,9 @@ import 'package:flutter/foundation.dart';
 ///
 /// These handlers only *drain* state, which is what lets them also run for a
 /// window that is merely hiding (close to tray). Giving up a resource that
-/// belongs to the process — closing the LAN sync listener, deleting its firewall
-/// rule — is [AppShutdown]'s job instead: an exit *request* is not proof that
-/// the process is going away.
+/// belongs to the process — closing the tailcat listener and its tunnel — is
+/// [AppShutdown]'s job instead: an exit *request* is not proof that the process
+/// is going away.
 final class AppExitFlush {
   AppExitFlush._();
 

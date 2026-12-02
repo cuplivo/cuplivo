@@ -25,7 +25,7 @@ class UserProvider extends ChangeNotifier {
     _load();
   }
 
-  /// Re-reads the user name and avatar after LAN sync wrote them outside this
+  /// Re-reads the user name and avatar after sync wrote them outside this
   /// provider.
   Future<void> reloadAfterExternalChange() async {
     await _load();

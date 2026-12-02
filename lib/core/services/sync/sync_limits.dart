@@ -1,58 +1,30 @@
-/// The bounds the LAN sync feature's pieces impose on each other.
+/// The bounds the sync feature's pieces impose on each other.
 ///
 /// A limit that only its own module knows about is a limit nobody can check
-/// against the one beside it. The endpoint cap and the listener's probe cap were
-/// chosen in separate files, and the first was raised past the second without
-/// anything noticing: one peer's whole fan-out then tripped the listener's own
-/// `ping_busy` refusal, which the probe correctly reads as "no verdict" — so the
-/// feature disabled its own measurements, silently, for the address set it had
-/// just grown to support.
+/// against the one beside it. Every bound another bound depends on lives here,
+/// and the ones that depend on another are *derived* from it rather than
+/// restated, so raising the base cannot silently break the relationship. The
+/// relationships are asserted in `test/core/services/sync/sync_limits_test.dart`.
 ///
-/// Every bound another bound depends on therefore lives here, and the ones that
-/// depend on [kMaxPeerEndpoints] are *derived* from it rather than restated, so
-/// raising the memory of addresses cannot reintroduce that contradiction. The
-/// relationships are asserted in `test/core/services/sync/sync_limits_test.dart`
-/// and by the prober's own concurrency test.
+/// The transport's endpoint cap and probe fan-out used to live here: the
+/// address memory and the listener's ping cap were chosen in separate files,
+/// the first was raised past the second, and the feature disabled its own
+/// measurements. Tailcat replaced that connection layer with one address per
+/// pair, so those two constants and their derivation are gone; what remains is
+/// about pairing, transfers and files.
 library;
-
-/// How many endpoints a peer record remembers. Bounded because the set is
-/// learned (the pairing QR's candidates plus the address every session is seen
-/// at), and a stale address only costs one failed connect before the next
-/// candidate is tried.
-///
-/// Twelve, not six, because the set is a memory of *(device, network)* pairs:
-/// an office, a home and a phone hotspot, each of which can hold a couple of
-/// interfaces. The periodic probe is tiered, so a longer memory costs no extra
-/// steady-state traffic — the tick follows the addresses that answered, and the
-/// tail is only walked when they all go silent.
-const int kMaxPeerEndpoints = 12;
 
 /// How many liveness probes one listener answers at once. Past this the probe
 /// route refuses with 503 `ping_busy`, which the caller reads as "not now"
-/// rather than as a verdict about the address.
+/// rather than as a verdict about the peer.
 ///
-/// Derived from the endpoint cap with headroom, and the headroom is *spare*
-/// rather than reserved: the probing side never has more than
-/// [kSyncProbeConcurrency] in flight, because one device-wide pool hands out
-/// every probe of every round ([kSyncProbeConcurrency], and the pool in
-/// `sync_endpoint_prober.dart`). The two used to be unequal in practice — the
-/// cap was per *round*, and a tick runs one round per peer concurrently plus
-/// whatever round a session starts — so this number was a wish about a fan-out
-/// that could stack on itself.
-const int kMaxPingsInFlight = kMaxPeerEndpoints + 2;
-
-/// How many endpoints this device probes at once — the fan-out budget, shared
-/// by both probe paths (the periodic tick and a session whose snapshot went
-/// stale) **and by every peer**, through the one device-wide pool.
-///
-/// Equal to the endpoint cap so a peer's whole address memory is one wave: the
-/// round's wait is then the slowest answer, not the sum of the chunks, which
-/// is the property the parallel probe exists for. It is a *budget*, not a
-/// wish: a set larger than this (a future cap, a caller that passed a bigger
-/// one, two peers' rounds at once) is chunked or queued rather than fanned out,
-/// so this file stays the single authority on how much probing this device does
-/// at once — and the pool is what makes that true of the device.
-const int kSyncProbeConcurrency = kMaxPeerEndpoints;
+/// It used to be derived from the per-peer endpoint cap: the probing side could
+/// fan out over a peer's whole address memory, so the listener's cap had to
+/// clear it. There is one tunnel per peer now, but the cap still has a job: a
+/// presence tick probes every peer at once, and the number of paired peers is
+/// not bounded, so this is a plain device-wide concurrency bound rather than a
+/// relationship with another constant.
+const int kMaxPingsInFlight = 16;
 
 /// How many blobs one push acknowledgement may ask the initiator to push
 /// (slice 24).
@@ -68,16 +40,6 @@ const int kSyncProbeConcurrency = kMaxPeerEndpoints;
 /// the failure mode is a slower convergence rather than a lost blob.
 const int kMaxBlobRequestsPerSession = 2048;
 
-/// How many addresses a responder tries when it has to dial the initiator back
-/// to pull a file from it.
-///
-/// Three, not twelve: every candidate costs a connect budget before the next is
-/// tried, and this dial sits inside the peer's push beat, where the initiator is
-/// waiting. The observed address and the two most likely advertised ones cover
-/// the real cases (one address that works, one NAT'd memory, one other network);
-/// what a miss costs is a file that waits for the push fallback instead.
-const int kMaxReverseDialCandidates = 3;
-
 /// How many pairing requests one listener answers at once.
 ///
 /// The pairing route is the one face that answers before any authentication, so
@@ -87,11 +49,10 @@ const int kMaxReverseDialCandidates = 3;
 /// refusal language `ping_busy` uses, because it says the same thing ("this
 /// listener is loaded"), which the caller can act on.
 ///
-/// Four, and deliberately **not** derived from [kMaxPeerEndpoints]: pairing is
-/// bounded by a human standing in front of two devices — one pairing at a time,
-/// plus a double-tap and a retry — while the endpoint cap is a memory of
-/// networks. Tying the two together would invent a relationship neither has,
-/// and the last bound that was derived from a wish is why this file exists.
+/// Four, and deliberately a plain number: pairing is bounded by a human
+/// standing in front of two devices — one pairing at a time, plus a double-tap
+/// and a retry — and tying it to another bound would invent a relationship
+/// neither has.
 const int kMaxPairRequestsInFlight = 4;
 
 // ---- workspace content ----

@@ -22,7 +22,7 @@ import '../l10n/app_localizations.dart';
 /// `exit`. An app that only hides from [WindowListener.onWindowClose] has
 /// therefore already been asked to quit by the time the window hides, and
 /// answering `exit` there also runs the exit-flush registry — which is how #1036
-/// closed the LAN sync listener on a window that never went away.
+/// stopped the sync listener on a window that never went away.
 ///
 /// The other two desktops answer "no" for their own reasons:
 ///
@@ -224,8 +224,9 @@ class DesktopTrayController with TrayListener, WindowListener {
   /// Answers an OS exit request that this device treats as "hide to the tray".
   ///
   /// Returns true when the window was hidden and the caller must answer the
-  /// request as **cancel** — the app keeps running, and so does its LAN sync
-  /// listener. False means a real quit is being asked for, and the caller owns
+  /// request as **cancel** — the app keeps running, and so does its tailcat
+  /// sync listener. False means a real quit is being asked for, and the caller
+  /// owns
   /// the flush + shutdown.
   Future<bool> hideForExitRequest() async {
     if (!_isDesktop ||
@@ -273,7 +274,7 @@ class DesktopTrayController with TrayListener, WindowListener {
   /// and the close-to-tray gate is cleared before the window is closed.
   ///
   /// Process-owned resources are handed back first and the writes are drained
-  /// second, in that order: the LAN sync listener stops before the database it
+  /// second, in that order: the sync listener stops before the database it
   /// writes to is closed. Both registries are idempotent, so a platform whose
   /// close comes back through the engine's exit request only runs them twice.
   Future<void> exitApp() async {
@@ -282,9 +283,9 @@ class DesktopTrayController with TrayListener, WindowListener {
     // answered as a hide.
     _quitting = true;
     try {
-      // Hand back what lives with the process: the LAN sync listener and its
-      // ephemeral-port firewall rule. Run here instead of relying on the
-      // engine's exit-request channel: the Windows `destroy()` fallback posts
+      // Hand back what lives with the process: the tailcat sync listener and
+      // its tunnel. Run here instead of relying on the engine's exit-request
+      // channel: the Windows `destroy()` fallback posts
       // WM_QUIT and bypasses it.
       try {
         await AppShutdown.runAll().timeout(

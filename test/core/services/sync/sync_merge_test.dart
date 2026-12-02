@@ -1104,7 +1104,10 @@ void main() {
       expect(entry.withSize(42), entry);
     });
 
-    test('hello carries the listener port the responder pulls from', () {
+    test('hello no longer advertises a listener port or candidates', () {
+      // Protocol 12: a session crosses the tailcat tunnel to the one address
+      // pairing stored, so there is no LAN listener to dial back and no
+      // candidate set to advertise. The hello carries content only.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
         schemaVersion: 7,
@@ -1112,25 +1115,16 @@ void main() {
         deviceName: 'laptop',
         platform: 'windows',
         manifest: const SyncManifest({}),
-        listenPort: 9527,
       );
-      final decoded = SyncHello.fromJson(hello.toJson());
-      expect(decoded.listenPort, 9527);
+      final json = hello.toJson();
+      expect(json.containsKey('listenPort'), isFalse);
+      expect(json.containsKey('candidateHosts'), isFalse);
+
+      final decoded = SyncHello.fromJson(json);
       expect(decoded.protocolVersion, kSyncProtocolVersion);
-      // Absent means "no listener": a v3 peer never invents one.
-      expect(
-        SyncHello.fromJson(
-          SyncHello(
-            protocolVersion: kSyncProtocolVersion,
-            schemaVersion: 7,
-            deviceId: 'd1',
-            deviceName: 'laptop',
-            platform: 'windows',
-            manifest: const SyncManifest({}),
-          ).toJson(),
-        ).listenPort,
-        isNull,
-      );
+      expect(decoded.protocolVersion, 12);
+      expect(decoded.deviceName, 'laptop');
+      expect(decoded.manifest.conversations, isEmpty);
     });
 
     test('hello carries the clock reading the skew warning comes from', () {

@@ -93,7 +93,9 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: SyncPanelBody()),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: SyncPanelBody()),
+          ),
         ),
       ),
     );

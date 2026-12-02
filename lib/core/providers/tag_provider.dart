@@ -25,7 +25,7 @@ class TagProvider extends ChangeNotifier {
     _load();
   }
 
-  /// Re-reads tags after LAN sync wrote them outside this provider.
+  /// Re-reads tags after sync wrote them outside this provider.
   Future<void> reloadAfterExternalChange() async {
     await _load();
     notifyListeners();

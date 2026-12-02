@@ -21,8 +21,9 @@ Upstream: <https://github.com/tailscale/tailcat> (BSD-3-Clause). Cuplivo embeds 
 
 Tailcat is Tailscale's embeddable WireGuard tunnel library: it gives two processes ordinary TCP
 and UDP sockets over an encrypted point-to-point path, using NAT traversal where possible and
-Tailscale's DERP relays as the fallback. Cuplivo uses it for the experimental remote-sync
-transport only; the LAN sync path does not use it.
+Tailscale's DERP relays as the fallback. Cuplivo uses it for sync: it is the only transport,
+so every sync request — pairing, hello, push, fetch, blobs, workspace files, pings — crosses the
+tunnel, and the sync engine and protocol above it are unchanged.
 
 Pinned upstream revision: `7dda9877537278cde7ce9e700e8381436acc92a8` (Go 1.27.4, C ABI 1). The
 native libraries are not patched beyond the one build overlay described under *libtailcat*
@@ -69,8 +70,9 @@ commit `7dda9877537278`; the prebuilt native libraries used by the app are relea
 
 `libtailcat` is a small Dart FFI binding plus the C ABI build (`cmd/libtailcat`, ABI version 1) of
 the Tailcat repository. It keeps the platform work out of Cuplivo's Dart code: the app gets
-`dart:io`-compatible `Socket`/`ServerSocket` objects and keeps its existing TLS endpoints and sync
-protocol unchanged. Cuplivo's fork changes exactly one thing relative to the pinned upstream:
+`dart:io`-compatible `Socket`/`ServerSocket` objects, so the sync engine and its HTTP protocol sit
+unchanged above the socket; there is no TLS layer of ours on top, because the tunnel is the
+encryption boundary. Cuplivo's fork changes exactly one thing relative to the pinned upstream:
 `native/patches/android_ifaces.go`, a build overlay that registers a synthetic network interface
 on Android. Android denies apps the netlink socket Go's `net.Interfaces` uses
 (golang/go#40569), so Tailcat's region probe dereferences a nil interface; the overlay supplies

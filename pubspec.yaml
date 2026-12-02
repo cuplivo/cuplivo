@@ -63,14 +63,13 @@ dependencies:
   crypto: ^3.0.3
   pointycastle: ^4.0.0
   hashlib: ^2.4.2
-  # Self-signed certificate generation + PEM/DER helpers for the LAN sync
-  # device identity (ADR-0003): the certificate IS the device identity.
-  basic_utils: ^5.8.2
-  # Tailcat (ADR-0021): Dart bindings over Tailscale's tailcat library, used by
-  # remote sync as its tunnel transport and by the ds-hu remote-access plugin to
-  # expose a remote DeepSeek Harness over a tailnet address. The fork pins the
-  # upstream commit and the one Android interface registration patch; prebuilt
-  # native libraries come from its CI release.
+  # Tailcat (ADR-0022): Dart bindings over Tailscale's tailcat library. It is
+  # sync's only transport — the LAN transport, its certificate identity and the
+  # TLS pinning that needed basic_utils were deleted with it — and it also
+  # backs the ds-hu remote-access plugin that exposes a remote DeepSeek Harness
+  # over a tailnet address. The fork pins the upstream commit and the one Android
+  # interface registration patch; prebuilt native libraries come from its CI
+  # release.
   libtailcat:
     git:
       url: https://github.com/cuplivo/libtailcat.git

@@ -336,7 +336,7 @@ class DataSync {
           );
   }
 
-  /// Announces a bulk replacement to a LAN-sync pair.
+  /// Announces a bulk replacement to a sync pair.
   ///
   /// The row face has replacement paths of its own that never touch the
   /// database bundle — a settings-only overwrite, and the legacy archive's

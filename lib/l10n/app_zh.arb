@@ -7151,15 +7151,48 @@
   "hotkeyReplySelection": "回复选中内容",
   "compressingContext": "正在压缩上下文...",
   "compressContextReadoutRounds": "共 {rounds} 轮",
-  "@compressContextReadoutRounds": {"placeholders": {"rounds": {"type": "int"}}},
+  "@compressContextReadoutRounds": {
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
   "compressContextReadoutKeptRounds": "{rounds} 轮 + 摘要",
-  "@compressContextReadoutKeptRounds": {"placeholders": {"rounds": {"type": "int"}}},
+  "@compressContextReadoutKeptRounds": {
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
   "compressContextReadoutTokens": "~{tokens} token",
-  "@compressContextReadoutTokens": {"placeholders": {"tokens": {"type": "String"}}},
+  "@compressContextReadoutTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
   "compressContextReadoutTokensBand": "~{min}–{max} token",
-  "@compressContextReadoutTokensBand": {"placeholders": {"min": {"type": "String"}, "max": {"type": "String"}}},
+  "@compressContextReadoutTokensBand": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
   "compressContextReadoutReduction": "−{percent}%",
-  "@compressContextReadoutReduction": {"placeholders": {"percent": {"type": "int"}}},
+  "@compressContextReadoutReduction": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "messageQuotePreviewRemove": "移除回复",
   "messageQuoteTargetMissing": "原消息不可用",
   "messageMoreSheetReply": "回复",
@@ -7312,41 +7345,23 @@
   "recycleBinDetailCopied": "已复制",
   "recycleBinDetailAssistantGone": "该对话属于助手「{name}」，它已不在本机；恢复后需要为它重新指定助手。",
   "settingsPageSync": "便捷同步",
-  "lanSyncThisDevice": "本设备",
-  "lanSyncListenerStarting": "正在启动监听…",
-  "lanSyncListenerNotRunning": "监听未运行",
-  "lanSyncListenerFailed": "监听启动失败：{error}",
   "lanSyncPairSectionTitle": "配对设备",
-  "lanSyncPairIntro": "在局域网中的两台设备，一台扫描另一台展示的二维码配对。",
   "lanSyncPairFirstSyncNote": "配对成功后会自动开始首次同步，可能耗时较长。请保持电脑端应用运行，手机端保持在本应用前台。",
   "lanSyncShowCode": "显示配对二维码",
   "lanSyncEnterCode": "扫码或输入配对码",
   "lanSyncPairingCode": "配对码",
   "lanSyncPairingExpiresIn": "{time} 后失效",
-  "lanSyncPairingEndpointHint": "在另一台设备上输入以下地址",
-  "lanSyncPairingNoIpHint": "未找到局域网地址。另一台设备仍可凭本机的 IP 或主机名连接。",
   "lanSyncHostLabel": "地址",
-  "lanSyncPortLabel": "端口",
   "lanSyncPairButton": "配对",
   "lanSyncPairAgain": "重新配对",
   "lanSyncPairingBusy": "配对中…",
   "lanSyncPairSuccess": "已与 {name} 配对",
   "lanSyncPairErrorInvalidPin": "配对码错误，或对方的配对窗口已关闭。",
-  "lanSyncPairErrorInvalidAddress": "请填写对方设备的地址和端口。",
-  "lanSyncPairErrorUnreachable": "无法连接到该设备。请检查地址与端口，并确认两台设备在同一网络。",
+  "lanSyncPairErrorUnreachable": "无法连接到该设备。请检查地址，并确认两台设备都在线。",
   "lanSyncPairErrorBusy": "另一台设备正在处理另一个配对请求，请稍后再试。",
-  "lanSyncPairErrorNoCertificate": "对方未能出示身份，配对已中止。",
-  "lanSyncPairErrorIdMismatch": "无法核实对方身份，配对已中止。",
-  "lanSyncPairErrorNoListener": "本设备的同步监听尚未启动。",
-  "lanSyncPairErrorUnknown": "配对失败：{error}",
   "lanSyncScanQr": "扫描配对二维码",
   "lanSyncPairQrCaption": "扫码配对，或在另一台设备输入下方信息",
   "lanSyncPairUpdatedSnackbar": "已更新与 {name} 的配对",
-  "lanSyncPairErrorFingerprintMismatch": "设备证书与二维码不符，已中止配对。",
-  "lanSyncPairErrorNoEndpointInQr": "二维码中没有可用地址，请在下方输入地址完成配对。",
-  "lanSyncPairErrorNotPairingQr": "这不是 Cuplivo 的配对二维码。",
-  "lanSyncPairErrorInvalidQr": "配对二维码内容无法解析。",
-  "lanSyncPairErrorQrBadVersion": "二维码版本较新，请更新应用后重试。",
   "lanSyncClosePairing": "关闭配对窗口",
   "lanSyncPairedDevices": "已配对设备",
   "lanSyncWorkspaces": "工作区",
@@ -7376,10 +7391,8 @@
   "lanSyncOnline": "在线",
   "lanSyncOnlineFromSession": "在线——上次同步成功连上",
   "lanSyncOfflineFromSession": "离线——上次同步没能连上",
-  "lanSyncPhaseConnectingTo": "正在连接 {address}…",
   "lanSyncOffline": "离线",
   "lanSyncUpToDate": "已是最新",
-  "lanSyncPhaseConnecting": "正在连接…",
   "lanSyncPhaseExchanging": "正在对比数据…",
   "lanSyncPhasePreparing": "正在准备…",
   "lanSyncPhaseSendingOf": "正在发送 {done}/{total} · {bytes}",
@@ -7392,7 +7405,6 @@
   "lanSyncFirstSyncHint": "首次同步进行中——请保持两台设备唤醒、Cuplivo 保持开启（手机端请保持前台），直到同步完成。",
   "lanSyncRename": "重命名",
   "lanSyncRenameTitle": "设备名称",
-  "lanSyncEditAddress": "修改地址",
   "lanSyncAddressCopied": "地址已复制",
   "lanSyncUnpair": "取消配对",
   "lanSyncUnpairConfirmTitle": "取消与 {name} 的配对？",
@@ -7421,8 +7433,7 @@
   "lanSyncReportRowsLost": "{n} 条本地记录被对端更新的版本覆盖（可在回收站恢复）",
   "lanSyncReportDocumentsReplaced": "{n} 个会话的压缩历史、图片上下文开关或压缩设置被对端较新的版本替换",
   "lanSyncReportClockSkew": "两台设备的时钟相差约 {n} 分钟，请校准设备时钟后重新同步",
-  "lanSyncReportUnreachable": "同步失败：无法连接到对方设备。它可能已离线或换了网络——重新扫描它的二维码，或在卡片上修改地址。",
-  "lanSyncReportNoEndpoint": "同步失败：没有记录对方设备的地址。请重新扫描它的二维码，或在卡片上填写地址。",
+  "lanSyncReportUnreachable": "同步失败：无法连接到对方设备。它可能已离线——请稍后重试，或重新配对。",
   "lanSyncReportTimeout": "同步失败：对方设备停止响应。",
   "lanSyncReportPeerError": "同步失败：对方设备报告了错误。",
   "lanSyncReportInternal": "同步失败，详情见日志。",
@@ -7431,121 +7442,193 @@
   "lanSyncRefusedNotPaired": "本设备与对方对这次配对的记录已不一致——对方解除了配对，或重新配对没有在两台设备上完成。请在两台设备上重新配对。",
   "lanSyncRefusedIdentityMismatch": "对方设备的身份不一致。请在两台设备上重新配对。",
   "lanSyncRefusedBusy": "另一个同步会话正在进行，请稍后再试。",
-  "lanSyncFirewallTitle": "Windows 防火墙",
-  "lanSyncFirewallHint": "端口 {port} 的入站规则需要一次管理员授权。",
-  "lanSyncFirewallFix": "允许访问（UAC）",
-  "lanSyncFirewallFixed": "入站访问已允许。",
   "lanSyncArrivalToast": "已与 {name} 同步",
   "lanSyncArrivalDetails": "详情",
-  "lanSyncNever": "从未",
   "lanSyncTemporarilyUnreachable": "暂时连不上",
-  "lanSyncListening": "监听中",
-  "lanSyncCopy": "复制",
   "lanSyncMoreActions": "更多操作",
-  "lanSyncEndpointTip": "每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。",
-  "lanSyncJustNow": "刚刚",
-  "lanSyncShowAddresses": "地址",
-  "lanSyncPairTrustTip": "配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。",
-  "lanSyncNoAddress": "还没有记住这个设备的地址。",
-  "lanSyncAddAddress": "添加地址",
-  "lanSyncAddressLimit": "本机已记住该设备的 {count} 个地址，请先删除一个再添加。",
-  "lanSyncRenameEndpointTitle": "地址名称",
-  "lanSyncRenameEndpointHint": "例如：家中网络",
-  "lanSyncEndpointLatency": "延迟",
-  "lanSyncEndpointLastMeasured": "最近测量",
-  "lanSyncEndpointLastReached": "最近连通",
-  "lanSyncEndpointSuccessCount": "成功连接",
-  "lanSyncEndpointAddedAt": "添加于",
-  "lanSyncEndpointSuccessTimes": "{n} 次",
-  "lanSyncDeleteEndpoint": "删除此地址",
-  "lanSyncEndpointUnreachable": "连不上",
   "lanSyncSupersededByPeer": "这次同步由另一台设备发起。",
   "assistantEditProactiveCareEnableTitle": "主动关怀",
-  "@assistantEditProactiveCareEnableTitle": {"description": "主动关怀开关标题"},
+  "@assistantEditProactiveCareEnableTitle": {
+    "description": "主动关怀开关标题"
+  },
   "assistantEditProactiveCareDefaultDescription": "未单独设置的对话默认跟随此开关",
-  "@assistantEditProactiveCareDefaultDescription": {"description": "说明助手主动关怀开关只是对话默认值"},
+  "@assistantEditProactiveCareDefaultDescription": {
+    "description": "说明助手主动关怀开关只是对话默认值"
+  },
   "assistantEditProactiveCareDecisionHistoryLimitTitle": "时间决策所用消息条数",
-  "@assistantEditProactiveCareDecisionHistoryLimitTitle": {"description": "主动关怀时间决策历史消息数量限制标题"},
+  "@assistantEditProactiveCareDecisionHistoryLimitTitle": {
+    "description": "主动关怀时间决策历史消息数量限制标题"
+  },
   "assistantEditProactiveCareDecisionHistoryLimitDescription": "决定下次主动发消息时间时，最多发送给决策模型的最近历史消息数量",
-  "@assistantEditProactiveCareDecisionHistoryLimitDescription": {"description": "主动关怀时间决策历史消息数量限制说明"},
+  "@assistantEditProactiveCareDecisionHistoryLimitDescription": {
+    "description": "主动关怀时间决策历史消息数量限制说明"
+  },
   "assistantEditProactiveCareConversationTimesTitle": "各对话下次来信时间",
-  "@assistantEditProactiveCareConversationTimesTitle": {"description": "对话主动关怀时间折叠区域标题"},
+  "@assistantEditProactiveCareConversationTimesTitle": {
+    "description": "对话主动关怀时间折叠区域标题"
+  },
   "assistantEditProactiveCareNoEligibleConversations": "此助手暂无已开启的对话",
-  "@assistantEditProactiveCareNoEligibleConversations": {"description": "助手对话主动关怀时间列表空状态"},
+  "@assistantEditProactiveCareNoEligibleConversations": {
+    "description": "助手对话主动关怀时间列表空状态"
+  },
   "assistantEditProactiveCareConversationTimeFuture": "未来 · {time}",
-  "@assistantEditProactiveCareConversationTimeFuture": {"description": "对话主动关怀时间为未来时的状态", "placeholders": {"time": {"type": "String"}}},
+  "@assistantEditProactiveCareConversationTimeFuture": {
+    "description": "对话主动关怀时间为未来时的状态",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "assistantEditProactiveCareConversationTimeExpired": "已过期 · {time}",
-  "@assistantEditProactiveCareConversationTimeExpired": {"description": "对话主动关怀时间已过期时的状态", "placeholders": {"time": {"type": "String"}}},
+  "@assistantEditProactiveCareConversationTimeExpired": {
+    "description": "对话主动关怀时间已过期时的状态",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "assistantEditProactiveCareConversationTimeUnset": "未设置",
-  "@assistantEditProactiveCareConversationTimeUnset": {"description": "已开启对话未设置主动关怀时间时的状态"},
+  "@assistantEditProactiveCareConversationTimeUnset": {
+    "description": "已开启对话未设置主动关怀时间时的状态"
+  },
   "assistantEditProactiveCarePermissionsTitle": "Android 运行条件",
-  "@assistantEditProactiveCarePermissionsTitle": {"description": "Android 主动关怀运行条件折叠区域标题"},
+  "@assistantEditProactiveCarePermissionsTitle": {
+    "description": "Android 主动关怀运行条件折叠区域标题"
+  },
   "assistantEditProactiveCareNotificationsTitle": "通知",
-  "@assistantEditProactiveCareNotificationsTitle": {"description": "Android 应用通知和主动关怀通知渠道状态行"},
+  "@assistantEditProactiveCareNotificationsTitle": {
+    "description": "Android 应用通知和主动关怀通知渠道状态行"
+  },
   "assistantEditProactiveCareExactAlarmTitle": "精确闹钟",
-  "@assistantEditProactiveCareExactAlarmTitle": {"description": "Android 精确闹钟状态行"},
+  "@assistantEditProactiveCareExactAlarmTitle": {
+    "description": "Android 精确闹钟状态行"
+  },
   "assistantEditProactiveCareAutoStartTitle": "自启动",
-  "@assistantEditProactiveCareAutoStartTitle": {"description": "Android 自启动设置行"},
+  "@assistantEditProactiveCareAutoStartTitle": {
+    "description": "Android 自启动设置行"
+  },
   "assistantEditProactiveCareBatteryTitle": "忽略电池优化",
-  "@assistantEditProactiveCareBatteryTitle": {"description": "Android 忽略电池优化状态行"},
+  "@assistantEditProactiveCareBatteryTitle": {
+    "description": "Android 忽略电池优化状态行"
+  },
   "assistantEditProactiveCarePermissionRequired": "必需",
-  "@assistantEditProactiveCarePermissionRequired": {"description": "标记 Android 主动关怀必需设置"},
+  "@assistantEditProactiveCarePermissionRequired": {
+    "description": "标记 Android 主动关怀必需设置"
+  },
   "assistantEditProactiveCarePermissionRecommended": "建议",
-  "@assistantEditProactiveCarePermissionRecommended": {"description": "标记 Android 主动关怀建议设置"},
+  "@assistantEditProactiveCarePermissionRecommended": {
+    "description": "标记 Android 主动关怀建议设置"
+  },
   "assistantEditProactiveCarePermissionReady": "已就绪",
-  "@assistantEditProactiveCarePermissionReady": {"description": "Android 主动关怀设置已就绪"},
+  "@assistantEditProactiveCarePermissionReady": {
+    "description": "Android 主动关怀设置已就绪"
+  },
   "assistantEditProactiveCarePermissionMissing": "点击获取权限",
-  "@assistantEditProactiveCarePermissionMissing": {"description": "Android 主动关怀设置未开启"},
+  "@assistantEditProactiveCarePermissionMissing": {
+    "description": "Android 主动关怀设置未开启"
+  },
   "assistantEditProactiveCarePermissionManual": "需手动确认",
-  "@assistantEditProactiveCarePermissionManual": {"description": "Android 主动关怀设置需手动确认"},
+  "@assistantEditProactiveCarePermissionManual": {
+    "description": "Android 主动关怀设置需手动确认"
+  },
   "assistantEditProactiveCarePermissionUnknown": "未知",
-  "@assistantEditProactiveCarePermissionUnknown": {"description": "无法确定 Android 主动关怀设置状态"},
+  "@assistantEditProactiveCarePermissionUnknown": {
+    "description": "无法确定 Android 主动关怀设置状态"
+  },
   "assistantEditProactiveCareNextMessageTimeTitle": "下次助手主动发消息时间",
-  "@assistantEditProactiveCareNextMessageTimeTitle": {"description": "下次主动发消息时间标签"},
+  "@assistantEditProactiveCareNextMessageTimeTitle": {
+    "description": "下次主动发消息时间标签"
+  },
   "assistantEditProactiveCareNextMessageTimeUnset": "未设置",
-  "@assistantEditProactiveCareNextMessageTimeUnset": {"description": "未设置主动发消息时间时显示"},
+  "@assistantEditProactiveCareNextMessageTimeUnset": {
+    "description": "未设置主动发消息时间时显示"
+  },
   "assistantEditProactiveCarePromptTitle": "主动关怀提示词",
-  "@assistantEditProactiveCarePromptTitle": {"description": "主动关怀提示词编辑器标题"},
+  "@assistantEditProactiveCarePromptTitle": {
+    "description": "主动关怀提示词编辑器标题"
+  },
   "assistantEditProactiveCarePromptHint": "助手主动发消息时使用的提示词",
-  "@assistantEditProactiveCarePromptHint": {"description": "主动关怀提示词输入框提示"},
+  "@assistantEditProactiveCarePromptHint": {
+    "description": "主动关怀提示词输入框提示"
+  },
   "assistantEditProactiveCarePromptDefault": "请根据助手的角色设定、上下文、以及目前时间，给用户发一条消息",
-  "@assistantEditProactiveCarePromptDefault": {"description": "默认主动关怀提示词"},
+  "@assistantEditProactiveCarePromptDefault": {
+    "description": "默认主动关怀提示词"
+  },
   "assistantEditProactiveCareDecisionPromptTitle": "决策时间功能说明提示词",
-  "@assistantEditProactiveCareDecisionPromptTitle": {"description": "决策提示词编辑器标题"},
+  "@assistantEditProactiveCareDecisionPromptTitle": {
+    "description": "决策提示词编辑器标题"
+  },
   "assistantEditProactiveCareDecisionPromptDefault": "你是一个角色扮演场景的导演，负责判断助手（assistant）下一次应主动向用户发消息的时间。\n\n【功能说明】\n· 主动发消息：助手可在设定时间主动向用户发送消息，无需用户提问。\n· 若不设置主动发消息的时间，则助手无法在用户不发言的情况下主动发送任何消息。\n· 你需要评估当前设定的下次发消息时间：若认为无需调整，则保持原时间；否则进行修改。\n\n【注意】\n· 只考虑助手的视角看到的信息，不考虑用户的视角。\n\n【考虑角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情况下，应主动向用户报备或打招呼。\n2. 若上下文中提到助手因睡着、忙碌等原因未能及时查看用户的消息，则应设定在助手睡醒或忙完后，主动给用户发一条消息。\n3. 若上下文中提到助手需要在某个时间点监督或提醒用户，则设定在该时间点主动发消息。\n4. 当一个话题尚未聊完时，需要假设：用户在助手最后一条消息发出后始终没有回复，那么助手应在什么时间主动发消息？请据此设定时间。\n\n【示例】\n1. 聊天记录中，用户凌晨发消息称自己失眠，预计早上10:30起床，但助手没有失眠，会按正常时间（如8:30）起床。此时应将主动发消息时间设为助手的起床时间。\n2. 聊天记录中，用户与助手正在聊考试话题。你在8:30看到的最后一条消息是助手在8:30发出的一个提问。依据第4条规则，需考虑用户一直未回复的情况，助手应在10分钟之内主动发消息追问。",
-  "@assistantEditProactiveCareDecisionPromptDefault": {"description": "默认决策时间提示词"},
+  "@assistantEditProactiveCareDecisionPromptDefault": {
+    "description": "默认决策时间提示词"
+  },
   "assistantEditProactiveCareDateTimePickerTitle": "选择日期和时间",
-  "@assistantEditProactiveCareDateTimePickerTitle": {"description": "日期时间选择器标题"},
+  "@assistantEditProactiveCareDateTimePickerTitle": {
+    "description": "日期时间选择器标题"
+  },
   "assistantEditProactiveCareTimeMustBeFuture": "请选择未来的时间。",
-  "@assistantEditProactiveCareTimeMustBeFuture": {"description": "主动关怀时间已不是未来时间时的提示"},
+  "@assistantEditProactiveCareTimeMustBeFuture": {
+    "description": "主动关怀时间已不是未来时间时的提示"
+  },
   "conversationProactiveCareTitle": "对话主动关怀",
-  "@conversationProactiveCareTitle": {"description": "对话级主动关怀标题和输入栏操作标签"},
+  "@conversationProactiveCareTitle": {
+    "description": "对话级主动关怀标题和输入栏操作标签"
+  },
   "conversationProactiveCareFollowingAssistantOn": "跟随助手设置：已开启",
-  "@conversationProactiveCareFollowingAssistantOn": {"description": "对话继承助手已开启主动关怀设置时的状态"},
+  "@conversationProactiveCareFollowingAssistantOn": {
+    "description": "对话继承助手已开启主动关怀设置时的状态"
+  },
   "conversationProactiveCareFollowingAssistantOff": "跟随助手设置：已关闭",
-  "@conversationProactiveCareFollowingAssistantOff": {"description": "对话继承助手已关闭主动关怀设置时的状态"},
+  "@conversationProactiveCareFollowingAssistantOff": {
+    "description": "对话继承助手已关闭主动关怀设置时的状态"
+  },
   "conversationProactiveCareExplicitOn": "对话设置：已开启",
-  "@conversationProactiveCareExplicitOn": {"description": "对话主动关怀已明确开启时的状态"},
+  "@conversationProactiveCareExplicitOn": {
+    "description": "对话主动关怀已明确开启时的状态"
+  },
   "conversationProactiveCareExplicitOff": "对话设置：已关闭",
-  "@conversationProactiveCareExplicitOff": {"description": "对话主动关怀已明确关闭时的状态"},
+  "@conversationProactiveCareExplicitOff": {
+    "description": "对话主动关怀已明确关闭时的状态"
+  },
   "conversationProactiveCareRestoreFollowing": "跟随助手设置",
-  "@conversationProactiveCareRestoreFollowing": {"description": "清除对话主动关怀覆盖设置的操作"},
+  "@conversationProactiveCareRestoreFollowing": {
+    "description": "清除对话主动关怀覆盖设置的操作"
+  },
   "conversationProactiveCareClearTime": "清除下次发消息时间",
-  "@conversationProactiveCareClearTime": {"description": "清除对话主动关怀时间的操作"},
+  "@conversationProactiveCareClearTime": {
+    "description": "清除对话主动关怀时间的操作"
+  },
   "conversationProactiveCareUpdateFailed": "无法更新对话主动关怀设置。",
-  "@conversationProactiveCareUpdateFailed": {"description": "更新对话主动关怀失败时的错误提示"},
+  "@conversationProactiveCareUpdateFailed": {
+    "description": "更新对话主动关怀失败时的错误提示"
+  },
   "defaultModelPageProactiveCareModelTitle": "Ta的来信决策模型",
-  "@defaultModelPageProactiveCareModelTitle": {"description": "主动关怀决策模型卡片标题"},
+  "@defaultModelPageProactiveCareModelTitle": {
+    "description": "主动关怀决策模型卡片标题"
+  },
   "defaultModelPageProactiveCareModelSubtitle": "用于决定助手何时主动发消息的模型",
-  "@defaultModelPageProactiveCareModelSubtitle": {"description": "主动关怀决策模型卡片副标题"},
+  "@defaultModelPageProactiveCareModelSubtitle": {
+    "description": "主动关怀决策模型卡片副标题"
+  },
   "proactiveCareFailedNotificationBody": "主动关怀消息生成失败，请打开应用检查模型配置与网络。",
-  "@proactiveCareFailedNotificationBody": {"description": "主动关怀消息生成失败时的通知内容"},
+  "@proactiveCareFailedNotificationBody": {
+    "description": "主动关怀消息生成失败时的通知内容"
+  },
   "proactiveCareLetterArrivalBody": "Ta的来信已到达，打开应用即可查看。",
-  "@proactiveCareLetterArrivalBody": {"description": "在只做到达提醒的平台上，来信到期时通知的内容"},
+  "@proactiveCareLetterArrivalBody": {
+    "description": "在只做到达提醒的平台上，来信到期时通知的内容"
+  },
   "assistantEditPageRoleplayTab": "角色扮演",
-  "@assistantEditPageRoleplayTab": {"description": "Assistant edit page tab for roleplay features (Their Letter)"},
+  "@assistantEditPageRoleplayTab": {
+    "description": "Assistant edit page tab for roleplay features (Their Letter)"
+  },
   "assistantEditProactiveCareFeatureTitle": "Ta的来信",
-  "@assistantEditProactiveCareFeatureTitle": {"description": "Feature header for the proactive care (Their Letter) section"},
+  "@assistantEditProactiveCareFeatureTitle": {
+    "description": "Feature header for the proactive care (Their Letter) section"
+  },
   "settingsPageChatOwners": "助手与群聊",
   "settingsPageChatOwnersCreate": "新建",
   "chatOwnersSeparate": "分别显示",
@@ -7612,40 +7695,30 @@
   "subagentEscalationAsk": "询问",
   "subagentEscalationDeny": "始终拒绝",
   "subagentEscalationAllow": "始终允许",
-  "remoteSyncTabLan": "局域网同步",
-  "remoteSyncTabRemote": "远程同步（实验性）",
   "remoteSyncThisDevice": "本设备",
   "remoteSyncStatusRunning": "运行中",
   "remoteSyncStatusStarting": "启动中…",
   "remoteSyncStatusStopped": "未启动",
   "remoteSyncStatusFailed": "启动失败：{error}",
-  "remoteSyncPairSectionTitle": "配对设备",
   "remoteSyncPairIntro": "两台设备可以在任意网络下配对：一台显示远程配对二维码，另一台扫码或粘贴地址。",
-  "remoteSyncShowCode": "显示远程配对二维码",
   "remoteSyncEnterCode": "扫码或粘贴配对码",
-  "remoteSyncPairingCode": "远程配对码",
-  "remoteSyncAddressLabel": "远程地址",
   "remoteSyncAddressHint": "粘贴另一台设备显示的远程地址",
   "remoteSyncAddressNote": "远程地址是一长串字符，建议直接扫码；无法扫码时，可从另一台设备复制后粘贴到此处。",
   "remoteSyncShowAddress": "显示地址",
   "remoteSyncCopyAddress": "复制地址",
-  "remoteSyncAddressCopied": "远程地址已复制",
   "remoteSyncAddressEmpty": "暂时拿不到本机的远程地址，请稍后重试。",
   "remoteSyncPhaseConnecting": "正在通过远程隧道连接…",
-  "remoteSyncPairedDevices": "已配对设备",
-  "remoteSyncNoDevices": "还没有通过远程同步配对的设备。",
-  "remoteSyncEndpointRemote": "远程（tailcat）",
   "remoteSyncKeySection": "远程密钥",
-  "remoteSyncKeyIntro": "远程同步使用固定的远程身份，本机远程地址在重启后保持不变。重置密钥会更换该地址：通过远程同步配对的设备需要重新配对；局域网同步不受影响。",
+  "remoteSyncKeyIntro": "同步通过 tailcat 隧道进行。本机使用固定的远程身份，远程地址在重启后保持不变；重置密钥会更换该地址，所有已配对设备都需要重新配对。",
   "remoteSyncResetKey": "重置密钥",
   "remoteSyncResetTitle": "重置远程密钥？",
-  "remoteSyncResetBody": "本机会获得新的远程地址。通过远程同步配对的设备需要重新配对；局域网同步不受影响。",
+  "remoteSyncResetBody": "本机会获得新的远程地址，所有已配对设备都需要重新配对。",
   "remoteSyncResetDone": "远程密钥已重置",
   "remoteSyncResetFailed": "重置远程密钥失败：{error}",
   "remoteSyncAboutSection": "关于远程同步",
   "remoteSyncAboutTailcat": "远程同步基于 tailcat，设备之间传输的数据使用 WireGuard 加密。",
   "remoteSyncLearnMore": "了解更多",
-  "remoteSyncAboutTransport": "大多数情况下，设备会通过 P2P 打洞直连，体验与局域网同步几乎无差别；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。",
+  "remoteSyncAboutTransport": "大多数情况下，设备会通过 P2P 打洞直连；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。",
   "remoteSyncContactUs": "联系我们",
   "remoteSyncMetadataNote": "DERP 中继只能看到连接元数据，无法解密同步内容。",
   "remoteSyncPairErrorInvalidAddress": "请输入有效的远程地址。",
@@ -7711,7 +7784,13 @@
   "sideDrawerGlobalSearchEmptyHint": "在标题和消息中全局搜索",
   "sideDrawerGlobalSearchNoResults": "没有匹配的会话",
   "sideDrawerGlobalSearchResultCount": "共 {count} 条结果",
-  "@sideDrawerGlobalSearchResultCount": {"placeholders": {"count": {"type": "int"}}},
+  "@sideDrawerGlobalSearchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sideDrawerUpdateTitle": "发现新版本：{version}",
   "sideDrawerUpdateTitleWithBuild": "发现新版本：{version} ({build})",
   "sideDrawerLinkCopied": "已复制下载链接",
@@ -7726,5 +7805,7 @@
   "tokenDetailCost": "{amount}",
   "localSnapshotCopyContentsUnknown": "内容需恢复后才能确认",
   "tokenDetailFirstResponse": "{value}s（首响应）",
-  "tokenDetailFirstOutput": "{value}s（首输出）"
+  "tokenDetailFirstOutput": "{value}s（首输出）",
+  "remoteSyncPathDirect": "直连 · {ms} ms",
+  "remoteSyncPathRelay": "中继 {region} · {ms} ms"
 }

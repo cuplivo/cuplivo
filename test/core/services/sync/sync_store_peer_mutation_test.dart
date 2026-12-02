@@ -1,12 +1,18 @@
 import 'dart:io';
 
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'sync_test_support.dart';
+
 /// `SyncStore.mutatePeer` is the one merge path for a peer record. Two owners
-/// write it concurrently — the panel (a rename, an endpoint edit, the measured
-/// latency) and a session (`lastSyncedAt`, `lastReport`) — and a whole-record
-/// write from a copy read earlier drops whatever the other one wrote.
+/// write it concurrently — the panel (a rename) and a session (`lastSyncedAt`,
+/// `lastReport`) — and a whole-record write from a copy read earlier drops
+/// whatever the other one wrote.
+///
+/// The record now holds one tailcat address rather than an endpoint set, but
+/// the merge rule and its write chain are unchanged.
 void main() {
   late Directory root;
   late SyncStore store;
@@ -22,97 +28,96 @@ void main() {
     } catch (_) {}
   });
 
-  SyncPeerRecord record() => SyncPeerRecord(
-    deviceId: 'peer-1',
-    certPem: 'cert',
-    secret: 'secret',
-    name: 'Peer',
-    platform: 'windows',
-  );
+  final peerId = testDeviceId(1);
+  SyncPeerRecord record() => testPeerRecord(deviceId: peerId, name: 'Peer');
 
   test('two writers of one record both land', () async {
     await store.savePeer(record());
 
-    // Issued together and not awaited in between: each mutation reads the record
-    // inside its own section, so neither can overwrite the other's field with a
-    // copy taken before it.
-    final rename = store.mutatePeer('peer-1', (peer) {
+    // Issued together and not awaited in between: each mutation reads the
+    // record inside its own section, so neither can overwrite the other's
+    // field with a copy taken before it.
+    final rename = store.mutatePeer(peerId, (peer) {
       peer.customName = 'renamed';
       return true;
     });
-    final outcome = store.mutatePeer('peer-1', (peer) {
+    final outcome = store.mutatePeer(peerId, (peer) {
       peer.lastSyncedAt = DateTime.now();
-      peer.secret = 'rotated';
+      peer.lastReport = const SyncPeerReport(success: true);
       return true;
     });
     await Future.wait([rename, outcome]);
 
-    final after = (await store.readPeer('peer-1'))!;
+    final after = (await store.readPeer(peerId))!;
     expect(after.customName, 'renamed');
     expect(after.lastSyncedAt, isNotNull);
-    expect(after.secret, 'rotated');
+    expect(after.lastReport?.success, isTrue);
   });
 
   test('a mutation that changes nothing does not rewrite the record', () async {
     final file = File(
       '${root.path}${Platform.pathSeparator}peers'
-      '${Platform.pathSeparator}peer-1.json',
+      '${Platform.pathSeparator}$peerId.json',
     );
     await store.savePeer(record());
     final before = await file.readAsBytes();
 
     // The callback says "nothing changed" after touching the copy it was given:
     // the record is not written, so the change is discarded rather than saved —
-    // which is what keeps a no-op probe round from moving a "last measured"
-    // stamp it did not measure.
-    final kept = await store.mutatePeer('peer-1', (peer) {
+    // which is what keeps a no-op probe round from moving a stamp it did not
+    // measure.
+    final kept = await store.mutatePeer(peerId, (peer) {
       peer.customName = 'discarded';
       return false;
     });
 
     expect(kept, isNotNull);
     expect(await file.readAsBytes(), before);
-    expect((await store.readPeer('peer-1'))!.customName, isNull);
+    expect((await store.readPeer(peerId))!.customName, isNull);
   });
 
   test('an absent record is not created by a mutation', () async {
-    final created = await store.mutatePeer('nobody', (peer) {
+    final created = await store.mutatePeer(testDeviceId(9), (peer) {
       peer.customName = 'x';
       return true;
     });
 
     expect(created, isNull);
-    expect(await store.readPeer('nobody'), isNull);
+    expect(await store.readPeer(testDeviceId(9)), isNull);
   });
 
   test('a failed mutation does not block the next one', () async {
     await store.savePeer(record());
 
     await expectLater(
-      store.mutatePeer('peer-1', (peer) => throw StateError('write blew up')),
+      store.mutatePeer(peerId, (peer) => throw StateError('write blew up')),
       throwsA(isA<StateError>()),
     );
-    final after = await store.mutatePeer('peer-1', (peer) {
+    final after = await store.mutatePeer(peerId, (peer) {
       peer.customName = 'after-the-failure';
       return true;
     });
 
     expect(after?.customName, 'after-the-failure');
-    expect((await store.readPeer('peer-1'))!.customName, 'after-the-failure');
+    expect((await store.readPeer(peerId))!.customName, 'after-the-failure');
   });
 
   test('a pairing write and a session mutation of one peer both land', () async {
     // Pairing writes the record whole (`savePeer` — the record's *origin*), and
     // it happens on its own lane, so it can be in flight beside a session that
-    // is mutating the same record. Both went through one temporary path until
-    // `savePeer` joined the record's write chain: the loser's rename is what
-    // Windows refuses, and the record on disk kept the OLD secret while memory
-    // held the new one — a paired device that answers 401 after the next launch.
+    // is mutating the same record. Both go through one temporary path, and the
+    // loser's rename is what Windows refuses — the record on disk kept the OLD
+    // secret while memory held the new one, a paired device that answers 401
+    // after the next launch.
     await store.savePeer(record());
     for (var round = 0; round < 40; round++) {
-      final rotated = record()..secret = 'secret-$round';
-      final pairing = store.savePeer(rotated);
-      final session = store.mutatePeer('peer-1', (peer) {
+      final rePaired = testPeerRecord(
+        deviceId: peerId,
+        name: 'Peer',
+        secret: 'secret-$round',
+      );
+      final pairing = store.savePeer(rePaired);
+      final session = store.mutatePeer(peerId, (peer) {
         peer.lastSyncedAt = DateTime.now();
         return true;
       });
@@ -120,7 +125,7 @@ void main() {
       // PIN was spent, or a session that ends on a 500 after its checkpoint.
       await Future.wait([pairing, session]);
 
-      final after = (await store.readPeer('peer-1'))!;
+      final after = (await store.readPeer(peerId))!;
       expect(
         after.secret,
         'secret-$round',
@@ -134,34 +139,66 @@ void main() {
     // The chain decides the order, so a mutation queued behind a pairing reads
     // what the pairing wrote — which is the point of reading inside the section.
     await store.savePeer(record());
-    final pairing = store.savePeer(record()..secret = 'rotated');
-    final session = store.mutatePeer('peer-1', (peer) {
+    final pairing = store.savePeer(
+      testPeerRecord(deviceId: peerId, name: 'Peer', secret: 'rotated'),
+    );
+    final session = store.mutatePeer(peerId, (peer) {
       peer.customName = 'named-later';
       return true;
     });
     await Future.wait([pairing, session]);
 
-    final after = (await store.readPeer('peer-1'))!;
+    final after = (await store.readPeer(peerId))!;
     expect(after.secret, 'rotated');
     expect(after.customName, 'named-later');
   });
 
   test(
-    'a revocation and a mutation of one peer do not leave it half-there',
+    'a revocation queued after a session mutation still removes the record',
     () async {
+      // The two are in one chain, so the delete cannot interleave with the
+      // mutation and a write that started before it cannot re-create the file
+      // afterwards.
       await store.savePeer(record());
-      final session = store.mutatePeer('peer-1', (peer) {
+      final session = store.mutatePeer(peerId, (peer) {
         peer.lastSyncedAt = DateTime.now();
         return true;
       });
-      final revocation = store.deletePeer('peer-1');
+      final revocation = store.deletePeer(peerId);
       await Future.wait([session, revocation]);
 
-      // Whatever the order, the record is either gone (the revocation ran last) or
-      // present with both writes applied (the mutation ran last) — never re-created
-      // by a write that started before the delete and finished after it.
-      final after = await store.readPeer('peer-1');
-      if (after != null) expect(after.lastSyncedAt, isNotNull);
+      expect(await store.readPeer(peerId), isNull);
     },
   );
+
+  test('a pairing write can rotate the address the session dials', () async {
+    // Re-pairing overwrites the record whole (one peer is one address), so the
+    // address a session reads has to be the one the last pairing stored.
+    final oldAddress = testTailcatAddress('old');
+    final newAddress = testTailcatAddress('new');
+    final original = record();
+    final first = SyncPeerRecord(
+      deviceId: original.deviceId,
+      secret: original.secret,
+      address: oldAddress,
+      name: original.name,
+      platform: original.platform,
+    );
+    await store.savePeer(first);
+    expect((await store.readPeer(peerId))!.hasAddress(oldAddress), isTrue);
+
+    final rePaired = SyncPeerRecord(
+      deviceId: original.deviceId,
+      secret: 're-paired-secret',
+      address: newAddress,
+      name: original.name,
+      platform: original.platform,
+    );
+    await store.savePeer(rePaired);
+
+    final after = (await store.readPeer(peerId))!;
+    expect(after.hasAddress(newAddress), isTrue);
+    expect(after.hasAddress(oldAddress), isFalse);
+    expect(after.secret, 're-paired-secret');
+  });
 }

@@ -35,7 +35,7 @@ class QuickPhraseProvider with ChangeNotifier {
     }
   }
 
-  /// Re-reads quick phrases after LAN sync wrote them outside this provider.
+  /// Re-reads quick phrases after sync wrote them outside this provider.
   Future<void> reloadAfterExternalChange() async {
     await loadAll();
     notifyListeners();

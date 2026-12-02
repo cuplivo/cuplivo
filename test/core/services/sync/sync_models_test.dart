@@ -1,0 +1,264 @@
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
+import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The wire shapes that changed with the tailcat takeover (protocol 12), and
+/// the failure vocabulary that lost its endpoint member.
+///
+/// Only the connection-layer shapes moved: the hello no longer advertises a
+/// listener port or candidate network addresses, and the pairing request
+/// carries the initiator's tailcat address instead of its certificate. The
+/// content bodies (manifests, batches, pages) are unchanged.
+void main() {
+  group('protocol version', () {
+    test('is 12', () {
+      // Both ends move together: the hello handler refuses any other value, so
+      // this number and the copy that tells the user to update both devices
+      // are the same promise.
+      expect(kSyncProtocolVersion, 12);
+    });
+  });
+
+  group('SyncHello', () {
+    SyncHello hello() => SyncHello(
+      protocolVersion: kSyncProtocolVersion,
+      schemaVersion: 5,
+      deviceId: 'a' * 64,
+      deviceName: 'laptop',
+      platform: 'windows',
+      manifest: SyncManifest(
+        const {
+          'conv-1': SyncManifestEntry(
+            updatedAtUs: 10,
+            messageCount: 2,
+            digest: 'digest-1',
+          ),
+        },
+        entities: const {
+          'mcp_server_rows': {
+            'm1': SyncManifestEntry(
+              updatedAtUs: 11,
+              messageCount: 0,
+              digest: 'digest-2',
+            ),
+          },
+        },
+        preferences: const {
+          'user_name': SyncManifestEntry(
+            updatedAtUs: 12,
+            messageCount: 0,
+            digest: 'digest-3',
+          ),
+        },
+      ),
+      clockUs: 1700000000000000,
+      unappliedConversations: const ['conv-2'],
+      unappliedBusiness: true,
+      epoch: 3,
+      localOnly: const ['mcp_server_rows\u0000m1'],
+      deletedConversations: const {
+        'conv-9': SyncAnnouncedDeletion(digest: 'digest-9', updatedAtUs: 9),
+      },
+    );
+
+    test('the JSON carries no listener port or candidate addresses', () {
+      final json = hello().toJson();
+      // The tailcat takeover's whole hello change: a v11 peer would read a
+      // missing listener as "cannot dial back" and its own candidate list is a
+      // set of LAN endpoints this build must not use.
+      expect(json.containsKey('listenPort'), isFalse);
+      expect(json.containsKey('candidateHosts'), isFalse);
+      expect(json.keys.toSet(), {
+        'protocolVersion',
+        'schemaVersion',
+        'deviceId',
+        'deviceName',
+        'platform',
+        'manifest',
+        'clockUs',
+        'unapplied',
+        'unappliedBusiness',
+        'deleted',
+        'epoch',
+        'localOnly',
+      });
+    });
+
+    test('round-trips every field', () {
+      final original = hello();
+      final json = original.toJson();
+      final decoded = SyncHello.fromJson(json);
+
+      expect(decoded.protocolVersion, original.protocolVersion);
+      expect(decoded.schemaVersion, original.schemaVersion);
+      expect(decoded.deviceId, original.deviceId);
+      expect(decoded.deviceName, original.deviceName);
+      expect(decoded.platform, original.platform);
+      expect(decoded.clockUs, original.clockUs);
+      expect(decoded.unappliedConversations, original.unappliedConversations);
+      expect(decoded.unappliedBusiness, isTrue);
+      expect(decoded.epoch, original.epoch);
+      expect(decoded.localOnly, original.localOnly);
+      expect(decoded.deletedConversations, original.deletedConversations);
+      expect(decoded.toJson(), json);
+      expect(
+        decoded.manifest.conversations['conv-1']?.digest,
+        'digest-1',
+        reason: 'the manifest rides the hello unchanged',
+      );
+    });
+
+    test('a minimal hello omits the optional keys', () {
+      final json = SyncHello(
+        protocolVersion: kSyncProtocolVersion,
+        schemaVersion: 1,
+        deviceId: 'b' * 64,
+        deviceName: 'phone',
+        platform: 'android',
+        manifest: const SyncManifest({}),
+      ).toJson();
+
+      expect(json.keys.toSet(), {
+        'protocolVersion',
+        'schemaVersion',
+        'deviceId',
+        'deviceName',
+        'platform',
+        'manifest',
+      });
+    });
+
+    test(
+      'a legacy hello body still parses, so the refusal is a protocol gate',
+      () {
+        // A v11 peer's hello would name a listener and candidates. The decoder
+        // ignoring them is not acceptance: the handler compares
+        // `protocolVersion` before anything else and refuses. What this pins is
+        // that the refusal is reasoned rather than a parse crash.
+        final decoded = SyncHello.fromJson({
+          'protocolVersion': 11,
+          'schemaVersion': 5,
+          'deviceId': 'c' * 64,
+          'deviceName': 'old',
+          'platform': 'linux',
+          'manifest': const <String, dynamic>{},
+          'listenPort': 9527,
+          'candidateHosts': ['192.168.1.7'],
+        });
+        expect(decoded.protocolVersion, 11);
+        expect(decoded.deviceName, 'old');
+      },
+    );
+  });
+
+  group('refusals', () {
+    test('every refusal reason has a stable wire value and parses back', () {
+      for (final reason in SyncRefusalReason.values) {
+        expect(SyncRefusalReason.tryParse(reason.wire), reason);
+      }
+      expect(
+        SyncRefusalReason.tryParse('identity_mismatch'),
+        SyncRefusalReason.identityMismatch,
+      );
+      expect(SyncRefusalReason.tryParse('something_else'), isNull);
+      expect(SyncRefusalReason.tryParse(null), isNull);
+    });
+
+    test('a hello refusal round-trips and falls back to protocol_unknown', () {
+      const refusal = SyncHelloRefusal(
+        SyncRefusalReason.protocolUnknown,
+        'protocol 11 is not 12',
+      );
+      final decoded = SyncHelloRefusal.fromJson(refusal.toJson());
+      expect(decoded.reason, refusal.reason);
+      expect(decoded.message, refusal.message);
+
+      final unknown = SyncHelloRefusal.fromJson({
+        'reason': 'a_reason_from_the_future',
+        'message': '',
+      });
+      expect(unknown.reason, SyncRefusalReason.protocolUnknown);
+    });
+  });
+
+  group('failure reasons', () {
+    test('the endpoint member is gone', () {
+      expect(SyncFailureReason.values, [
+        SyncFailureReason.unreachable,
+        SyncFailureReason.timeout,
+        SyncFailureReason.peerError,
+        SyncFailureReason.internal,
+      ]);
+      // A record always has an address now, so "no endpoint to try" cannot be
+      // a failure. Both spellings must be unknown, not silently mapped.
+      expect(SyncFailureReason.tryParse('no_endpoint'), isNull);
+      expect(SyncFailureReason.tryParse('noEndpoint'), isNull);
+    });
+
+    test('every remaining reason round-trips its wire value', () {
+      for (final reason in SyncFailureReason.values) {
+        expect(SyncFailureReason.tryParse(reason.wire), reason);
+      }
+      expect(SyncFailureReason.tryParse(null), isNull);
+      expect(SyncFailureReason.tryParse('network_failure'), isNull);
+    });
+  });
+
+  group('pairing bodies', () {
+    const address = 'AbCdEf0123456789AbCdEf0123456789';
+    final deviceId = 'd' * 64;
+
+    test(
+      'a pair request is {pin, deviceId, deviceName, platform, address}',
+      () {
+        final request = SyncPairRequest.fromJson({
+          'pin': '123456',
+          'deviceId': deviceId.toUpperCase(),
+          'deviceName': 'laptop',
+          'platform': 'windows',
+          'address': ' $address\n',
+        });
+
+        expect(request.pin, '123456');
+        expect(
+          request.deviceId,
+          deviceId,
+          reason: 'the identity is stored in the lowercase shape',
+        );
+        expect(request.deviceName, 'laptop');
+        expect(request.platform, 'windows');
+        expect(
+          request.address,
+          address,
+          reason: 'a pasted address is normalised before it is stored',
+        );
+      },
+    );
+
+    test('a pair request without an address is not a pair request', () {
+      expect(
+        () => SyncPairRequest.fromJson({'pin': '123456', 'deviceId': deviceId}),
+        throwsA(anything),
+      );
+    });
+
+    test('a pair answer is {deviceId, deviceName, platform, secret}', () {
+      final json = SyncPairAnswer(
+        deviceId: deviceId,
+        deviceName: 'desktop',
+        platform: 'macos',
+        secret: 'minted-secret',
+      ).toJson();
+
+      expect(json, {
+        'deviceId': deviceId,
+        'deviceName': 'desktop',
+        'platform': 'macos',
+        'secret': 'minted-secret',
+      });
+      // The certificate material the LAN pairing answered with is gone.
+      expect(json.containsKey('certPem'), isFalse);
+      expect(json.containsKey('listenPort'), isFalse);
+    });
+  });
+}

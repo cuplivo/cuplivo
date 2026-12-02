@@ -19566,24 +19566,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPageSync => '便捷同步';
 
   @override
-  String get lanSyncThisDevice => '本设备';
-
-  @override
-  String get lanSyncListenerStarting => '正在启动监听…';
-
-  @override
-  String get lanSyncListenerNotRunning => '监听未运行';
-
-  @override
-  String lanSyncListenerFailed(Object error) {
-    return '监听启动失败：$error';
-  }
-
-  @override
   String get lanSyncPairSectionTitle => '配对设备';
-
-  @override
-  String get lanSyncPairIntro => '在局域网中的两台设备，一台扫描另一台展示的二维码配对。';
 
   @override
   String get lanSyncPairFirstSyncNote =>
@@ -19604,16 +19587,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => '在另一台设备上输入以下地址';
-
-  @override
-  String get lanSyncPairingNoIpHint => '未找到局域网地址。另一台设备仍可凭本机的 IP 或主机名连接。';
-
-  @override
   String get lanSyncHostLabel => '地址';
-
-  @override
-  String get lanSyncPortLabel => '端口';
 
   @override
   String get lanSyncPairButton => '配对';
@@ -19633,27 +19607,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncPairErrorInvalidPin => '配对码错误，或对方的配对窗口已关闭。';
 
   @override
-  String get lanSyncPairErrorInvalidAddress => '请填写对方设备的地址和端口。';
-
-  @override
-  String get lanSyncPairErrorUnreachable => '无法连接到该设备。请检查地址与端口，并确认两台设备在同一网络。';
+  String get lanSyncPairErrorUnreachable => '无法连接到该设备。请检查地址，并确认两台设备都在线。';
 
   @override
   String get lanSyncPairErrorBusy => '另一台设备正在处理另一个配对请求，请稍后再试。';
-
-  @override
-  String get lanSyncPairErrorNoCertificate => '对方未能出示身份，配对已中止。';
-
-  @override
-  String get lanSyncPairErrorIdMismatch => '无法核实对方身份，配对已中止。';
-
-  @override
-  String get lanSyncPairErrorNoListener => '本设备的同步监听尚未启动。';
-
-  @override
-  String lanSyncPairErrorUnknown(Object error) {
-    return '配对失败：$error';
-  }
 
   @override
   String get lanSyncScanQr => '扫描配对二维码';
@@ -19665,21 +19622,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String lanSyncPairUpdatedSnackbar(Object name) {
     return '已更新与 $name 的配对';
   }
-
-  @override
-  String get lanSyncPairErrorFingerprintMismatch => '设备证书与二维码不符，已中止配对。';
-
-  @override
-  String get lanSyncPairErrorNoEndpointInQr => '二维码中没有可用地址，请在下方输入地址完成配对。';
-
-  @override
-  String get lanSyncPairErrorNotPairingQr => '这不是 Cuplivo 的配对二维码。';
-
-  @override
-  String get lanSyncPairErrorInvalidQr => '配对二维码内容无法解析。';
-
-  @override
-  String get lanSyncPairErrorQrBadVersion => '二维码版本较新，请更新应用后重试。';
 
   @override
   String get lanSyncClosePairing => '关闭配对窗口';
@@ -19786,18 +19728,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncOfflineFromSession => '离线——上次同步没能连上';
 
   @override
-  String lanSyncPhaseConnectingTo(Object address) {
-    return '正在连接 $address…';
-  }
-
-  @override
   String get lanSyncOffline => '离线';
 
   @override
   String get lanSyncUpToDate => '已是最新';
-
-  @override
-  String get lanSyncPhaseConnecting => '正在连接…';
 
   @override
   String get lanSyncPhaseExchanging => '正在对比数据…';
@@ -19841,9 +19775,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanSyncRenameTitle => '设备名称';
-
-  @override
-  String get lanSyncEditAddress => '修改地址';
 
   @override
   String get lanSyncAddressCopied => '地址已复制';
@@ -19980,12 +19911,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get lanSyncReportUnreachable =>
-      '同步失败：无法连接到对方设备。它可能已离线或换了网络——重新扫描它的二维码，或在卡片上修改地址。';
-
-  @override
-  String get lanSyncReportNoEndpoint =>
-      '同步失败：没有记录对方设备的地址。请重新扫描它的二维码，或在卡片上填写地址。';
+  String get lanSyncReportUnreachable => '同步失败：无法连接到对方设备。它可能已离线——请稍后重试，或重新配对。';
 
   @override
   String get lanSyncReportTimeout => '同步失败：对方设备停止响应。';
@@ -20013,20 +19939,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncRefusedBusy => '另一个同步会话正在进行，请稍后再试。';
 
   @override
-  String get lanSyncFirewallTitle => 'Windows 防火墙';
-
-  @override
-  String lanSyncFirewallHint(Object port) {
-    return '端口 $port 的入站规则需要一次管理员授权。';
-  }
-
-  @override
-  String get lanSyncFirewallFix => '允许访问（UAC）';
-
-  @override
-  String get lanSyncFirewallFixed => '入站访问已允许。';
-
-  @override
   String lanSyncArrivalToast(Object name) {
     return '已与 $name 同步';
   }
@@ -20035,76 +19947,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncArrivalDetails => '详情';
 
   @override
-  String get lanSyncNever => '从未';
-
-  @override
   String get lanSyncTemporarilyUnreachable => '暂时连不上';
 
   @override
-  String get lanSyncListening => '监听中';
-
-  @override
-  String get lanSyncCopy => '复制';
-
-  @override
   String get lanSyncMoreActions => '更多操作';
-
-  @override
-  String get lanSyncEndpointTip =>
-      '每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。';
-
-  @override
-  String get lanSyncJustNow => '刚刚';
-
-  @override
-  String get lanSyncShowAddresses => '地址';
-
-  @override
-  String get lanSyncPairTrustTip =>
-      '配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。';
-
-  @override
-  String get lanSyncNoAddress => '还没有记住这个设备的地址。';
-
-  @override
-  String get lanSyncAddAddress => '添加地址';
-
-  @override
-  String lanSyncAddressLimit(Object count) {
-    return '本机已记住该设备的 $count 个地址，请先删除一个再添加。';
-  }
-
-  @override
-  String get lanSyncRenameEndpointTitle => '地址名称';
-
-  @override
-  String get lanSyncRenameEndpointHint => '例如：家中网络';
-
-  @override
-  String get lanSyncEndpointLatency => '延迟';
-
-  @override
-  String get lanSyncEndpointLastMeasured => '最近测量';
-
-  @override
-  String get lanSyncEndpointLastReached => '最近连通';
-
-  @override
-  String get lanSyncEndpointSuccessCount => '成功连接';
-
-  @override
-  String get lanSyncEndpointAddedAt => '添加于';
-
-  @override
-  String lanSyncEndpointSuccessTimes(Object n) {
-    return '$n 次';
-  }
-
-  @override
-  String get lanSyncDeleteEndpoint => '删除此地址';
-
-  @override
-  String get lanSyncEndpointUnreachable => '连不上';
 
   @override
   String get lanSyncSupersededByPeer => '这次同步由另一台设备发起。';
@@ -20460,12 +20306,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subagentEscalationAllow => '始终允许';
 
   @override
-  String get remoteSyncTabLan => '局域网同步';
-
-  @override
-  String get remoteSyncTabRemote => '远程同步（实验性）';
-
-  @override
   String get remoteSyncThisDevice => '本设备';
 
   @override
@@ -20483,22 +20323,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get remoteSyncPairSectionTitle => '配对设备';
-
-  @override
   String get remoteSyncPairIntro => '两台设备可以在任意网络下配对：一台显示远程配对二维码，另一台扫码或粘贴地址。';
 
   @override
-  String get remoteSyncShowCode => '显示远程配对二维码';
-
-  @override
   String get remoteSyncEnterCode => '扫码或粘贴配对码';
-
-  @override
-  String get remoteSyncPairingCode => '远程配对码';
-
-  @override
-  String get remoteSyncAddressLabel => '远程地址';
 
   @override
   String get remoteSyncAddressHint => '粘贴另一台设备显示的远程地址';
@@ -20514,29 +20342,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteSyncCopyAddress => '复制地址';
 
   @override
-  String get remoteSyncAddressCopied => '远程地址已复制';
-
-  @override
   String get remoteSyncAddressEmpty => '暂时拿不到本机的远程地址，请稍后重试。';
 
   @override
   String get remoteSyncPhaseConnecting => '正在通过远程隧道连接…';
 
   @override
-  String get remoteSyncPairedDevices => '已配对设备';
-
-  @override
-  String get remoteSyncNoDevices => '还没有通过远程同步配对的设备。';
-
-  @override
-  String get remoteSyncEndpointRemote => '远程（tailcat）';
-
-  @override
   String get remoteSyncKeySection => '远程密钥';
 
   @override
   String get remoteSyncKeyIntro =>
-      '远程同步使用固定的远程身份，本机远程地址在重启后保持不变。重置密钥会更换该地址：通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+      '同步通过 tailcat 隧道进行。本机使用固定的远程身份，远程地址在重启后保持不变；重置密钥会更换该地址，所有已配对设备都需要重新配对。';
 
   @override
   String get remoteSyncResetKey => '重置密钥';
@@ -20545,7 +20361,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteSyncResetTitle => '重置远程密钥？';
 
   @override
-  String get remoteSyncResetBody => '本机会获得新的远程地址。通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+  String get remoteSyncResetBody => '本机会获得新的远程地址，所有已配对设备都需要重新配对。';
 
   @override
   String get remoteSyncResetDone => '远程密钥已重置';
@@ -20567,7 +20383,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteSyncAboutTransport =>
-      '大多数情况下，设备会通过 P2P 打洞直连，体验与局域网同步几乎无差别；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。';
+      '大多数情况下，设备会通过 P2P 打洞直连；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。';
 
   @override
   String get remoteSyncContactUs => '联系我们';
@@ -20844,6 +20660,16 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String tokenDetailFirstOutput(String value) {
     return '${value}s（首输出）';
+  }
+
+  @override
+  String remoteSyncPathDirect(int ms) {
+    return '直连 · $ms ms';
+  }
+
+  @override
+  String remoteSyncPathRelay(String region, int ms) {
+    return '中继 $region · $ms ms';
   }
 }
 
@@ -40409,24 +40235,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get settingsPageSync => '便捷同步';
 
   @override
-  String get lanSyncThisDevice => '本设备';
-
-  @override
-  String get lanSyncListenerStarting => '正在启动监听…';
-
-  @override
-  String get lanSyncListenerNotRunning => '监听未运行';
-
-  @override
-  String lanSyncListenerFailed(Object error) {
-    return '监听启动失败：$error';
-  }
-
-  @override
   String get lanSyncPairSectionTitle => '配对设备';
-
-  @override
-  String get lanSyncPairIntro => '在局域网中的两台设备，一台扫描另一台展示的二维码配对。';
 
   @override
   String get lanSyncPairFirstSyncNote =>
@@ -40447,16 +40256,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => '在另一台设备上输入以下地址';
-
-  @override
-  String get lanSyncPairingNoIpHint => '未找到局域网地址。另一台设备仍可凭本机的 IP 或主机名连接。';
-
-  @override
   String get lanSyncHostLabel => '地址';
-
-  @override
-  String get lanSyncPortLabel => '端口';
 
   @override
   String get lanSyncPairButton => '配对';
@@ -40476,27 +40276,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get lanSyncPairErrorInvalidPin => '配对码错误，或对方的配对窗口已关闭。';
 
   @override
-  String get lanSyncPairErrorInvalidAddress => '请填写对方设备的地址和端口。';
-
-  @override
-  String get lanSyncPairErrorUnreachable => '无法连接到该设备。请检查地址与端口，并确认两台设备在同一网络。';
+  String get lanSyncPairErrorUnreachable => '无法连接到该设备。请检查地址，并确认两台设备都在线。';
 
   @override
   String get lanSyncPairErrorBusy => '另一台设备正在处理另一个配对请求，请稍后再试。';
-
-  @override
-  String get lanSyncPairErrorNoCertificate => '对方未能出示身份，配对已中止。';
-
-  @override
-  String get lanSyncPairErrorIdMismatch => '无法核实对方身份，配对已中止。';
-
-  @override
-  String get lanSyncPairErrorNoListener => '本设备的同步监听尚未启动。';
-
-  @override
-  String lanSyncPairErrorUnknown(Object error) {
-    return '配对失败：$error';
-  }
 
   @override
   String get lanSyncScanQr => '扫描配对二维码';
@@ -40508,21 +40291,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String lanSyncPairUpdatedSnackbar(Object name) {
     return '已更新与 $name 的配对';
   }
-
-  @override
-  String get lanSyncPairErrorFingerprintMismatch => '设备证书与二维码不符，已中止配对。';
-
-  @override
-  String get lanSyncPairErrorNoEndpointInQr => '二维码中没有可用地址，请在下方输入地址完成配对。';
-
-  @override
-  String get lanSyncPairErrorNotPairingQr => '这不是 Cuplivo 的配对二维码。';
-
-  @override
-  String get lanSyncPairErrorInvalidQr => '配对二维码内容无法解析。';
-
-  @override
-  String get lanSyncPairErrorQrBadVersion => '二维码版本较新，请更新应用后重试。';
 
   @override
   String get lanSyncClosePairing => '关闭配对窗口';
@@ -40629,18 +40397,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get lanSyncOfflineFromSession => '离线——上次同步没能连上';
 
   @override
-  String lanSyncPhaseConnectingTo(Object address) {
-    return '正在连接 $address…';
-  }
-
-  @override
   String get lanSyncOffline => '离线';
 
   @override
   String get lanSyncUpToDate => '已是最新';
-
-  @override
-  String get lanSyncPhaseConnecting => '正在连接…';
 
   @override
   String get lanSyncPhaseExchanging => '正在对比数据…';
@@ -40684,9 +40444,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get lanSyncRenameTitle => '设备名称';
-
-  @override
-  String get lanSyncEditAddress => '修改地址';
 
   @override
   String get lanSyncAddressCopied => '地址已复制';
@@ -40823,12 +40580,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncReportUnreachable =>
-      '同步失败：无法连接到对方设备。它可能已离线或换了网络——重新扫描它的二维码，或在卡片上修改地址。';
-
-  @override
-  String get lanSyncReportNoEndpoint =>
-      '同步失败：没有记录对方设备的地址。请重新扫描它的二维码，或在卡片上填写地址。';
+  String get lanSyncReportUnreachable => '同步失败：无法连接到对方设备。它可能已离线——请稍后重试，或重新配对。';
 
   @override
   String get lanSyncReportTimeout => '同步失败：对方设备停止响应。';
@@ -40856,20 +40608,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get lanSyncRefusedBusy => '另一个同步会话正在进行，请稍后再试。';
 
   @override
-  String get lanSyncFirewallTitle => 'Windows 防火墙';
-
-  @override
-  String lanSyncFirewallHint(Object port) {
-    return '端口 $port 的入站规则需要一次管理员授权。';
-  }
-
-  @override
-  String get lanSyncFirewallFix => '允许访问（UAC）';
-
-  @override
-  String get lanSyncFirewallFixed => '入站访问已允许。';
-
-  @override
   String lanSyncArrivalToast(Object name) {
     return '已与 $name 同步';
   }
@@ -40878,76 +40616,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get lanSyncArrivalDetails => '详情';
 
   @override
-  String get lanSyncNever => '从未';
-
-  @override
   String get lanSyncTemporarilyUnreachable => '暂时连不上';
 
   @override
-  String get lanSyncListening => '监听中';
-
-  @override
-  String get lanSyncCopy => '复制';
-
-  @override
   String get lanSyncMoreActions => '更多操作';
-
-  @override
-  String get lanSyncEndpointTip =>
-      '每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。';
-
-  @override
-  String get lanSyncJustNow => '刚刚';
-
-  @override
-  String get lanSyncShowAddresses => '地址';
-
-  @override
-  String get lanSyncPairTrustTip =>
-      '配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。';
-
-  @override
-  String get lanSyncNoAddress => '还没有记住这个设备的地址。';
-
-  @override
-  String get lanSyncAddAddress => '添加地址';
-
-  @override
-  String lanSyncAddressLimit(Object count) {
-    return '本机已记住该设备的 $count 个地址，请先删除一个再添加。';
-  }
-
-  @override
-  String get lanSyncRenameEndpointTitle => '地址名称';
-
-  @override
-  String get lanSyncRenameEndpointHint => '例如：家中网络';
-
-  @override
-  String get lanSyncEndpointLatency => '延迟';
-
-  @override
-  String get lanSyncEndpointLastMeasured => '最近测量';
-
-  @override
-  String get lanSyncEndpointLastReached => '最近连通';
-
-  @override
-  String get lanSyncEndpointSuccessCount => '成功连接';
-
-  @override
-  String get lanSyncEndpointAddedAt => '添加于';
-
-  @override
-  String lanSyncEndpointSuccessTimes(Object n) {
-    return '$n 次';
-  }
-
-  @override
-  String get lanSyncDeleteEndpoint => '删除此地址';
-
-  @override
-  String get lanSyncEndpointUnreachable => '连不上';
 
   @override
   String get lanSyncSupersededByPeer => '这次同步由另一台设备发起。';
@@ -41303,12 +40975,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get subagentEscalationAllow => '始终允许';
 
   @override
-  String get remoteSyncTabLan => '局域网同步';
-
-  @override
-  String get remoteSyncTabRemote => '远程同步（实验性）';
-
-  @override
   String get remoteSyncThisDevice => '本设备';
 
   @override
@@ -41326,22 +40992,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get remoteSyncPairSectionTitle => '配对设备';
-
-  @override
   String get remoteSyncPairIntro => '两台设备可以在任意网络下配对：一台显示远程配对二维码，另一台扫码或粘贴地址。';
 
   @override
-  String get remoteSyncShowCode => '显示远程配对二维码';
-
-  @override
   String get remoteSyncEnterCode => '扫码或粘贴配对码';
-
-  @override
-  String get remoteSyncPairingCode => '远程配对码';
-
-  @override
-  String get remoteSyncAddressLabel => '远程地址';
 
   @override
   String get remoteSyncAddressHint => '粘贴另一台设备显示的远程地址';
@@ -41357,29 +41011,17 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get remoteSyncCopyAddress => '复制地址';
 
   @override
-  String get remoteSyncAddressCopied => '远程地址已复制';
-
-  @override
   String get remoteSyncAddressEmpty => '暂时拿不到本机的远程地址，请稍后重试。';
 
   @override
   String get remoteSyncPhaseConnecting => '正在通过远程隧道连接…';
 
   @override
-  String get remoteSyncPairedDevices => '已配对设备';
-
-  @override
-  String get remoteSyncNoDevices => '还没有通过远程同步配对的设备。';
-
-  @override
-  String get remoteSyncEndpointRemote => '远程（tailcat）';
-
-  @override
   String get remoteSyncKeySection => '远程密钥';
 
   @override
   String get remoteSyncKeyIntro =>
-      '远程同步使用固定的远程身份，本机远程地址在重启后保持不变。重置密钥会更换该地址：通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+      '同步通过 tailcat 隧道进行。本机使用固定的远程身份，远程地址在重启后保持不变；重置密钥会更换该地址，所有已配对设备都需要重新配对。';
 
   @override
   String get remoteSyncResetKey => '重置密钥';
@@ -41388,7 +41030,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get remoteSyncResetTitle => '重置远程密钥？';
 
   @override
-  String get remoteSyncResetBody => '本机会获得新的远程地址。通过远程同步配对的设备需要重新配对；局域网同步不受影响。';
+  String get remoteSyncResetBody => '本机会获得新的远程地址，所有已配对设备都需要重新配对。';
 
   @override
   String get remoteSyncResetDone => '远程密钥已重置';
@@ -41410,7 +41052,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get remoteSyncAboutTransport =>
-      '大多数情况下，设备会通过 P2P 打洞直连，体验与局域网同步几乎无差别；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。';
+      '大多数情况下，设备会通过 P2P 打洞直连；少数打洞失败时，数据会经 Tailscale 官方 DERP 服务器中转，内容仍为 WireGuard 加密。Cuplivo 目前没有自建 DERP 服务器；如你愿意提供境内合规的 DERP 服务器，欢迎联系我们。';
 
   @override
   String get remoteSyncContactUs => '联系我们';
@@ -41687,6 +41329,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String tokenDetailFirstOutput(String value) {
     return '${value}s（首输出）';
+  }
+
+  @override
+  String remoteSyncPathDirect(int ms) {
+    return '直连 · $ms ms';
+  }
+
+  @override
+  String remoteSyncPathRelay(String region, int ms) {
+    return '中继 $region · $ms ms';
   }
 }
 
@@ -61322,24 +60974,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsPageSync => '便捷同步';
 
   @override
-  String get lanSyncThisDevice => '本裝置';
-
-  @override
-  String get lanSyncListenerStarting => '正在啟動監聽…';
-
-  @override
-  String get lanSyncListenerNotRunning => '監聽未執行';
-
-  @override
-  String lanSyncListenerFailed(Object error) {
-    return '監聽啟動失敗：$error';
-  }
-
-  @override
   String get lanSyncPairSectionTitle => '配對裝置';
-
-  @override
-  String get lanSyncPairIntro => '在區域網路中的兩台裝置，一台掃描另一台顯示的 QR 碼進行配對。';
 
   @override
   String get lanSyncPairFirstSyncNote =>
@@ -61360,16 +60995,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => '在另一台裝置上輸入以下位址';
-
-  @override
-  String get lanSyncPairingNoIpHint => '未找到區域網路位址。另一台裝置仍可憑本機的 IP 或主機名稱連線。';
-
-  @override
   String get lanSyncHostLabel => '位址';
-
-  @override
-  String get lanSyncPortLabel => '連接埠';
 
   @override
   String get lanSyncPairButton => '配對';
@@ -61389,27 +61015,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncPairErrorInvalidPin => '配對碼錯誤，或對方的配對視窗已關閉。';
 
   @override
-  String get lanSyncPairErrorInvalidAddress => '請填寫對方裝置的位址和連接埠。';
-
-  @override
-  String get lanSyncPairErrorUnreachable => '無法連線到該裝置。請檢查位址與連接埠，並確認兩台裝置在同一網路。';
+  String get lanSyncPairErrorUnreachable => '無法連線到該裝置。請檢查位址，並確認兩台裝置都在線上。';
 
   @override
   String get lanSyncPairErrorBusy => '另一台裝置正在處理另一個配對請求，請稍後再試。';
-
-  @override
-  String get lanSyncPairErrorNoCertificate => '對方未能出示身分，配對已中止。';
-
-  @override
-  String get lanSyncPairErrorIdMismatch => '無法核實對方身分，配對已中止。';
-
-  @override
-  String get lanSyncPairErrorNoListener => '本裝置的同步監聽尚未啟動。';
-
-  @override
-  String lanSyncPairErrorUnknown(Object error) {
-    return '配對失敗：$error';
-  }
 
   @override
   String get lanSyncScanQr => '掃描配對 QR 碼';
@@ -61421,21 +61030,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String lanSyncPairUpdatedSnackbar(Object name) {
     return '已更新與 $name 的配對';
   }
-
-  @override
-  String get lanSyncPairErrorFingerprintMismatch => '裝置憑證與 QR 碼不符，已中止配對。';
-
-  @override
-  String get lanSyncPairErrorNoEndpointInQr => 'QR 碼中沒有可用位址，請在下方輸入位址完成配對。';
-
-  @override
-  String get lanSyncPairErrorNotPairingQr => '這不是 Cuplivo 的配對 QR 碼。';
-
-  @override
-  String get lanSyncPairErrorInvalidQr => '配對 QR 碼內容無法解析。';
-
-  @override
-  String get lanSyncPairErrorQrBadVersion => 'QR 碼版本較新，請更新應用程式後重試。';
 
   @override
   String get lanSyncClosePairing => '關閉配對視窗';
@@ -61542,18 +61136,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncOfflineFromSession => '離線——上次同步沒能連上';
 
   @override
-  String lanSyncPhaseConnectingTo(Object address) {
-    return '正在連線 $address…';
-  }
-
-  @override
   String get lanSyncOffline => '離線';
 
   @override
   String get lanSyncUpToDate => '已是最新';
-
-  @override
-  String get lanSyncPhaseConnecting => '正在連線…';
 
   @override
   String get lanSyncPhaseExchanging => '正在比對資料…';
@@ -61597,9 +61183,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lanSyncRenameTitle => '裝置名稱';
-
-  @override
-  String get lanSyncEditAddress => '修改位址';
 
   @override
   String get lanSyncAddressCopied => '已複製位址';
@@ -61736,12 +61319,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncReportUnreachable =>
-      '同步失敗：無法連線到對方裝置。它可能已離線或換了網路——請重新掃描它的 QR 碼，或在卡片上修改位址。';
-
-  @override
-  String get lanSyncReportNoEndpoint =>
-      '同步失敗：沒有記錄對方裝置的位址。請重新掃描它的 QR 碼，或在卡片上填寫位址。';
+  String get lanSyncReportUnreachable => '同步失敗：無法連線到對方裝置。它可能已離線——請稍後重試，或重新配對。';
 
   @override
   String get lanSyncReportTimeout => '同步失敗：對方裝置停止回應。';
@@ -61769,20 +61347,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncRefusedBusy => '另一個同步工作階段正在進行，請稍後再試。';
 
   @override
-  String get lanSyncFirewallTitle => 'Windows 防火牆';
-
-  @override
-  String lanSyncFirewallHint(Object port) {
-    return '連接埠 $port 的輸入規則需要一次系統管理員授權。';
-  }
-
-  @override
-  String get lanSyncFirewallFix => '允许访问（UAC）';
-
-  @override
-  String get lanSyncFirewallFixed => '入站访问已允许。';
-
-  @override
   String lanSyncArrivalToast(Object name) {
     return '已与 $name 同步';
   }
@@ -61791,76 +61355,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lanSyncArrivalDetails => '详情';
 
   @override
-  String get lanSyncNever => '从未';
-
-  @override
   String get lanSyncTemporarilyUnreachable => '暂时连不上';
 
   @override
-  String get lanSyncListening => '监听中';
-
-  @override
-  String get lanSyncCopy => '复制';
-
-  @override
   String get lanSyncMoreActions => '更多操作';
-
-  @override
-  String get lanSyncEndpointTip =>
-      '每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。';
-
-  @override
-  String get lanSyncJustNow => '刚刚';
-
-  @override
-  String get lanSyncShowAddresses => '地址';
-
-  @override
-  String get lanSyncPairTrustTip =>
-      '配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。';
-
-  @override
-  String get lanSyncNoAddress => '还没有记住这个设备的地址。';
-
-  @override
-  String get lanSyncAddAddress => '添加地址';
-
-  @override
-  String lanSyncAddressLimit(Object count) {
-    return '本机已记住该设备的 $count 个地址，请先删除一个再添加。';
-  }
-
-  @override
-  String get lanSyncRenameEndpointTitle => '地址名称';
-
-  @override
-  String get lanSyncRenameEndpointHint => '例如：家中网络';
-
-  @override
-  String get lanSyncEndpointLatency => '延迟';
-
-  @override
-  String get lanSyncEndpointLastMeasured => '最近测量';
-
-  @override
-  String get lanSyncEndpointLastReached => '最近连通';
-
-  @override
-  String get lanSyncEndpointSuccessCount => '成功连接';
-
-  @override
-  String get lanSyncEndpointAddedAt => '添加于';
-
-  @override
-  String lanSyncEndpointSuccessTimes(Object n) {
-    return '$n 次';
-  }
-
-  @override
-  String get lanSyncDeleteEndpoint => '删除此地址';
-
-  @override
-  String get lanSyncEndpointUnreachable => '连不上';
 
   @override
   String get lanSyncSupersededByPeer => '这次同步由另一台设备发起。';
@@ -62216,12 +61714,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentEscalationAllow => '始終允許';
 
   @override
-  String get remoteSyncTabLan => '區域網路同步';
-
-  @override
-  String get remoteSyncTabRemote => '遠端同步（實驗性）';
-
-  @override
   String get remoteSyncThisDevice => '本裝置';
 
   @override
@@ -62239,22 +61731,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get remoteSyncPairSectionTitle => '配對裝置';
-
-  @override
   String get remoteSyncPairIntro => '兩台裝置可以在任意網路下配對：一台顯示遠端配對 QR 碼，另一台掃碼或貼上地址。';
 
   @override
-  String get remoteSyncShowCode => '顯示遠端配對 QR 碼';
-
-  @override
   String get remoteSyncEnterCode => '掃碼或貼上配對碼';
-
-  @override
-  String get remoteSyncPairingCode => '遠端配對碼';
-
-  @override
-  String get remoteSyncAddressLabel => '遠端地址';
 
   @override
   String get remoteSyncAddressHint => '貼上另一台裝置顯示的遠端地址';
@@ -62269,29 +61749,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get remoteSyncCopyAddress => '複製地址';
 
   @override
-  String get remoteSyncAddressCopied => '遠端地址已複製';
-
-  @override
   String get remoteSyncAddressEmpty => '暫時拿不到本機的遠端地址，請稍後重試。';
 
   @override
   String get remoteSyncPhaseConnecting => '正在透過遠端通道連線…';
 
   @override
-  String get remoteSyncPairedDevices => '已配對裝置';
-
-  @override
-  String get remoteSyncNoDevices => '還沒有透過遠端同步配對的裝置。';
-
-  @override
-  String get remoteSyncEndpointRemote => '遠端（tailcat）';
-
-  @override
   String get remoteSyncKeySection => '遠端金鑰';
 
   @override
   String get remoteSyncKeyIntro =>
-      '遠端同步使用固定的遠端身分，本機遠端位址在重新啟動後保持不變。重設金鑰會更換該位址：透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
+      '同步透過 tailcat 隧道進行。本機使用固定的遠端身分，遠端地址在重新啟動後維持不變；重設金鑰會更換該地址，所有已配對的裝置都需要重新配對。';
 
   @override
   String get remoteSyncResetKey => '重設金鑰';
@@ -62300,7 +61768,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get remoteSyncResetTitle => '重設遠端金鑰？';
 
   @override
-  String get remoteSyncResetBody => '本機會取得新的遠端位址。透過遠端同步配對的裝置需要重新配對；區域網路同步不受影響。';
+  String get remoteSyncResetBody => '本機會取得新的遠端地址，所有已配對的裝置都需要重新配對。';
 
   @override
   String get remoteSyncResetDone => '遠端金鑰已重設';
@@ -62322,7 +61790,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get remoteSyncAboutTransport =>
-      '大多數情況下，裝置會透過 NAT 穿透直接連線，體驗與區域網路同步幾乎無差別；少數穿透失敗時，資料會經 Tailscale 官方 DERP 伺服器中轉，內容仍為 WireGuard 加密。Cuplivo 目前沒有自建 DERP 伺服器；如你願意提供合規的 DERP 伺服器，歡迎與我們聯絡。';
+      '大多數情況下，裝置會透過 P2P 打洞直連；少數打洞失敗時，資料會經 Tailscale 官方 DERP 伺服器中轉，內容仍為 WireGuard 加密。Cuplivo 目前沒有自建 DERP 伺服器；如你願意提供境內合規的 DERP 伺服器，歡迎聯絡我們。';
 
   @override
   String get remoteSyncContactUs => '聯絡我們';
@@ -62599,5 +62067,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String tokenDetailFirstOutput(String value) {
     return '${value}s（首輸出）';
+  }
+
+  @override
+  String remoteSyncPathDirect(int ms) {
+    return '直連 · $ms ms';
+  }
+
+  @override
+  String remoteSyncPathRelay(String region, int ms) {
+    return '中繼 $region · $ms ms';
   }
 }

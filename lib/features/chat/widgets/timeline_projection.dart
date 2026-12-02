@@ -437,7 +437,7 @@ String timelineToolStepKey({
 /// Whether an image part starts a new render block, matching the renderer.
 ///
 /// An unavailable *picture* is hidden: there is nothing to show. An unavailable
-/// *promise* is still a promise — restore and LAN sync stamp `unavailable` on a
+/// *promise* is still a promise — restore and sync stamp `unavailable` on a
 /// part whose file was never written — and skipping it leaves the reply with a
 /// hole where the illustration was announced.
 bool timelineImagePartFlushesBlock(ImagePart part) {

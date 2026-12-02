@@ -78,7 +78,7 @@ class InstructionInjectionProvider with ChangeNotifier {
     }
   }
 
-  /// Re-reads instruction injections after LAN sync wrote them outside this
+  /// Re-reads instruction injections after sync wrote them outside this
   /// provider.
   Future<void> reloadAfterExternalChange() async {
     await loadAll();

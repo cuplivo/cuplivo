@@ -36162,41 +36162,11 @@ abstract class AppLocalizations {
   /// **'Convenient Sync'**
   String get settingsPageSync;
 
-  /// Section header in LAN sync settings for this device's own listener and addresses.
-  ///
-  /// In en, this message translates to:
-  /// **'This device'**
-  String get lanSyncThisDevice;
-
-  /// Status text while the sync listener on this device is starting up.
-  ///
-  /// In en, this message translates to:
-  /// **'Starting listener…'**
-  String get lanSyncListenerStarting;
-
-  /// Status text when the sync listener on this device is not running.
-  ///
-  /// In en, this message translates to:
-  /// **'Listener not running'**
-  String get lanSyncListenerNotRunning;
-
-  /// Status text when the sync listener failed to start; error is the reason it reported.
-  ///
-  /// In en, this message translates to:
-  /// **'Listener failed to start: {error}'**
-  String lanSyncListenerFailed(Object error);
-
   /// Section header for pairing another device.
   ///
   /// In en, this message translates to:
   /// **'Pair a device'**
   String get lanSyncPairSectionTitle;
-
-  /// Explanation under that header, saying two devices on the same network pair by showing a QR code on one and scanning it with the other.
-  ///
-  /// In en, this message translates to:
-  /// **'Two devices on the same LAN: one shows the QR code, the other scans it.'**
-  String get lanSyncPairIntro;
 
   /// Note in the pairing flow warning that the first sync starts by itself and can take a while, so both apps must stay open and the mobile app in the foreground.
   ///
@@ -36228,29 +36198,11 @@ abstract class AppLocalizations {
   /// **'Expires in {time}'**
   String lanSyncPairingExpiresIn(Object time);
 
-  /// Hint above the addresses shown in the pairing window, telling the user to enter them on the other device.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter this on the other device'**
-  String get lanSyncPairingEndpointHint;
-
-  /// Shown in the pairing window when no LAN address was found, noting the other device can still connect by IP or hostname.
-  ///
-  /// In en, this message translates to:
-  /// **'No LAN address was found. The other device can still reach this one by its IP or hostname.'**
-  String get lanSyncPairingNoIpHint;
-
-  /// Label of the address field where the other device's IP or hostname is typed.
+  /// Label of the address field where the other device's tailcat address is typed.
   ///
   /// In en, this message translates to:
   /// **'Address'**
   String get lanSyncHostLabel;
-
-  /// Label of the port field where the other device's sync port is typed.
-  ///
-  /// In en, this message translates to:
-  /// **'Port'**
-  String get lanSyncPortLabel;
 
   /// Button in the pairing dialog that starts pairing with the entered device.
   ///
@@ -36282,16 +36234,10 @@ abstract class AppLocalizations {
   /// **'Wrong pairing code, or the other device\'s pairing window is closed.'**
   String get lanSyncPairErrorInvalidPin;
 
-  /// Pairing error shown when the address or port field is empty or not a valid number.
+  /// Pairing error shown when the other device could not be reached; suggests checking the address and that both devices are online.
   ///
   /// In en, this message translates to:
-  /// **'Enter the other device\'s address and port.'**
-  String get lanSyncPairErrorInvalidAddress;
-
-  /// Pairing error shown when the other device could not be reached, suggesting the address, port and network are checked.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not reach the device. Check the address and port, and that both devices are on the same network.'**
+  /// **'Could not reach the device. Check the address, and that both devices are online.'**
   String get lanSyncPairErrorUnreachable;
 
   /// Pairing error shown when the other device's pairing lane is full (four requests in flight), so this one was refused. The advice must not be about the address: the device answered.
@@ -36299,30 +36245,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The other device is busy with another pairing request. Try again in a moment.'**
   String get lanSyncPairErrorBusy;
-
-  /// Pairing error shown when the other device did not present a certificate, so pairing was aborted.
-  ///
-  /// In en, this message translates to:
-  /// **'The other device did not identify itself. Pairing aborted.'**
-  String get lanSyncPairErrorNoCertificate;
-
-  /// Pairing error shown when the other device's identity could not be verified, so pairing was aborted.
-  ///
-  /// In en, this message translates to:
-  /// **'The other device\'s identity could not be verified. Pairing aborted.'**
-  String get lanSyncPairErrorIdMismatch;
-
-  /// Pairing error shown when this device's sync listener is not running yet.
-  ///
-  /// In en, this message translates to:
-  /// **'The sync listener on this device is not running yet.'**
-  String get lanSyncPairErrorNoListener;
-
-  /// Fallback pairing error carrying the underlying failure; error is that reason.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing failed: {error}'**
-  String lanSyncPairErrorUnknown(Object error);
 
   /// Button in the pairing dialog that opens the camera to scan the other device's QR code.
   ///
@@ -36341,36 +36263,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pairing with {name} updated'**
   String lanSyncPairUpdatedSnackbar(Object name);
-
-  /// Pairing error shown when the other device's certificate does not match the one carried by the scanned code, so pairing was aborted.
-  ///
-  /// In en, this message translates to:
-  /// **'The device\'s certificate does not match the scanned code. Pairing aborted.'**
-  String get lanSyncPairErrorFingerprintMismatch;
-
-  /// Pairing error shown when the scanned code carries no address and one must be entered by hand.
-  ///
-  /// In en, this message translates to:
-  /// **'The code carries no address. Enter one below to pair.'**
-  String get lanSyncPairErrorNoEndpointInQr;
-
-  /// Pairing error shown when the scanned code is not a Cuplivo pairing code at all.
-  ///
-  /// In en, this message translates to:
-  /// **'This is not a Cuplivo pairing code.'**
-  String get lanSyncPairErrorNotPairingQr;
-
-  /// Pairing error shown when the scanned pairing code could not be read.
-  ///
-  /// In en, this message translates to:
-  /// **'The pairing code could not be read.'**
-  String get lanSyncPairErrorInvalidQr;
-
-  /// Pairing error shown when the scanned code was written by a newer app version, suggesting an update.
-  ///
-  /// In en, this message translates to:
-  /// **'This pairing code is from a newer version. Update the app and try again.'**
-  String get lanSyncPairErrorQrBadVersion;
 
   /// Button that closes the pairing window and stops offering this device for pairing.
   ///
@@ -36546,12 +36438,6 @@ abstract class AppLocalizations {
   /// **'Offline — the last sync could not connect'**
   String get lanSyncOfflineFromSession;
 
-  /// Progress line during a sync while connecting to the other device; address is the address being dialled.
-  ///
-  /// In en, this message translates to:
-  /// **'Connecting to {address}…'**
-  String lanSyncPhaseConnectingTo(Object address);
-
   /// Presence label saying the other device is not currently reachable.
   ///
   /// In en, this message translates to:
@@ -36563,12 +36449,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up to date'**
   String get lanSyncUpToDate;
-
-  /// Progress line during a sync while a connection is being opened.
-  ///
-  /// In en, this message translates to:
-  /// **'Connecting…'**
-  String get lanSyncPhaseConnecting;
 
   /// Progress line during a sync while both devices compare what they hold.
   ///
@@ -36630,7 +36510,7 @@ abstract class AppLocalizations {
   /// **'First sync in progress — keep both devices awake and Cuplivo open (in the foreground on mobile) until it finishes.'**
   String get lanSyncFirstSyncHint;
 
-  /// Menu action that renames a paired device or one of its addresses.
+  /// Menu action that renames a paired device.
   ///
   /// In en, this message translates to:
   /// **'Rename'**
@@ -36641,12 +36521,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Device name'**
   String get lanSyncRenameTitle;
-
-  /// Button and dialog title for changing the address the app uses to reach the other device.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit address'**
-  String get lanSyncEditAddress;
 
   /// Toast confirming that the address was copied to the clipboard.
   ///
@@ -36816,17 +36690,11 @@ abstract class AppLocalizations {
   /// **'Clocks differ by ~{n} min — fix the device clock, then sync again'**
   String lanSyncReportClockSkew(Object n);
 
-  /// Sync failure message saying the other device could not be reached, suggesting a rescan of its QR code or an address edit.
+  /// Sync failure message saying the other device could not be reached; the repair is trying again later or pairing again.
   ///
   /// In en, this message translates to:
-  /// **'Sync failed: the other device could not be reached. It may be offline or on another network — rescan its QR code, or edit its address on the card.'**
+  /// **'Sync failed: the other device could not be reached. It may be offline — try again later, or pair again.'**
   String get lanSyncReportUnreachable;
-
-  /// Sync failure message saying no address is stored for the other device, suggesting a rescan or entering the address.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync failed: no address is stored for the other device. Rescan its QR code, or enter the address on its card.'**
-  String get lanSyncReportNoEndpoint;
 
   /// Sync failure message saying the other device stopped responding.
   ///
@@ -36876,30 +36744,6 @@ abstract class AppLocalizations {
   /// **'Another sync session is in progress. Try again shortly.'**
   String get lanSyncRefusedBusy;
 
-  /// Section header on Windows for the firewall rule that lets other devices reach the sync listener.
-  ///
-  /// In en, this message translates to:
-  /// **'Windows Firewall'**
-  String get lanSyncFirewallTitle;
-
-  /// Explanation that the inbound rule for one port needs a one-time administrator approval; port is that port number.
-  ///
-  /// In en, this message translates to:
-  /// **'The inbound rule for port {port} needs one-time administrator approval.'**
-  String lanSyncFirewallHint(Object port);
-
-  /// Button that asks for the Windows elevation prompt and adds the firewall rule.
-  ///
-  /// In en, this message translates to:
-  /// **'Allow access (UAC)'**
-  String get lanSyncFirewallFix;
-
-  /// Confirmation shown after that firewall rule was added, so inbound sync traffic is now allowed.
-  ///
-  /// In en, this message translates to:
-  /// **'Inbound access allowed.'**
-  String get lanSyncFirewallFixed;
-
   /// Toast announcing that a sync triggered by the other device has finished; name is that device's display name.
   ///
   /// In en, this message translates to:
@@ -36912,137 +36756,17 @@ abstract class AppLocalizations {
   /// **'Details'**
   String get lanSyncArrivalDetails;
 
-  /// Shown as a value when something has no recorded date, such as an address that was never added or reached.
-  ///
-  /// In en, this message translates to:
-  /// **'Never'**
-  String get lanSyncNever;
-
   /// Note appended to a device card when a probe could not reach the device at this moment.
   ///
   /// In en, this message translates to:
   /// **'Can\'t reach right now'**
   String get lanSyncTemporarilyUnreachable;
 
-  /// Status text on this device's card showing that the sync listener is running; the port number follows it.
-  ///
-  /// In en, this message translates to:
-  /// **'Listening'**
-  String get lanSyncListening;
-
-  /// Button that copies an address from the endpoint detail sheet to the clipboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy'**
-  String get lanSyncCopy;
-
   /// Tooltip of the menu button on a paired device card.
   ///
   /// In en, this message translates to:
   /// **'More actions'**
   String get lanSyncMoreActions;
-
-  /// Help text for the paired-devices section, explaining that each address has its own tile and where renaming, details, editing and deletion happen.
-  ///
-  /// In en, this message translates to:
-  /// **'One tile per address: tap the name to rename it, tap the latency for details — when it was last measured, how many syncs it has carried, when it was added. Edit or delete the address there.'**
-  String get lanSyncEndpointTip;
-
-  /// Relative time label used when something happened less than a minute ago.
-  ///
-  /// In en, this message translates to:
-  /// **'Just now'**
-  String get lanSyncJustNow;
-
-  /// Toggle that reveals the list of addresses this device can be reached at.
-  ///
-  /// In en, this message translates to:
-  /// **'Addresses'**
-  String get lanSyncShowAddresses;
-
-  /// Help text for pairing, explaining what a pairing code protects against and why the QR code is the safer half.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a code only on a network you trust: it stops a passive eavesdropper, not a machine in the middle. The QR carries the other device\'s certificate fingerprint, which is why it is the safer half.'**
-  String get lanSyncPairTrustTip;
-
-  /// Shown on a paired device with no stored address, so it cannot be reached until one is added.
-  ///
-  /// In en, this message translates to:
-  /// **'No address is remembered for this device.'**
-  String get lanSyncNoAddress;
-
-  /// Button and dialog title for adding another address for a paired device.
-  ///
-  /// In en, this message translates to:
-  /// **'Add address'**
-  String get lanSyncAddAddress;
-
-  /// Warning shown when the device already stores the maximum number of addresses for that peer; count is that limit.
-  ///
-  /// In en, this message translates to:
-  /// **'This device already remembers {count} addresses for that device. Remove one before adding another.'**
-  String lanSyncAddressLimit(Object count);
-
-  /// Title, field label and accessibility label of the dialog that names one address of a paired device.
-  ///
-  /// In en, this message translates to:
-  /// **'Address name'**
-  String get lanSyncRenameEndpointTitle;
-
-  /// Example placeholder in that dialog, showing a name such as the network the address belongs to.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. Home network'**
-  String get lanSyncRenameEndpointHint;
-
-  /// Field label showing how long the address took to answer the last probe.
-  ///
-  /// In en, this message translates to:
-  /// **'Latency'**
-  String get lanSyncEndpointLatency;
-
-  /// Field label with the time the address's latency was last measured.
-  ///
-  /// In en, this message translates to:
-  /// **'Last measured'**
-  String get lanSyncEndpointLastMeasured;
-
-  /// Field label with the time a sync last connected through that address.
-  ///
-  /// In en, this message translates to:
-  /// **'Last connected'**
-  String get lanSyncEndpointLastReached;
-
-  /// Field label for the number of syncs carried by that address.
-  ///
-  /// In en, this message translates to:
-  /// **'Syncs'**
-  String get lanSyncEndpointSuccessCount;
-
-  /// Field label with the date the address was added to the device.
-  ///
-  /// In en, this message translates to:
-  /// **'Added'**
-  String get lanSyncEndpointAddedAt;
-
-  /// Value beside the sync count; n is how many successful syncs that address has carried.
-  ///
-  /// In en, this message translates to:
-  /// **'{n} times'**
-  String lanSyncEndpointSuccessTimes(Object n);
-
-  /// Button that removes one address from a paired device.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete this address'**
-  String get lanSyncDeleteEndpoint;
-
-  /// Shown as an address's latency when the last probe got no answer.
-  ///
-  /// In en, this message translates to:
-  /// **'Not reachable'**
-  String get lanSyncEndpointUnreachable;
 
   /// Status shown when the other device is the one running the current sync, so this device stays quiet.
   ///
@@ -37704,18 +37428,6 @@ abstract class AppLocalizations {
   /// **'Always allow'**
   String get subagentEscalationAllow;
 
-  /// Tab label that switches the sync settings panel to local network sync.
-  ///
-  /// In en, this message translates to:
-  /// **'LAN Sync'**
-  String get remoteSyncTabLan;
-
-  /// Tab label that switches the sync settings panel to remote sync over tailcat; the feature is experimental.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote Sync (Experimental)'**
-  String get remoteSyncTabRemote;
-
   /// Section header in remote sync settings showing this device and the status of its remote listener.
   ///
   /// In en, this message translates to:
@@ -37746,41 +37458,17 @@ abstract class AppLocalizations {
   /// **'Failed: {error}'**
   String remoteSyncStatusFailed(Object error);
 
-  /// Section header for pairing another device over remote sync.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair a device'**
-  String get remoteSyncPairSectionTitle;
-
   /// Explanation under that header: two devices on any networks pair by showing a remote pairing QR code on one and scanning or pasting the address on the other.
   ///
   /// In en, this message translates to:
   /// **'Devices on any network can pair: one shows the remote pairing QR code, the other scans it or pastes the address.'**
   String get remoteSyncPairIntro;
 
-  /// Button that opens the remote pairing dialog and shows this device's QR code.
-  ///
-  /// In en, this message translates to:
-  /// **'Show remote pairing QR'**
-  String get remoteSyncShowCode;
-
   /// Button and dialog title for pairing remotely by scanning a QR code or pasting the other device's address and code.
   ///
   /// In en, this message translates to:
   /// **'Scan or paste pairing code'**
   String get remoteSyncEnterCode;
-
-  /// Title of the dialog that displays this device's remote pairing code; also the label of the code field on the joining side.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote pairing code'**
-  String get remoteSyncPairingCode;
-
-  /// Label of the field where the other device's remote address is pasted, and of the address shown in this device's pairing dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote address'**
-  String get remoteSyncAddressLabel;
 
   /// Hint text in the address field, telling the user to paste the remote address shown on the other device.
   ///
@@ -37806,41 +37494,17 @@ abstract class AppLocalizations {
   /// **'Copy address'**
   String get remoteSyncCopyAddress;
 
-  /// Toast confirming that the remote address was copied to the clipboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote address copied'**
-  String get remoteSyncAddressCopied;
-
   /// Shown in the remote pairing dialog when this device's remote address is not available yet.
   ///
   /// In en, this message translates to:
   /// **'The remote address is not available yet. Wait a moment and try again.'**
   String get remoteSyncAddressEmpty;
 
-  /// Progress text on a device card while a sync session is connecting over the remote tunnel instead of a local network address.
+  /// Progress text on a device card while a sync session is connecting over the tunnel.
   ///
   /// In en, this message translates to:
   /// **'Connecting over the remote tunnel…'**
   String get remoteSyncPhaseConnecting;
-
-  /// Section header listing devices that have a remote sync pairing.
-  ///
-  /// In en, this message translates to:
-  /// **'Paired devices'**
-  String get remoteSyncPairedDevices;
-
-  /// Empty state under that header when no device has been paired over remote sync.
-  ///
-  /// In en, this message translates to:
-  /// **'No devices are paired over remote sync yet.'**
-  String get remoteSyncNoDevices;
-
-  /// Label shown in a paired device's card for its remote endpoint, instead of the long remote address.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote (tailcat)'**
-  String get remoteSyncEndpointRemote;
 
   /// Section header for the remote key that determines this device's remote address.
   ///
@@ -37848,10 +37512,10 @@ abstract class AppLocalizations {
   /// **'Remote key'**
   String get remoteSyncKeySection;
 
-  /// Explanation that remote sync uses a fixed remote identity, so this device's remote address survives restarts, and that resetting the key changes that address and requires remote-paired devices to pair again while local network sync is unaffected.
+  /// Explanation that sync runs over the tailcat tunnel, that this device's fixed remote identity keeps its remote address stable across restarts, and that resetting the key changes that address and requires every paired device to pair again.
   ///
   /// In en, this message translates to:
-  /// **'Remote sync uses a fixed remote identity, so this device\'s remote address stays the same across restarts. Resetting the key changes that address. Devices paired over remote sync must pair again; local network sync is not affected.'**
+  /// **'Sync runs over the tailcat tunnel. This device keeps a fixed remote identity, so its remote address stays the same across restarts. Resetting the key changes that address, and every paired device must pair again.'**
   String get remoteSyncKeyIntro;
 
   /// Button that resets this device's remote key.
@@ -37866,10 +37530,10 @@ abstract class AppLocalizations {
   /// **'Reset the remote key?'**
   String get remoteSyncResetTitle;
 
-  /// Confirmation body explaining what resetting the remote key changes for remote pairings, and that local network sync is unaffected.
+  /// Confirmation body explaining that resetting the remote key gives this device a new remote address and requires every paired device to pair again.
   ///
   /// In en, this message translates to:
-  /// **'This device gets a new remote address. Devices paired over remote sync must pair again; local network sync is not affected.'**
+  /// **'This device gets a new remote address, and every paired device must pair again.'**
   String get remoteSyncResetBody;
 
   /// Toast confirming that the remote key was reset.
@@ -37905,7 +37569,7 @@ abstract class AppLocalizations {
   /// About-section paragraph explaining that devices usually connect directly through NAT traversal, fall back to Tailscale's public DERP relays when that fails, that content stays WireGuard-encrypted either way, and that Cuplivo runs no DERP servers of its own but welcomes offers.
   ///
   /// In en, this message translates to:
-  /// **'Most of the time devices connect directly through NAT traversal, just like local network sync. When that fails, data is relayed through Tailscale\'s public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.'**
+  /// **'Most of the time devices connect directly through NAT traversal. When that fails, data is relayed through Tailscale\'s public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.'**
   String get remoteSyncAboutTransport;
 
   /// Link label that opens the Cuplivo GitHub repository so the user can contact the project.
@@ -38387,6 +38051,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{value}s (first output)'**
   String tokenDetailFirstOutput(String value);
+
+  /// Path chip on a paired device's card showing that traffic takes a direct tunnel connection, with the measured latency; ms is the round-trip time in milliseconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct · {ms} ms'**
+  String remoteSyncPathDirect(int ms);
+
+  /// Path chip on a paired device's card showing that traffic is relayed and which relay region carries it, with the measured latency; region is the relay's region code and ms the round-trip time in milliseconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay {region} · {ms} ms'**
+  String remoteSyncPathRelay(String region, int ms);
 }
 
 class _AppLocalizationsDelegate

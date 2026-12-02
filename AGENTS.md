@@ -22,7 +22,7 @@ Four version numbers describe four different promises, and each one is enforced 
 | --- | --- | --- | --- |
 | Database schema | `currentSchemaVersion` 8, `publishedSchemaVersions` `{1,2,3,5,6,7,8}` | `lib/core/database/app_database.dart:872` | the five-step procedure below |
 | Backup archive | `current` 4, `minimumReadable` 4 | `lib/core/services/backup/backup_archive_format.dart:13` | a reader and a writer that disagree reject this build's own archive |
-| Sync protocol | `kSyncProtocolVersion` 11 | `lib/core/services/sync/sync_models.dart:110` | the hello handler refuses any other value (`sync_engine.dart:1860`), so both ends move or nothing syncs |
+| Sync protocol | `kSyncProtocolVersion` 12 | `lib/core/services/sync/sync_models.dart:118` | the hello handler refuses any other value (`sync_engine.dart:1529`), so both ends move or nothing syncs — and a pair from the LAN era has to pair again, because its record has no tailcat address |
 | Kelivo vocabulary | `v1_3_8`: schema 8 and the `creations` category, archive format 3 | `lib/core/models/backup_target.dart` | a release that cannot read a Kelivo archive is a shipped regression |
 
 **A backup written for a Kelivo reader is format 3, not `current` (4).** `backup_archive_format.dart:20`
@@ -116,8 +116,8 @@ stale local lock pinning `drift 2.34.3` while CI took `2.35.3` (7 deprecation in
 `app_database.g.dart`, invisible locally) and CI's fresh `sqlite3 3.8.0` breaking the recycle bin's
 staging (13 cases). Neither is a `pubspec.yaml` ceiling any more: `199647a5d` pins `drift 2.35.3` and
 the lock pins `sqlite3 3.9.1`, so a bump is now a commit that changes the lock, never a silent
-resolution. This fork adds packages upstream does not have (`pdf`, `basic_utils`,
-`device_info_plus`), so it cannot inherit upstream's lock verbatim: seed ours from the baseline's and
+resolution. This fork adds packages upstream does not have (`pdf`, `device_info_plus`), so it
+cannot inherit upstream's lock verbatim: seed ours from the baseline's and
 run **one** `flutter pub get` — that kept upstream's pins and added only ours. Check the lock into
 the same commit as any `pubspec.yaml` change, or the next CI run fails on `--enforce-lockfile`.
 
@@ -312,12 +312,13 @@ flutter test test/perf/timeline_scroll_bench.dart
 
 ### Sync, as the UI must present it
 
-- **Peers exchange rows, never files.** No database file or backup archive is handed to a peer; each side applies rows through its own repositories (`docs/adr/0003-lan-sync-architecture.md:27`). A backup archive is a different axis with its own format number.
-- **Merge is deterministic and symmetric** — newer `COALESCE(updated_at, timestamp)` wins, ties fall to the higher device id — so "which side wins" is never a question for the user, and a UI control that asks it is a bug (`:30`).
-- **"Both ends upgraded" is literal.** `kSyncProtocolVersion` is 11 and the hello handler refuses any other value, so the copy is "update both devices", never "the newer one wins".
+- **Peers exchange rows, never files.** No database file or backup archive is handed to a peer; each side applies rows through its own repositories (`docs/adr/0003-lan-sync-architecture.md:33`, still current — that ADR is superseded in its transport half only). A backup archive is a different axis with its own format number.
+- **Merge is deterministic and symmetric** — newer `COALESCE(updated_at, timestamp)` wins, ties fall to the higher device id — so "which side wins" is never a question for the user, and a UI control that asks it is a bug (`:38`).
+- **"Both ends upgraded" is literal.** `kSyncProtocolVersion` is 12 and the hello handler refuses any other value, so the copy is "update both devices", never "the newer one wins". A LAN-era pairing does not migrate: its record has no tailcat address, so the repair is pairing again, not retrying.
 - **Three grains decide what does not travel**: a device-local family, a device-local column (stripped on the wire read, restored when applied), and a key inside a column that does travel. A new setting is a `BusinessKeyRegistry` row with a `KeyPolicy`; unregistered means never synced and never backed up.
-- **Pairing lives on the device** — keypair, QR/PIN, pinned certificate, per-peer secret (`lib/features/sync/widgets/sync_pairing_dialogs.dart:36`); no server of ours brokers it. Remote sync is the same engine over the tailcat tunnel: the address is a capability, the secret authenticates, and the pinned certificate still decides the peer (`docs/adr/0021-remote-sync-over-tailcat.md:246`).
-- **Report state per peer**, and remember a workspace switch governs only that workspace's files — the record always travels, or the peer reads its absence as a deletion (`lib/features/sync/widgets/sync_panel_body.dart:333`).
+- **tailcat is the only transport, and pairing lives on the device.** Every request crosses the tailcat WireGuard tunnel (`docs/adr/0022-tailcat-sole-sync-transport.md`); there is no LAN listener, no firewall rule, no address enumeration and no second mode, and the UI must not offer one. The tailcat address is a capability: it is shown only in the pairing dialog, never resident in the panel, never logged, and **Reset key** rotates it and unpairs every device. Pairing is the QR/PIN ceremony plus the per-peer secret; no server of ours brokers it. The trust is the tunnel's (the address embeds the server node key) plus the per-peer secret on `/sync/*`; the TLS/pinned-certificate layer is deleted.
+- **Presence and path are two measurements.** The online dot means an authenticated `POST /sync/ping` answered — the peer is reachable, a `204` also proves it is still paired, and a `401` is an answer too — or a finished session answered; a probe miss and a `ping_busy` are forgiven. The peer card's path chip is the tunnel's own `discoPing`: `Direct · 12 ms` / `Relay nyc · 48 ms`, refreshed by the presence tick, never persisted. There are no address tiles, no endpoint detail, no add/edit/rename/delete of an address, and re-pairing is the only repair.
+- **Report state per peer**, and remember a workspace switch governs only that workspace's files — the record always travels, or the peer reads its absence as a deletion (`lib/features/sync/widgets/sync_panel_body.dart:415`).
 
 ## Code style
 

@@ -92,6 +92,9 @@ class HarnessTailcatProbe {
       endpoint.address,
       remotePort: endpoint.port,
     );
+    // The path is a reading, not a condition: a client that cannot report one
+    // still carries the WebUI, so the probe continues without it.
+    final path = await _tunnels.pathFor(endpoint.address);
     // The tunnel serves the WebUI at the loopback origin's root; `origin`
     // itself carries no path.
     final uri = origin.replace(path: '/');
@@ -107,7 +110,7 @@ class HarnessTailcatProbe {
     }
     if (firstStatus == HttpStatus.ok) {
       // A door that no longer needs the claim still serves the WebUI.
-      return const HarnessConnectionResult.connected();
+      return _connected(path);
     }
     if (firstStatus != HttpStatus.seeOther &&
         firstStatus != HttpStatus.found &&
@@ -144,8 +147,20 @@ class HarnessTailcatProbe {
         HarnessConnectionFailure.apiUnavailable,
       );
     }
-    return const HarnessConnectionResult.connected();
+    return _connected(path);
   }
+
+  /// A proved tunnel plus what the client measured about its path.
+  ///
+  /// The latency is the discovery round trip, never the one-time tunnel
+  /// setup: a client that cannot report a path leaves the number absent
+  /// rather than reporting how long the first byte took to become possible.
+  static HarnessConnectionResult _connected(HarnessTailcatPath? path) =>
+      HarnessConnectionResult.connected(
+        latency: path?.latency,
+        relayed: path == null ? null : !path.direct,
+        relayLabel: path == null ? null : path.relayRegion,
+      );
 
   Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {
     final request = await client.getUrl(uri);

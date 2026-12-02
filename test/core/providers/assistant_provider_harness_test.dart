@@ -15,14 +15,28 @@ final _linkedHarness = Assistant.harness(
   harnessUrl: 'http://127.0.0.1:9/ui/?token=launch',
 );
 
+final _otherLinkedHarness = Assistant.harness(
+  id: 'harness-b',
+  name: 'Other remote harness',
+  harnessUrl: 'http://127.0.0.1:10/ui/?token=launch',
+);
+
+final _unconfiguredHarness = Assistant.harness(
+  id: 'blank',
+  name: 'Unconfigured harness',
+);
+
 Future<BusinessTestHarness> _seed({
   required List<Assistant> assistants,
   String? currentAssistantId,
+  String? autoOpenAssistantId,
 }) => createBusinessTestHarness(
   initial: <String, Object?>{
     'assistants_v1': Assistant.encodeList(assistants),
     if (currentAssistantId != null)
       'current_assistant_id_v1': currentAssistantId,
+    if (autoOpenAssistantId != null)
+      'harness_auto_open_assistant_id_v1': autoOpenAssistantId,
   },
 );
 
@@ -252,6 +266,181 @@ void main() {
         expect(
           provider.getById('external')!.harnessUrl,
           'http://127.0.0.1:9/ui/?token=two',
+        );
+      },
+    );
+
+    test('the launch choice names one configured harness at a time', () async {
+      final harness = await _seed(
+        assistants: <Assistant>[_localA, _linkedHarness, _otherLinkedHarness],
+        currentAssistantId: 'local-a',
+      );
+      final provider = await _openProvider(harness);
+      var notifications = 0;
+      provider.addListener(() {
+        notifications++;
+      });
+
+      await provider.setHarnessAutoOpen('harness');
+
+      expect(provider.harnessAutoOpenAssistantId, 'harness');
+      expect(provider.harnessAutoOpenAssistant!.id, 'harness');
+      expect(
+        harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+        'harness',
+      );
+      expect(notifications, 1);
+
+      // One slot: choosing the second harness replaces the first.
+      await provider.setHarnessAutoOpen('harness-b');
+      expect(provider.harnessAutoOpenAssistantId, 'harness-b');
+      expect(
+        harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+        'harness-b',
+      );
+
+      await provider.setHarnessAutoOpen(null);
+      expect(provider.harnessAutoOpenAssistantId, isNull);
+      expect(
+        harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+        isNull,
+      );
+    });
+
+    test('a launch choice that cannot be opened is refused', () async {
+      final harness = await _seed(
+        assistants: <Assistant>[_localA, _linkedHarness, _unconfiguredHarness],
+        currentAssistantId: 'local-a',
+      );
+      final provider = await _openProvider(harness);
+      await provider.setHarnessAutoOpen('harness');
+      var notifications = 0;
+      provider.addListener(() {
+        notifications++;
+      });
+
+      // A local chat assistant is not a remote page.
+      await provider.setHarnessAutoOpen('local-a');
+      // A harness with no saved connection has nothing to open.
+      await provider.setHarnessAutoOpen('blank');
+      // An id that is not in the list at all.
+      await provider.setHarnessAutoOpen('missing');
+
+      expect(provider.harnessAutoOpenAssistantId, 'harness');
+      expect(
+        harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+        'harness',
+      );
+      expect(notifications, 0);
+    });
+
+    test(
+      'a restored launch choice is validated against the loaded rows',
+      () async {
+        final valid = await _seed(
+          assistants: <Assistant>[_localA, _linkedHarness],
+          currentAssistantId: 'local-a',
+          autoOpenAssistantId: 'harness',
+        );
+        final validProvider = await _openProvider(valid);
+        expect(validProvider.harnessAutoOpenAssistantId, 'harness');
+
+        final stale = await _seed(
+          assistants: <Assistant>[_localA, _linkedHarness],
+          currentAssistantId: 'local-a',
+          autoOpenAssistantId: 'deleted-harness',
+        );
+        final staleProvider = await _openProvider(stale);
+        expect(staleProvider.harnessAutoOpenAssistantId, isNull);
+        expect(
+          stale.preferences.getString('harness_auto_open_assistant_id_v1'),
+          isNull,
+          reason: 'a stale id must not travel back into the next backup',
+        );
+
+        final notAHarness = await _seed(
+          assistants: <Assistant>[_localA, _linkedHarness],
+          currentAssistantId: 'local-a',
+          autoOpenAssistantId: 'local-a',
+        );
+        final notAHarnessProvider = await _openProvider(notAHarness);
+        expect(notAHarnessProvider.harnessAutoOpenAssistantId, isNull);
+        expect(
+          notAHarness.preferences.getString(
+            'harness_auto_open_assistant_id_v1',
+          ),
+          isNull,
+        );
+
+        final unconfigured = await _seed(
+          assistants: <Assistant>[_localA, _unconfiguredHarness],
+          currentAssistantId: 'local-a',
+          autoOpenAssistantId: 'blank',
+        );
+        final unconfiguredProvider = await _openProvider(unconfigured);
+        expect(unconfiguredProvider.harnessAutoOpenAssistantId, isNull);
+        expect(
+          unconfigured.preferences.getString(
+            'harness_auto_open_assistant_id_v1',
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test('clearing the chosen harness link clears the launch choice', () async {
+      final harness = await _seed(
+        assistants: <Assistant>[_localA, _linkedHarness],
+        currentAssistantId: 'local-a',
+      );
+      final provider = await _openProvider(harness);
+      await provider.setHarnessAutoOpen('harness');
+
+      await provider.updateAssistant(
+        provider.getById('harness')!.copyWith(clearHarnessUrl: true),
+      );
+
+      expect(provider.harnessAutoOpenAssistantId, isNull);
+      expect(
+        harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+        isNull,
+      );
+    });
+
+    test('deleting the chosen harness clears the launch choice', () async {
+      final harness = await _seed(
+        assistants: <Assistant>[_localA, _linkedHarness],
+        currentAssistantId: 'local-a',
+      );
+      final provider = await _openProvider(harness);
+      await provider.setHarnessAutoOpen('harness');
+
+      expect(await provider.deleteAssistant('harness'), isTrue);
+
+      expect(provider.harnessAutoOpenAssistantId, isNull);
+      expect(
+        harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+        isNull,
+      );
+    });
+
+    test(
+      'an external change that removes the chosen harness clears it',
+      () async {
+        final harness = await _seed(
+          assistants: <Assistant>[_localA, _linkedHarness],
+          currentAssistantId: 'local-a',
+        );
+        final provider = await _openProvider(harness);
+        await provider.setHarnessAutoOpen('harness');
+
+        await _writeAssistants(harness, <Assistant>[_localA]);
+        await provider.reloadAfterExternalChange();
+
+        expect(provider.harnessAutoOpenAssistantId, isNull);
+        expect(
+          harness.preferences.getString('harness_auto_open_assistant_id_v1'),
+          isNull,
         );
       },
     );

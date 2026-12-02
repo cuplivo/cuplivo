@@ -1020,6 +1020,13 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.sessionPosition,
     ),
+    // Where this device opens at launch. A device may pick a different remote
+    // Harness, so the choice is backup-only rather than synced; the load path
+    // drops it when the assistant it names is no longer there.
+    'harness_auto_open_assistant_id_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.sessionPosition,
+    ),
     'selected_model_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.sessionPosition,

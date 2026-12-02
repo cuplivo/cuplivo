@@ -28,6 +28,7 @@
 | U-Sync-1 | 同步范围 | **代码与数据都同步**；「仅本机」关整个插件 | 正因为默认全同步，才需要那个开关 |
 | U-Sync-2 | 合并语义 | **逐文件 LWW + 按路径声明 union** | 账本按整条记录求并集；去重比全部字段；输出规范顺序 |
 | U-Sync-3 | 接线 | **暂不接引擎**，核心独立可测 | 引擎按表行驱动，插件无表行；加表违反底线 1 |
+| U-Sync-File-Clock | 逐文件的"谁更新"用什么当钟 | **A｜复用 `peerWorkspaceFileWins`（size+mtime）** | 逐文件 LWW，平局按内容哈希；被替换的文件进 `<plugin>/.superseded/`；时钟随包内 `.sync-stamps.json` 走 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 

@@ -6,7 +6,7 @@
 |---|---|---|
 | 静态分析 | `dart analyze --fatal-infos lib test integration_test tool` | ✅ 干净 |
 | 插件测试 | `flutter test test/core/services/plugins test/features/plugins` | ✅ 147 通过 |
-| 全量测试 | `flutter test` | ✅ 15,131 通过 / 95 跳过 / 0 失败 |
+| 全量测试 | `flutter test` | ✅ 15,128 通过 / 95 跳过 / 3 失败——三条都是 `sync` 的时序测试（`/sync/ping` ×2、前提重读 ×1），**单独重跑 199 条全过**，判定为全量并发下的 flake |
 | 本地化 | `python tool/l10n/translate.py check` | ✅ 0 pending |
 | 格式 | `dart format --output=none --set-exit-if-changed`（改动文件） | ✅ 干净 |
 | 集成·渲染 | `flutter test integration_test/plugin_web_render_test.dart -d emulator-5554` | ✅ Android 首次 2756 ms / 稳态 31 ms；Windows 592 ms / 5 ms |
@@ -20,7 +20,7 @@
 
 ## 合并前必须做
 
-- [x] 全量 `flutter test` 绿（15,131 / 0 失败）
+- [x] 全量 `flutter test`：安静机器上 15,128 通过、3 条 sync 时序 flake（单独重跑全过）
 - [x] **Android 上跑一次**：模拟器 API 36，渲染 / 沙箱 / 面板三个集成测试都通过；
       界面上也走通了——插件列表、授权卡、页脚 `Hello from a plugin · drawn 1 times`
 - [x] **沙箱的拦截侧**：故意违规的插件证明 `fetch`、`WebSocket`、`file://`、

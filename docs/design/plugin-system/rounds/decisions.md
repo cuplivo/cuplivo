@@ -432,3 +432,14 @@ Hello from a plugin · drawn 2 times
 `integration_test/plugin_web_render_test.dart` 自己打印这三行，所以复测是一个命令，
 不是一段记忆。不能引用的范围写在 `rounds/perf-webview-2026-12-01.md` 里：debug 构建、
 只在 Windows、只有一个插件、不含冷启动。
+
+## U-Merge-Ready — 四项阻塞的关闭证据（2026-12-02）
+
+| 阻塞 | 证据 |
+|---|---|
+| Android 跑一次 | 模拟器 API 36：渲染 / 沙箱 / 面板三个集成测试绿；界面上走完 插件列表 → 授权卡 → 页脚 `Hello from a plugin · drawn 1 times` |
+| 沙箱的拦截侧 | 恶意插件五项全被拦（`fetch`、`WebSocket`、`file://`、导航、未授权内联脚本），对照组 `data:` 图片照常加载；Windows 与 Android 各一次，引擎自己的 console 也留下 `Refused to …` |
+| 面板不重载 | `loads=1` 前后不变（Windows + Android） |
+| 四道闸门 | analyze 干净、插件测试 147、l10n 0 pending、格式干净；全量 15,128 通过，3 条 sync 时序 flake 单独重跑 199 全过 |
+
+仍开着的都不是阻塞：release 性能数字、iOS/macOS、多文件插件、宿主侧 `http` 转发。

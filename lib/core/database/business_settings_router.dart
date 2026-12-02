@@ -471,10 +471,6 @@ final class BusinessKeyRegistry {
     ),
     // Which model pays for plugin work. It is a choice, not a credential, so
     // it travels: a new device should not have to rediscover it.
-    'plugin_model_v1': KeyRule(
-      KeyPolicy.synced,
-      PolicyReason.newDeviceConfiguration,
-    ),
     'translate_prompt_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,

@@ -93,11 +93,17 @@ class PluginDirectorySync {
     List<PluginMergeRule> rules = const <PluginMergeRule>[],
   }) async {
     final target = _pluginDir(pluginId);
-    final preserve = preserveBody;
-    if (preserve != null && await target.exists()) {
-      // Everything the merge replaces is staged to the bin *before* a byte of
-      // it changes: a copy taken afterwards would already be the peer's.
-      await preserve(pluginId, target);
+    if (await target.exists()) {
+      // Everything the merge replaces is staged *before* a byte of it changes:
+      // a copy taken afterwards would already be the peer's.
+      //
+      // Default is this plane's own trash, not the recycle bin service: that
+      // one stages typed bodies and a plugin folder is not one of its kinds —
+      // staging it as a skill body meant a restore wrote the plugin into the
+      // skills root, where the next rescan adopted it as a new skill. The local
+      // update path already made this call; the sync path now agrees with it.
+      final staged = await preserveBody?.call(pluginId, target) ?? false;
+      if (!staged) await _stageInTrash(pluginId, target);
     }
     final staging = _scratch(pluginId);
     if (await staging.exists()) await staging.delete(recursive: true);
@@ -190,6 +196,29 @@ class PluginDirectorySync {
     return peerHash.compareTo(localHash) > 0;
   }
 
+  /// A copy of a folder a merge is about to change, under `<plugins>/.trash/`.
+  ///
+  /// A copy rather than a move: the live folder is the merge's base, so taking
+  /// its files away would make every `union` merge start from nothing.
+  Future<void> _stageInTrash(String pluginId, Directory displaced) async {
+    final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
+    final trash = Directory(
+      p.join(root.path, trashDirName, '$pluginId-$stamp'),
+    );
+    await trash.create(recursive: true);
+    await for (final entity in displaced.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.relative(entity.path, from: displaced.path);
+      if (!_travels(p.posix.joinAll(p.split(relative)))) continue;
+      final copy = File(p.join(trash.path, relative));
+      await copy.parent.create(recursive: true);
+      await entity.copy(copy.path);
+    }
+  }
+
   /// Keeps the copy the merge is about to replace.
   ///
   /// Outside `data/` and outside the plugin's own sight: `_travels` keeps it
@@ -218,6 +247,10 @@ class PluginDirectorySync {
       !_isScratch(relative) && !relative.startsWith('$supersededDirName/');
 
   static const String supersededDirName = '.superseded';
+
+  /// Where a displaced folder is kept, beside the plugin directories rather
+  /// than inside one. The same name the local update path uses.
+  static const String trashDirName = '.trash';
 
   /// Carried inside the archive, never written to the plugin folder: it is
   /// the file clocks, and it starts with `.sync-` so `_travels` and `sweep`

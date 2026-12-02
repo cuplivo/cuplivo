@@ -29,7 +29,7 @@
 - [x] `CONTEXT.md` 的 Plugins 一节改成 WebView + JS 的事实
 - [x] `docs/design/plugin-system/README.md` 标出旧文档描述的是 Lua
 
-## 评审发现（合并前要定）
+## 评审发现（全部关闭）
 
 - [x] **插件目录同步：发起方永远赢**（评审 #1，Sev 7）——已按 U-Sync-2 修好：
       逐文件 LWW，钟是文件自己的 mtime（复用 `sync_merge` 的 `peerWorkspaceFileWins`；
@@ -37,14 +37,13 @@
       不进哈希、不再同步、不被清理。守卫已验证会红。
       时钟由包内的 `.sync-stamps.json` 携带——zip 的 DOS 日期字段跨时区会差 8 小时，
       用它会让"对端永远更旧"。
-- [ ] **被同步挤掉的插件目录被当成"技能正文"暂存**（评审 #3，Sev 6）。
-      `sync_provider.dart:665-677` 调 `stageSkillBody`，还原时写进**技能**根目录，
-      随后被 rescan 收成一个新技能。`plugin_catalog.dart:378-383` 的注释已经说过
-      插件目录不是回收站的已知类型——本地更新路径因此用自己的 `.trash/`，
-      同步路径却反过来。要么给回收站加一个 `pluginDir` 类型，要么这条路径也走 `.trash/`。
-- [ ] **`plugin_model_v1` 是一个没人读写的 synced 键**（评审 #5，Sev 3）。
-      真正的决定在设备本地文件里（`plugin_model_bindings.dart`）。按"一个决定一个
-      权威"的规矩，应该把这个键连同 `SettingsProvider` 的字段一起删掉。
+- [x] **被同步挤掉的插件目录被当成"技能正文"暂存**（评审 #3，Sev 6）——已修：
+      插件平面自己把被替换的目录**复制**到 `<plugins>/.trash/<id>-<stamp>/`
+      （复制不是移动，因为活目录是合并的基底），不再走 `stageSkillBody`。
+      测试断言 `.trash` 里留着旧版 `plugin.json`。
+- [x] **`plugin_model_v1` 是一个没人读写的 synced 键**（评审 #5，Sev 3）——已删：
+      键、`SettingsProvider` 的字段与读写、注册表里那一行、以及 pin 测试里的期望。
+      设备本地的 `PluginModelBindings` 现在是唯一的权威。
 
 ## 可以合并后补
 

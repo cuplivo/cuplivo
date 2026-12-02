@@ -418,7 +418,6 @@ class SettingsProvider extends ChangeNotifier {
   /// The model a plugin's `llm` capability spends. Its own key so a plugin
   /// never borrows the chat or translate choice by accident: the user decides
   /// once, here, which model pays for plugin work.
-  static const String _pluginModelKey = 'plugin_model_v1';
   static const String _translatePromptKey = 'translate_prompt_v1';
   static const String _translateTargetLangKey = 'translate_target_lang_v1';
   static const String _translateVisibleLanguagesKey =
@@ -925,15 +924,6 @@ class SettingsProvider extends ChangeNotifier {
       if (parts.length >= 2) {
         _translateModelProvider = parts[0];
         _translateModelId = parts.sublist(1).join('::');
-      }
-    }
-    // load the plugin model, the same `provider::model` encoding
-    final pluginSel = prefs.getString(_pluginModelKey);
-    if (pluginSel != null && pluginSel.contains('::')) {
-      final parts = pluginSel.split('::');
-      if (parts.length >= 2) {
-        _pluginModelProvider = parts[0];
-        _pluginModelId = parts.sublist(1).join('::');
       }
     }
     // load translate prompt
@@ -4424,28 +4414,6 @@ Please translate the <source_text> section:
   String get translatePrompt => _translatePrompt;
   String? _translateTargetLang;
   String? get translateTargetLang => _translateTargetLang;
-
-  String? _pluginModelProvider;
-  String? _pluginModelId;
-
-  /// The provider a plugin's model call goes through, or null when the user
-  /// has not chosen one — in which case `llm` answers "no model configured".
-  String? get pluginModelProviderKey => _pluginModelProvider;
-  String? get pluginModelId => _pluginModelId;
-
-  Future<void> setPluginModel(String providerKey, String modelId) async {
-    _pluginModelProvider = providerKey;
-    _pluginModelId = modelId;
-    notifyListeners();
-    await _preferences.setString(_pluginModelKey, '$providerKey::$modelId');
-  }
-
-  Future<void> resetPluginModel() async {
-    _pluginModelProvider = null;
-    _pluginModelId = null;
-    notifyListeners();
-    await _preferences.remove(_pluginModelKey);
-  }
 
   Future<void> setTranslateModel(String providerKey, String modelId) async {
     _translateModelProvider = providerKey;

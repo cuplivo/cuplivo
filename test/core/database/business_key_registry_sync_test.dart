@@ -77,7 +77,6 @@ void main() {
       'ocr_model_v1',
       'ocr_prompt_v1',
       'pinned_models_v1',
-      'plugin_model_v1',
       'provider_group_map_v1',
       'provider_ungrouped_position_v1',
       's3_config_v1',

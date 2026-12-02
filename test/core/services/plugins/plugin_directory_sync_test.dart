@@ -232,4 +232,55 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'a folder a peer replaces is kept under .trash, not as a skill body',
+    () async {
+      // The bug this pins: the plane handed the displaced folder to
+      // `RecycleService.stageSkillBody`, whose restore writes into the *skills*
+      // root — where the next rescan adopts it as a new skill. A plugin folder
+      // is kept by the plugin plane, beside the plugins.
+      await write(
+        deviceB,
+        'cpl-x',
+        'plugin.json',
+        '{"id":"cpl-x","version":"1"}',
+      );
+      await stamp(deviceB, 'cpl-x', 'plugin.json', 1000);
+
+      await write(
+        deviceA,
+        'cpl-x',
+        'plugin.json',
+        '{"id":"cpl-x","version":"2"}',
+      );
+      await stamp(deviceA, 'cpl-x', 'plugin.json', 2000);
+
+      final zip = await PluginDirectorySync(deviceA).exportZip('cpl-x');
+      await PluginDirectorySync(
+        deviceB,
+      ).applyZip('cpl-x', zip.bytes, remoteIsNewer: true);
+
+      expect(
+        readSync(deviceB, 'cpl-x', 'plugin.json'),
+        contains('"version":"2"'),
+      );
+
+      final trash = Directory(p.join(deviceB.path, '.trash'));
+      expect(
+        await trash.exists(),
+        isTrue,
+        reason: 'the displaced copy is kept',
+      );
+      final kept = await trash
+          .list(recursive: true)
+          .where((e) => e is File && p.basename(e.path) == 'plugin.json')
+          .toList();
+      expect(kept, hasLength(1));
+      expect(
+        await (kept.single as File).readAsString(),
+        contains('"version":"1"'),
+      );
+    },
+  );
 }

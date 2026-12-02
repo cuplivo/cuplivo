@@ -661,19 +661,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       ),
       // Plugin folders ride the same carriage one kind over: the row says the
       // plugin exists, the folder blob makes it run. A folder a peer's version
-      // overwrites is handed to the recycle bin, like a skill body.
+      // overwrites is kept by the plane itself, under `<plugins>/.trash/` — a
+      // plugin folder is not a skill body, and staging it as one made a restore
+      // land in the skills root.
       pluginDirectories: PluginDirectorySync(
         await AppDirectories.getPluginsDirectory(),
-        preserveBody: (pluginId, displaced) async {
-          if (recycle == null) return false;
-          final entry = await recycle.stageSkillBody(
-            skillId: pluginId,
-            source: displaced,
-            origin: RecycleOrigin.remote,
-            reason: RecycleReason.overwritten,
-          );
-          return entry != null;
-        },
       ),
       // Managed workspace folders ride as files (slice 18); the root resolver
       // is the same one the workspace provider hands the tools.

@@ -893,9 +893,17 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final item = widget.item;
-    final connected =
-        item.isDeepSeekHarness &&
-        (widget.connections?.isConnected(item.id) ?? false);
+    // Only a configured row can have a page to open; an answer left by a
+    // failed edit to an unsaved harness must not read as its status.
+    final phase = item.isDeepSeekHarness && item.hasHarnessConnection
+        ? (widget.connections?.phaseOf(item.id) ??
+              HarnessConnectionPhase.unknown)
+        : HarnessConnectionPhase.unknown;
+    final connected = phase == HarnessConnectionPhase.connected;
+    final unreachable = phase == HarnessConnectionPhase.failed;
+    final latency = item.isDeepSeekHarness
+        ? widget.connections?.latencyOf(item.id)
+        : null;
     final baseBg = context.appColors.surfaceCard;
     final borderColor = _hover
         ? cs.primary.withValues(alpha: isDark ? 0.35 : 0.45)
@@ -988,7 +996,9 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                       const SizedBox(height: 6),
                       Text(
                         item.isDeepSeekHarness
-                            ? l10n.assistantHarnessRemoteSubtitle
+                            ? (unreachable
+                                  ? l10n.assistantHarnessOffline
+                                  : l10n.assistantHarnessRemoteSubtitle)
                             : (item.systemPrompt.trim().isEmpty
                                   ? l10n.assistantSettingsNoPromptPlaceholder
                                   : item.systemPrompt),
@@ -996,7 +1006,9 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
-                          color: cs.onSurface.withValues(alpha: 0.7),
+                          color: unreachable
+                              ? cs.error.withValues(alpha: 0.8)
+                              : cs.onSurface.withValues(alpha: 0.7),
                           height: 1.25,
                         ),
                       ),
@@ -1004,13 +1016,41 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                   ),
                 ),
                 if (connected) ...[
+                  if (latency != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      l10n.assistantHarnessLatencyMs(latency.inMilliseconds),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurface.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 10),
                   Container(
+                    key: const Key('harness-connected-dot'),
                     width: 9,
                     height: 9,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: context.appColors.success,
+                    ),
+                  ),
+                ] else if (unreachable) ...[
+                  const SizedBox(width: 10),
+                  Tooltip(
+                    message: harnessConnectionFailureMessage(
+                      l10n,
+                      widget.connections?.failureOf(item.id),
+                    ),
+                    child: Container(
+                      key: const Key('harness-unreachable-dot'),
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cs.error,
+                      ),
                     ),
                   ),
                 ],

@@ -125,6 +125,7 @@ import '../shared/widgets/action_sheet.dart';
 import '../core/providers/harness_connection_provider.dart';
 import '../features/harness/harness_navigation.dart';
 import '../features/harness/widgets/deepseek_harness_icon.dart';
+import '../features/harness/widgets/harness_connection_copy.dart';
 import '../features/home/widgets/assistant_avatar.dart';
 
 part 'setting/assistants_pane.dart';

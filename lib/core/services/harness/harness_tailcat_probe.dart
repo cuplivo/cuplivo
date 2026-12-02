@@ -159,7 +159,7 @@ class HarnessTailcatProbe {
       HarnessConnectionResult.connected(
         latency: path?.latency,
         relayed: path == null ? null : !path.direct,
-        relayLabel: path == null ? null : path.relayRegion,
+        relayLabel: path?.relayRegion,
       );
 
   Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {

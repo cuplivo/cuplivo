@@ -29,14 +29,14 @@
 - [x] `CONTEXT.md` 的 Plugins 一节改成 WebView + JS 的事实
 - [x] `docs/design/plugin-system/README.md` 标出旧文档描述的是 Lua
 
-## 评审发现、尚未处理（合并前要定）
+## 评审发现（合并前要定）
 
-- [ ] **插件目录同步：发起方永远赢**（评审 #1，Sev 7）。`sync_data_plane.dart:1057`
-      给 `applyZip` 传的是字面量 `remoteIsNewer: true`，于是响应方的非 union 文件
-      必被覆盖，而响应方在推送后才广播自己的哈希，发起方也就永远拉不到对方的版本。
-      设计文档要的是**逐文件 LWW**，但它需要的时钟从来不存在。三种改法：
-      (a) 由目录行的 `updatedAt` 判定整包方向；(b) 给每个文件一个时钟；
-      (c) 冲突时两边都留（`.conflict` 副本），让人来选。我倾向 (a)+保留副本。
+- [x] **插件目录同步：发起方永远赢**（评审 #1，Sev 7）——已按 U-Sync-2 修好：
+      逐文件 LWW，钟是文件自己的 mtime（复用 `sync_merge` 的 `peerWorkspaceFileWins`；
+      同一毫秒按内容哈希定，两端结论相同）；被替换的文件进 `<plugin>/.superseded/`，
+      不进哈希、不再同步、不被清理。守卫已验证会红。
+      时钟由包内的 `.sync-stamps.json` 携带——zip 的 DOS 日期字段跨时区会差 8 小时，
+      用它会让"对端永远更旧"。
 - [ ] **被同步挤掉的插件目录被当成"技能正文"暂存**（评审 #3，Sev 6）。
       `sync_provider.dart:665-677` 调 `stageSkillBody`，还原时写进**技能**根目录，
       随后被 rescan 收成一个新技能。`plugin_catalog.dart:378-383` 的注释已经说过

@@ -443,3 +443,16 @@ Hello from a plugin · drawn 2 times
 | 四道闸门 | analyze 干净、插件测试 147、l10n 0 pending、格式干净；全量 15,128 通过，3 条 sync 时序 flake 单独重跑 199 全过 |
 
 仍开着的都不是阻塞：release 性能数字、iOS/macOS、多文件插件、宿主侧 `http` 转发。
+
+## U-Sync-File-Clock — 采纳 A：复用 mtime 逐文件判定（2026-12-02）
+
+评审 #1 修好，落在 `PluginDirectorySync`：逐文件 LWW，钟是文件自己的 mtime，
+规则与 `sync_merge.dart` 的 `peerWorkspaceFileWins` 同源（同一毫秒按内容哈希定，
+两端算出的结论相同）。被替换的文件进 `<plugin>/.superseded/`。
+
+两条实现教训写进代码也写进这里：
+
+- **zip 的 DOS 日期字段不能当钟**：本机实测跨时区往返差 8 小时，会让每个对端副本
+  都显得更旧，LWW 于是永久偏在本地一侧。时钟改为包内 `.sync-stamps.json`。
+- **粒度问题早在 U-Sync-2 定过**（`decisions.md:29`、`:294`），这一轮只该定"用什么当钟"。
+  我第一版问了错误的粒度问题，还编了个记录里没有的 `rev` 计数器——翻记录之后才对齐。

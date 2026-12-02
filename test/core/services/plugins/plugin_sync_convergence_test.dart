@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
+import 'package:archive/archive.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -209,12 +210,26 @@ void main() {
       final stagedOnA = Directory(p.join(a.root.path, 'cpl-x', '.superseded'));
       expect(await stagedOnA.exists(), isTrue);
 
-      final zip = await a.sync.exportZip('cpl-x');
+      // The two devices now hold the same travelling content with *different*
+      // stashes, so equal hashes here is a real assertion: an export that
+      // counted `.superseded/` (or `.install.json`) would disagree. Two exports
+      // of one folder would agree whatever the exclusion did — that version of
+      // this check could not fail.
       expect(
-        zip.hash,
-        (await a.sync.exportZip('cpl-x')).hash,
-        reason: 'the stash must stay out of the content hash',
+        await a.sync.hashOf('cpl-x'),
+        await b.sync.hashOf('cpl-x'),
+        reason: 'the stash and the install record must not travel',
       );
+
+      final zip = await a.sync.exportZip('cpl-x');
+      final archive = ZipDecoder().decodeBytes(zip.bytes);
+      final names = archive.files.map((f) => f.name).toList();
+      expect(
+        names.where((n) => n.contains('.superseded/') || n == '.install.json'),
+        isEmpty,
+        reason: 'neither may appear in the archive',
+      );
+      expect(names, contains('.sync-stamps.json'));
     },
   );
 }

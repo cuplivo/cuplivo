@@ -381,6 +381,9 @@ class PluginCatalog {
   /// conversation) and a plugin folder is not one of its kinds yet. A folder the
   /// user can rename back is the honest minimum, and it is visible in a listing
   /// rather than buried.
+  /// The stash the sync plane keeps beside a plugin's own files.
+  static const String supersededDirName = '.superseded';
+
   Future<Directory?> _stageForUpdate(String id) async {
     final dir = _dir(id);
     if (!await dir.exists()) return null;
@@ -408,7 +411,11 @@ class PluginCatalog {
     // the new version dropped must not survive as a surprise import.
     if (await target.exists()) {
       await for (final entity in target.list(followLinks: false)) {
-        if (p.basename(entity.path) == dataDirName) continue;
+        final name = p.basename(entity.path);
+        // The user's data, and the copies a sync kept of files it replaced:
+        // they are the only way back to a plugin file a peer overwrote, so an
+        // update must not take them with it.
+        if (name == dataDirName || name == supersededDirName) continue;
         await entity.delete(recursive: true);
       }
     }

@@ -21,13 +21,7 @@ import 'plugin_manifest.dart';
 /// `union` rule is **merged** with the local copy instead of replaced, so two
 /// devices writing the same day's ledger keep both sets of records.
 class PluginDirectorySync {
-  PluginDirectorySync(this.root, {this.scratchRoot, this.preserveBody});
-
-  /// Called with a folder about to be overwritten by a peer's copy, so the
-  /// losing content reaches the recycle bin instead of vanishing. Returning
-  /// false means this device keeps no copy of what was displaced.
-  final Future<bool> Function(String pluginId, Directory displaced)?
-  preserveBody;
+  PluginDirectorySync(this.root, {this.scratchRoot});
 
   /// The plugins root (`<appData>/plugins`).
   final Directory root;
@@ -85,7 +79,9 @@ class PluginDirectorySync {
 
   /// Applies a peer's zip. Returns the files it merged rather than replaced.
   ///
-  /// [remoteIsNewer] decides plain files; a merged file does not need it.
+  /// A plain file is decided by its own mtime against the local one (see
+  /// [_peerFileWins]); [remoteIsNewer] is only the union merge's fallback for
+  /// a record that carries no clock of its own.
   Future<List<String>> applyZip(
     String pluginId,
     List<int> bytes, {
@@ -93,18 +89,10 @@ class PluginDirectorySync {
     List<PluginMergeRule> rules = const <PluginMergeRule>[],
   }) async {
     final target = _pluginDir(pluginId);
-    if (await target.exists()) {
-      // Everything the merge replaces is staged *before* a byte of it changes:
-      // a copy taken afterwards would already be the peer's.
-      //
-      // Default is this plane's own trash, not the recycle bin service: that
-      // one stages typed bodies and a plugin folder is not one of its kinds —
-      // staging it as a skill body meant a restore wrote the plugin into the
-      // skills root, where the next rescan adopted it as a new skill. The local
-      // update path already made this call; the sync path now agrees with it.
-      final staged = await preserveBody?.call(pluginId, target) ?? false;
-      if (!staged) await _stageInTrash(pluginId, target);
-    }
+    // One stamp per apply, created the first time a file is actually replaced:
+    // a folder-wide copy per landing grew without bound and copied `data/` on
+    // every session, most of which replace nothing.
+    int? runStamp;
     final staging = _scratch(pluginId);
     if (await staging.exists()) await staging.delete(recursive: true);
     await staging.create(recursive: true);
@@ -144,7 +132,8 @@ class PluginDirectorySync {
         )) {
           continue;
         }
-        await _stageSuperseded(target, relative, local);
+        runStamp ??= DateTime.now().millisecondsSinceEpoch;
+        await _stageSuperseded(target, relative, local, runStamp);
       }
 
       await local.parent.create(recursive: true);
@@ -196,29 +185,6 @@ class PluginDirectorySync {
     return peerHash.compareTo(localHash) > 0;
   }
 
-  /// A copy of a folder a merge is about to change, under `<plugins>/.trash/`.
-  ///
-  /// A copy rather than a move: the live folder is the merge's base, so taking
-  /// its files away would make every `union` merge start from nothing.
-  Future<void> _stageInTrash(String pluginId, Directory displaced) async {
-    final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
-    final trash = Directory(
-      p.join(root.path, trashDirName, '$pluginId-$stamp'),
-    );
-    await trash.create(recursive: true);
-    await for (final entity in displaced.list(
-      recursive: true,
-      followLinks: false,
-    )) {
-      if (entity is! File) continue;
-      final relative = p.relative(entity.path, from: displaced.path);
-      if (!_travels(p.posix.joinAll(p.split(relative)))) continue;
-      final copy = File(p.join(trash.path, relative));
-      await copy.parent.create(recursive: true);
-      await entity.copy(copy.path);
-    }
-  }
-
   /// Keeps the copy the merge is about to replace.
   ///
   /// Outside `data/` and outside the plugin's own sight: `_travels` keeps it
@@ -228,8 +194,8 @@ class PluginDirectorySync {
     Directory target,
     String relative,
     File local,
+    int stamp,
   ) async {
-    final stamp = DateTime.now().millisecondsSinceEpoch;
     final copy = File(
       p.join(
         target.path,
@@ -240,17 +206,51 @@ class PluginDirectorySync {
     );
     await copy.parent.create(recursive: true);
     await local.copy(copy.path);
+    await _pruneSuperseded(target);
+  }
+
+  /// Keeps the newest [maxSupersededRuns] runs and drops the rest: a stash that
+  /// grows without bound is a leak wearing a recovery story.
+  Future<void> _pruneSuperseded(Directory target) async {
+    final stash = Directory(p.join(target.path, supersededDirName));
+    if (!await stash.exists()) return;
+    final runs = <Directory>[];
+    await for (final entity in stash.list(followLinks: false)) {
+      if (entity is Directory) runs.add(entity);
+    }
+    if (runs.length <= maxSupersededRuns) return;
+    runs.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    for (final run in runs.take(runs.length - maxSupersededRuns)) {
+      try {
+        await run.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin sync: could not prune ${run.path}: $error');
+      }
+    }
   }
 
   /// Local files that ride the wire as they are.
+  ///
+  /// `.install.json` is this device's record of what it installed and of the
+  /// code hash `isModified` compares against; a peer's copy would rewrite the
+  /// baseline and make a locally edited plugin look pristine.
   bool _travels(String relative) =>
-      !_isScratch(relative) && !relative.startsWith('$supersededDirName/');
+      !_isScratch(relative) &&
+      !relative.startsWith('$supersededDirName/') &&
+      relative != installRecordName;
 
   static const String supersededDirName = '.superseded';
 
   /// Where a displaced folder is kept, beside the plugin directories rather
   /// than inside one. The same name the local update path uses.
   static const String trashDirName = '.trash';
+
+  /// The install record's name, excluded from the wire.
+  static const String installRecordName = '.install.json';
+
+  /// How many superseded runs are kept. Each one holds only the files that a
+  /// peer actually replaced, so this is a recovery window, not an archive.
+  static const int maxSupersededRuns = 8;
 
   /// Carried inside the archive, never written to the plugin folder: it is
   /// the file clocks, and it starts with `.sync-` so `_travels` and `sweep`
@@ -259,6 +259,10 @@ class PluginDirectorySync {
 
   static const int maxZipBytes = 64 * 1024 * 1024;
   static const int maxExtractedBytes = 128 * 1024 * 1024;
+
+  /// A folder with 1000 files needs a few kilobytes of stamps; anything
+  /// larger is not a stamp manifest.
+  static const int maxStampsBytes = 1024 * 1024;
 
   /// Unpacks a peer's zip into [staging].
   ///
@@ -278,6 +282,15 @@ class PluginDirectorySync {
       final name = safeZipEntryName(file.name);
       if (name == null) continue;
       if (name == stampsName) {
+        // The size discipline below only sees `entries`, so this branch has to
+        // check its own: `content` decompresses the entry, and the number that
+        // bounds it is the *sender's* declared size. Without this, the same
+        // payload under this name expands in full (measured: 640 KB of zeros →
+        // +423 MB resident) while the identical payload under any other name is
+        // refused before anything is allocated.
+        if (file.size > maxStampsBytes) {
+          throw const FormatException('plugin stamp manifest exceeds 1 MB');
+        }
         try {
           final decoded = jsonDecode(utf8.decode(file.content as List<int>));
           if (decoded is Map) {

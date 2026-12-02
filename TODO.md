@@ -45,6 +45,25 @@
       键、`SettingsProvider` 的字段与读写、注册表里那一行、以及 pin 测试里的期望。
       设备本地的 `PluginModelBindings` 现在是唯一的权威。
 
+## 第二轮评审（`baf8beac9..HEAD`）
+
+- [x] **#1 stamp 清单绕过解压上限**（Sev 7）：`.sync-stamps.json` 在自己的 1 MB 上限之后
+      才解压，同样的载荷换个名字会被拒、换这个名字就吃掉几百 MB。已修 + 测试。
+- [x] **#2 `.trash/` 每会话整包复制、无人清理**（Sev 4）：改成**按文件**留
+      `<plugin>/.superseded/<stamp>/`，只在真的替换时创建；最多保留 8 次；
+      不再复制 `data/`。
+- [x] **#4 收敛测试的守卫是恒真式**（Sev 3）：两条 export 必然相等。改成断言
+      两台设备的 `hashOf` 相等（它们持有不同的 stash），并断言归档里没有
+      `.superseded/` 与 `.install.json`。
+- [x] **#5 `applyZip` 的参数注释说的是反的**（Sev 2）：已改。
+- [x] 评审附带的四条：`.install.json` 不再上传（它是本机基线）；插件更新不再删掉
+      `.superseded/`；删掉生产里已无调用方的 `preserveBody` 接缝；`kSyncProtocolVersion`
+      12 → 13（zip 形状变了）。
+- [ ] **#3 "n 个文件被替换" 的报告文案还没做**（Sev 4）。代码只返回 union 合并过的路径，
+      替换是静默的。要做需要新增一个 ARB 键并重生成 7 个语言 + `translate.py` 指纹，
+      接在 `sync_messages.dart:344` / `sync_report_breakdown.dart:213` 这两处。
+      下一轮做，不混在这次的同步修复里。
+
 ## 可以合并后补
 
 - [ ] release 构建的性能数字（现在只有 debug：592–742 ms / 2–5 ms；Android 模拟器 2756 ms / 31 ms）

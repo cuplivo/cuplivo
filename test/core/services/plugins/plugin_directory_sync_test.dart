@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
@@ -234,12 +235,13 @@ void main() {
   });
 
   test(
-    'a folder a peer replaces is kept under .trash, not as a skill body',
+    'a replaced file is kept beside the plugin, not as a skill body',
     () async {
-      // The bug this pins: the plane handed the displaced folder to
+      // The bug this pins: the plane used to hand the displaced folder to
       // `RecycleService.stageSkillBody`, whose restore writes into the *skills*
-      // root — where the next rescan adopts it as a new skill. A plugin folder
-      // is kept by the plugin plane, beside the plugins.
+      // root — where the next rescan adopted it as a new skill. It is kept
+      // beside the plugin instead, and only the files a peer actually replaced:
+      // a whole-folder copy per landing is a leak, not a recovery path.
       await write(
         deviceB,
         'cpl-x',
@@ -266,21 +268,105 @@ void main() {
         contains('"version":"2"'),
       );
 
-      final trash = Directory(p.join(deviceB.path, '.trash'));
-      expect(
-        await trash.exists(),
-        isTrue,
-        reason: 'the displaced copy is kept',
-      );
-      final kept = await trash
-          .list(recursive: true)
-          .where((e) => e is File && p.basename(e.path) == 'plugin.json')
-          .toList();
+      final kept = (await Directory(
+        p.join(deviceB.path, 'cpl-x', '.superseded'),
+      ).list(recursive: true).toList()).whereType<File>();
       expect(kept, hasLength(1));
+      expect(await kept.single.readAsString(), contains('"version":"1"'));
       expect(
-        await (kept.single as File).readAsString(),
-        contains('"version":"1"'),
+        await Directory(p.join(deviceB.path, '.trash')).exists(),
+        isFalse,
+        reason: 'a per-session copy of the whole folder is a leak',
+      );
+      expect(
+        await Directory(p.join(deviceB.path, 'skills')).exists(),
+        isFalse,
+        reason: 'a plugin folder must never be restored into the skills root',
       );
     },
   );
+
+  test('a peer zip cannot make the stamp manifest expensive', () async {
+    // The size discipline sums the *declared* sizes of ordinary entries; the
+    // stamp manifest is read before that sum, so it needs its own bound. A zip
+    // of zeros expands ~1000x: this one is small on the wire and large in RAM.
+    final archive = Archive();
+    archive.addFile(
+      ArchiveFile.bytes('plugin.json', utf8.encode('{"id":"cpl-x"}')),
+    );
+    archive.addFile(
+      ArchiveFile.bytes(
+        PluginDirectorySync.stampsName,
+        Uint8List(2 * 1024 * 1024),
+      ),
+    );
+    final bytes = ZipEncoder().encodeBytes(archive);
+
+    expect(
+      () => PluginDirectorySync(
+        deviceB,
+      ).applyZip('cpl-x', bytes, remoteIsNewer: true),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('the stash only holds files a peer actually replaced', () async {
+    await write(deviceB, 'cpl-x', 'plugin.json', '{"id":"cpl-x","v":"local"}');
+    await write(deviceB, 'cpl-x', 'data/ledger/2026-11-30.json', '[]');
+    await stamp(deviceB, 'cpl-x', 'plugin.json', 2000);
+
+    // The peer's plugin.json is older, so nothing should be replaced.
+    await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x","v":"peer"}');
+    await stamp(deviceA, 'cpl-x', 'plugin.json', 1000);
+    final older = await PluginDirectorySync(deviceA).exportZip('cpl-x');
+    await PluginDirectorySync(
+      deviceB,
+    ).applyZip('cpl-x', older.bytes, remoteIsNewer: true);
+
+    expect(readSync(deviceB, 'cpl-x', 'plugin.json'), contains('"local"'));
+    final stash = Directory(p.join(deviceB.path, 'cpl-x', '.superseded'));
+    expect(
+      await stash.exists(),
+      isFalse,
+      reason: 'a landing that replaces nothing must not copy anything',
+    );
+
+    // Now the peer is newer: exactly the replaced file is kept, not `data/`.
+    await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x","v":"newer"}');
+    await stamp(deviceA, 'cpl-x', 'plugin.json', 3000);
+    final newer = await PluginDirectorySync(deviceA).exportZip('cpl-x');
+    await PluginDirectorySync(
+      deviceB,
+    ).applyZip('cpl-x', newer.bytes, remoteIsNewer: true);
+
+    expect(readSync(deviceB, 'cpl-x', 'plugin.json'), contains('"newer"'));
+    final kept = (await stash.list(recursive: true).toList())
+        .whereType<File>()
+        .map((f) => p.relative(f.path, from: stash.path))
+        .toList();
+    expect(kept, hasLength(1));
+    expect(kept.single, endsWith('plugin.json'));
+  });
+
+  test('the stash keeps a bounded number of runs', () async {
+    await write(deviceB, 'cpl-x', 'plugin.json', '{"id":"cpl-x","v":"0"}');
+    await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x"}');
+    for (var i = 1; i <= PluginDirectorySync.maxSupersededRuns + 4; i++) {
+      await stamp(deviceB, 'cpl-x', 'plugin.json', 1000 * i);
+      await write(deviceA, 'cpl-x', 'plugin.json', '{"id":"cpl-x","v":"$i"}');
+      await stamp(deviceA, 'cpl-x', 'plugin.json', 1000 * i + 500);
+      final zip = await PluginDirectorySync(deviceA).exportZip('cpl-x');
+      await PluginDirectorySync(
+        deviceB,
+      ).applyZip('cpl-x', zip.bytes, remoteIsNewer: true);
+    }
+    final stash = Directory(p.join(deviceB.path, 'cpl-x', '.superseded'));
+    final runs = (await stash.list(followLinks: false).toList())
+        .whereType<Directory>()
+        .toList();
+    expect(
+      runs.length,
+      lessThanOrEqualTo(PluginDirectorySync.maxSupersededRuns),
+    );
+  });
 }

@@ -38,11 +38,34 @@ enum HarnessConnectionFailure {
 
 /// The outcome of [HarnessConnectionProbe.check].
 class HarnessConnectionResult {
-  const HarnessConnectionResult.connected() : failure = null;
+  const HarnessConnectionResult.connected({
+    this.latency,
+    this.relayed,
+    this.relayLabel,
+  }) : failure = null;
 
-  const HarnessConnectionResult.failed(HarnessConnectionFailure this.failure);
+  const HarnessConnectionResult.failed(HarnessConnectionFailure this.failure)
+    : latency = null,
+      relayed = null,
+      relayLabel = null;
 
   final HarnessConnectionFailure? failure;
+
+  /// The round trip of the request that proved the link, when one could be
+  /// measured. A failed result has none.
+  ///
+  /// For a public link this is the authenticated JSON-RPC round trip; for
+  /// tailcat it is the discovery round trip over the tunnel, so the number
+  /// describes the path the WebUI itself will take.
+  final Duration? latency;
+
+  /// Whether the path to the harness runs through a relay. `null` when the
+  /// transport cannot say (a tailcat client that does not report a path yet).
+  final bool? relayed;
+
+  /// The relay region a relayed tailcat path names, e.g. `fra`. Never a
+  /// credential: the region code is public and is meant to be shown.
+  final String? relayLabel;
 
   bool get isConnected => failure == null;
 }
@@ -174,9 +197,13 @@ class HarnessConnectionProbe {
         },
       }),
     );
+    // The authenticated round trip is the one the WebUI repeats on every
+    // request, so its time is what the status line reports.
+    final watch = Stopwatch()..start();
     final response = await request.close();
     final status = response.statusCode;
     final body = await response.transform(utf8.decoder).join();
+    watch.stop();
     if (_rejected(status)) {
       return const HarnessConnectionResult.failed(
         HarnessConnectionFailure.rejected,
@@ -187,7 +214,7 @@ class HarnessConnectionProbe {
         HarnessConnectionFailure.apiUnavailable,
       );
     }
-    return _readSessionListResponse(body, rpcId);
+    return _readSessionListResponse(body, rpcId, latency: watch.elapsed);
   }
 
   Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {
@@ -201,8 +228,9 @@ class HarnessConnectionProbe {
   /// 200 alone is not enough: DSH answers bad requests with 200 and `ok: false`.
   static HarnessConnectionResult _readSessionListResponse(
     String body,
-    String rpcId,
-  ) {
+    String rpcId, {
+    required Duration latency,
+  }) {
     try {
       final decoded = jsonDecode(body);
       if (decoded is! Map) {
@@ -217,7 +245,7 @@ class HarnessConnectionProbe {
       }
       final result = decoded['result'];
       if (result is Map && result['ok'] == true) {
-        return const HarnessConnectionResult.connected();
+        return HarnessConnectionResult.connected(latency: latency);
       }
     } catch (_) {
       // Fall through: not a DSH response.

@@ -19,6 +19,7 @@ import 'dart:ui' show AppExitResponse;
 import 'l10n/app_localizations.dart';
 import 'features/chat/utils/placeholder_titles.dart';
 import 'features/group_chat/services/group_transcript.dart';
+import 'features/harness/harness_navigation.dart';
 import 'features/home/pages/home_page.dart';
 import 'features/migration/hive_to_sqlite_migration_page.dart';
 import 'features/migration/hive_to_sqlite_migration_service.dart';
@@ -51,6 +52,7 @@ import 'core/services/harness/harness_tailcat_dialer.dart';
 import 'core/services/harness/harness_tailcat_identity.dart';
 import 'core/services/harness/harness_tailcat_probe.dart';
 import 'core/services/harness/harness_tailcat_tunnels.dart';
+import 'core/services/harness/harness_web_view_keep_alives.dart';
 import 'core/providers/tag_provider.dart';
 import 'core/providers/update_provider.dart';
 import 'core/providers/quick_phrase_provider.dart';
@@ -153,8 +155,31 @@ final RouteObserver<ModalRoute<dynamic>> routeObserver =
     RouteObserver<ModalRoute<dynamic>>();
 bool _didCheckUpdates = false; // one-time update check flag
 bool _didEnsureAssistants = false; // ensure defaults after l10n ready
+bool _didOpenHarnessAtLaunch = false;
 bool _didWireWorkspace = false;
 bool _didWireSyncReloaders = false;
+
+/// Opens the assistant chosen as this device's launch page, if any.
+///
+/// Runs after the assistant list has loaded, so a restored or synced choice is
+/// validated against the list that actually exists before it becomes a route.
+/// A choice that no longer names a configured Harness is skipped: the launch
+/// then falls through to the ordinary chat screen.
+Future<void> _openHarnessAtLaunch(BuildContext ctx) async {
+  try {
+    final assistants = ctx.read<AssistantProvider>();
+    await assistants.loaded;
+    if (!ctx.mounted) return;
+    final target = assistants.harnessAutoOpenAssistant;
+    if (target == null) return;
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) return;
+    await navigator.push<void>(harnessRouteForAssistant(target));
+  } catch (_) {
+    // Opening at launch is a convenience. A navigator that is not ready, or a
+    // row deleted between the read and the push, must not fail the app.
+  }
+}
 
 /// Tells LAN sync how to refresh the providers that read business state, so a
 /// session that applied entity or preference rows shows up without a restart
@@ -1115,6 +1140,13 @@ class MyApp extends StatelessWidget {
           },
           dispose: (_, tunnels) => unawaited(tunnels.closeAll()),
         ),
+        // One page per assistant survives closing the WebUI. The cache is
+        // disposed with the provider graph, and the connection provider
+        // releases pages the assistant list no longer names.
+        Provider<HarnessWebViewKeepAlives>(
+          create: (_) => HarnessWebViewKeepAlives(),
+          dispose: (_, keepAlives) => keepAlives.dispose(),
+        ),
         ChangeNotifierProvider(
           create: (ctx) {
             final tunnels = ctx.read<HarnessTailcatTunnels>();
@@ -1122,6 +1154,7 @@ class MyApp extends StatelessWidget {
               assistants: ctx.read<AssistantProvider>(),
               tailcatProbe: HarnessTailcatProbe(tunnels: tunnels),
               tailcatTunnels: tunnels,
+              keepAlives: ctx.read<HarnessWebViewKeepAlives>(),
             );
           },
         ),
@@ -1645,6 +1678,12 @@ class MyApp extends StatelessWidget {
                           AppLocalizations.of(ctx)!.userProviderDefaultUserName,
                         );
                       } catch (_) {}
+                    });
+                  }
+                  if (!_didOpenHarnessAtLaunch) {
+                    _didOpenHarnessAtLaunch = true;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      unawaited(_openHarnessAtLaunch(ctx));
                     });
                   }
                   if (!_didWireWorkspace) {

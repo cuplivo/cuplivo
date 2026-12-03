@@ -786,9 +786,19 @@ ConversationRowMerge mergeConversationRow({
   if (cmp == 0) {
     cmp = peerDeviceId.compareTo(myDeviceId);
   }
-  return cmp >= 0
-      ? ConversationRowMerge(incoming, true)
-      : ConversationRowMerge(local, false);
+  final winner = cmp >= 0 ? incoming : local;
+  final merged = Map<String, dynamic>.from(winner);
+  // The sync clock decides the row; the display clock only ever moves forward
+  // on this device. A peer's metadata write (a pin, a rename, an MCP binding)
+  // advances its sync clock and leaves its `updated_at` where the content was,
+  // so adopting that older stamp would drag the conversation back down this
+  // device's list — a reorder the user never asked for, on every sync.
+  final localAtUs = (local['updated_at'] as num?)?.toInt();
+  final winnerAtUs = (merged['updated_at'] as num?)?.toInt();
+  if (localAtUs != null && (winnerAtUs == null || winnerAtUs < localAtUs)) {
+    merged['updated_at'] = localAtUs;
+  }
+  return ConversationRowMerge(merged, cmp >= 0);
 }
 
 /// Per-message merge decision for one conversation.

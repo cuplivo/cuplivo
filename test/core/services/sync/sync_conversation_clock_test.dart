@@ -371,9 +371,11 @@ void main() {
       // message-order rewrite.
       'drift insert': {'lib/core/database/chat_database_repository.dart': 5},
       // The gate's whole-row updates; the context `part` stamps its own
-      // truncate reset through the same helper.
+      // truncate reset through the same helper. The tenth is v1.3.8's
+      // `moveConversationToAssistant`, which is a content write (both clocks
+      // move) and stamps through `_nextConversationClock` like the rest.
       'drift update': {
-        'lib/core/database/chat_database_repository.dart': 9,
+        'lib/core/database/chat_database_repository.dart': 10,
         'lib/core/database/chat_context_repository.dart': 1,
       },
       // The archive importer (`_writeBackupData`, `clock: null`): the one local

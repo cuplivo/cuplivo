@@ -479,6 +479,25 @@ const List<SyncFamily> kSyncFamilies = [
         'It names work this device owes itself, not state a peer could use.',
     scope: SyncFamilyScope.conversation,
   ),
+  SyncFamily(
+    name: 'generationBatches',
+    table: 'generation_batch_rows',
+    ownership: SyncFamilyOwnership.deviceLocal,
+    deviceLocalReason:
+        'A batch of media this device asked its own provider for. The pictures it '
+        'produces land on messages and assets, which travel; adopting the job '
+        'would ask the peer to repeat a call it never made.',
+    scope: SyncFamilyScope.business,
+  ),
+  SyncFamily(
+    name: 'usageEvents',
+    table: 'usage_event_rows',
+    ownership: SyncFamilyOwnership.deviceLocal,
+    deviceLocalReason:
+        'One row per upstream request this device made: this device\'s own bill. '
+        'A peer\'s spend is its own, and the statistics page reads it locally.',
+    scope: SyncFamilyScope.business,
+  ),
 
   // ---- the business face ---------------------------------------------------
   SyncFamily(
@@ -584,14 +603,6 @@ const List<SyncFamily> kSyncFamilies = [
     name: 'skills',
     table: 'extension_entity_rows',
     kind: 'skill',
-    ownership: SyncFamilyOwnership.synced,
-    scope: SyncFamilyScope.business,
-    blobColumns: ['payload'],
-  ),
-  SyncFamily(
-    name: 'groupChats',
-    table: 'extension_entity_rows',
-    kind: 'groupChat',
     ownership: SyncFamilyOwnership.synced,
     scope: SyncFamilyScope.business,
     blobColumns: ['payload'],

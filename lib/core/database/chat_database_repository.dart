@@ -5278,13 +5278,34 @@ ORDER BY m.message_order DESC LIMIT 20
                 row.carriesMemorySnapshot.equals(true),
           ))
           .go();
+      // A content write: the assistant it belongs to is part of what the row
+      // says, so both clocks move — the sync clock so a peer sees the change,
+      // the display clock because the conversation is now this assistant's.
+      final stored = await (_db.select(
+        _db.conversationRows,
+      )..where((row) => row.id.equals(conversationId))).getSingleOrNull();
+      if (stored == null) return false;
+      final clock = _nextConversationClock(
+        storedExtrasJson: stored.extrasJson,
+        storedUpdatedAtUs: stored.updatedAt.microsecondsSinceEpoch,
+        bumpDisplay: true,
+        displayAt: updatedAt,
+      );
       final updated =
           await (_db.update(
             _db.conversationRows,
           )..where((row) => row.id.equals(conversationId))).write(
             ConversationRowsCompanion(
               assistantId: Value(assistantId),
-              updatedAt: Value(updatedAt),
+              updatedAt: Value(
+                DateTime.fromMicrosecondsSinceEpoch(clock.updatedAtUs),
+              ),
+              extrasJson: Value(
+                _extrasWithSyncClock(
+                  _decodeExtrasJson(stored.extrasJson),
+                  clock.syncClock,
+                ),
+              ),
               injectedMemoryHash: const Value(null),
             ),
           );

@@ -1201,6 +1201,11 @@ Future<void> _seedConversation(
     toolEventsByMessageId: const {},
     geminiSignaturesByMessageId: const {},
   );
+  // v1.3.8 keeps the conversation list in a cache the service loads in `init`,
+  // and the seed writes past it — the app would have had this conversation on
+  // screen before the sync, so re-read the list here rather than testing a
+  // service whose cache predates the row.
+  await side.chatService.reloadAfterExternalChange();
 }
 
 /// A conversation whose only message carries an attachment part pointing at

@@ -785,6 +785,15 @@ class SettingsProvider extends ChangeNotifier {
   late final Future<void> _loaded;
   Future<void> get loaded => _loaded;
 
+  /// Re-reads settings after LAN sync wrote them outside this provider.
+  ///
+  /// `_loaded` is `late final`, so the future the constructor published stays
+  /// the one anyone is already awaiting; this only re-runs the read.
+  Future<void> reloadAfterExternalChange() async {
+    await _load();
+    notifyListeners();
+  }
+
   Future<void> _load() async {
     final prefs = _preferences;
     await prefs.load();

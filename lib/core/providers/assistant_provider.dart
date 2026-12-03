@@ -49,6 +49,12 @@ class AssistantProvider extends ChangeNotifier {
 
   late final Future<void> loaded;
 
+  /// Re-reads the assistant list after LAN sync wrote it outside this provider.
+  Future<void> reloadAfterExternalChange() async {
+    await _load();
+    notifyListeners();
+  }
+
   Future<void> _load() async {
     if (!preferences.isLoaded) {
       await preferences.load();

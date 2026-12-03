@@ -741,7 +741,7 @@ conflicting paths between `a02ee457a` and `3924a5d0e` (upstream's tools-popover 
 and `4671dbe48` (the tool-detail rewrite, seven l10n files, and the seventeen golden files upstream
 deletes).
 
-**Resolution rules that held up, extended by one:**
+**Resolution rules that held up, extended by two:**
 
 - **When our side's only change to a conflicted file is the identity substitution, the resolution is
   `rename(upstream)`.** The substitution is mechanical (rule 4's whitelist aside), so the merged
@@ -758,6 +758,15 @@ deletes).
 - **Two sides adding a helper at the same place is a union, not a choice.** `dedupeKey` (upstream)
   and `_nativeForIo` (ours) both landed at the end of `SandboxPathResolver`; keeping one dropped the
   other and 12 analyzer errors named the victims.
+- **A unit that arrives with a copy of a constant the baseline already owns merges silently, and
+  wrongly.** The recycle unit added `lib/core/database/schema_columns.dart` while
+  `ChatDatabaseRepository.currentSchemaColumns` already existed upstream; nothing conflicted, and the
+  copy was cut at v1.3.7's schema 5 while the baseline had moved to 8 — so the bin's column allowlist
+  was five tables short of the contract its own header said it was. A duplicated *constant* leaves no
+  marker: before the replay, intersect the unit's paths with the files that mention the symbol
+  (`git diff --name-only <unit>^ <unit>` against `git grep -l <Symbol> <baseline>`) and decide then.
+  The resolution here was to finish the extraction the unit started — the file is the only copy and
+  the repository imports it.
 - **A whole-file conflict on a file both sides rewrote is not a side to pick.** Diff the halves and
   merge hunk by hunk: 4 hunks in `message_generation_service.dart`, 3 in `storage_usage_service.dart`.
 - **A file upstream rewrote and the fork also rewrote deserves a real three-way merge**, not a side.

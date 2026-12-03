@@ -67,6 +67,7 @@ import 'chat_database_observer.dart';
 import 'generation_run.dart';
 import 'generation_run_commands.dart';
 import 'schema_migrations.dart';
+import 'schema_columns.dart';
 import 'database_upgrade_io.dart';
 import '../services/storage/storage_space.dart';
 import 'gen_ui_derived_schema.dart';
@@ -75,6 +76,7 @@ import '../services/api/providers/claude/claude_thinking_recovery.dart';
 import '../services/api/providers/claude/claude_history.dart';
 import '../services/backup/restore_durability.dart';
 import '../services/backup/restore_previous_plan.dart';
+import '../services/recycle/recycle_service.dart';
 
 part 'chat_context_repository.dart';
 part 'chat_image_context_repository.dart';
@@ -213,10 +215,16 @@ class ChatDatabaseRepository {
     this._db, {
     File? databaseFile,
     ChatDatabaseObserver? observer,
+    this.recycle,
   }) : _databaseFile = databaseFile?.absolute,
        _observer = observer ?? ChatDatabaseObserver.instance;
 
   final AppDatabase _db;
+
+  /// The recycle bin, when one is installed for this database: the delete paths
+  /// stage what they remove through it before committing.
+  final RecycleService? recycle;
+
   bool get _readOnly => _db is TimelineReadDatabase;
   ChatDatabaseRepository? _navigationReader;
 
@@ -1160,254 +1168,6 @@ class ChatDatabaseRepository {
     }
     _validateRawSchema(database);
   }
-
-  /// Every table this build knows, with its exact column order.
-  ///
-  /// This is the authoritative shape of [AppDatabase.currentSchemaVersion]:
-  /// [_validateRawSchema] asserts a database matches it exactly, and
-  /// [normalizeForwardCompatibleSnapshot] strips a newer database down to it.
-  /// Keep it in step with the table DSL — see SchemaMigrations for the
-  /// checklist that a schema bump has to follow.
-  static const currentSchemaColumns = <String, List<String>>{
-    'conversation_rows': [
-      'id',
-      'title',
-      'created_at',
-      'updated_at',
-      'is_pinned',
-      'assistant_id',
-      'truncate_index',
-      'version_selections_json',
-      'summary',
-      'last_summarized_message_count',
-      'chat_suggestions_json',
-      'injected_memory_hash',
-      'last_memory_extracted_order',
-      'chat_model_provider',
-      'chat_model_id',
-      'extras_json',
-    ],
-    'conversation_mcp_server_rows': ['conversation_id', 'server_id', 'ordinal'],
-    'message_rows': [
-      'id',
-      'conversation_id',
-      'role',
-      'timestamp',
-      'model_id',
-      'provider_id',
-      'total_tokens',
-      'is_streaming',
-      'reasoning_start_at',
-      'reasoning_finished_at',
-      'translation',
-      'reasoning_segments_json',
-      'group_id',
-      'version',
-      'prompt_tokens',
-      'completion_tokens',
-      'cached_tokens',
-      'duration_ms',
-      'message_order',
-      'updated_at',
-      'sender_id',
-      'extras_json',
-    ],
-    'chat_storage_meta_rows': ['key', 'value'],
-    'message_part_rows': [
-      'part_id',
-      'conversation_id',
-      'revision_id',
-      'ordinal',
-      'kind',
-      'payload',
-      'created_at',
-      'updated_at',
-    ],
-    'generation_run_rows': [
-      'id',
-      'conversation_id',
-      'target_revision_id',
-      'state',
-      'state_revision',
-      'checkpoint_seq',
-      'error_code',
-      'created_at',
-      'updated_at',
-      'terminal_at',
-    ],
-    'provider_artifact_rows': [
-      'conversation_id',
-      'revision_id',
-      'kind',
-      'payload',
-      'created_at',
-      'updated_at',
-    ],
-    'asset_rows': [
-      'id',
-      'content_hash',
-      'path',
-      'byte_size',
-      'width',
-      'height',
-      'thumbnail_path',
-      'created_at',
-      'last_referenced_at',
-      'extras_json',
-    ],
-    'message_asset_rows': [
-      'conversation_id',
-      'revision_id',
-      'asset_id',
-      'kind',
-    ],
-    'asset_gc_rows': ['asset_id', 'not_before', 'attempts', 'generation'],
-    'gc_audit_rows': ['id', 'kind', 'entity_id', 'completed_at'],
-    'asset_reference_dirty_rows': ['revision_id'],
-    'assistant_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'provider_rows': ['provider_key', 'sort_order', 'payload', 'updated_at'],
-    'provider_group_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'mcp_server_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'world_book_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'assistant_memory_rows': [
-      'id',
-      'sort_order',
-      'assistant_id',
-      'payload',
-      'updated_at',
-    ],
-    'quick_phrase_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'search_service_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'tts_service_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'instruction_injection_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'assistant_tag_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'preference_rows': ['key', 'value', 'updated_at'],
-    'memory_entry_rows': [
-      'id',
-      'sort_order',
-      'scope',
-      'assistant_id',
-      'type',
-      'status',
-      'content',
-      'content_normalized',
-      'entry_created_at',
-      'entry_updated_at',
-      'payload',
-      'updated_at',
-    ],
-    'user_profile_field_rows': ['id', 'sort_order', 'payload', 'updated_at'],
-    'message_prompt_rows': [
-      'revision_id',
-      'conversation_id',
-      'payload',
-      'carries_memory_snapshot',
-      'created_at',
-    ],
-    'tombstone_rows': ['scope', 'entity_id', 'deleted_at', 'payload'],
-    'extension_entity_rows': [
-      'kind',
-      'id',
-      'sort_order',
-      'owner_id',
-      'payload',
-      'updated_at',
-    ],
-    'generation_topic_rows': [
-      'id',
-      'title',
-      'title_source',
-      'created_at',
-      'updated_at',
-    ],
-    'generation_batch_rows': [
-      'id',
-      'topic_id',
-      'provider_id',
-      'model_id',
-      'mode',
-      'prompt',
-      'negative_prompt',
-      'params_json',
-      'references_json',
-      'status',
-      'error_json',
-      'source',
-      'parent_item_id',
-      'conversation_id',
-      'message_id',
-      'created_at',
-      'started_at',
-      'finished_at',
-    ],
-    'generation_item_rows': [
-      'id',
-      'batch_id',
-      'ordinal',
-      'mode',
-      'path',
-      'thumbnail_path',
-      'width',
-      'height',
-      'duration_ms',
-      'mime',
-      'byte_size',
-      'revised_prompt',
-      'favorite',
-      'status',
-      'created_at',
-    ],
-    'gen_ui_surface_state_rows': [
-      'revision_id',
-      'surface_key',
-      'source_hash',
-      'state_version',
-      'state_json',
-      'search_text',
-      'updated_at',
-    ],
-    'usage_event_rows': [
-      'id',
-      'timestamp',
-      'local_day',
-      'purpose',
-      'provider_id',
-      'model_id',
-      'assistant_id',
-      'conversation_id',
-      'message_id',
-      'input_tokens',
-      'output_tokens',
-      'cache_read_tokens',
-      'cache_write_tokens',
-      'reasoning_tokens',
-      'estimated',
-      'status',
-      'duration_ms',
-      'ttft_ms',
-      'cost_micros',
-      'currency',
-      'source',
-    ],
-    'usage_day_rows': [
-      'local_day',
-      'provider_id',
-      'model_id',
-      'purpose',
-      'assistant_id',
-      'currency',
-      'requests',
-      'estimated_requests',
-      'input_tokens',
-      'output_tokens',
-      'cache_read_tokens',
-      'cache_write_tokens',
-      'reasoning_tokens',
-      'cost_micros',
-      'speed_tokens',
-      'speed_ms',
-    ],
-  };
 
   static void _validateRawSchema(sqlite.Database database) {
     const expectedColumns = currentSchemaColumns;
@@ -7598,10 +7358,20 @@ ORDER BY m.message_order DESC LIMIT 20
   /// replacing the whole local state is not a cross-device deletion intent.
   /// Draft conversations never reach this method (they are not persisted), so
   /// no tombstone is written for them.
-  Future<void> deleteConversation(String id) async {
+  Future<void> deleteConversation(
+    String id, {
+    RecycleOrigin origin = RecycleOrigin.local,
+    RecycleGroup? group,
+  }) async {
+    RecycleConversationCapture? capture;
     await composerDrafts.delete(
       id,
       deleteConversation: () async {
+        capture = await recycle?.captureConversationDeletion(
+          id,
+          origin: origin,
+          group: group,
+        );
         genUiStates.invalidateAfterCommit(conversations: {id});
         final deleted = await (_db.delete(
           _db.conversationRows,
@@ -7637,6 +7407,7 @@ ORDER BY m.message_order DESC LIMIT 20
         await _acknowledgeIntentionalEmptyState();
       },
     );
+    if (capture case final staged?) recycle?.stageCapturedConversation(staged);
   }
 
   /// Reads deletion tombstones, newest first, optionally filtered by [scope].

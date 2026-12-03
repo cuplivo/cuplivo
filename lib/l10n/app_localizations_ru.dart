@@ -20145,4 +20145,225 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       'Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты.';
+
+  @override
+  String get storageSpaceCategoryAssistantData => 'Ассистенты';
+
+  @override
+  String get recycleBinTitle => 'Корзина';
+
+  @override
+  String get recycleBinManage => 'Управление корзиной';
+
+  @override
+  String get recycleBinStorageHint =>
+      'Хранится только на этом устройстве — не синхронизируется и не попадает в резервную копию.';
+
+  @override
+  String get recycleBinEntriesLabel => 'элементов';
+
+  @override
+  String get recycleBinEmptyTitle => 'В корзине пусто';
+
+  @override
+  String get recycleBinEmptyBody =>
+      'Удалённые чаты и ассистенты, а также настройки, заменённые при слиянии синхронизацией, хранятся здесь — их можно вернуть.';
+
+  @override
+  String get recycleBinUntitled => 'Без названия';
+
+  @override
+  String get recycleBinKindConversation => 'Чат';
+
+  @override
+  String get recycleBinKindAssistant => 'Ассистент';
+
+  @override
+  String get recycleBinKindProvider => 'Провайдер';
+
+  @override
+  String get recycleBinKindWorldBook => 'Книга мира';
+
+  @override
+  String get recycleBinKindMemory => 'Воспоминание';
+
+  @override
+  String get recycleBinKindPreference => 'Настройка';
+
+  @override
+  String get recycleBinKindWorkspaceFile => 'Файл рабочей области';
+
+  @override
+  String get recycleBinKindSkill => 'Навык';
+
+  @override
+  String get recycleBinKindCompressionHistory => 'История сжатия';
+
+  @override
+  String get recycleBinKindImageContext => 'Контекст изображений';
+
+  @override
+  String get recycleBinKindCompressionSettings => 'Настройки сжатия';
+
+  @override
+  String get recycleBinKindConfig => 'Конфигурация';
+
+  @override
+  String get recycleBinOriginLocal => 'Удалено здесь';
+
+  @override
+  String get recycleBinOriginRemote => 'Удалено синхронизацией';
+
+  @override
+  String get recycleBinReasonOverwritten => 'Заменено новой копией';
+
+  @override
+  String get recycleBinRestore => 'Восстановить';
+
+  @override
+  String get recycleBinDeleteForever => 'Удалить навсегда';
+
+  @override
+  String get recycleBinDeleteForeverBody =>
+      'Эта запись будет удалена безвозвратно, восстановить её больше нельзя.';
+
+  @override
+  String get recycleBinClearAll => 'Очистить корзину';
+
+  @override
+  String get recycleBinClearAllBody =>
+      'Все записи корзины будут удалены безвозвратно, восстановить их больше нельзя.';
+
+  @override
+  String get recycleBinRestored => 'Восстановлено';
+
+  @override
+  String get recycleBinRestoreSkipped =>
+      'Этот элемент уже на месте, ничего не изменено';
+
+  @override
+  String get recycleBinRestoreUnreadable =>
+      'Сохранённая копия повреждена, восстановить её нельзя';
+
+  @override
+  String get recycleBinRestoreUnsupported =>
+      'Эта версия не умеет восстанавливать такую запись';
+
+  @override
+  String get recycleBinRestoreNoWorkspace =>
+      'Рабочая область этого файла удалена, возвращать его некуда.';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      'Диалог, к которому относится эта запись, удалён — возвращать её некуда.';
+
+  @override
+  String get recycleBinRestoreFailed => 'Не удалось восстановить запись';
+
+  @override
+  String get recycleBinFilterAll => 'Все';
+
+  @override
+  String get recycleBinFilterConversation => 'Чаты';
+
+  @override
+  String get recycleBinFilterAssistants => 'Ассистенты';
+
+  @override
+  String get recycleBinFilterSettings => 'Настройки';
+
+  @override
+  String get recycleBinFilterFiles => 'Файлы';
+
+  @override
+  String get recycleBinCancel => 'Отмена';
+
+  @override
+  String get recycleBinInfoTitle => 'О корзине';
+
+  @override
+  String get recycleBinInfoBody =>
+      'Всё, что вы удаляете здесь — чат, ассистента, провайдера, воспоминание, настройку — остаётся на этом устройстве, чтобы его можно было вернуть.\n\nКорзина не синхронизируется и не попадает в резервную копию. Записи хранятся 90 дней или пока корзина не превысит 256 МБ либо 1000 записей; после любого из этих порогов первыми удаляются самые старые.\n\nВосстановление записывает объект текущим временем, поэтому его сразу не заменит версия, победившая в прошлый раз.';
+
+  @override
+  String get recycleBinInfoClose => 'Понятно';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return 'Чаты, удалённые вместе с «$name»: $count';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => 'Восстановить все';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return 'Восстановлено: $restored, уже на месте: $skipped';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return 'Восстановлено: $restored, не удалось: $failed';
+  }
+
+  @override
+  String get recycleBinOpenDetail => 'Подробнее';
+
+  @override
+  String get recycleBinDetailKey => 'Идентификатор';
+
+  @override
+  String get recycleBinDetailOrigin => 'Источник';
+
+  @override
+  String get recycleBinDetailWhen => 'Удалено';
+
+  @override
+  String get recycleBinDetailReplacedWhen => 'Заменено';
+
+  @override
+  String get recycleBinDetailSize => 'Размер';
+
+  @override
+  String get recycleBinDetailModified => 'Файл изменён';
+
+  @override
+  String get recycleBinDetailContent => 'Содержимое';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return 'Строк: $count';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return 'Слишком много — показаны первые $shown';
+  }
+
+  @override
+  String get recycleBinDetailBinary => 'Двоичный файл — без предпросмотра';
+
+  @override
+  String get recycleBinDetailUnreadable =>
+      'Сохранённая копия повреждена, содержимое не читается';
+
+  @override
+  String get recycleBinDetailCopyJson => 'Копировать JSON';
+
+  @override
+  String get recycleBinDetailCopyText => 'Копировать текст';
+
+  @override
+  String get recycleBinDetailCopied => 'Скопировано';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return 'Этот чат принадлежал «$name», которого больше нет на этом устройстве. После восстановления нужно будет выбрать для него ассистента.';
+  }
+
+  @override
+  String get recycleBinKindGroup => 'Группа';
+
+  @override
+  String get recycleBinFilterGroups => 'Группы';
 }

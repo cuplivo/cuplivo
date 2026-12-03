@@ -19193,4 +19193,217 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       '반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다.';
+
+  @override
+  String get storageSpaceCategoryAssistantData => '어시스턴트';
+
+  @override
+  String get recycleBinTitle => '휴지통';
+
+  @override
+  String get recycleBinManage => '휴지통 관리';
+
+  @override
+  String get recycleBinStorageHint => '이 기기에만 보관되며 동기화되거나 백업에 포함되지 않아요.';
+
+  @override
+  String get recycleBinEntriesLabel => '개';
+
+  @override
+  String get recycleBinEmptyTitle => '휴지통이 비어 있어요';
+
+  @override
+  String get recycleBinEmptyBody =>
+      '삭제한 대화와 어시스턴트, 동기화 병합으로 대체된 설정이 여기에 보관되어 언제든 되살릴 수 있어요.';
+
+  @override
+  String get recycleBinUntitled => '제목 없음';
+
+  @override
+  String get recycleBinKindConversation => '대화';
+
+  @override
+  String get recycleBinKindAssistant => '어시스턴트';
+
+  @override
+  String get recycleBinKindProvider => '공급자';
+
+  @override
+  String get recycleBinKindWorldBook => '로어북';
+
+  @override
+  String get recycleBinKindMemory => '기억';
+
+  @override
+  String get recycleBinKindPreference => '설정 항목';
+
+  @override
+  String get recycleBinKindWorkspaceFile => '작업 공간 파일';
+
+  @override
+  String get recycleBinKindSkill => '스킬';
+
+  @override
+  String get recycleBinKindCompressionHistory => '압축 기록';
+
+  @override
+  String get recycleBinKindImageContext => '이미지 컨텍스트';
+
+  @override
+  String get recycleBinKindCompressionSettings => '압축 설정';
+
+  @override
+  String get recycleBinKindConfig => '구성';
+
+  @override
+  String get recycleBinOriginLocal => '이 기기에서 삭제';
+
+  @override
+  String get recycleBinOriginRemote => '동기화로 삭제';
+
+  @override
+  String get recycleBinReasonOverwritten => '최신 사본으로 대체됨';
+
+  @override
+  String get recycleBinRestore => '복원';
+
+  @override
+  String get recycleBinDeleteForever => '영구 삭제';
+
+  @override
+  String get recycleBinDeleteForeverBody => '이 항목은 영구 삭제되어 복구할 수 없어요.';
+
+  @override
+  String get recycleBinClearAll => '휴지통 비우기';
+
+  @override
+  String get recycleBinClearAllBody => '휴지통의 모든 항목이 영구 삭제되어 복구할 수 없어요.';
+
+  @override
+  String get recycleBinRestored => '복원했어요';
+
+  @override
+  String get recycleBinRestoreSkipped => '이미 있는 항목이라 변경하지 않았어요';
+
+  @override
+  String get recycleBinRestoreUnreadable => '보관된 사본이 손상되어 복원할 수 없어요';
+
+  @override
+  String get recycleBinRestoreUnsupported => '이 버전에서는 이 항목을 복원할 수 없어요';
+
+  @override
+  String get recycleBinRestoreNoWorkspace => '이 파일의 작업 공간이 삭제되어 되돌릴 폴더가 없어요.';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      '이 항목의 대화가 삭제되어 되돌려 놓을 곳이 없습니다.';
+
+  @override
+  String get recycleBinRestoreFailed => '이 항목을 복원하지 못했어요';
+
+  @override
+  String get recycleBinFilterAll => '전체';
+
+  @override
+  String get recycleBinFilterConversation => '대화';
+
+  @override
+  String get recycleBinFilterAssistants => '어시스턴트';
+
+  @override
+  String get recycleBinFilterSettings => '설정';
+
+  @override
+  String get recycleBinFilterFiles => '파일';
+
+  @override
+  String get recycleBinCancel => '취소';
+
+  @override
+  String get recycleBinInfoTitle => '휴지통 정보';
+
+  @override
+  String get recycleBinInfoBody =>
+      '여기서 삭제한 것 — 대화, 어시스턴트, 공급자, 기억, 설정 항목 — 은 이 기기에 보관되어 언제든 되살릴 수 있어요.\n\n휴지통은 동기화되지 않고 백업에도 들어가지 않아요. 항목은 90일 동안 보관되며, 256 MB나 1000개를 넘으면 오래된 것부터 지워져요.\n\n복원하면 현재 시각으로 기록되므로, 지난번에 이긴 버전으로 곧바로 대체되지는 않아요.';
+
+  @override
+  String get recycleBinInfoClose => '확인';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '$name 삭제 시 함께 지워진 대화 $count개';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => '모두 복원';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '$restored개를 복원했고 $skipped개는 이미 있어요';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '$restored개를 복원했고 $failed개는 복원하지 못했어요';
+  }
+
+  @override
+  String get recycleBinOpenDetail => '상세 보기';
+
+  @override
+  String get recycleBinDetailKey => '식별자';
+
+  @override
+  String get recycleBinDetailOrigin => '출처';
+
+  @override
+  String get recycleBinDetailWhen => '삭제 시각';
+
+  @override
+  String get recycleBinDetailReplacedWhen => '대체 시각';
+
+  @override
+  String get recycleBinDetailSize => '용량';
+
+  @override
+  String get recycleBinDetailModified => '파일 수정 시각';
+
+  @override
+  String get recycleBinDetailContent => '내용';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count행';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return '내용이 너무 커서 앞부분 $shown만 표시해요';
+  }
+
+  @override
+  String get recycleBinDetailBinary => '바이너리 파일 — 미리보기 없음';
+
+  @override
+  String get recycleBinDetailUnreadable => '보관된 사본이 손상되어 내용을 읽을 수 없어요';
+
+  @override
+  String get recycleBinDetailCopyJson => 'JSON 복사';
+
+  @override
+  String get recycleBinDetailCopyText => '텍스트 복사';
+
+  @override
+  String get recycleBinDetailCopied => '복사했어요';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return '이 대화의 어시스턴트인 $name이(가) 더 이상 이 기기에 없어요. 복원한 뒤에는 어시스턴트를 다시 지정해야 해요.';
+  }
+
+  @override
+  String get recycleBinKindGroup => '그룹';
+
+  @override
+  String get recycleBinFilterGroups => '그룹';
 }

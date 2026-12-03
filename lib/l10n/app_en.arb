@@ -25698,4 +25698,269 @@
   "@tokenUsagePreviewDesktop": {
     "description": "Example assistant response above the desktop token footer settings preview."
   }
+,
+  "storageSpaceCategoryAssistantData": "Assistants",
+  "@storageSpaceCategoryAssistantData": {
+    "description": "Category title on the storage page for the space used by assistants' own data."
+  },
+  "recycleBinTitle": "Recycle Bin",
+  "@recycleBinTitle": {
+    "description": "Title of the recycle bin screen and of its card on the storage page."
+  },
+  "recycleBinManage": "Manage recycle bin",
+  "@recycleBinManage": {
+    "description": "Button on the storage page that opens the recycle bin."
+  },
+  "recycleBinStorageHint": "Kept on this device only — never synced, never in a backup.",
+  "@recycleBinStorageHint": {
+    "description": "Hint on the storage page saying recycle-bin entries are kept on this device only and never sync or enter a backup."
+  },
+  "recycleBinEntriesLabel": "items",
+  "@recycleBinEntriesLabel": {
+    "description": "Unit word after the item count in the recycle bin footer, as in a number followed by items."
+  },
+  "recycleBinEmptyTitle": "Nothing in the bin",
+  "@recycleBinEmptyTitle": {
+    "description": "Empty-state title in the recycle bin when nothing has been deleted on this device."
+  },
+  "recycleBinEmptyBody": "Conversations and assistants you delete, and settings a sync merge replaced, are kept here so you can bring them back.",
+  "@recycleBinEmptyBody": {
+    "description": "Empty-state body explaining that deleted conversations and assistants, and settings a sync merge replaced, are kept here so they can be brought back."
+  },
+  "recycleBinUntitled": "Untitled",
+  "@recycleBinUntitled": {
+    "description": "Placeholder title for a recycle-bin entry that had no name when it was deleted."
+  },
+  "recycleBinKindConversation": "Conversation",
+  "@recycleBinKindConversation": {
+    "description": "Kind label on a recycle-bin entry that is a conversation."
+  },
+  "recycleBinKindAssistant": "Assistant",
+  "@recycleBinKindAssistant": {
+    "description": "Kind label on a recycle-bin entry that is an assistant."
+  },
+  "recycleBinKindProvider": "Provider",
+  "@recycleBinKindProvider": {
+    "description": "Kind label on a recycle-bin entry that is a model provider or provider group."
+  },
+  "recycleBinKindWorldBook": "World book",
+  "@recycleBinKindWorldBook": {
+    "description": "Kind label on a recycle-bin entry that is a world book."
+  },
+  "recycleBinKindMemory": "Memory",
+  "@recycleBinKindMemory": {
+    "description": "Kind label on a recycle-bin entry that is a memory or memory entry."
+  },
+  "recycleBinKindPreference": "Setting",
+  "@recycleBinKindPreference": {
+    "description": "Kind label on a recycle-bin entry that is a single setting."
+  },
+  "recycleBinKindWorkspaceFile": "Workspace file",
+  "@recycleBinKindWorkspaceFile": {
+    "description": "Kind label on a recycle-bin entry that is a file from a workspace folder."
+  },
+  "recycleBinKindSkill": "Skill",
+  "@recycleBinKindSkill": {
+    "description": "Kind label on a recycle-bin entry that is a skill — an installed skill's folder of files, deleted as one item."
+  },
+  "recycleBinKindCompressionHistory": "Compression history",
+  "@recycleBinKindCompressionHistory": {
+    "description": "Recycle-bin label for a conversation's record of context operations (compressions and clears), which sync may replace with the peer's newer copy."
+  },
+  "recycleBinKindImageContext": "Image context",
+  "@recycleBinKindImageContext": {
+    "description": "Recycle-bin label for a conversation's pinned images and image-recall switches, which sync may replace with the peer's newer copy."
+  },
+  "recycleBinKindCompressionSettings": "Compression settings",
+  "@recycleBinKindCompressionSettings": {
+    "description": "Recycle-bin label for a conversation's own compression configuration, which sync may replace with the peer's newer copy."
+  },
+  "recycleBinKindConfig": "Configuration",
+  "@recycleBinKindConfig": {
+    "description": "Fallback kind label for a recycle-bin entry whose stored type is not otherwise recognised."
+  },
+  "recycleBinOriginLocal": "Deleted here",
+  "@recycleBinOriginLocal": {
+    "description": "Origin note on a recycle-bin entry saying it was deleted on this device."
+  },
+  "recycleBinOriginRemote": "Deleted by sync",
+  "@recycleBinOriginRemote": {
+    "description": "Origin note on a recycle-bin entry saying it was removed by a sync from another device."
+  },
+  "recycleBinReasonOverwritten": "Replaced by a newer copy",
+  "@recycleBinReasonOverwritten": {
+    "description": "Origin note on a recycle-bin entry saying a newer copy from sync replaced it."
+  },
+  "recycleBinRestore": "Restore",
+  "@recycleBinRestore": {
+    "description": "Button that puts a recycle-bin entry back where it came from."
+  },
+  "recycleBinDeleteForever": "Delete permanently",
+  "@recycleBinDeleteForever": {
+    "description": "Button and confirmation title for destroying a recycle-bin entry for good."
+  },
+  "recycleBinDeleteForeverBody": "This entry will be deleted for good and can no longer be recovered.",
+  "@recycleBinDeleteForeverBody": {
+    "description": "Warning in that confirmation, saying the entry will be gone and can no longer be recovered."
+  },
+  "recycleBinClearAll": "Empty the bin",
+  "@recycleBinClearAll": {
+    "description": "Button and confirmation title for emptying the whole recycle bin."
+  },
+  "recycleBinClearAllBody": "Every entry in the bin will be deleted for good and can no longer be recovered.",
+  "@recycleBinClearAllBody": {
+    "description": "Warning in that confirmation, saying every entry in the bin will be deleted for good."
+  },
+  "recycleBinRestored": "Restored",
+  "@recycleBinRestored": {
+    "description": "Toast confirming that a recycle-bin entry was restored."
+  },
+  "recycleBinRestoreSkipped": "That item is back already, so nothing was changed",
+  "@recycleBinRestoreSkipped": {
+    "description": "Toast telling the user the entry is already back, so the restore changed nothing."
+  },
+  "recycleBinRestoreUnreadable": "The staged copy is damaged and cannot be restored",
+  "@recycleBinRestoreUnreadable": {
+    "description": "Toast telling the user the staged copy is damaged and cannot be restored."
+  },
+  "recycleBinRestoreUnsupported": "This build cannot restore that entry",
+  "@recycleBinRestoreUnsupported": {
+    "description": "Toast telling the user this build cannot restore that kind of entry."
+  },
+  "recycleBinRestoreNoWorkspace": "This file's workspace was deleted, so there is no folder to put it back into.",
+  "@recycleBinRestoreNoWorkspace": {
+    "description": "Toast explaining that the entry's workspace folder no longer exists, so there is nowhere to put the file back."
+  },
+  "recycleBinRestoreNoConversation": "This entry's conversation was deleted, so there is nothing to put it back into.",
+  "@recycleBinRestoreNoConversation": {
+    "description": "Toast explaining that the entry belongs to a conversation that no longer exists, so the record has nowhere to go back to. Restoring the conversation from the bin brings it back."
+  },
+  "recycleBinRestoreFailed": "Could not restore that entry",
+  "@recycleBinRestoreFailed": {
+    "description": "Toast shown when restoring a recycle-bin entry failed for any other reason."
+  },
+  "recycleBinFilterAll": "All",
+  "@recycleBinFilterAll": {
+    "description": "Filter tab in the recycle bin that shows every kind of entry."
+  },
+  "recycleBinFilterConversation": "Conversations",
+  "@recycleBinFilterConversation": {
+    "description": "Filter tab in the recycle bin that shows deleted conversations."
+  },
+  "recycleBinFilterAssistants": "Assistants",
+  "@recycleBinFilterAssistants": {
+    "description": "Filter tab in the recycle bin that shows deleted assistants."
+  },
+  "recycleBinFilterSettings": "Settings",
+  "@recycleBinFilterSettings": {
+    "description": "Filter tab in the recycle bin that shows replaced settings and other configuration entries."
+  },
+  "recycleBinFilterFiles": "Files",
+  "@recycleBinFilterFiles": {
+    "description": "Filter tab in the recycle bin that shows deleted workspace files."
+  },
+  "recycleBinCancel": "Cancel",
+  "@recycleBinCancel": {
+    "description": "Button that dismisses a recycle-bin confirmation without doing anything."
+  },
+  "recycleBinInfoTitle": "About the recycle bin",
+  "@recycleBinInfoTitle": {
+    "description": "Title of the dialog explaining how the recycle bin works; also the tooltip of the button that opens it."
+  },
+  "recycleBinInfoBody": "What you delete here — a conversation, an assistant, a provider, a memory, a setting — is kept on this device so it can be brought back.\n\nThe bin never syncs and never goes into a backup. Entries are kept for 90 days, or until the bin passes 256 MB or 1000 entries; past either limit the oldest go first.\n\nBringing something back writes it as of now, so it is not immediately replaced by whatever won last time.",
+  "@recycleBinInfoBody": {
+    "description": "Body of that dialog, describing what is kept, that the bin never syncs or enters a backup, and the retention time and size limits."
+  },
+  "recycleBinInfoClose": "Got it",
+  "@recycleBinInfoClose": {
+    "description": "Button that closes the recycle-bin explanation dialog."
+  },
+  "recycleBinGroupHeader": "{count} conversations deleted together with “{name}”",
+  "@recycleBinGroupHeader": {
+    "description": "Header of a group of entries that were deleted together with a group chat; count is how many conversations went with it and name is the group's name."
+  },
+  "recycleBinRestoreGroup": "Restore all",
+  "@recycleBinRestoreGroup": {
+    "description": "Button that restores every entry of such a deleted-together group at once."
+  },
+  "recycleBinGroupRestored": "Restored {restored}, {skipped} already back",
+  "@recycleBinGroupRestored": {
+    "description": "Toast after restoring a deleted-together group: restored is how many entries went back and skipped how many were already present."
+  },
+  "recycleBinGroupRestoreFailed": "Restored {restored}, {failed} could not be restored",
+  "@recycleBinGroupRestoreFailed": {
+    "description": "Toast after restoring a deleted-together group: restored is how many entries went back and failed how many could not be restored."
+  },
+  "recycleBinOpenDetail": "View details",
+  "@recycleBinOpenDetail": {
+    "description": "Action that opens the detail page of a recycle-bin entry."
+  },
+  "recycleBinDetailKey": "Identity",
+  "@recycleBinDetailKey": {
+    "description": "Field label on a recycle-bin entry's detail page identifying what the entry is, shown as a path or key."
+  },
+  "recycleBinDetailOrigin": "Origin",
+  "@recycleBinDetailOrigin": {
+    "description": "Field label on the detail page giving the entry's kind and where its deletion came from."
+  },
+  "recycleBinDetailWhen": "Deleted",
+  "@recycleBinDetailWhen": {
+    "description": "Field label on the detail page with the date the entry was deleted."
+  },
+  "recycleBinDetailReplacedWhen": "Replaced",
+  "@recycleBinDetailReplacedWhen": {
+    "description": "Field label used instead of Deleted when the entry was replaced by a newer copy from sync."
+  },
+  "recycleBinDetailSize": "Size",
+  "@recycleBinDetailSize": {
+    "description": "Field label on the detail page giving the entry's size."
+  },
+  "recycleBinDetailModified": "File modified",
+  "@recycleBinDetailModified": {
+    "description": "Field label on the detail page giving the modified time of the staged file."
+  },
+  "recycleBinDetailContent": "Contents",
+  "@recycleBinDetailContent": {
+    "description": "Section heading for the preview of a staged entry's contents."
+  },
+  "recycleBinDetailRows": "{count} rows",
+  "@recycleBinDetailRows": {
+    "description": "Count shown beside a table in the contents preview; count is the number of rows."
+  },
+  "recycleBinDetailTruncated": "Too large — showing the first {shown}",
+  "@recycleBinDetailTruncated": {
+    "description": "Note under a contents preview that was cut short because the file is larger than the preview cap; shown is the formatted cap that limits what is displayed."
+  },
+  "recycleBinDetailBinary": "Binary file — no preview",
+  "@recycleBinDetailBinary": {
+    "description": "Notice shown instead of a preview when the staged file is binary."
+  },
+  "recycleBinDetailUnreadable": "The staged copy is damaged; its contents cannot be read",
+  "@recycleBinDetailUnreadable": {
+    "description": "Notice shown when the staged copy is damaged, so its contents cannot be read."
+  },
+  "recycleBinDetailCopyJson": "Copy JSON",
+  "@recycleBinDetailCopyJson": {
+    "description": "Button that copies the entry's JSON preview to the clipboard."
+  },
+  "recycleBinDetailCopyText": "Copy text",
+  "@recycleBinDetailCopyText": {
+    "description": "Button that copies the previewed file's text to the clipboard."
+  },
+  "recycleBinDetailCopied": "Copied",
+  "@recycleBinDetailCopied": {
+    "description": "Toast confirming that the preview was copied to the clipboard."
+  },
+  "recycleBinDetailAssistantGone": "This conversation belonged to “{name}”, which is no longer on this device. After restoring it you will need to choose an assistant for it.",
+  "@recycleBinDetailAssistantGone": {
+    "description": "Warning on the detail page when the conversation's assistant was deleted too; name is that assistant, and an assistant must be chosen after restoring."
+  },
+  "recycleBinKindGroup": "Group",
+  "@recycleBinKindGroup": {
+    "description": "Recycle bin entry kind: a deleted group chat."
+  },
+  "recycleBinFilterGroups": "Groups",
+  "@recycleBinFilterGroups": {
+    "description": "Recycle bin filter that shows only group chats."
+  }
 }

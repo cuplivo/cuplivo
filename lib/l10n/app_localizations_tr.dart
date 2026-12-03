@@ -19902,4 +19902,226 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       'Döngünün dışına taşıyın; böylece üç yeniden deneme de aynı anahtarı paylaşır ve sunucu yinelenenleri algılayabilir.';
+
+  @override
+  String get storageSpaceCategoryAssistantData => 'Asistanlar';
+
+  @override
+  String get recycleBinTitle => 'Geri dönüşüm kutusu';
+
+  @override
+  String get recycleBinManage => 'Geri dönüşüm kutusunu yönet';
+
+  @override
+  String get recycleBinStorageHint =>
+      'Yalnızca bu cihazda tutulur — hiç eşitlenmez, yedeğe girmez.';
+
+  @override
+  String get recycleBinEntriesLabel => 'öğe';
+
+  @override
+  String get recycleBinEmptyTitle => 'Kutu boş';
+
+  @override
+  String get recycleBinEmptyBody =>
+      'Sildiğiniz sohbetler ve asistanlar ile bir eşitleme birleşmesinin değiştirdiği ayarlar, geri alabilmeniz için burada tutulur.';
+
+  @override
+  String get recycleBinUntitled => 'Adsız';
+
+  @override
+  String get recycleBinKindConversation => 'Sohbet';
+
+  @override
+  String get recycleBinKindAssistant => 'Asistan';
+
+  @override
+  String get recycleBinKindProvider => 'Sağlayıcı';
+
+  @override
+  String get recycleBinKindWorldBook => 'Dünya kitabı';
+
+  @override
+  String get recycleBinKindMemory => 'Anı';
+
+  @override
+  String get recycleBinKindPreference => 'Ayar';
+
+  @override
+  String get recycleBinKindWorkspaceFile => 'Çalışma alanı dosyası';
+
+  @override
+  String get recycleBinKindSkill => 'Beceri';
+
+  @override
+  String get recycleBinKindCompressionHistory => 'Sıkıştırma geçmişi';
+
+  @override
+  String get recycleBinKindImageContext => 'Görsel bağlamı';
+
+  @override
+  String get recycleBinKindCompressionSettings => 'Sıkıştırma ayarları';
+
+  @override
+  String get recycleBinKindConfig => 'Yapılandırma';
+
+  @override
+  String get recycleBinOriginLocal => 'Burada silindi';
+
+  @override
+  String get recycleBinOriginRemote => 'Eşitlemeyle silindi';
+
+  @override
+  String get recycleBinReasonOverwritten =>
+      'Daha yeni bir kopyayla değiştirildi';
+
+  @override
+  String get recycleBinRestore => 'Geri yükle';
+
+  @override
+  String get recycleBinDeleteForever => 'Kalıcı olarak sil';
+
+  @override
+  String get recycleBinDeleteForeverBody =>
+      'Bu öğe kalıcı olarak silinecek ve bir daha kurtarılamayacak.';
+
+  @override
+  String get recycleBinClearAll => 'Kutuyu boşalt';
+
+  @override
+  String get recycleBinClearAllBody =>
+      'Kutudaki tüm öğeler kalıcı olarak silinecek ve bir daha kurtarılamayacak.';
+
+  @override
+  String get recycleBinRestored => 'Geri yüklendi';
+
+  @override
+  String get recycleBinRestoreSkipped =>
+      'Bu öğe zaten geri dönmüş, hiçbir şey değişmedi';
+
+  @override
+  String get recycleBinRestoreUnreadable =>
+      'Bekletilen kopya bozuk, geri yüklenemiyor';
+
+  @override
+  String get recycleBinRestoreUnsupported =>
+      'Bu sürüm o öğeyi geri yükleyemiyor';
+
+  @override
+  String get recycleBinRestoreNoWorkspace =>
+      'Bu dosyanın çalışma alanı silinmiş, geri koyacak bir klasör yok.';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      'Bu kaydın sohbeti silindiği için geri koyulacak bir yer yok.';
+
+  @override
+  String get recycleBinRestoreFailed => 'O öğe geri yüklenemedi';
+
+  @override
+  String get recycleBinFilterAll => 'Tümü';
+
+  @override
+  String get recycleBinFilterConversation => 'Sohbetler';
+
+  @override
+  String get recycleBinFilterAssistants => 'Asistanlar';
+
+  @override
+  String get recycleBinFilterSettings => 'Ayarlar';
+
+  @override
+  String get recycleBinFilterFiles => 'Dosyalar';
+
+  @override
+  String get recycleBinCancel => 'İptal';
+
+  @override
+  String get recycleBinInfoTitle => 'Geri dönüşüm kutusu hakkında';
+
+  @override
+  String get recycleBinInfoBody =>
+      'Burada sildiğiniz şeyler — bir sohbet, bir asistan, bir sağlayıcı, bir anı, bir ayar — geri getirilebilsin diye bu cihazda tutulur.\n\nKutu hiç eşitlenmez ve hiçbir yedeğe girmez. Öğeler 90 gün boyunca, ya da kutu 256 MB veya 1000 öğeyi aşana kadar tutulur; iki sınırdan biri aşılırsa en eskiler önce gider.\n\nGeri getirmek öğeyi şu anki zamanla yazar, böylece geçen sefer kazanan sürümle hemen değiştirilmez.';
+
+  @override
+  String get recycleBinInfoClose => 'Anladım';
+
+  @override
+  String recycleBinGroupHeader(Object count, Object name) {
+    return '“$name” ile birlikte silinen $count sohbet';
+  }
+
+  @override
+  String get recycleBinRestoreGroup => 'Tümünü geri yükle';
+
+  @override
+  String recycleBinGroupRestored(Object restored, Object skipped) {
+    return '$restored geri yüklendi, $skipped zaten vardı';
+  }
+
+  @override
+  String recycleBinGroupRestoreFailed(Object failed, Object restored) {
+    return '$restored geri yüklendi, $failed geri yüklenemedi';
+  }
+
+  @override
+  String get recycleBinOpenDetail => 'Ayrıntıları gör';
+
+  @override
+  String get recycleBinDetailKey => 'Kimlik';
+
+  @override
+  String get recycleBinDetailOrigin => 'Kaynak';
+
+  @override
+  String get recycleBinDetailWhen => 'Silindi';
+
+  @override
+  String get recycleBinDetailReplacedWhen => 'Değiştirildi';
+
+  @override
+  String get recycleBinDetailSize => 'Boyut';
+
+  @override
+  String get recycleBinDetailModified => 'Dosya değişikliği';
+
+  @override
+  String get recycleBinDetailContent => 'İçerik';
+
+  @override
+  String recycleBinDetailRows(Object count) {
+    return '$count satır';
+  }
+
+  @override
+  String recycleBinDetailTruncated(Object shown) {
+    return 'Çok büyük — ilk $shown gösteriliyor';
+  }
+
+  @override
+  String get recycleBinDetailBinary => 'İkili dosya — önizleme yok';
+
+  @override
+  String get recycleBinDetailUnreadable =>
+      'Bekletilen kopya bozuk; içeriği okunamıyor';
+
+  @override
+  String get recycleBinDetailCopyJson => 'JSON kopyala';
+
+  @override
+  String get recycleBinDetailCopyText => 'Metni kopyala';
+
+  @override
+  String get recycleBinDetailCopied => 'Kopyalandı';
+
+  @override
+  String recycleBinDetailAssistantGone(Object name) {
+    return 'Bu sohbet “$name” asistanına aitti ve o artık bu cihazda yok. Geri yükledikten sonra ona bir asistan seçmeniz gerekecek.';
+  }
+
+  @override
+  String get recycleBinKindGroup => 'Grup';
+
+  @override
+  String get recycleBinFilterGroups => 'Gruplar';
 }

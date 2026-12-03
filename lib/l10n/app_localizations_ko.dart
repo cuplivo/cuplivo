@@ -18926,6 +18926,36 @@ class AppLocalizationsKo extends AppLocalizations {
       '플러그인을 통한 원격 접속입니다. DeepSeek Harness에 @ds-hu/dsh-tailcat-remote를 설치하면 포트를 열지 않고도 Cuplivo에서 WebUI를 열 수 있습니다.';
 
   @override
+  String get assistantHarnessOpen => 'DeepSeek Harness 열기';
+
+  @override
+  String get assistantHarnessCheckConnection => '연결 확인';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '직접 연결';
+
+  @override
+  String get assistantHarnessPathRelayed => '중계 경유';
+
+  @override
+  String get assistantHarnessOffline => '연결할 수 없음';
+
+  @override
+  String get assistantHarnessAutoOpen => 'Cuplivo 시작 시 열기';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      'Cuplivo를 시작할 때 채팅 목록 대신 이 DeepSeek Harness를 엽니다. 이렇게 열 수 있는 어시스턴트는 하나뿐입니다.';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '연결 상태';
+
+  @override
   String get storageSpaceCopyErrorDetails => '오류 세부 정보 복사';
 
   @override

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/models/assistant.dart';
 import 'package:Cuplivo/core/models/harness_tailcat_endpoint.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/harness_connection_provider.dart';
 import 'package:Cuplivo/features/assistant/pages/assistant_settings_page.dart';
 import 'package:Cuplivo/features/harness/pages/harness_settings_page.dart';
 import 'package:Cuplivo/features/harness/pages/harness_web_page.dart';
@@ -180,9 +181,18 @@ void main() {
       );
       await _capture(tester, binding, 'harness_02_settings_connected');
     } else {
-      // Hermetic open-time probe fails against the seeded placeholder link;
-      // let it finish so the capture is the page, not the failure toast.
-      await pumpFrames(tester, frames: 60);
+      // Hermetic open-time probe fails against the seeded placeholder link.
+      // Wait for the provider to settle rather than a fixed number of frames:
+      // the failure, and the list row below, are read from that state.
+      final connections = Provider.of<HarnessConnectionProvider>(
+        tester.element(find.byType(HarnessSettingsPage)),
+        listen: false,
+      );
+      await pumpUntil(
+        tester,
+        () => connections.phaseOf(harness.id) == HarnessConnectionPhase.failed,
+        maxFrames: 450,
+      );
       await _waitForNotificationsToClear(tester);
       await _capture(tester, binding, 'harness_02_settings_hermetic');
     }
@@ -195,8 +205,9 @@ void main() {
       maxFrames: 150,
     );
     await _settleRoute(tester);
-    expect(find.text(l10n.assistantHarnessRemoteSubtitle), findsOneWidget);
     if (live) {
+      // A connected row keeps the remote subtitle and gains the dot.
+      expect(find.text(l10n.assistantHarnessRemoteSubtitle), findsOneWidget);
       await pumpUntil(
         tester,
         () => find
@@ -207,6 +218,9 @@ void main() {
       );
       expect(find.byKey(const Key('harness-connected-dot')), findsOneWidget);
     } else {
+      // The open-time probe failed against the placeholder link, so the row
+      // must say so instead of presenting a remote that is not there.
+      expect(find.text(l10n.assistantHarnessOffline), findsOneWidget);
       expect(find.byKey(const Key('harness-connected-dot')), findsNothing);
     }
     await _capture(tester, binding, 'harness_03_assistant_list');
@@ -380,13 +394,19 @@ void main() {
       expect(find.text(l10n.assistantHarnessTailcatPluginNote), findsOneWidget);
       expect(find.byKey(const Key('harness-tailcat-scan')), findsOneWidget);
       // The client public key is the allow-list half of this connection: it is
-      // prepared and shown next to the field.
+      // prepared and shown next to the field. The status card pushes it below
+      // the fold on a phone, so scroll to it rather than assuming it was built.
+      final publicKey = find.byKey(const Key('harness-tailcat-public-key'));
+      if (publicKey.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          publicKey,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       await pumpUntil(
         tester,
-        () => find
-            .byKey(const Key('harness-tailcat-public-key'))
-            .evaluate()
-            .isNotEmpty,
+        () => publicKey.evaluate().isNotEmpty,
         maxFrames: 300,
       );
       expect(find.byKey(const Key('harness-tailcat-copy-key')), findsOneWidget);

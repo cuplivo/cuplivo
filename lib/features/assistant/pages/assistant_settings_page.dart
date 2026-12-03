@@ -480,71 +480,71 @@ class _AssistantCard extends StatelessWidget {
                                     fontWeight: AppFontWeights.emphasis,
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.isDeepSeekHarness
-                                  ? (unreachable
-                                        ? l10n.assistantHarnessOffline
-                                        : l10n.assistantHarnessRemoteSubtitle)
-                                  : (promptPreview.isEmpty
-                                        ? l10n.assistantSettingsNoPromptPlaceholder
-                                        : promptPreview),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: unreachable
-                                    ? cs.error.withValues(alpha: 0.8)
-                                    : cs.onSurface.withValues(alpha: 0.7),
-                                height: 1.25,
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                      if (connected) ...[
-                        if (latency != null) ...[
-                          const SizedBox(width: 6),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
                           Text(
-                            l10n.assistantHarnessLatencyMs(
-                              latency.inMilliseconds,
-                            ),
+                            item.isDeepSeekHarness
+                                ? (unreachable
+                                      ? l10n.assistantHarnessOffline
+                                      : l10n.assistantHarnessRemoteSubtitle)
+                                : (promptPreview.isEmpty
+                                      ? l10n.assistantSettingsNoPromptPlaceholder
+                                      : promptPreview),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurface.withValues(alpha: 0.45),
+                              fontSize: 13,
+                              color: unreachable
+                                  ? cs.error.withValues(alpha: 0.8)
+                                  : cs.onSurface.withValues(alpha: 0.7),
+                              height: 1.25,
                             ),
                           ),
                         ],
-                        const SizedBox(width: 8),
-                        Container(
-                          key: const Key('harness-connected-dot'),
+                      ),
+                    ),
+                    if (connected) ...[
+                      if (latency != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.assistantHarnessLatencyMs(
+                            latency.inMilliseconds,
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      Container(
+                        key: const Key('harness-connected-dot'),
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: context.appColors.success,
+                        ),
+                      ),
+                    ] else if (unreachable) ...[
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: harnessConnectionFailureMessage(
+                          l10n,
+                          connections?.failureOf(item.id),
+                        ),
+                        child: Container(
+                          key: const Key('harness-unreachable-dot'),
                           width: 9,
                           height: 9,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: context.appColors.success,
+                            color: cs.error,
                           ),
                         ),
-                      ] else if (unreachable) ...[
-                        const SizedBox(width: 8),
-                        Tooltip(
-                          message: harnessConnectionFailureMessage(
-                            l10n,
-                            connections?.failureOf(item.id),
-                          ),
-                          child: Container(
-                            key: const Key('harness-unreachable-dot'),
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: cs.error,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
                   ],
                 ),

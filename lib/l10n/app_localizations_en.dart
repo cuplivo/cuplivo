@@ -22029,6 +22029,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remote access through the plugin. Install @ds-hu/dsh-tailcat-remote on the DeepSeek Harness and Cuplivo can open its WebUI without exposing a port.';
 
   @override
+  String get assistantHarnessOpen => 'Open DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => 'Check connection';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => 'Direct';
+
+  @override
+  String get assistantHarnessPathRelayed => 'Relayed';
+
+  @override
+  String get assistantHarnessOffline => 'Unreachable';
+
+  @override
+  String get assistantHarnessAutoOpen => 'Open when Cuplivo starts';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      'Cuplivo opens this DeepSeek Harness at launch instead of the chat list. Only one assistant can be opened this way.';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => 'Connection status';
+
+  @override
   String get assistantHarnessTailcatScanButton => 'Scan QR code';
 
   @override

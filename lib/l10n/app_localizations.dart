@@ -38214,6 +38214,60 @@ abstract class AppLocalizations {
   /// **'Remote access through the plugin. Install @ds-hu/dsh-tailcat-remote on the DeepSeek Harness and Cuplivo can open its WebUI without exposing a port.'**
   String get assistantHarnessTailcatPluginNote;
 
+  /// Primary action on a connected DeepSeek Harness assistant that opens its embedded WebUI.
+  ///
+  /// In en, this message translates to:
+  /// **'Open DeepSeek Harness'**
+  String get assistantHarnessOpen;
+
+  /// Action that proves the saved DeepSeek Harness link again and refreshes the connection status.
+  ///
+  /// In en, this message translates to:
+  /// **'Check connection'**
+  String get assistantHarnessCheckConnection;
+
+  /// Measured round trip to the DeepSeek Harness, in milliseconds; {ms} is an integer.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String assistantHarnessLatencyMs(int ms);
+
+  /// Path label shown when the DeepSeek Harness link connects straight to the server without a relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get assistantHarnessPathDirect;
+
+  /// Path label shown when the DeepSeek Harness connection runs through a relay instead of peer to peer. The label is followed by the relay region code.
+  ///
+  /// In en, this message translates to:
+  /// **'Relayed'**
+  String get assistantHarnessPathRelayed;
+
+  /// Short connection status shown on a DeepSeek Harness assistant row when the last check could not reach it.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreachable'**
+  String get assistantHarnessOffline;
+
+  /// Switch label that makes Cuplivo open this DeepSeek Harness at launch instead of the chat list. Only one assistant can be chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open when Cuplivo starts'**
+  String get assistantHarnessAutoOpen;
+
+  /// Explanation under the switch that makes Cuplivo open this DeepSeek Harness at launch; says the choice is exclusive.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuplivo opens this DeepSeek Harness at launch instead of the chat list. Only one assistant can be opened this way.'**
+  String get assistantHarnessAutoOpenHelp;
+
+  /// Heading of the card that shows whether the saved DeepSeek Harness link is reachable and its measured latency.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection status'**
+  String get assistantHarnessConnectionStatusTitle;
+
   /// Label of the button that opens the camera to scan the ds-hu plugin pairing QR code; the scan fills the tailcat address field and confirms it.
   ///
   /// In en, this message translates to:

@@ -96,7 +96,7 @@ enum BusinessEntityKind {
 ///
 /// The distinction is the whole of workspace portability: a linked workspace is
 /// a place on *one* machine's filesystem, so its row can neither travel in a
-/// backup nor ride LAN sync. Both rules read this predicate so the two can never
+/// backup nor ride sync. Both rules read this predicate so the two can never
 /// drift into disagreeing about what "linked" means; a payload that cannot be
 /// read is treated as ordinary, so a corrupt row is carried as a managed
 /// workspace instead of being silently hidden — nothing here ever reads the

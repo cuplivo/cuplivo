@@ -519,7 +519,7 @@ class McpProvider extends ChangeNotifier {
   bool isOAuthAuthorized(String id) =>
       getById(id)?.oauth?.accessToken.isNotEmpty == true;
 
-  /// Re-reads MCP servers after LAN sync wrote them outside this provider.
+  /// Re-reads MCP servers after sync wrote them outside this provider.
   /// Serialized against server mutations so a reload cannot interleave with a
   /// tool call editing the same list.
   Future<void> reloadAfterExternalChange() async {

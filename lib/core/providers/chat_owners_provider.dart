@@ -12,7 +12,7 @@ import 'group_chat_provider.dart';
 ///
 /// The order is stored as a plain string list (`assistant:<id>` /
 /// `group:<id>`), so it rides the ordinary preference channel — backup, restore
-/// and LAN sync — without a new table. Membership is not stored: the sources are
+/// and sync — without a new table. Membership is not stored: the sources are
 /// the authority for *what exists*, and this provider only remembers *where*.
 /// A key whose assistant or group is gone keeps its slot (so a restore returns
 /// it to where it was) but is not listed, and a newly created one is appended,

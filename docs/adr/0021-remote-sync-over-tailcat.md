@@ -1,6 +1,10 @@
 # ADR-0021: Remote sync over tailcat — a second transport under the same sync engine
 
-**Status:** Proposed (2026-11), ships as experimental
+**Status:** Superseded (2026-12) by [ADR-0022](0022-tailcat-sole-sync-transport.md). This ADR
+records how remote sync was first added as a second transport under the LAN one — the TLS terminus,
+the loopback relay, the `tcat:` endpoint token, reset-keeps-LAN semantics and the experimental tab
+are gone. Its pinned, CI-built libtailcat decision, platform floors, size cost, public-DERP stance
+and pin-bump procedure stand and are inherited by ADR-0022.
 **Deciders:** cuplivo
 
 ## Context

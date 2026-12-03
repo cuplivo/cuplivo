@@ -28,7 +28,7 @@ class InstructionInjectionGroupProvider extends ChangeNotifier {
   bool isCollapsed(String groupName) =>
       _collapsed[keyForGroupName(groupName)] ?? false;
 
-  /// Re-reads collapse state after LAN sync wrote business rows outside this
+  /// Re-reads collapse state after sync wrote business rows outside this
   /// provider.
   Future<void> reloadAfterExternalChange() async {
     await _load();

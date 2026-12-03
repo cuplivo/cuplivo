@@ -13,7 +13,7 @@ import '../services/recycle/recycle_store.dart';
 ///
 /// Rows live in `extension_entity_rows(kind: 'groupChat')`, which is why this
 /// needs no storage of its own — and no schema change. A group is also a
-/// business entity, so backup, LAN sync and the recycle bin already know how to
+/// business entity, so backup, sync and the recycle bin already know how to
 /// carry and undo one.
 class GroupChatProvider extends ChangeNotifier {
   GroupChatProvider({
@@ -72,7 +72,7 @@ class GroupChatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Re-reads after LAN sync wrote rows outside this provider (ADR-0003).
+  /// Re-reads after sync wrote rows outside this provider (ADR-0003).
   Future<void> reloadAfterExternalChange() => _load();
 
   Future<GroupChat> create({
@@ -114,7 +114,7 @@ class GroupChatProvider extends ChangeNotifier {
   /// instead, so the two edits compose.
   ///
   /// A group that is no longer here is **not** re-added: the row can be gone
-  /// because a peer deleted it (LAN sync), and a stale write must not resurrect
+  /// because a peer deleted it (sync), and a stale write must not resurrect
   /// it. A mutation that changes nothing is skipped, so an unchanged write does
   /// not bump `updatedAt` and hand the row to the next sync as if it had moved.
   Future<void> update(

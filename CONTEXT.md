@@ -61,7 +61,7 @@ contradicts one of them is a bug, not a preference.
 - **Conversation link (对话链接)**: `cuplivo://conversation/<conversationId>[?message=<messageId>]` is
   the app-scheme route — what the iOS Live Activity opens, and what **Copy Link** writes on a
   conversation or on a single message. It is a pointer, not a copy: it resolves only where the
-  conversation exists (the device that copied it, or a device LAN sync carried it to, because merged
+  conversation exists (the device that copied it, or a device sync carried it to, because merged
   rows keep their ids), so a device that does not hold it says so instead of ignoring the tap, and a
   link never creates a conversation. An id is an opaque row key — the grammar carries whatever a
   stored conversation or message has, percent-encoded, and `ConversationLink.supportsId` is the one
@@ -76,35 +76,54 @@ contradicts one of them is a bug, not a preference.
   prefixes `com.psyche` / `com.cup11` / `com.cuplivo`, so backups and absolute paths recorded by
   either lineage keep resolving.
 
-## LAN Sync (局域网同步)
+## Sync (设备同步)
 
-- **Device continuity (设备间接续)** — the job LAN sync is hired for: conversations follow the
-  user across their devices with no manual merge step. Not a bulk-transfer tool, not a backup
-  channel (WebDAV/S3/local snapshots own that), not a hub topology with one canonical device.
+- **Device continuity (设备间接续)** — the job sync is hired for: conversations follow the user across
+  their devices with no manual merge step. Not a bulk-transfer tool, not a backup channel
+  (WebDAV/S3/local snapshots own that), not a hub topology with one canonical device.
+- **tailcat is the only transport (唯一传输)**: every sync request — pairing, hello, push, fetch,
+  blob, workspace file, ping, revoke — crosses a tailcat WireGuard tunnel. A peer is addressed by
+  its tailcat address and nothing else: there is no LAN listener, no host:port, no address
+  discovery, no second transport and no fallback mode. The tunnel is both the encryption boundary
+  and the only route (ADR-0022).
 - **Paired device (已配对设备)**: a peer whose identity and trust were established once during
-  *pairing* and persist afterwards. Pairing is the opt-in: nothing syncs until a device is
-  paired, and a paired device is reached at the address it was last seen at.
-- **Device identity**: per-install keypair minted at first pairing use; deviceId = hash of
-  the public key; stable across app updates.
-- **Pairing QR (配对二维码)**: the pairing path — one image shown by the responder carrying its
-  candidate endpoints, its certificate fingerprint (= deviceId) and the open window's PIN, so
-  scanning pairs in one step with no typing. The fingerprint is what the joiner pins inside the
-  TLS callback, before any request byte leaves the device: that is the difference from a typed
-  PIN, which proves nothing about *which* device answered (an active relay can terminate both
-  legs). The image is bound to the one-shot window, so a stale photo pairs nothing, and its
-  exposure equals the old same-screen "endpoints + PIN" display. Re-scanning a paired device is
-  the repair action for a drifted endpoint: it overwrites the address and rotates the secret.
-- **Pairing window (配对窗口)**: how the responder consents — it opens a five-minute, one-shot
-  window and shows the QR/PIN; the window closes when a peer pairs (its dialog pops), when it
-  expires, or after five wrong PIN guesses (the counter that keeps a 6-digit code from being
-  brute-forced inside the window). There is no separate approval prompt: showing the code *is*
-  the approval, and the joiner's half is the scan (or typing the PIN). Without a camera the PIN
-  path remains, and then only the typed code plus line of sight stands in for the fingerprint.
-- **Trust thereafter**: the client pins the listener's self-signed certificate, and every
-  `sync/*` request proves the pairing with the per-peer secret minted at pairing — the channel
-  must resist LAN sniffing and impersonation because the sync face carries API keys. Mutual TLS
-  is not the mechanism: `dart:io` aborts the handshake against a self-signed *client* certificate
-  (ADR-0003 amendment).
+  *pairing* and persist afterwards. Pairing is the opt-in: nothing syncs until a device is paired,
+  and a paired device is reached at the tailcat address pairing stored for it.
+- **Device identity (设备身份)**: per-install `deviceId` minted at first use — 64 lowercase hex,
+  32 random bytes — stable across app updates and independent of the transport: it names the device
+  in peer records, checkpoints, manifests and the merge tie-break. It is no longer a certificate
+  hash; an `identity.json` written by the certificate era keeps its `deviceId` and loses its key
+  material. The human-readable name rides beside it.
+- **tailcat address (tailcat 地址)**: the peer's address is a **capability** — it embeds the device's
+  public node key and its relay metadata, so whoever holds it can dial the listener and the
+  WireGuard handshake authenticates the far end as that node. It is therefore secret: shown only in
+  the pairing dialog (QR or paste field), stored in the peer record, never resident in the panel,
+  never logged, scrubbed from exception and report text (`redactSyncText`, plus the
+  `LogRedactor` net for a line that bypasses it). It is stable across restarts because the device's
+  keys are fixed; **Reset key** rotates it.
+- **Pairing QR (配对二维码)**: `cuplivo-tailcat:v1:` carrying `{d: deviceId, n: name, a: address,
+  pin}`, so scanning pairs in one step with no typing. The tunnel already authenticates the peer —
+  the address *is* the capability and the node key inside it is what the joiner dials — so the code
+  carries no separate fingerprint to pin; the six-digit PIN is the human authorization. The image is
+  bound to the one-shot window, so a stale photo pairs nothing. Re-scanning a paired device is the
+  repair action: it overwrites the stored address and rotates the secret.
+- **Pairing window (配对窗口)**: how the responder consents — it opens a five-minute, one-shot window
+  and shows the QR/PIN; the window closes when a peer pairs (its dialog pops), when it expires, or
+  after five wrong PIN guesses (the counter that keeps a 6-digit code from being brute-forced inside
+  the window). There is no separate approval prompt: showing the code *is* the approval, and the
+  joiner's half is the scan (or typing the PIN). Without a camera the PIN path remains: the address
+  is pasted and the code typed, under the same window and the same five-guesses rule.
+- **Trust thereafter (此后的信任)**: the tunnel protects the channel and pins the device that is
+  dialed — the address's node key is what the WireGuard handshake verifies, and a relay cannot
+  impersonate either end of the session or read it — while the *caller's* identity is proved by the
+  per-peer secret minted at pairing, sent on every `/sync/*` request (`X-Cuplivo-Device` +
+  `X-Cuplivo-Token`, compared in constant time). There is no TLS layer and no certificate pin inside
+  the tunnel: the certificate layer was deleted as redundant (ADR-0022), because it proved the same
+  dialed device a second time and is what forced the loopback relay.
+- **No account and no control plane (无账号、无控制面)**: nothing of Cuplivo's brokers a pairing or
+  relays a session; the address is the whole rendezvous. The only third party on the path is
+  Tailscale's public DERP relay service, used only when a direct path cannot be established, and it
+  sees connection metadata, never sync content.
 - **Blob**: a content-addressed transfer unit on the sync wire — the bytes of one file whose
   canonical URI appears in a travelling row, or of one skill directory as a zip. A blob's
   identity is its hash (`/sync/blob/<sha256>`): the receiver pulls what it lacks and skips what
@@ -118,8 +137,10 @@ contradicts one of them is a bug, not a preference.
 - **Sync payload = entity rows**: peers exchange versioned repository rows (JSON), never a
   database file or a backup zip — a newer build's schema must never be handed to an older build.
   Blobs are the one binary exception, and they are content, not schema.
-- **Foreground constraint**: sync runs while the app is running (foreground on mobile,
-  foreground-or-tray on desktop); no mobile background daemon in the first version.
+- **Foreground constraint (前台约束)**: sync runs while the app is running (foreground on mobile,
+  foreground-or-tray on desktop); no mobile background daemon. The tunnel and its listener start
+  with the app when the device has keys and stop with it, so reachability is a foreground property
+  on every platform, iOS included.
 
 ### Sync scope (同步面)
 
@@ -416,204 +437,124 @@ contradicts one of them is a bug, not a preference.
   diffing against the same checkpoint (the set of rows the peer last saw), not by new tombstone
   scopes.
 
-### Discovery & pairing (发现与配对)
+### Pairing & transport (配对与传输)
 
-- **Pairing, then a learned endpoint set**: the QR image (endpoints + fingerprint +
-  PIN) is the recommended path; the PIN dialog is the fallback for a device without a scanner
-  (desktop — the phone scans the computer's QR in the primary journey). Both leave a durable peer
-  record, and sync dials the endpoints that record remembers, best first. The set is capped at
-  `kMaxPeerEndpoints` (12): a user-typed address at the cap is **refused and said out loud** (it
-  never evicts an address this pair has actually synced over), the card offers the add gesture
-  whenever there is room — not only when the set is empty, which was the one state where a second
-  network could not be added at all — while automatic learning (pairing candidates, remembered
-  history) keeps the freshest twelve and reports what it dropped instead of discarding it silently.
-- **An address belongs to the (device, network) pair** (端点集): the same laptop is reachable at
-  an office address, a home address and a phone hotspot, so a peer record holds up to **twelve**
-  endpoints instead of one. An endpoint is a thing the user manages, not a line of text: it carries
-  a device-local `customName` (empty = the bare host is its name), when it was added, how many
-  sessions it has carried and what the last probe measured, and the panel draws one tile per
-  address with its latency. A session promotes the endpoint it succeeded over to the front and
-  keeps the rest behind it as hints, so roaming back to a known network heals itself in one round.
-  A re-pair carries the old set over behind the address it just proved (and the candidates the QR
-  advertised): the repair gesture for a moved peer must not forget the networks the pair has
-  already met, or alternating two places costs a re-scan every time. An address the new pairing
-  *mentions again* keeps what the old tile had — the name, when it was first learned, the sessions it
-  carried and the probe measurement — because that is the common case (re-pairing at home proves the
-  home address again), and one address is one tile: the fresh copy holds the dial position, the old
-  copy contributes the facts, and the counts add up rather than one replacing the other. Only the
-  certificate
-  fingerprint identifies a peer — every connection re-verifies it — so remembering several
-  addresses can never reach the wrong device. Manual repair is **per address** — add, edit or
-  delete one, with the add gesture offered whenever there is room — because the automatic memory is
-  what failed: the user fixes the entry that failed instead of retyping the whole set. A typed
-  address must be a real one first: the form refuses a port outside 1–65535 by staying open, so it
-  cannot close on an address the store would refuse (`SyncEndpointAdd.invalid`) with nothing said.
-- **Candidates are probed in parallel, and the dial spends that proof** (候选探测): a peer with
-  several remembered addresses costs one *authenticated* probe per address, all at once — a pinned
-  TLS connection plus a `POST /sync/ping` answered with a 204, so an answer proves both that
-  something is there and that it accepts this pairing — and the wait is the slowest probe, not their
-  sum. The dial spends that answer instead of repeating it: only the addresses the probe reached are
-  dialed, best measured round trip first and under a connect budget derived from that same
-  measurement, and an address the probe found silent is not dialed at all. A probe that reached
-  nothing still buys exactly one dial — and it goes to the first remembered address that has **ever**
-  answered, not merely to the memory's head: freshness decides the *order*, but an old answer is still
-  the best thing known about an address, and the head may be one that has never replied while the one
-  that worked last time sits behind it. (Only that one guess: this is the state in which the probe has
-  already asked every address, and a session may not become a second serial probe.) The beat names the
-  address being dialed and never a rank among
-  candidates: the ranking already happened, and it happened in parallel. Within the proved group,
-  the candidates sharing an IPv4 /24 with an address this device holds come first when two answers
-  tie, because the remembered order is a history of networks rather than a statement about the one
-  this device is standing on — reachability outranks proximity. A single candidate is dialed
-  directly, where the dial already is the probe.
-- **Advertised candidates are chosen, not dumped** (候选地址): a device advertises every usable
-  unicast address the OS reports — IPv4 and IPv6 alike — minus the interfaces a peer cannot use —
-  virtual adapters (VMware,
-  VirtualBox, Hyper-V, Docker/WSL), VPN and tunnel interfaces (Tailscale, ZeroTier, WireGuard,
-  `tun`/`tap`/`utun`), and a phone's cellular interfaces (`rmnet`, `clat`, `pdp_ip`). A shared
-  clone subnet is why they are excluded rather than demoted: two machines running the same
-  hypervisor carry the same host-only network, and a joiner trying that candidate reaches itself
-  and fails the pin. Names a tethered peer *must* dial stay in: `bridge*` (iPhone hotspot),
-  Windows' "Local Area Connection* N" (mobile hotspot) and `swlan*` (Android soft AP). The list is
-  capped at four addresses — both families together, in interface order — so the QR stays
-  scannable. A public address is never filtered out: campus networks hand out globally routable
-  addresses directly (in either family), and filtering to RFC1918 alone left those devices
-  advertising nothing at all. IPv6 candidates are global unicast (`2000::/3`) and unique local
-  (`fd00::/8`); link-local is never advertised, because `fe80::1`'s zone id belongs to *this*
-  device's interface and means nothing to a peer. VPN-only users fall back to typing the address.
-- **The listener is one socket on both stacks** (双栈): it binds the IPv6 any-address, which also
-  answers IPv4 callers — they arrive mapped, `::ffff:a.b.c.d`, and are normalized to their IPv4
-  form before storage, since a mapped literal is a valid address to a socket but not to a URI. A
-  machine with IPv6 disabled refuses that bind, and falls back to the IPv4 any-address, which is
-  what every release before this one did. A host configured with `bindv6only=1` is a known limit
-  rather than a covered case: it *accepts* the `::` bind and then serves IPv6 only, so IPv4 peers
-  cannot reach this device and nothing in the listener can notice — the sysctl is not visible from
-  the socket.
-- **An endpoint is stored bare and bracketed only where a human or a URI reads it**: `fd00::1` in
-  the endpoint set and the dial, `[fd00::1]:9527` in the QR payload, the address line and the field
-  a user types into. Anything that keeps a host of its own keeps the bare form, so the same peer is
-  never remembered under two names.
-- **The pairing form names the field that is wrong**: address/port and the pairing code are
-  validated and reported separately, so a mistyped address never sends the user to re-check the
-  other device. The code is compared with its spaces stripped — the dialog shows it as `123 456`,
-  so the space a user copies is not a wrong code.
+- **Pairing, then one stored address (配对，然后记住一个地址)**: the QR image (the device's tailcat
+  address, its name, its deviceId and the open window's PIN) is the recommended path; the PIN dialog
+  is the fallback for a device without a scanner (desktop — the phone scans the computer's QR in the
+  primary journey). Both leave a durable peer record holding the other's tailcat address, and sync
+  dials that address. There is no learned endpoint set, no cap, no tile, no per-address
+  add/edit/rename/delete and no probe history: one peer is one address, and re-pairing is the repair
+  when it stops working. A LAN-era record has no address and is skipped by the store — it is not a
+  pairing this build can dial, and the copy asks the user to pair again rather than reporting a
+  connectivity failure.
+- **The initiator's listener must be up (发起方先有监听)**: the pairing request carries the initiator's
+  own tailcat address beside its deviceId, name, platform and the PIN, because the responder will
+  dial it back to pull files and blobs later. The responder answers with its deviceId, name,
+  platform and the minted secret, and both sides store the other's address — that stored copy is
+  what a later session dials. A device whose tunnel is stopped cannot pair, and the dialog says the
+  listener is starting rather than failing on a request the peer could never answer.
+- **The pairing form names the field that is wrong (表单点名错在哪)**: the address and the pairing code
+  are validated and reported separately, so a mistyped address never sends the user to re-check the
+  other device. A pasted address has its whitespace stripped (phone keyboards and chat clients insert
+  newlines mid-string), and the code is compared with its spaces stripped — the dialog shows it as
+  `123 456`, so the space a user copies is not a wrong code.
 - **A pairing is announced by the paired device's own name**: the name comes from the record the
   pairing wrote — the same name its card will show — so the scanned and the typed paths say the same
   thing, and re-pairing an already-paired device reads as an update rather than as a first pairing.
   The manual form used to close in silence, which left the one success the user triggered entirely by
   hand as the only unreported one.
-- **No LAN discovery is implemented**: mDNS/DNS-SD (`_cuplivo._sync._tcp`) is a *deferred*
-  option, not a missing piece — the platform cost (iOS Bonjour declarations and local-network
-  permission, Android multicast locks, a Windows inbound UDP 5353 rule) buys endpoint
-  auto-healing that the remembered endpoint set already covers for every network the pair has
-  met, and a re-scan covers for the first visit to a new one. The naming is reserved so adding it
-  later is purely additive.
-- **Endpoint drift (端点漂移) is a normal, self-healing state**: the DHCP/network change that
-  moves a peer makes a session probe its remembered endpoints; the one that answers becomes the
-  new head. `unreachable` means *none* of them answered — the peer is off, or it is on a network
-  this device has never met, and the two repairs are re-scanning its QR (which updates the set and
-  rotates the secret) or typing the address on its card. A drifted endpoint is a connectivity
-  failure, reported as such — never a discovery failure. A Windows privacy address that rotated out
-  from under an advertised IPv6 endpoint is the same kind of drift, healed the same way.
-- **Reaching a candidate is not the same as it being the peer**: an endpoint that cannot be
-  connected (refused, timed out) and one that answers with the wrong certificate both fail to
-  become the address a session runs on — the pin refuses the wrong device inside the handshake,
-  before any request byte, so nothing leaks. That verdict is taken at the probe now: an address
-  presenting another device's certificate simply does not answer, so the dial never spends a
-  session on it, and the peer's other addresses are still untried. Pairing follows the same
-  rule: a QR whose first address belongs to something else still pairs on the address behind it,
-  and when *every* address answered as another device the failure says exactly that
-  (`fingerprint_mismatch` — a re-scan, not a retry). A *refusal* is different: it is that peer's
-  verdict, and its other addresses would only repeat it, so the attempt ends. That covers the
-  pairing code too — a wrong PIN is the scanned device answering.
-- **The advertised address list is a live fact, and the QR follows it**: the list is re-enumerated
-  when the app resumes and when the pairing dialog opens on **either** side — on a desktop, changing
-  networks fires no lifecycle event at all, and the entering side advertises its own addresses in
-  the pairing request, so a stale list there becomes dead hints in the peer's remembered set. It is
-  also the list the dial's order and the probe's tie-break are built from, and a foreground round
-  waits for the enumeration rather than racing it: a round that ran first would rank its addresses
-  from an empty list, which drops the nearest-subnet tie-break for that round. The QR image is
-  re-encoded whenever, and only when, its endpoints changed, so it can never keep advertising a
-  network the list underneath it has already left.
-- **AP isolation** is likewise a *connectivity* failure: on a network that blocks peer-to-peer
-  traffic no pairing path helps, and the report says so.
 - **Unpairing (解除配对) is local-first, then best-effort remote**: this device always drops the
-  pairing immediately; it also asks the peer to forget it, over the same authenticated listener.
-  If that notice cannot land nothing is broken — the peer's next session is refused as "no
-  longer paired", and the user unpairs it there. A revocation only ever removes the caller's own
-  pairing, because the per-peer secret is what proves who is asking.
-- **The pairing window lives and dies with its dialog**: the code dialog refuses route-level
-  pops (barrier tap, system back), so the only exits are its own close button — which cancels
-  the window — and expiry. A dismissed dialog must never leave a live five-minute PIN and QR
-  with nothing on screen saying so.
-- **The authenticated identity is the caller's only identity**: `/sync/*` proves the caller by
-  its per-peer secret, and a hello whose body names a different paired device is refused
-  (`identity_mismatch`) rather than served that device's plan. `/pair` is the one route that
-  answers before authentication, so its body is capped and every parse failure (bad JSON,
-  missing field, unparseable certificate) is a 4xx rather than a 500.
+  pairing immediately; it also asks the peer to forget it, over the same authenticated tunnel. If
+  that notice cannot land nothing is broken — the peer's next session is refused as "no longer
+  paired", and the user unpairs it there. A revocation only ever removes the caller's own pairing,
+  because the per-peer secret is what proves who is asking.
+- **The pairing window lives and dies with its dialog**: the code dialog refuses route-level pops
+  (barrier tap, system back), so the only exits are its own close button — which cancels the window —
+  and expiry. A dismissed dialog must never leave a live five-minute PIN and QR with nothing on
+  screen saying so.
+- **The authenticated identity is the caller's only identity**: `/sync/*` proves the caller by its
+  per-peer secret, and a hello whose body names a different paired device is refused
+  (`identity_mismatch`) rather than served that device's plan. `/pair` is the one route that answers
+  before authentication, so its body is capped and every parse failure (bad JSON, missing field, an
+  address that does not parse) is a 4xx rather than a 500.
+- **Reset key (重置密钥) unpairs everyone**: the reset stops the service, deletes
+  `tailcat-identity.json` and starts it again, which mints a new address; it then deletes **every**
+  local peer record, because every pairing is tailcat-only now and none of them can reach the new
+  address. The copy says paired devices must pair again. The reset fails loudly rather than
+  pretending: a key file that cannot be removed, or an address that did not change, leaves the old
+  capability live and is reported as a failure, not as a success with a stale listener still
+  answering.
+- **The upgrade is breaking, and it is the only path (破坏性升级)**: the protocol is 12 and the hello
+  handler refuses any other value, so both ends move together — there is no compatibility layer and
+  no LAN fallback left that could half-work. An existing pairing does not survive: a LAN-era record
+  has no address, and the LAN QR is not a sync code, so pairing again is the upgrade step, not a
+  retry. Endpoint memories are gone with the transport that learned them.
 
 ### Sync session (同步会话)
 
-- **Trigger cadence (触发节律)**: (1) the app coming to the foreground (and once after launch)
-  runs one quiet round over every paired device with an endpoint, throttled to one round per
-  minute; (2) a manual "sync now" in settings, never throttled. No polling, no background
-  daemon, and — without discovery — no "peer appeared" trigger: the round is what "picked the
-  device up" means.
-- **A quiet round that brings data says so (带来数据才吭声)**: a session that delivered
-  something to this device announces itself with one toast wherever the user is, one tap from
-  the full report dialog — whichever side ran it. The rounds this device starts announce only
-  when automatic (a manual press already talks through its card); the rounds a *peer* starts
-  that land here through the listener announce too, because this device started nothing and
-  would otherwise never hear that the phone's day just arrived. What counts is what *arrived*:
-  a session that moved nothing stays quiet (a toast per resume would be noise), and so does one
-  that only sent — the news is on the other device, even when the rows that went out were
-  business rows, whose report counters deliberately add both directions for the card. Failures
-  and refusals stay quiet too (routine on a LAN; the card carries them). While the sync panel
-  is *visible* the toast is suppressed — the cards are showing the same news — and visible
-  means the user can see it, not that its element is still mounted: the desktop tabs stay
-  alive, so a panel left behind on the settings tab stops suppressing.
-- **Symmetric version gate (对称拒绝)**: at hello each side refuses a peer whose database
-  schema version is newer than its own ("upgrade this device to sync"). Same or older is
-  accepted — an older peer's rows merely fill column defaults. Sessions therefore only run
-  between equal schema versions; a schema bump pauses sync for the upgrade window instead
-  of letting a stale peer mangle newer rows (dropped fields would later win via LWW and
-  propagate). The protocol version rides the same exchange; unknown protocol = refuse.
-- **N devices, pairwise sessions**: no hub. With A↔B↔C, C receives A's increments through
-  B; deterministic idempotent merge makes multi-hop convergence safe. Checkpoints are
-  stored per device pair.
-
-- **Session protocol**: a bounded six-beat run over pinned-TLS HTTP (REST-style JSON bodies,
-  binary endpoints for blobs and for workspace files): hello (protocol version **11**, schema
-  version, the initiator's listener port **and its own candidate addresses**, its clock reading, its
-  data epoch, the deletions it has not seen confirmed, checkpoint summaries, and what each side could
-  not apply last session) → negotiate (each side computes deltas) → delta exchange (conversation
-  subtrees, entity rows, preference keys, the asset manifest for what each side is sending, and each
-  side's workspace file tables; the push is acknowledged with what was deferred, including skill
-  bodies that did not land, **with the workspace files this side planned and could not land, and with
-  the blobs it planned and could not land**) →
-  the files and blobs that answer that request, pushed over the connection the initiator opened
-  (`PUT /sync/wsfile`, `PUT /sync/blob/<hash>`; **each put is a beat**, because the upload phase
-  between the push ack and the fetch is work on a live session and must not be swept as idle) →
-  blob fetch (receiver pulls by contentHash, skipping
-  hashes it already has;
-  the responder pulls back over the initiator's advertised listener, and the same reverse
-  connection carries its workspace file pulls) → transactional apply + provider reload →
-  checkpoint commit on both sides. **A session opens with a push and its fetch needs one**, enforced
-  from both sides: a fetch that has not seen its push is refused (`push_required`), so the workspace
-  ledger cannot be persisted as empty. The push is one beat *per page* since ADR-0020, so a second
-  push is no longer a replay — the session's outcome is accumulated across the beats that carry it,
-  and `push_already_taken` is gone with the rule it enforced. The push and fetch beats always run,
-  even with nothing to send:
-  they are also where the responder performs its own blob pull, including the retries its
-  checkpoint still owes. Checkpoints also carry what is still owed (pending blobs), the
+- **Trigger cadence (触发节律)**: (1) the app coming to the foreground (and once after launch) runs one
+  quiet round over every paired device, throttled to one round per minute; (2) a manual "sync now" in
+  settings, never throttled. No polling, no background daemon, and — without discovery — no "peer
+  appeared" trigger: the round is what "picked the device up" means.
+- **A quiet round that brings data says so (带来数据才吭声)**: a session that delivered something to
+  this device announces itself with one toast wherever the user is, one tap from the full report
+  dialog — whichever side ran it. The rounds this device starts announce only when automatic (a
+  manual press already talks through its card); the rounds a *peer* starts that land here through the
+  listener announce too, because this device started nothing and would otherwise never hear that the
+  phone's day just arrived. What counts is what *arrived*: a session that moved nothing stays quiet
+  (a toast per resume would be noise), and so does one that only sent — the news is on the other
+  device, even when the rows that went out were business rows, whose report counters deliberately
+  add both directions for the card. Failures and refusals stay quiet too (routine on a tunnel; the
+  card carries them). While the sync panel is *visible* the toast is suppressed — the cards are
+  showing the same news — and visible means the user can see it, not that its element is still
+  mounted: the desktop tabs stay alive, so a panel left behind on the settings tab stops
+  suppressing.
+- **Symmetric version gate (对称拒绝)**: at hello each side refuses a peer whose database schema
+  version is newer than its own ("upgrade this device to sync"). Same or older is accepted — an
+  older peer's rows merely fill column defaults. Sessions therefore only run between equal schema
+  versions; a schema bump pauses sync for the upgrade window instead of letting a stale peer mangle
+  newer rows (dropped fields would later win via LWW and propagate). The protocol version rides the
+  same exchange; unknown protocol = refuse, with no capability negotiation.
+- **N devices, pairwise sessions**: no hub. With A↔B↔C, C receives A's increments through B;
+  deterministic idempotent merge makes multi-hop convergence safe. Checkpoints are stored per device
+  pair.
+- **Session protocol (会话协议)**: a bounded six-beat run over plain HTTP inside the tailcat tunnel
+  (REST-style JSON bodies, binary endpoints for blobs and for workspace files): hello (protocol
+  version **12**, schema version, the initiator's clock reading, its data epoch, the deletions it has
+  not seen confirmed, checkpoint summaries, and what each side could not apply last session) →
+  negotiate (each side computes deltas) → delta exchange (conversation subtrees, entity rows,
+  preference keys, the asset manifest for what each side is sending, and each side's workspace file
+  tables; the push is acknowledged with what was deferred, including skill bodies that did not land,
+  **with the workspace files this side planned and could not land, and with the blobs it planned and
+  could not land**) → the files and blobs that answer that request, pushed over the connection the
+  initiator opened (`PUT /sync/wsfile`, `PUT /sync/blob/<hash>`; **each put is a beat**, because the
+  upload phase between the push ack and the fetch is work on a live session and must not be swept as
+  idle) → blob fetch (receiver pulls by contentHash, skipping hashes it already has; the responder
+  pulls back by dialing the initiator's stored tailcat address, and the same reverse connection
+  carries its workspace file pulls) → transactional apply + provider reload → checkpoint commit on
+  both sides. **A session opens with a push and its fetch needs one**, enforced from both sides: a
+  fetch that has not seen its push is refused (`push_required`), so the workspace ledger cannot be
+  persisted as empty. The push is one beat *per page* since ADR-0020, so a second push is no longer a
+  replay — the session's outcome is accumulated across the beats that carry it, and
+  `push_already_taken` is gone with the rule it enforced. The push and fetch beats always run, even
+  with nothing to send: they are also where the responder performs its own blob pull, including the
+  retries its checkpoint still owes. Checkpoints also carry what is still owed (pending blobs), the
   skill-content baseline, the workspace file ledger and the peer's data epoch.
-- **A probe is a request, not a socket (探针)**: `POST /sync/ping` answers 204 to a peer that
-  presents its pairing secret and nothing else — idempotent, writing nothing, authenticated like
-  every `/sync/*` route (401 for a pairing that is gone, 503 when the listener is saturated). Its
-  whole value is that a success means **reachable *and* still paired**, which is the pair of facts
-  a session needs, and it is cheap enough to ask every ten seconds. It is what replaced the bare
-  TCP connect that used to decide the online dot: that probe could answer while every session
-  failed, because "the port is open" is not "this peer will talk to me".
+- **A probe is a request, not a socket (探针)**: `POST /sync/ping` answers 204 to a peer that presents
+  its pairing secret and nothing else — idempotent, writing nothing, authenticated like every
+  `/sync/*` route (401 for a pairing that is gone, 503 when the listener is saturated). Its whole
+  value is that a success means **reachable *and* still paired**, which is the pair of facts a
+  session needs, and it is cheap enough to ask every ten seconds. It is what replaced the bare TCP
+  connect that used to decide the online dot: that probe could answer while every session failed,
+  because "the port is open" is not "this peer will talk to me".
+- **Path and latency are the tunnel's own measurement (路径与延迟)**: a separate `discoPing` per peer per
+  tick asks tailcat for the path — peer-to-peer or relayed, the relay region when relayed — and the
+  latency it measures. The provider exposes it as `SyncPeerPath {isDirect, relayRegion, latencyMs,
+  measuredAt}` and the card shows `Direct · 12 ms` / `Relay nyc · 48 ms`. It is a path fact, not a
+  health verdict: a relayed peer is online and slower, never broken. It is never persisted, never
+  drawn as a tile and never turned into a ranking among candidates, because there is one address and
+  the number describes the route to it, not a choice.
 - **A transfer is a sequence of pages (一次传输按页进行)**: one page is one JSON document, and the
   receiver counts it after decompression, refusing 413 past `kSyncMaxBodyBytes`. A conversation is
   not the unit — a page is: the conversation row plus a run of messages and their parts, filled to
@@ -636,63 +577,60 @@ contradicts one of them is a bug, not a preference.
   to `kSyncPageBytes` with that cost in hand. The parts of a page's own rows are one contiguous id
   interval; the rows a cursor stepped over are not, and are read by id (reading them by interval
   loses the whole page's parts, silently).
-- **One push beat per page, one tail per session (每页一次 push，会话一次收尾)**: the responder
-  applies each page as it arrives, but the session-level work — skill hashes, the business apply,
-  the workspace walk and ledger — belongs to the beat that carries that payload (the first page).
-  A later page must not overwrite those with emptiness: the workspace ledger it would replace is
-  the one the checkpoint saves. Blob pulls are per beat (each page advertises its own references)
-  and their outcomes merge into the session's.
-- **One plan, two faces**: conversations and business rows (entities + preferences) are decided
-  by the same table — present on one side, newer clock, tie to the higher deviceId — and travel
-  in the same batch, so one session moves a conversation and the assistant it references.
+- **One push beat per page, one tail per session (每页一次 push，会话一次收尾)**: the responder applies
+  each page as it arrives, but the session-level work — skill hashes, the business apply, the
+  workspace walk and ledger — belongs to the beat that carries that payload (the first page). A later
+  page must not overwrite those with emptiness: the workspace ledger it would replace is the one the
+  checkpoint saves. Blob pulls are per beat (each page advertises its own references) and their
+  outcomes merge into the session's.
+- **One plan, two faces**: conversations and business rows (entities + preferences) are decided by the
+  same table — present on one side, newer clock, tie to the higher deviceId — and travel in the same
+  batch, so one session moves a conversation and the assistant it references.
 - **What the plan compares**: each face's digest covers the whole state that face means. A
-  conversation's digest is **composed from every synced family** — `id:clock` lines for its
-  messages, its parts and its provider artifacts, `server:ordinal` lines for its MCP bindings, and
+  conversation's digest is **composed from every synced family** — `id:clock` lines for its messages,
+  its parts and its provider artifacts, `server:ordinal` lines for its MCP bindings, and
   `id:updated_at` lines for the compression history, the image context and the compression
   configuration — with each family's **name** in the text, so two families contributing the same
-  lines cannot compose the same identity. A document is identified by its own clock rather than by
-  a digest of its payload, because the payload *is* the state: hashing it would make both sides
-  read it just to answer whether it changed, and the row's `updated_at` already answers that. The
-  conversation row's own clock is compared *alongside*
-  it, because a rename, a pin or a version selection moves nothing the digest looks at and could
-  never transfer. An entity's digest covers its payload **and** the list position it occupies
-  (`sort_order`), because a drag rewrites every position while leaving every payload untouched. A
-  preference has no position and hashes its value alone.
-- **Business rows carry their own clock**: an applied row keeps the peer's `updated_at`
-  (never stamped with local time); that timestamp is what the next session compares. Deletions
-  ride the per-peer checkpoint, as message deletions do.
-- **Apply without restart**: sync writes ride repository transactions, then trigger one
-  state reload (`BusinessPreferences.reload()` + every provider's `_load()` + ChatService
-  list refresh). Restart is *not* structurally required — restore needs it only because it
-  swaps the database file (cutover), and the Cherry importer's restart dialog is a
-  coherence shortcut, not a constraint. Setters write per key and never write back a whole
-  in-memory snapshot, so a stale provider cannot clobber synced rows; the remaining native
-  SharedPreferences keys (log toggle, font scale, Linux title bar) are all device-local
-  and outside the sync face anyway. Restart remains only a crash-recovery fallback.
-- **The stored state has one merge path per record (一条写入路径)**: the rule above is about *rows*,
-  and the same failure lived in the sync plane's own files. A peer record has two owners writing it at
-  once — the panel (a rename, an endpoint edit, the measured latency) and a session (`lastSyncedAt`,
-  `lastReport`, the endpoint it promoted) — and each wrote the whole record from a copy read earlier,
-  so the last writer won. The visible half was the worst: a successful session came back saying
-  “never synced”, because the engine holds the peer object for the session's whole length while the
-  provider re-reads the list from disk on the session's first state change, and the post-session probe
-  write then saved a pre-session snapshot over the outcome. `SyncStore.mutatePeer` reads and writes
-  inside one per-peer section, and every merge goes through it; a whole-record write is only the
-  record's *origin* (a pairing answer). The same shape was fixed in the workspace settings file
-  earlier (the serialized switch write above).
-- **Apply yields to generation**: applying changes to a conversation is deferred while a
-  generation is actively writing to it.
-- **An open conversation is rebuilt, not left behind**: the apply names the conversations it
-  changed, and the chat controller rebuilds the window it is showing when that window's
-  conversation is among them. At the bottom the window follows the tail — the messages that just
-  arrived are what the user picked the device up for — and above the bottom it is rebuilt around
-  the first loaded row, so a reader is not thrown to the end. A write that lands while a local
-  generation owns the window is held back and applied when that generation ends. Every other
-  notification costs one integer comparison (the per-conversation external-write counter), which
-  is what keeps the app's own frequent write traffic from rebuilding windows. A *repaired order*
-  counts as changed even though no row's content did: every counter such an apply reports stays at
-  zero while the timeline on screen is not the one the database now holds, so the order repair
-  rides its own flag into the same reload.
+  lines cannot compose the same identity. A document is identified by its own clock rather than by a
+  digest of its payload, because the payload *is* the state: hashing it would make both sides read it
+  just to answer whether it changed, and the row's `updated_at` already answers that. The
+  conversation row's own clock is compared *alongside* it, because a rename, a pin or a version
+  selection moves nothing the digest looks at and could never transfer. An entity's digest covers
+  its payload **and** the list position it occupies (`sort_order`), because a drag rewrites every
+  position while leaving every payload untouched. A preference has no position and hashes its value
+  alone.
+- **Business rows carry their own clock**: an applied row keeps the peer's `updated_at` (never stamped
+  with local time); that timestamp is what the next session compares. Deletions ride the per-peer
+  checkpoint, as message deletions do.
+- **Apply without restart**: sync writes ride repository transactions, then trigger one state reload
+  (`BusinessPreferences.reload()` + every provider's `_load()` + ChatService list refresh). Restart is
+  *not* structurally required — restore needs it only because it swaps the database file (cutover),
+  and the Cherry importer's restart dialog is a coherence shortcut, not a constraint. Setters write
+  per key and never write back a whole in-memory snapshot, so a stale provider cannot clobber synced
+  rows; the remaining native SharedPreferences keys (log toggle, font scale, Linux title bar) are all
+  device-local and outside the sync face anyway. Restart remains only a crash-recovery fallback.
+- **The stored state has one merge path per record (一条写入路径)**: the rule above is about *rows*, and
+  the same failure lived in the sync plane's own files. A peer record has two owners writing it at
+  once — the panel (a rename) and a session (`lastSyncedAt`, `lastReport`) — and each wrote the whole
+  record from a copy read earlier, so the last writer won. The visible half was the worst: a
+  successful session came back saying "never synced", because the engine holds the peer object for
+  the session's whole length while the provider re-reads the list from disk on the session's first
+  state change, and the post-session write then saved a pre-session snapshot over the outcome.
+  `SyncStore.mutatePeer` reads and writes inside one per-peer section, and every merge goes through
+  it; a whole-record write is only the record's *origin* (a pairing answer). The same shape was fixed
+  in the workspace settings file earlier (the serialized switch write below).
+- **Apply yields to generation**: applying changes to a conversation is deferred while a generation is
+  actively writing to it.
+- **An open conversation is rebuilt, not left behind**: the apply names the conversations it changed,
+  and the chat controller rebuilds the window it is showing when that window's conversation is among
+  them. At the bottom the window follows the tail — the messages that just arrived are what the user
+  picked the device up for — and above the bottom it is rebuilt around the first loaded row, so a
+  reader is not thrown to the end. A write that lands while a local generation owns the window is
+  held back and applied when that generation ends. Every other notification costs one integer
+  comparison (the per-conversation external-write counter), which is what keeps the app's own
+  frequent write traffic from rebuilding windows. A *repaired order* counts as changed even though no
+  row's content did: every counter such an apply reports stays at zero while the timeline on screen
+  is not the one the database now holds, so the order repair rides its own flag into the same reload.
 - **An open editor keeps its snapshot**: settings and entity editor pages load once and save what
   they show, so a sync apply that lands underneath one is overwritten on save by the row-level LWW
   rule — and, as everywhere else in the merge, the report counts the local rows it replaced. Live
@@ -701,257 +639,230 @@ contradicts one of them is a bug, not a preference.
 
 ### Failure policy (故障政策)
 
-- **Sending is not receipt (发送≠收到)**: a checkpoint entry only advances to state the peer
-  actually reached. The push beat answers with what the responder deferred (a generation was
-  writing there, a restore held its write fence, or a skill's body did not land), and each hello
-  carries what the sender could not apply last session, so the peer re-sends instead of reading
-  the silence as a deletion. The fetch beat is acknowledged by nothing, so a conversation sent
-  back is *not* advanced there: its entry appears one session later, when both manifests agree
-  (`none` means local state is the shared state). Without these a deferred apply deleted the
-  sender's own new message on the next session — on both sides of the session, in both faces
-  (conversations and business rows) — and an interrupted fetch deleted the only copy on both
-  devices. An `iSend` entry also describes the payload that was actually sent, never a fresh read:
-  a row written while the session was in flight was never sent, and recording it as peer-seen made
-  the next merge delete it here. The receive side asks the same question of the payload it was handed
-  (`peerSends`, and `bothSend` on the responder, whose own half — the fetch response — is never
-  acknowledged); `bothSend` on the initiator, whose push the responder acknowledged, is the apply's
-  snapshot admitted only when every row in it sits at the clock the peer's own copy carries, because the
-  clock is what tells a later deletion that this device edited the row. The `none` heal — the one entry
-  built from a live re-read — is admitted only when that read **is** the state the manifest attested:
-  same digest (the message identity) and same conversation-row clock (the only carrier of a rename, a
-  pin or a version selection). Both comparisons are by value, never against a clock of this device's
-  own, so a peer's fast clock or a backdated import cannot block the heal — which would leave the ledger
-  empty and every later deletion undone.
+- **Sending is not receipt (发送≠收到)**: a checkpoint entry only advances to state the peer actually
+  reached. The push beat answers with what the responder deferred (a generation was writing there, a
+  restore held its write fence, or a skill's body did not land), and each hello carries what the
+  sender could not apply last session, so the peer re-sends instead of reading the silence as a
+  deletion. The fetch beat is acknowledged by nothing, so a conversation sent back is *not* advanced
+  there: its entry appears one session later, when both manifests agree (`none` means local state is
+  the shared state). Without these a deferred apply deleted the sender's own new message on the next
+  session — on both sides of the session, in both faces (conversations and business rows) — and an
+  interrupted fetch deleted the only copy on both devices. An `iSend` entry also describes the
+  payload that was actually sent, never a fresh read: a row written while the session was in flight
+  was never sent, and recording it as peer-seen made the next merge delete it here. The receive side
+  asks the same question of the payload it was handed (`peerSends`, and `bothSend` on the responder,
+  whose own half — the fetch response — is never acknowledged); `bothSend` on the initiator, whose
+  push the responder acknowledged, is the apply's snapshot admitted only when every row in it sits at
+  the clock the peer's own copy carries, because the clock is what tells a later deletion that this
+  device edited the row. The `none` heal — the one entry built from a live re-read — is admitted only
+  when that read **is** the state the manifest attested: same digest (the message identity) and same
+  conversation-row clock (the only carrier of a rename, a pin or a version selection). Both
+  comparisons are by value, never against a clock of this device's own, so a peer's fast clock or a
+  backdated import cannot block the heal — which would leave the ledger empty and every later
+  deletion undone.
 - **A premise is re-read where it is used (前提在用的时刻重读)**: a plan is computed from a walk and
-  executed beats later, so the half of its premise that can move — the local row, the local file,
-  the workspace switch, the history — is read again at the moment of the write, while the half that
-  cannot (the peer's manifest, which came with its hello, and the checkpoint, which came from disk
-  at the session's start) travels with the plan and is never re-read. Both faces ask the *same*
-  function a second time instead of testing equality their own way: `planRowSync` /
-  `copyWrittenSinceAgreement` for rows — including the announcement premise, which is its own and
-  not the checkpoint's — and `planWorkspaceContent` one path wide for files. An answer that moved
-  means an edit has beaten the deletion exactly as it would have at walk time, so the write does not
-  happen, the local version stays where it is (never the recycle bin: nothing replaced it), and the
-  peer's version is owed again next session. A skipped *row* deletion is counted
-  (`deletedBlocked`) rather than only logged, because a row that is still here otherwise looks
-  exactly like a row there was nothing to do with; the file face already carried it as a miss. The
-  business face's checkpoint was the only place reading the wrong half — `setFromLocal()` for a row
-  this device had just sent, which recorded an edit nobody received as peer-seen — which is how
-  "sending is not receipt" failed for rows while it held for conversations and files.
-- **A deletion is announced, never inferred from an absence**: with the fetch beat no longer
-  advancing optimistically, "the peer lacks this" cannot mean "the peer deleted it" — that
-  ambiguity is what the announcement resolves. A conversation this device deleted keeps its
-  checkpoint entry until the peer's manifest shows the deletion landed, so a peer deletion that
-  yielded to a generation is retried rather than re-adopted.
-- **A bulk replacement is an epoch, not a deletion**: a restore or an overwrite import replaces
-  the local history wholesale, so the rows it drops were never deletions. The replaced device
-  resets its own checkpoints and bumps a **data epoch** carried on the hello; a peer seeing a
-  different epoch turns deleting its own copy into re-sending it for that session (recovering what
-  was lost), while a deletion the replaced device made itself still stands, because it travels
-  through the announcement — applied *after* that override, since the override sees only `iDelete`
-  and cannot tell an announced deletion from an absence. Both sides read the epoch **before** the
-  checkpoint they plan from (`SyncStore.loadSession`): a replacement sweeps the checkpoints and then
-  bumps, so the other order lets one that fits between the two reads slide past the closing save and
-  put the dropped entries back. Hooks: every path that replaces history wholesale — the restore
-  cutover (a replaced database), which drops both halves, and the overwrite imports that never pass
-  the cutover, which drop the row half or both depending on what they replaced. That choice is made
-  once, in `DataSync._announceBulkReplacement`: chats untouched keeps every conversation entry (a
-  deletion not yet announced is derived from one), chats restored drops them too, because the kept
-  entries would name conversations this device no longer has. Not hooks: a restore rollback (which
-  returns to the tracked state) and an in-app "clear all data" (a deletion intent, which
-  propagates). A row-face overwrite that skipped the announcement made this device's silence about
-  the rows the archive did not carry read as `peerDeletes`: it ordered the peer to delete rows nobody
-  had deleted.
-- **Replay-safe recovery**: checkpoints advance only after a successful apply + commit; an
-  interrupted session simply recomputes its delta next time, and idempotent row upserts
-  make re-application safe. Per-subtree transactions bound the damage of a mid-apply crash.
-- **A settled conversation is not re-read**: the `none` arm refreshes an entry only when it
-  disagrees with the manifest it is compared against (digest or row clock). Equal ones are computed
-  from the same rows, so rebuilding them would read every message of the whole settled library on
-  every launch, resume and manual round; an entry that disagrees — what an interrupted session
-  leaves behind — is still rebuilt, which is the heal that keeps a peer deletion from reading as a
-  local edit.
-- **A failure is a reason, not a sentence**: a failed session carries a structured reason
-  (no address, unreachable, timeout, peer error, internal) that the panel and the stored record
-  localize. The exception text — which carries the peer's address and port — goes to the log only; it
-  never reaches a card or a snackbar, and an unrecognized or absent reason falls back to a generic
-  line rather than nothing — which is what makes adding a reason safe: a record written before this
-  one still holds the value it was written with, and that value still reads.
-- **No address is not unreachable (无地址≠连不上)**: "this record remembers nowhere to dial" and
-  "every remembered address was tried and none answered" are different states with different
-  repairs. Nothing is dialed in the first, so "the other device could not be reached" would send the
-  user to check a device this app never tried to reach; it carries its own reason (`no_endpoint`) and
-  its own line, which asks for an address. The unreachable line, in turn, names the repairs drift
-  already defines rather than stating the fact alone.
-- **One session per pair (一对设备一个会话)**: a per-peer single-flight lock covers both roles,
-  because the responder and the initiator paths write the same checkpoint file from the copy each
-  read at its own hello. An initiator round is refused while a session exists for that pair, and a
-  hello from a peer this device is initiating to is refused as busy; a simultaneous
-  double-initiate refuses both rounds and the next trigger (launch, resume, manual) retries.
-- **A round that has not been answered yet yields (预拨号让位)**: until the peer's hello comes back,
-  a round has proved nothing — it may be sitting on an address that never answers, which is exactly
-  the one-way-LAN case — so a hello *arriving* during its dial supersedes it: the round closes its
-  socket, records nothing at all (not even a failure, because the pair's real outcome is arriving
-  from the other side) and lets the inbound session run. Once the hello has been answered the round
-  is a live session, and a peer hello is refused as busy instead.
+  executed beats later, so the half of its premise that can move — the local row, the local file, the
+  workspace switch, the history — is read again at the moment of the write, while the half that
+  cannot (the peer's manifest, which came with its hello, and the checkpoint, which came from disk at
+  the session's start) travels with the plan and is never re-read. Both faces ask the *same* function
+  a second time instead of testing equality their own way: `planRowSync` / `copyWrittenSinceAgreement`
+  for rows — including the announcement premise, which is its own and not the checkpoint's — and
+  `planWorkspaceContent` one path wide for files. An answer that moved means an edit has beaten the
+  deletion exactly as it would have at walk time, so the write does not happen, the local version
+  stays where it is (never the recycle bin: nothing replaced it), and the peer's version is owed
+  again next session. A skipped *row* deletion is counted (`deletedBlocked`) rather than only logged,
+  because a row that is still here otherwise looks exactly like a row there was nothing to do with;
+  the file face already carried it as a miss. The business face's checkpoint was the only place
+  reading the wrong half — `setFromLocal()` for a row this device had just sent, which recorded an
+  edit nobody received as peer-seen — which is how "sending is not receipt" failed for rows while it
+  held for conversations and files.
+- **A deletion is announced, never inferred from an absence**: with the fetch beat no longer advancing
+  optimistically, "the peer lacks this" cannot mean "the peer deleted it" — that ambiguity is what the
+  announcement resolves. A conversation this device deleted keeps its checkpoint entry until the
+  peer's manifest shows the deletion landed, so a peer deletion that yielded to a generation is
+  retried rather than re-adopted.
+- **A bulk replacement is an epoch, not a deletion**: a restore or an overwrite import replaces the
+  local history wholesale, so the rows it drops were never deletions. The replaced device resets its
+  own checkpoints and bumps a **data epoch** carried on the hello; a peer seeing a different epoch
+  turns deleting its own copy into re-sending it for that session (recovering what was lost), while a
+  deletion the replaced device made itself still stands, because it travels through the announcement
+  — applied *after* that override, since the override sees only `iDelete` and cannot tell an announced
+  deletion from an absence. Both sides read the epoch **before** the checkpoint they plan from
+  (`SyncStore.loadSession`): a replacement sweeps the checkpoints and then bumps, so the other order
+  lets one that fits between the two reads slide past the closing save and put the dropped entries
+  back. Hooks: every path that replaces history wholesale — the restore cutover (a replaced
+  database), which drops both halves, and the overwrite imports that never pass the cutover, which
+  drop the row half or both depending on what they replaced. That choice is made once, in
+  `DataSync._announceBulkReplacement`: chats untouched keeps every conversation entry (a deletion not
+  yet announced is derived from one), chats restored drops them too, because the kept entries would
+  name conversations this device no longer has. Not hooks: a restore rollback (which returns to the
+  tracked state) and an in-app "clear all data" (a deletion intent, which propagates). A row-face
+  overwrite that skipped the announcement made this device's silence about the rows the archive did
+  not carry read as `peerDeletes`: it ordered the peer to delete rows nobody had deleted.
+- **Replay-safe recovery**: checkpoints advance only after a successful apply + commit; an interrupted
+  session simply recomputes its delta next time, and idempotent row upserts make re-application safe.
+  Per-subtree transactions bound the damage of a mid-apply crash.
+- **A settled conversation is not re-read**: the `none` arm refreshes an entry only when it disagrees
+  with the manifest it is compared against (digest or row clock). Equal ones are computed from the
+  same rows, so rebuilding them would read every message of the whole settled library on every
+  launch, resume and manual round; an entry that disagrees — what an interrupted session leaves
+  behind — is still rebuilt, which is the heal that keeps a peer deletion from reading as a local
+  edit.
+- **A failure is a reason, not a sentence (故障是理由，不是句子)**: a failed session carries a
+  structured reason (unreachable, timeout, peer error, internal) that the panel and the stored record
+  localize. The exception text goes to the log only — and is scrubbed first, because it may name the
+  peer's tailcat address, which is a capability and must not reach a log in the clear — and it never
+  reaches a card or a snackbar. An unrecognized or absent reason falls back to a generic line rather
+  than nothing, which is what makes adding a reason safe: a record written before this one still holds
+  the value it was written with, and that value still reads.
+- **One session per pair (一对设备一个会话)**: a per-peer single-flight lock covers both roles, because
+  the responder and the initiator paths write the same checkpoint file from the copy each read at its
+  own hello. An initiator round is refused while a session exists for that pair, and a hello from a
+  peer this device is initiating to is refused as busy; a simultaneous double-initiate refuses both
+  rounds and the next trigger (launch, resume, manual) retries.
+- **A round that has not been answered yet yields (预拨号让位)**: until the peer's hello comes back, a
+  round has proved nothing — it may be sitting on a tunnel that never answers, which is exactly the
+  one-way case — so a hello *arriving* during its dial supersedes it: the round closes its socket,
+  records nothing at all (not even a failure, because the pair's real outcome is arriving from the
+  other side) and lets the inbound session run. Once the hello has been answered the round is a live
+  session, and a peer hello is refused as busy instead.
 - **A yielded session is provisional (让位来的会话是暂定的)**: the session a superseded round leaves
   behind is a bet that the peer's own client is still there to drive it. In a crossing dial — both
-  devices deciding in the same moment — both sides make that bet, so neither client survives and
-  each side holds a session nobody will push into; without an expiry that pair stayed busy until the
-  listener restarted, because the only sweep lived at the top of the very handler a pair refusing
-  its own dials never reaches. A yielded session the peer has not pushed into within four seconds is
-  therefore dropped before this device refuses its own round as busy, which makes a crossing cost
-  one attempt instead of a restart. A refusal as busy **or as superseded** buys one retry after five
+  devices deciding in the same moment — both sides make that bet, so neither client survives and each
+  side holds a session nobody will push into; without an expiry that pair stayed busy until the
+  listener restarted, because the only sweep lived at the top of the very handler a pair refusing its
+  own dials never reaches. A yielded session the peer has not pushed into within four seconds is
+  therefore dropped before this device refuses its own round as busy, which makes a crossing cost one
+  attempt instead of a restart. A refusal as busy **or as superseded** buys one retry after five
   seconds from **every** trigger (a manual press and a finished pairing included, not just the
-  automatic round), delayed by an offset derived from this device's id so two colliding devices
-  cannot retry in lockstep — plus a fresh random salt per attempt on the superseded path, because a
-  fixed offset is the same offset every time and a pair whose triggers keep landing in the same
-  instant would keep crossing. Two limits belong together here: the listener answers at most
-  `kMaxPingsInFlight` probes at once and one probe round asks at most `kSyncProbeConcurrency`
-  addresses, derived from the endpoint cap in `sync_limits.dart` so a peer's full address memory can
-  never saturate its own listener (which would answer `ping_busy`, i.e. "no verdict", for every
-  address the round was run to measure). **A cap per round is not a cap per device**, and there is
-  more than one round — the tick runs one per peer concurrently and a session adds its own — so the
-  probes take slots from one device-wide pool shared by both paths and every peer. That is what makes
-  the derivation above a fact about the device rather than about a call: nothing bounds the number of
-  paired peers, so no constant could cover `P × kSyncProbeConcurrency`.
+  automatic round), delayed by an offset derived from this device's id so two colliding devices cannot
+  retry in lockstep — plus a fresh random salt per attempt on the superseded path, because a fixed
+  offset is the same offset every time and a pair whose triggers keep landing in the same instant
+  would keep crossing.
 - **A session is idle, not old (会话看空闲，不看年龄)**: the held session is dropped when nothing has
   happened on it for two minutes, measured from the peer's last beat — a beat **in flight counts as
   activity** however long it runs, because a first sync of a large library is one push beat lasting
-  minutes and killing it makes the peer's own next beat fail against a session the sweep deleted.
-  The other rule is the four-second one above (a yielded session never beaten). Both run before
+  minutes and killing it makes the peer's own next beat fail against a session the sweep deleted. The
+  other rule is the four-second one above (a yielded session never beaten). Both run before
   `syncWithPeer` refuses a round, since a session nobody drives is what does the refusing.
 - **One push, then one fetch (先推后取)**: the fetch beat is the second half of a session and is
   refused (`409 push_required`) without the push it belongs to — the responder's workspace ledger is
   produced by that push, so answering anyway would persist an empty ledger, which reads next session
   as "we never agreed about these files" (re-transfer) and turns a file deleted here into one the
-  peer never had. A beat that belongs to no live session is refused too (`409
-  sync_session_missing`), rather than surfacing as an internal 500.
+  peer never had. A beat that belongs to no live session is refused too
+  (`409 sync_session_missing`), rather than surfacing as an internal 500.
 - **A peer that cannot be dialled back gets pushed to (回连不上就推给它)**: the reverse connection is
-  tried over the address the initiator's connection arrived from and then over the addresses its
-  hello advertised and the ones this pair remembers (`kMaxReverseDialCandidates`), and **each
-  candidate is pinged before it is used** — opening a session is lazy, so a session object is not
-  evidence that the peer is there, and a self-dial (the certificate pin refusing this device's own
-  listener) then costs milliseconds. When no candidate answers, the responder asks for the files it
-  could not land in its push acknowledgement and the initiator pushes them; a miss that a push
-  repaired is not also reported as missing. **The blob plane rides the same fallback** — the
+  dialed to the initiator's **stored tailcat address** — one address, no candidate walk. Opening a
+  session is lazy, so a single authenticated ping is what proves the dial (a session object is not
+  evidence the peer is there); there is no separate probe round and no address ranking. When that
+  dial fails, the responder asks for the files it could not land in its push acknowledgement and the
+  initiator pushes them over the connection it already holds; a miss that a push repaired is not
+  also reported as missing. **The blob plane rides the same fallback** — the
   acknowledgement also names the blobs it planned and could not land, and the initiator pushes the
   ones it still backs at that hash (`PUT /sync/blob/<hash>`, kind and key in headers). The receiver
   verifies either way (a file by sha256, a skill directory by re-hashing the extracted tree), so the
   push adds no new kind of trust. A pushed **skill body** is paired with its record in the same
-  session: the record was stripped from the business apply while the body was missing, and a
-  row-less directory is adopted by the skills rescan as a fresh record stamped *now*, which would
-  beat the peer's own record on the next merge. A session whose skill body was pushed therefore
-  applies that one record late; the acknowledgement was already sent, so the peer keeps a one-session
-  stale baseline and re-offers the record, which converges with no transfer.
-- **An address of this device is never remembered as the peer's (本机地址不入端点)**: a NAT rewrites
-  the source of a caller's connection to whoever forwards it — an Android emulator makes it the
-  host's own LAN address — so the "address the peer connected from" is checked against this device's
-  own addresses (and only that: loopback is *not* refused, because another instance of this app on
-  one machine is a legitimate peer at 127.0.0.1) before it is stored or promoted as an endpoint.
-- **An advertisement lives inside its session (广告不跨会话)**: the files this device tells a peer it
-  can serve are a per-session promise: dropped when the initiator's round ends, when the peer is
-  unpaired or revokes, when a workspace is switched off, and at the next hello (the responder's table
-  has to outlive the fetch response, because the initiator pulls *after* it — the files are served
-  from that table by stamp-checked path).
+  session: the record was stripped from the business apply while the body was missing, and a row-less
+  directory is adopted by the skills rescan as a fresh record stamped *now*, which would beat the
+  peer's own record on the next merge. A session whose skill body was pushed therefore applies that
+  one record late; the acknowledgement was already sent, so the peer keeps a one-session stale
+  baseline and re-offers the record, which converges with no transfer.
+- **An advertisement lives inside its session (广告不跨会话)**: the files this device tells a peer it can
+  serve are a per-session promise: dropped when the initiator's round ends, when the peer is unpaired
+  or revokes, when a workspace is switched off, and at the next hello (the responder's table has to
+  outlive the fetch response, because the initiator pulls *after* it — the files are served from that
+  table by stamp-checked path).
 - **Every request is bounded, and the bound starts at admission (从入队起有界)**: a peer that stops
   answering costs one deadline, not the process, and time spent queued behind another beat is spent —
-  a request that waited is answered 504 rather than given a fresh budget. Client budgets are hello
-  60 s, push/fetch 20 min, blob 15 min of inactivity, pairing 60 s, and a push is one budget from its
-  first byte to its last drain; server routes are bounded too (pair/hello 60 s, revoke 30 s, data
+  a request that waited is answered 504 rather than given a fresh budget. The tunnel's first byte may
+  need a relay round trip and a NAT traversal attempt, so the budgets are tunnel-sized: 45 s for one
+  request's tunnel connect, 60 s for hello and for pairing, 30 s for a ping or a revoke, 20 s for a
+  path probe, 20 min for push/fetch, and 15 min of inactivity for a blob. A push is one budget from
+  its first byte to its last drain; server routes are bounded too (pair/hello 60 s, revoke 30 s, data
   routes 30 min). The deadline **cancels**: the request carries a gate that a handler checks before
   each state change, so a handler the deadline abandoned cannot *begin* installing a session, writing
   a checkpoint or landing a file after its peer was told the request was over — one that had already
   begun can still finish, which is why those writes are idempotent and re-planned by the next session.
   The lane orders answers; the gate orders commits.
-- **A route runs on a lane chosen by its effect (按效果分道)**: reads run beside everything (a blob
-  pull is what a three-device ring would otherwise deadlock on), writes run one at a time
-  device-wide, probes and pairing have lanes of their own — pairing capped, and answered 503
-  `pair_busy` past the cap rather than queued. A `/sync/*` request that cannot prove a paired caller
-  is answered 401 at dispatch and never joins a queue.
-- **Clock skew: accept and surface (接受+显性化)**: hello exchanges clock readings (protocol
-  v4); a divergence beyond five minutes raises a yellow-flag line in the sync report — on
-  **both** devices, each computing it from the same pair of readings — but sync proceeds
-  regardless. The threshold is a fixed health number, not a setting: below it LWW comparisons
-  stay honest for any realistic edit rhythm; above it timestamps lie systematically and the fix
-  is a device clock. No logical clocks in v1.
+- **A route runs on a lane chosen by its effect (按效果分道)**: reads run beside everything (a blob pull
+  is what a three-device ring would otherwise deadlock on), writes run one at a time device-wide,
+  probes and pairing have lanes of their own — pairing capped, and answered 503 `pair_busy` past the
+  cap rather than queued. A `/sync/*` request that cannot prove a paired caller is answered 401 at
+  dispatch and never joins a queue.
+- **Clock skew: accept and surface (接受+显性化)**: hello exchanges clock readings (protocol v4); a
+  divergence beyond five minutes raises a yellow-flag line in the sync report — on **both** devices,
+  each computing it from the same pair of readings — but sync proceeds regardless. The threshold is a
+  fixed health number, not a setting: below it LWW comparisons stay honest for any realistic edit
+  rhythm; above it timestamps lie systematically and the fix is a device clock. No logical clocks in
+  v1.
 
 ### Sync panel (同步面板)
 
-- The user-facing surface is a settings section only, in one order on phone and desktop: this
-  device (name + system + listening port — **no address**), the workspaces (one row per managed
-  workspace: `files · size` and a state pill — syncing / too large / unreadable / off — with a
-  switch), the pairing entry ("add device" — show a pairing QR on this device, scan or type the
-  code from another), and one card per paired device (name, platform, how long ago, one tile per
-  remembered address, sync now, and a ⋯ menu for renaming the device or unpairing it). The rules
-  that need prose live behind an ⓘ on each section header rather than in footnotes. **Pairing is
-  the opt-in** — there is no master switch, and no global chrome (no sync icon outside the panel).
-- **The online dot reports answers, never attempts (在线点只报答案)**: a green dot means
-  something answered, and there are three kinds of answer — a remembered endpoint accepted the
-  authenticated probe (a ten-second tick that asks the two best-answered addresses, and the silent
-  tail only on a full round: start, resume, a panel opening, a finished session, a completed
-  pairing — and that tail rotates, least recently asked first, so an address behind the head is
-  proved within a few rounds instead of never), a finished session got a reply (a refusal is an
-  answer too), or a running session has
-  passed its dial and is exchanging bytes right now. A round merely *starting* proves nothing: the
-  dot used to turn green on a session's way in, so every automatic round against a sleeping peer
-  showed green for exactly the seconds its dial spent failing — trying is not reaching. One probe
-  miss and one `ping_busy` are both forgiven: the first is a probe losing a race against a Wi-Fi
-  that is waking up, the second is the listener saying "not now", and a dot that flickers gray
-  every ten seconds is worse than one a tick stale. **One `ping_busy` anywhere in a round forgives
-  that round**, not only a round made of nothing else: the 503 arrives over the *pinned* handshake, so
-  the device at that address proved it is this peer and then declined to be judged — stronger presence
-  evidence than the silence of a remembered address beside it — and requiring every answer to be
-  no-verdict let one silent memory turn a live peer's full round into a miss, two of which darkened
-  the dot. That forgiveness is also not only about the dot:
-  a `ping_busy` is stored as no verdict at all — on **every** path that stores a probe answer (the
-  tick and the round a session runs for itself share one choke point; the rule used to live on one
-  of them) — so it can neither replace a measured latency on the
-  address's tile and detail nor stamp a fresh "last measured" on the peer record. The source is
-  recorded, not just the verdict:
-  an answered probe is fresh evidence about the *address* and becomes the stated source, a
-  session's own verdict settles the dot when it ends, and the tooltip says which of the two is
-  being reported. Which of the two verdicts the label carries follows the dot itself, not the source
-  alone: a session that found silence is a grey dot that says "could not connect", never a tooltip
-  claiming the last sync connected.
-- **The card shows the facts a user acts on**: "last synced" is how long ago, not a timestamp — the
-  question on that line is recency, the exact time rides in the tooltip, and past a week the date
-  returns, because at nine days old the date is the more useful fact. The addresses are a grid of
-  tiles, three to a row, each naming what that network is *called* and what it last measured; the
-  address is the tile's identity, so the header carries no IP at all. A tile whose last probe did
-  not answer shows `—`, never a stale figure: the persisted measurement, the number of sessions the
-  address has carried and when it was added belong to that address's own detail view, which is also
-  where it is renamed, edited or deleted. The connecting beat names the address it is dialing and
-  never a rank among candidates — the probe ranked every address at once, so "the second of three"
-  would describe an implementation detail the user cannot act on.
-- **Listener lifecycle**: the listener runs whenever the app runs, on a preferred port
-  (`9527`) that falls back to an ephemeral one when taken, so a peer's stored endpoint and the
-  Windows firewall rule stay stable across launches. On Windows the inbound rule is
-  port-scoped (`Cuplivo-Sync-TCP-<port>`, no spaces or parentheses so `netsh` quoting
-  survives both a plain call and a UAC re-invocation); the preferred port's rule persists, an
-  ephemeral port's rule is deleted best-effort on stop. Adding it without administrator rights
-  fails silently, so the panel offers a one-click elevated retry.
-- **Nothing silent, except the routine absence**: the per-session report lists transfers, conflicts
-  and their losers — business rows whose local *content* an incoming newer row replaced (LWW losers,
-  counted per face), skill-content losers, and workspace files the peer's newer copy replaced — plus
-  blobs that arrived, bytes moved, skills whose body converged, workspace files that landed or were
-  deleted, workspaces whose content was withheld, and warnings (clock skew, version refusal, files
-  that never arrived). A blob or file the peer pushed counts as arrived *here* and never as withheld,
-  and the pushing side's own summary names what it sent on the peer's behalf — **including a
-  replacement the push performed**: a `peerWins` conflict the fetch could not land and the fallback
-  carried is still a local edit that was replaced, so it is counted like the fetched one, and the
-  summary never prints “missing 0” beside “pushed 1” for the same file. **A workspace the
+- The user-facing surface is a settings section only, in one order on phone and desktop: this device
+  (name + system + whether the tunnel is running — **the address is a capability and is not shown**;
+  a stopped tunnel says so and offers the repair), the workspaces (one row per managed workspace:
+  `files · size` and a state pill — syncing / too large / unreadable / off — with a switch), the
+  pairing entry ("add device" — show a pairing QR on this device, scan or type the code from
+  another), and one card per paired device (name, platform, how long ago, a path chip, sync now, and
+  a ⋯ menu for renaming the device or unpairing it). The rules that need prose live behind an ⓘ on
+  each section header rather than in footnotes. **Pairing is the opt-in** — there is no master switch,
+  and no global chrome (no sync icon outside the panel).
+- **The online dot reports answers, never attempts (在线点只报答案)**: a green dot means something
+  answered, and there are three kinds of answer — the `/sync/ping` over the tunnel answered (204
+  accepted, or 401 `not_paired`, which still proves the peer is there), a finished session got a
+  reply (a refusal is an answer too), or a running session has passed its dial and is exchanging
+  bytes right now. A round merely *starting*
+  proves nothing: the dot used to turn green on a session's way in, so every automatic round against
+  a sleeping peer showed green for exactly the seconds its dial spent failing — trying is not
+  reaching. One probe miss and one `ping_busy` are both forgiven: the first is a probe losing a race
+  against a Wi-Fi that is waking up, the second is the listener saying "not now", and a dot that
+  flickers gray every ten seconds is worse than one a tick stale. **A `ping_busy` is no verdict at
+  all**: it arrived over the authenticated tunnel, so the device proved it is this peer and then
+  declined to be judged — stronger presence evidence than silence — and it must never darken the dot
+  nor be filed as a verdict about the peer (there is no persisted measurement to overwrite; the path
+  chip only ever shows the current probe's answer). The source is recorded, not just the verdict:
+  an answered probe is fresh evidence about the *peer* and becomes the stated source, a session's
+  own verdict settles the dot when it ends, and the tooltip says which of the two is being reported.
+  Which of the two verdicts the label carries follows the dot itself, not the source alone: a session
+  that found silence is a grey dot that says "could not connect", never a tooltip claiming the last
+  sync connected.
+- **The card shows the facts a user acts on (卡片只放可行动的事实)**: "last synced" is how long ago, not
+  a timestamp — the question on that line is recency, the exact time rides in the tooltip, and past a
+  week the date returns, because at nine days old the date is the more useful fact. The path chip is
+  the tunnel's own measurement — `Direct · 12 ms` / `Relay nyc · 48 ms` from `provider.peerPath(id)`,
+  refreshed by the presence tick — and it is the whole of the connection detail: there are no address
+  tiles, no endpoint detail view, no add/edit/rename/delete of an address and no "pair again" repair
+  for an address, because there is one stored address and re-pairing is the repair. The connecting
+  beat names the peer, never a rank among candidates: the path probe is one measurement of one route,
+  and a rank would describe an implementation detail the user cannot act on.
+- **Listener lifecycle (监听生命周期)**: the tunnel and its listener start with the app when the device
+  has keys (a post-frame `start()` in `main`), so a device that has ever paired is reachable from
+  launch. A device that has never started stays idle — no address exists to advertise yet — until the
+  sync panel or the pairing dialog asks for the listener, and opening either (or resuming the app)
+  repairs a stopped one. There is no preferred port and no ephemeral fallback — every device listens
+  on the protocol's port inside its tunnel, addressed by the tunnel, not by the port — and no
+  firewall rule to install, re-add or delete. A start that fails is a state the panel shows with its
+  scrubbed reason and a retry, not a silent absence.
+- **Nothing silent, except the routine absence (除了例行缺席，没有静默)**: the per-session report lists
+  transfers, conflicts and their losers — business rows whose local *content* an incoming newer row
+  replaced (LWW losers, counted per face), skill-content losers, and workspace files the peer's newer
+  copy replaced — plus blobs that arrived, bytes moved, skills whose body converged, workspace files
+  that landed or were deleted, workspaces whose content was withheld, and warnings (clock skew,
+  version refusal, files that never arrived). A blob or file the peer pushed counts as arrived *here*
+  and never as withheld, and the pushing side's own summary names what it sent on the peer's behalf —
+  **including a replacement the push performed**: a `peerWins` conflict the fetch could not land and
+  the fallback carried is still a local edit that was replaced, so it is counted like the fetched one,
+  and the summary never prints "missing 0" beside "pushed 1" for the same file. **A workspace the
   advertised-table cap dropped is counted with the other withheld ones** — it is the only
-  shares-nothing reason the user did not choose, and the peer reads it as “not shared” with no
-  transfer and no failure to name it. Counters, not per-row
-  names: which row lost lives in the log. Adopting a row
-  that carries the same content (the peer echoing this device's own row back) is not a loss. The one
-  thing the report deliberately does **not** draw is the routine absence — "not reachable right now"
-  is a state the card's subtitle already names, and a row repeating it would dress a sleeping peer up
-  as an incident.
-- **File avatars travel**: the stored value is the canonical `kelivo-file` form, so an avatar
-  blob follows it like any other referenced file and the peer renders the real image. Legacy
-  absolute values keep resolving (dual-form reads) and canonicalize on load.
+  shares-nothing reason the user did not choose, and the peer reads it as "not shared" with no
+  transfer and no failure to name it. Counters, not per-row names: which row lost lives in the log.
+  Adopting a row that carries the same content (the peer echoing this device's own row back) is not a
+  loss. The one thing the report deliberately does **not** draw is the routine absence — "not
+  reachable right now" is a state the card's subtitle already names, and a row repeating it would
+  dress a sleeping peer up as an incident.
+- **File avatars travel**: the stored value is the canonical `kelivo-file` form, so an avatar blob
+  follows it like any other referenced file and the peer renders the real image. Legacy absolute
+  values keep resolving (dual-form reads) and canonicalize on load.
 
 ## Release & upstream policy (发版与上游策略) — ADR-0004
 

@@ -731,6 +731,8 @@ jobs:
           fi
           {
             [ -n "$CN" ] && printf '%s\n' "$CN"
+            # 客户端按这条水平线分语言：上方中文，下方英文；改这里要同步
+            # lib/core/providers/update_provider.dart 的 notesFor。
             [ -n "$CN" ] && [ -n "$EN" ] && printf '\n---\n\n'
             [ -n "$EN" ] && printf '%s\n' "$EN"
           } > release_notes.md

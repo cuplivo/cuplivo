@@ -25,6 +25,7 @@ class SegmentedTabs extends StatelessWidget {
     this.compact = false,
     this.iconOnly = false,
     this.enableHaptics = true,
+    this.shrinkLabels = false,
     this.backgroundColor,
     this.selectedColor,
     this.foregroundColor,
@@ -37,6 +38,10 @@ class SegmentedTabs extends StatelessWidget {
   final bool expand;
   final double height;
   final bool enabled, radioGroup, compact, iconOnly, enableHaptics;
+
+  /// Shrinks the label one point instead of letting it ellipsize, for a pair of
+  /// tabs whose names are a closed set the user compares.
+  final bool shrinkLabels;
   final Color? backgroundColor,
       selectedColor,
       foregroundColor,
@@ -114,7 +119,7 @@ class SegmentedTabs extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: color,
-        fontSize: compact ? 12 : 13,
+        fontSize: shrinkLabels ? (compact ? 11 : 12) : (compact ? 12 : 13),
         fontWeight: selected ? AppFontWeights.semibold : AppFontWeights.medium,
       ),
     );

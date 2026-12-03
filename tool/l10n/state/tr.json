@@ -5977,5 +5977,7 @@
   "remoteSyncTabLan": "7de8bbf4575c9a39fb4943ebc0aaaed37079865346bfecd6498cde65f678ea1a",
   "remoteSyncTabRemote": "77c48459d359057208e063c8f4f05693433a73a45dd18dfc0cfd0e6ee69b8dd8",
   "remoteSyncThisDevice": "703c81462f92739350353acaf6d2bcccafa4262a47d415a5955fcc450fe65740",
-  "settingsPageSync": "3a54ec8d3d93e2d364e022b7fbddb2c03655e05a58e34fc5753df49b1066fce7"
+  "settingsPageSync": "3a54ec8d3d93e2d364e022b7fbddb2c03655e05a58e34fc5753df49b1066fce7",
+  "mcpServerEditSheetLocalOnlyLabel": "21c3a2a9aefe9fa17af22f6258954021eef26d85d7325df6fe9ad401e1bcc2e2",
+  "mcpServerEditSheetLocalOnlySaveFailed": "bb665923f39ee03208fca51ca2499f9638a34371578ac07607081f83082c170b",
 }

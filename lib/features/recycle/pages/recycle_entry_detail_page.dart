@@ -682,6 +682,7 @@ class _RecycleEntryDetailPageState extends State<RecycleEntryDetailPage> {
     RecycleEntryType.conversation => l10n.recycleBinKindConversation,
     RecycleEntryType.preference => l10n.recycleBinKindPreference,
     RecycleEntryType.workspaceFile => l10n.recycleBinKindWorkspaceFile,
+    RecycleEntryType.skillBody => l10n.recycleBinKindSkill,
     RecycleEntryType.businessEntity => switch (_entry.kindWire) {
       'assistant_rows' => l10n.recycleBinKindAssistant,
       'provider_rows' || 'provider_group_rows' => l10n.recycleBinKindProvider,

@@ -239,6 +239,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     RecycleEntryType.conversation => Lucide.MessageSquare,
     RecycleEntryType.preference => Lucide.Settings2,
     RecycleEntryType.workspaceFile => Lucide.FileText,
+    RecycleEntryType.skillBody => Lucide.FileText,
     RecycleEntryType.businessEntity => switch (entry.kindWire) {
       'assistant_rows' => Lucide.Bot,
       _ => Lucide.SlidersHorizontal,
@@ -250,6 +251,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
         RecycleEntryType.conversation => l10n.recycleBinKindConversation,
         RecycleEntryType.preference => l10n.recycleBinKindPreference,
         RecycleEntryType.workspaceFile => l10n.recycleBinKindWorkspaceFile,
+        RecycleEntryType.skillBody => l10n.recycleBinKindSkill,
         RecycleEntryType.businessEntity => switch (entry.kindWire) {
           'assistant_rows' => l10n.recycleBinKindAssistant,
           'provider_rows' ||

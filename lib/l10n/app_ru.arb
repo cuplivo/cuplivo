@@ -5978,5 +5978,7 @@
   "remoteSyncTabLan": "Синхронизация по локальной сети",
   "remoteSyncTabRemote": "Удалённая синхронизация (экспериментальная)",
   "remoteSyncThisDevice": "Это устройство",
-  "settingsPageSync": "Удобная синхронизация"
+  "settingsPageSync": "Удобная синхронизация",
+  "mcpServerEditSheetLocalOnlyLabel": "Только это устройство",
+  "mcpServerEditSheetLocalOnlySaveFailed": "Сохранено, но этот сервер не удалось оставить только на этом устройстве."
 }

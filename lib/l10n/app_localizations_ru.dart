@@ -21086,4 +21086,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsPageSync => 'Удобная синхронизация';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => 'Только это устройство';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      'Сохранено, но этот сервер не удалось оставить только на этом устройстве.';
 }

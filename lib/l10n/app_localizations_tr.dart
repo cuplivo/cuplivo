@@ -20838,4 +20838,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsPageSync => 'Kolay eşitleme';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => 'Yalnızca bu cihaz';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      'Kaydedildi, ancak bu sunucu yalnızca bu cihazda tutulamadı.';
 }

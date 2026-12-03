@@ -19541,6 +19541,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPageSync => '便捷同步';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '仅本机';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已保存，但这台服务器没能设成仅本机。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -39080,6 +39086,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settingsPageSync => '便捷同步';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '仅本机';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已保存，但这台服务器没能设成仅本机。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -58687,4 +58699,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPageSync => '便捷同步';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '僅本機';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed => '已儲存，但這台伺服器沒能設成僅本機。';
 }

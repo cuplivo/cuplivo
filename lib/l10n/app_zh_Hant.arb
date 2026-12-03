@@ -5978,5 +5978,7 @@
   "remoteSyncTabLan": "區域網路同步",
   "remoteSyncTabRemote": "遠端同步（實驗性）",
   "remoteSyncThisDevice": "本裝置",
-  "settingsPageSync": "便捷同步"
+  "settingsPageSync": "便捷同步",
+  "mcpServerEditSheetLocalOnlyLabel": "僅本機",
+  "mcpServerEditSheetLocalOnlySaveFailed": "已儲存，但這台伺服器沒能設成僅本機。"
 }

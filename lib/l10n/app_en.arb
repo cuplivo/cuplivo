@@ -26722,5 +26722,13 @@
   "settingsPageSync": "Convenient Sync",
   "@settingsPageSync": {
   "description": "Settings entry and page title for syncing with other devices, over the local network or remotely."
+},
+  "mcpServerEditSheetLocalOnlyLabel": "This device only",
+  "@mcpServerEditSheetLocalOnlyLabel": {
+  "description": "Label for the toggle switch that keeps an MCP server on this device: a held row is neither offered to a paired device nor overwritten by one."
+},
+  "mcpServerEditSheetLocalOnlySaveFailed": "Saved, but this server could not be held on this device.",
+  "@mcpServerEditSheetLocalOnlySaveFailed": {
+  "description": "Warning shown after saving an MCP server whose \"this device only\" switch could not be written. The server itself was saved; the message says what did not happen, so the user knows the server is still shared."
 }
 }

@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../core/services/app_exit_flush.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/app_identity.dart';
 
 /// Whether an OS *exit request* is really the user closing the window with
 /// "minimize to tray on close" enabled.
@@ -59,7 +60,6 @@ bool exitRequestHidesToTray({
 ///
 /// - Manages system tray icon visibility and context menu
 /// - Implements "minimize to tray on close" when enabled in settings
-import 'package:Cuplivo/utils/app_identity.dart';
 
 class DesktopTrayController with TrayListener, WindowListener {
   DesktopTrayController._();

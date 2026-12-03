@@ -20124,4 +20124,718 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recycleBinFilterGroups => 'Gruplar';
+
+  @override
+  String get lanSyncAddAddress => 'Adres ekle';
+
+  @override
+  String get lanSyncAddressCopied => 'Adres kopyalandı';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return 'Bu cihaz o cihaz için zaten $count adres hatırlıyor. Yenisini eklemeden önce birini kaldırın.';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => 'Ayrıntılar';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return '$name ile eşitlendi';
+  }
+
+  @override
+  String get lanSyncClosePairing => 'Eşleştirme penceresini kapat';
+
+  @override
+  String get lanSyncCopy => 'Kopyala';
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n gün önce';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => 'Bu adresi sil';
+
+  @override
+  String get lanSyncEditAddress => 'Adresi düzenle';
+
+  @override
+  String get lanSyncEndpointAddedAt => 'Eklendi';
+
+  @override
+  String get lanSyncEndpointLastMeasured => 'Son ölçüm';
+
+  @override
+  String get lanSyncEndpointLastReached => 'Son bağlantı';
+
+  @override
+  String get lanSyncEndpointLatency => 'Gecikme';
+
+  @override
+  String get lanSyncEndpointSuccessCount => 'Eşitlemeler';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n kez';
+  }
+
+  @override
+  String get lanSyncEndpointTip =>
+      'Her adres için bir kutu: adı yeniden adlandırmak için ada dokunun, ayrıntılar için gecikmeye dokunun — en son ne zaman ölçüldüğü, kaç eşitleme taşıdığı, ne zaman eklendiği. Adresi orada düzenleyebilir veya silebilirsiniz.';
+
+  @override
+  String get lanSyncEndpointUnreachable => 'Ulaşılamıyor';
+
+  @override
+  String get lanSyncEnterCode => 'Kodu okutun veya girin';
+
+  @override
+  String get lanSyncFirewallFix => 'Erişime izin ver (UAC)';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return 'Bağlantı noktası $port için gelen kuralı bir kez yönetici onayı gerektiriyor.';
+  }
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows Güvenlik Duvarı';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      'İlk eşitleme sürüyor — bitene kadar iki cihazı da uyanık ve Cuplivo\'yu açık tutun (mobilde ön planda).';
+
+  @override
+  String get lanSyncHostLabel => 'Adres';
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n sa önce';
+  }
+
+  @override
+  String get lanSyncJustNow => 'Az önce';
+
+  @override
+  String get lanSyncJustSynced => 'Az önce eşitlendi';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return 'Son eşitleme $time';
+  }
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return 'Dinleyici başlatılamadı: $error';
+  }
+
+  @override
+  String get lanSyncListenerNotRunning => 'Dinleyici çalışmıyor';
+
+  @override
+  String get lanSyncListenerStarting => 'Dinleyici başlatılıyor…';
+
+  @override
+  String get lanSyncListening => 'Dinliyor';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n dk önce';
+  }
+
+  @override
+  String get lanSyncMoreActions => 'Diğer işlemler';
+
+  @override
+  String get lanSyncNever => 'Hiç';
+
+  @override
+  String get lanSyncNeverSynced => 'Hiç eşitlenmedi';
+
+  @override
+  String get lanSyncNoAddress => 'Bu cihaz için hatırlanan adres yok.';
+
+  @override
+  String get lanSyncNoDevices =>
+      'Henüz eşleştirilmiş cihaz yok. Eşitlemeye başlamak için bir cihaz eşleştirin.';
+
+  @override
+  String get lanSyncOffline => 'Çevrimdışı';
+
+  @override
+  String get lanSyncOfflineFromSession =>
+      'Çevrimdışı — son eşitleme bağlanamadı';
+
+  @override
+  String get lanSyncOnline => 'Çevrimiçi';
+
+  @override
+  String get lanSyncOnlineFromSession => 'Çevrimiçi — son eşitleme bağlandı';
+
+  @override
+  String get lanSyncPairAgain => 'Yeniden eşleştir';
+
+  @override
+  String get lanSyncPairButton => 'Eşleştir';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      'Diğer cihaz başka bir eşleştirme isteğiyle meşgul. Birazdan tekrar deneyin.';
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch =>
+      'Cihaz sertifikası okutulan kodla eşleşmiyor. Eşleştirme iptal edildi.';
+
+  @override
+  String get lanSyncPairErrorIdMismatch =>
+      'Diğer cihazın kimliği doğrulanamadı. Eşleştirme iptal edildi.';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress =>
+      'Diğer cihazın adresini ve bağlantı noktasını girin.';
+
+  @override
+  String get lanSyncPairErrorInvalidPin =>
+      'Eşleştirme kodu yanlış veya diğer cihazın eşleştirme penceresi kapalı.';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => 'Eşleştirme kodu okunamadı.';
+
+  @override
+  String get lanSyncPairErrorNoCertificate =>
+      'Diğer cihaz kimliğini göstermedi. Eşleştirme iptal edildi.';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr =>
+      'Kodda adres yok. Eşleştirmek için aşağıya bir adres girin.';
+
+  @override
+  String get lanSyncPairErrorNoListener =>
+      'Bu cihazdaki eşitleme dinleyicisi henüz çalışmıyor.';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr =>
+      'Bu bir Cuplivo eşleştirme kodu değil.';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion =>
+      'Bu eşleştirme kodu daha yeni bir sürümden. Uygulamayı güncelleyip yeniden deneyin.';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return 'Eşleştirme başarısız: $error';
+  }
+
+  @override
+  String get lanSyncPairErrorUnreachable =>
+      'Cihaza ulaşılamadı. Adresi ve bağlantı noktasını, iki cihazın aynı ağda olduğunu kontrol edin.';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      'Eşleştirmeden sonra ilk eşitleme kendiliğinden başlar ve uzun sürebilir. Masaüstü uygulaması açık kalsın, mobilde bu uygulama ön planda olsun.';
+
+  @override
+  String get lanSyncPairIntro =>
+      'Aynı LAN\'daki iki cihaz: biri QR kodunu gösterir, diğeri okutur.';
+
+  @override
+  String get lanSyncPairQrCaption =>
+      'Eşleştirmek için okutun veya aşağıdaki bilgileri diğer cihaza girin';
+
+  @override
+  String get lanSyncPairSectionTitle => 'Cihaz eşleştir';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return '$name ile eşleştirildi';
+  }
+
+  @override
+  String get lanSyncPairTrustTip =>
+      'Bir kodu yalnızca güvendiğiniz bir ağda kullanın: pasif bir dinleyiciyi durdurur, aradaki bir makineyi durdurmaz. QR, diğer cihazın sertifika parmak izini taşır, bu yüzden daha güvenli olan yarısıdır.';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return '$name ile eşleştirme güncellendi';
+  }
+
+  @override
+  String get lanSyncPairedDevices => 'Eşleştirilmiş cihazlar';
+
+  @override
+  String get lanSyncPairingBusy => 'Eşleştiriliyor…';
+
+  @override
+  String get lanSyncPairingCode => 'Eşleştirme kodu';
+
+  @override
+  String get lanSyncPairingEndpointHint => 'Bunu diğer cihaza girin';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return '$time sonra geçersiz';
+  }
+
+  @override
+  String get lanSyncPairingNoIpHint =>
+      'LAN adresi bulunamadı. Diğer cihaz bu cihaza yine de IP\'si veya ana makine adıyla ulaşabilir.';
+
+  @override
+  String get lanSyncPhaseApplying => 'Değişiklikler uygulanıyor…';
+
+  @override
+  String get lanSyncPhaseConnecting => 'Bağlanılıyor…';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return '$address adresine bağlanılıyor…';
+  }
+
+  @override
+  String get lanSyncPhaseExchanging => 'Veriler karşılaştırılıyor…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return 'Dosyalar indiriliyor… ($done/$total)';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => 'Dosyalar indiriliyor…';
+
+  @override
+  String get lanSyncPhasePreparing => 'Hazırlanıyor…';
+
+  @override
+  String get lanSyncPhaseReceiving => 'Değişiklikler alınıyor…';
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return 'Alınıyor $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => 'Değişiklikler gönderiliyor…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return 'Gönderiliyor $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformUnknown => 'Bilinmeyen cihaz';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPortLabel => 'Bağlantı noktası';
+
+  @override
+  String get lanSyncRefusedBusy =>
+      'Başka bir eşitleme oturumu sürüyor. Kısa süre sonra yeniden deneyin.';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch =>
+      'Diğer cihaz uyuşmayan bir kimlik sundu. İki cihazda da yeniden eşleştirin.';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      'Bu cihaz ile diğeri bu eşleştirme konusunda artık aynı kayda sahip değil — orada eşleştirme kaldırıldı ya da yeniden eşleştirme iki tarafta tamamlanmadı. İki cihazda da yeniden eşleştirin.';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer =>
+      'Diğer cihazın veritabanı daha yeni. Önce bu cihazı güncelleyip sonra yeniden eşitleyin.';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown =>
+      'Diğer cihaz farklı bir eşitleme protokolü kullanıyor. Uygulamayı iki cihazda da güncelleyin.';
+
+  @override
+  String get lanSyncRename => 'Yeniden adlandır';
+
+  @override
+  String get lanSyncRenameEndpointHint => 'Örn. Ev ağı';
+
+  @override
+  String get lanSyncRenameEndpointTitle => 'Adres adı';
+
+  @override
+  String get lanSyncRenameTitle => 'Cihaz adı';
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n dosya';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return 'Diğer cihazda $n dosya eksik';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n dosya · $size';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return 'Saatler yaklaşık $n dk farklı — cihaz saatini düzeltip yeniden eşitleyin';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n sohbet';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n ertelendi';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count silme işlemi atlandı (yerel kopya değişti)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n sohbetin sıkıştırma geçmişi, görsel bağlam ayarları veya sıkıştırma ayarları eşteki daha yeni sürümle değiştirildi';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n varlık';
+  }
+
+  @override
+  String get lanSyncReportInternal =>
+      'Eşitleme başarısız. Ayrıntılar için günlüklere bakın.';
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n mesaj';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n mesaj';
+  }
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      'Eşitleme başarısız: diğer cihaz için kayıtlı adres yok. QR kodunu yeniden okutun veya kartına adresi girin.';
+
+  @override
+  String get lanSyncReportPeerError =>
+      'Eşitleme başarısız: diğer cihaz bir hata bildirdi.';
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n tercih';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '$n alındı';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '$n yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
+  }
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '$n gönderildi';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n beceri düzenlemesi değiştirildi';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n beceri';
+  }
+
+  @override
+  String get lanSyncReportTimeout =>
+      'Eşitleme başarısız: diğer cihaz yanıt vermeyi durdurdu.';
+
+  @override
+  String get lanSyncReportUnreachable =>
+      'Eşitleme başarısız: diğer cihaza ulaşılamadı. Çevrimdışı olabilir ya da başka bir ağda olabilir — QR kodunu yeniden okutun veya kartındaki adresi düzenleyin.';
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '$count çalışma alanı dosyası düzenlemesi değiştirildi';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '$count çalışma alanı dosyası';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '$count çalışma alanı dosyası · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '$count çalışma alanı dosyası uygulanamadı';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-$count çalışma alanı dosyası';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '$count çalışma alanı klasörü diskte tutuldu (kapalı veya eşitlenmemiş dosyalar içeriyor)';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '$count çalışma alanı dosya eşitlemiyor';
+  }
+
+  @override
+  String get lanSyncScanQr => 'Eşleştirme QR\'ını okut';
+
+  @override
+  String get lanSyncShowAddresses => 'Adresler';
+
+  @override
+  String get lanSyncShowCode => 'Eşleştirme QR\'ını göster';
+
+  @override
+  String get lanSyncSupersededByPeer => 'Bu eşitlemeyi diğer cihaz yürütüyor.';
+
+  @override
+  String get lanSyncSyncNow => 'Şimdi eşitle';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => 'Şu anda ulaşılamıyor';
+
+  @override
+  String get lanSyncThisDevice => 'Bu cihaz';
+
+  @override
+  String get lanSyncUnpair => 'Eşleştirmeyi kaldır';
+
+  @override
+  String get lanSyncUnpairConfirmBody =>
+      'Sohbetler iki cihazda da kalır. Yeniden eşleştirene kadar onunla eşitleme durur.';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return '$name ile eşleştirme kaldırılsın mı?';
+  }
+
+  @override
+  String get lanSyncUpToDate => 'Güncel';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count dosya';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count+ dosya';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusOff => 'Kapalı';
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => 'Eşitleniyor';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => 'Çok büyük';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => 'Okunamıyor';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count dosya eşitleniyor';
+  }
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      'Zaman kazanmak için sürüm denetimi ile bağımlılık/derleme klasörleri atlanır. 2.000 dosyadan büyük çalışma alanları dosyalarını eşitlemez. Çalışma alanı kaydı her zaman eşitlenir — anahtar yalnızca dosyalarını yönetir: anahtarı kapalı bir klasör hiç gönderilmez ve eşitleme onu hiç kaldırmaz.';
+
+  @override
+  String get lanSyncWorkspaces => 'Çalışma alanları';
+
+  @override
+  String get remoteSyncAboutSection => 'Uzak eşitleme hakkında';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      'Uzak eşitleme tailcat üzerine kuruludur. Cihazlar arasında gönderilen veriler WireGuard ile şifrelenir.';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      'Çoğu durumda cihazlar P2P NAT geçişiyle doğrudan bağlanır ve deneyim LAN eşitlemesinden neredeyse farksızdır. Bağlantı kurulamadığında veriler Tailscale\'in resmî DERP sunucuları üzerinden aktarılır; içerik yine WireGuard ile şifrelidir. Cuplivo\'nun henüz kendi DERP sunucusu yok; uygun bir DERP sunucusu sağlayabilirseniz lütfen bizimle iletişime geçin.';
+
+  @override
+  String get remoteSyncAddressCopied => 'Uzak adres kopyalandı';
+
+  @override
+  String get remoteSyncAddressEmpty =>
+      'Bu cihazın uzak adresi henüz alınamadı. Biraz bekleyip yeniden deneyin.';
+
+  @override
+  String get remoteSyncAddressHint =>
+      'Diğer cihazda gösterilen uzak adresi yapıştırın';
+
+  @override
+  String get remoteSyncAddressLabel => 'Uzak adres';
+
+  @override
+  String get remoteSyncAddressNote =>
+      'Uzak adres uzun bir karakter dizisidir; bu yüzden okutmak daha kolaydır. Okutamıyorsanız diğer cihazda kopyalayıp buraya yapıştırın.';
+
+  @override
+  String get remoteSyncContactUs => 'Bize ulaşın';
+
+  @override
+  String get remoteSyncCopyAddress => 'Adresi kopyala';
+
+  @override
+  String get remoteSyncEndpointRemote => 'Uzak (tailcat)';
+
+  @override
+  String get remoteSyncEnterCode => 'Kodu okut veya yapıştır';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      'Uzak eşitleme sabit bir uzak kimlik kullanır; bu cihazın uzak adresi yeniden başlatmalar arasında değişmez. Anahtarı sıfırlamak bu adresi değiştirir. Uzaktan eşleştirilen cihazların yeniden eşleştirilmesi gerekir; LAN eşitlemesi etkilenmez.';
+
+  @override
+  String get remoteSyncKeySection => 'Uzak anahtar';
+
+  @override
+  String get remoteSyncLearnMore => 'Daha fazla bilgi';
+
+  @override
+  String get remoteSyncMetadataNote =>
+      'DERP aktarıcıları yalnızca bağlantı üst verilerini görebilir; eşitlenen içeriği çözemez.';
+
+  @override
+  String get remoteSyncNoDevices =>
+      'Henüz uzak eşitleme ile eşleştirilmiş cihaz yok.';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress =>
+      'Geçerli bir uzak adres girin.';
+
+  @override
+  String get remoteSyncPairErrorUnavailable =>
+      'Uzak eşitleme şu anda kullanılamıyor. Biraz sonra yeniden deneyin.';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return 'Uzak eşleştirme başarısız: $error';
+  }
+
+  @override
+  String get remoteSyncPairIntro =>
+      'Herhangi bir ağdaki iki cihaz eşleşebilir: biri uzak eşleştirme QR kodunu gösterir, diğeri okutur veya adresi yapıştırır.';
+
+  @override
+  String get remoteSyncPairSectionTitle => 'Cihaz eşleştir';
+
+  @override
+  String get remoteSyncPairedDevices => 'Eşleştirilen cihazlar';
+
+  @override
+  String get remoteSyncPairingCode => 'Uzak eşleştirme kodu';
+
+  @override
+  String get remoteSyncPhaseConnecting => 'Uzak tünel üzerinden bağlanılıyor…';
+
+  @override
+  String get remoteSyncQrErrorBadVersion =>
+      'Bu uzak eşleştirme QR kodu daha yeni bir sürümden. Uygulamayı güncelleyip yeniden deneyin.';
+
+  @override
+  String get remoteSyncQrErrorMalformed => 'Uzak eşleştirme QR kodu okunamadı.';
+
+  @override
+  String get remoteSyncQrErrorNotTailcat =>
+      'Bu bir uzak eşleştirme QR kodu değil.';
+
+  @override
+  String get remoteSyncResetBody =>
+      'Bu cihaz yeni bir uzak adres alır. Uzaktan eşleştirilen cihazların yeniden eşleştirilmesi gerekir; LAN eşitlemesi etkilenmez.';
+
+  @override
+  String get remoteSyncResetDone => 'Uzak anahtar sıfırlandı';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return 'Uzak anahtar sıfırlanamadı: $error';
+  }
+
+  @override
+  String get remoteSyncResetKey => 'Anahtarı sıfırla';
+
+  @override
+  String get remoteSyncResetTitle => 'Uzak anahtar sıfırlansın mı?';
+
+  @override
+  String get remoteSyncShowAddress => 'Adresi göster';
+
+  @override
+  String get remoteSyncShowCode => 'Uzak eşleştirme QR\'ını göster';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return 'Başlatılamadı: $error';
+  }
+
+  @override
+  String get remoteSyncStatusRunning => 'Çalışıyor';
+
+  @override
+  String get remoteSyncStatusStarting => 'Başlatılıyor…';
+
+  @override
+  String get remoteSyncStatusStopped => 'Çalışmıyor';
+
+  @override
+  String get remoteSyncTabLan => 'LAN eşitleme';
+
+  @override
+  String get remoteSyncTabRemote => 'Uzak eşitleme (deneysel)';
+
+  @override
+  String get remoteSyncThisDevice => 'Bu cihaz';
+
+  @override
+  String get settingsPageSync => 'Kolay eşitleme';
 }

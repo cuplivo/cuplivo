@@ -20011,4 +20011,719 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recycleBinFilterGroups => 'Groups';
+
+  @override
+  String get lanSyncAddAddress => 'Add address';
+
+  @override
+  String get lanSyncAddressCopied => 'Address copied';
+
+  @override
+  String lanSyncAddressLimit(Object count) {
+    return 'This device already remembers $count addresses for that device. Remove one before adding another.';
+  }
+
+  @override
+  String get lanSyncArrivalDetails => 'Details';
+
+  @override
+  String lanSyncArrivalToast(Object name) {
+    return 'Synced with $name';
+  }
+
+  @override
+  String get lanSyncClosePairing => 'Close pairing window';
+
+  @override
+  String get lanSyncCopy => 'Copy';
+
+  @override
+  String lanSyncDaysAgo(Object n) {
+    return '$n d ago';
+  }
+
+  @override
+  String get lanSyncDeleteEndpoint => 'Delete this address';
+
+  @override
+  String get lanSyncEditAddress => 'Edit address';
+
+  @override
+  String get lanSyncEndpointAddedAt => 'Added';
+
+  @override
+  String get lanSyncEndpointLastMeasured => 'Last measured';
+
+  @override
+  String get lanSyncEndpointLastReached => 'Last connected';
+
+  @override
+  String get lanSyncEndpointLatency => 'Latency';
+
+  @override
+  String get lanSyncEndpointSuccessCount => 'Syncs';
+
+  @override
+  String lanSyncEndpointSuccessTimes(Object n) {
+    return '$n times';
+  }
+
+  @override
+  String get lanSyncEndpointTip =>
+      'One tile per address: tap the name to rename it, tap the latency for details — when it was last measured, how many syncs it has carried, when it was added. Edit or delete the address there.';
+
+  @override
+  String get lanSyncEndpointUnreachable => 'Not reachable';
+
+  @override
+  String get lanSyncEnterCode => 'Scan or enter code';
+
+  @override
+  String get lanSyncFirewallFix => 'Allow access (UAC)';
+
+  @override
+  String lanSyncFirewallHint(Object port) {
+    return 'The inbound rule for port $port needs one-time administrator approval.';
+  }
+
+  @override
+  String get lanSyncFirewallTitle => 'Windows Firewall';
+
+  @override
+  String get lanSyncFirstSyncHint =>
+      'First sync in progress — keep both devices awake and Cuplivo open (in the foreground on mobile) until it finishes.';
+
+  @override
+  String get lanSyncHostLabel => 'Address';
+
+  @override
+  String lanSyncHoursAgo(Object n) {
+    return '$n h ago';
+  }
+
+  @override
+  String get lanSyncJustNow => 'Just now';
+
+  @override
+  String get lanSyncJustSynced => 'Just synced';
+
+  @override
+  String lanSyncLastSyncedAt(Object time) {
+    return 'Last synced $time';
+  }
+
+  @override
+  String lanSyncListenerFailed(Object error) {
+    return 'Listener failed to start: $error';
+  }
+
+  @override
+  String get lanSyncListenerNotRunning => 'Listener not running';
+
+  @override
+  String get lanSyncListenerStarting => 'Starting listener…';
+
+  @override
+  String get lanSyncListening => 'Listening';
+
+  @override
+  String lanSyncMinutesAgo(Object n) {
+    return '$n min ago';
+  }
+
+  @override
+  String get lanSyncMoreActions => 'More actions';
+
+  @override
+  String get lanSyncNever => 'Never';
+
+  @override
+  String get lanSyncNeverSynced => 'Never synced';
+
+  @override
+  String get lanSyncNoAddress => 'No address is remembered for this device.';
+
+  @override
+  String get lanSyncNoDevices =>
+      'No paired devices yet. Pair one to start syncing.';
+
+  @override
+  String get lanSyncOffline => 'Offline';
+
+  @override
+  String get lanSyncOfflineFromSession =>
+      'Offline — the last sync could not connect';
+
+  @override
+  String get lanSyncOnline => 'Online';
+
+  @override
+  String get lanSyncOnlineFromSession => 'Online — the last sync connected';
+
+  @override
+  String get lanSyncPairAgain => 'Pair again';
+
+  @override
+  String get lanSyncPairButton => 'Pair';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      'The other device is busy with another pairing request. Try again in a moment.';
+
+  @override
+  String get lanSyncPairErrorFingerprintMismatch =>
+      'The device\'s certificate does not match the scanned code. Pairing aborted.';
+
+  @override
+  String get lanSyncPairErrorIdMismatch =>
+      'The other device\'s identity could not be verified. Pairing aborted.';
+
+  @override
+  String get lanSyncPairErrorInvalidAddress =>
+      'Enter the other device\'s address and port.';
+
+  @override
+  String get lanSyncPairErrorInvalidPin =>
+      'Wrong pairing code, or the other device\'s pairing window is closed.';
+
+  @override
+  String get lanSyncPairErrorInvalidQr => 'The pairing code could not be read.';
+
+  @override
+  String get lanSyncPairErrorNoCertificate =>
+      'The other device did not identify itself. Pairing aborted.';
+
+  @override
+  String get lanSyncPairErrorNoEndpointInQr =>
+      'The code carries no address. Enter one below to pair.';
+
+  @override
+  String get lanSyncPairErrorNoListener =>
+      'The sync listener on this device is not running yet.';
+
+  @override
+  String get lanSyncPairErrorNotPairingQr =>
+      'This is not a Cuplivo pairing code.';
+
+  @override
+  String get lanSyncPairErrorQrBadVersion =>
+      'This pairing code is from a newer version. Update the app and try again.';
+
+  @override
+  String lanSyncPairErrorUnknown(Object error) {
+    return 'Pairing failed: $error';
+  }
+
+  @override
+  String get lanSyncPairErrorUnreachable =>
+      'Could not reach the device. Check the address and port, and that both devices are on the same network.';
+
+  @override
+  String get lanSyncPairFirstSyncNote =>
+      'After pairing, the first sync starts automatically and can take a while. Keep the desktop app running and this app in the foreground on mobile.';
+
+  @override
+  String get lanSyncPairIntro =>
+      'Two devices on the same LAN: one shows the QR code, the other scans it.';
+
+  @override
+  String get lanSyncPairQrCaption =>
+      'Scan to pair, or enter the details below on the other device';
+
+  @override
+  String get lanSyncPairSectionTitle => 'Pair a device';
+
+  @override
+  String lanSyncPairSuccess(Object name) {
+    return 'Paired with $name';
+  }
+
+  @override
+  String get lanSyncPairTrustTip =>
+      'Use a code only on a network you trust: it stops a passive eavesdropper, not a machine in the middle. The QR carries the other device\'s certificate fingerprint, which is why it is the safer half.';
+
+  @override
+  String lanSyncPairUpdatedSnackbar(Object name) {
+    return 'Pairing with $name updated';
+  }
+
+  @override
+  String get lanSyncPairedDevices => 'Paired devices';
+
+  @override
+  String get lanSyncPairingBusy => 'Pairing…';
+
+  @override
+  String get lanSyncPairingCode => 'Pairing code';
+
+  @override
+  String get lanSyncPairingEndpointHint => 'Enter this on the other device';
+
+  @override
+  String lanSyncPairingExpiresIn(Object time) {
+    return 'Expires in $time';
+  }
+
+  @override
+  String get lanSyncPairingNoIpHint =>
+      'No LAN address was found. The other device can still reach this one by its IP or hostname.';
+
+  @override
+  String get lanSyncPhaseApplying => 'Applying changes…';
+
+  @override
+  String get lanSyncPhaseConnecting => 'Connecting…';
+
+  @override
+  String lanSyncPhaseConnectingTo(Object address) {
+    return 'Connecting to $address…';
+  }
+
+  @override
+  String get lanSyncPhaseExchanging => 'Comparing data…';
+
+  @override
+  String lanSyncPhaseFiles(Object done, Object total) {
+    return 'Downloading files… ($done/$total)';
+  }
+
+  @override
+  String get lanSyncPhaseFilesNoTotal => 'Downloading files…';
+
+  @override
+  String get lanSyncPhasePreparing => 'Preparing…';
+
+  @override
+  String get lanSyncPhaseReceiving => 'Receiving changes…';
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return 'Receiving $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPhaseSending => 'Sending changes…';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return 'Sending $done/$total · $bytes';
+  }
+
+  @override
+  String get lanSyncPlatformAndroid => 'Android';
+
+  @override
+  String get lanSyncPlatformIos => 'iOS';
+
+  @override
+  String get lanSyncPlatformLinux => 'Linux';
+
+  @override
+  String get lanSyncPlatformMacos => 'macOS';
+
+  @override
+  String get lanSyncPlatformUnknown => 'Unknown device';
+
+  @override
+  String get lanSyncPlatformWindows => 'Windows';
+
+  @override
+  String get lanSyncPortLabel => 'Port';
+
+  @override
+  String get lanSyncRefusedBusy =>
+      'Another sync session is in progress. Try again shortly.';
+
+  @override
+  String get lanSyncRefusedIdentityMismatch =>
+      'The other device presented a mismatched identity. Pair again on both devices.';
+
+  @override
+  String get lanSyncRefusedNotPaired =>
+      'This device and the other one no longer agree on this pairing — it was unpaired there, or a re-pairing did not finish on both sides. Pair again on both devices.';
+
+  @override
+  String get lanSyncRefusedPeerSchemaNewer =>
+      'The other device\'s database is newer. Update this device first, then sync again.';
+
+  @override
+  String get lanSyncRefusedProtocolUnknown =>
+      'The other device speaks a different sync protocol. Update the app on both devices.';
+
+  @override
+  String get lanSyncRename => 'Rename';
+
+  @override
+  String get lanSyncRenameEndpointHint => 'e.g. Home network';
+
+  @override
+  String get lanSyncRenameEndpointTitle => 'Address name';
+
+  @override
+  String get lanSyncRenameTitle => 'Device name';
+
+  @override
+  String lanSyncReportBlobs(Object n) {
+    return '$n files';
+  }
+
+  @override
+  String lanSyncReportBlobsMissing(Object n) {
+    return '$n files missing on the other device';
+  }
+
+  @override
+  String lanSyncReportBlobsWithSize(Object n, Object size) {
+    return '$n files · $size';
+  }
+
+  @override
+  String lanSyncReportClockSkew(Object n) {
+    return 'Clocks differ by ~$n min — fix the device clock, then sync again';
+  }
+
+  @override
+  String lanSyncReportConversationsDeleted(Object n) {
+    return '-$n conversations';
+  }
+
+  @override
+  String lanSyncReportDeferred(Object n) {
+    return '$n deferred';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count deletions skipped (the local copy changed)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n conversations\' compression history, image-context switches or compression settings replaced by the peer\'s newer copy';
+  }
+
+  @override
+  String lanSyncReportEntities(Object n) {
+    return '$n entities';
+  }
+
+  @override
+  String get lanSyncReportInternal => 'Sync failed. See the logs for details.';
+
+  @override
+  String lanSyncReportMessagesDeleted(Object n) {
+    return '-$n messages';
+  }
+
+  @override
+  String lanSyncReportMessagesUpserted(Object n) {
+    return '+$n messages';
+  }
+
+  @override
+  String get lanSyncReportNoEndpoint =>
+      'Sync failed: no address is stored for the other device. Rescan its QR code, or enter the address on its card.';
+
+  @override
+  String get lanSyncReportPeerError =>
+      'Sync failed: the other device reported an error.';
+
+  @override
+  String lanSyncReportPreferences(Object n) {
+    return '$n preferences';
+  }
+
+  @override
+  String lanSyncReportReceived(Object n) {
+    return '$n received';
+  }
+
+  @override
+  String lanSyncReportRowsLost(Object n) {
+    return '$n local rows replaced by newer versions on the peer (recoverable in the recycle bin)';
+  }
+
+  @override
+  String lanSyncReportSent(Object n) {
+    return '$n sent';
+  }
+
+  @override
+  String lanSyncReportSkillConflicts(Object n) {
+    return '$n skill edits replaced';
+  }
+
+  @override
+  String lanSyncReportSkills(Object n) {
+    return '$n skills';
+  }
+
+  @override
+  String get lanSyncReportTimeout =>
+      'Sync failed: the other device stopped responding.';
+
+  @override
+  String get lanSyncReportUnreachable =>
+      'Sync failed: the other device could not be reached. It may be offline or on another network — rescan its QR code, or edit its address on the card.';
+
+  @override
+  String lanSyncReportWorkspaceConflicts(Object count) {
+    return '$count workspace file edits replaced';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFiles(Object count) {
+    return '$count workspace files';
+  }
+
+  @override
+  String lanSyncReportWorkspaceFilesWithSize(Object count, Object size) {
+    return '$count workspace files · $size';
+  }
+
+  @override
+  String lanSyncReportWorkspaceMissing(Object count) {
+    return '$count workspace files could not be applied';
+  }
+
+  @override
+  String lanSyncReportWorkspaceRemoved(Object count) {
+    return '-$count workspace files';
+  }
+
+  @override
+  String lanSyncReportWorkspacesKept(Object count) {
+    return '$count workspace folders kept on disk (switched off, or holding unsynced files)';
+  }
+
+  @override
+  String lanSyncReportWorkspacesOmitted(Object count) {
+    return '$count workspaces not syncing files';
+  }
+
+  @override
+  String get lanSyncScanQr => 'Scan pairing QR';
+
+  @override
+  String get lanSyncShowAddresses => 'Addresses';
+
+  @override
+  String get lanSyncShowCode => 'Show pairing QR';
+
+  @override
+  String get lanSyncSupersededByPeer =>
+      'The other device is running this sync.';
+
+  @override
+  String get lanSyncSyncNow => 'Sync now';
+
+  @override
+  String get lanSyncTemporarilyUnreachable => 'Can\'t reach right now';
+
+  @override
+  String get lanSyncThisDevice => 'This device';
+
+  @override
+  String get lanSyncUnpair => 'Unpair';
+
+  @override
+  String get lanSyncUnpairConfirmBody =>
+      'Conversations stay on both devices. Syncing with it stops until you pair again.';
+
+  @override
+  String lanSyncUnpairConfirmTitle(Object name) {
+    return 'Unpair $name?';
+  }
+
+  @override
+  String get lanSyncUpToDate => 'Up to date';
+
+  @override
+  String lanSyncWorkspaceFiles(Object count) {
+    return '$count files';
+  }
+
+  @override
+  String lanSyncWorkspaceFilesAtLeast(Object count) {
+    return '$count+ files';
+  }
+
+  @override
+  String lanSyncWorkspaceSizeAtLeast(Object size) {
+    return '$size+';
+  }
+
+  @override
+  String get lanSyncWorkspaceStatusOff => 'Off';
+
+  @override
+  String get lanSyncWorkspaceStatusSyncing => 'Syncing';
+
+  @override
+  String get lanSyncWorkspaceStatusTooLarge => 'Too large';
+
+  @override
+  String get lanSyncWorkspaceStatusUnreadable => 'Unreadable';
+
+  @override
+  String lanSyncWorkspaceSyncing(Object count) {
+    return '$count syncing files';
+  }
+
+  @override
+  String get lanSyncWorkspaceTip =>
+      'Version-control and dependency/build folders are skipped to save time. Workspaces over 2,000 files don\'t sync their files. A workspace\'s record always syncs — the switch governs only its files: a folder with the switch off is never sent, and a sync never removes it.';
+
+  @override
+  String get lanSyncWorkspaces => 'Workspaces';
+
+  @override
+  String get remoteSyncAboutSection => 'About remote sync';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      'Remote sync is built on tailcat. Everything sent between devices is encrypted with WireGuard.';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      'Most of the time devices connect directly through NAT traversal, just like local network sync. When that fails, data is relayed through Tailscale\'s public DERP servers, still encrypted with WireGuard. Cuplivo does not run its own DERP servers yet; if you can provide a compliant one, please reach out.';
+
+  @override
+  String get remoteSyncAddressCopied => 'Remote address copied';
+
+  @override
+  String get remoteSyncAddressEmpty =>
+      'The remote address is not available yet. Wait a moment and try again.';
+
+  @override
+  String get remoteSyncAddressHint =>
+      'Paste the remote address shown on the other device';
+
+  @override
+  String get remoteSyncAddressLabel => 'Remote address';
+
+  @override
+  String get remoteSyncAddressNote =>
+      'A remote address is a long string, so scanning is easier. If you cannot scan, copy it on the other device and paste it here.';
+
+  @override
+  String get remoteSyncContactUs => 'Contact us';
+
+  @override
+  String get remoteSyncCopyAddress => 'Copy address';
+
+  @override
+  String get remoteSyncEndpointRemote => 'Remote (tailcat)';
+
+  @override
+  String get remoteSyncEnterCode => 'Scan or paste pairing code';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      'Remote sync uses a fixed remote identity, so this device\'s remote address stays the same across restarts. Resetting the key changes that address. Devices paired over remote sync must pair again; local network sync is not affected.';
+
+  @override
+  String get remoteSyncKeySection => 'Remote key';
+
+  @override
+  String get remoteSyncLearnMore => 'Learn more';
+
+  @override
+  String get remoteSyncMetadataNote =>
+      'DERP relays only see connection metadata; they cannot decrypt synced content.';
+
+  @override
+  String get remoteSyncNoDevices =>
+      'No devices are paired over remote sync yet.';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress =>
+      'Enter a valid remote address.';
+
+  @override
+  String get remoteSyncPairErrorUnavailable =>
+      'Remote sync is not available right now. Try again in a moment.';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return 'Remote pairing failed: $error';
+  }
+
+  @override
+  String get remoteSyncPairIntro =>
+      'Devices on any network can pair: one shows the remote pairing QR code, the other scans it or pastes the address.';
+
+  @override
+  String get remoteSyncPairSectionTitle => 'Pair a device';
+
+  @override
+  String get remoteSyncPairedDevices => 'Paired devices';
+
+  @override
+  String get remoteSyncPairingCode => 'Remote pairing code';
+
+  @override
+  String get remoteSyncPhaseConnecting => 'Connecting over the remote tunnel…';
+
+  @override
+  String get remoteSyncQrErrorBadVersion =>
+      'This remote pairing QR code is from a newer version. Update the app and try again.';
+
+  @override
+  String get remoteSyncQrErrorMalformed =>
+      'The remote pairing QR code could not be read.';
+
+  @override
+  String get remoteSyncQrErrorNotTailcat =>
+      'This is not a remote pairing QR code.';
+
+  @override
+  String get remoteSyncResetBody =>
+      'This device gets a new remote address. Devices paired over remote sync must pair again; local network sync is not affected.';
+
+  @override
+  String get remoteSyncResetDone => 'Remote key reset';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return 'Could not reset the remote key: $error';
+  }
+
+  @override
+  String get remoteSyncResetKey => 'Reset key';
+
+  @override
+  String get remoteSyncResetTitle => 'Reset the remote key?';
+
+  @override
+  String get remoteSyncShowAddress => 'Show address';
+
+  @override
+  String get remoteSyncShowCode => 'Show remote pairing QR';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return 'Failed: $error';
+  }
+
+  @override
+  String get remoteSyncStatusRunning => 'Running';
+
+  @override
+  String get remoteSyncStatusStarting => 'Starting…';
+
+  @override
+  String get remoteSyncStatusStopped => 'Not running';
+
+  @override
+  String get remoteSyncTabLan => 'LAN Sync';
+
+  @override
+  String get remoteSyncTabRemote => 'Remote Sync (Experimental)';
+
+  @override
+  String get remoteSyncThisDevice => 'This device';
+
+  @override
+  String get settingsPageSync => 'Convenient Sync';
 }

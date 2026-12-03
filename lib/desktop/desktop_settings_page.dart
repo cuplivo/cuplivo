@@ -13,6 +13,7 @@ import '../features/provider/widgets/fal_model_picker.dart';
 import '../features/provider/widgets/provider_base_url_field.dart';
 import '../features/provider/widgets/provider_icon_picker.dart';
 import '../features/provider/widgets/provider_sponsor_card.dart';
+import 'setting/sync_pane.dart';
 import 'macos_window_drag_area.dart';
 import 'desktop_window_controller.dart';
 import '../features/provider/widgets/oauth_connection_info.dart';
@@ -150,6 +151,7 @@ enum _SettingsMenuItem {
   tts,
   networkProxy,
   backup,
+  sync,
   scheduledTasks,
   hotkeys,
   stats,
@@ -251,6 +253,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
           DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
           DesktopSettingsPane.providers => _SettingsMenuItem.providers,
           DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
+          DesktopSettingsPane.sync => _SettingsMenuItem.sync,
         };
         _selectMenuItem(menu, providerKey: providerKey);
         if (menu == _SettingsMenuItem.providers) _providerNavigation++;
@@ -371,6 +374,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       );
                     case _SettingsMenuItem.backup:
                       return const DesktopBackupPane(key: ValueKey('backup'));
+                    case _SettingsMenuItem.sync:
+                      return const DesktopSyncPane(key: ValueKey('sync'));
                     case _SettingsMenuItem.scheduledTasks:
                       return DesktopScheduledTasksPane(
                         key: const ValueKey('scheduledTasks'),
@@ -486,6 +491,7 @@ class _SettingsMenu extends StatelessWidget {
         lucide.Lucide.Database,
         l10n.settingsPageBackup,
       ),
+      (_SettingsMenuItem.sync, lucide.Lucide.RefreshCw, l10n.settingsPageSync),
       (
         _SettingsMenuItem.scheduledTasks,
         LucideIcons.clock,

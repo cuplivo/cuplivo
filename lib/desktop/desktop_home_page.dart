@@ -189,6 +189,9 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         _selectTab(DesktopTab.translate);
       case SidebarEntry.storage:
         _selectTab(DesktopTab.storage);
+      case SidebarEntry.sync:
+        DesktopSettingsNavigationBus.instance.openSync();
+        _selectTab(DesktopTab.settings);
       case SidebarEntry.history:
         _selectTab(DesktopTab.chat);
         WidgetsBinding.instance.addPostFrameCallback((_) {

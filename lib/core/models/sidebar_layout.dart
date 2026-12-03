@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-enum SidebarEntry { search, media, history, translate, storage }
+enum SidebarEntry { search, media, history, translate, storage, sync }
 
 enum SidebarVisibility { show, more, hidden }
 
@@ -110,6 +110,7 @@ class SidebarLayout {
 }
 
 const defaultMobileSidebarEntries = {
+  SidebarEntry.sync: SidebarVisibility.hidden,
   SidebarEntry.media: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
   SidebarEntry.translate: SidebarVisibility.show,
@@ -121,6 +122,7 @@ const defaultDesktopSidebarEntries = {
   SidebarEntry.translate: SidebarVisibility.show,
   SidebarEntry.storage: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
+  SidebarEntry.sync: SidebarVisibility.hidden,
 };
 
 Map<SidebarEntry, SidebarVisibility> decodeSidebarEntries(

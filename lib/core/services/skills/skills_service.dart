@@ -22,6 +22,8 @@ export 'skill_import_progress.dart';
 export 'skill_frontmatter.dart' show SkillFrontmatter, slugify;
 export 'skills_prompt.dart' show buildAvailableSkillsFragment;
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class SkillsService extends ChangeNotifier {
   SkillsService({
     required this.store,
@@ -817,7 +819,7 @@ class SkillsService extends ChangeNotifier {
   }
 
   static const Map<String, String> _githubHeaders = {
-    'User-Agent': 'Kelivo',
+    'User-Agent': kAppName,
     'Accept': 'application/vnd.github+json',
   };
 }

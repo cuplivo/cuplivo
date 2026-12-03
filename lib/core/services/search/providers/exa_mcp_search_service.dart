@@ -10,6 +10,8 @@ import '../../network/dio_http_client.dart';
 import '../search_service.dart';
 import '../web_fetch.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class ExaMcpSearchService extends SearchService<ExaMcpOptions>
     implements WebFetchCapable<ExaMcpOptions> {
   ExaMcpSearchService({super.client});
@@ -89,7 +91,7 @@ class ExaMcpSearchService extends SearchService<ExaMcpOptions>
         terminateOnClose: false,
       );
       final client = mcp.Client(
-        name: 'Kelivo',
+        name: kAppName,
         version: '1.0.0',
         requestTimeout: timeout,
       );

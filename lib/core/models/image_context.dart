@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 enum ContextImageSource { user, tool, assistant }
 
 /// An occurrence, not a file: the same asset can be attached more than once.
@@ -157,7 +159,7 @@ class ImageContextBudgetException implements Exception {
 
   @override
   String toString() =>
-      'Kelivo local preflight: ${kind.name}'
+      '$kAppName local preflight: ${kind.name}'
       '${imageIndex == null ? '' : ' (image $imageIndex${pinned ? ', pinned' : ''})'}'
       ' exceeds the configured limit: ${minimum ? 'at least ' : ''}$actual > $limit '
       '${kind == ImageContextBudgetKind.imageCount ? 'images' : 'bytes'}. '

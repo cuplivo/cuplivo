@@ -122,5 +122,47 @@ class SpecHygieneTest(unittest.TestCase):
             self.assertTrue(any(needle in text for needle in needles), path)
 
 
+class BrandTest(unittest.TestCase):
+    """`--brand`: a Dart literal is copy; an identifier is not."""
+
+    def setUp(self) -> None:
+        self.spec = verify.load_spec()
+
+    def texts(self, source: str) -> list[str]:
+        return [text for _, text in verify.literal_texts(source)]
+
+    def test_a_literal_naming_the_old_product_is_copy(self) -> None:
+        self.assertEqual(self.texts("const title = 'Kelivo';\n"), ["Kelivo"])
+
+    def test_an_identifier_or_an_interpolation_is_not_copy(self) -> None:
+        source = (
+            "final url = '${KelivoLink.scheme}://workspace';\n"
+            "final link = KelivoLink.tryParse(raw);\n"
+            "class KelivoLink {}\n"
+        )
+        self.assertFalse(any("Kelivo" in text for text in self.texts(source)))
+
+    def test_a_triple_quoted_page_is_read(self) -> None:
+        source = "String page() => '''<title>Kelivo</title>''';\n"
+        self.assertTrue(any("Kelivo" in text for text in self.texts(source)))
+
+    def test_a_comment_is_not_copy(self) -> None:
+        source = "// Kelivo keeps this for compatibility.\nconst name = kAppName;\n"
+        self.assertFalse(any("Kelivo" in text for text in self.texts(source)))
+
+    def test_every_allowed_file_exists_and_says_why(self) -> None:
+        # An exemption is a claim about a file that must still be there, and
+        # about a reason someone can re-read later.
+        for entry in self.spec["brand"]["allowed"]:
+            self.assertTrue(
+                os.path.exists(os.path.join(verify.ROOT, entry["path"])),
+                entry["path"],
+            )
+            self.assertTrue(entry.get("why"), entry["path"])
+
+    def test_the_tree_has_no_literal_left(self) -> None:
+        self.assertEqual(verify.check_brand(self.spec), [])
+
+
 if __name__ == "__main__":
     unittest.main()

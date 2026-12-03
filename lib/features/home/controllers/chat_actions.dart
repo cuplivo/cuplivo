@@ -64,6 +64,8 @@ import 'latest_wins_checkpoint_writer.dart';
 import 'streaming_tool_events.dart';
 import 'stream_controller.dart' as stream_ctrl;
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 final class _BarrierStreamSubscription<T> implements StreamSubscription<T> {
   _BarrierStreamSubscription(this._delegate, this._cancelWithBarrier);
 
@@ -417,7 +419,7 @@ class ChatActions {
       scheduledNotify: ctx.scheduledNotify,
       scheduledPreview: ctx.scheduledPreview,
       conversationId: conversationId,
-      title: chatService.getConversation(conversationId)?.title ?? 'Kelivo',
+      title: chatService.getConversation(conversationId)?.title ?? kAppName,
       cancel: () async {
         if (!_activeAssistantMessages.isActive(ctx.assistantMessage)) return;
         if (ctx.generationRunId != null &&

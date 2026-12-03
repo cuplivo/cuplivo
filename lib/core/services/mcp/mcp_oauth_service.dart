@@ -11,6 +11,8 @@ import 'mcp_oauth_session.dart';
 
 export 'mcp_oauth_session.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 enum McpOAuthFailureKind { authorizationRequired, transient, invalidResponse }
 
 enum McpOAuthClientRegistrationSource { preRegistered, cimd, dcr }
@@ -645,7 +647,7 @@ final class McpOAuthService {
         _cachedDynamicRegistration(
           discovery,
           redirectUri: callback.redirectUri,
-          clientName: serverName.trim().isEmpty ? 'Kelivo' : serverName.trim(),
+          clientName: serverName.trim().isEmpty ? kAppName : serverName.trim(),
           scopes: scopes,
         ),
       );

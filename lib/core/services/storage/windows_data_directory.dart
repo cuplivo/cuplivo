@@ -16,6 +16,8 @@ import '../workspace/network_path_check.dart';
 import 'data_directory_paths.dart';
 import '../../../utils/windows_file_path.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 final class DataDirectoryLocation {
   const DataDirectoryLocation(this.path, this.id);
 
@@ -216,7 +218,7 @@ final class WindowsDataDirectory {
       p.join(target.path, '.kelivo-write-${const Uuid().v4()}'),
     );
     try {
-      await probe.writeAsString('Kelivo', flush: true);
+      await probe.writeAsString(kAppName, flush: true);
     } finally {
       if (await probe.exists()) await probe.delete();
     }

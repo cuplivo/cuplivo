@@ -128,6 +128,8 @@ import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 @visibleForTesting
 bool shouldInlineImagePart(ImagePart part) =>
     !part.unavailable && part.uri.trim().isNotEmpty;
@@ -629,7 +631,7 @@ void _replayTextToSpeech(BuildContext context, String text) {
     FlutterError.reportError(
       FlutterErrorDetails(
         exception: StateError('Text-to-speech is unavailable.'),
-        library: 'Kelivo chat message tools',
+        library: '$kAppName chat message tools',
         context: ErrorDescription('while replaying text-to-speech'),
       ),
     );
@@ -642,7 +644,7 @@ void _replayTextToSpeech(BuildContext context, String text) {
         FlutterErrorDetails(
           exception: error,
           stack: stack,
-          library: 'Kelivo chat message tools',
+          library: '$kAppName chat message tools',
           context: ErrorDescription('while replaying text-to-speech'),
         ),
       );

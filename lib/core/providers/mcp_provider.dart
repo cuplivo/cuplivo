@@ -19,6 +19,7 @@ import '../models/mcp_presentation.dart';
 import 'environment_provider.dart';
 import 'workspace_provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:Cuplivo/utils/app_identity.dart';
 
 part 'mcp_workspace_pool.dart';
 
@@ -1935,7 +1936,7 @@ class McpProvider extends ChangeNotifier {
         return false;
       }
       final clientConfig = mcp.McpClient.simpleConfig(
-        name: 'Kelivo MCP',
+        name: '$kAppName MCP',
         version: '1.0.0',
         enableDebugLogging: false,
         requestTimeout: _requestTimeout,

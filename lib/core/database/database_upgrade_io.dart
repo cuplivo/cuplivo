@@ -4,6 +4,8 @@ import 'dart:isolate';
 import '../services/backup/restore_durability.dart';
 import 'schema_migrations.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 typedef DatabaseUpgradeWork<T> =
     Future<void> Function(T, RestoreDurability, DatabaseUpgradeStageSink?);
 
@@ -15,7 +17,7 @@ extension DatabaseUpgradeProgressReporting on DatabaseUpgradeStageSink {
     } catch (error, stackTrace) {
       developer.log(
         'Could not report database upgrade progress.',
-        name: 'Kelivo.database.upgrade',
+        name: '$kAppName.database.upgrade',
         error: error,
         stackTrace: stackTrace,
       );

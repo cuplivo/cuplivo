@@ -6,6 +6,8 @@ import 'business_data.dart';
 import 'business_repository.dart';
 import 'business_settings_router.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 abstract interface class LegacyBusinessPreferences {
   Future<Map<String, Object?>> snapshot();
 
@@ -113,7 +115,7 @@ final class BusinessMigrationEngine {
       developer.log(
         'Business migration durability barrier failed; '
         'deferring legacy cleanup.',
-        name: 'Kelivo.business.migration',
+        name: '$kAppName.business.migration',
         error: error,
         stackTrace: stackTrace,
       );

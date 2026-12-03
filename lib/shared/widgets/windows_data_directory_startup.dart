@@ -11,6 +11,8 @@ import '../../theme/palettes.dart';
 import 'ios_tile_button.dart';
 
 /// Uses no business providers: the selected database has not been opened yet.
+import 'package:Cuplivo/utils/app_identity.dart';
+
 Future<void> initializeWindowsDataDirectory({
   required Future<void> Function() showWindow,
 }) async {
@@ -70,7 +72,7 @@ class _DataDirectoryStartupApp extends StatelessWidget {
     final palette = ThemePalettes.defaultPalette;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Kelivo',
+      title: kAppName,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: buildLightThemeForScheme(palette.light),

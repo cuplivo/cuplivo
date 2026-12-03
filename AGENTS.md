@@ -134,8 +134,15 @@ units so the next re-base replays 18 commits instead of 35. The unit table and t
   `Kelivo` strings back into `lib/l10n/` and turned ten string assertions red while `dart analyze`
   stayed clean and every ARB was still valid JSON. Upstream's pre-rename key
   (`searchServiceNameKelivo`) is dropped, not kept beside the fork's (`searchServiceNameCuplivo`).
-  Prove it before pushing: `git grep -c Kelivo master -- lib/l10n/` prints nothing, and the generated
-  files are re-derived by `flutter gen-l10n` from the package root.
+  Prove it before pushing: `python tool/identity/verify.py --forward --brand` reports nothing, and the
+  generated files are re-derived by `flutter gen-l10n` from the package root. The two checks cover
+  different halves — `--forward` reads the ARB values (only the keys in `rename.json`'s
+  `l10n.allowed_keys` may still name the other product, and each says why) and `--brand` walks every
+  Dart string literal in `lib/`, because a literal is what `--forward` cannot see: six window titles,
+  the tray tooltip and the update dialog said `Kelivo` through a whole re-brand while the sweep
+  printed `identity: clean`. Both read `kAppName` (`lib/utils/app_identity.dart`) as the one place
+  the product name is spelled. `git grep -c Kelivo -- lib/l10n/` is **not** the test: the three
+  allowlisted backup strings legitimately mention it.
 - **The new baseline's tests are POSIX-only; the Windows run is what finds them.** The 4.4 replay
   surfaced 18 failures that were all in tests upstream never runs on Windows: path assertions
   written with `/` (five files fixed with `p.equals` / `p.normalize`), `window_manager` 0.5.2's

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// XDG autostart entry. AppImage callers supply the persistent AppImage path.
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class LinuxAutostart {
   LinuxAutostart({required this.configDirectory, required this.executable});
 
@@ -52,7 +54,7 @@ class LinuxAutostart {
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(
-      '[Desktop Entry]\nType=Application\nName=Kelivo\n'
+      '[Desktop Entry]\nType=Application\nName=$kAppName\n'
       'Exec=${quoteExecutable(executable)} --autostart\n'
       'Terminal=false\nStartupNotify=false\n',
       flush: true,

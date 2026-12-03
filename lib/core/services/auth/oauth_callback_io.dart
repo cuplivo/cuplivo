@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'oauth_callback_types.dart';
 import 'oauth_pkce.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 const _mobileOAuthChannel = MethodChannel('app.oauth');
 
 Future<OAuthCallback> openOAuthCallback(
@@ -343,7 +345,8 @@ final class _IoOAuthCallback implements OAuthCallback {
   }
 }
 
-String _callbackPage() => '''<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kelivo</title></head>
-<body><p>Authorization received. You may close this window and return to Kelivo.</p>
+String _callbackPage() =>
+    '''<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>$kAppName</title></head>
+<body><p>Authorization received. You may close this window and return to $kAppName.</p>
 </body></html>''';

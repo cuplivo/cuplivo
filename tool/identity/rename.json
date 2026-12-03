@@ -51,6 +51,31 @@
     ],
     "why": "the keys whose string names the other application because it describes *that* product: the two backup-target labels, and the two v1.3.7 strings that walk a reader through the official toolbox converting a foreign backup into a Kelivo archive. The archive those strings describe really is Kelivo's, so renaming it would make the string false — the same reasoning the protected list uses for `kelivo.psycheas.top`"
   },
+  "brand": {
+    "needle": "Kelivo",
+    "roots": [
+      "lib"
+    ],
+    "skip": [
+      "lib/l10n/app_localizations.dart",
+      "lib/l10n/app_localizations_*.dart"
+    ],
+    "allowed": [
+      {
+        "path": "lib/core/providers/settings_provider.dart",
+        "why": "`'KelivoIN'` is the persisted provider key ADR-0018 retires; it is stored data, not copy, and the repair has to name it to find the configs it clears"
+      },
+      {
+        "path": "lib/features/provider/widgets/provider_sponsor_card.dart",
+        "why": "it thanks Kelivo, the upstream project, for sponsoring this fork — naming it is the sentence's whole content"
+      },
+      {
+        "path": "lib/features/workspace/terminal/osc_1337.dart",
+        "why": "the OSC 1337 escape sequence the shell integration emits (`KelivoOpenURL=`); a wire constant other programs write, not product copy"
+      }
+    ],
+    "why": "the sweep's third direction: `--forward` reads the import needle and the ARB values, so a Dart literal went unseen — six window titles, the tray tooltip, the Linux autostart entry and the update dialog still said `Kelivo` after the whole re-brand. Interpolations are stripped before the search because `'${KelivoLink.scheme}://…'` is code inside a literal, and the generated localizations are skipped because their copy is already checked against `l10n.allowed_keys`"
+  },
   "protected": [
     {
       "name": "com.psyche.kelivo",

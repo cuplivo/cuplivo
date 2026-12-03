@@ -45,6 +45,8 @@ import 'browser_mobile_layout.dart';
 import 'browser_management_page.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 enum _BrowserMenu {
   newTab,
   moveToConversation,
@@ -2598,7 +2600,7 @@ class BrowserStartPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(28, 60, 28, 130),
             children: [
               Text(
-                'Kelivo',
+                kAppName,
                 style: TextStyle(
                   fontSize: 38,
                   fontWeight: AppFontWeights.semibold,

@@ -52,6 +52,8 @@ import 'tool_approval_service.dart';
 /// - MCP 工具
 /// - Memory 工具 (§10)
 /// - Search 工具
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class ToolHandlerService {
   ToolHandlerService({required this.contextProvider});
 
@@ -869,7 +871,7 @@ class ToolHandlerService {
                     FlutterErrorDetails(
                       exception: error,
                       stack: stack,
-                      library: 'Kelivo local tools',
+                      library: '$kAppName local tools',
                       context: ErrorDescription('while playing text-to-speech'),
                     ),
                   );

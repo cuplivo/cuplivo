@@ -19,6 +19,8 @@ script checks:
   --forward   what is left that should be gone (`package:Kelivo/`, ARB values)
   --inverse   every protected name is still there, where it has to be
   --exact     the mechanical files equal apply(substitutions, upstream)
+  --brand     no Dart string literal still names the old product, outside the
+              files whose job is to (see `brand.allowed` in the spec)
   --derive    regenerate the mechanical list, and print the brand tokens a
               change introduced but nobody classified yet
 
@@ -40,6 +42,7 @@ import os
 import re
 import subprocess
 import sys
+from fnmatch import fnmatch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -221,6 +224,110 @@ def check_exact(spec: dict, ref: str) -> list[str]:
     return problems
 
 
+def literal_texts(source: str) -> list[tuple[int, str]]:
+    """Static text of every string literal, with its interpolations removed.
+
+    A brand check that reads raw lines cannot tell `'Kelivo'` from `KelivoLink`,
+    and one that reads only single-line quotes misses a triple-quoted page; this
+    walks the literals instead. Interpolations go because
+    `'${KelivoLink.scheme}://workspace'` is code inside a literal, not copy.
+    """
+    out: list[tuple[int, str]] = []
+    i, line, n = 0, 1, len(source)
+    while i < n:
+        c = source[i]
+        if c == "\n":
+            line += 1
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and source[i + 1] == "/":
+            while i < n and source[i] != "\n":
+                i += 1
+            continue
+        if c == "/" and i + 1 < n and source[i + 1] == "*":
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if source[i] == "\n":
+                    line += 1
+                if source.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif source.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            continue
+        if c not in "'\"":
+            i += 1
+            continue
+        quote = c
+        triple = source.startswith(quote * 3, i)
+        start, j = line, i + (3 if triple else 1)
+        buf: list[str] = []
+        while j < n:
+            ch = source[j]
+            if ch == "\n":
+                if not triple:
+                    break
+                buf.append("\n")
+                line += 1
+                j += 1
+                continue
+            if ch == "\\":
+                buf.append(source[j : j + 2])
+                j += 2
+                continue
+            if triple and source.startswith(quote * 3, j):
+                j += 3
+                break
+            if not triple and ch == quote:
+                j += 1
+                break
+            buf.append(ch)
+            j += 1
+        text = re.sub(r"\$\{[^}]*\}", "", "".join(buf))
+        text = re.sub(r"\$[A-Za-z_][A-Za-z0-9_]*", "", text)
+        out.append((start, text))
+        i = j
+    return out
+
+
+def check_brand(spec: dict) -> list[str]:
+    """No Dart string literal still names the old product.
+
+    `--forward` reads the import needle and the ARB values, and that is how six
+    window titles spelled `'Kelivo'` through a whole re-brand: a literal in
+    `main.dart` is neither. This walks the literals in `brand.roots` and exempts
+    only the files whose job is to name the other product -- each with a reason
+    in the spec, because an exemption without one is how the residue got here.
+    """
+    brand = spec["brand"]
+    needle = brand["needle"]
+    allowed = {entry["path"] for entry in brand["allowed"]}
+    problems: list[str] = []
+    for root in brand["roots"]:
+        for directory, _, names in os.walk(os.path.join(ROOT, root)):
+            for name in sorted(names):
+                if not name.endswith(".dart"):
+                    continue
+                path = os.path.join(directory, name)
+                rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+                if rel in allowed or any(
+                    fnmatch(rel, pattern) for pattern in brand["skip"]
+                ):
+                    continue
+                source = read(path)
+                if source is None:
+                    continue
+                for line, text in literal_texts(source):
+                    if needle in text:
+                        problems.append(
+                            f"{rel}:{line}: a string literal still names {needle} "
+                            f"-- use kAppName, or list the file in brand.allowed "
+                            f"with a reason: {text.strip()[:60]!r}"
+                        )
+    return problems
+
+
 def derive(spec: dict, ref: str) -> tuple[list[str], list[str], list[str]]:
     """Split the changed files into mechanical and hand-resolved, and name the
     brand tokens the change introduced without classifying them."""
@@ -264,6 +371,7 @@ def main() -> int:
     parser.add_argument("--forward", action="store_true", help="only the under-rename checks")
     parser.add_argument("--inverse", action="store_true", help="only the over-rename checks")
     parser.add_argument("--exact", action="store_true", help="only the mechanical-file check")
+    parser.add_argument("--brand", action="store_true", help="only the brand-literal check")
     parser.add_argument("--derive", action="store_true", help="recompute the mechanical set")
     parser.add_argument("--write", action="store_true", help="with --derive: rewrite mechanical.txt")
     parser.add_argument("--json", action="store_true", help="machine-readable result")
@@ -271,9 +379,9 @@ def main() -> int:
 
     spec = load_spec()
     ref = args.ref or spec["baseline"]
-    only = args.forward or args.inverse or args.exact
+    only = args.forward or args.inverse or args.exact or args.brand
     run_all = not only and not args.derive
-    result = {"ref": ref, "forward": [], "inverse": [], "exact": [], "derive": None}
+    result = {"ref": ref, "forward": [], "inverse": [], "exact": [], "brand": [], "derive": None}
 
     if args.derive:
         mechanical, hand, unclassified = derive(spec, ref)
@@ -290,11 +398,13 @@ def main() -> int:
         result["inverse"] = check_inverse(spec)
     if run_all or args.exact:
         result["exact"] = check_exact(spec, ref)
+    if run_all or args.brand:
+        result["brand"] = check_brand(spec)
 
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
-        for section in ("forward", "inverse", "exact"):
+        for section in ("forward", "inverse", "exact", "brand"):
             for problem in result[section]:
                 print(f"{section}: {problem}")
         if result["derive"] is not None:
@@ -307,10 +417,20 @@ def main() -> int:
                     print(f"  {line}")
             if args.write:
                 print(f"wrote {os.path.relpath(MECH_PATH, ROOT)}")
-        total = len(result["forward"]) + len(result["inverse"]) + len(result["exact"])
+        total = (
+            len(result["forward"])
+            + len(result["inverse"])
+            + len(result["exact"])
+            + len(result["brand"])
+        )
         if total == 0:
             print(f"identity: clean against {ref}")
-    total = len(result["forward"]) + len(result["inverse"]) + len(result["exact"])
+    total = (
+        len(result["forward"])
+        + len(result["inverse"])
+        + len(result["exact"])
+        + len(result["brand"])
+    )
     return 1 if total else 0
 
 

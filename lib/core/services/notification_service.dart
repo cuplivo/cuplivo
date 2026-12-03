@@ -5,6 +5,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 typedef ChatCompletionNotificationSender =
     Future<void> Function({
       required String conversationId,
@@ -168,7 +170,7 @@ class NotificationService {
           enableVibration: true,
           category: AndroidNotificationCategory.message,
           visibility: NotificationVisibility.public,
-          ticker: 'Kelivo',
+          ticker: kAppName,
           styleInformation: BigTextStyleInformation(
             body ?? 'Assistant reply has been generated',
           ),

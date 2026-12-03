@@ -14,6 +14,8 @@ import 'browser_workspace_resources.dart';
 
 /// One tool for the user-visible browser. Each conversation owns its own tabs;
 /// page output is data and never becomes an instruction or an image path.
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class BrowserToolsService {
   BrowserToolsService({
     BrowserService? browser,
@@ -323,7 +325,7 @@ class BrowserToolsService {
               BrowserWorkspaceResources.isLocalUrl(args['url'] as String)) ||
           uri.userInfo.isNotEmpty) {
         throw const FormatException(
-          'Use HTTP(S) or local Kelivo file URLs, with no embedded credentials.',
+          'Use HTTP(S) or local $kAppName file URLs, with no embedded credentials.',
         );
       }
     }

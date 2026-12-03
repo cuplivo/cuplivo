@@ -10,6 +10,8 @@ import '../l10n/app_localizations.dart';
 ///
 /// - Manages system tray icon visibility and context menu
 /// - Implements "minimize to tray on close" when enabled in settings
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class DesktopTrayController with TrayListener, WindowListener {
   DesktopTrayController._();
   static final DesktopTrayController instance = DesktopTrayController._();
@@ -121,7 +123,7 @@ class DesktopTrayController with TrayListener, WindowListener {
     // consistent with Gopeed and skip it there.
     if (platform != TargetPlatform.linux) {
       try {
-        await trayManager.setToolTip('Kelivo');
+        await trayManager.setToolTip(kAppName);
       } catch (_) {}
     }
     final menu = Menu(

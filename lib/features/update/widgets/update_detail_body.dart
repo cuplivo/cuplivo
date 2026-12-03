@@ -12,6 +12,8 @@ import '../../../theme/app_semantic_colors.dart';
 import '../pages/update_install_action.dart';
 import 'update_controls.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 class UpdateDetailBody extends StatelessWidget {
   const UpdateDetailBody({
     super.key,
@@ -64,7 +66,7 @@ class UpdateDetailBody extends StatelessWidget {
                   child: Text(
                     whatsNew
                         ? l.appUpdateNotes(release.version)
-                        : 'Kelivo ${release.version}',
+                        : '$kAppName ${release.version}',
                     style: TextStyle(
                       fontSize: 18,
                       height: 24 / 18,

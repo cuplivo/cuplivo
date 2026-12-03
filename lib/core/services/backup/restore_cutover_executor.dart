@@ -17,6 +17,8 @@ import 'restore_receipt.dart';
 import 'restore_startup_gate.dart';
 import 'restore_workspace_lock.dart';
 
+import 'package:Cuplivo/utils/app_identity.dart';
+
 typedef _PreviousState = ({
   PersistedRestorePrevious previous,
   ValidatedRestoreCandidate candidate,
@@ -328,7 +330,7 @@ final class RestoreCutoverExecutor {
   }) async {
     developer.log(
       'Restore cutover failed; starting rollback.',
-      name: 'Kelivo.restore.cutover',
+      name: '$kAppName.restore.cutover',
       error: cutoverError,
       stackTrace: cutoverStackTrace,
     );
@@ -342,7 +344,7 @@ final class RestoreCutoverExecutor {
     } catch (rollbackError, rollbackStackTrace) {
       developer.log(
         'Restore rollback failed after cutover failure.',
-        name: 'Kelivo.restore.cutover',
+        name: '$kAppName.restore.cutover',
         error: rollbackError,
         stackTrace: rollbackStackTrace,
       );

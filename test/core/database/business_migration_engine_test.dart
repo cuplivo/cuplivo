@@ -274,7 +274,9 @@ void main() {
   test('routes a complete registered business snapshot without loss', () async {
     const codexCache = '{"version":"0.170.0","checkedAt":1786012880106}';
     final source = <String, Object?>{
-      for (final key in BusinessKeyRegistry.preferenceKeys)
+      for (final key in BusinessKeyRegistry.rules.keys.where(
+        BusinessKeyRegistry.isRegisteredInBusinessStore,
+      ))
         key: switch (key) {
           BusinessKeyRegistry.balanceRefreshIntervalKey => 10,
           BusinessKeyRegistry.balanceRefreshOnReplyKey => true,

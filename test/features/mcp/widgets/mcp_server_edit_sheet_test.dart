@@ -1,6 +1,8 @@
-import 'package:Cuplivo/shared/widgets/ios_switch.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:Cuplivo/shared/widgets/ios_switch.dart';
 
 import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';

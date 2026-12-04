@@ -86,35 +86,18 @@ class UpdateSource {
     String currentVersion, {
     String? country,
   }) async {
-    const local = String.fromEnvironment('KELIVO_UPDATE_MANIFEST_FILE');
+    const local = String.fromEnvironment('CUPLIVO_UPDATE_MANIFEST_FILE');
     final json = kDebugMode && local.isNotEmpty
         ? jsonDecode(await File(local).readAsString()) as Map<String, dynamic>
         : await _json(
-            Uri.https('kelivo.psycheas.top', '/release.json', {
-              'kelivo': DateTime.now().millisecondsSinceEpoch.toString(),
-            }),
+            Uri.https(
+              'api.github.com',
+              '/repos/cuplivo/cuplivo/releases/latest',
+            ),
           );
-    final manifest = UpdateManifest.fromJson(json);
+    final manifest = UpdateManifest.fromGithubRelease(json);
     if (UpdateManifest.compareVersions(manifest.version, currentVersion) <= 0) {
       return null;
-    }
-    if (platform.target == UpdateTarget.appStore) {
-      final lookup = await _json(
-        Uri.https('itunes.apple.com', '/lookup', {
-          'id': '6752122930',
-          if (country != null && country.length == 2) 'country': country,
-        }),
-      );
-      final results = lookup['results'] as List;
-      if (results.isEmpty) return null;
-      // Only announce an approved release once its corresponding store listing is live.
-      if (UpdateManifest.compareVersions(
-            results.first['version'] as String,
-            manifest.version,
-          ) !=
-          0) {
-        return null;
-      }
     }
     return manifest;
   }

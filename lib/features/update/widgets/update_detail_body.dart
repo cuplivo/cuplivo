@@ -21,12 +21,11 @@ class UpdateDetailBody extends StatelessWidget {
   final bool desktop, whatsNew;
   @override
   Widget build(BuildContext context) {
-    final (release, from, size, store) = context.select(
+    final (release, from, size) = context.select(
       (UpdateProvider u) => (
         whatsNew ? u.installed : u.release,
         whatsNew ? u.previousVersion : u.currentVersion,
         whatsNew ? 0 : u.total,
-        !whatsNew && u.platform.target == UpdateTarget.appStore,
       ),
     );
     if (release == null) return const SizedBox.shrink();
@@ -36,7 +35,6 @@ class UpdateDetailBody extends StatelessWidget {
     final meta = [
       l.appUpdateDate(DateFormat.MMMd(locale.toString()).format(release.date)),
       if (size > 0) updateSize(size),
-      if (store) 'App Store',
     ].join(' · ');
     final inset = desktop ? 24.0 : 20.0;
     final dark = cs.brightness == Brightness.dark;
@@ -64,7 +62,7 @@ class UpdateDetailBody extends StatelessWidget {
                   child: Text(
                     whatsNew
                         ? l.appUpdateNotes(release.version)
-                        : 'Kelivo ${release.version}',
+                        : 'Cuplivo ${release.version}',
                     style: TextStyle(
                       fontSize: 18,
                       height: 24 / 18,
@@ -421,22 +419,18 @@ class _UpdateActions extends StatelessWidget {
     } else {
       switch (u.phase) {
         case UpdatePhase.available:
-          final store = u.platform.target == UpdateTarget.appStore;
           final external = u.external;
           final android = u.platform.target == UpdateTarget.android;
           final action = UpdateButton(
-            store
-                ? l.appUpdateStore
-                : external
+            external
                 ? l.appUpdateReleaseLink
                 : android
                 ? l.appUpdateDownloadInstall
                 : l.appUpdateDownload,
-            external ? () => u.openRelease(store: store) : u.download,
+            external ? () => u.openRelease() : u.download,
             primary: true,
             wide: !desktop,
             icon: external ? LucideIcons.externalLink : LucideIcons.download,
-            iconAfter: store && !desktop,
           );
           if (desktop) {
             widgets.add(buttons([later, action], leading: skip));

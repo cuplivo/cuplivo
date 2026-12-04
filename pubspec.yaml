@@ -1,4 +1,4 @@
-name: Kelivo
+name: Cuplivo
 description: "An LLM chat client."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -245,6 +245,7 @@ flutter:
     - path: assets/update/windows.ps1
       platforms: [windows]
     - assets/app_icon.png
+    - assets/app_icon_about.png
     - assets/app_icon.ico
     - assets/icon_mac.png
     - assets/mermaid.min.js

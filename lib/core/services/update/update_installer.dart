@@ -52,7 +52,7 @@ class UpdateInstaller {
     try {
       final probe = await Directory(
         p.dirname(path),
-      ).createTemp('.kelivo-check-');
+      ).createTemp('.cuplivo-check-');
       await probe.delete();
       return true;
     } on FileSystemException {
@@ -109,7 +109,7 @@ class UpdateInstaller {
     String target,
     String version,
   ) async {
-    final mount = await Directory.systemTemp.createTemp('kelivo-dmg-');
+    final mount = await Directory.systemTemp.createTemp('cuplivo-dmg-');
     var mounted = false;
     try {
       try {
@@ -125,7 +125,7 @@ class UpdateInstaller {
         throw UpdateImageUnavailable(e);
       }
       mounted = true;
-      final app = Directory(p.join(mount.path, 'kelivo.app'));
+      final app = Directory(p.join(mount.path, 'cuplivo.app'));
       final source = await app.exists() ? app : mount;
       final info = p.join(source.path, 'Contents', 'Info.plist');
       Future<String> field(String plist, String key) async {
@@ -188,7 +188,7 @@ class UpdateInstaller {
         target == UpdateTarget.windowsPortable;
     final stage = await Directory(
       win ? package.parent.path : p.dirname(targetPath),
-    ).createTemp('.kelivo-update-');
+    ).createTemp('.cuplivo-update-');
     var handedOff = false;
     try {
       final helperName = win ? 'windows.ps1' : 'replace.sh';

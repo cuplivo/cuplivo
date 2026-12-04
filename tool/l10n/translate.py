@@ -23,6 +23,19 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def generator() -> str:
+    """The Flutter launcher as the shell would resolve it.
+
+    `subprocess.run(['flutter', ...])` cannot start `flutter.bat` on Windows:
+    CreateProcess looks for an executable of exactly that name and does not apply
+    PATHEXT, so the documented local `sync` died in its last step while every
+    translation had already been written. `shutil.which` reads PATHEXT, and on a
+    host without Flutter on PATH the bare name still raises the same error the
+    call used to.
+    """
+    return shutil.which('flutter') or 'flutter'
 ARB = ROOT / 'lib/l10n'
 STATE = Path(__file__).resolve().parent / 'state'
 LANGUAGES = {'ru': 'Russian', 'ko': 'Korean', 'tr': 'Turkish',
@@ -441,7 +454,7 @@ def main():
         raise RuntimeError('\n'.join(failures))
     if args.command == 'sync' and not args.no_generate:
         write(ARB/'app_zh_Hans.arb', zh)
-        subprocess.run(['flutter', 'gen-l10n'], cwd=ROOT, check=True)
+        subprocess.run([generator(), 'gen-l10n'], cwd=ROOT, check=True)
 
 
 if __name__ == '__main__':

@@ -12,13 +12,12 @@ enum UpdateTarget {
   linuxRpm,
   linuxTarGz,
   android,
-  appStore,
   releasePage;
 
   bool get isLinuxManualPackage =>
       this == linuxDeb || this == linuxRpm || this == linuxTarGz;
 
-  bool get external => this == appStore || this == releasePage;
+  bool get external => this == releasePage;
 }
 
 class UpdatePlatform {
@@ -36,7 +35,7 @@ class UpdatePlatform {
 
   static Future<UpdatePlatform> detect() async {
     const skia = bool.fromEnvironment('KELIVO_NO_IMPELLER');
-    if (Platform.isIOS) return const UpdatePlatform(UpdateTarget.appStore);
+    if (Platform.isIOS) return const UpdatePlatform(UpdateTarget.releasePage);
     if (Platform.isMacOS) {
       return const UpdatePlatform(UpdateTarget.macos, noImpeller: skia);
     }
@@ -93,7 +92,7 @@ class UpdatePlatform {
                   await mountedDir.resolveSymbolicLinks(),
                   'usr',
                   'bin',
-                  'kelivo',
+                  'cuplivo',
                 )) {
           final path = await File(image).resolveSymbolicLinks();
           if (await FileSystemEntity.type(path) != FileSystemEntityType.file) {
@@ -109,7 +108,7 @@ class UpdatePlatform {
       }
       // DEB and RPM share an install path. CI records the package format
       // beside the runner, including in portable tarballs.
-      final marker = File(p.join(p.dirname(runner), 'kelivo-package-format'));
+      final marker = File(p.join(p.dirname(runner), 'cuplivo-package-format'));
       if (!await marker.exists()) return external;
       final format = (await marker.readAsString()).trim();
       final target = switch (format) {
@@ -181,7 +180,7 @@ class UpdateManifest {
     if (version is! String ||
         !_versionPattern.hasMatch(version) ||
         build is! int ||
-        build <= 0) {
+        build < 0) {
       throw const FormatException('Invalid release identity');
     }
     final notes = json['notes'] as Map<String, dynamic>;
@@ -207,37 +206,80 @@ class UpdateManifest {
     },
   };
 
+  /// The release identity from a GitHub Releases API payload.
+  ///
+  /// The fork publishes `vX.Y.Z` tags and its assets carry the build number, so
+  /// the build is read from the first asset that names one; a release whose
+  /// assets name none is still a valid identity, and the filename pattern then
+  /// drops the build instead of inventing it. The body is published bilingual
+  /// (Chinese block first, English second), so it is shown as one section in
+  /// both languages rather than parsed apart.
+  factory UpdateManifest.fromGithubRelease(Map<String, dynamic> json) {
+    final tag = (json['tag_name'] ?? '').toString();
+    final version = tag.startsWith('v') ? tag.substring(1) : tag;
+    if (!_versionPattern.hasMatch(version)) {
+      throw const FormatException('Invalid release identity');
+    }
+    final assets = (json['assets'] as List?) ?? const [];
+    var build = 0;
+    for (final asset in assets) {
+      if (asset is! Map) continue;
+      final match = RegExp(
+        r'\+(\d+)',
+      ).firstMatch((asset['name'] ?? '').toString());
+      if (match != null) {
+        build = int.parse(match.group(1)!);
+        break;
+      }
+    }
+    final body = (json['body'] ?? '').toString().trimRight();
+    final sections = [
+      UpdateNoteSection(null, [
+        for (final line in body.split('\n')) line.trimRight(),
+      ]),
+    ];
+    return UpdateManifest(
+      version: version,
+      build: build,
+      date:
+          DateTime.tryParse((json['published_at'] ?? '').toString())?.toUtc() ??
+          DateTime.now().toUtc(),
+      notes: {'zh': sections, 'en': sections},
+    );
+  }
+
   String? filename(UpdatePlatform platform) {
-    final id = '$version+$build';
+    final id = build > 0 ? '$version+$build' : version;
     final suffix = platform.noImpeller ? '-NoImpeller' : '';
     return switch (platform.target) {
-      UpdateTarget.macos => 'Kelivo_macos_$id$suffix.dmg',
-      UpdateTarget.windowsSetup => 'Kelivo_windows_$id${suffix}_setup.exe',
-      UpdateTarget.windowsPortable => 'Kelivo_windows_$id$suffix.zip',
+      UpdateTarget.macos => 'Cuplivo_macos_$id$suffix.dmg',
+      UpdateTarget.windowsSetup => 'Cuplivo_windows_$id${suffix}_setup.exe',
+      UpdateTarget.windowsPortable => 'Cuplivo_windows_$id$suffix.zip',
       UpdateTarget.linuxAppImage =>
-        'Kelivo-$id$suffix-${platform.arch}.AppImage',
-      UpdateTarget.linuxDeb => 'Kelivo_linux_$id${suffix}_${platform.arch}.deb',
-      UpdateTarget.linuxRpm => 'Kelivo_linux_$id$suffix.rpm',
-      UpdateTarget.linuxTarGz => 'Kelivo_linux_$id$suffix.tar.gz',
-      UpdateTarget.android => 'Kelivo_android_${id}_${platform.arch}.apk',
-      UpdateTarget.appStore || UpdateTarget.releasePage => null,
+        'Cuplivo-$id$suffix-${platform.arch}.AppImage',
+      UpdateTarget.linuxDeb =>
+        'Cuplivo_linux_$id${suffix}_${platform.arch}.deb',
+      UpdateTarget.linuxRpm => 'Cuplivo_linux_$id$suffix.rpm',
+      UpdateTarget.linuxTarGz => 'Cuplivo_linux_$id$suffix.tar.gz',
+      UpdateTarget.android => 'Cuplivo_android_${id}_${platform.arch}.apk',
+      UpdateTarget.releasePage => null,
     };
   }
 
   Uri get releasePage =>
-      Uri.https('github.com', '/Chevey339/kelivo/releases/tag/v$version');
-  static final downloadPage = Uri.https('kelivo.psycheas.top', '/downloads');
-  static final appStore = Uri.https('apps.apple.com', '/app/id6752122930');
+      Uri.https('github.com', '/cuplivo/cuplivo/releases/tag/v$version');
+
+  /// Where a build this app cannot install itself is downloaded from.
+  static final releases = Uri.https('github.com', '/cuplivo/cuplivo/releases');
+
   List<Uri> packageUrls(UpdatePlatform platform) {
     final name = filename(platform);
     if (name == null) return const [];
     return [
-      Uri.https('kelivo.psycheas.top', '/dl/v$version/$name'),
-      if (!platform.target.isLinuxManualPackage)
-        Uri.https(
-          'github.com',
-          '/Chevey339/kelivo/releases/download/v$version/$name',
-        ),
+      Uri.https(
+        'github.com',
+        '/cuplivo/cuplivo/releases/download/v$version/$name',
+      ),
     ];
   }
 }

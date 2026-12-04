@@ -14,29 +14,6 @@ class ApiKeyManager {
   ApiKeyManager._internal();
 
   static const _builtInKeyMask = 'kelivo';
-  static const _kelivoPayload = <int>[
-    24,
-    14,
-    65,
-    2,
-    69,
-    3,
-    2,
-    19,
-    92,
-    54,
-    41,
-    12,
-    3,
-    81,
-    91,
-    54,
-    41,
-    9,
-    25,
-    86,
-    95,
-  ];
 
   static const _seanTrialPayload = <int>[
     24,
@@ -109,7 +86,6 @@ class ApiKeyManager {
       return provider.apiKey;
     }
     final payload = switch (uri.host) {
-      'api.psycheas.top' => _kelivoPayload,
       'speed.toter.me'
           when provider.id == 'Sean AI' &&
               provider.providerType == ProviderKind.openai &&

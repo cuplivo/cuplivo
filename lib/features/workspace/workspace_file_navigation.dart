@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:Kelivo/core/models/workspace_file_owner.dart';
+import 'package:Cuplivo/core/models/workspace_file_owner.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';

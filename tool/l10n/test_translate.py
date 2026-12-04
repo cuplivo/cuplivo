@@ -49,6 +49,16 @@ class TranslationContractTest(unittest.TestCase):
             self.assertEqual(payload['thinking'], {'type': 'disabled'})
             self.assertEqual(client.tokens, 20)
 
+    def test_generator_is_the_launcher_the_path_resolves(self):
+        # Windows ships Flutter as `flutter.bat`, which CreateProcess cannot start
+        # from the bare name; the resolver is what keeps `sync` finishing there.
+        with patch.object(translate.shutil, 'which', return_value=None):
+            self.assertEqual(translate.generator(), 'flutter')
+        with patch.object(
+            translate.shutil, 'which', return_value='C:/flutter/bin/flutter.bat'
+        ):
+            self.assertEqual(translate.generator(), 'C:/flutter/bin/flutter.bat')
+
     def test_flutter_parser_handles_nested_literals_and_rejects_broken_contracts(self):
         en = {
             'valid': '{count, plural, =1{It} other{They}}',

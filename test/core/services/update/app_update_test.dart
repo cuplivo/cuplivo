@@ -7,11 +7,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Kelivo/core/providers/update_provider.dart';
-import 'package:Kelivo/core/services/update/update_manifest.dart';
-import 'package:Kelivo/core/services/update/update_downloader.dart';
-import 'package:Kelivo/core/services/update/update_installer.dart';
-import 'package:Kelivo/core/services/update/update_source.dart';
+import 'package:Cuplivo/core/providers/update_provider.dart';
+import 'package:Cuplivo/core/services/update/update_manifest.dart';
+import 'package:Cuplivo/core/services/update/update_downloader.dart';
+import 'package:Cuplivo/core/services/update/update_installer.dart';
+import 'package:Cuplivo/core/services/update/update_source.dart';
 
 final manifestJson = {
   'version': '1.3.7',
@@ -30,6 +30,14 @@ final manifestJson = {
       },
     ],
   },
+};
+final githubReleaseJson = {
+  'tag_name': 'v1.3.7',
+  'published_at': '2026-11-22T00:00:00Z',
+  'body': '新增\n- 分组\n\nNew\n- Groups',
+  'assets': [
+    {'name': 'Cuplivo_macos_1.3.7+89.dmg'},
+  ],
 };
 final release = UpdateManifest.fromJson(manifestJson);
 final urls = release.packageUrls(const UpdatePlatform(UpdateTarget.macos));
@@ -159,10 +167,6 @@ void main() {
         () => UpdateManifest.fromJson({'latest': manifestJson}),
         throwsFormatException,
       );
-      expect(
-        () => UpdateManifest.fromJson({...manifestJson, 'build': 0}),
-        throwsFormatException,
-      );
     },
   );
   test(
@@ -172,22 +176,22 @@ void main() {
         release.filename(
           const UpdatePlatform(UpdateTarget.macos, noImpeller: true),
         ),
-        'Kelivo_macos_1.3.7+89-NoImpeller.dmg',
+        'Cuplivo_macos_1.3.7+89-NoImpeller.dmg',
       );
       expect(
         release.filename(const UpdatePlatform(UpdateTarget.windowsSetup)),
-        'Kelivo_windows_1.3.7+89_setup.exe',
+        'Cuplivo_windows_1.3.7+89_setup.exe',
       );
       expect(
         release.filename(
           const UpdatePlatform(UpdateTarget.windowsPortable, noImpeller: true),
         ),
-        'Kelivo_windows_1.3.7+89-NoImpeller.zip',
+        'Cuplivo_windows_1.3.7+89-NoImpeller.zip',
       );
       for (final abi in ['arm64-v8a', 'armeabi-v7a', 'x86_64']) {
         expect(
           release.filename(UpdatePlatform(UpdateTarget.android, arch: abi)),
-          'Kelivo_android_1.3.7+89_$abi.apk',
+          'Cuplivo_android_1.3.7+89_$abi.apk',
         );
       }
       for (final arch in ['x86_64', 'aarch64']) {
@@ -199,50 +203,32 @@ void main() {
               noImpeller: true,
             ),
           ),
-          'Kelivo-1.3.7+89-NoImpeller-$arch.AppImage',
+          'Cuplivo-1.3.7+89-NoImpeller-$arch.AppImage',
         );
       }
-      for (final t in [UpdateTarget.appStore, UpdateTarget.releasePage]) {
-        expect(release.filename(UpdatePlatform(t)), isNull);
-      }
-      expect(urls.map((u) => u.scheme), ['https', 'https']);
-      expect(urls.last.host, 'github.com');
-      expect(urls.first.pathSegments.last, 'Kelivo_macos_1.3.7+89.dmg');
-    },
-  );
-  test(
-    'store approval and manual release must agree; equal versions never install',
-    () async {
-      var store = '1.3.6';
-      final adapter = _Adapter(
-        (o) => body(
-          jsonEncode(
-            o.uri.host == 'itunes.apple.com'
-                ? {
-                    'results': [
-                      {'version': store},
-                    ],
-                  }
-                : manifestJson,
-          ),
-        ),
+      expect(
+        release.filename(const UpdatePlatform(UpdateTarget.releasePage)),
+        isNull,
       );
-      final source = UpdateSource(_network(adapter));
-      const platform = UpdatePlatform(UpdateTarget.appStore);
-      expect(await source.check(platform, '1.3.5'), isNull);
-      store = '1.3.7';
-      expect((await source.check(platform, '1.3.5'))!.version, store);
-      final count = adapter.requests.length;
-      expect(await source.check(platform, '1.3.7'), isNull);
-      expect(adapter.requests.length, count + 1);
+      expect(urls.single.scheme, 'https');
+      expect(urls.single.host, 'github.com');
+      expect(urls.single.pathSegments.last, 'Cuplivo_macos_1.3.7+89.dmg');
     },
   );
+  test('the fork release is announced only when it is newer', () async {
+    final adapter = _Adapter((_) => body(jsonEncode(githubReleaseJson)));
+    final source = UpdateSource(_network(adapter));
+    const platform = UpdatePlatform(UpdateTarget.releasePage);
+    expect((await source.check(platform, '1.3.5'))!.version, '1.3.7');
+    final count = adapter.requests.length;
+    expect(await source.check(platform, '1.3.7'), isNull);
+    expect(adapter.requests.length, count + 1);
+  });
   test(
-    'HEAD follows secure redirects, falls back for missing mirrored assets, rejects missing size',
+    'HEAD follows secure redirects and rejects a response without a size',
     () async {
       final adapter = _Adapter(
         (o) => switch (o.uri.host) {
-          'kelivo.psycheas.top' => body('', 404),
           'github.com' => body('', 302, {
             'location': ['https://cdn.example/file'],
           }),
@@ -252,7 +238,7 @@ void main() {
         },
       );
       expect(await UpdateSource(_network(adapter)).packageSize(urls), 12);
-      expect(adapter.requests.map((o) => o.method), ['HEAD', 'HEAD', 'HEAD']);
+      expect(adapter.requests.map((o) => o.method), ['HEAD', 'HEAD']);
       expect(
         UpdateSource(_network(_Adapter((_) => body('')))).packageSize(urls),
         throwsA(isA<HttpException>()),
@@ -349,19 +335,15 @@ void main() {
       }
     },
   );
-  test('mirror HTML fallback applies to GET and preserves Range', () async {
+  test('an HTML error page is never accepted as the package', () async {
     await part.writeAsString('abc');
     final a = _Adapter(
-      (o) => o.uri.host == urls.first.host
-          ? body('unavailable', 200, {
-              'content-type': ['text/html'],
-            })
-          : body('def', 206, {
-              'content-range': ['bytes 3-5/6'],
-            }),
+      (_) => body('unavailable', 200, {
+        'content-type': ['text/html'],
+      }),
     );
-    expect(await (await fetch(a)).readAsString(), 'abcdef');
-    expect(a.requests.last.headers['range'], 'bytes=3-');
+    await expectLater(fetch(a), throwsA(anything));
+    expect(await file.exists(), false);
   });
   test(
     'provider checks without downloading, restores offline, guards restart, and consumes successful update once',
@@ -369,8 +351,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       version('1.3.6');
       final a = _Adapter(
-        (o) => o.uri.path == '/release.json'
-            ? body(jsonEncode(manifestJson))
+        (o) => o.uri.host == 'api.github.com'
+            ? body(jsonEncode(githubReleaseJson))
             : o.method == 'HEAD'
             ? body('', 200, {
                 'content-length': ['6'],
@@ -446,8 +428,8 @@ void main() {
       final started = Completer<void>(), finish = Completer<void>();
       var first = true;
       final a = _Adapter((o) async {
-        if (o.uri.path == '/release.json') {
-          return body(jsonEncode(manifestJson));
+        if (o.uri.host == 'api.github.com') {
+          return body(jsonEncode(githubReleaseJson));
         }
         if (o.method == 'HEAD') {
           return body('', 200, {
@@ -488,11 +470,11 @@ void main() {
       version('1.3.6');
       var mirrored = false;
       final adapter = _Adapter((o) {
-        expect(o.uri.host, 'kelivo.psycheas.top');
-        if (o.uri.path == '/release.json') {
-          return body(jsonEncode(manifestJson));
+        expect(o.uri.host, anyOf('api.github.com', 'github.com'));
+        if (o.uri.host == 'api.github.com') {
+          return body(jsonEncode(githubReleaseJson));
         }
-        expect(o.uri.pathSegments.last, 'Kelivo_linux_1.3.7+89_arm64.deb');
+        expect(o.uri.pathSegments.last, 'Cuplivo_linux_1.3.7+89_arm64.deb');
         if (!mirrored) return body('', 404);
         return o.method == 'HEAD'
             ? body('', 200, {
@@ -517,7 +499,7 @@ void main() {
       await u.openRelease();
       expect(
         installer.link.toString(),
-        'https://kelivo.psycheas.top/downloads',
+        'https://github.com/cuplivo/cuplivo/releases',
       );
       mirrored = true;
       await u.checkForUpdates(manual: true);
@@ -547,8 +529,8 @@ void main() {
       var available = false;
       final http = _network(
         _Adapter(
-          (o) => o.uri.path == '/release.json'
-              ? body(jsonEncode(manifestJson))
+          (o) => o.uri.host == 'api.github.com'
+              ? body(jsonEncode(githubReleaseJson))
               : available
               ? body('', 200, {
                   'content-length': ['6'],
@@ -578,8 +560,8 @@ void main() {
       version('1.3.6');
       final http = _network(
         _Adapter(
-          (o) => o.uri.path == '/release.json'
-              ? body(jsonEncode(manifestJson))
+          (o) => o.uri.host == 'api.github.com'
+              ? body(jsonEncode(githubReleaseJson))
               : o.method == 'HEAD'
               ? body('', 200, {
                   'content-length': ['6'],
@@ -628,8 +610,8 @@ void main() {
       final ranges = <String?>[];
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.host == 'api.github.com') {
+            return body(jsonEncode(githubReleaseJson));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -669,7 +651,7 @@ void main() {
       var calls = 0, bytes = 0;
       final http = _network(
         _Adapter((o) async {
-          if (o.uri.path == '/release.json') {
+          if (o.uri.host == 'api.github.com') {
             calls++;
             if (calls == 2) {
               entered.complete();
@@ -678,8 +660,8 @@ void main() {
             return body(
               jsonEncode(
                 calls == 1
-                    ? manifestJson
-                    : {...manifestJson, 'version': '1.3.6'},
+                    ? githubReleaseJson
+                    : {...githubReleaseJson, 'tag_name': 'v1.3.6'},
               ),
             );
           }
@@ -728,8 +710,8 @@ void main() {
       final http = _network(
         _Adapter((o) {
           if (offline) throw const SocketException('Offline');
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.host == 'api.github.com') {
+            return body(jsonEncode(githubReleaseJson));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -765,8 +747,8 @@ void main() {
       var gets = 0;
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.host == 'api.github.com') {
+            return body(jsonEncode(githubReleaseJson));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -807,8 +789,8 @@ void main() {
       final entered = Completer<void>(), wait = Completer<void>();
       final http = _network(
         _Adapter((o) async {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.host == 'api.github.com') {
+            return body(jsonEncode(githubReleaseJson));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -846,8 +828,8 @@ void main() {
       var size = 6;
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.host == 'api.github.com') {
+            return body(jsonEncode(githubReleaseJson));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -906,8 +888,8 @@ void main() {
       var gets = 0;
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.host == 'api.github.com') {
+            return body(jsonEncode(githubReleaseJson));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {

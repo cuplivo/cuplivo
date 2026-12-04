@@ -3,7 +3,7 @@ import '../../../core/providers/external_backup_auto_provider.dart';
 import '../../../core/services/backup/backup_folder_access.dart';
 import '../../../core/services/backup/backup_secure_password_store.dart';
 import '../../backup/backup_restore_error_message.dart';
-import 'package:Kelivo/features/chat/widgets/tool_permission_widgets.dart';
+import 'package:Cuplivo/features/chat/widgets/tool_permission_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals;
@@ -60,7 +60,7 @@ import 'sidebar_user_bar.dart';
 import 'mobile_sidebar_entries.dart';
 import 'mobile_sidebar_layout.dart';
 import 'mobile_sidebar_search.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
 

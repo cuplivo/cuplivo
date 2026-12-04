@@ -4,7 +4,7 @@ import '../models/stats_models.dart';
 import '../utils/stats_format.dart';
 import 'stats_labels.dart';
 import 'stats_section_card.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// Where the tokens went: fresh input, cache reads and writes, output.
 class StatsCompositionCard extends StatelessWidget {

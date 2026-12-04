@@ -47,10 +47,10 @@ class UpdateProvider extends ChangeNotifier {
     exit(0);
   }
 
-  static const _snapshotKey = 'kelivo_update_release';
-  static const _skippedKey = 'kelivo_update_skipped';
-  static const _invalidKey = 'kelivo_update_invalid_asset';
-  static const _lastCheckKey = 'kelivo_update_last_check';
+  static const _snapshotKey = 'cuplivo_update_release';
+  static const _skippedKey = 'cuplivo_update_skipped';
+  static const _invalidKey = 'cuplivo_update_invalid_asset';
+  static const _lastCheckKey = 'cuplivo_update_last_check';
   late SharedPreferences _prefs;
   UpdatePlatform platform = const UpdatePlatform(UpdateTarget.releasePage);
   String currentVersion = '';
@@ -383,10 +383,8 @@ class UpdateProvider extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> openRelease({bool store = false, UpdateManifest? info}) async {
-    final url = store
-        ? UpdateManifest.appStore
-        : info?.releasePage ?? UpdateManifest.downloadPage;
+  Future<void> openRelease({UpdateManifest? info}) async {
+    final url = info?.releasePage ?? UpdateManifest.releases;
     try {
       openFailed = !await installer.openLink(url);
     } catch (_) {

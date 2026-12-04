@@ -11,14 +11,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Kelivo/core/providers/update_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/update/update_installer.dart';
-import 'package:Kelivo/core/services/update/update_manifest.dart';
-import 'package:Kelivo/features/update/widgets/update_card.dart';
-import 'package:Kelivo/features/update/pages/update_details.dart';
-import 'package:Kelivo/features/update/widgets/update_settings_section.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/providers/update_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/update/update_installer.dart';
+import 'package:Cuplivo/core/services/update/update_manifest.dart';
+import 'package:Cuplivo/features/update/widgets/update_card.dart';
+import 'package:Cuplivo/features/update/pages/update_details.dart';
+import 'package:Cuplivo/features/update/widgets/update_settings_section.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 
 class _Installer extends UpdateInstaller {
   int permissions = 0;
@@ -52,7 +52,7 @@ class _Update extends UpdateProvider {
     check = UpdateCheck.found;
     total = 6000000;
   }
-  bool storeOpened = false, forced = false;
+  bool released = false, forced = false;
   String? openedVersion;
   int installs = 0, downloads = 0;
   void setPhase(UpdatePhase p) {
@@ -77,8 +77,8 @@ class _Update extends UpdateProvider {
   @override
   void cancelDownload() => setPhase(UpdatePhase.available);
   @override
-  Future<void> openRelease({bool store = false, UpdateManifest? info}) async {
-    storeOpened = store;
+  Future<void> openRelease({UpdateManifest? info}) async {
+    released = true;
     openedVersion = (info ?? release)?.version;
   }
 
@@ -113,11 +113,7 @@ Future<void> _pumpUpdate(
       ],
       child: MaterialApp(
         theme: ThemeData(
-          platform: desktop
-              ? TargetPlatform.macOS
-              : u.platform.target == UpdateTarget.appStore
-              ? TargetPlatform.iOS
-              : TargetPlatform.android,
+          platform: desktop ? TargetPlatform.macOS : TargetPlatform.android,
         ),
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -145,7 +141,7 @@ void main() {
       await _pumpUpdate(t, u);
       await t.tap(find.text('New version 1.3.7'));
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
       expect(find.text('New'), findsOneWidget);
       await t.drag(find.byType(ListView), const Offset(0, -1500));
       await t.pumpAndSettle();
@@ -176,7 +172,7 @@ void main() {
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+    expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
     expect(u.downloads, 0);
     Focus.of(t.element(find.text('Download update'))).requestFocus();
     await t.pump();
@@ -197,7 +193,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 75));
     await t.tapAt(const Offset(16, 16));
     await t.pumpAndSettle();
-    expect(find.text('Kelivo 1.3.7'), findsNothing);
+    expect(find.text('Cuplivo 1.3.7'), findsNothing);
     await t.tap(card);
     await t.pumpAndSettle();
     await t.tap(find.text('Download update'));
@@ -278,9 +274,9 @@ void main() {
   }
 
   testWidgets(
-    'small sheets keep the store action in reach while reading long notes with large text',
+    'small sheets keep the release link in reach while reading long notes with large text',
     (t) async {
-      final u = _Update(UpdateTarget.appStore);
+      final u = _Update(UpdateTarget.releasePage);
       await _pumpUpdate(t, u, desktop: false);
       t.view.physicalSize = const Size(390, 380);
       t.platformDispatcher.textScaleFactorTestValue = 1.8;
@@ -288,12 +284,12 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('New version 1.3.7'));
       await t.pumpAndSettle();
-      final store = find.text(
+      final link = find.text(
         AppLocalizations.of(
-          t.element(find.text('Kelivo 1.3.7')),
-        )!.appUpdateStore,
+          t.element(find.text('Cuplivo 1.3.7')),
+        )!.appUpdateReleaseLink,
       );
-      expect(store.hitTestable(), findsOneWidget);
+      expect(link.hitTestable(), findsOneWidget);
       await t.scrollUntilVisible(
         find.text('Release note 39'),
         165,
@@ -301,9 +297,9 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.text('Release note 39').hitTestable(), findsOneWidget);
-      await t.tap(store.hitTestable());
+      await t.tap(link.hitTestable());
       await t.pumpAndSettle();
-      expect(u.storeOpened, isTrue);
+      expect(u.released, isTrue);
     },
   );
 
@@ -371,31 +367,35 @@ void main() {
       expect(u.installs, 1);
       u.setPhase(UpdatePhase.failed);
       await t.pumpAndSettle();
-      expect(find.text('Download from the Kelivo website'), findsOneWidget);
+      expect(find.text('Download from the Cuplivo website'), findsOneWidget);
       await t.tap(find.text('Resume download'));
       await t.pumpAndSettle();
       expect(u.downloads, 1);
     },
   );
-  testWidgets('iOS opens the store from the mobile sheet with Chinese notes', (
-    t,
-  ) async {
-    final u = _Update(UpdateTarget.appStore);
-    await _pumpUpdate(
-      t,
-      u,
-      desktop: false,
-      locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-    );
-    await t.tap(find.byType(UpdateCard));
-    await t.pumpAndSettle();
-    expect(find.text('中文更新说明'), findsOneWidget);
-    final l = AppLocalizations.of(t.element(find.text('中文更新说明')))!;
-    await t.tap(find.text(l.appUpdateStore));
-    await t.pumpAndSettle();
-    expect(u.storeOpened, true);
-    expect(u.downloads, 0);
-  });
+  testWidgets(
+    'an external target opens the release page from the mobile sheet with Chinese notes',
+    (t) async {
+      final u = _Update(UpdateTarget.releasePage);
+      await _pumpUpdate(
+        t,
+        u,
+        desktop: false,
+        locale: const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+        ),
+      );
+      await t.tap(find.byType(UpdateCard));
+      await t.pumpAndSettle();
+      expect(find.text('中文更新说明'), findsOneWidget);
+      final l = AppLocalizations.of(t.element(find.text('中文更新说明')))!;
+      await t.tap(find.text(l.appUpdateReleaseLink));
+      await t.pumpAndSettle();
+      expect(u.released, true);
+      expect(u.downloads, 0);
+    },
+  );
   testWidgets(
     'Android permission explanation can be dismissed and granted before handing off',
     (t) async {
@@ -403,7 +403,7 @@ void main() {
       await _pumpUpdate(t, u, desktop: false);
       await t.tap(find.text('Install'));
       await t.pumpAndSettle();
-      expect(find.text('Allow Kelivo to install updates'), findsOneWidget);
+      expect(find.text('Allow Cuplivo to install updates'), findsOneWidget);
       await t.tap(find.text('Not now'));
       await t.pumpAndSettle();
       expect(u.installs, 0);
@@ -446,8 +446,9 @@ void main() {
         final settings = SettingsProvider(createBusinessTestPreferences());
         await settings.loaded;
         addTearDown(settings.dispose);
-        final u = _Update(desktop ? UpdateTarget.macos : UpdateTarget.appStore)
-          ..lastCheck = DateTime.now().subtract(const Duration(minutes: 10));
+        final u = _Update(
+          desktop ? UpdateTarget.macos : UpdateTarget.releasePage,
+        )..lastCheck = DateTime.now().subtract(const Duration(minutes: 10));
         await _pumpUpdate(
           t,
           u,
@@ -466,7 +467,7 @@ void main() {
         final actionY = t.getCenter(find.text(l.appUpdateView)).dy;
         await t.tapAt(Offset(right - 24, actionY));
         await t.pumpAndSettle();
-        expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+        expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
         expect(u.check, UpdateCheck.found);
       },
     );
@@ -496,13 +497,13 @@ void main() {
       );
       await t.tap(find.text('See what changed'));
       await t.pumpAndSettle();
-      expect(find.text('What’s new in Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('What’s new in Cuplivo 1.3.7'), findsOneWidget);
       expect(find.text('1.3.6 → 1.3.7'), findsOneWidget);
       expect(find.text('Download update'), findsNothing);
       u.release = null;
       u.setPhase(UpdatePhase.idle);
       await t.pumpAndSettle();
-      expect(find.text('What’s new in Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('What’s new in Cuplivo 1.3.7'), findsOneWidget);
       await t.tap(find.text('See full release on GitHub'));
       await t.pumpAndSettle();
       expect(u.openedVersion, '1.3.7');
@@ -543,7 +544,7 @@ void main() {
       expect(find.text('1.3.7 available'), findsOneWidget);
       await t.tap(find.text('View'));
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
     },
   );
   testWidgets(
@@ -554,11 +555,11 @@ void main() {
       final barriers = find.byType(ModalBarrier).evaluate().length;
       await t.tap(find.text('New version 1.3.7'));
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+      expect(find.text('Cuplivo 1.3.7'), findsOneWidget);
       u.release = null;
       u.setPhase(UpdatePhase.idle);
       await t.pumpAndSettle();
-      expect(find.text('Kelivo 1.3.7'), findsNothing);
+      expect(find.text('Cuplivo 1.3.7'), findsNothing);
       expect(find.byType(ModalBarrier).evaluate().length, barriers);
     },
   );

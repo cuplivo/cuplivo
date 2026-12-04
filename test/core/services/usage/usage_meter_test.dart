@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/core/models/token_usage.dart';
-import 'package:Kelivo/core/models/usage_event.dart';
-import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
-import 'package:Kelivo/core/services/usage/usage_meter.dart';
-import 'package:Kelivo/core/utils/model_cost.dart';
+import 'package:Cuplivo/core/models/token_usage.dart';
+import 'package:Cuplivo/core/models/usage_event.dart';
+import 'package:Cuplivo/core/services/api/stream/stream_chunk.dart';
+import 'package:Cuplivo/core/services/usage/usage_meter.dart';
+import 'package:Cuplivo/core/utils/model_cost.dart';
 
 void main() {
   late List<UsageEvent> events;

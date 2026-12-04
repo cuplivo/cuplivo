@@ -5,7 +5,7 @@ import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../theme/app_semantic_colors.dart';
 
-const updateDetailsRouteName = 'kelivo-update-details';
+const updateDetailsRouteName = 'cuplivo-update-details';
 const updateDetailsIconSize = 52.0;
 
 ResizeImage updateDetailsIcon(BuildContext context) => ResizeImage(

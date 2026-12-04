@@ -54,6 +54,7 @@ import '../../utils/sandbox_path_resolver.dart';
 import '../../utils/kelivo_file_uri.dart';
 import '../models/memory_entry.dart';
 import '../models/user_profile_field.dart';
+import '../models/workspace_binding.dart';
 import 'app_database.dart';
 import 'media_repository.dart';
 import 'usage_ledger_repository.dart';
@@ -6283,6 +6284,11 @@ FROM conversation_rows;
     final row = await syncReadConversationRow(id);
     if (row == null) return null;
     row.removeWhere((key, _) => _syncLocalConversationColumns.contains(key));
+    // The grant lives in the bag, not in a column, so the column strip above
+    // cannot reach it: a peer that received `tools.permission_mode` would have
+    // approved its own tools on this device's say-so. The applier puts the local
+    // keys back on arrival (see [_mergeLocalExtras]).
+    row['extras_json'] = _extrasWithoutLocalKeys(row['extras_json']);
     return row;
   }
 
@@ -6565,6 +6571,20 @@ FROM conversation_rows;
         );
         conversationRow = Map<String, dynamic>.from(merge.winner);
         conversationRowChanged = merge.incomingWon;
+
+        // The grant says *this* device approved, so the wire never carries it —
+        // but the bag that just won is the peer's, and writing it verbatim
+        // would erase the approval here. Ours goes back key by key, and only
+        // while the winner names the same workspace binding the approval was
+        // issued against.
+        conversationRow['extras_json'] = _mergeLocalExtras(
+          incoming: conversationRow['extras_json'],
+          local: localConversation['extras_json'],
+          restore: _sameWorkspaceBinding(
+            winner: conversationRow,
+            local: localConversation,
+          ),
+        );
 
         // The extraction watermark is a fact about the conversation, not about
         // this device: the memory entries travel, so a message the peer already
@@ -10063,6 +10083,47 @@ FROM conversation_rows;
     extras.removeWhere((key, _) => syncLocalExtrasKeys.contains(key));
     return jsonEncode(extras);
   }
+
+  /// [incoming] extras with this device's keys put back from [local].
+  ///
+  /// Key by key, never column by column: everything else in the bag — the title
+  /// flags, `workspace.id`, the binding's folder — is shared state and has to
+  /// follow the winner. [restore] is false when the winner named a different
+  /// workspace — see [_sameWorkspaceBinding].
+  static String _mergeLocalExtras({
+    required Object? incoming,
+    required Object? local,
+    required bool restore,
+  }) {
+    final theirs = _decodeExtrasObject(incoming);
+    // Unreadable extras take no decision here: keep what this device has rather
+    // than overwrite it from a value nothing can read.
+    if (theirs == null) {
+      debugPrint(
+        '[sync] peer extras are not a JSON object; keeping the local bag',
+      );
+      return local is String ? local : '{}';
+    }
+    final mine = _decodeExtrasObject(local) ?? <String, dynamic>{};
+    for (final key in syncLocalExtrasKeys) {
+      theirs.remove(key);
+      if (restore && mine.containsKey(key)) theirs[key] = mine[key];
+    }
+    return jsonEncode(theirs);
+  }
+
+  /// Whether [winner] and [local] name the same workspace binding.
+  ///
+  /// A grant is issued against the conversation *and* its binding: writing a
+  /// binding clears it on this device (`WorkspaceBinding.applyTo`), so restoring
+  /// one across a rebind would carry an approval to a workspace the user never
+  /// approved.
+  static bool _sameWorkspaceBinding({
+    required Map<String, dynamic> winner,
+    required Map<String, dynamic> local,
+  }) =>
+      _decodeExtrasObject(winner['extras_json'])?[WorkspaceBinding.keyId] ==
+      _decodeExtrasObject(local['extras_json'])?[WorkspaceBinding.keyId];
 
   static const _reasoningTokensExtraKey = 'tokens.reasoning';
   static const _cacheWriteTokensExtraKey = 'tokens.cacheWrite';

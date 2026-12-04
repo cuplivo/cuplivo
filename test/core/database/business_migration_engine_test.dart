@@ -322,6 +322,25 @@ void main() {
                       'installedAt': '2026-09-08T00:00:00Z',
                       'updatedAt': '2026-09-08T00:00:00Z',
                     },
+                    // v1.3.8's two compression kinds carry more than an id: a
+                    // template is a prompt the summariser is given, a recipe names
+                    // one and pins the plan it applies.
+                    if (kind == BusinessEntityKind.compressionTemplate) ...{
+                      'name': 'Template',
+                      'prompt': 'Summarise the conversation.',
+                      'formatVersion': 1,
+                    },
+                    if (kind == BusinessEntityKind.compressionRecipe) ...{
+                      'name': 'Recipe',
+                      'formatVersion': 1,
+                      'template': <String, dynamic>{
+                        'formatVersion': 1,
+                        'id': 'template-a',
+                        'name': 'Template',
+                        'prompt': 'Summarise the conversation.',
+                      },
+                      'settings': <String, dynamic>{},
+                    },
                     'opaque': kind.name,
                   },
               ]),

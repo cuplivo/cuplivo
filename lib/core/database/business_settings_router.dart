@@ -1580,10 +1580,6 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.newDeviceConfiguration,
     ),
-    'restore_archive_prune_cold_starts_v1': KeyRule(
-      KeyPolicy.backupOnly,
-      PolicyReason.newDeviceConfiguration,
-    ),
     'theme_custom_primary_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.newDeviceConfiguration,

@@ -707,24 +707,35 @@ final class RecycleService {
       final archivedExtras = archivedRow['extras_json'];
       final archivedUpdatedAtUs =
           (archivedRow['updated_at'] as num?)?.toInt() ?? now;
+      // A restore is a fresh local write, not a resurrection of the clock it was
+      // deleted with: the row comes back at the top of the list the user just
+      // restored it into. The sync clock steps over both the archived clock and
+      // the new display one — the row is gone locally (this is the restore), so
+      // its archived key is the floor, and the next session must be able to tell
+      // "written here since the agreement" from "untouched here", or
+      // `copyWrittenSinceAgreement` reads the restore as the old deletion and
+      // deletes the conversation again.
+      final restoredAtUs = archivedUpdatedAtUs >= now
+          ? archivedUpdatedAtUs + 1
+          : now;
       final restoredExtras = withSyncClock(
         archivedExtras,
         nextSyncClock(
           nowUs: now,
           currentUs: syncClockOf(archivedExtras),
-          updatedAtUs: archivedUpdatedAtUs,
+          updatedAtUs: restoredAtUs,
         ),
       );
       await _insertRow(
         'conversation_rows',
         archivedRow,
         conflictTarget: const ['id'],
-        overrides: restoredExtras == null
-            // The bag is not a JSON object, so there is no key to stamp and the
-            // reader falls back to `updated_at`: this is the one restore that
-            // still has to move the display clock to be visible to sync at all.
-            ? <String, Object?>{'updated_at': now}
-            : <String, Object?>{'extras_json': restoredExtras},
+        overrides: <String, Object?>{
+          'updated_at': restoredAtUs,
+          // The bag is not a JSON object: there is no key to stamp, and the
+          // reader falls back to `updated_at`, which just moved.
+          if (restoredExtras != null) 'extras_json': restoredExtras,
+        },
       );
       for (final row in tables['message_rows'] ?? const []) {
         // A conversation deleted mid-stream leaves a streaming flag behind;

@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:Kelivo/core/database/chat_database_repository.dart';
-import 'package:Kelivo/core/models/compression_config.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/desktop/desktop_settings_page.dart';
-import 'package:Kelivo/desktop/setting/default_model_pane.dart';
-import 'package:Kelivo/features/chat/widgets/compression_settings_page.dart';
-import 'package:Kelivo/features/chat/widgets/compression_template_library.dart';
-import 'package:Kelivo/features/model/pages/default_model_page.dart';
-import 'package:Kelivo/features/settings/pages/settings_page.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/models/compression_config.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/desktop/desktop_settings_page.dart';
+import 'package:Cuplivo/desktop/setting/default_model_pane.dart';
+import 'package:Cuplivo/features/chat/widgets/compression_settings_page.dart';
+import 'package:Cuplivo/features/chat/widgets/compression_template_library.dart';
+import 'package:Cuplivo/features/model/pages/default_model_page.dart';
+import 'package:Cuplivo/features/settings/pages/settings_page.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import '../../../support/business_test_harness.dart';
 import '../../../support/compression_options_pump.dart';
 

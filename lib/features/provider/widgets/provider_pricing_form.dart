@@ -10,7 +10,7 @@ import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../utils/platform_utils.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../stats/utils/stats_format.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// Edits what a provider bills against the models' list prices: a dialog on
 /// desktop, a sheet on a phone.

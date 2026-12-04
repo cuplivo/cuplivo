@@ -635,7 +635,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         ? _l.providerGroupsOther
         : (settings.groupById(gid)?.name ?? _l.providerGroupsOther);
     final key = widget.keyName.toLowerCase();
-    final fixed = key == 'kelivoin';
+    final fixed = false;
     final vertex = _kind == ProviderKind.google && _vertexAI;
     final config = _cfg.copyWith(
       providerType: _kind,

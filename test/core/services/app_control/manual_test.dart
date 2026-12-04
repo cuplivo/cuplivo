@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
-import 'package:Kelivo/core/models/assistant.dart';
-import 'package:Kelivo/core/models/assistant_regex.dart';
-import 'package:Kelivo/utils/assistant_regex.dart';
+import 'package:Cuplivo/core/models/assistant.dart';
+import 'package:Cuplivo/core/models/assistant_regex.dart';
+import 'package:Cuplivo/utils/assistant_regex.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:markstream/markstream_core.dart';
-import 'package:Kelivo/core/services/app_control/command.dart';
-import 'package:Kelivo/shared/markdown/kelivo_markdown_extensions.dart';
+import 'package:Cuplivo/core/services/app_control/command.dart';
+import 'package:Cuplivo/shared/markdown/kelivo_markdown_extensions.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

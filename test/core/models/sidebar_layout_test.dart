@@ -1,6 +1,6 @@
-import 'package:Kelivo/core/database/business_preferences.dart';
-import 'package:Kelivo/core/models/sidebar_layout.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/database/business_preferences.dart';
+import 'package:Cuplivo/core/models/sidebar_layout.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/business_test_harness.dart';

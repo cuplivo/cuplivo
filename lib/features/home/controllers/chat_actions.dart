@@ -692,7 +692,7 @@ class ChatActions {
       scheduledNotify: ctx.scheduledNotify,
       scheduledPreview: ctx.scheduledPreview,
       conversationId: parentId ?? conversationId,
-      title: conversation?.title ?? 'Kelivo',
+      title: conversation?.title ?? 'Cuplivo',
       cancel: () async {
         if (!_activeAssistantMessages.isActive(ctx.assistantMessage)) return;
         if (ctx.generationRunId != null &&

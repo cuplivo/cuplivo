@@ -369,7 +369,6 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'Gemini', key: 'Gemini'),
       (name: 'STA1N API', key: 'STA1N API'),
       (name: 'OpenRouter', key: 'OpenRouter'),
-      (name: 'KelivoIN', key: 'KelivoIN'),
       (name: '10dian-API', key: '10dian-API'),
       (name: 'Sean AI', key: 'Sean AI'),
       (name: 'DeepSeek', key: 'DeepSeek'),
@@ -1653,7 +1652,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                   editor: _baseEditor!,
                   config: cfg,
                   desktop: true,
-                  enabled: widget.providerKey.toLowerCase() != 'kelivoin',
                   onDetachedUndo: (bare, replaced) =>
                       undoSavedProviderUrl(sp, cfg.id, bare, replaced),
                   restoreDefault: SettingsProvider.isBuiltInProvider(
@@ -1926,7 +1924,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                     desktop: true,
                     enabled: !const [
                       'openai',
-                      'kelivoin',
                     ].contains(widget.providerKey.toLowerCase()),
                     hint: '/chat/completions',
                     onSubmitted: (_) => _saveApiPath(),
@@ -6355,7 +6352,7 @@ class _DesktopProviderShareDialogState
 
     try {
       final file = File(
-        p.join(Directory.systemTemp.path, 'kelivo-provider-qr.png'),
+        p.join(Directory.systemTemp.path, 'cuplivo-provider-qr.png'),
       );
       await file.writeAsBytes(bytes, flush: true);
       return await ClipboardImages.setImagePath(file.path);

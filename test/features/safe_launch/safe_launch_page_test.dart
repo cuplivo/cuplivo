@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:Kelivo/core/database/business_preferences.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/features/backup/widgets/backup_progress_dialog.dart';
-import 'package:Kelivo/features/backup/backup_task_runner.dart';
+import 'package:Cuplivo/core/database/business_preferences.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/features/backup/widgets/backup_progress_dialog.dart';
+import 'package:Cuplivo/features/backup/backup_task_runner.dart';
 import '../../support/business_test_harness.dart';
-import 'package:Kelivo/features/backup/widgets/backup_encryption_tile.dart';
-import 'package:Kelivo/core/database/chat_database_repository.dart';
-import 'package:Kelivo/features/safe_launch/safe_launch.dart';
-import 'package:Kelivo/features/safe_launch/safe_launch_page.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:Cuplivo/features/backup/widgets/backup_encryption_tile.dart';
+import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/features/safe_launch/safe_launch.dart';
+import 'package:Cuplivo/features/safe_launch/safe_launch_page.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

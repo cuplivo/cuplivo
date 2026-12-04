@@ -1,4 +1,4 @@
-import 'package:Kelivo/features/media/widgets/creation_slider.dart';
+import 'package:Cuplivo/features/media/widgets/creation_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

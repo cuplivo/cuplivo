@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/services/media/adapters/ark_video.dart';
-import 'package:Kelivo/core/services/media/media_request.dart';
+import 'package:Cuplivo/core/services/media/adapters/ark_video.dart';
+import 'package:Cuplivo/core/services/media/media_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 

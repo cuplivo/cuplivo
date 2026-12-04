@@ -3,14 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:Kelivo/core/database/message_search_index.dart';
-import 'package:Kelivo/core/models/conversation.dart';
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/desktop/conversation_search_dialog.dart';
-import 'package:Kelivo/features/search/controllers/conversation_search_controller.dart';
-import 'package:Kelivo/features/search/widgets/conversation_search_list.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/database/message_search_index.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/desktop/conversation_search_dialog.dart';
+import 'package:Cuplivo/features/search/controllers/conversation_search_controller.dart';
+import 'package:Cuplivo/features/search/widgets/conversation_search_list.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 
 import '../support/business_test_harness.dart';
 

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/core/services/workspace/workspace_tool_preview.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_tool_preview.dart';
 
 void main() {
   test('a shell call is readable while it is still being written', () {

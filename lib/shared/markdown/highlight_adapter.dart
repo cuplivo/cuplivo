@@ -6,8 +6,8 @@ import 'package:flutter_highlight/themes/github.dart';
 import 'package:flutter_highlight/themes/atom-one-dark-reasonable.dart';
 import 'package:re_highlight/re_highlight.dart';
 import 'package:markstream/markstream.dart';
-import 'package:Kelivo/shared/cache/byte_lru_cache.dart';
-import 'package:Kelivo/theme/app_font_weights.dart';
+import 'package:Cuplivo/shared/cache/byte_lru_cache.dart';
+import 'package:Cuplivo/theme/app_font_weights.dart';
 
 import 'lazy_highlight.dart';
 

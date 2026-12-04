@@ -8,20 +8,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/models/provider_oauth.dart';
-import 'package:Kelivo/core/models/media_creation.dart';
-import 'package:Kelivo/core/models/model_spec.dart';
-import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
-import 'package:Kelivo/features/model/pages/model_spec_edit_page.dart';
-import 'package:Kelivo/features/model/widgets/model_select_sheet.dart';
-import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/ios_tactile.dart';
-import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
-import 'package:Kelivo/theme/theme_factory.dart';
+import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/models/provider_oauth.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
+import 'package:Cuplivo/core/models/model_spec.dart';
+import 'package:Cuplivo/shared/widgets/ios_checkbox.dart';
+import 'package:Cuplivo/features/model/pages/model_spec_edit_page.dart';
+import 'package:Cuplivo/features/model/widgets/model_select_sheet.dart';
+import 'package:Cuplivo/features/provider/pages/provider_detail_page.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
+import 'package:Cuplivo/shared/widgets/model_tag_wrap.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/theme_factory.dart';
 
 ProviderConfig _providerConfig(String key, String name, List<String> models) {
   return ProviderConfig(
@@ -301,8 +301,8 @@ void main() {
       ]);
       // Built-in defaults can appear in the provider order without a saved
       // config. Delegation can't dispatch to such a placeholder.
-      expect(settings.providersOrder, contains('KelivoIN'));
-      expect(settings.providerConfigs.containsKey('KelivoIN'), isFalse);
+      expect(settings.providersOrder, contains('OpenAI'));
+      expect(settings.providerConfigs.containsKey('OpenAI'), isFalse);
       var scaleCalls = 0;
       List<ModelRoute>? result;
       await _pumpModelSelector(
@@ -313,7 +313,7 @@ void main() {
       );
       try {
         final l = AppLocalizations.of(tester.element(_modelList))!;
-        await tester.enterText(find.byType(EditableText), 'KelivoIN');
+        await tester.enterText(find.byType(EditableText), 'OpenAI');
         await tester.pumpAndSettle();
         expect(find.text(l.modelSelectSheetNoMatches), findsOneWidget);
         await tester.enterText(find.byType(EditableText), '');

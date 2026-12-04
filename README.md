@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="assets/app_icon.png" alt="Kelivo" width="112" />
+<img src="assets/app_icon.png" alt="Cuplivo" width="112" />
 
-# Kelivo
+# Cuplivo
 
 **An open-source LLM client for mobile and desktop.**
 
 Use every major model in one app, give it a workspace to get real work done, and keep your data on your own device.
 
 <p>
-  <a href="https://github.com/Chevey339/kelivo/releases/latest"><img src="https://img.shields.io/github/v/release/Chevey339/kelivo?style=flat-square&amp;label=release" alt="Latest release" /></a>
-  <a href="https://github.com/Chevey339/kelivo/releases"><img src="https://img.shields.io/github/downloads/Chevey339/kelivo/total?style=flat-square" alt="Downloads" /></a>
-  <a href="https://github.com/Chevey339/kelivo/stargazers"><img src="https://img.shields.io/github/stars/Chevey339/kelivo?style=flat-square" alt="Stars" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Chevey339/kelivo?style=flat-square" alt="License" /></a>
+  <a href="https://github.com/cuplivo/cuplivo/releases/latest"><img src="https://img.shields.io/github/v/release/cuplivo/cuplivo?style=flat-square&amp;label=release" alt="Latest release" /></a>
+  <a href="https://github.com/cuplivo/cuplivo/releases"><img src="https://img.shields.io/github/downloads/cuplivo/cuplivo/total?style=flat-square" alt="Downloads" /></a>
+  <a href="https://github.com/cuplivo/cuplivo/stargazers"><img src="https://img.shields.io/github/stars/cuplivo/cuplivo?style=flat-square" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/cuplivo/cuplivo?style=flat-square" alt="License" /></a>
   <a href="https://flutter.dev"><img src="https://img.shields.io/badge/built%20with-Flutter-02569B?style=flat-square&amp;logo=flutter&amp;logoColor=white" alt="Built with Flutter" /></a>
 </p>
 
@@ -21,9 +21,8 @@ Use every major model in one app, give it a workspace to get real work done, and
   <a href="https://qm.qq.com/q/OQaXetKssC"><img src="https://img.shields.io/badge/QQ%20Group-0366CC?style=for-the-badge&amp;logo=qq&amp;logoColor=white" alt="QQ Group" /></a>
 </p>
 
-<a href="https://trendshift.io/repositories/15452?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15452" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/15452" alt="Chevey339%2Fkelivo | Trendshift" width="250" height="55"/></a>
 
-[Website](https://kelivo.psycheas.top) · [User Guide](https://kelivo.psycheas.top/guide) · [Download](#-download) · [Report an Issue](https://github.com/Chevey339/kelivo/issues)
+[Website](https://kelivo.psycheas.top) · [User Guide](https://kelivo.psycheas.top/guide) · [Download](#-download) · [Changelog](CHANGELOG.md) · [Report an Issue](https://github.com/cuplivo/cuplivo/issues) · [QQ Group](https://qm.qq.com/q/9Rnnf7XyNO) · [Discord](https://discord.gg/kaTf8CXG4)
 
 **English** · [简体中文](README_ZH_CN.md)
 
@@ -31,11 +30,31 @@ Use every major model in one app, give it a workspace to get real work done, and
 
 ## 💡 Overview
 
-Kelivo is a cross-platform LLM client built with Flutter for Android, iOS, macOS, Windows and Linux. Connect your own API keys or sign in with a supported subscription, and switch between OpenAI, Gemini, Claude, DeepSeek, OpenRouter and any OpenAI-compatible service without switching apps.
+Cuplivo is a community fork of Kelivo: a cross-platform LLM client built with Flutter for Android, iOS, macOS, Windows and Linux. Connect your own API keys or sign in with a supported subscription, and switch between OpenAI, Gemini, Claude, DeepSeek, OpenRouter and any OpenAI-compatible service without switching apps.
 
-Kelivo goes beyond chat. Models can search the web, call MCP servers, follow skills and remember what matters to you. Bind a conversation to a **workspace** and the model can read and edit files and run commands: inside a Linux sandbox on your phone, or in a native shell on your computer.
+Cuplivo goes beyond chat. Models can search the web, call MCP servers, follow skills and remember what matters to you. Bind a conversation to a **workspace** and the model can read and edit files and run commands: inside a Linux sandbox on your phone, or in a native shell on your computer.
 
-Conversations, settings and files are stored locally. Kelivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
+Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
+
+## ✨ What's new in 6.1
+
+- **The Create studio travels with you** — topics, batches and results (prompts, models, parameters, pictures and videos) sync to your other device, and a generated picture a chat message shows appears there too.
+- **A fresh device inherits your configuration instead of overwriting it** — provider configurations follow you to a new device; factory defaults are no longer recorded as your own choices, so they cannot win last-write-wins against a configured peer.
+- **Sync fixes** — a chat background no longer arrives blank, files still owed after a restart are caught up, and the sync server verifies a file's hash before serving it.
+
+> **Protocol 13.** Upgrade every device before syncing; pairings made on 6.0.0 are kept, while a pre-tailcat v5 pairing pairs again. See the [changelog](CHANGELOG.md) and [ADR-0003](docs/adr/0003-lan-sync-architecture.md).
+
+The [changelog](CHANGELOG.md) carries 6.0 and everything before it.
+
+## ✨ Since 4.0
+
+Cuplivo 4.0 moves the whole code base onto the **Kelivo v1.3.0** baseline and re-implements Cuplivo's own features on top of it. From here on the repository re-bases on upstream's own line instead of diverging permanently, so upstream's work keeps arriving.
+
+- **Sync** — conversations, the business data behind them, attachments and skills follow you across your own devices, on the same network or across networks, through an embedded tailcat WireGuard tunnel. Pair once by QR code (the device's tailcat address and a one-shot PIN), then sync without restarting: no Cuplivo server, no hub device, no manual merge.
+- **Input draft** — the unsent composer content (text, image paths and document attachments) is kept across restarts, so an accidental exit no longer loses what you were writing.
+- **Manual-first image compression** — alongside Kelivo's automatic pipeline you can compress by hand: pick JPEG / PNG / original, set the long edge and quality, and compare before and after 1:1 with a real full-image size estimate.
+
+4.0 installs **side by side** with Kelivo and Cuplivo 3.x: nothing is overwritten and data is not migrated automatically. The [changelog](CHANGELOG.md) has the migration steps (from 3.x, use **Data Migration → Export Kelivo-Compatible Backup**, not the plain export).
 
 ## 💖 Sponsors
 
@@ -63,25 +82,6 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
-  <a href="https://layso.ai">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/sponsors/layso-ai-dark.png">
-      <img src="docs/sponsors/layso-ai.png" alt="LAYSO AI" width="150">
-    </picture>
-  </a><br />
-  <b><a href="https://layso.ai">LAYSO AI</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://layso.ai">LAYSO AI</a> for sponsoring Kelivo! Use one API key for Claude, GPT, Gemini, DeepSeek, Grok, Codex, and more. LAYSO AI is fully compatible with the OpenAI API and uses smart routing to connect to Kelivo and other AI clients. Pay as you go without a subscription. Select models cost less than 10% of the official price. <a href="https://layso.ai">Sign up</a> to get 1🍪. When a friend signs up through your invite, you each get 1🍪, and you earn a commission every time they top up.</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://console.x6.ai/register?code=gEu7fmAi"><img src="docs/sponsors/x6-ai.png" alt="x6.ai" width="150"></a><br />
-  <b><a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a> for sponsoring Kelivo! One API key for Claude, GPT, Gemini, DeepSeek, Grok and more, fully OpenAI-compatible. Plans start at just $5 a month, about 1 RMB a day. Clients for Windows, Mac, Android, iPhone, and HarmonyOS — zero setup, works out of the box, beginner-friendly. <a href="https://console.x6.ai/register?code=gEu7fmAi">Sign up</a> and get 20% off your first top-up.</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
   <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
   <b><a href="https://sui-xiang.com">随想AI中转</a></b>
 </td>
@@ -100,9 +100,15 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
 </td>
 <td valign="middle"><b><a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo">MaruCode</a></b> 是一家偶尔做做慈善的小破站 API，自营号池，已运营半年有余。本站不搞充值营销套路，主要提供 Codex（GPT 6.2 Astra Sol 等）、Claude Code（Claude Fable 5.2、Opus 5.5 等）、GPT Image 2.6 等主流模型，独家支持 WebSocket 协议，Cache Hit 90%+，明码标价（Codex 0.3x，CC 1.7x）。站内 3K 人，欢迎学校、企业、工作室和个人对接。<a href="https://images-2.muteki.site">生图工作台🖼️</a></td>
 </tr>
+<tr>
+<td width="180" align="center" valign="middle">
+  <b><a href="https://ai.ota1245.top/">砂糖酒馆</a></b>
+</td>
+<td valign="middle">Thanks to <a href="https://ai.ota1245.top/">砂糖酒馆</a> for sponsoring Kelivo! Focused on character chat with transparent, per-request pricing. Offers mainstream text models including Gemini, Claude, DeepSeek and GLM, plus NAI image generation, TTS and video models. Prioritizes privacy, with no data reselling or model substitution, and a 1:1 recharge credit ratio. <a href="https://www.16688.com.cn/shop/S929990">Purchase credits</a>.</td>
+</tr>
 </table>
 
-If Kelivo is useful to you, you can also [support the project on WeChat](docx/sponsor.jpg).
+If the upstream Kelivo project is useful to you, you can also [support it on WeChat](docx/sponsor.jpg).
 
 ## 📸 Screenshots
 
@@ -115,14 +121,13 @@ If Kelivo is useful to you, you can also [support the project on WeChat](docx/sp
 
 ## 🚀 Download
 
-| Platform | Get Kelivo | Package | Requirements |
+| Platform | Get Cuplivo | Package | Requirements |
 | --- | --- | --- | --- |
-| iOS / iPadOS | [App Store](https://apps.apple.com/us/app/kelivo/id6752122930) · [TestFlight](https://testflight.apple.com/join/erbGGykR) (beta) | App Store, or unsigned IPA in [Releases](https://github.com/Chevey339/kelivo/releases/latest) | iOS 15.0 or later |
-| Android | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | Android 7.0 or later |
-| macOS | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | DMG | macOS 12.0 or later, Apple silicon or Intel |
-| Windows | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | Installer (`setup.exe`) or portable ZIP | Windows 10 or 11 |
-| Linux | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | AppImage, DEB, RPM, tar.gz | x86_64 |
-| HarmonyOS | [kelivo-ohos](https://github.com/Chevey339/kelivo-ohos) | Maintained in a separate repository | — |
+| iOS / iPadOS | [GitHub Releases](https://github.com/cuplivo/cuplivo/releases/latest) | Unsigned IPA (sideload) | iOS 15.0 or later |
+| Android | [GitHub Releases](https://github.com/cuplivo/cuplivo/releases/latest) | APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | Android 7.0 or later |
+| macOS | [GitHub Releases](https://github.com/cuplivo/cuplivo/releases/latest) | DMG | macOS 13.0 or later, Apple silicon or Intel |
+| Windows | [GitHub Releases](https://github.com/cuplivo/cuplivo/releases/latest) | Installer (`setup.exe`) or portable ZIP | Windows 10 or 11 (x64) |
+| Linux | [GitHub Releases](https://github.com/cuplivo/cuplivo/releases/latest) | AppImage, DEB, RPM, tar.gz | x86_64, glibc 2.28 or later |
 
 Linux uses the system player for video playback. Install `ffmpeg` for video covers with AppImage or tar.gz builds.
 
@@ -142,7 +147,7 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 
 - **Native protocols**: OpenAI Chat Completions and Responses API, Google Gemini and Vertex AI, and Anthropic Claude, plus any OpenAI-compatible endpoint, including self-hosted models.
 - **Built-in presets** for OpenAI, Gemini, Claude, DeepSeek, OpenRouter, SiliconFlow, Alibaba Cloud, Zhipu AI, xAI, ByteDance and more.
-- **Account sign-in**: use a ChatGPT (Codex), Grok or Kimi Code account directly. Kelivo syncs the available models and shows your usage limits.
+- **Account sign-in**: use a ChatGPT (Codex), Grok or Kimi Code account directly. Cuplivo syncs the available models and shows your usage limits.
 - **Model capabilities**: set input and output modalities, tool use and reasoning per model. Choose a reasoning level from off to maximum, or set a custom token budget.
 - **Provider-side tools**, where supported: native web search, URL context, code execution, code interpreter and image generation.
 - **Multiple API keys** per provider, with round-robin, priority, least-used or random load balancing and automatic error tracking.
@@ -151,13 +156,14 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 
 ### 🤖 Agent and Workspaces
 
-- **Workspaces**: bind a conversation to a workspace to give the model eight tools: `shell`, `read_file`, `view_image`, `write_file`, `edit_file`, `list_dir`, `glob` and `grep`. Command output streams live, file edits appear as diffs, and file access outside authorized folders and desktop commands ask for approval. A conversation can explicitly enable Full access to skip ordinary tool approvals, including MCP and supported local actions.
+- **Workspaces**: bind a conversation to a workspace to give the model seven tools: `shell`, `read_file`, `write_file`, `edit_file`, `list_dir`, `glob` and `grep`. Command output streams live, file edits appear as diffs, and shell commands can require approval, which you grant per command or for the whole session.
 - **A Linux sandbox on your phone**: Android runs Ubuntu, Debian or Alpine Linux through PRoot, or a rootfs image you import. iOS includes Alpine Linux based on iSH, so nothing needs to be downloaded. Install Python, Node.js, Git, SSH and other common tools from the app, and choose the fastest apt/apk, pip and npm mirrors after a speed test.
 - **Native on desktop**: on macOS, Windows and Linux, tools run in your system shell, in an app-managed folder or a folder you link from your computer.
 - **Files and terminal**: browse workspace files with previews for Markdown, HTML, CSV, images and text. Mobile has an in-app terminal; on desktop, open the workspace in your system terminal. On mobile, you can also mount up to 10 external folders into the sandbox, read-only or read-write.
 - **Environment variables** shared by all workspaces, with controls that keep their values out of command output.
 - **Skills**: import skills (a folder with a `SKILL.md`) from pasted Markdown, a `.md` or `.zip` file, or a GitHub URL. Enable them per assistant or per conversation. The bundled *skill-creator* skill helps the model write new ones.
 - **MCP**: connect Model Context Protocol servers over Streamable HTTP, SSE or STDIO, with OAuth sign-in, JSON import, per-tool approval and a built-in fetch server. STDIO servers run natively on desktop and inside the Linux sandbox on mobile.
+- **Subagents**: the model can hand a self-contained job to a subagent — its own conversation, the delegating assistant's workspace, optionally a different assistant, model and depth (up to three levels). It does not block the reply, can be messaged in both directions while it runs, and reports back into the parent conversation.
 - **Ask user**: the model can pause to ask you multiple-choice or open questions, then continue with your answers.
 - **Device tools**: time, clipboard, calculator and text-to-speech on every platform; calendar and location on Android and iOS; screen time on Android; weather, reminders and Apple Health data on iOS.
 - **Scheduled tasks**: run a prompt with a chosen assistant on a schedule, such as a morning briefing. Results are saved as conversations. Available on Android and desktop.
@@ -165,14 +171,16 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 ### 🧩 Assistants, Memory and Context
 
 - **Assistants**: each assistant has its own model, system prompt with template variables, preset messages, sampling parameters, context limit, custom request, tools, MCP servers, skills, default workspace, quick phrases, regex replacement rules, avatar and chat background. Organize assistants with tags.
+- **Remote assistants**: a DeepSeek Harness instance reachable over a tokenized public link or a tailcat tunnel can be used as an assistant — the chat page opens its own WebUI, with Cuplivo's back bar above it. It is kept out of the surfaces that assume a local model (group chat members, scheduled tasks, memory and proactive care) and can be deleted at any time; the last local assistant stays protected.
 - **Long-term memory**: with auto-organize turned on, a background pipeline decides after each conversation what is worth remembering, then extracts, deduplicates and merges it into four types: identity, workflow, voice and instructions. Memories can be global or limited to one assistant. You can browse, edit and archive every memory, maintain a structured user profile, and inspect each background run step by step. Injected memories stay stable so prompt caching keeps working.
 - **World books**: entries triggered by keywords or regular expressions, injected at a configurable position, role and depth.
 - **Instruction injection**: reusable prompt cards, such as the built-in Learning Mode, applied before you send a message.
 - **Conversation tools**: context compression into a new chat, branches, response versions, temporary chats that are never saved, follow-up suggestions, and a per-chat model and system prompt. The descriptions of built-in tools can also be edited.
+- **Their Letter (Proactive Care)**: each assistant has a **Roleplay** tab between *Memory* and *Local tools*, where proactive care is configured — a master switch that its conversations follow unless they override it, both prompts, how many recent messages the time decision may read, and each conversation's next letter time. Letters are composed with the persona, memories, world book and history and saved as ordinary assistant messages: Android delivers them through an exact alarm that wakes the app, desktop while the app is running, and iOS as an arrival notification whose body is written the next time the app opens. A separate decision model can be chosen, or the chat model chain is used.
 
 ### 🔍 Search, Voice and Vision
 
-- **Web search** with 24 services: Bing, DuckDuckGo, SearXNG, Brave, Exa, Tavily, Jina, Perplexity, Serper, Firecrawl, You.com, LinkUp, Parallel, Querit, TinyFish, AnySearch, Grok, Ollama, Bocha, Metaso, Zhipu, Doubao, StepFun and Kelivo. Multiple API keys are rotated automatically, and answers show their cited sources.
+- **Web search** with 24 services: Bing, DuckDuckGo, SearXNG, Brave, Exa, Tavily, Jina, Perplexity, Serper, Firecrawl, You.com, LinkUp, Parallel, Querit, TinyFish, AnySearch, Grok, Ollama, Bocha, Metaso, Zhipu, Doubao and StepFun. Multiple API keys are rotated automatically, and answers show their cited sources.
 - **Text-to-speech**: the system voice, or OpenAI, Gemini, Azure, ElevenLabs, MiniMax, Qwen, Groq, xAI, MiMo, StepFun and Fish Audio.
 - **Speech recognition**: the system recognizer, offline on-device models, or cloud services from OpenAI (Realtime), DashScope, Volcengine, MiMo and StepFun.
 - **Multimodal input**: images, PDF and Word documents, text and code files, and audio for models that accept it. OCR with a dedicated vision model, and configurable image compression.
@@ -182,8 +190,9 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 ### 📝 Reading and Organizing
 
 - **Rendering**: Markdown, syntax-highlighted code, LaTeX math, tables, Mermaid diagrams with PNG export, and HTML preview.
-- **Export**: save a message or a selection as Markdown, plain text or a rendered image.
+- **Export**: save a message or a selection as Markdown, plain text or a rendered image, or the whole conversation as a PDF from the share sheet (#1028).
 - **Navigation**: a minimap for long conversations, search across all conversations, pinning, and moving conversations between assistants.
+- **Links**: copy a `cuplivo://` link to a conversation, or to one message; on iOS, opening it goes straight to that conversation, scrolled to the message (#1013).
 - **Statistics**: an activity heatmap, token usage (input, output and cached), and rankings by model and assistant.
 
 ### 🎨 Appearance
@@ -198,13 +207,24 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 - **Local storage**: conversations, settings and attachments stay on your device.
 - **Backup and restore**: WebDAV, S3-compatible storage, or a local file. Restore by overwriting or merging.
 - **Local copies**: automatic on-device snapshots with weekly and monthly retention. A copy is always saved before a restore.
+- **Where your data lives**: on Windows the data directory can be moved to another local folder from **Storage space**. The move happens on the next cold start, copies before it removes anything, and keeps the old folder until you clean it up.
 - **Import** from Cherry Studio and Chatbox.
 - **Diagnostics**: request logs, context logs that show exactly what was sent to the model, and a storage usage breakdown.
 
+### 🔄 Sync
+
+Conversations, the business data behind them, attachments, skills and workspace content follow you across your own devices — on the same network or on different ones — through an embedded [tailcat](https://github.com/tailscale/tailcat) WireGuard tunnel: direct peer-to-peer when NAT traversal succeeds and Tailscale's public DERP relays as the fallback, with no Cuplivo server, no hub device, no account and no port forwarding. Everything sent between devices is encrypted end to end; the relay sees connection metadata only and cannot decrypt sync content.
+
+- **Pair once, by QR code or by pasting an address** — the QR carries the device's tailcat address, its name and a one-shot six-digit code; without a camera, paste the address and type the code. The address is a capability: it is shown only while pairing, stored on the paired device, never resident in the panel and never logged. **Reset key** rotates it and unpairs every device, so they must pair again.
+- **The card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself; the online dot means the device answered an authenticated ping: an answer means it is reachable, a `204` also proves it is still paired, and a `401` still proves it is there.
+- **The wire protocol is versioned** — protocol 12. Upgrading is breaking: update every device before syncing, and pair again afterwards, because a pairing from the old LAN transport cannot carry over. There is no manual merge, and a sync applies without a restart.
+
+The public relay is free but rate-limited and has no SLA, and it may be geographically distant in mainland China; a direct path is preferred and is the normal case. Sync runs on Android, iOS 15+, macOS 13.0+, Windows x64 and Linux x86_64/arm64 (glibc 2.28+); Windows builds are x64 only, so a Windows-on-Arm build fails at the native-library step rather than shipping a partial app, and the tunnel adds about 6 MB compressed (14–17 MB uncompressed) per architecture to the download. Design record: [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
+
 ### 🔗 System Integration
 
-- **Mobile**: generation continues in the background with completion notifications, Live Activities on iOS, and Live Updates or a floating status capsule on Android. Share text and files to Kelivo from other apps, or send selected text to it from the Android text selection menu.
-- **Desktop**: a multi-pane layout, customizable keyboard shortcuts including a global shortcut to show or hide Kelivo, system tray, drag-and-drop attachments, and window size and position restored between launches.
+- **Mobile**: generation continues in the background with completion notifications, Live Activities on iOS, and Live Updates or a floating status capsule on Android. Share text and files to Cuplivo from other apps, or send selected text to it from the Android text selection menu.
+- **Desktop**: a multi-pane layout, customizable keyboard shortcuts including a global shortcut to show or hide Cuplivo, system tray, drag-and-drop attachments, and window size and position restored between launches.
 
 ## 📊 Platform Differences
 
@@ -218,9 +238,11 @@ Most features work on every platform. These depend on the operating system:
 | Access to outside folders | Up to 10 mounted folders | Up to 10 mounted folders | Link any local folder |
 | MCP over STDIO | In sandbox | In sandbox | Native |
 | Scheduled tasks | ✓ | — | ✓ |
-| Background generation | Notification, Live Updates, floating capsule | Extra background time, Live Activities | While Kelivo is running |
+| Background generation | Notification, Live Updates, floating capsule | Extra background time, Live Activities | While Cuplivo is running |
 | Platform-specific device tools | Calendar, location, screen time | Calendar, location, weather, reminders, Health | — |
 | Global shortcut and system tray | — | — | ✓ |
+| Sync (tailcat tunnel) | ✓ | ✓ | ✓ (Windows x64 only) |
+| Choosing where data lives | — | — | Movable to any local folder (Windows) |
 
 On desktop, workspace commands run with your user account's permissions and are not sandboxed. Keep command approval turned on for workspaces that contain important files.
 
@@ -233,10 +255,11 @@ On desktop, workspace commands run with your user account's permissions and are 
 - Linux only (Debian/Ubuntu package names): `clang cmake ninja-build pkg-config libgtk-3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libkeybinder-3.0-dev libayatana-appindicator3-dev`
 - iOS only: `brew install meson ninja llvm lld`. The Xcode build compiles the iSH sandbox and prepares the Alpine Linux image automatically.
 - Android only: `python3`, `curl` and `tar`. The Gradle build downloads the PRoot binaries automatically.
+- Sync: no extra toolchain. The libtailcat native library is downloaded and SHA-256-verified by the Dart build hook on the first build.
 
 ```bash
-git clone https://github.com/Chevey339/kelivo.git
-cd kelivo
+git clone https://github.com/cuplivo/cuplivo.git
+cd cuplivo
 flutter pub get
 flutter run
 ```
@@ -248,31 +271,38 @@ Several packages are vendored under [`dependencies/`](dependencies) and referenc
 Issues and pull requests are welcome. Before opening a pull request, run the same checks as CI:
 
 ```bash
-dart format lib test
-dart analyze --fatal-infos lib test
+dart format lib test integration_test
+dart analyze --fatal-infos lib test integration_test
 flutter test
 ```
 
-- **Bug reports and feature requests**: use the [issue templates](https://github.com/Chevey339/kelivo/issues/new/choose).
+- **Bug reports and feature requests**: use the [issue templates](https://github.com/cuplivo/cuplivo/issues/new/choose).
 - **UI changes**: follow the UI guidelines in [AGENTS.md](AGENTS.md), including separate mobile and desktop layouts for new pages.
 - **Localization**: strings live in [`lib/l10n`](lib/l10n), with `app_en.arb` as the template. Run `flutter gen-l10n` after editing and commit the generated files.
 - **Questions and discussion**: join us on [Discord](https://discord.gg/Tb8DyvvV5T) or in the [QQ group](https://qm.qq.com/q/OQaXetKssC).
 
 ## 🙏 Acknowledgements
 
+- [Kelivo](https://github.com/Chevey339/kelivo) by Chevey339 — the upstream project this fork is based on.
+
 - [RikkaHub](https://github.com/re-ovo/rikkahub), whose beautiful and practical design inspired Kelivo's interface.
 - [Minis](https://github.com/OpenMinis/OpenMinis): Kelivo's iOS Linux sandbox is built on its [iSH-ARM64](https://github.com/OpenMinis/ish-arm64) port, and much of the workspace feature draws on its design.
 - [iSH](https://github.com/ish-app/ish), the upstream Linux shell for iOS behind the iOS sandbox.
 - [PRoot](https://github.com/termux/proot) and [Termux](https://termux.dev), which power the Android Linux sandbox.
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), which provides offline speech recognition.
-- Every open-source package Kelivo depends on, listed in [`pubspec.yaml`](pubspec.yaml).
+- [tailcat](https://github.com/tailscale/tailcat) and [libtailcat](https://github.com/cuplivo/libtailcat), the WireGuard tunnel and Dart bindings behind sync.
+- Every open-source package Cuplivo depends on, listed in [`pubspec.yaml`](pubspec.yaml).
 
-Full third-party notices for the sandbox components are in [`ios/sandbox/NOTICE`](ios/sandbox/NOTICE) and [`android/app/src/main/jniLibs/NOTICE`](android/app/src/main/jniLibs/NOTICE).
+Full third-party notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (tailcat and libtailcat licenses, plus their build provenance); the sandbox components' notices are in [`ios/sandbox/NOTICE`](ios/sandbox/NOTICE) and [`android/app/src/main/jniLibs/NOTICE`](android/app/src/main/jniLibs/NOTICE).
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=Chevey339/kelivo&type=Date)](https://star-history.com/#Chevey339/kelivo&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=cuplivo/cuplivo&type=Date)](https://star-history.com/#cuplivo/cuplivo&Date)
+
+## ⚠️ Note
+
+Cuplivo is a community fork of [Kelivo](https://github.com/Chevey339/kelivo), re-based on upstream from 4.0 on and currently sitting on upstream `04979dbdf`, the `v1.3.10` tag (2026-12-13). Outward-facing identity is Cuplivo; names that belong to a protocol, to persisted data or to upstream infrastructure are kept on purpose (`kelivo://` content links, `kelivo-file://` URIs, `kelivo_*` MCP tool ids, `kelivo.db` and the like), because renaming them would break imported conversations and recorded tool calls. Community: QQ group `1101061750`, [Discord](https://discord.gg/kaTf8CXG4).
 
 ## 📄 License
 
-Kelivo is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+Cuplivo is licensed under the [GNU Affero General Public License v3.0](LICENSE).

@@ -26,6 +26,7 @@
   "settingsPageModelsServicesSection": "模型与服务",
   "settingsPageDefaultModel": "默认模型",
   "settingsPageProviders": "供应商",
+  "settingsPageHotkeys": "快捷键",
   "settingsPageSearch": "搜索服务",
   "settingsPageTts": "语音服务",
   "settingsPageMcp": "MCP",
@@ -33,7 +34,6 @@
   "settingsPageInstructionInjection": "指令注入",
   "settingsPageDataSection": "数据设置",
   "settingsPageBackup": "数据备份",
-  "settingsPageHotkeys": "快捷键",
   "settingsPageChatStorage": "聊天记录存储",
   "settingsPageCalculating": "统计中…",
   "storageSpacePageTitle": "存储空间",
@@ -57,7 +57,7 @@
   "storageSpaceCategoryRestoreTraces": "恢复痕迹",
   "storageSpaceCategoryDisplacedDatabases": "保留的旧数据库",
   "storageSpaceSubDisplacedDatabases": "自动重建前保留的数据库",
-  "storageSpaceClearDisplacedDatabasesConfirmMessage": "确定删除这些保留的旧数据库吗？它们是 Kelivo 重建数据库时留下的，可能是那些聊天记录和设置仅存的一份。删除后无法恢复。",
+  "storageSpaceClearDisplacedDatabasesConfirmMessage": "确定删除这些保留的旧数据库吗？它们是 Cuplivo 重建数据库时留下的，可能是那些聊天记录和设置仅存的一份。删除后无法恢复。",
   "storageSpaceRestoreTracesHint": "恢复完成后保留的旧数据快照。清理不会影响当前应用数据。",
   "storageSpaceClearRestoreTracesButton": "清理恢复痕迹",
   "storageSpaceClearDisplacedDatabasesButton": "删除保留的旧数据库",
@@ -127,7 +127,6 @@
   "statsPageModelColumn": "模型",
   "statsPageAssistantColumn": "助手",
   "statsPageEmptyTitle": "还没有用量记录",
-  "statsPageClose": "关闭",
   "statsPageUnknownProvider": "未知供应商",
   "statsPageUnknownAssistant": "默认助手",
   "statsPageUnknownModel": "未知模型",
@@ -137,108 +136,11 @@
   "statsPageCustomRangeEnd": "结束",
   "statsPageCustomRangeCancel": "取消",
   "statsPageCustomRangeApply": "应用",
-  "statsPageRangeToday": "今天",
-  "statsPageRangeLast7Days": "7 天",
-  "statsPageRangeThisMonth": "本月",
-  "statsPageTabOverview": "概览",
-  "statsPageTabRequests": "请求明细",
-  "statsPageHeatMessages": "消息",
-  "statsPageHeatmapDayDetails": "{date}\n消息数：{messages}\nToken 数：{tokens}\n费用：{cost}",
-  "statsPageMetricTokens": "Token",
-  "statsPageMetricCost": "费用",
-  "statsPageMetricRequests": "请求数",
-  "statsPageHeatmapSummary": "过去一年 · 活跃 {active} 天 · 最长连续 {streak} 天",
-  "statsPageCostTitle": "本期花费",
-  "statsPageCostChange": "较上期 {change}",
-  "statsPageRequestCount": "{count} 次请求",
-  "statsPageRequestTimes": "{count} 次",
-  "statsPageTokenCount": "{count} tokens",
-  "statsPageCacheHit": "缓存命中 {rate}",
-  "statsPageByProvider": "按供应商",
-  "statsPageByModel": "按模型",
-  "statsPageByPurpose": "按用途",
-  "statsPageByAssistant": "按助手",
-  "statsPageDimensionProvider": "供应商",
-  "statsPageOther": "其他",
-  "statsPageTrendTitle": "趋势",
-  "statsPageCompositionTitle": "Token 构成",
-  "statsPageUncachedInput": "未命中缓存的输入",
-  "statsPageCacheRead": "缓存读取",
-  "statsPageCacheWrite": "缓存写入",
-  "statsPageOutput": "输出",
-  "statsPageReasoning": "其中推理",
-  "statsPageCacheHint": "缓存读取按缓存价计费，命中越高，同样的输入越便宜。",
-  "statsPagePurposeTitle": "用途",
-  "statsPagePurposeHint": "聊天之外的请求也在这里",
-  "statsPagePurposeChat": "聊天",
-  "statsPagePurposeToolRound": "工具续轮",
-  "statsPagePurposeTitleGeneration": "标题生成",
-  "statsPagePurposeSummary": "摘要",
-  "statsPagePurposeTranslate": "翻译",
-  "statsPagePurposeOcr": "OCR",
-  "statsPagePurposeSuggestion": "对话建议",
-  "statsPagePurposeMemory": "记忆",
-  "statsPagePurposeCompression": "上下文压缩",
-  "statsPagePurposeScheduled": "定时任务",
-  "statsPagePurposeMedia": "创作",
-  "statsPageModelTitle": "模型",
-  "statsPageRequestsColumn": "请求",
-  "statsPageInputColumn": "输入",
-  "statsPageOutputColumn": "输出",
-  "statsPageCacheHitColumn": "缓存命中",
-  "statsPageSpeedColumn": "平均速度",
-  "statsPageCostColumn": "费用",
-  "statsPageTimeColumn": "时间",
-  "statsPageDurationColumn": "耗时",
-  "statsPageSpeedValue": "{speed} tok/s",
-  "statsPageEstimatedHint": "≈ 表示供应商没有回报用量，由本地估算。",
-  "statsPageUnpriced": "未定价",
-  "statsPageSetPrice": "设置价格",
-  "statsPageShowMore": "显示更多",
-  "statsPageShowLess": "收起",
-  "statsPageConversationTitle": "会话排行",
-  "statsPageModelUsageTitle": "模型使用率",
-  "statsPageAssistantUsageTitle": "助手使用率",
-  "statsPageTopicVolumeTitle": "话题内容量",
-  "statsPageTopicColumn": "话题",
-  "statsPageMessagesColumn": "消息数",
-  "statsPageTopicsColumn": "话题数",
-  "statsPageShowAll": "查看全部",
-  "statsPageRankEmpty": "暂无数据",
-  "statsPageDeletedConversation": "已删除的会话",
-  "statsPageDeletedAssistant": "已删除的助手",
-  "statsPageQuotaTitle": "订阅额度",
-  "statsPageEmptyBody": "发出下一条消息后，这里开始记账。删除会话不会抹掉已经产生的用量。",
-  "statsPageUnpricedNotice": "{count} 个模型没有价格，{tokens} tokens 未计入花费。",
-  "statsPageOtherCurrencyNotice": "{count} 次请求按其他币种计价，未计入花费。设置汇率后即可计入。",
-  "statsPageFootnote": "费用按你设置的价格、倍率与汇率在本地估算，以供应商账单为准。",
-  "statsPageReprice": "按当前价格重算",
-  "statsPageRepriceBody": "将用当前的模型价格、供应商倍率和汇率重新计算所选时间段内的费用。模型已没有价格的请求保留原费用。",
-  "statsPageCurrencyTitle": "显示币种",
-  "statsPageCurrencyRateLabel": "汇率",
-  "statsPageCurrencyRateHint": "用于换算以另一种币种标价的模型。留空则不换算。",
-  "statsPageRequestStopped": "已停止",
-  "statsPageRequestFailed": "失败",
-  "statsPageRequestBackfilled": "历史",
-  "providerPricingTitle": "计价 · {name}",
-  "providerPricingEntry": "计价",
-  "providerPricingRateLabel": "价格倍率",
-  "providerPricingRateSuffix": "× 模型标价",
-  "providerPricingRateHint": "该供应商相对模型标价的计费系数，1 表示按标价。",
-  "providerPricingTopUpLabel": "充值汇率",
-  "providerPricingTopUpSuffix": "= 1 站内额度",
-  "providerPricingTopUpHint": "1 单位站内额度实际花了你多少钱。留空则按标价币种显示。",
-  "providerPricingExampleTitle": "标价 $1.00 / 百万 tokens 的模型，实际按",
-  "providerPricingExampleList": "按标价",
-  "providerPricingExampleRate": "× 价格倍率 {rate}",
-  "providerPricingExampleTopUp": "× 充值汇率 {rate}",
-  "cameraPermissionDeniedMessage": "未授予相机权限",
-  "openSystemSettings": "去设置",
   "sponsorPageMethodsSectionTitle": "赞助方式",
   "sponsorPageSponsorsSectionTitle": "赞助用户",
   "sponsorPageEmpty": "暂无赞助者",
   "sponsorPageAfdianTitle": "爱发电",
-  "sponsorPageAfdianSubtitle": "afdian.com/a/kelivo",
+  "sponsorPageAfdianSubtitle": "afdian.com/a/cuplivo",
   "sponsorPageWeChatTitle": "微信赞助",
   "sponsorPageWeChatSubtitle": "微信赞助码",
   "sponsorPageScanQrHint": "扫描二维码赞助",
@@ -253,6 +155,81 @@
   "languageDisplaySpanish": "Español",
   "languageSelectSheetTitle": "选择翻译语言",
   "languageSelectSheetClearButton": "清空翻译",
+  "homePageClearContext": "清空上下文",
+  "contextMessageCount": "{count} 条消息",
+  "contextMessageCountLimited": "{actual}/{configured} 条消息",
+  "homePageDefaultAssistant": "默认助手",
+  "mermaidExportPng": "导出 PNG",
+  "mermaidExportFailed": "导出失败",
+  "mermaidImageTab": "图片",
+  "mermaidCodeTab": "代码",
+  "mermaidFullScreen": "全屏",
+  "mermaidGeneratingImage": "图片生成中",
+  "mermaidGenerationFailedHint": "生成失败，换个方式问问吧",
+  "mermaidPreviewOpen": "浏览器预览",
+  "mermaidPreviewOpenFailed": "无法打开预览",
+  "assistantProviderDefaultAssistantName": "默认助手",
+  "assistantProviderSampleAssistantName": "示例助手",
+  "assistantProviderNewAssistantName": "新助手",
+  "assistantProviderSampleAssistantSystemPrompt": "你是{model_name}，一位乐于助人的 AI 助手。请准确、简洁地回答问题；不确定时如实说明。需要时可使用清晰结构（短段落或列表）。默认使用用户的语言回复。",
+  "displaySettingsPageLanguageTitle": "应用语言",
+  "displaySettingsPageLanguageSubtitle": "选择界面语言",
+  "assistantTagsManageTitle": "管理标签",
+  "assistantTagsCreateButton": "创建",
+  "assistantTagsCreateDialogTitle": "创建标签",
+  "assistantTagsCreateDialogOk": "创建",
+  "assistantTagsCreateDialogCancel": "取消",
+  "assistantTagsNameHint": "标签名称",
+  "assistantTagsRenameButton": "重命名",
+  "assistantTagsRenameDialogTitle": "重命名标签",
+  "assistantTagsRenameDialogOk": "重命名",
+  "assistantTagsDeleteButton": "删除",
+  "assistantTagsDeleteConfirmTitle": "删除标签",
+  "assistantTagsDeleteConfirmContent": "确定要删除该标签吗？",
+  "assistantTagsDeleteConfirmOk": "删除",
+  "assistantTagsDeleteConfirmCancel": "取消",
+  "assistantTagsContextMenuEditAssistant": "编辑助手",
+  "assistantTagsContextMenuManageTags": "管理标签",
+  "mcpTransportOptionStdio": "STDIO",
+  "mcpTransportTagStdio": "STDIO",
+  "mcpTransportTagInmemory": "内置",
+  "mcpTransportTagSse": "SSE",
+  "mcpTransportTagHttp": "HTTP",
+  "mcpServerEditSheetStdioCommandLabel": "命令",
+  "mcpServerEditSheetStdioArgumentsLabel": "参数",
+  "mcpServerEditSheetStdioWorkingDirectoryLabel": "工作目录（可选）",
+  "mcpWorkspaceBindingLabel": "绑定工作区（可选）",
+  "mcpFollowConversationWorkspace": "跟随对话工作区",
+  "mcpFollowConversationWorkspaceHint": "将此对话的工作区挂载到 /workspace。未绑定工作区的对话不挂载目录。所有跟随模式的服务最多共用 {limit} 个进程，空闲进程会自动关闭。",
+  "mcpStatusOnDemand": "按需启动",
+  "mcpWorkspaceBindingHint": "服务器可通过 /workspace 访问此工作区。工作目录留空时默认进入该目录，切换聊天不会改变绑定。",
+  "mcpWorkspaceBindingMobileOnly": "工作区绑定适用于移动端 Linux 环境。在桌面端运行此服务器前，请先解除绑定。",
+  "mcpServerEditSheetStdioEnvironmentTitle": "环境变量",
+  "mcpServerEditSheetStdioEnvNameLabel": "名称",
+  "mcpServerEditSheetStdioEnvValueLabel": "值",
+  "mcpServerEditSheetStdioAddEnv": "添加环境变量",
+  "mcpServerEditSheetStdioCommandRequired": "STDIO 需要填写命令",
+  "assistantTagsContextMenuDeleteAssistant": "删除助手",
+  "assistantTagsClearTag": "清除标签",
+  "displaySettingsPageLanguageChineseLabel": "简体中文",
+  "displaySettingsPageLanguageEnglishLabel": "English",
+  "homePagePleaseSelectModel": "请先选择模型",
+  "homePagePleaseSetupTranslateModel": "请先设置翻译模型",
+  "homePageTranslating": "翻译中...",
+  "homePageTranslateFailed": "翻译失败: {error}",
+  "chatServiceDefaultConversationTitle": "新对话",
+  "userProviderDefaultUserName": "用户",
+  "homePageDeleteMessage": "删除本版本",
+  "homePageDeleteMessageConfirm": "确定要删除当前版本吗？此操作不可撤销。",
+  "homePageDeleteOtherVersions": "删除其他版本",
+  "homePageDeleteOtherVersionsConfirm": "保留当前版本，删除这条消息的其他 {count} 个版本？此操作不可撤销。",
+  "homePageDeleteAllVersions": "删除全部版本",
+  "homePageDeleteAllVersionsConfirm": "确定要删除这条消息的全部版本吗？此操作不可撤销。",
+  "homePageCancel": "取消",
+  "homePageDelete": "删除",
+  "homePageSelectMessagesToShare": "请选择要分享的消息",
+  "homePageDone": "完成",
+  "homePageDropToUpload": "将文件拖拽到此处上传",
   "assistantEditPageTitle": "助手",
   "assistantEditPageNotFound": "助手不存在",
   "assistantEditPageBasicTab": "基础设置",
@@ -265,16 +242,11 @@
   "assistantEditTabLayoutTooltip": "自定义标签页",
   "assistantEditTabLayoutTitle": "自定义标签页",
   "assistantEditTabLayoutSubtitle": "拖动标签页调整顺序，关闭暂时用不到的标签页。",
+  "assistantEditOutlineModeTitle": "二级列表样式",
+  "assistantEditOutlineModeSubtitle": "先显示助手概览，再从列表进入各个设置项。",
   "assistantEditTabLayoutResetTooltip": "重置标签页布局",
   "assistantEditTabLayoutAtLeastOneVisible": "至少保留一个可见标签页",
   "assistantEditTabLayoutDragHandle": "拖动以调整 {tab} 的顺序",
-  "@assistantEditTabLayoutDragHandle": {
-    "placeholders": {
-      "tab": {
-        "type": "String"
-      }
-    }
-  },
   "assistantEditRegexDescription": "为用户/助手消息配置正则规则，可修改或仅调整显示效果。",
   "assistantEditAddRegexButton": "添加正则规则",
   "assistantRegexAddTitle": "添加正则规则",
@@ -337,6 +309,8 @@
   "desktopNavThemeToggleTooltip": "主题切换",
   "desktopNavSettingsTooltip": "设置",
   "desktopAvatarMenuUseEmoji": "使用表情符号",
+  "cameraPermissionDeniedMessage": "未授予相机权限",
+  "openSystemSettings": "去设置",
   "desktopAvatarMenuChangeFromImage": "从图片更换…",
   "desktopAvatarMenuReset": "重置头像",
   "assistantEditAvatarChooseImage": "选择图片",
@@ -370,22 +344,6 @@
   "assistantEditQQAvatarFailedMessage": "获取随机QQ头像失败，请重试",
   "assistantEditQQAvatarDialogCancel": "取消",
   "assistantEditQQAvatarDialogSave": "保存",
-  "providersPageMultiSelectTooltip": "多选",
-  "providersPageDeleteSelectedConfirmContent": "确定要删除选中的供应商吗？该操作不可撤销。",
-  "providersPageDeleteSelectedSnackbar": "已删除选中的供应商",
-  "providersPageExportSelectedTitle": "导出 {count} 个供应商",
-  "@providersPageExportSelectedTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "providersPageExportCopyButton": "复制",
-  "providersPageExportShareButton": "分享",
-  "providersPageExportCopiedSnackbar": "已复制导出代码",
-  "providersPageDeleteAction": "删除",
-  "providersPageExportAction": "导出",
   "assistantEditGalleryErrorMessage": "无法打开相册，试试输入图片链接",
   "assistantEditGeneralErrorMessage": "发生错误，试试输入图片链接",
   "providerDetailPageMultiKeyModeTitle": "多Key模式",
@@ -395,13 +353,6 @@
   "multiKeyPageAdd": "添加",
   "multiKeyPageAddHint": "请输入API Key（多个用逗号或空格分隔）",
   "multiKeyPageImportedSnackbar": "已导入{n}个key",
-  "@multiKeyPageImportedSnackbar": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "multiKeyPagePleaseAddModel": "请先添加模型",
   "multiKeyPageTotal": "总数",
   "multiKeyPageNormal": "正常",
@@ -456,23 +407,9 @@
   "assistantEditPromptAppendTimeSubtitle": "在每条用户消息末尾追加发送时刻。时间在请求末尾，不影响 Prompt 缓存。",
   "assistantEditPromptAppendTimeInfoTitle": "追加时间格式",
   "assistantEditPromptAppendTimeInfoBody": "开启后，会在每条用户消息末尾先空一行，再追加如下标签：\n\n{example}\n\n时间取该消息自己的发送时刻，重试时保持不变。",
-  "@assistantEditPromptAppendTimeInfoBody": {
-    "placeholders": {
-      "example": {
-        "type": "String"
-      }
-    }
-  },
   "assistantEditPromptAppendTimeInfoClose": "知道了",
   "assistantEditPromptTimeVarDialogTitle": "系统提示词中含时间变量",
   "assistantEditPromptTimeVarDialogBody": "你的系统提示词里用了 {variables}。系统提示词每次请求都会重新渲染，含时间变量会让每一轮请求的开头都不同，Prompt 缓存无法命中。建议移除这些变量，改用「追加当前时间」——它把时间放在请求末尾，不影响前缀。",
-  "@assistantEditPromptTimeVarDialogBody": {
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      }
-    }
-  },
   "assistantEditPromptTimeVarDialogRemove": "去移除",
   "assistantEditPromptTimeVarDialogKeep": "仍然开启",
   "codeBlockPreviewButton": "预览",
@@ -487,13 +424,6 @@
   "markdownTableCopiedCsvSnackbar": "已复制 CSV，长按复制可复制为图片",
   "markdownTableCopiedMarkdownSnackbar": "已复制表格",
   "codeBlockCollapsedLines": "… 已折叠 {n} 行",
-  "@codeBlockCollapsedLines": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "htmlPreviewNotSupportedOnLinux": "Linux 暂不支持 HTML 预览",
   "assistantEditSampleUser": "用户",
   "assistantEditSampleMessage": "你好啊",
@@ -558,34 +488,6 @@
   "assistantSettingsDeleteDialogCancel": "取消",
   "assistantSettingsDeleteDialogConfirm": "删除",
   "assistantSettingsAtLeastOneAssistantRequired": "至少需要保留一个助手",
-  "assistantProviderDefaultAssistantName": "默认助手",
-  "assistantProviderSampleAssistantName": "示例助手",
-  "assistantProviderNewAssistantName": "新助手",
-  "assistantProviderSampleAssistantSystemPrompt": "你是{model_name}，一位乐于助人的 AI 助手。请准确、简洁地回答问题；不确定时如实说明。需要时可使用清晰结构（短段落或列表）。默认使用用户的语言回复。",
-  "@assistantProviderSampleAssistantSystemPrompt": {
-    "placeholders": {
-      "model_name": {
-        "type": "String"
-      }
-    }
-  },
-  "displaySettingsPageLanguageTitle": "应用语言",
-  "displaySettingsPageLanguageSubtitle": "选择界面语言",
-  "displaySettingsPageLanguageChineseLabel": "简体中文",
-  "displaySettingsPageLanguageEnglishLabel": "English",
-  "homePagePleaseSelectModel": "请先选择模型",
-  "homePagePleaseSetupTranslateModel": "请先设置翻译模型",
-  "homePageTranslating": "翻译中...",
-  "homePageTranslateFailed": "翻译失败: {error}",
-  "@homePageTranslateFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "chatServiceDefaultConversationTitle": "新对话",
-  "userProviderDefaultUserName": "用户",
   "assistantConversationMcpTitle": "允许对话自定义 MCP",
   "assistantConversationMcpHint": "开启后，对话可单独选择 MCP 服务器；未自定义时跟随助手设置。",
   "mcpSelectionInherited": "跟随助手",
@@ -605,7 +507,7 @@
   "backupPageChatsLabel": "聊天记录",
   "backupPageFilesDescription": "聊天附件、头像、背景图和自定义字体。恢复头像或背景图时，还需选中对应的助手、服务商或设置。",
   "backupPageChooseBackupFolder": "选择备份保存文件夹",
-  "backupPageChooseExternalFolder": "请选择 iCloud 云盘或“我的 iPhone > Kelivo”之外的文件夹。Kelivo 文件夹会随 App 卸载而删除，本次备份尚未保存。",
+  "backupPageChooseExternalFolder": "请选择 iCloud 云盘或“我的 iPhone > Cuplivo”之外的文件夹。Cuplivo 文件夹会随 App 卸载而删除，本次备份尚未保存。",
   "backupPageChooseNewFile": "请使用新的文件名或选择其他文件夹保存备份。",
   "backupArchiveFileSizeLimit": "「{name}」超过了备份单个文件 {limit} 的大小上限。",
   "backupArchiveTotalSizeLimit": "备份的未压缩大小超过了 {limit} 的上限。",
@@ -613,16 +515,6 @@
   "backupPageSettingsSaveFailed": "备份设置保存失败，请重试。",
   "backupPageScopeTitle": "备份与导入内容",
   "backupPageScopeSelectedCount": "{selected}/{total}",
-  "@backupPageScopeSelectedCount": {
-    "placeholders": {
-      "selected": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "backupPageBackupManagementDescription": "选择备份和导入的内容，适用于本地、WebDAV 和 S3。导入时保留未选中的内容。技能和工作区包含各自的文件。",
   "backupPageAssistantsLabel": "助手",
   "backupPageProvidersLabel": "供应商",
@@ -640,51 +532,37 @@
   "backupPageTestDone": "测试完成",
   "backupPageTestConnection": "测试连接",
   "backupPageRestartRequired": "需要重启应用",
-  "backupPageRestartContent": "导入成功。重启 Kelivo 后将安全应用。",
-  "backupPageRestartContentWithSkipped": "导入已完成，但已跳过 {count} 个消息顺序非法的会话。重启 Kelivo 后将安全应用已导入的数据。",
-  "@backupPageRestartContentWithSkipped": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "restartAppFailedMessage": "Kelivo 无法自动重启，请完全关闭后重新打开。",
+  "backupPageRestartContent": "导入成功。重启 Cuplivo 后将安全应用。",
+  "backupPageRestartContentWithSkipped": "导入已完成，但已跳过 {count} 个消息顺序非法的会话。重启 Cuplivo 后将安全应用已导入的数据。",
+  "restartAppFailedMessage": "Cuplivo 无法自动重启，请完全关闭后重新打开。",
   "backupRestoreRolledBackTitle": "恢复已回滚",
-  "backupRestoreRolledBackContent": "恢复未能完成。Kelivo 已验证并保留原有数据。",
+  "backupRestoreRolledBackContent": "恢复未能完成。Cuplivo 已验证并保留原有数据。",
   "backupRestoreDirectoryBlockedTitle": "还原正在等待目录释放",
   "backupRestoreDirectoryBlockedContent": "Windows 无法移动下方目录。请关闭正在使用该目录的终端、编辑器或其他程序，然后继续还原。如果仍然受阻，请检查当前账户是否有移动该目录的权限。此前的还原进度已保留。",
   "backupRestoreContinueButton": "继续还原",
   "backupRestoreFailureTitle": "恢复需要处理",
-  "backupRestoreFailureContent": "Kelivo 无法验证完整的原有或新数据，因此未打开聊天数据。请关闭 Kelivo 后重试；若问题反复出现，请保留诊断码以便支持人员排查。",
-  "backupRestoreBusinessLeaseUnavailableTitle": "Kelivo 已在运行",
-  "backupRestoreBusinessLeaseUnavailableContent": "Kelivo 的数据仍被另一个应用进程占用。请关闭其他 Kelivo 窗口后重新启动；当前进程尚未打开聊天数据。",
+  "backupRestoreFailureContent": "Cuplivo 无法验证完整的原有或新数据，因此未打开聊天数据。请关闭 Cuplivo 后重试；若问题反复出现，请保留诊断码以便支持人员排查。",
+  "backupRestoreBusinessLeaseUnavailableTitle": "Cuplivo 已在运行",
+  "backupRestoreBusinessLeaseUnavailableContent": "Cuplivo 的数据仍被另一个应用进程占用。请关闭其他 Cuplivo 窗口后重新启动；当前进程尚未打开聊天数据。",
   "databaseUpgradeTitle": "正在升级聊天数据库",
   "databaseUpgradeStageBackup": "正在备份聊天记录",
   "databaseUpgradeStageUpdate": "正在更新数据表和索引",
   "databaseUpgradeStageCheck": "正在检查聊天数据库",
   "databaseUpgradeStageRestore": "正在恢复升级前的数据库",
-  "databaseUpgradeStageOpen": "正在打开 Kelivo",
-  "databaseUpgradeKeepOpen": "聊天记录较多时可能需要一些时间，请保持 Kelivo 开启。",
+  "databaseUpgradeStageOpen": "正在打开 Cuplivo",
+  "databaseUpgradeKeepOpen": "聊天记录较多时可能需要一些时间，请保持 Cuplivo 开启。",
   "restoreProgressTitle": "正在恢复备份",
-  "restoreProgressWarning": "请保持 Kelivo 开启直到完成。此时关闭应用，下次启动会从头再来一次。",
+  "restoreProgressWarning": "请保持 Cuplivo 开启直到完成。此时关闭应用，下次启动会从头再来一次。",
   "restoreProgressStageCheckingBackup": "正在校验备份",
   "restoreProgressStagePreservingCurrentData": "正在保留当前数据",
   "restoreProgressStageInstallingBackup": "正在写入备份",
   "restoreProgressStageVerifying": "正在核对已恢复的数据",
   "restoreProgressStageRollingBack": "正在恢复原有数据",
   "restoreProgressStageFinishing": "即将完成",
-  "backupRestoreFailureRestartButton": "重启 Kelivo",
+  "backupRestoreFailureRestartButton": "重启 Cuplivo",
   "backupRestoreFailureCopyButton": "复制诊断码",
   "backupRestoreFailureCopied": "已复制诊断码",
   "backupRestoreFailureDiagnostic": "诊断码：{code}",
-  "@backupRestoreFailureDiagnostic": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "startupRecoveryMoreOptions": "更多恢复选项",
   "startupRecoveryRepairButton": "修复并重启",
   "safeLaunchTitle": "安全启动",
@@ -701,9 +579,9 @@
   "startupRecoveryExportSucceeded": "已保存一份数据副本。",
   "startupRecoveryExportFailed": "无法导出数据副本。",
   "startupRecoveryRepairFailed": "修复未能完成。数据已保留，可以选择通过校验的副本恢复，或导出数据进一步排查。",
-  "startupRecoveryResetFailed": "重置失败。请彻底关闭 Kelivo 后重新打开。",
+  "startupRecoveryResetFailed": "重置失败。请彻底关闭 Cuplivo 后重新打开。",
   "startupRecoveryResetDialogTitle": "确定从空列表重新开始？",
-  "startupRecoveryResetDialogContent": "这不会找回之前的聊天。Kelivo 会保留当前数据库和已有副本，建立新的空聊天列表。想找回聊天，请取消并选择本地副本恢复。",
+  "startupRecoveryResetDialogContent": "这不会找回之前的聊天。Cuplivo 会保留当前数据库和已有副本，建立新的空聊天列表。想找回聊天，请取消并选择本地副本恢复。",
   "startupRecoveryResetDialogConfirm": "保留副本并重新开始",
   "startupRecoveryResetDialogCancel": "取消",
   "startupRecoveryWhatFailed": "失败原因",
@@ -736,21 +614,14 @@
   "startupRecoveryIntegrityMissing": "数据目录中没有找到数据库文件。",
   "startupRecoveryIntegrityFailed": "完整性检查无法运行。",
   "startupRecoveryDangerZone": "其他选项",
-  "startupRecoveryDangerBody": "重新开始后，当前数据将不再显示。Kelivo 会保留旧数据库和已有副本以供恢复，建议先导出一份数据副本。",
+  "startupRecoveryDangerBody": "重新开始后，当前数据将不再显示。Cuplivo 会保留旧数据库和已有副本以供恢复，建议先导出一份数据副本。",
   "startupRecoveryResetAcknowledge": "我确认暂不恢复聊天，继续使用空聊天列表。",
-  "startupDatabaseUpdateRequiredTitle": "请更新 Kelivo 以继续",
-  "startupDatabaseUpdateRequiredContent": "本设备上的聊天数据库由更新版本的 Kelivo 创建，当前版本无法打开。数据未被改动。请安装最新版 Kelivo 后重新打开。",
+  "startupDatabaseUpdateRequiredTitle": "请更新 Cuplivo 以继续",
+  "startupDatabaseUpdateRequiredContent": "本设备上的聊天数据库由更新版本的 Cuplivo 创建，当前版本无法打开。数据未被改动。请安装最新版 Cuplivo 后重新打开。",
   "startupDatabaseUpdateRequiredDowngradeTitle": "若要改用旧版",
   "startupDatabaseUpdateRequiredDowngradeIntro": "当前版本打不开本机这份数据库。若你必须留在旧版，请按下面的步骤处理；在备份完成之前，不要删除或覆盖这里的数据。",
-  "startupDatabaseUpdateRequiredDowngradeStep1": "先安装并打开最新版 Kelivo，在「设置 → 数据备份」导出一份备份文件。",
+  "startupDatabaseUpdateRequiredDowngradeStep1": "先安装并打开最新版 Cuplivo，在「设置 → 数据备份」导出一份备份文件。",
   "startupDatabaseUpdateRequiredDowngradeStep2": "打开 {url}，把备份转换成你打算使用的旧版格式。",
-  "@startupDatabaseUpdateRequiredDowngradeStep2": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "startupDatabaseUpdateRequiredDowngradeStep3": "确认本机数据已经另外备份好之后，再安装旧版，并导入转换后的备份。",
   "startupDatabaseUpdateRequiredOpenTool": "打开转换工具",
   "backupPageRestoreFailedMessage": "恢复失败：{error}",
@@ -765,20 +636,10 @@
   "backupPageMergeModeDescription": "保留本地数据并加入备份数据；相同会话会跳过，冲突会话会重新分配 ID。",
   "backupPageRestore": "恢复",
   "backupPageForwardCompatTitle": "备份来自更新的版本",
-  "backupPageForwardCompatBody": "这份备份由更新版本的 Kelivo 创建（数据格式 {backupVersion}，当前版本支持 {currentVersion}），且未声明旧版本能否读取。\n\n你可以继续导入：当前版本不认识的内容会被跳过，备份文件本身不会被修改。但如果新版本改变了已有数据的存储方式，部分内容可能会被错误导入。\n\n更稳妥的做法是先升级 Kelivo。",
-  "@backupPageForwardCompatBody": {
-    "placeholders": {
-      "backupVersion": {
-        "type": "int"
-      },
-      "currentVersion": {
-        "type": "int"
-      }
-    }
-  },
+  "backupPageForwardCompatBody": "这份备份由更新版本的 Cuplivo 创建（数据格式 {backupVersion}，当前版本支持 {currentVersion}），且未声明旧版本能否读取。\n\n你可以继续导入：当前版本不认识的内容会被跳过，备份文件本身不会被修改。但如果新版本改变了已有数据的存储方式，部分内容可能会被错误导入。\n\n更稳妥的做法是先升级 Cuplivo。",
   "backupPageForwardCompatContinue": "仍然导入",
   "backupPageForwardCompatCancel": "取消",
-  "backupPageSchemaTooNewMessage": "这份备份由更新版本的 Kelivo 创建，当前版本无法读取。请先升级 Kelivo 后重试。",
+  "backupPageSchemaTooNewMessage": "这份备份由更新版本的 Cuplivo 创建，当前版本无法读取。请先升级 Cuplivo 后重试。",
   "backupPageBackupUploaded": "已上传备份",
   "backupPageBackup": "立即备份",
   "backupPageExporting": "正在导出...",
@@ -790,34 +651,13 @@
   "backupProgressErrorCopied": "错误已复制",
   "backupProgressSkippedTitle": "备份完成，部分内容已跳过",
   "backupProgressSkippedMessage": "已跳过 {count} 个无法读取的文件或目录，以下内容未包含在备份中。",
-  "@backupProgressSkippedMessage": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "backupProgressPreparing": "准备中",
   "backupProgressScanning": "正在扫描备份文件",
   "backupProgressDiscoveredFiles": "已发现 {count} 个文件",
-  "@backupProgressDiscoveredFiles": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "backupProgressCheckingDatabase": "正在检查数据库",
   "backupProgressChoosingDestination": "正在选择保存位置",
   "backupProgressSavingFile": "正在保存备份文件",
   "backupProgressElapsed": "已用时 {time}",
-  "@backupProgressElapsed": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "backupProgressSnapshotting": "正在创建数据库快照",
   "backupProgressPacking": "正在打包",
   "backupProgressVerifying": "正在检查备份包",
@@ -834,27 +674,7 @@
   "backupProgressListingRemote": "正在列出远端备份",
   "backupProgressFinalizing": "正在完成",
   "backupProgressBytes": "{done} / {total}",
-  "@backupProgressBytes": {
-    "placeholders": {
-      "done": {
-        "type": "String"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
   "backupProgressItems": "{done} / {total}",
-  "@backupProgressItems": {
-    "placeholders": {
-      "done": {
-        "type": "String"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
   "backupPageExportToFile": "立即备份",
   "backupPageExportToFileSubtitle": "将所选内容保存为备份文件",
   "backupPageImportBackupFile": "备份文件导入",
@@ -889,7 +709,7 @@
   "backupPageSave": "保存",
   "backupPageBackupNow": "立即备份",
   "backupPageLocalBackup": "本地备份",
-  "backupPageIosSystemBackupNote": "Kelivo 的本地数据不参与 iCloud 系统备份。换机或卸载 App 前，请将备份保存到 iCloud 云盘或 Kelivo 之外的文件夹。“我的 iPhone > Kelivo”中的文件会随 App 卸载而删除。",
+  "backupPageIosSystemBackupNote": "Cuplivo 的本地数据不参与 iCloud 系统备份。换机或卸载 App 前，请将备份保存到 iCloud 云盘或 Cuplivo 之外的文件夹。“我的 iPhone > Cuplivo”中的文件会随 App 卸载而删除。",
   "backupPageImportFromCherryStudio": "从 Cherry Studio 导入",
   "backupPageCherryStudioUnsupportedBackupVersion": "这是 Cherry Studio 2.x 备份（格式版本 {version}），App 里暂时不能直接导入。请到官方工具箱转换成 Kelivo 备份，再回到「备份文件导入」，并选择「合并」。转换在浏览器本地完成，文件不会上传。",
   "backupPageChatboxUnsupportedBackupVersion": "这是 Chatbox 新版备份（格式版本 {version}），App 里暂时不能直接导入。请到官方工具箱转换成 Kelivo 备份，再回到「备份文件导入」，并选择「合并」。转换在浏览器本地完成，文件不会上传。",
@@ -911,13 +731,6 @@
   "backupReminderEveryFourteenDays": "每 14 天",
   "backupReminderEveryMonth": "每月",
   "backupReminderCustomDays": "每 {days} 天",
-  "@backupReminderCustomDays": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
   "backupReminderCustomOption": "自定义...",
   "backupReminderCustomDialogTitle": "自定义频率",
   "backupReminderCustomDialogDescription": "输入两次备份提醒之间间隔多少天。",
@@ -927,30 +740,6 @@
   "backupReminderSidebarSubtitle": "已经到你设定的备份周期了。",
   "backupReminderSidebarAction": "去备份",
   "backupReminderSnoozeTooltip": "稍后提醒",
-  "homePageClearContext": "清空上下文",
-  "contextMessageCount": "{count} 条消息",
-  "contextMessageCountLimited": "{actual}/{configured} 条消息",
-  "homePageDefaultAssistant": "默认助手",
-  "mermaidExportPng": "导出 PNG",
-  "mermaidExportFailed": "导出失败",
-  "mermaidImageTab": "图片",
-  "mermaidCodeTab": "代码",
-  "mermaidFullScreen": "全屏",
-  "mermaidGeneratingImage": "图片生成中",
-  "mermaidGenerationFailedHint": "生成失败，换个方式问问吧",
-  "mermaidPreviewOpen": "浏览器预览",
-  "mermaidPreviewOpenFailed": "无法打开预览",
-  "homePageDeleteMessage": "删除本版本",
-  "homePageDeleteMessageConfirm": "确定要删除当前版本吗？此操作不可撤销。",
-  "homePageDeleteOtherVersions": "删除其他版本",
-  "homePageDeleteOtherVersionsConfirm": "保留当前版本，删除这条消息的其他 {count} 个版本？此操作不可撤销。",
-  "homePageDeleteAllVersions": "删除全部版本",
-  "homePageDeleteAllVersionsConfirm": "确定要删除这条消息的全部版本吗？此操作不可撤销。",
-  "homePageCancel": "取消",
-  "homePageDelete": "删除",
-  "homePageSelectMessagesToShare": "请选择要分享的消息",
-  "homePageDone": "完成",
-  "homePageDropToUpload": "将文件拖拽到此处上传",
   "chatHistoryPageTitle": "聊天历史",
   "chatHistoryPageSearchTooltip": "搜索",
   "chatHistoryPageDeleteAllTooltip": "删除未置顶",
@@ -1002,26 +791,6 @@
   "compressContextKeepCountLabel": "保留最近几条用户消息",
   "compressContextKeepAllMessages": "要保留的条数已经覆盖全部聊天，没有可压缩的内容了。",
   "compressContextEstimatePreview": "将总结 {summarized} 字，原样保留 {kept} 字。压缩后大约 {minTokens}–{maxTokens} tokens（原文大约 {totalTokens} tokens）",
-  "@compressContextEstimatePreview": {
-    "description": "Keep-recent compression preview: summarized/kept char counts and the estimated result token band",
-    "placeholders": {
-      "summarized": {
-        "type": "int"
-      },
-      "kept": {
-        "type": "int"
-      },
-      "minTokens": {
-        "type": "int"
-      },
-      "maxTokens": {
-        "type": "int"
-      },
-      "totalTokens": {
-        "type": "int"
-      }
-    }
-  },
   "bottomToolsSheetLearningMode": "学习模式",
   "bottomToolsSheetLearningModeDescription": "帮助你循序渐进地学习知识",
   "bottomToolsSheetConfigurePrompt": "设置提示词",
@@ -1071,13 +840,6 @@
   "reasoningLevelCompactXhigh": "xhigh",
   "reasoningLevelCompactMax": "max",
   "reasoningLevelBudgetTokens": "{budget} tokens",
-  "@reasoningLevelBudgetTokens": {
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
   "chatMessageWidgetFileNotFound": "文件不存在: {fileName}",
   "chatMessageWidgetCannotOpenFile": "无法打开文件: {message}",
   "chatMessageWidgetOpenFileError": "打开文件失败: {error}",
@@ -1107,25 +869,11 @@
   "chatMessageWidgetDeepThinking": "深度思考",
   "chatMessageWidgetWebSearch": "联网检索: {query}",
   "chatMessageWidgetWebFetch": "读取网页: {target}",
-  "@chatMessageWidgetWebFetch": {
-    "placeholders": {
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "chatMessageWidgetBuiltinSearch": "模型内置搜索",
   "chatMessageWidgetReadClipboard": "读取剪切板",
   "chatMessageWidgetWriteClipboard": "写入剪切板",
   "chatMessageWidgetSpeakingTitle": "正在朗读:",
   "chatMessageWidgetSpeakText": "正在朗读: {text}",
-  "@chatMessageWidgetSpeakText": {
-    "placeholders": {
-      "text": {
-        "type": "String"
-      }
-    }
-  },
   "chatMessageWidgetMemoryRead": "读取记忆",
   "chatMessageWidgetMemoryUpdate": "更新记忆",
   "chatMessageWidgetMemorySearchProfile": "检索记忆",
@@ -1156,6 +904,31 @@
   "messageExportSheetExporting": "正在导出…",
   "messageExportSheetExportFailed": "导出失败: {error}",
   "messageExportSheetExportedAs": "已导出为 {filename}",
+  "displaySettingsPageEnableDollarLatexTitle": "启用 $...$ 渲染",
+  "displaySettingsPageEnableDollarLatexSubtitle": "将 $...$ 之间的内容按行内数学公式渲染",
+  "displaySettingsPageEnableMathTitle": "启用数学公式渲染",
+  "displaySettingsPageEnableMathSubtitle": "渲染 LaTeX 数学公式（行内与块级）",
+  "displaySettingsPageMathFontTitle": "公式字体",
+  "displaySettingsPageMathFontName": "{font, select, stixTwo{STIX Two Math} other{默认}}",
+  "displaySettingsPageUseLegacyInlineCodeStyleTitle": "旧版行内代码样式",
+  "displaySettingsPageUseLegacyInlineCodeStyleSubtitle": "为行内代码使用较浅的底色、细边框和更宽松的行距。",
+  "displaySettingsPageUseLegacyCodeBlockStyleTitle": "旧版代码块样式",
+  "displaySettingsPageUseLegacyCodeBlockStyleSubtitle": "恢复代码块原有的配色、圆角和间距。",
+  "displaySettingsPageUseLegacyDetailsBlockStyleTitle": "旧版折叠栏样式",
+  "displaySettingsPageUseLegacyDetailsBlockStyleSubtitle": "为 Markdown 折叠栏使用更紧凑的间距、细边框和更柔和的底色。",
+  "displaySettingsPageEnableUserMarkdownTitle": "用户消息 Markdown 渲染",
+  "displaySettingsPageEnableReasoningMarkdownTitle": "思维链 Markdown 渲染",
+  "displaySettingsPageEnableAssistantMarkdownTitle": "助手消息 Markdown 渲染",
+  "displaySettingsPageMobileCodeBlockWrapTitle": "移动端代码块自动换行",
+  "displaySettingsPageAutoCollapseCodeBlockTitle": "自动折叠代码块",
+  "displaySettingsPageAutoCollapseCodeBlockLinesTitle": "超过多少行自动折叠",
+  "displaySettingsPageAutoCollapseCodeBlockLinesUnit": "行",
+  "displaySettingsPageCollapseLongUserMessagesTitle": "折叠过长消息",
+  "displaySettingsPageCollapseLongUserMessagesSubtitle": "超过阈值的用户消息折叠显示，点击可展开",
+  "displaySettingsPageCollapseLongUserMessagesCharsTitle": "超过多少字符折叠",
+  "displaySettingsPageCollapseLongUserMessagesCharsUnit": "字符",
+  "chatMessageExpandLongText": "展开",
+  "chatMessageCollapseLongText": "收起",
   "messageExportSheetFormatTitle": "导出格式",
   "messageExportSheetMarkdown": "Markdown",
   "messageExportSheetSingleMarkdownSubtitle": "将该消息导出为 Markdown 文件",
@@ -1175,13 +948,6 @@
   "imagePreviewSheetSaveImage": "保存图片",
   "imagePreviewSheetSaveSuccess": "已保存到相册",
   "imagePreviewSheetSaveFailed": "保存失败: {error}",
-  "@imagePreviewSheetSaveFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "sideDrawerMenuRename": "重命名",
   "sideDrawerMenuPin": "置顶",
   "sideDrawerMenuUnpin": "取消置顶",
@@ -1193,13 +959,6 @@
   "sideDrawerMenuDelete": "删除",
   "sideDrawerMenuSelect": "多选",
   "sideDrawerSelectionTitle": "已选 {count} 项",
-  "@sideDrawerSelectionTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "sideDrawerSelectionSelectAll": "全选",
   "sideDrawerSelectionDeselectAll": "取消全选",
   "sideDrawerSelectionPin": "置顶",
@@ -1208,29 +967,8 @@
   "sideDrawerSelectionDelete": "删除",
   "sideDrawerSelectionDeleteConfirmTitle": "删除话题",
   "sideDrawerSelectionDeleteConfirmContent": "确定删除 {count} 个话题？",
-  "@sideDrawerSelectionDeleteConfirmContent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "sideDrawerDeleteSelectedSnackbar": "已删除 {count} 个话题",
-  "@sideDrawerDeleteSelectedSnackbar": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "sideDrawerMoveSelectedSnackbar": "已移动 {count} 个话题",
-  "@sideDrawerMoveSelectedSnackbar": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "sideDrawerDeleteSnackbar": "已删除“{title}”",
   "sideDrawerRenameHint": "输入新名称",
   "sideDrawerCancel": "取消",
@@ -1402,13 +1140,6 @@
   "assistantEditRecentChatsSummaryFrequencyTitle": "摘要更新频率",
   "assistantEditRecentChatsSummaryFrequencyDescription": "累计达到所选条数的新消息后，会更新历史聊天摘要。",
   "assistantEditRecentChatsSummaryFrequencyOption": "每 {count} 条",
-  "@assistantEditRecentChatsSummaryFrequencyOption": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "assistantEditRecentChatsSummaryFrequencyCustomButton": "自定义",
   "assistantEditRecentChatsSummaryFrequencyCustomTitle": "自定义摘要频率",
   "assistantEditRecentChatsSummaryFrequencyCustomDescription": "输入累计多少条新消息后再更新历史聊天摘要。",
@@ -1419,35 +1150,25 @@
   "defaultModelPageTranslateModelSubtitle": "用于翻译消息内容的模型，推荐使用快速且准确的模型",
   "defaultModelPageOcrModelTitle": "OCR 模型",
   "backgroundTaskFailed": "{task}失败：{error}",
-  "@backgroundTaskFailed": {
-    "placeholders": {
-      "task": {
-        "type": "String"
-      },
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "defaultModelPageOcrModelSubtitle": "用于对图片执行文字识别的模型",
   "defaultModelPageOcrModelRequiresImageInput": "请选择标记为支持图片输入的模型用于 OCR",
   "defaultModelPagePromptLabel": "提示词",
   "defaultModelPageTitlePromptHint": "输入用于标题总结的提示词模板",
-  "defaultModelPageTranslatePromptHint": "输入用于翻译的提示词模板",
-  "defaultModelPageOcrPromptHint": "输入用于 OCR 识别的提示词模板",
   "defaultModelPageSummaryPromptHint": "输入用于生成摘要的提示词模板",
   "defaultModelPageSuggestionPromptHint": "输入用于生成聊天建议的提示词模板",
+  "defaultModelPageTranslatePromptHint": "输入用于翻译的提示词模板",
+  "defaultModelPageOcrPromptHint": "输入用于 OCR 识别的提示词模板",
   "defaultModelPageResetDefault": "重置为默认",
   "defaultModelPageDisable": "禁用",
   "defaultModelPageSave": "保存",
   "defaultModelPageTitleVars": "变量: 对话内容: {contentVar}, 语言: {localeVar}",
-  "defaultModelPageTranslateVars": "变量：原始文本：{sourceVar}，目标语言：{targetVar}",
   "defaultModelPageSummaryVars": "变量：旧摘要：{previousSummaryVar}，新消息：{userMessagesVar}",
   "defaultModelPageSuggestionVars": "变量：对话内容：{contentVar}，语言：{localeVar}",
   "defaultModelPageCompressModelTitle": "压缩模型",
   "defaultModelPageCompressModelSubtitle": "用来把长对话收成摘要的模型，建议选速度快的。",
   "defaultModelPageCompressPromptHint": "输入压缩时使用的提示词",
   "defaultModelPageCompressVars": "可用变量：对话内容 {contentVar}，语言 {localeVar}",
+  "defaultModelPageTranslateVars": "变量：原始文本：{sourceVar}，目标语言：{targetVar}",
   "defaultModelPageUseCurrentModel": "使用当前对话模型",
   "defaultModelPageNotEnabled": "未启用",
   "translatePagePasteButton": "粘贴",
@@ -1476,6 +1197,20 @@
   "modelDetailSheetCustomHeadersTitle": "自定义 Headers",
   "modelDetailSheetAddHeader": "添加 Header",
   "modelDetailSheetCustomBodyTitle": "自定义 Body",
+  "modelFetchTitle": "获取模型",
+  "modelFetchSearchHint": "搜索模型名称或 API ID",
+  "modelFetchAdded": "已添加",
+  "modelTypeDecision": "决策",
+  "modelFetchNotAdded": "未添加",
+  "modelFetchRefresh": "重新获取",
+  "modelFetchFailed": "无法获取模型列表",
+  "modelFetchFailureHint": "请检查 API 密钥、供应商地址和网络连接。",
+  "modelFetchSummary": "已添加 {added} / {total}",
+  "modelFetchDesktopSummary": "已添加 {added} / {total} 个模型 · 点选即生效",
+  "modelFetchFilteredSummary": "筛选 {total} 项 · 已添 {added}",
+  "modelFetchRemoveAll": "全部移除",
+  "modelFetchInvertTooltip": "反选",
+  "modelDetailSheetSaveFailedMessage": "保存失败，请重试",
   "modelDetailSheetAddBody": "添加 Body",
   "modelDetailSheetBuiltinToolsDescription": "内置工具取决于供应商和 API 模式。",
   "modelDetailSheetUrlContextTool": "URL 上下文",
@@ -1678,9 +1413,9 @@
   "providerDetailPageNameLabel": "名称",
   "providerDetailPageApiKeyHint": "留空则使用上层默认",
   "providerSponsorSeanAiDescription": "免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。",
-  "providerSponsorLaysoAiDescription": "一个 API Key 畅享 Claude、GPT、Gemini、DeepSeek、Grok、Codex 等主流 AI 模型，完全兼容 OpenAI 接口。精选模型低至官方价格 1 折以下，按量计费，无需订阅，智能路由，轻松接入 Kelivo 等主流 AI 客户端。注册即送 1🍪，邀请好友注册，双方各得 1🍪，好友每次充值均可享受推广返佣，让 AI 使用更省钱，邀请好友持续赚收益！",
+  "providerSponsorLaysoAiDescription": "一个 API Key 畅享 Claude、GPT、Gemini、DeepSeek、Grok、Codex 等主流 AI 模型，完全兼容 OpenAI 接口。精选模型低至官方价格 1 折以下，按量计费，无需订阅，智能路由，轻松接入 Cuplivo 等主流 AI 客户端。注册即送 1🍪，邀请好友注册，双方各得 1🍪，好友每次充值均可享受推广返佣，让 AI 使用更省钱，邀请好友持续赚收益！",
   "providerSponsorX6AiDescription": "一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。点击注册，首充立减 20%。",
-  "providerSponsorMumuApiDescription": "Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。\n输入 kelivo 即可领取专属限时额度！",
+  "providerSponsorMumuApiDescription": "Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。\n输入 cuplivo 即可领取专属限时额度！",
   "providerSponsorXinyunDescription": "机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini",
   "providerDetailPageHideTooltip": "隐藏",
   "providerDetailPageShowTooltip": "显示",
@@ -1727,21 +1462,7 @@
   "providerDetailPageBalanceResetConfirmMessage": "这会覆盖当前供应商自定义的余额查询配置，将余额查询开关恢复为默认状态，并让自动刷新跟随全局设置。",
   "providerDetailPageBalanceResetConfirmButton": "恢复默认",
   "providerDetailPageBalanceResult": "余额：{value}",
-  "@providerDetailPageBalanceResult": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageBalanceError": "余额查询失败：{message}",
-  "@providerDetailPageBalanceError": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageVertexAiTitle": "Vertex AI",
   "providerDetailPageLocationLabel": "区域 Location",
   "providerDetailPageProjectIdLabel": "项目 ID",
@@ -1869,27 +1590,13 @@
   "searchServicesPageWebFetchModeTitle": "抓取方式",
   "searchServicesPageWebFetchFollow": "跟随搜索服务",
   "searchServicesPageWebFetchFollowValue": "跟随搜索 · {name}",
-  "@searchServicesPageWebFetchFollowValue": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "searchServicesPageWebFetchFollowSubtitle": "当前：{name}",
-  "@searchServicesPageWebFetchFollowSubtitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "searchServicesPageWebFetchLocal": "本地抓取",
   "searchServicesPageWebFetchLocalSubtitle": "免费，由本机直接请求网页",
   "searchServicesPageWebFetchProviderSubtitle": "使用该服务商的 API Key 和额度",
   "searchServicesPageWebFetchOff": "关闭",
   "searchServicesPageWebFetchOffSubtitle": "联网时只搜索，不读取网页",
-  "searchServicesPageWebFetchFooter": "开启联网搜索后，模型还可以读取网页全文。搜索服务不支持抓取时会改用本地抓取，本地抓取无法处理需要 JavaScript 渲染或有反爬限制的页面。\n\n如已使用此处的网页抓取，建议前往「设置 → MCP」关闭内置 @kelivo/fetch，避免模型混用两个抓取工具。此处配置的网页抓取仍可正常使用。",
+  "searchServicesPageWebFetchFooter": "开启联网搜索后，模型还可以读取网页全文。搜索服务不支持抓取时会改用本地抓取，本地抓取无法处理需要 JavaScript 渲染或有反爬限制的页面。\n\n如已使用此处的网页抓取，建议前往「设置 → MCP」关闭内置 @cuplivo/fetch，避免模型混用两个抓取工具。此处配置的网页抓取仍可正常使用。",
   "searchServicesPageWebFetchSupported": "支持网页抓取",
   "searchServicesPageMaxResults": "最大结果数",
   "searchServicesPageTimeoutSeconds": "超时时间（秒）",
@@ -1974,88 +1681,26 @@
   "searchServiceEditorUsageQuery": "查询用量",
   "searchServiceEditorUsageQuerying": "查询中…",
   "searchServiceEditorUsageRemaining": "剩余 {remaining} 额度",
-  "@searchServiceEditorUsageRemaining": {
-    "placeholders": {
-      "remaining": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorUsageBalance": "余额 {balance}",
-  "@searchServiceEditorUsageBalance": {
-    "placeholders": {
-      "balance": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorUsageUsed": "已使用 {used} / {limit} 额度",
-  "@searchServiceEditorUsageUsed": {
-    "placeholders": {
-      "used": {
-        "type": "String"
-      },
-      "limit": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorUsageFailed": "用量查询失败：{message}",
-  "@searchServiceEditorUsageFailed": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorTestTitle": "测试搜索",
   "searchServiceEditorTestQueryHint": "输入测试关键词",
   "searchServiceEditorTestRun": "运行测试搜索",
   "searchServiceEditorTestRunning": "搜索中…",
   "searchServiceEditorTestNoResults": "提供商未返回任何结果。",
   "searchServiceEditorTestFailed": "搜索失败：{message}",
-  "@searchServiceEditorTestFailed": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorTestModeSearch": "搜索",
   "searchServiceEditorTestModeFetch": "抓取",
   "searchServiceEditorTestUrlHint": "输入测试网址",
   "searchServiceEditorTestFetchRun": "运行抓取测试",
   "searchServiceEditorTestFetchRunning": "抓取中…",
   "searchServiceEditorTestFetchFailed": "抓取失败：{message}",
-  "@searchServiceEditorTestFetchFailed": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorTestFetchStats": "{characters} 字符 · {seconds} 秒",
-  "@searchServiceEditorTestFetchStats": {
-    "placeholders": {
-      "characters": {
-        "type": "String"
-      },
-      "seconds": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorResultOpenTooltip": "打开结果",
   "searchServiceEditorDeleteTooltip": "删除搜索服务",
   "searchServiceEditorDeleteTitle": "删除搜索服务？",
   "searchServiceEditorDeleteMessage": "确定删除 {provider} 吗？此操作无法撤销。",
-  "@searchServiceEditorDeleteMessage": {
-    "placeholders": {
-      "provider": {
-        "type": "String"
-      }
-    }
-  },
   "searchServiceEditorDeleteConfirm": "删除",
   "searchServiceEditorDiscardTitle": "放弃更改？",
   "searchServiceEditorDiscardMessage": "尚未保存的搜索服务设置将会丢失。",
@@ -2072,23 +1717,11 @@
   "searchSettingsSheetNoServicesMessage": "暂无可用服务，请先在\"搜索服务\"中添加",
   "aboutPageEasterEggMessage": "\n（好吧现在还没彩蛋）",
   "aboutPageEasterEggButton": "好的",
-  "aboutPageKelivoSearchUnlocked": "有扇没有名字的门开了一条缝。去设置里找找看。",
-  "aboutPageKelivoSearchAlreadyUnlocked": "这扇门你已经推开过了。",
-  "aboutPageAppName": "Kelivo",
+  "aboutPageAppName": "Cuplivo",
   "aboutPageAppDescription": "开源AI 助手",
   "aboutPageNoQQGroup": "暂无QQ群",
   "aboutPageVersion": "版本",
   "aboutPageVersionDetail": "{version} / {buildNumber}",
-  "@aboutPageVersionDetail": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "buildNumber": {
-        "type": "String"
-      }
-    }
-  },
   "aboutPageSystem": "系统",
   "aboutPageLoadingPlaceholder": "...",
   "aboutPageUnknownPlaceholder": "-",
@@ -2098,20 +1731,13 @@
   "aboutPagePlatformAndroid": "Android",
   "aboutPagePlatformIos": "iOS",
   "aboutPagePlatformOther": "其他（{os}）",
-  "@aboutPagePlatformOther": {
-    "placeholders": {
-      "os": {
-        "type": "String"
-      }
-    }
-  },
   "aboutPageWebsite": "官网",
   "aboutPageGithub": "GitHub",
   "aboutPageLicense": "许可证",
   "aboutPageJoinQQGroup": "加入QQ群",
-  "aboutPageQQGroupOne": "Kelivo 一群",
-  "aboutPageQQGroupTwo": "Kelivo 二群",
-  "aboutPageQQGroupThree": "Kelivo 三群",
+  "aboutPageQQGroupOne": "Cuplivo 一群",
+  "aboutPageQQGroupTwo": "Cuplivo 二群",
+  "aboutPageQQGroupThree": "Cuplivo 三群",
   "aboutPageJoinDiscord": "在 Discord 中加入我们",
   "displaySettingsPageShowUserAvatarTitle": "显示用户头像",
   "displaySettingsPageShowUserAvatarSubtitle": "是否在聊天消息中显示用户头像",
@@ -2153,14 +1779,11 @@
   "displaySettingsPageEditAssistantKeepThinkingToolCardsTitle": "编辑助手时保留思考与工具卡片",
   "displaySettingsPageEditAssistantKeepThinkingToolCardsSubtitle": "关闭后，当前编辑版本只保留助手正文；切回上一版本仍可查看思考与工具卡片",
   "chainOfThoughtExpandSteps": "展开更多 {count} 步",
-  "@chainOfThoughtExpandSteps": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "chainOfThoughtCollapse": "收起",
   "displaySettingsPageShowChatListDateTitle": "显示对话列表日期",
   "displaySettingsPageShowChatListDateSubtitle": "在左侧对话列表中显示日期分组标签",
+  "displaySettingsPageEnableImageCropperTitle": "启用图片裁剪",
+  "displaySettingsPageEnableImageCropperSubtitle": "从相册或相机选择图片后，允许裁剪图片",
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "选择助手后保持侧边栏展开",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "点选话题时不自动关闭侧边栏",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "关闭侧边栏时不折叠助手列表",
@@ -2211,17 +1834,17 @@
   "displaySettingsPageThemeSettingsTitle": "主题设置",
   "displaySettingsPageThemeColorTitle": "主题颜色",
   "desktopSettingsFontsTitle": "字体设置",
-  "displaySettingsPageTrayTitle": "托盘",
   "linuxHideTitleBarTitle": "隐藏系统标题栏",
   "macosDockIconFollowsAppearance": "Dock 图标跟随系统外观",
-  "macosDockIconFollowsAppearanceDescription": "Kelivo 运行时，Dock 图标会随 macOS 在浅色和深色之间切换。",
+  "macosDockIconFollowsAppearanceDescription": "Cuplivo 运行时，Dock 图标会随 macOS 在浅色和深色之间切换。",
   "desktopShowWindowPinButton": "显示窗口置顶按钮",
-  "desktopShowWindowPinButtonDescription": "窗口置顶会持续到你手动取消或退出 Kelivo，隐藏按钮后仍然有效。",
+  "desktopShowWindowPinButtonDescription": "窗口置顶会持续到你手动取消或退出 Cuplivo，隐藏按钮后仍然有效。",
   "desktopPinWindow": "保持窗口置顶",
   "desktopUnpinWindow": "取消窗口置顶",
   "desktopWindowPinError": "更改窗口置顶状态失败。",
   "linuxHideTitleBarDescription": "同时隐藏窗口按钮。请通过窗口管理器移动、调整大小和关闭窗口。",
   "linuxHideTitleBarError": "无法更改标题栏，请重试。",
+  "displaySettingsPageTrayTitle": "托盘",
   "displaySettingsPageTrayShowTrayTitle": "显示托盘图标",
   "displaySettingsPageTrayMinimizeOnCloseTitle": "关闭时最小化到托盘",
   "desktopFontAppLabel": "应用字体",
@@ -2449,58 +2072,17 @@
   "imageViewerPagePreviousButton": "上一张图片",
   "imageViewerPageNextButton": "下一张图片",
   "imageViewerPageCounter": "{index}/{total}",
-  "@imageViewerPageCounter": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "imageViewerPageImageLabel": "第 {index} 张图片，共 {total} 张",
-  "@imageViewerPageImageLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "imageViewerPageImageLoadFailed": "无法加载图片",
   "imageViewerPageSaveSuccess": "已保存到相册",
   "imageViewerPageSaveFailed": "保存失败: {error}",
-  "@imageViewerPageSaveFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsShare": "Kelivo - 开源AI助手",
+  "settingsShare": "Cuplivo - 开源AI助手",
   "searchProviderBingLocalDescription": "使用网络抓取工具获取必应搜索结果。无需 API 密钥，但可能不够稳定。",
   "searchProviderDuckDuckGoDescription": "基于 DDGS 的 DuckDuckGo 隐私搜索，无需 API 密钥，支持设置地区。",
   "searchProviderBraveDescription": "Brave 独立搜索引擎。注重隐私，无跟踪或画像。",
   "searchProviderExaDescription": "具备语义理解的神经搜索引擎。适合研究与查找特定内容。",
   "searchProviderExaMcpDescription": "通过 MCP 使用 Exa 搜索。不填 API Key 可在免费限额内使用。",
   "searchProviderLinkUpDescription": "提供来源可追溯答案的搜索 API，同时提供搜索结果与 AI 摘要。",
-  "modelFetchTitle": "获取模型",
-  "modelFetchSearchHint": "搜索模型名称或 API ID",
-  "modelFetchAdded": "已添加",
-  "modelTypeDecision": "决策",
-  "modelFetchNotAdded": "未添加",
-  "modelFetchRefresh": "重新获取",
-  "modelFetchFailed": "无法获取模型列表",
-  "modelFetchFailureHint": "请检查 API 密钥、供应商地址和网络连接。",
-  "modelFetchSummary": "已添加 {added} / {total}",
-  "modelFetchDesktopSummary": "已添加 {added} / {total} 个模型 · 点选即生效",
-  "modelFetchFilteredSummary": "筛选 {total} 项 · 已添 {added}",
-  "modelFetchRemoveAll": "全部移除",
-  "modelFetchInvertTooltip": "反选",
-  "modelDetailSheetSaveFailedMessage": "保存失败，请重试",
   "searchProviderMetasoDescription": "秘塔中文搜索引擎。面向中文内容优化并提供 AI 能力。",
   "searchProviderSearXNGDescription": "注重隐私的元搜索引擎。需自建实例，无跟踪。",
   "searchProviderFourGetDescription": "通过已启用 API 的公开或自建 4get 实例搜索网页。",
@@ -2561,7 +2143,6 @@
   "searchServicesDialogLlmContext": "LLM Context",
   "searchServicesDialogMaximumTokens": "最大 token 数",
   "searchServicesDialogMaximumTokensInvalid": "最大 token 数必须介于 1024 和 32768 之间。",
-  "searchServiceNameKelivo": "Kelivo",
   "searchServicesDialogCountryOptional": "国家/地区（可选）",
   "searchServicesDialogLanguageOptional": "语言（可选）",
   "searchServicesDialogTimeFilterOptional": "时间过滤（可选）",
@@ -2581,33 +2162,6 @@
   "temporaryChatTitle": "临时对话",
   "temporaryChatEmptyMessage": "临时对话不显示在历史记录，退出后将被完全删除",
   "temporaryChatToggleTooltip": "切换临时对话",
-  "displaySettingsPageEnableDollarLatexTitle": "启用 $...$ 渲染",
-  "displaySettingsPageEnableDollarLatexSubtitle": "将 $...$ 之间的内容按行内数学公式渲染",
-  "displaySettingsPageEnableMathTitle": "启用数学公式渲染",
-  "displaySettingsPageUseLegacyInlineCodeStyleTitle": "旧版行内代码样式",
-  "displaySettingsPageUseLegacyInlineCodeStyleSubtitle": "为行内代码使用较浅的底色、细边框和更宽松的行距。",
-  "displaySettingsPageUseLegacyCodeBlockStyleTitle": "旧版代码块样式",
-  "displaySettingsPageUseLegacyCodeBlockStyleSubtitle": "恢复代码块原有的配色、圆角和间距。",
-  "displaySettingsPageUseLegacyDetailsBlockStyleTitle": "旧版折叠栏样式",
-  "displaySettingsPageUseLegacyDetailsBlockStyleSubtitle": "为 Markdown 折叠栏使用更紧凑的间距、细边框和更柔和的底色。",
-  "displaySettingsPageEnableUserMarkdownTitle": "用户消息 Markdown 渲染",
-  "displaySettingsPageEnableReasoningMarkdownTitle": "思维链 Markdown 渲染",
-  "displaySettingsPageEnableAssistantMarkdownTitle": "助手消息 Markdown 渲染",
-  "displaySettingsPageEnableMathSubtitle": "渲染 LaTeX 数学公式（行内与块级）",
-  "displaySettingsPageMathFontTitle": "公式字体",
-  "displaySettingsPageMathFontName": "{font, select, stixTwo{STIX Two Math} other{默认}}",
-  "displaySettingsPageEnableImageCropperTitle": "启用图片裁剪",
-  "displaySettingsPageEnableImageCropperSubtitle": "从相册或相机选择图片后，允许裁剪图片",
-  "displaySettingsPageMobileCodeBlockWrapTitle": "移动端代码块自动换行",
-  "displaySettingsPageAutoCollapseCodeBlockTitle": "自动折叠代码块",
-  "displaySettingsPageAutoCollapseCodeBlockLinesTitle": "超过多少行自动折叠",
-  "displaySettingsPageAutoCollapseCodeBlockLinesUnit": "行",
-  "displaySettingsPageCollapseLongUserMessagesTitle": "折叠过长消息",
-  "displaySettingsPageCollapseLongUserMessagesSubtitle": "超过阈值的用户消息折叠显示，点击可展开",
-  "displaySettingsPageCollapseLongUserMessagesCharsTitle": "超过多少字符折叠",
-  "displaySettingsPageCollapseLongUserMessagesCharsUnit": "字符",
-  "chatMessageExpandLongText": "展开",
-  "chatMessageCollapseLongText": "收起",
   "quickPhraseBackTooltip": "返回",
   "quickPhraseGlobalTitle": "快捷短语",
   "quickPhraseAssistantTitle": "助手快捷短语",
@@ -2633,13 +2187,7 @@
   "instructionInjectionGroupLabel": "分组",
   "instructionInjectionGroupHint": "可选",
   "instructionInjectionImportSuccess": "已导入 {count} 个指令注入",
-  "@instructionInjectionImportSuccess": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "instructionInjectionSheetSubtitle": "为当前对话选择并应用一条指令提示词",
   "mcpJsonEditButtonTooltip": "编辑 JSON",
   "mcpJsonEditTitle": "编辑json",
   "mcpJsonEditParseFailed": "JSON 解析失败",
@@ -2652,7 +2200,6 @@
   "quickPhraseDeleteButton": "删除",
   "quickPhraseMenuTitle": "快捷短语",
   "chatInputBarQuickPhraseTooltip": "快捷短语",
-  "chatInputBarOcrTooltip": "OCR 文字识别",
   "assistantEditQuickPhraseDescription": "管理该助手的快捷短语。点击下方按钮添加短语。",
   "assistantEditManageQuickPhraseButton": "管理快捷短语",
   "assistantEditPageMemoryTab": "记忆",
@@ -2682,7 +2229,7 @@
   "assistantEditLocalToolHealthSubtitle": "读取本设备的健康活动摘要，需要授予健康数据读取权限。",
   "assistantEditLocalToolHealthSelectedCount": "已选择 {selected}/{total} 项",
   "healthDataSettingsTitle": "健康数据",
-  "healthDataSettingsDescription": "当前助手在日常对话中可使用的 HealthKit 信号。开关表示 Kelivo 可以尝试读取该范围，实际授权仍由 iOS 管理。",
+  "healthDataSettingsDescription": "当前助手在日常对话中可使用的 HealthKit 信号。开关表示 Cuplivo 可以尝试读取该范围，实际授权仍由 iOS 管理。",
   "healthDataSettingsBadge": "{selected}/{total} 开启",
   "healthDataSettingsIosReadTitle": "iOS 健康读取",
   "healthDataSettingsIosReadSubtitle": "设备可用，读取范围由 iOS 管理",
@@ -2734,8 +2281,6 @@
   "assistantEditLocalToolRemindersCompleteTitle": "完成提醒",
   "assistantEditLocalToolRemindersCompleteSubtitle": "在你确认后将提醒事项标记为完成，需要授予提醒事项完整访问权限。",
   "assistantEditMemorySwitchDescription": "允许助手主动存储并在对话间引用用户相关信息",
-  "assistantEditOutlineModeTitle": "二级列表样式",
-  "assistantEditOutlineModeSubtitle": "先显示助手概览，再从列表进入各个设置项。",
   "assistantEditRecentChatsSwitchTitle": "参考历史聊天记录",
   "assistantEditRecentChatsSwitchDescription": "在新对话中引用最近的对话标题以增强上下文",
   "assistantEditAddMemoryButton": "添加记忆",
@@ -2750,66 +2295,30 @@
   "multiKeyPageDeleteErrorsConfirmTitle": "删除所有错误的 Key？",
   "multiKeyPageDeleteErrorsConfirmContent": "这将移除所有状态为错误的 Key。",
   "multiKeyPageDeletedErrorsSnackbar": "已删除 {n} 个错误 Key",
-  "@multiKeyPageDeletedErrorsSnackbar": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "providerDetailPageProviderTypeTitle": "供应商类型",
   "displaySettingsPageChatItemDisplayTitle": "聊天项显示",
   "displaySettingsPageRenderingSettingsTitle": "渲染设置",
   "displaySettingsPageBehaviorStartupTitle": "行为与启动",
   "displaySettingsPageHapticsSettingsTitle": "触觉反馈",
   "assistantSettingsNoPromptPlaceholder": "暂无提示词",
+  "providersPageMultiSelectTooltip": "多选",
+  "providersPageDeleteSelectedConfirmContent": "确定要删除选中的供应商吗？该操作不可撤销。",
+  "providersPageDeleteSelectedSnackbar": "已删除选中的供应商",
+  "providersPageExportSelectedTitle": "导出 {count} 个供应商",
+  "providersPageExportCopyButton": "复制",
+  "providersPageExportShareButton": "分享",
+  "providersPageExportCopiedSnackbar": "已复制导出代码",
+  "providersPageDeleteAction": "删除",
+  "providersPageExportAction": "导出",
   "assistantEditPresetTitle": "预设对话信息",
   "assistantEditPresetAddUser": "添加预设用户信息",
   "assistantEditPresetAddAssistant": "添加预设助手信息",
-  "instructionInjectionSheetSubtitle": "为当前对话选择并应用一条指令提示词",
   "assistantEditPresetInputHintUser": "输入用户消息…",
   "assistantEditPresetInputHintAssistant": "输入助手消息…",
   "assistantEditPresetEmpty": "暂无预设消息",
   "assistantEditPresetEditDialogTitle": "编辑预设消息",
   "assistantEditPresetRoleUser": "用户",
   "assistantEditPresetRoleAssistant": "助手",
-  "assistantTagsManageTitle": "管理标签",
-  "assistantTagsCreateButton": "创建",
-  "assistantTagsCreateDialogTitle": "创建标签",
-  "assistantTagsCreateDialogOk": "创建",
-  "assistantTagsCreateDialogCancel": "取消",
-  "assistantTagsNameHint": "标签名称",
-  "assistantTagsRenameButton": "重命名",
-  "assistantTagsRenameDialogTitle": "重命名标签",
-  "assistantTagsRenameDialogOk": "重命名",
-  "assistantTagsDeleteButton": "删除",
-  "assistantTagsDeleteConfirmTitle": "删除标签",
-  "assistantTagsDeleteConfirmContent": "确定要删除该标签吗？",
-  "assistantTagsDeleteConfirmOk": "删除",
-  "assistantTagsDeleteConfirmCancel": "取消",
-  "assistantTagsContextMenuEditAssistant": "编辑助手",
-  "assistantTagsContextMenuManageTags": "管理标签",
-  "mcpTransportOptionStdio": "STDIO",
-  "mcpTransportTagStdio": "STDIO",
-  "mcpTransportTagInmemory": "内置",
-  "mcpTransportTagSse": "SSE",
-  "mcpTransportTagHttp": "HTTP",
-  "mcpServerEditSheetStdioCommandLabel": "命令",
-  "mcpServerEditSheetStdioArgumentsLabel": "参数",
-  "mcpServerEditSheetStdioWorkingDirectoryLabel": "工作目录（可选）",
-  "mcpWorkspaceBindingLabel": "绑定工作区（可选）",
-  "mcpFollowConversationWorkspace": "跟随对话工作区",
-  "mcpFollowConversationWorkspaceHint": "将此对话的工作区挂载到 /workspace。未绑定工作区的对话不挂载目录。所有跟随模式的服务最多共用 {limit} 个进程，空闲进程会自动关闭。",
-  "mcpStatusOnDemand": "按需启动",
-  "mcpWorkspaceBindingHint": "服务器可通过 /workspace 访问此工作区。工作目录留空时默认进入该目录，切换聊天不会改变绑定。",
-  "mcpWorkspaceBindingMobileOnly": "工作区绑定适用于移动端 Linux 环境。在桌面端运行此服务器前，请先解除绑定。",
-  "mcpServerEditSheetStdioEnvironmentTitle": "环境变量",
-  "mcpServerEditSheetStdioEnvNameLabel": "名称",
-  "mcpServerEditSheetStdioEnvValueLabel": "值",
-  "mcpServerEditSheetStdioAddEnv": "添加环境变量",
-  "mcpServerEditSheetStdioCommandRequired": "STDIO 需要填写命令",
-  "assistantTagsContextMenuDeleteAssistant": "删除助手",
-  "assistantTagsClearTag": "清除标签",
   "desktopTtsPleaseAddProvider": "请先在设置中添加语音服务商",
   "settingsPageNetworkProxy": "网络代理",
   "networkProxyEnableLabel": "启动代理",
@@ -2831,13 +2340,6 @@
   "networkProxyTesting": "测试中…",
   "networkProxyTestSuccess": "连接成功",
   "networkProxyTestFailed": "测试失败：{error}",
-  "@networkProxyTestFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "networkProxyNoUrl": "请输入测试地址",
   "networkProxyPriorityNote": "当同时开启全局代理与供应商代理时，将优先使用供应商代理。",
   "settingsPageAutoRetry": "自动重试",
@@ -2856,25 +2358,13 @@
   "autoRetryRestoreDefaults": "恢复默认",
   "autoRetryFooter": "仅在当前这轮模型响应尚未产生任何输出时才会自动重试。",
   "autoRetryCountdown": "{seconds} 秒后重试 ({attempt}/{maxRetries})",
-  "@autoRetryCountdown": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      },
-      "attempt": {
-        "type": "int"
-      },
-      "maxRetries": {
-        "type": "int"
-      }
-    }
-  },
   "desktopShowProviderInModelCapsule": "模型胶囊显示供应商",
   "messageWebViewOpenInBrowser": "在浏览器中打开",
   "messageWebViewConsoleLogs": "控制台日志",
   "messageWebViewNoConsoleMessages": "暂无控制台消息",
   "messageWebViewRefreshTooltip": "刷新",
   "messageWebViewForwardTooltip": "前进",
+  "chatInputBarOcrTooltip": "OCR 文字识别",
   "providerDetailPageMultiSelectButton": "多选",
   "providerDetailPageBatchDetectButton": "检测",
   "providerDetailPageBatchDetecting": "检测中...",
@@ -2884,31 +2374,10 @@
   "providerDetailPageDeleteSelectedModelsButton": "删除",
   "providerDetailPageDeleteSelectedModelsTooltip": "删除所选模型",
   "providerDetailPageDeleteSelectedModelsConfirm": "确定删除选中的 {count} 个模型吗？此操作不可撤回。",
-  "@providerDetailPageDeleteSelectedModelsConfirm": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "providerDetailPageDeleteFailedDetectedModelsButton": "删除不可用",
   "providerDetailPageDeleteFailedDetectedModelsTooltip": "删除检测失败的模型",
   "providerDetailPageDeleteFailedDetectedModelsConfirm": "确定删除检测失败的 {count} 个模型吗？此操作不可撤回。",
-  "@providerDetailPageDeleteFailedDetectedModelsConfirm": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "providerDetailPageSelectedModelsDeletedSnackbar": "已删除 {count} 个模型",
-  "@providerDetailPageSelectedModelsDeletedSnackbar": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "providerDetailPageDeleteAllModelsTooltip": "删除全部模型",
   "providerDetailPageDeleteAllModelsWarning": "此操作不可撤回",
   "requestLogSettingTitle": "请求日志打印",
@@ -3017,13 +2486,6 @@
   "assistantEditMemoryFullInjectionTypesSelected": "已选 {count} 类",
   "assistantEditMemoryFullInjectionTypesSubtitle": "仅对当前助手生效，可多选。选中类型会注入全局及当前助手的全部有效记忆，不受条数限制，会增加上下文和 token 消耗。",
   "memorySettingsInjectionMaxItemsOption": "{n}",
-  "@memorySettingsInjectionMaxItemsOption": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "memorySettingsInjectionMaxItemsCustomButton": "自定义",
   "memorySettingsInjectionMaxItemsCustomTitle": "自定义注入条数",
   "memorySettingsInjectionMaxItemsCustomDescription": "请输入 1 到 100 之间的整数。",
@@ -3070,13 +2532,6 @@
   "memoryEntryScopeGlobal": "全局",
   "memoryEntryScopeAssistant": "仅本助手",
   "memoryEntryScopeAssistantNamed": "{name}",
-  "@memoryEntryScopeAssistantNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "memoryEntrySourceManual": "手动",
   "memoryEntrySourceTool": "工具",
   "memoryEntrySourceExtracted": "提取",
@@ -3084,13 +2539,6 @@
   "memoryEntryStatusActive": "活跃",
   "memoryEntryStatusArchived": "已归档",
   "memoryEntryUpdatedAt": "更新于 {date}",
-  "@memoryEntryUpdatedAt": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "memoryEntryActionEdit": "编辑",
   "memoryEntryActionDelete": "删除",
   "memoryEntryActionArchive": "归档",
@@ -3101,13 +2549,6 @@
   "memoryEntryDeleteConfirmTitle": "删除这条记忆？",
   "memoryEntryDeleteConfirmContent": "将永久删除该记忆，且无法撤销。",
   "memoryEntryBatchDeleteConfirmTitle": "删除 {count} 条记忆？",
-  "@memoryEntryBatchDeleteConfirmTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryEntryBatchDeleteConfirmContent": "所选记忆将被永久删除。",
   "memoryEntrySwitchScopeConfirmTitle": "更改记忆范围？",
   "memoryEntrySwitchScopeToGlobal": "将这条记忆设为全局（所有助手可见）？",
@@ -3130,60 +2571,18 @@
   "memorySearchHint": "搜索记忆",
   "memorySearchEmpty": "没有匹配的记忆",
   "memoryOrphanBanner": "有 {count} 条孤儿助手记忆（助手已删除）",
-  "@memoryOrphanBanner": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryOrphanCleanupButton": "清理",
   "memoryOrphanConfirmTitle": "清理孤儿记忆？",
   "memoryOrphanConfirmContent": "将永久删除 {count} 条所属助手已不存在的记忆。",
-  "@memoryOrphanConfirmContent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryOrganizeButton": "整理记忆",
   "memoryOrganizeNeedsConversation": "需要在与该助手的对话中使用",
   "memoryOrganizeNeedsModel": "请先在 设置 → 记忆 中选择记忆处理模型",
   "memoryOrganizeStatusNever": "尚未整理",
   "memoryOrganizeStatusLast": "上次整理：{when}",
-  "@memoryOrganizeStatusLast": {
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
   "memoryOrganizeStatusExtracted": "提取 {count} 条",
-  "@memoryOrganizeStatusExtracted": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryOrganizeStatusSkipped": "无需记忆",
   "memoryOrganizeStatusFailed": "失败：{reason}",
-  "@memoryOrganizeStatusFailed": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
   "memoryOrganizeStatusSkippedReason": "已跳过：{reason}",
-  "@memoryOrganizeStatusSkippedReason": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
   "memoryOutcomeTemporaryConversation": "临时对话不会写入记忆",
   "memoryOutcomeMemoryDisabled": "该助手已关闭记忆",
   "memoryOutcomeAutoOrganizeOff": "自动整理已关闭",
@@ -3211,29 +2610,8 @@
   "memoryOutcomeChatSearchUnavailable": "对话搜索不可用",
   "memoryOrganizeJustNow": "刚刚",
   "memoryOrganizeMinutesAgo": "{n} 分钟前",
-  "@memoryOrganizeMinutesAgo": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "memoryOrganizeHoursAgo": "{n} 小时前",
-  "@memoryOrganizeHoursAgo": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "memoryOrganizeDaysAgo": "{n} 天前",
-  "@memoryOrganizeDaysAgo": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "memoryModelMissingNotice": "需要先在 设置 → 记忆 中选择记忆处理模型。",
   "memoryModelMissingGoSelect": "去选择",
   "memoryEntriesPageTitle": "全部记忆",
@@ -3260,43 +2638,15 @@
   "legacyMemoryCopy": "复制",
   "legacyMemoryCopied": "已复制",
   "legacyMemoryExport": "导出",
-  "legacyMemoryExportTitle": "Kelivo 旧版记忆导出",
+  "legacyMemoryExportTitle": "Cuplivo 旧版记忆导出",
   "legacyMemoryAssistantHeader": "助手：{name}",
-  "@legacyMemoryAssistantHeader": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "legacyMemorySearchHint": "搜索旧版记忆",
   "legacyMemoryDeletedAssistantHeader": "已删除的助手（{id}）",
-  "@legacyMemoryDeletedAssistantHeader": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
   "legacyMemoryGroupCleanupConfirm": "将永久删除这组中的全部 {count} 条旧版记忆。",
-  "@legacyMemoryGroupCleanupConfirm": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "legacyMemoryGroupCleanupFailed": "未能删除这组旧版记忆。",
+  "legacyMemorySearchHint": "搜索旧版记忆",
   "legacyMemoryMigrate": "迁移",
   "legacyMemoryMigrationTitle": "迁移旧版记忆",
   "legacyMemoryMigrationSubtitle": "使用模型整理并分类 {count} 条旧版记忆，原数据不会改变。",
-  "@legacyMemoryMigrationSubtitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "legacyMemoryMigrationModel": "迁移模型",
   "legacyMemoryMigrationChooseModel": "选择模型",
   "legacyMemoryMigrationTarget": "保存到",
@@ -3310,28 +2660,8 @@
   "legacyMemoryMigrationAnalyzing": "正在使用模型分析",
   "legacyMemoryMigrationWriting": "正在写入记忆",
   "legacyMemoryMigrationProgress": "{current} / {total}",
-  "@legacyMemoryMigrationProgress": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "legacyMemoryMigrationComplete": "迁移完成",
   "legacyMemoryMigrationResult": "已迁移 {created} 条 · 跳过已有 {skipped} 条",
-  "@legacyMemoryMigrationResult": {
-    "placeholders": {
-      "created": {
-        "type": "int"
-      },
-      "skipped": {
-        "type": "int"
-      }
-    }
-  },
   "legacyMemoryMigrationFailed": "迁移已停止。可以重试，已保存的记忆会自动跳过。",
   "legacyMemoryMigrationRetry": "重试",
   "legacyMemoryMigrationClose": "完成",
@@ -3342,31 +2672,11 @@
   "legacyMemoryMigrationContentOrganizeDescription": "模型会分类并改写内容，使用可编辑的迁移提示词。",
   "legacyMemoryMigrationBatchSize": "批大小",
   "legacyMemoryMigrationPartial": "已迁移 {created} · 跳过 {skipped} · 失败 {failed}",
-  "@legacyMemoryMigrationPartial": {
-    "placeholders": {
-      "created": {
-        "type": "int"
-      },
-      "skipped": {
-        "type": "int"
-      },
-      "failed": {
-        "type": "int"
-      }
-    }
-  },
   "legacyMemoryMigrationContinue": "继续迁移",
   "legacyMemoryMigrationErrorNetwork": "网络异常，请检查连接后重试。",
   "legacyMemoryMigrationErrorFormat": "模型返回格式不正确。",
   "legacyMemoryMigrationErrorAuth": "鉴权失败，请检查 API 密钥。",
   "legacyMemoryMigrationErrorOther": "迁移失败：{message}",
-  "@legacyMemoryMigrationErrorOther": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
   "legacyMemoryModeTitle": "使用旧版记忆",
   "legacyMemoryModeSubtitle": "全局设置，影响所有助手",
   "legacyMemoryModeCacheWarning": "模板里若还留着 {token}，注入时会被去掉，不会再填入当前时间。需要让模型知道当前时间时，请在助手设置里打开「追加当前时间」。",
@@ -3409,13 +2719,6 @@
   "assistantEditOrganizeFrequencyTitle": "整理频率",
   "assistantEditOrganizeFrequencySubtitle": "每累积 N 轮助手回复触发一次自动整理",
   "assistantEditOrganizeFrequencyOption": "每 {n} 轮",
-  "@assistantEditOrganizeFrequencyOption": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "assistantEditOrganizeFrequencyCustomButton": "自定义",
   "assistantEditOrganizeFrequencyCustomTitle": "自定义整理频率",
   "assistantEditOrganizeFrequencyCustomDescription": "请输入 1 到 20 之间的整数。",
@@ -3433,33 +2736,12 @@
   "worldBookConfig": "配置",
   "worldBookDeleteTitle": "删除世界书",
   "worldBookDeleteMessage": "确定删除「{name}」？此操作无法撤销。",
-  "@worldBookDeleteMessage": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "worldBookCancel": "取消",
   "worldBookDelete": "删除",
   "worldBookExportFailed": "导出失败：{error}",
-  "@worldBookExportFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "worldBookNoEntriesHint": "暂无条目",
   "worldBookUnnamedEntry": "未命名条目",
   "worldBookKeywordsLine": "关键词：{keywords}",
-  "@worldBookKeywordsLine": {
-    "placeholders": {
-      "keywords": {
-        "type": "String"
-      }
-    }
-  },
   "worldBookEditEntry": "编辑条目",
   "worldBookDeleteEntry": "删除条目",
   "worldBookNameLabel": "名称",
@@ -3521,67 +2803,15 @@
   "debugPageCreatingLongReasoningConversation": "正在创建长思考链调试对话...",
   "debugPageNoCurrentAssistant": "当前没有助手。请先创建或选择一个助手。",
   "debugPageConversationCreated": "已创建包含 {count} 条消息的调试对话。",
-  "@debugPageConversationCreated": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "debugPageCreateConversationFailed": "创建调试对话失败：{error}",
-  "@debugPageCreateConversationFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "debugPageOversizedConversationTitle": "超大对话测试（{sizeMB} MB）",
-  "@debugPageOversizedConversationTitle": {
-    "placeholders": {
-      "sizeMB": {
-        "type": "int"
-      }
-    }
-  },
   "debugPageManyMessagesConversationTitle": "{count} 条消息测试",
-  "@debugPageManyMessagesConversationTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "debugPageDailyMixedMarkdownConversationTitle": "{count} 条日常混合 Markdown 消息测试",
-  "@debugPageDailyMixedMarkdownConversationTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "debugPageLongReasoningConversationTitle": "{count} 条长思考链测试",
-  "@debugPageLongReasoningConversationTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "debugPageOversizedConversationSeedText": "这是一段用于复现超大对话渲染卡顿的长调试文本。它包含重复的 Markdown 风格文本、标点、中文内容和普通词语，方便测试聊天渲染、存储和滚动性能。",
   "debugPageManyMessagesSeedText": "{role} 消息 #{index}：快速随机调试样例，用于测试列表渲染、滚动稳定性、消息分组和会话历史性能。",
-  "@debugPageManyMessagesSeedText": {
-    "placeholders": {
-      "role": {
-        "type": "String"
-      },
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "migrationIntroTitle": "升级聊天记录存储",
-  "migrationIntroSubtitle": "Kelivo 将聊天记录迁移到更快的 SQLite 数据库。升级会在应用打开前完成，避免新旧数据同时写入。",
+  "migrationIntroSubtitle": "Cuplivo 将聊天记录迁移到更快的 SQLite 数据库。升级会在应用打开前完成，避免新旧数据同时写入。",
   "migrationBackupNote": "迁移开始前，会先导出包含设置、聊天记录和本地文件的 ZIP 备份。",
   "migrationPerformanceNote": "迁移后，启动、历史加载和搜索都会使用 SQLite 索引，长对话会更流畅。",
   "migrationSourceDatabaseLabel": "Hive",
@@ -3594,25 +2824,11 @@
   "migrationSkipBackupOption": "跳过本次备份",
   "migrationSkipBackupDescription": "仅在已有并确认备份可用时选择，之后将立即开始迁移。",
   "migrationBackingUpTitle": "正在备份",
-  "migrationBackingUpSubtitle": "正在导出设置、聊天记录、上传文件、图片和字体。请保持 Kelivo 开启，等待备份完成。",
+  "migrationBackingUpSubtitle": "正在导出设置、聊天记录、上传文件、图片和字体。请保持 Cuplivo 开启，等待备份完成。",
   "migrationMigratingTitle": "正在迁移到 SQLite",
-  "migrationMigratingSubtitle": "正在分批写入会话和消息，避免超大聊天记录占满内存。请保持 Kelivo 在前台，等待迁移完成。",
+  "migrationMigratingSubtitle": "正在分批写入会话和消息，避免超大聊天记录占满内存。请保持 Cuplivo 在前台，等待迁移完成。",
   "migrationBackingUpDetail": "正在备份 {fileName}",
-  "@migrationBackingUpDetail": {
-    "placeholders": {
-      "fileName": {
-        "type": "String"
-      }
-    }
-  },
   "migrationMigratingDetail": "已迁移 {count} 条消息",
-  "@migrationMigratingDetail": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "migrationMigratingPrepareDetail": "正在准备 SQLite 数据库",
   "migrationMigratingToolEventsDetail": "正在迁移工具调用记录",
   "migrationMigratingValidateDetail": "正在校验迁移数据",
@@ -3628,13 +2844,13 @@
   "migrationStepMigrate": "迁移",
   "migrationStepComplete": "完成",
   "migrationCompleteTitle": "升级完成",
-  "migrationCompleteSubtitle": "你的聊天记录已迁移到 SQLite。请重启 Kelivo 进入升级后的应用。",
+  "migrationCompleteSubtitle": "你的聊天记录已迁移到 SQLite。请重启 Cuplivo 进入升级后的应用。",
   "migrationConversationCount": "对话",
   "migrationMessageCount": "消息",
   "migrationConvertedCount": "已转换",
   "migrationMalformedCount": "格式异常",
   "migrationMissingFilesCount": "缺失文件",
-  "migrationRestartButton": "重启 Kelivo",
+  "migrationRestartButton": "重启 Cuplivo",
   "migrationFailedTitle": "迁移失败",
   "migrationFailedSubtitle": "原始 Hive 数据仍然保留；如果备份已经完成，备份文件也不会被修改。查看下方原因后可以重试。",
   "migrationUnknownError": "未知迁移错误。",
@@ -3642,19 +2858,12 @@
   "migrationRetryButton": "重试迁移",
   "migrationSkipButton": "跳过迁移并全新开始",
   "migrationSkipDialogTitle": "跳过迁移？",
-  "migrationSkipDialogMessage": "Kelivo 将以空的聊天数据库启动。旧的聊天记录会保留在磁盘上（重命名为 .retired 后缀），但不会被迁移，也不会在应用中显示。之后如需找回，请使用已保存的备份 ZIP。",
+  "migrationSkipDialogMessage": "Cuplivo 将以空的聊天数据库启动。旧的聊天记录会保留在磁盘上（重命名为 .retired 后缀），但不会被迁移，也不会在应用中显示。之后如需找回，请使用已保存的备份 ZIP。",
   "migrationSkipDialogCancel": "取消",
   "migrationSkipDialogConfirm": "跳过并全新开始",
   "migrationChatsExportDegradedNote": "chats.json 导出因出错而被跳过。备份 ZIP 仍包含原始 Hive 文件，完整聊天记录未丢失。",
   "timelineJumpToLatest": "跳到最新",
   "largeContentShowMore": "再显示 {count} 项",
-  "@largeContentShowMore": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "largeContentCollapse": "收起",
   "imageSettingsPageTitle": "图片处理",
   "imageSettingsPageEditSectionTitle": "编辑",
@@ -3743,43 +2952,9 @@
   "memoryTraceAfter": "改动后",
   "memoryTraceEmptyValue": "（空）",
   "memoryTraceStepsCount": "{count} 个步骤",
-  "@memoryTraceStepsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryTraceMutationsCount": "{count} 项改动",
-  "@memoryTraceMutationsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryTraceRepeatCount": "重复 {count} 次",
-  "@memoryTraceRepeatCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "memoryTraceWindowValue": "{size} 条消息 · #{start}–#{end}",
-  "@memoryTraceWindowValue": {
-    "placeholders": {
-      "size": {
-        "type": "int"
-      },
-      "start": {
-        "type": "int"
-      },
-      "end": {
-        "type": "int"
-      }
-    }
-  },
   "memoryTraceShowMore": "展开全文",
   "memoryTraceShowLess": "收起",
   "messageStyleSettingsPageTitle": "消息样式",
@@ -3818,7 +2993,7 @@
   "messageStyleSettingsPageRoleAssistantHint": "翻译卡片跟随助手样式，思考与工具卡片默认也跟随助手样式。",
   "localSnapshotSectionTitle": "本地副本",
   "localSnapshotEnabledTitle": "保留本地副本",
-  "localSnapshotEnabledSubtitle": "Kelivo 会定期在本机存一份数据库副本，让数据不只有一份。",
+  "localSnapshotEnabledSubtitle": "Cuplivo 会定期在本机存一份数据库副本，让数据不只有一份。",
   "localSnapshotIntervalTitle": "备份频率",
   "localSnapshotIntervalAutomatic": "自动",
   "localSnapshotIntervalAutomaticDetail": "每天一次，数据库越大间隔越长",
@@ -3855,7 +3030,7 @@
   "localSnapshotChooseChat": "选择一段对话查看聊天记录",
   "localSnapshotEmptyChat": "这段对话里没有消息",
   "localSnapshotNoText": "没有可预览的文字",
-  "localSnapshotPreviewTooNew": "请更新 Kelivo 后查看这份副本。",
+  "localSnapshotPreviewTooNew": "请更新 Cuplivo 后查看这份副本。",
   "localSnapshotPreviewInvalid": "这份副本未通过校验。",
   "localSnapshotCopyPinned": "已保留",
   "localSnapshotActionRestore": "恢复",
@@ -4038,100 +3213,20 @@
   "workspaceToolTitleGlob": "查找文件",
   "workspaceToolTitleGrep": "搜索内容",
   "workspaceToolStepRead": "读取 {name}",
-  "@workspaceToolStepRead": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolStepView": "查看 {name}",
-  "@workspaceToolStepView": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolStepWrite": "写入 {name}",
-  "@workspaceToolStepWrite": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolStepEdit": "编辑 {name}",
-  "@workspaceToolStepEdit": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolStepList": "列出 {path}",
-  "@workspaceToolStepList": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolStepGlob": "查找 {pattern}",
-  "@workspaceToolStepGlob": {
-    "placeholders": {
-      "pattern": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolStepGrep": "搜索「{pattern}」",
-  "@workspaceToolStepGrep": {
-    "placeholders": {
-      "pattern": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceToolGroupTitle": "查看文件",
   "workspaceToolGroupSteps": "{count} 步",
-  "@workspaceToolGroupSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolStop": "停止这条命令",
   "workspaceToolWaitingOutput": "等待输出…",
   "workspaceToolShowHiddenLines": "展开中间 {count} 行",
-  "@workspaceToolShowHiddenLines": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolApprovalMore": "更多",
   "workspaceToolDurationMin": "{minutes} 分钟",
-  "@workspaceToolDurationMin": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolDurationMinSec": "{minutes} 分 {seconds} 秒",
-  "@workspaceToolDurationMinSec": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      },
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolCount": "{count}",
   "workspaceToolMoreFiles": "+{count}",
   "workspaceToolDurationMs": "{ms} 毫秒",
@@ -4165,16 +3260,9 @@
   "workspaceEnvUpdate": "更新",
   "workspaceEnvAvailableVersion": "新版本 {version} 可用",
   "workspaceEnvUpToDate": "已是最新",
-  "workspaceEnvRestartBanner": "请重启 Kelivo 以完成安装",
+  "workspaceEnvRestartBanner": "请重启 Cuplivo 以完成安装",
   "workspaceEnvDetectingMirrors": "正在检测最快镜像…",
   "workspaceEnvApplyingMirror": "正在应用 {category} 镜像…",
-  "@workspaceEnvApplyingMirror": {
-    "placeholders": {
-      "category": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceEnvMirrorsSection": "镜像",
   "workspaceEnvUseMirror": "使用镜像",
   "workspaceEnvDetect": "测速",
@@ -4198,7 +3286,7 @@
   "workspaceEnvErrorPatchFailed": "无法完成沙箱配置。",
   "workspaceEnvErrorRepairInterrupted": "沙盒修复已中断，现有沙盒已保留。请重试以完成修复。",
   "workspaceEnvErrorRepairTimeout": "沙盒修复超时，请检查网络连接后重试。现有沙盒已保留。",
-  "workspaceEnvRepairRestartBanner": "未能在限定时间内确认沙盒修复已停止。请完全退出并重新打开 Kelivo 后重试。现有沙盒已保留。",
+  "workspaceEnvRepairRestartBanner": "未能在限定时间内确认沙盒修复已停止。请完全退出并重新打开 Cuplivo 后重试。现有沙盒已保留。",
   "workspaceEnvErrorCancelled": "安装已取消。",
   "workspaceEnvErrorGeneric": "安装沙箱时出错。",
   "workspaceEnvChipInstall": "安装沙箱",
@@ -4206,7 +3294,7 @@
   "workspaceEnvChipInstallingIndeterminate": "正在安装…",
   "workspaceEnvChipError": "沙箱错误",
   "workspaceEnvChipRestart": "需要重启",
-  "workspaceEnvNativeExplanation": "在桌面端，Kelivo 使用系统终端，而不是 Linux 沙箱。",
+  "workspaceEnvNativeExplanation": "在桌面端，Cuplivo 使用系统终端，而不是 Linux 沙箱。",
   "workspaceEnvNativeShellPath": "终端：{path}",
   "workspaceEnvNativeShellApproval": "请求批准模式下，Shell 工具需要批准。",
   "workspaceEnvDownloadProgress": "{downloaded} / {total} MB ({percent}%)",
@@ -4320,13 +3408,6 @@
   "terminalCopiedAll": "已复制全部输出",
   "terminalConfirm": "确认",
   "terminalExitCode": "exit {code}",
-  "@terminalExitCode": {
-    "placeholders": {
-      "code": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceMgmtNewWorkspace": "新建工作区",
   "workspaceMgmtEmptyHint": "新建一个工作区来存放项目文件和工作目录。",
   "workspaceMgmtKindManagedTitle": "托管工作区",
@@ -4345,57 +3426,12 @@
   "workspaceMgmtImportProgressPhase": "正在复制文件…",
   "workspaceMgmtImportFailed": "无法导入该文件夹。",
   "workspaceMgmtImportDone": "已导入 {name}",
-  "@workspaceMgmtImportDone": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceMgmtLastUsedJustNow": "刚刚",
   "workspaceMgmtLastUsedMinutesAgo": "{n} 分钟前",
-  "@workspaceMgmtLastUsedMinutesAgo": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceMgmtLastUsedHoursAgo": "{n} 小时前",
-  "@workspaceMgmtLastUsedHoursAgo": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceMgmtLastUsedDaysAgo": "{n} 天前",
-  "@workspaceMgmtLastUsedDaysAgo": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceMgmtRowDetail": "{kind} · 上次使用 {when}",
-  "@workspaceMgmtRowDetail": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "when": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceMgmtRowDetailNever": "{kind} · 从未使用",
-  "@workspaceMgmtRowDetailNever": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
   "workspacePreviewBack": "返回",
   "workspacePreviewWrap": "自动换行",
   "workspacePreviewFontDecrease": "减小字号",
@@ -4419,13 +3455,6 @@
   "workspaceFilesEmptyOutputs": "助手还没有产出文件",
   "workspaceFilesMoveTo": "移动到…",
   "workspaceFilesItemCount": "{count} 项",
-  "@workspaceFilesItemCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "skillsImportTooltip": "导入技能",
   "skillsImportPasteSubtitle": "粘贴带 frontmatter 的 SKILL.md",
   "skillsImportFileSubtitle": "选择 .md 或 .zip 文件",
@@ -4443,47 +3472,12 @@
   "skillsSessionEmpty": "还没有已启用的技能，请先在技能库中启用",
   "workspaceToolRunning": "运行中",
   "workspaceToolExitCode": "退出码 {code}",
-  "@workspaceToolExitCode": {
-    "placeholders": {
-      "code": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolAwaitingApproval": "等待批准",
   "workspaceToolCompleted": "完成",
   "workspaceToolLines": "{count} 行",
-  "@workspaceToolLines": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolItems": "{count} 项",
-  "@workspaceToolItems": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolFileMatches": "{count} 个匹配",
-  "@workspaceToolFileMatches": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolContentMatches": "{count} 处匹配",
-  "@workspaceToolContentMatches": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "workspaceToolExpand": "展开",
   "workspaceToolSectionCommand": "命令",
   "workspaceToolSectionPath": "路径",
@@ -4576,7 +3570,7 @@
   "storageSessionFilesCleanOrphansHint": "清理空会话目录，以及已无对话且未被其他会话引用的目录。无对话目录占用 {size}。",
   "workspaceDesktopFolderPath": "文件夹路径",
   "workspaceDesktopFolderMissing": "请选择已存在的文件夹，或输入它的绝对路径。",
-  "workspaceDesktopManagedHint": "由 Kelivo 为此项目创建并管理文件夹。",
+  "workspaceDesktopManagedHint": "由 Cuplivo 为此项目创建并管理文件夹。",
   "workspaceDesktopHostHint": "在本机访问文件和执行命令。",
   "workspaceDesktopSearch": "搜索工作区",
   "workspaceDesktopNoResults": "没有匹配的工作区",
@@ -4658,7 +3652,7 @@
   "workspaceExternalMount": "挂载外部文件夹",
   "workspaceExternalMountSubtitle": "所选文件夹挂载到 /mounts/<name>，供各工作区的 AI 工具、Shell 和文件浏览器访问。最多挂载 10 个文件夹。",
   "workspaceExternalStorageTitle": "允许访问文件",
-  "workspaceExternalStorageMessage": "工作区和 Shell 需要直接读写外部文件夹，请在 Android 系统设置中允许 Kelivo 访问文件。Android 11 及以上需开启“所有文件访问权限”，然后选择要挂载的本地文件夹。",
+  "workspaceExternalStorageMessage": "工作区和 Shell 需要直接读写外部文件夹，请在 Android 系统设置中允许 Cuplivo 访问文件。Android 11 及以上需开启“所有文件访问权限”，然后选择要挂载的本地文件夹。",
   "workspaceExternalGrantAccess": "前往授权",
   "workspaceExternalLocalOnly": "Android 仅支持挂载本地文件夹，此文件提供方没有可供 Shell 访问的本地目录。",
   "workspaceExternalUnavailable": "外部文件夹不可用。请检查存储连接和访问权限，重新选择文件夹以恢复访问。",
@@ -4725,7 +3719,7 @@
   "assistantEditGradientPreview": "预览",
   "assistantEditGradientNextFrame": "换一帧",
   "backgroundSettingsTitle": "后台任务",
-  "backgroundTaskTitle": "Kelivo 任务",
+  "backgroundTaskTitle": "Cuplivo 任务",
   "backgroundCompleted": "生成完成",
   "backgroundFailed": "生成失败，请打开会话查看详情。",
   "backgroundCancelled": "生成已取消",
@@ -4766,7 +3760,7 @@
   "backgroundFinishUntilForeground": "回到应用时收起",
   "backgroundFinishVisibilityDetail": "用于 Android 悬浮窗和 iOS 锁屏完成卡片。回到应用时清理完成状态，最长保留 15 分钟；取消任务立即收起。",
   "backgroundOverlayIcon": "悬浮窗图标",
-  "backgroundIconDefault": "Kelivo 图标",
+  "backgroundIconDefault": "Cuplivo 图标",
   "backgroundIconImage": "选择图片",
   "backgroundIconEmoji": "选择 Emoji",
   "backgroundPermissionsTitle": "权限与系统设置",
@@ -4834,26 +3828,12 @@
   "mcpImportPreview": "预览",
   "mcpImportConfirm": "导入",
   "startupRecoverySnapshotTitle": "从本地副本找回",
-  "startupRecoverySnapshotBody": "即使数据库无法打开，也可以选择本机快照恢复聊天和设置。请勿卸载 Kelivo，卸载会一并删除这些快照。",
+  "startupRecoverySnapshotBody": "即使数据库无法打开，也可以选择本机快照恢复聊天和设置。请勿卸载 Cuplivo，卸载会一并删除这些快照。",
   "startupRecoverySnapshotEmpty": "未在本机找到数据库快照。请先导出数据，再尝试其他恢复操作。",
   "startupRecoverySnapshotButton": "选择副本恢复记录",
-  "startupRecoverySnapshotConfirm": "将聊天和设置恢复到 {when} 的快照？快照之后的更改不会包含在内。现有附件文件和快照会保留，Kelivo 将重启以完成恢复。",
+  "startupRecoverySnapshotConfirm": "将聊天和设置恢复到 {when} 的快照？快照之后的更改不会包含在内。现有附件文件和快照会保留，Cuplivo 将重启以完成恢复。",
   "startupRecoverySnapshotFailed": "无法准备快照恢复：{reason}",
-  "startupRecoverySnapshotReady": "快照已准备好，请重启 Kelivo 完成恢复。",
-  "@startupRecoverySnapshotConfirm": {
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "@startupRecoverySnapshotFailed": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
+  "startupRecoverySnapshotReady": "快照已准备好，请重启 Cuplivo 完成恢复。",
   "scheduledTasksTitle": "定时任务",
   "scheduledTasksDescription": "在指定时间自动执行任务，支持新建聊天、继续追问或重新运行。",
   "scheduledTasksEmpty": "把任务交给时间",
@@ -4876,7 +3856,7 @@
   "scheduledTasksPermission": "闹钟和提醒",
   "scheduledTasksPermissionDetail": "允许设置闹钟，才能按指定时间执行。未授权时，已启用的任务会等待授权。",
   "scheduledTasksPermissionAction": "去授权",
-  "scheduledTasksReliability": "建议在电池设置中允许 Kelivo 后台运行。强行停止后需重新打开应用。错过的任务不会补跑，执行时间跟随设备时区。",
+  "scheduledTasksReliability": "建议在电池设置中允许 Cuplivo 后台运行。强行停止后需重新打开应用。错过的任务不会补跑，执行时间跟随设备时区。",
   "scheduledTasksExecutionDetail": "结果保存在对话中，完成后会发送回复预览通知，点击可打开对话。单次最多运行 10 分钟；需要用户回答或工具确认时会停止。",
   "scheduledTasksRunNow": "立即运行",
   "scheduledTasksHistory": "执行记录",
@@ -4933,7 +3913,7 @@
   "scheduledTasksMessageMissing": "所选问题已不存在，请重新选择。",
   "scheduledTasksChatBusy": "此聊天正在生成回答，本次任务已跳过。",
   "scheduledTasksDesktopEmpty": "暂无定时任务",
-  "scheduledTasksDesktopReliability": "仅在 Kelivo 运行时执行，最小化或驻留托盘时也会继续。退出或电脑休眠期间错过的任务不会补运行，也不会自动启动应用。",
+  "scheduledTasksDesktopReliability": "仅在 Cuplivo 运行时执行，最小化或驻留托盘时也会继续。退出或电脑休眠期间错过的任务不会补运行，也不会自动启动应用。",
   "scheduledTasksDesktopExecutionDetail": "结果保存在对话中，可从任务的运行记录打开。单次最多运行 10 分钟；需要用户回答或工具确认时会停止。",
   "worldBookStickyLabel": "粘滞（消息数）",
   "worldBookStickyHint": "触发后在后续 N 条消息中保持激活，重复命中不延长。0 表示关闭。",
@@ -4952,16 +3932,6 @@
   "conversationSystemPromptClear": "恢复助手提示词",
   "conversationSystemPromptPlaceholder": "为这个对话编写系统提示词…",
   "conversationPromptScope": "仅当前对话",
-  "@worldBookEnabledCount": {
-    "placeholders": {
-      "enabled": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "oauthAccountsTab": "账号登录",
   "oauthLogin": "登录",
   "oauthLoginTo": "登录 {provider}",
@@ -5055,7 +4025,7 @@
   "scheduledTasksPreparation": "执行与通知",
   "scheduledTasksAllowPreparation": "允许提前准备",
   "scheduledTasksPreparationDetail": "提前准备适合不依赖实时信息的文字任务，不会使用工具、附件或执行外部操作。",
-  "scheduledTasksIOSDetail": "受 iOS 后台限制，Kelivo 不能在指定时间自动唤醒并运行模型。此功能会在 App 可运行时提前准备内容，由系统到点展示通知。每次仅准备下一次结果；离开 App 后不保证准备完成，后续任务需再次打开 Kelivo 才能补充。",
+  "scheduledTasksIOSDetail": "受 iOS 后台限制，Cuplivo 不能在指定时间自动唤醒并运行模型。此功能会在 App 可运行时提前准备内容，由系统到点展示通知。每次仅准备下一次结果；离开 App 后不保证准备完成，后续任务需再次打开 Cuplivo 才能补充。",
   "scheduledTasksContextPolicy": "对话上下文",
   "scheduledTasksContextLatest": "跟随最新对话",
   "scheduledTasksContextSnapshot": "使用准备时的快照",
@@ -5076,16 +4046,16 @@
   "scheduledTasksReminded": "已到期 · 仅提醒",
   "scheduledTasksSkipped": "已跳过",
   "scheduledTasksCancelled": "已取消",
-  "scheduledTasksReminderBody": "定时任务已到期，打开 Kelivo 继续。",
+  "scheduledTasksReminderBody": "定时任务已到期，打开 Cuplivo 继续。",
   "scheduledTasksResultBody": "定时任务结果已准备好。",
   "scheduledTasksNotificationPermission": "允许任务通知",
   "scheduledTasksPreparationCost": "提前准备会调用模型，可能产生额外费用。选择「跟随最新对话」时，到期前的新消息可能使已准备内容失效。即使结果未使用或请求被取消，仍可能计费；重新准备会再次调用模型。",
-  "scheduledTasksAllowPreparationTip": "在 Kelivo 可运行时，提前生成下一次任务的结果，到期前不会显示在聊天中。仅使用文字，不使用工具、附件或自定义请求体；调用模型可能产生费用。",
+  "scheduledTasksAllowPreparationTip": "在 Cuplivo 可运行时，提前生成下一次任务的结果，到期前不会显示在聊天中。仅使用文字，不使用工具、附件或自定义请求体；调用模型可能产生费用。",
   "scheduledTasksContextPolicyTip": "跟随最新对话：到期前发送新消息、编辑消息或切换消息版本后，已准备内容会失效；重新准备会占用次数，并可能增加费用。到期后，已保存的通知结果会原样补入对话。\n\n使用准备时的快照：对话变化后仍保留已准备结果，内容不会包含后续聊天。",
-  "scheduledTasksPreparationWindowTip": "允许在任务到期前多久开始准备，最长 24 小时。例如第二天早上提醒，前一天中午打开 Kelivo 时就有机会准备。时间越长，准备机会越多，但内容也可能更早过时。不会改变任务时间，也不代表能在后台定时运行。「立刻准备」不受这项自动等待和准备次数上限限制。",
+  "scheduledTasksPreparationWindowTip": "允许在任务到期前多久开始准备，最长 24 小时。例如第二天早上提醒，前一天中午打开 Cuplivo 时就有机会准备。时间越长，准备机会越多，但内容也可能更早过时。不会改变任务时间，也不代表能在后台定时运行。「立刻准备」不受这项自动等待和准备次数上限限制。",
   "scheduledTasksPreparationAttemptsTip": "本次累计尝试达到上限后，自动准备会暂停。首次、失败、取消和手动准备都计入尝试记录；「立刻准备」不受此上限限制。尝试越多，可能产生的模型费用越多，这不是费用上限。",
   "scheduledTasksPreparationCooldownTip": "同一次任务两次开始准备之间，至少间隔多少分钟。间隔越长，重复请求越少。重试仍需 App 有运行机会，不是在后台设定一个定时器。「立刻准备」不受这项自动等待和准备次数上限限制。",
-  "scheduledTasksUnavailableTip": "到期时没有可用结果、也无法运行任务，就发送提醒或跳过本次。提醒不包含模型生成的回答，且需要开启通知。如果到期时 Kelivo 正在打开运行，可直接执行任务。",
+  "scheduledTasksUnavailableTip": "到期时没有可用结果、也无法运行任务，就发送提醒或跳过本次。提醒不包含模型生成的回答，且需要开启通知。如果到期时 Cuplivo 正在打开运行，可直接执行任务。",
   "scheduledTasksNotifyTip": "允许发送结果通知和无法执行时的提醒。关闭后仍会执行任务、调用模型，提前准备也仍可能产生费用。还需要允许系统通知权限。",
   "scheduledTasksShowPreviewTip": "在通知中显示已生成的结果，系统设置允许时也会显示在锁屏上。关闭后只显示通用提示，完整结果仍可在聊天中查看；同时遵循全局通知隐私设置。",
   "scheduledTasksHours": "{count} 小时",
@@ -5135,9 +4105,9 @@
   "phoneControlUsageTitle": "使用说明",
   "phoneControlDisclosure": "在对话中发起手机控制任务后，助手可以读取当前屏幕、点击、输入、滑动、导航和打开应用。屏幕内容会发送给当前对话配置的模型服务商，并保存在对话的工具结果中。密码字段会隐藏，服务不会持续记录屏幕内容。你可以随时关闭助手的此项工具，或在系统设置中停用服务。",
   "phoneControlAssistantTitle": "还需开启助手工具",
-  "phoneControlAssistantHint": "需要同时完成两项设置：在系统无障碍设置中启用“Kelivo 手机控制”，并在要使用的助手 → 本地工具中开启“手机控制”（也可从对话工具菜单开启）。每个助手单独配置，执行任务时请保持手机解锁。",
+  "phoneControlAssistantHint": "需要同时完成两项设置：在系统无障碍设置中启用“Cuplivo 手机控制”，并在要使用的助手 → 本地工具中开启“手机控制”（也可从对话工具菜单开启）。每个助手单独配置，执行任务时请保持手机解锁。",
   "phoneControlRestrictedTitle": "无法开启无障碍？",
-  "phoneControlRestrictedHint": "部分下载的 APK 需要先在应用信息右上角菜单中选择“允许受限制的设置”。点击打开 Kelivo 应用信息，完成后再返回无障碍设置。",
+  "phoneControlRestrictedHint": "部分下载的 APK 需要先在应用信息右上角菜单中选择“允许受限制的设置”。点击打开 Cuplivo 应用信息，完成后再返回无障碍设置。",
   "phoneControlEnableAssistant": "允许此助手使用手机控制",
   "composerDraftLabel": "草稿",
   "composerDraftRecovered": "已恢复一条尚未发送的内容。",
@@ -5198,66 +4168,32 @@
   "markdownCopyRichTextAction": "复制富文本",
   "markdownCopySelectionFailed": "复制所选内容失败。",
   "recoveryMissingDataTitle": "检测到已有数据",
-  "recoveryMissingDataBody": "暂时找不到当前聊天数据库，Kelivo 已暂停载入，没有新建空数据库。我们会在下方查找旧副本，现有文件会保留。",
+  "recoveryMissingDataBody": "暂时找不到当前聊天数据库，Cuplivo 已暂停载入，没有新建空数据库。我们会在下方查找旧副本，现有文件会保留。",
   "recoveryEmptyDataTitle": "当前聊天记录为空",
   "recoveryEmptyDataBody": "当前聊天列表为空，但找到了旧副本。可以从下方选择副本找回聊天记录，现有文件会保留。",
   "recoveryKeepCurrent": "继续使用空聊天列表",
   "recoveryKeepCurrentConfirm": "此操作不会找回之前的聊天，当前聊天列表将保持为空，旧副本会继续保留。如果想找回聊天，请取消并选择本地副本恢复。",
   "recoverySearchingCopies": "正在查找并校验本机数据副本…",
   "recoveryFoundCopies": "找到 {count} 份通过校验的副本。可以选择恢复聊天与设置，原文件会保留。",
-  "@recoveryFoundCopies": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "recoveryInvalidCopy": "{name}：校验未通过，原文件已保留。",
-  "@recoveryInvalidCopy": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "recoverySearchFailed": "部分数据位置无法读取。现有文件已保留，请先导出数据副本再尝试其他恢复操作。",
   "recoveryDiscoveredCopyBody": "在原存储目录或其他位置发现的副本。原文件会保留，恢复前会进行完整校验。",
   "recoveryStorageFailureTitle": "数据存储需要检查",
-  "recoveryStorageFailureBody": "数据更新暂时未能完成，原数据已保留。可以尝试重新打开 Kelivo，或选择下方的本地副本恢复。",
+  "recoveryStorageFailureBody": "数据更新暂时未能完成，原数据已保留。可以尝试重新打开 Cuplivo，或选择下方的本地副本恢复。",
   "recoveryProtectingTitle": "正在保护聊天数据库",
   "recoveryProtectingData": "正在复制并校验数据库。图片、附件和快照留在 Documents，不会重复复制；原数据库也会保留。",
   "recoveryStorageReadyTitle": "聊天数据库已转存至 App 内部",
   "recoveryStorageReadyBody": "存放聊天、助手和设置的数据库已转存至 App 内部。快照、图片和附件仍在系统“文件”App 可访问的 Documents 中，原数据库也已保留。若之前的聊天仍然缺失，可前往“设置 → 备份与恢复 → 本地副本”查看恢复副本。",
   "recoveryRetainedData": "保留的原数据",
   "recoveryNoValidCopies": "找到了数据副本，但没有副本通过校验。原文件均已保留，可以导出数据进一步排查。",
-  "recoveryStorageInsufficientSpaceBody": "存储空间不足，暂时无法安全地准备数据。请到系统设置释放一些空间，再重新打开 Kelivo，或重新检查下方的副本。请保留 Kelivo，不要删除它的数据和本地副本。",
+  "recoveryStorageInsufficientSpaceBody": "存储空间不足，暂时无法安全地准备数据。请到系统设置释放一些空间，再重新打开 Cuplivo，或重新检查下方的副本。请保留 Cuplivo，不要删除它的数据和本地副本。",
   "migrationFreshStartTitle": "已重新开始",
   "migrationFreshStartSubtitle": "已新建空数据库，旧数据已保留。请重启 App 后继续使用。",
   "migrationFreshStartFailedTitle": "重新开始未完成",
   "migrationFreshStartFailedSubtitle": "旧数据已保留。请重试重新开始，或关闭并重新打开 App。",
   "imageExportPreparing": "正在准备图片…",
   "imageExportDiagrams": "正在准备图表 {completed}/{total}…",
-  "@imageExportDiagrams": {
-    "placeholders": {
-      "completed": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "imageExportCapturing": "正在截图 {completed}/{total}…",
-  "@imageExportCapturing": {
-    "placeholders": {
-      "completed": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "imageExportProcessing": "正在合成图片并准备预览…",
   "imageExportSaving": "正在保存图片…",
   "backupEncryptionTitle": "加密备份",
@@ -5274,7 +4210,7 @@
   "backupEncryptionUnlock": "解锁",
   "backupEncryptionFailed": "口令错误或备份已损坏，请重试或取消。",
   "backupEncryptionInvalid": "加密备份不完整或格式无效。",
-  "backupEncryptionUnsupported": "此加密备份需要更新版本的 Kelivo。",
+  "backupEncryptionUnsupported": "此加密备份需要更新版本的 Cuplivo。",
   "backupProgressEncrypting": "正在加密备份",
   "backupProgressDecrypting": "正在解密备份",
   "mcpPageStatusFailed": "连接失败",
@@ -5326,7 +4262,7 @@
   "browserDesktopMode": "桌面版网站",
   "browserDesktopModeDescription": "使用桌面版用户代理重新加载页面。",
   "browserRestoreTabs": "恢复标签页",
-  "browserRestoreTabsDescription": "启动 Kelivo 时恢复上次的标签页。",
+  "browserRestoreTabsDescription": "启动 Cuplivo 时恢复上次的标签页。",
   "browserSaveHistory": "保存浏览记录",
   "browserSaveHistoryDescription": "在本地记录访问过的页面。",
   "browserClearData": "清除网站数据",
@@ -5383,13 +4319,6 @@
   "browserClosePanel": "关闭浏览器面板",
   "browserSearchTabs": "搜索标签页",
   "browserTabsCount": "{count} 个标签页",
-  "@browserTabsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "browserOpenInSidebar": "在侧栏打开",
   "browserUserAgent": "用户代理（UA）",
   "browserUserAgentMobile": "移动端",
@@ -5467,13 +4396,6 @@
   "genuiReadOnlyUntilComplete": "生成完成后可操作",
   "genuiReadOnlySnapshot": "只读快照",
   "genuiPendingNode": "等待 {id}",
-  "@genuiPendingNode": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
   "genuiViewSource": "查看源码",
   "genuiCopySource": "复制源码",
   "genuiExpand": "展开",
@@ -5483,21 +4405,7 @@
   "genuiRepair": "修复界面",
   "genuiInvalidTitle": "这段界面无法渲染",
   "genuiNodesFailed": "{count} 个节点无法显示",
-  "@genuiNodesFailed": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "genuiErrorLine": "第 {line} 行",
-  "@genuiErrorLine": {
-    "placeholders": {
-      "line": {
-        "type": "int"
-      }
-    }
-  },
   "genuiValueUnavailable": "无值",
   "genuiFormulaInvalid": "这条公式无法显示",
   "genuiNodeUnavailable": "此组件无法显示",
@@ -5510,29 +4418,8 @@
   "genuiErrorDuplicateProperty": "同一属性被重复定义",
   "genuiErrorReservedName": "此名称是保留名称",
   "genuiErrorUnknownComponent": "未知组件 {detail}",
-  "@genuiErrorUnknownComponent": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
   "genuiErrorUnknownProperty": "未知属性 {detail}",
-  "@genuiErrorUnknownProperty": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
   "genuiErrorMissingProperty": "缺少必需属性 {detail}",
-  "@genuiErrorMissingProperty": {
-    "placeholders": {
-      "detail": {
-        "type": "String"
-      }
-    }
-  },
   "genuiErrorBinding": "输入绑定不是有效的可写状态",
   "genuiErrorReference": "组件引用无效",
   "genuiErrorMissingReference": "被引用的内容尚未定义",
@@ -5560,106 +4447,23 @@
   "genuiErrorNonFinite": "计算结果不是有限数值",
   "genuiErrorOperationsBudget": "计算操作量超过上限",
   "genuiMetricTrend": "变化 {value}",
-  "@genuiMetricTrend": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
   "genuiFormErrorsLeft": "还有 {count} 项需要修改",
-  "@genuiFormErrorsLeft": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "genuiFieldRequired": "必填",
   "genuiNumberRange": "范围 {min}–{max}",
-  "@genuiNumberRange": {
-    "placeholders": {
-      "min": {
-        "type": "String"
-      },
-      "max": {
-        "type": "String"
-      }
-    }
-  },
   "genuiNumberMinimum": "最小值 {min}",
-  "@genuiNumberMinimum": {
-    "placeholders": {
-      "min": {
-        "type": "String"
-      }
-    }
-  },
   "genuiNumberMaximum": "最大值 {max}",
-  "@genuiNumberMaximum": {
-    "placeholders": {
-      "max": {
-        "type": "String"
-      }
-    }
-  },
   "genuiFieldTooShort": "至少 {min} 个字符",
-  "@genuiFieldTooShort": {
-    "placeholders": {
-      "min": {
-        "type": "int"
-      }
-    }
-  },
   "genuiFieldTooLong": "最多 {max} 个字符",
-  "@genuiFieldTooLong": {
-    "placeholders": {
-      "max": {
-        "type": "int"
-      }
-    }
-  },
   "genuiInvalidNumber": "请输入完整的有限数值",
   "genuiChooseOption": "请选择一项",
   "genuiFinishComposing": "请先完成输入法组字",
   "genuiActionDisabledDep": "已停用：依赖的 {id} 无法显示",
-  "@genuiActionDisabledDep": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
   "genuiActionUnavailable": "此视图暂不支持这项操作",
   "genuiActionDisabled": "此界面已停用该操作",
   "genuiFormUnavailable": "此表单包含无法显示的内容",
   "genuiDecrease": "减少 {label}",
-  "@genuiDecrease": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
   "genuiIncrease": "增加 {label}",
-  "@genuiIncrease": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
   "genuiCharacterCount": "{used} / {max} 个字符",
-  "@genuiCharacterCount": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
   "genuiBlockLimit": "每条消息最多渲染 3 个界面，其余以源码显示",
   "genuiChartLine": "折线图",
   "genuiChartArea": "面积图",
@@ -5670,61 +4474,11 @@
   "genuiChartEmpty": "所选区间没有数据",
   "genuiChartAllHidden": "所有系列均已隐藏，可通过图例显示。",
   "genuiChartSummary": "{kind}，{series} 个系列，{points} 行数据，{missing} 个值缺失（未连线，未填零）。",
-  "@genuiChartSummary": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "series": {
-        "type": "int"
-      },
-      "points": {
-        "type": "int"
-      },
-      "missing": {
-        "type": "int"
-      }
-    }
-  },
   "genuiChartPieSummary": "{kind}，{count} 项，合计 {total}。",
-  "@genuiChartPieSummary": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
   "genuiChartDomainGap": "未定义",
   "genuiChartDomainSummary": "{count} 个采样点无定义；阴影区域不连线。",
-  "@genuiChartDomainSummary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "genuiChartShowSeries": "显示 {name}",
-  "@genuiChartShowSeries": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "genuiChartHideSeries": "隐藏 {name}",
-  "@genuiChartHideSeries": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "genuiChartKeyboardHint": "左右方向键选择数据行，上下方向键选择系列，Esc 清除选择。",
   "genuiChartTotal": "合计",
   "genuiChartFieldsError": "请选择一个 X 字段和一到四个不同的 Y 字段。",
@@ -5733,56 +4487,15 @@
   "genuiChartYError": "Y 字段须存在，且只能包含数值或空值。",
   "genuiChartPieError": "饼图数值必须非负，且总和须为大于零的有限数。",
   "genuiChartMissingValues": "{count} 个值缺失，未填零。",
-  "@genuiChartMissingValues": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "genuiChartNoVisibleValues": "所选系列没有可绘制的数值。",
   "genuiChartUnit": "单位：{unit}",
-  "@genuiChartUnit": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
   "genuiSomeValuesUnavailable": "部分值无法计算",
   "genuiViewChart": "图表",
   "genuiViewData": "数据",
   "genuiTableFilterHint": "筛选可见文本",
   "genuiTableRows": "{count} 行",
-  "@genuiTableRows": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "genuiTablePageInfo": "第 {from}–{to} 行，共 {total} 行",
-  "@genuiTablePageInfo": {
-    "placeholders": {
-      "from": {
-        "type": "int"
-      },
-      "to": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "genuiTablePerPage": "{n} 行/页",
-  "@genuiTablePerPage": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "genuiTableEmpty": "没有匹配的行",
   "genuiSortAsc": "升序",
   "genuiSortDesc": "降序",
@@ -6011,13 +4724,6 @@
   "contextChangeWaiting": "等当前回复和工具用完后，这次改动才会用上。",
   "storageSpaceDeletedUploadsPartial": "已删除 {deleted} 个项目；保留了 {kept} 个正在使用或无法删除的项目。",
   "contextSourceScopeHint": "仅处理最近清除边界之后的历史，可能包含平时发送窗口之外的较早消息。",
-  "@toolApprovalPendingKind": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
   "contextTaskPreparing": "正在准备压缩",
   "contextImpactUsage": "约 {from} → {to} tokens",
   "contextImpactConfirm": "连同后面 {count} 次相关操作一起撤销",
@@ -6048,7 +4754,7 @@
   "dataDirectoryPreviousHint": "已保留原数据副本。新目录成功启动后，可以清理旧副本以释放磁盘空间。再次更改目录前，请先清理此副本。",
   "dataDirectoryCleanPrevious": "清理原数据副本",
   "dataDirectoryCleanConfirm": "确定清理以下目录中的原数据副本？当前目录中的数据会保留，搬迁后发生变化的文件不会被删除。",
-  "dataDirectoryMoving": "正在搬迁并校验数据…请保持 Kelivo 开启。",
+  "dataDirectoryMoving": "正在搬迁并校验数据…请保持 Cuplivo 开启。",
   "dataDirectoryStartupFailed": "无法打开数据目录",
   "dataDirectoryRetry": "重试",
   "dataDirectoryUnavailable": "数据目录不可用。请重新连接磁盘，或将文件夹恢复到原位置后重试。应用不会创建空数据库。",
@@ -6060,79 +4766,23 @@
   "dataDirectoryPendingRestore": "有备份恢复尚未完成。请取消目录搬迁并重启，完成恢复后再更改目录。",
   "dataDirectorySourceChanged": "原数据在复制后发生了变化，已保留原文件。若正在搬迁，请取消后重新开始；若正在清理，请先检查原目录。",
   "dataDirectoryCopyChanged": "目标目录存在意外文件或文件变化，原数据已保留。请检查目标目录后重试。",
-  "dataDirectoryGenericError": "操作未完成。请检查磁盘剩余空间、文件夹权限，以及是否有其他 Kelivo 进程运行，然后重试。已有数据已保留。",
+  "dataDirectoryGenericError": "操作未完成。请检查磁盘剩余空间、文件夹权限，以及是否有其他 Cuplivo 进程运行，然后重试。已有数据已保留。",
   "dataDirectoryCancelHint": "取消搬迁会保留目标目录中已复制的文件，你可以检查后手动清理这些副本。",
   "providerDetailPageBaseUrlExample": "例如 {url}",
-  "@providerDetailPageBaseUrlExample": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageApiKeyExample": "例如 sk-…",
   "providerDetailPageRequestUrlLabel": "请求地址",
   "providerDetailPageUrlWillAppendVersion": "未包含版本号，离开输入框时将自动补全 {v}",
-  "@providerDetailPageUrlWillAppendVersion": {
-    "placeholders": {
-      "v": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageUrlAppendedVersion": "已自动补全 {v}",
-  "@providerDetailPageUrlAppendedVersion": {
-    "placeholders": {
-      "v": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageUrlTrimmedSlash": "已去掉末尾的 /",
   "providerDetailPageUrlMovedPath": "已识别完整地址，{path} 已移到「API 路径」",
-  "@providerDetailPageUrlMovedPath": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageUrlEmptyError": "未填写，无法发起请求",
   "providerDetailPageUrlInvalidError": "地址格式不正确，需以 http:// 或 https:// 开头",
   "providerDetailPageRestoreDefaultTooltip": "恢复默认地址",
   "providerDetailPageClearTooltip": "清除",
   "providerDetailPageTestSuccessWithLatency": "测试成功 · {ms} ms",
-  "@providerDetailPageTestSuccessWithLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageTestFailedWithCode": "测试失败 · {code}",
-  "@providerDetailPageTestFailedWithCode": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "providerDetailPageTestHintMissingVersion": "地址可能缺少版本号，试试 {url}",
-  "@providerDetailPageTestHintMissingVersion": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "providerAutoVersionAdded": "已自动补全 {v}",
-  "@providerAutoVersionAdded": {
-    "placeholders": {
-      "v": {
-        "type": "String"
-      }
-    }
-  },
   "providerUndo": "撤销",
   "sidePanelToggle": "显示 / 收起侧面板",
   "sidePanelFiles": "文件",
@@ -6187,15 +4837,15 @@
   "translating": "正在翻译…",
   "retry": "重试",
   "recoveryGuideTitle": "帮你找回聊天记录",
-  "recoveryGuideBody": "Kelivo 暂时无法载入数据，已暂停操作。我们会查找本地副本，供你选择恢复。现有文件会保留。",
+  "recoveryGuideBody": "Cuplivo 暂时无法载入数据，已暂停操作。我们会查找本地副本，供你选择恢复。现有文件会保留。",
   "recoverySpaceTitle": "需要一些存储空间",
   "recoveryChecksNeedSpace": "找到了本地副本，但空间不足，暂时无法检查。这不代表副本已损坏。释放一些空间后，可以重新检查。",
   "recoveryChecksUnavailable": "部分本地副本暂时无法检查，文件仍然保留。可以重新检查，或导出数据副本寻求帮助。",
   "recoveryRecheckCopies": "重新检查本地副本",
   "recoveryCopyPreview": "副本预览",
-  "recoveryRestoreRetryBody": "这次恢复尚未完成，选中的副本已保留。可以重新检查本地副本，或重新打开 Kelivo 继续。",
+  "recoveryRestoreRetryBody": "这次恢复尚未完成，选中的副本已保留。可以重新检查本地副本，或重新打开 Cuplivo 继续。",
   "recoverySpaceAmount": "上次检查：可用空间 {available}，安全准备数据至少需要预留 {required}。",
-  "recoveryCopiesNeedUpdate": "部分副本来自更新版本的 Kelivo，请升级 App 后再恢复。这些副本仍然保留。",
+  "recoveryCopiesNeedUpdate": "部分副本来自更新版本的 Cuplivo，请升级 App 后再恢复。这些副本仍然保留。",
   "imageContextAllowRecall": "允许模型回读历史图片",
   "imageContextAllowRecallDescription": "允许模型通过 view_image 按需回读本对话的历史图片。关闭后不影响随消息直接发送的图片、历史图片自动管理及工作区文件访问。",
   "imageContextTitle": "图片上下文",
@@ -6236,23 +4886,6 @@
   "contextOperationsLoadFailed": "无法加载这些记录，请再试一次。",
   "compressNewConversation": "压缩并新建会话",
   "compressNewConversationDescription": "打开后，会新建一个带有摘要和保留消息的会话，原来的会话不变。关闭则在当前会话里直接压缩。",
-  "@contextOperationsStored": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@contextOperationsEffective": {
-    "placeholders": {
-      "summaries": {
-        "type": "int"
-      },
-      "messages": {
-        "type": "int"
-      }
-    }
-  },
   "contextViewBoundary": "跳到清空的位置",
   "contextFixedStart": "固定上下文起点",
   "contextSetFixedStart": "从此处开始上下文",
@@ -6343,78 +4976,16 @@
   "compressionApplyRecipe": "应用方案",
   "compressionInvalidSettings": "请检查这些数字：「压到」必须低于「用量达到」，请求次数和 token 上限必须大于 0。",
   "compressionOverflowAction": "先压缩一次，再重试刚才失败的回复",
-  "@compressionRange": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "turns": {
-        "type": "int"
-      }
-    }
-  },
-  "@compressionCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@compressionUsageValues": {
-    "placeholders": {
-      "input": {
-        "type": "String"
-      },
-      "output": {
-        "type": "String"
-      }
-    }
-  },
-  "@compressionUsageUnknown": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@compressionTemplateReferences": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "compressionPlannedCalls": "预计 {count} 次请求",
-  "@compressionPlannedCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "compressionGlobalTemplateReference": "同时用作全局默认模板。",
   "compressionRecipeReferences": "{count} 个方案会各自保留一份当时的模板副本。",
   "compressionReplacementTemplate": "替代模板",
-  "@compressionRecipeReferences": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "compressionGeneralDescription": "保留当前话题、决定与未解决问题。",
   "compressionCodeDescription": "区分代码改动、实际验证与下一步工作。",
   "compressionWritingDescription": "保存已采纳文本、结构、文风与编辑要求。",
   "compressionResearchDescription": "保留证据、来源、数值与不确定性。",
   "compressionRoleplayDescription": "保持场景、人物状态与各角色的知识边界。",
   "compressionLastUsed": "最近使用：{date}",
-  "@compressionLastUsed": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "compressionManage": "管理",
   "compressionOutputSettings": "摘要设置",
   "compressionSourceSettings": "参考与原文",
@@ -6437,13 +5008,6 @@
   "compressionRequestTimeoutDefault": "默认",
   "compressionRequestTimeoutHint": "请输入分钟数，须大于 0。留空则保持现在的默认（服务端压缩为 5 分钟）。分段压缩时，每一段的生成和合并会分别计时。",
   "compressionRequestTimedOut": "压缩超过 {minutes} 分钟还没完成，已停止，上下文没有改动。可以再试一次，或把超时时间调长。",
-  "@compressionRequestTimedOut": {
-    "placeholders": {
-      "minutes": {
-        "type": "num"
-      }
-    }
-  },
   "compressionAdvancedOptions": "压缩细节",
   "compressionAdvancedHint": "背景参考、历史原文和窗口估算",
   "compressionAutomaticWindow": "自动",
@@ -6474,10 +5038,10 @@
   "requestBudgetRetentionHelp": "自动管理图片时，会同时遵循这里的预算和「图片上下文」中设置的保留张数。较大的预算会增加设备内存占用。",
   "requestBudgetInvalid": "请输入正数大小和正整数图片数量，或留空继承默认值。",
   "requestBudgetBytes": "{mib} MiB（{bytes} 字节）",
-  "requestBudgetSingleError": "Kelivo 本地预检：本次请求第 {index} 张图片编码后为 {actual}，超过单张预算 {limit}。",
-  "requestBudgetTotalError": "Kelivo 本地预检：图片编码后合计 {actual}，超过图片总预算 {limit}。",
-  "requestBudgetCountError": "Kelivo 本地预检：本次请求包含 {actual} 张图片，超过数量上限 {limit} 张。",
-  "requestBudgetBodyError": "Kelivo 本地预检：完整请求体为 {actual}，超过请求体预算 {limit}。",
+  "requestBudgetSingleError": "Cuplivo 本地预检：本次请求第 {index} 张图片编码后为 {actual}，超过单张预算 {limit}。",
+  "requestBudgetTotalError": "Cuplivo 本地预检：图片编码后合计 {actual}，超过图片总预算 {limit}。",
+  "requestBudgetCountError": "Cuplivo 本地预检：本次请求包含 {actual} 张图片，超过数量上限 {limit} 张。",
+  "requestBudgetBodyError": "Cuplivo 本地预检：完整请求体为 {actual}，超过请求体预算 {limit}。",
   "requestBudgetPinnedError": "这张图片已固定。",
   "requestBudgetImageHint": "打开“图片上下文”查看本轮图片及固定状态。可缩小或减少图片、取消固定旧图片，或在供应商／模型设置中调整预算。",
   "requestBudgetBodyHint": "请缩短或压缩会话上下文（包括工具记录），或在供应商／模型设置中调整请求体预算。",
@@ -6527,13 +5091,102 @@
   "themePaletteMonochrome": "纸墨灰",
   "themePaletteDocument": "樱桃绿",
   "themePaletteCustom": "自定义",
-  "@sideDrawerDeleteConfirmContent": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
+  "statsPageClose": "关闭",
+  "statsPageRangeToday": "今天",
+  "statsPageRangeLast7Days": "7 天",
+  "statsPageRangeThisMonth": "本月",
+  "statsPageTabOverview": "概览",
+  "statsPageTabRequests": "请求明细",
+  "statsPageHeatMessages": "消息",
+  "statsPageHeatmapDayDetails": "{date}\n消息数：{messages}\nToken 数：{tokens}\n费用：{cost}",
+  "statsPageMetricTokens": "Token",
+  "statsPageMetricCost": "费用",
+  "statsPageMetricRequests": "请求数",
+  "statsPageHeatmapSummary": "过去一年 · 活跃 {active} 天 · 最长连续 {streak} 天",
+  "statsPageCostTitle": "本期花费",
+  "statsPageCostChange": "较上期 {change}",
+  "statsPageRequestCount": "{count} 次请求",
+  "statsPageRequestTimes": "{count} 次",
+  "statsPageTokenCount": "{count} tokens",
+  "statsPageCacheHit": "缓存命中 {rate}",
+  "statsPageByProvider": "按供应商",
+  "statsPageByModel": "按模型",
+  "statsPageByPurpose": "按用途",
+  "statsPageByAssistant": "按助手",
+  "statsPageDimensionProvider": "供应商",
+  "statsPageOther": "其他",
+  "statsPageTrendTitle": "趋势",
+  "statsPageCompositionTitle": "Token 构成",
+  "statsPageUncachedInput": "未命中缓存的输入",
+  "statsPageCacheRead": "缓存读取",
+  "statsPageCacheWrite": "缓存写入",
+  "statsPageOutput": "输出",
+  "statsPageReasoning": "其中推理",
+  "statsPageCacheHint": "缓存读取按缓存价计费，命中越高，同样的输入越便宜。",
+  "statsPagePurposeTitle": "用途",
+  "statsPagePurposeHint": "聊天之外的请求也在这里",
+  "statsPagePurposeChat": "聊天",
+  "statsPagePurposeToolRound": "工具续轮",
+  "statsPagePurposeTitleGeneration": "标题生成",
+  "statsPagePurposeSummary": "摘要",
+  "statsPagePurposeTranslate": "翻译",
+  "statsPagePurposeOcr": "OCR",
+  "statsPagePurposeSuggestion": "对话建议",
+  "statsPagePurposeMemory": "记忆",
+  "statsPagePurposeCompression": "上下文压缩",
+  "statsPagePurposeScheduled": "定时任务",
+  "statsPagePurposeMedia": "创作",
+  "statsPageModelTitle": "模型",
+  "statsPageRequestsColumn": "请求",
+  "statsPageInputColumn": "输入",
+  "statsPageOutputColumn": "输出",
+  "statsPageCacheHitColumn": "缓存命中",
+  "statsPageSpeedColumn": "平均速度",
+  "statsPageCostColumn": "费用",
+  "statsPageTimeColumn": "时间",
+  "statsPageDurationColumn": "耗时",
+  "statsPageSpeedValue": "{speed} tok/s",
+  "statsPageEstimatedHint": "≈ 表示供应商没有回报用量，由本地估算。",
+  "statsPageUnpriced": "未定价",
+  "statsPageSetPrice": "设置价格",
+  "statsPageShowMore": "显示更多",
+  "statsPageShowLess": "收起",
+  "statsPageConversationTitle": "会话排行",
+  "statsPageModelUsageTitle": "模型使用率",
+  "statsPageAssistantUsageTitle": "助手使用率",
+  "statsPageTopicVolumeTitle": "话题内容量",
+  "statsPageTopicColumn": "话题",
+  "statsPageMessagesColumn": "消息数",
+  "statsPageTopicsColumn": "话题数",
+  "statsPageShowAll": "查看全部",
+  "statsPageRankEmpty": "暂无数据",
+  "statsPageDeletedConversation": "已删除的会话",
+  "statsPageDeletedAssistant": "已删除的助手",
+  "statsPageQuotaTitle": "订阅额度",
+  "statsPageEmptyBody": "发出下一条消息后，这里开始记账。删除会话不会抹掉已经产生的用量。",
+  "statsPageUnpricedNotice": "{count} 个模型没有价格，{tokens} tokens 未计入花费。",
+  "statsPageOtherCurrencyNotice": "{count} 次请求按其他币种计价，未计入花费。设置汇率后即可计入。",
+  "statsPageFootnote": "费用按你设置的价格、倍率与汇率在本地估算，以供应商账单为准。",
+  "statsPageReprice": "按当前价格重算",
+  "statsPageRepriceBody": "将用当前的模型价格、供应商倍率和汇率重新计算所选时间段内的费用。模型已没有价格的请求保留原费用。",
+  "statsPageCurrencyTitle": "显示币种",
+  "statsPageCurrencyRateLabel": "汇率",
+  "statsPageCurrencyRateHint": "用于换算以另一种币种标价的模型。留空则不换算。",
+  "statsPageRequestStopped": "已停止",
+  "statsPageRequestFailed": "失败",
+  "statsPageRequestBackfilled": "历史",
+  "providerPricingTitle": "计价 · {name}",
+  "providerPricingEntry": "计价",
+  "providerPricingRateLabel": "价格倍率",
+  "providerPricingRateSuffix": "× 模型标价",
+  "providerPricingRateHint": "该供应商相对模型标价的计费系数，1 表示按标价。",
+  "providerPricingTopUpLabel": "充值汇率",
+  "providerPricingTopUpSuffix": "= 1 站内额度",
+  "providerPricingTopUpHint": "1 单位站内额度实际花了你多少钱。留空则按标价币种显示。",
+  "providerPricingExampleTitle": "标价 $1.00 / 百万 tokens 的模型，实际按",
+  "providerPricingExampleList": "按标价",
+  "providerPricingExampleRate": "× 价格倍率 {rate}",
+  "providerPricingExampleTopUp": "× 充值汇率 {rate}",
   "compressionNativeImported": "已载入服务端压缩结果",
   "compressionNativeImportedDescription": "这个会话带着服务端压缩的结果和最近几轮对话。压缩结果不能当文字查看或修改。更早的原文还在原来的会话里，这边撤销恢复不了。",
   "compressionNativeOpenSource": "查看原会话",
@@ -6557,11 +5210,11 @@
   "workspaceEnvNativeShellDetect": "重新检测",
   "workspaceEnvNativeShellSave": "保存",
   "desktopAutostartTitle": "开机自启动",
-  "desktopAutostartDescription": "登录这台电脑后自动启动 Kelivo。",
+  "desktopAutostartDescription": "登录这台电脑后自动启动 Cuplivo。",
   "desktopAutostartHiddenTitle": "自启动后隐藏到托盘",
-  "desktopAutostartHiddenDescription": "需要开启自启动和托盘图标。手动打开 Kelivo 时仍会显示窗口。",
+  "desktopAutostartHiddenDescription": "需要开启自启动和托盘图标。手动打开 Cuplivo 时仍会显示窗口。",
   "desktopAutostartUnsupported": "开机自启动需要 macOS 13 或更高版本。",
-  "desktopAutostartError": "无法应用启动设置。请检查系统启动项或登录项中的 Kelivo 设置后重试。",
+  "desktopAutostartError": "无法应用启动设置。请检查系统启动项或登录项中的 Cuplivo 设置后重试。",
   "compressionOutputBudget": "总输出上限（tokens）",
   "compressionOutputBudgetHint": "包含思考过程和摘要正文。留空则跟摘要目标长度相同。如果开了思考，可以把这个上限调高，摘要目标长度不会跟着变。实际能输出多少，仍受模型本身上限限制。",
   "responseOutputLimitReached": "回复已截断：输出额度包含推理内容。请提高输出上限或降低推理强度后重试。",
@@ -6591,7 +5244,7 @@
   "storageImagesShowUsage": "使用情况",
   "storageImagesConfirmRemoval": "删除 {count} 张本地图片？{chats, plural, =0{这些图片未被对话使用。} other{涉及 {chats} 个对话，原图位置将显示“图片已删除”，聊天文字会保留。}}",
   "storageImagesKeptCount": "选中的图片中有 {count} 张会保留。",
-  "storageAttachmentImageCopiesPending": "图片已删除，Kelivo 稍后会重试清理会话副本。",
+  "storageAttachmentImageCopiesPending": "图片已删除，Cuplivo 稍后会重试清理会话副本。",
   "storageAttachmentImageFrozen": "压缩后的对话可能继续发送已保存的图片副本，因此这张图片受到保护。",
   "storageImageShowSource": "查看原消息",
   "storageImageSourceNotFound": "在此对话的当前版本中找不到使用这张图片的消息。",
@@ -6697,7 +5350,7 @@
   "backupAutoRememberPasswordConfirm": "记住",
   "backupAutoRememberPasswordDecline": "不了",
   "backupAutoRememberDeclined": "未开启自动备份，仍会到期提醒。",
-  "backupAutoKeychainUnavailable": "Kelivo 暂时无法访问系统钥匙串来保存或读取备份密码。你仍可手动备份。",
+  "backupAutoKeychainUnavailable": "Cuplivo 暂时无法访问系统钥匙串来保存或读取备份密码。你仍可手动备份。",
   "backupAutoSucceeded": "已完成自动备份",
   "backupAutoFailed": "自动备份失败：{error}",
   "backupAutoFailedPassword": "自动备份失败：密码不正确。",
@@ -6708,11 +5361,11 @@
   "backupManualPasswordHint": "请输入设置加密备份时使用的密码。",
   "backupManualPasswordNotSaved": "未能在本机记住密码，本次备份会继续。",
   "backupEncryptionAlgorithm": "加密算法",
-  "backupEncryptionAlgorithmHint": "默认使用 AES-256-GCM。选择 ChaCha20-Poly1305 可以加快大文件备份，恢复时需要使用支持该算法的 Kelivo 版本。",
+  "backupEncryptionAlgorithmHint": "默认使用 AES-256-GCM。选择 ChaCha20-Poly1305 可以加快大文件备份，恢复时需要使用支持该算法的 Cuplivo 版本。",
   "backupEncryptionChangePassword": "更改备份密码",
-  "backupMacKeychainNeedsUnlock": "macOS 无法解锁登录钥匙串。请打开「钥匙串访问」，解锁「登录」，再回到 Kelivo 重试。",
+  "backupMacKeychainNeedsUnlock": "macOS 无法解锁登录钥匙串。请打开「钥匙串访问」，解锁「登录」，再回到 Cuplivo 重试。",
   "backupMacOpenKeychainAccess": "打开钥匙串访问",
-  "backupMacKeychainAccessDenied": "macOS 拒绝访问备份密码。如果出现系统提示，请允许 Kelivo 访问。你也可以在「钥匙串访问」中检查默认钥匙串和备份密码项目的权限。",
+  "backupMacKeychainAccessDenied": "macOS 拒绝访问备份密码。如果出现系统提示，请允许 Cuplivo 访问。你也可以在「钥匙串访问」中检查默认钥匙串和备份密码项目的权限。",
   "worldBookGroupActions": "分组操作",
   "worldBookGroupLabel": "分组",
   "worldBookOrder": "调整注入顺序",
@@ -6889,11 +5542,11 @@
   "creationOutputFormat": "输出格式",
   "creationExtraJson": "额外参数（JSON）",
   "creationExtraJsonHint": "每次请求都会带上这些值。可在「更多」中临时修改。",
-  "creationModelKnown": "默认值来自 Kelivo 内置的模型资料。改过的项只影响这个模型。",
-  "creationModelUnknown": "Kelivo 没有这个模型的资料，先按常见参数填好了，可以对照平台文档修改。",
+  "creationModelKnown": "默认值来自 Cuplivo 内置的模型资料。改过的项只影响这个模型。",
+  "creationModelUnknown": "Cuplivo 没有这个模型的资料，先按常见参数填好了，可以对照平台文档修改。",
   "creationMaxPerRequest": "单次最多生成",
   "creationMaxPerRequestHelp": "超过此数量时会拆成多次请求，结果放在同一组。",
-  "creationGeminiCountHelp": "Gemini 不保证按指定张数出图。可在「创作」页选择总张数，Kelivo 会逐张请求，结果放在同一组。",
+  "creationGeminiCountHelp": "Gemini 不保证按指定张数出图。可在「创作」页选择总张数，Cuplivo 会逐张请求，结果放在同一组。",
   "creationReferenceLimit": "参考图",
   "creationReferenceLimitHelp": "设为 0 时，创作页将隐藏添加参考图及编辑入口。",
   "creationRatioHelp": "创作页只显示勾选的比例。选「自动」时由模型决定。",
@@ -7103,71 +5756,19 @@
   "conversationSearchTopicsSection": "话题",
   "conversationSearchMessagesSection": "消息",
   "conversationSearchShowAllTopics": "显示全部 {count} 个话题",
-  "@conversationSearchShowAllTopics": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "conversationSearchMoreMatches": "另外 {count} 处匹配",
-  "@conversationSearchMoreMatches": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "conversationSearchCollapse": "收起",
   "conversationSearchHiddenMatches": "还有 {count} 处匹配未显示",
-  "@conversationSearchHiddenMatches": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "conversationSearchRoleUser": "你：",
   "conversationSearchRoleAssistant": "助手：",
   "conversationSearchIndexingTitle": "正在为历史消息建立搜索索引",
   "conversationSearchIndexingBody": "只需要做一次，可以继续输入或离开。已建好的部分先显示在下面。",
   "conversationSearchNoResultsTitle": "没有找到「{query}」",
-  "@conversationSearchNoResultsTitle": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
   "conversationSearchNoResultsInAssistant": "「{assistant}」的话题标题和消息里都没有这个词。",
-  "@conversationSearchNoResultsInAssistant": {
-    "placeholders": {
-      "assistant": {
-        "type": "String"
-      }
-    }
-  },
   "conversationSearchNoResultsAnywhere": "所有话题标题和消息里都没有这个词。",
   "conversationSearchSearchAll": "在全部助手中搜索",
   "conversationSearchTruncated": "只显示最近的 {count} 条匹配消息，加几个关键词可以缩小范围。",
-  "@conversationSearchTruncated": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "conversationSearchSummary": "{topics} 个话题 · {messages} 条消息",
-  "@conversationSearchSummary": {
-    "placeholders": {
-      "topics": {
-        "type": "int"
-      },
-      "messages": {
-        "type": "String"
-      }
-    }
-  },
   "conversationSearchKeySelect": "选择",
   "conversationSearchKeyOpen": "打开",
   "conversationSearchKeyScope": "切换范围",
@@ -7187,7 +5788,6 @@
   "appUpdateCurrent": "当前 {version}",
   "appUpdateView": "查看",
   "appUpdateUpdate": "更新",
-  "appUpdateStoreHint": "在 App Store 更新",
   "appUpdateReleaseHint": "前往官网更新",
   "appUpdateDownloading": "正在下载 {version}",
   "appUpdateProgress": "正在下载",
@@ -7207,7 +5807,6 @@
   "appUpdateLater": "稍后",
   "appUpdateDownload": "下载更新",
   "appUpdateDownloadInstall": "下载并安装",
-  "appUpdateStore": "前往 App Store 更新",
   "appUpdateBackground": "在后台继续",
   "appUpdateDownloaded": "已下载",
   "appUpdateRestartInstall": "重启并更新",
@@ -7215,25 +5814,25 @@
   "appUpdateResumeDownload": "继续下载",
   "appUpdateReleaseLink": "前往官网下载",
   "appUpdateManual": "无法自动安装",
-  "appUpdateManualMac": "打开已下载的安装包，把 Kelivo 拖进「应用程序」即可。",
+  "appUpdateManualMac": "打开已下载的安装包，把 Cuplivo 拖进「应用程序」即可。",
   "appUpdateManualDesktop": "安装包已经下载好，打开后即可手动安装。",
   "appUpdateOpenPackage": "打开安装包",
   "appUpdateInstalling": "正在安装 {version}",
-  "appUpdateReopen": "Kelivo 会自动重新打开",
-  "appUpdateAndroidHint": "若系统询问用哪个应用打开，请选「软件包安装程序」。安装时 Kelivo 会关闭，装好后点「打开」回到对话。",
-  "appUpdatePermission": "允许 Kelivo 安装更新",
-  "appUpdatePermissionHint": "Android 需要你为 Kelivo 打开「安装未知应用」。它只用来安装 Kelivo 自己的更新包。",
+  "appUpdateReopen": "Cuplivo 会自动重新打开",
+  "appUpdateAndroidHint": "若系统询问用哪个应用打开，请选「软件包安装程序」。安装时 Cuplivo 会关闭，装好后点「打开」回到对话。",
+  "appUpdatePermission": "允许 Cuplivo 安装更新",
+  "appUpdatePermissionHint": "Android 需要你为 Cuplivo 打开「安装未知应用」。它只用来安装 Cuplivo 自己的更新包。",
   "appUpdatePermissionOpen": "去设置里打开",
   "appUpdatePermissionLater": "暂不更新",
   "appUpdateBusy": "有 {count} 个回复正在生成",
-  "appUpdateBusyHint": "现在重启会中断回复。也可以等生成结束，Kelivo 再自动重启并更新。",
+  "appUpdateBusyHint": "现在重启会中断回复。也可以等生成结束，Cuplivo 再自动重启并更新。",
   "appUpdateRestartNow": "仍然重启",
   "appUpdateWait": "生成结束后重启",
   "appUpdateWaiting": "等待回复生成结束",
   "appUpdateInstalled": "已更新到 {version}",
   "appUpdateWhatsNew": "看看更新了什么",
   "appUpdateNotesAction": "更新内容",
-  "appUpdateNotes": "Kelivo {version} 更新内容",
+  "appUpdateNotes": "Cuplivo {version} 更新内容",
   "appUpdateAllNotes": "在 GitHub 查看全部",
   "appUpdateDone": "知道了",
   "appUpdateDate": "{date}发布",
@@ -7241,7 +5840,7 @@
   "appUpdateInvalidPackage": "更新包无效",
   "appUpdateInvalidHint": "此安装包无法用于本次更新，请重新下载。",
   "appUpdateDownloadAgain": "重新下载",
-  "appUpdateManualLinux": "打开文件夹，将新的 AppImage 移到你存放 Kelivo 的可写目录，再从那里启动。",
+  "appUpdateManualLinux": "打开文件夹，将新的 AppImage 移到你存放 Cuplivo 的可写目录，再从那里启动。",
   "appUpdateOpenFolder": "打开文件夹",
   "appUpdateCannotRead": "无法打开磁盘映像",
   "appUpdateCannotReadHint": "已保留下载的安装包。你可以重试安装，或重新下载。",
@@ -7357,10 +5956,10 @@
   "modelSelectSheetRailExpandedBadge": "已展开",
   "modelSelectSheetRailSemanticsLabel": "供应商快捷索引",
   "appControlTitle": "应用控制",
-  "appControlSubtitle": "允许助手查看和修改 Kelivo 设置、查阅应用用法。",
+  "appControlSubtitle": "允许助手查看和修改 Cuplivo 设置、查阅应用用法。",
   "appControlEnableAction": "开启",
   "appControlEnableTitle": "开启应用控制",
-  "appControlEnableIntro": "{name}将可以查看和修改 Kelivo 的设置。",
+  "appControlEnableIntro": "{name}将可以查看和修改 Cuplivo 的设置。",
   "appControlDirectTitle": "直接执行",
   "appControlDirectBody": "读取日志和设置，新增供应商，修改提示词或世界书。可撤销的改动会在对话里显示撤销按钮。",
   "appControlAskTitle": "先问你",
@@ -7431,5 +6030,1991 @@
   "subagentContinuePrompt": "请从已有进度继续完成子任务，并交回结论。",
   "subagentUsagePurpose": "子任务",
   "subagentQueueAhead": "排队中 · 前面还有 {count} 个",
-  "subagentSend": "发送要求"
+  "subagentSend": "发送要求",
+  "statsPageRangePreviousMonth": "上个月",
+  "statsPageRangePreviousQuarter": "上个季度",
+  "statsPageSummaryTitle": "总览",
+  "statsPageTotalConversations": "总对话数",
+  "statsPageTotalMessages": "总消息数",
+  "statsPageInputTokens": "输入 Tokens",
+  "statsPageOutputTokens": "输出 Tokens",
+  "statsPageCachedTokens": "缓存 Tokens",
+  "statsPageLaunchCount": "应用启动次数",
+  "statsPageCost": "费用 ({currency})",
+  "statsPageModelsWithoutPricing": "{count} 个模型无定价",
+  "statsPageUsageTrendTitle": "用量趋势",
+  "statsPageShowAllTooltip": "查看全部",
+  "sideDrawerSearchHint": "搜索当前助手",
+  "sideDrawerTopicSearchModeLabel": "话题模式",
+  "sideDrawerGlobalSearchModeLabel": "全局模式",
+  "sideDrawerSearchModeSwipeToTopicHint": "左/右滑搜索栏切换到话题搜索",
+  "sideDrawerSearchModeSwipeToGlobalHint": "左/右滑搜索栏切换到全局搜索",
+  "sideDrawerGlobalSearchHint": "搜索全部会话",
+  "sideDrawerGlobalSearchEmptyHint": "在标题和消息中全局搜索",
+  "sideDrawerGlobalSearchNoResults": "没有匹配的会话",
+  "sideDrawerGlobalSearchResultCount": "共 {count} 条结果",
+  "sideDrawerUpdateTitle": "发现新版本：{version}",
+  "sideDrawerUpdateTitleWithBuild": "发现新版本：{version} ({build})",
+  "sideDrawerLinkCopied": "已复制下载链接",
+  "chatInputBarImageMode": "绘图模式",
+  "chatInputBarDisableImageModeTooltip": "关闭绘图模式",
+  "displaySettingsPageShowUpdatesTitle": "显示更新",
+  "imageViewerPageZoomInButton": "放大",
+  "imageViewerPageZoomOutButton": "缩小",
+  "imageViewerPageResetZoomButton": "重置缩放",
+  "imageViewerPageFlipHorizontalButton": "左右镜像",
+  "imageViewerPageFlipVerticalButton": "上下镜像",
+  "imageViewerPageRotateLeftButton": "向左旋转",
+  "imageViewerPageRotateRightButton": "向右旋转",
+  "tokenDetailPromptTokens": "{count} tokens",
+  "tokenDetailPromptTokensWithCache": "{count} tokens ({cached} cached)",
+  "tokenDetailCompletionTokens": "{count} tokens",
+  "tokenDetailFirstToken": "{value}s（首字）",
+  "tokenDetailReasoningTokens": "{count} tokens",
+  "tokenDetailCacheWriteTokens": "{count} 缓存写入 tokens",
+  "tokenDetailCost": "{amount}",
+  "localSnapshotCopyContentsUnknown": "内容需恢复后才能确认",
+  "browserAgentTimedOut": "操作超时，AI 已暂停",
+  "storageSpaceCategoryAssistantData": "助手",
+  "storageSpaceSubAssistantAvatars": "头像",
+  "storageSpaceSubAssistantImages": "图片",
+  "storageSpaceSourceLabel": "来源",
+  "storageSpaceSourceAll": "全部",
+  "storageSpaceSourceUserUpload": "用户上传",
+  "storageSpaceSourceAssistant": "助手发出",
+  "languageDisplayPortuguese": "Português",
+  "languageDisplayHindi": "हिन्दी",
+  "languageDisplayThai": "ไทย",
+  "languageDisplayVietnamese": "Tiếng Việt",
+  "languageDisplayBengali": "বাংলা",
+  "translateLanguageManagerTitle": "管理语言",
+  "translateLanguageManagerSubtitle": "选择在翻译目标列表中显示的语言。",
+  "translateLanguageManagerAtLeastOne": "请至少保留一种语言。",
+  "assistantEditChatSuggestionsTitle": "聊天建议",
+  "assistantEditChatSuggestionsTip": "每次助手回复后额外发一条请求，生成最多三条后续建议；关闭则不再请求。",
+  "assistantEditChatSuggestionsGlobalOff": "未生效：请先在「默认模型」中开启聊天建议。",
+  "hotkeyFocusInput": "聚焦输入框",
+  "hotkeyCopySelectionMarkdown": "复制选中为 Markdown",
+  "hotkeyReplySelection": "回复选中内容",
+  "compressingContext": "正在压缩上下文...",
+  "compressContextReadoutRounds": "共 {rounds} 轮",
+  "compressContextReadoutKeptRounds": "{rounds} 轮 + 摘要",
+  "compressContextReadoutTokens": "~{tokens} token",
+  "compressContextReadoutTokensBand": "~{min}–{max} token",
+  "compressContextReadoutReduction": "−{percent}%",
+  "messageQuotePreviewRemove": "移除回复",
+  "messageQuoteTargetMissing": "原消息不可用",
+  "messageMoreSheetReply": "回复",
+  "messageMoreSheetCopyLink": "复制链接",
+  "reasoningBudgetSheetCurrentLevel": "当前档位：{level}",
+  "chatMessageWidgetReplySelection": "回复",
+  "chatSelectionExportPdf": "PDF",
+  "messageExportSheetUser": "用户",
+  "messageExportSheetPdf": "PDF",
+  "messageExportSheetBatchPdfSubtitle": "将选中的消息导出为 PDF 文档",
+  "pdfExportDialogTitle": "导出 PDF",
+  "pdfExportDialogCancel": "取消",
+  "pdfExportDialogExport": "导出 PDF",
+  "pdfExportDialogSectionContent": "内容",
+  "pdfExportDialogSectionFonts": "字体",
+  "pdfExportFontRoleBody": "正文字体",
+  "pdfExportFontRoleMono": "代码字体",
+  "pdfExportFontRoleEmoji": "Emoji 字体",
+  "pdfExportFontCheck": "检查字体",
+  "pdfExportFontChecking": "正在检查…",
+  "pdfExportFontMissing": "未找到可嵌入的中文字体，中文可能显示为空白。",
+  "pdfExportFontUnusable": "所选字体不可用，已改用其它字体。",
+  "pdfExportFontBuiltIn": "内置字体",
+  "pdfExportFontNone": "未嵌入",
+  "pdfExportFontNeedsDownload": "需下载",
+  "pdfExportFontAuto": "自动",
+  "pdfExportFontGroupSystem": "系统字体",
+  "pdfExportFontGroupDownload": "下载",
+  "pdfExportFontGroupOther": "其他",
+  "pdfExportFontNoteCjk": "含中文",
+  "pdfExportFontNoteColour": "彩色",
+  "pdfExportFontNoteMonochrome": "单色",
+  "pdfExportFontBuiltInNote": "不嵌入字体，中文显示为空白",
+  "pdfExportFontDownloadNote": "含中文，约 10 MB",
+  "pdfExportFontListFailed": "无法读取字体列表",
+  "pdfExportResultTitle": "导出完成",
+  "pdfExportResultSummary": "{pages} 页 · {size}",
+  "pdfExportResultDegraded": "{count} 项未能完整导出",
+  "pdfExportResultDegradedMath": "{count} 个公式已按原文本显示",
+  "pdfExportResultDegradedDiagram": "{count} 个图表已按代码显示",
+  "pdfExportResultDegradedImage": "{count} 张图片未能读取，已显示图片地址",
+  "pdfExportResultDone": "完成",
+  "sideDrawerMenuCopyLink": "复制链接",
+  "conversationLinkCopied": "已复制链接",
+  "conversationLinkMissing": "此对话不在本设备上。",
+  "modelDetailSheetModelIdDisabledHint": "{modelId}",
+  "modelDetailSheetSearchTool": "搜索",
+  "modelDetailSheetSearchToolDescription": "启用 Google 搜索集成",
+  "modelDetailSheetModelIdExistsError": "模型 ID 已存在",
+  "aboutPageQQGroup": "Cuplivo 群",
+  "draftImageCropAction": "裁剪",
+  "draftImageCropFailed": "裁剪失败，原图保持不变。",
+  "displaySettingsPageAutoScrollIdleTitle": "自动回到底部延迟",
+  "displaySettingsPageAutoScrollIdleSubtitle": "用户停止滚动后等待多久再自动回到底部",
+  "memorySettingsFullInjectionTypesTitle": "全量注入类型",
+  "memorySettingsFullInjectionTypesSubtitle": "可多选。选中类型会注入全局及当前助手的全部有效记忆，不受条数限制，会增加上下文和 token 消耗。",
+  "toolApprovalApprove": "批准",
+  "imageSettingsPageModeTitle": "压缩模式",
+  "imageSettingsPageModeManual": "手动",
+  "imageSettingsPageModeAuto": "自动",
+  "imageSettingsPageModeOff": "关闭",
+  "imageSettingsPageModeManualSubtitle": "图片按原样附加，在预览中可手动压缩",
+  "imageSettingsPageModeAutoSubtitle": "附加图片时按下方预设自动压缩",
+  "imageSettingsPageModeOffSubtitle": "图片从不压缩",
+  "compressEditorTitle": "压缩图片",
+  "compressEditorFormatJpeg": "JPEG",
+  "compressEditorFormatPng": "PNG",
+  "compressEditorFormatOriginal": "原图",
+  "compressEditorLongEdgeLabel": "长边",
+  "compressEditorLongEdgeFull": "100%",
+  "compressEditorLongEdgeHalf": "50%",
+  "compressEditorLongEdgeQuarter": "25%",
+  "compressEditorQualityLabel": "质量",
+  "compressEditorOriginalSide": "原图",
+  "compressEditorEstimating": "正在估算体积…",
+  "compressEditorEstimateFailed": "无法估算体积",
+  "compressEditorSavings": "−{percent}%",
+  "compressEditorGrowth": "+{percent}%",
+  "compressEditorNoReencode": "不做重编码",
+  "compressEditorDecodeFailed": "此图片无法预览，因此无法重新压缩。",
+  "compressEditorTooLarge": "此图片过大，无法在编辑器中打开，因此无法在这里重新压缩；附件将按原样保留。",
+  "compressEditorWorkingScale": "源图 {source}，为控制内存按 {percent}% 载入",
+  "compressEditorCancel": "取消",
+  "compressEditorApply": "应用",
+  "compressEditorApplyAll": "应用到全部",
+  "compressEditorDone": "完成",
+  "workspaceToolAllowAll": "本会话全部允许",
+  "workspaceEntryAllowAll": "本会话全部允许",
+  "workspaceEntryAllowAllSubtitle": "此对话中的 Shell 命令将不再需要批准。",
+  "recycleBinTitle": "回收站",
+  "recycleBinManage": "管理回收站",
+  "recycleBinStorageHint": "本机暂存，不参与同步与备份。",
+  "recycleBinEntriesLabel": "条目",
+  "recycleBinEmptyTitle": "回收站是空的",
+  "recycleBinEmptyBody": "你删除的对话与助手、被同步覆盖的设置都会暂存在这里，随时可以找回。",
+  "recycleBinUntitled": "未命名",
+  "recycleBinKindConversation": "对话",
+  "recycleBinKindAssistant": "助手",
+  "recycleBinKindProvider": "服务商",
+  "recycleBinKindWorldBook": "世界书",
+  "recycleBinKindMemory": "记忆",
+  "recycleBinKindPreference": "设置项",
+  "recycleBinKindWorkspaceFile": "工作区文件",
+  "recycleBinKindConfig": "配置",
+  "recycleBinOriginLocal": "本机删除",
+  "recycleBinOriginRemote": "同步删除",
+  "recycleBinReasonOverwritten": "被更新的版本替换",
+  "recycleBinRestore": "恢复",
+  "recycleBinDeleteForever": "彻底删除",
+  "recycleBinDeleteForeverBody": "该条目将被永久删除，无法再恢复。",
+  "recycleBinClearAll": "清空回收站",
+  "recycleBinClearAllBody": "回收站中的全部条目都将被永久删除，无法再恢复。",
+  "recycleBinRestored": "已恢复",
+  "recycleBinRestoreSkipped": "该项已重新存在，未做改动",
+  "recycleBinRestoreUnreadable": "暂存的副本已损坏，无法恢复",
+  "recycleBinRestoreUnsupported": "当前版本无法恢复该条目",
+  "recycleBinRestoreNoWorkspace": "该文件所属的工作区已被删除，没有可以放回的位置。",
+  "recycleBinRestoreFailed": "恢复失败",
+  "recycleBinFilterAll": "全部",
+  "recycleBinFilterConversation": "对话",
+  "recycleBinFilterAssistants": "助手",
+  "recycleBinFilterSettings": "设置",
+  "recycleBinFilterFiles": "文件",
+  "recycleBinCancel": "取消",
+  "recycleBinInfoTitle": "关于回收站",
+  "recycleBinInfoBody": "在这里删除的东西——对话、助手、服务商、记忆、设置项——都会留在本机，随时可以找回。\n\n回收站不参与同步，也不会写进备份。条目保留 90 天，或直到超过 256 MB 或 1000 条；超过后从最旧的开始清理。\n\n恢复会把它记为当前时间，所以不会立刻又被上次胜出的版本覆盖。",
+  "recycleBinInfoClose": "知道了",
+  "recycleBinGroupHeader": "随「{name}」一起删除的 {count} 个对话",
+  "recycleBinRestoreGroup": "全部恢复",
+  "recycleBinGroupRestored": "已恢复 {restored} 项，{skipped} 项已存在",
+  "recycleBinGroupRestoreFailed": "已恢复 {restored} 项，{failed} 项未能恢复",
+  "recycleBinOpenDetail": "查看详情",
+  "recycleBinDetailKey": "标识",
+  "recycleBinDetailOrigin": "来源",
+  "recycleBinDetailWhen": "删除时间",
+  "recycleBinDetailReplacedWhen": "替换时间",
+  "recycleBinDetailSize": "占用",
+  "recycleBinDetailModified": "文件修改时间",
+  "recycleBinDetailContent": "内容",
+  "recycleBinDetailRows": "{count} 行",
+  "recycleBinDetailTruncated": "内容过大，只显示前 {shown}",
+  "recycleBinDetailBinary": "二进制文件，无法预览",
+  "recycleBinDetailUnreadable": "暂存的副本已损坏，读不出内容",
+  "recycleBinDetailCopyJson": "复制 JSON",
+  "recycleBinDetailCopyText": "复制文本",
+  "recycleBinDetailCopied": "已复制",
+  "recycleBinDetailAssistantGone": "该对话属于助手「{name}」，它已不在本机；恢复后需要为它重新指定助手。",
+  "settingsPageLanSync": "局域网同步",
+  "lanSyncThisDevice": "本设备",
+  "lanSyncListenerStarting": "正在启动监听…",
+  "lanSyncListenerNotRunning": "监听未运行",
+  "lanSyncListenerFailed": "监听启动失败：{error}",
+  "lanSyncPairSectionTitle": "配对设备",
+  "lanSyncPairIntro": "在局域网中的两台设备，一台扫描另一台展示的二维码配对。",
+  "lanSyncPairFirstSyncNote": "配对成功后会自动开始首次同步，可能耗时较长。请保持电脑端应用运行，手机端保持在本应用前台。",
+  "lanSyncShowCode": "显示配对二维码",
+  "lanSyncEnterCode": "扫码或输入配对码",
+  "lanSyncPairingCode": "配对码",
+  "lanSyncPairingExpiresIn": "{time} 后失效",
+  "lanSyncPairingEndpointHint": "在另一台设备上输入以下地址",
+  "lanSyncPairingNoIpHint": "未找到局域网地址。另一台设备仍可凭本机的 IP 或主机名连接。",
+  "lanSyncHostLabel": "地址",
+  "lanSyncPortLabel": "端口",
+  "lanSyncPairButton": "配对",
+  "lanSyncPairAgain": "重新配对",
+  "lanSyncPairingBusy": "配对中…",
+  "lanSyncPairSuccess": "已与 {name} 配对",
+  "lanSyncPairErrorInvalidPin": "配对码错误，或对方的配对窗口已关闭。",
+  "lanSyncPairErrorInvalidAddress": "请填写对方设备的地址和端口。",
+  "lanSyncPairErrorUnreachable": "无法连接到该设备。请检查地址与端口，并确认两台设备在同一网络。",
+  "lanSyncPairErrorNoCertificate": "对方未能出示身份，配对已中止。",
+  "lanSyncPairErrorIdMismatch": "无法核实对方身份，配对已中止。",
+  "lanSyncPairErrorNoListener": "本设备的同步监听尚未启动。",
+  "lanSyncPairErrorUnknown": "配对失败：{error}",
+  "lanSyncScanQr": "扫描配对二维码",
+  "lanSyncPairQrCaption": "扫码配对，或在另一台设备输入下方信息",
+  "lanSyncPairUpdatedSnackbar": "已更新与 {name} 的配对",
+  "lanSyncPairErrorFingerprintMismatch": "设备证书与二维码不符，已中止配对。",
+  "lanSyncPairErrorNoEndpointInQr": "二维码中没有可用地址，请在下方输入地址完成配对。",
+  "lanSyncPairErrorNotPairingQr": "这不是 Cuplivo 的配对二维码。",
+  "lanSyncPairErrorInvalidQr": "配对二维码内容无法解析。",
+  "lanSyncPairErrorQrBadVersion": "二维码版本较新，请更新应用后重试。",
+  "lanSyncClosePairing": "关闭配对窗口",
+  "lanSyncPairedDevices": "已配对设备",
+  "lanSyncWorkspaces": "工作区",
+  "lanSyncWorkspaceTip": "不同步 .git 与依赖/构建目录以节省时间。超过 2,000 文件或 200 MB 的工作区不同步内容。工作区记录始终同步，开关只控制文件：关闭后该文件夹不会被发送，也不会被同步删除。",
+  "lanSyncWorkspaceSyncing": "{count} 个在同步内容",
+  "lanSyncWorkspaceStatusSyncing": "同步中",
+  "lanSyncWorkspaceStatusTooLarge": "过大",
+  "lanSyncWorkspaceStatusUnreadable": "无法读取",
+  "lanSyncWorkspaceStatusOff": "已关闭",
+  "lanSyncWorkspaceFiles": "{count} 个文件",
+  "lanSyncWorkspaceFilesAtLeast": "{count}+ 个文件",
+  "lanSyncWorkspaceSizeAtLeast": "{size}+",
+  "lanSyncNoDevices": "还没有已配对的设备。配对后即可开始同步。",
+  "lanSyncPlatformAndroid": "Android",
+  "lanSyncPlatformIos": "iOS",
+  "lanSyncPlatformWindows": "Windows",
+  "lanSyncPlatformMacos": "macOS",
+  "lanSyncPlatformLinux": "Linux",
+  "lanSyncPlatformUnknown": "未知设备",
+  "lanSyncLastSyncedAt": "上次同步 {time}",
+  "lanSyncNeverSynced": "从未同步",
+  "lanSyncJustSynced": "刚刚同步",
+  "lanSyncMinutesAgo": "{n} 分钟前",
+  "lanSyncHoursAgo": "{n} 小时前",
+  "lanSyncDaysAgo": "{n} 天前",
+  "lanSyncSyncNow": "立即同步",
+  "lanSyncOnline": "在线",
+  "lanSyncOnlineFromSession": "在线——上次同步成功连上",
+  "lanSyncOfflineFromSession": "离线——上次同步没能连上",
+  "lanSyncPhaseConnectingTo": "正在连接 {address}…",
+  "lanSyncOffline": "离线",
+  "lanSyncUpToDate": "已是最新",
+  "lanSyncPhaseConnecting": "正在连接…",
+  "lanSyncPhaseExchanging": "正在对比数据…",
+  "lanSyncPhaseSending": "正在发送变更…",
+  "lanSyncPhaseReceiving": "正在接收变更…",
+  "lanSyncPhaseFiles": "正在下载文件…（{done}/{total}）",
+  "lanSyncPhaseFilesNoTotal": "正在下载文件…",
+  "lanSyncPhaseApplying": "正在应用变更…",
+  "lanSyncFirstSyncHint": "首次同步进行中——请保持两台设备唤醒、Cuplivo 保持开启（手机端请保持前台），直到同步完成。",
+  "lanSyncRename": "重命名",
+  "lanSyncRenameTitle": "设备名称",
+  "lanSyncEditAddress": "修改地址",
+  "lanSyncAddressCopied": "地址已复制",
+  "lanSyncUnpair": "取消配对",
+  "lanSyncUnpairConfirmTitle": "取消与 {name} 的配对？",
+  "lanSyncUnpairConfirmBody": "对话在两台设备上都会保留，只是不再与它同步，直到重新配对。",
+  "lanSyncReportSent": "发送 {n}",
+  "lanSyncReportReceived": "接收 {n}",
+  "lanSyncReportMessagesUpserted": "+{n} 条消息",
+  "lanSyncReportMessagesDeleted": "-{n} 条消息",
+  "lanSyncReportConversationsDeleted": "-{n} 个对话",
+  "lanSyncReportDeferred": "{n} 项延后",
+  "lanSyncReportEntities": "{n} 个实体",
+  "lanSyncReportPreferences": "{n} 项偏好",
+  "lanSyncReportBlobsWithSize": "{n} 个文件 · {size}",
+  "lanSyncReportBlobs": "{n} 个文件",
+  "lanSyncReportSkills": "{n} 个技能",
+  "lanSyncReportSkillConflicts": "{n} 处技能修改被覆盖",
+  "lanSyncReportBlobsMissing": "{n} 个文件在对方设备上缺失",
+  "lanSyncReportWorkspaceFiles": "{count} 个工作区文件",
+  "lanSyncReportWorkspaceFilesWithSize": "{count} 个工作区文件 · {size}",
+  "lanSyncReportWorkspaceRemoved": "-{count} 个工作区文件",
+  "lanSyncReportWorkspaceConflicts": "{count} 处工作区文件修改被覆盖",
+  "lanSyncReportWorkspaceMissing": "{count} 个工作区文件未能应用",
+  "lanSyncReportWorkspacesOmitted": "{count} 个工作区未同步文件",
+  "lanSyncReportWorkspacesKept": "已保留 {count} 个工作区文件夹（开关已关闭）",
+  "lanSyncReportRowsLost": "{n} 条本地记录被对端更新的版本覆盖（可在回收站恢复）",
+  "lanSyncReportClockSkew": "两台设备的时钟相差约 {n} 分钟，请校准设备时钟后重新同步",
+  "lanSyncReportUnreachable": "同步失败：无法连接到对方设备。它可能已离线或换了网络——重新扫描它的二维码，或在卡片上修改地址。",
+  "lanSyncReportNoEndpoint": "同步失败：没有记录对方设备的地址。请重新扫描它的二维码，或在卡片上填写地址。",
+  "lanSyncReportTimeout": "同步失败：对方设备停止响应。",
+  "lanSyncReportPeerError": "同步失败：对方设备报告了错误。",
+  "lanSyncReportInternal": "同步失败，详情见日志。",
+  "lanSyncRefusedPeerSchemaNewer": "对方数据库版本较新。请先更新本设备再同步。",
+  "lanSyncRefusedProtocolUnknown": "对方使用不同的同步协议。请将两台设备都更新到最新版本。",
+  "lanSyncRefusedNotPaired": "本设备与对方对这次配对的记录已不一致——对方解除了配对，或重新配对没有在两台设备上完成。请在两台设备上重新配对。",
+  "lanSyncRefusedIdentityMismatch": "对方设备的身份不一致。请在两台设备上重新配对。",
+  "lanSyncRefusedBusy": "另一个同步会话正在进行，请稍后再试。",
+  "lanSyncFirewallTitle": "Windows 防火墙",
+  "lanSyncFirewallHint": "端口 {port} 的入站规则需要一次管理员授权。",
+  "lanSyncFirewallFix": "允许访问（UAC）",
+  "lanSyncFirewallFixed": "入站访问已允许。",
+  "lanSyncArrivalToast": "已与 {name} 同步",
+  "lanSyncArrivalDetails": "详情",
+  "lanSyncNever": "从未",
+  "lanSyncTemporarilyUnreachable": "暂时连不上",
+  "lanSyncListening": "监听中",
+  "lanSyncCopy": "复制",
+  "lanSyncMoreActions": "更多操作",
+  "lanSyncEndpointTip": "每个地址一块：点名称可重命名，点延迟看详情（最近测量、成功次数、添加时间），在详情里可以编辑地址或删除它。",
+  "lanSyncJustNow": "刚刚",
+  "lanSyncShowAddresses": "地址",
+  "lanSyncPairTrustTip": "配对码只在信任的网络上使用：输码配对能挡住被动窃听，挡不住中间人；二维码把对方证书指纹带过来，所以更稳妥。",
+  "lanSyncNoAddress": "还没有记住这个设备的地址。",
+  "lanSyncAddAddress": "添加地址",
+  "lanSyncAddressLimit": "本机已记住该设备的 {count} 个地址，请先删除一个再添加。",
+  "lanSyncRenameEndpointTitle": "地址名称",
+  "lanSyncRenameEndpointHint": "例如：家中网络",
+  "lanSyncEndpointLatency": "延迟",
+  "lanSyncEndpointLastMeasured": "最近测量",
+  "lanSyncEndpointLastReached": "最近连通",
+  "lanSyncEndpointSuccessCount": "成功连接",
+  "lanSyncEndpointAddedAt": "添加于",
+  "lanSyncEndpointSuccessTimes": "{n} 次",
+  "lanSyncDeleteEndpoint": "删除此地址",
+  "lanSyncEndpointUnreachable": "连不上",
+  "lanSyncSupersededByPeer": "这次同步由另一台设备发起。",
+  "assistantEditProactiveCareEnableTitle": "主动关怀",
+  "assistantEditProactiveCareDefaultDescription": "未单独设置的对话默认跟随此开关",
+  "assistantEditProactiveCareDecisionHistoryLimitTitle": "时间决策所用消息条数",
+  "assistantEditProactiveCareDecisionHistoryLimitDescription": "决定下次主动发消息时间时，最多发送给决策模型的最近历史消息数量",
+  "assistantEditProactiveCareConversationTimesTitle": "各对话下次来信时间",
+  "assistantEditProactiveCareNoEligibleConversations": "此助手暂无已开启的对话",
+  "assistantEditProactiveCareConversationTimeFuture": "未来 · {time}",
+  "assistantEditProactiveCareConversationTimeExpired": "已过期 · {time}",
+  "assistantEditProactiveCareConversationTimeUnset": "未设置",
+  "assistantEditProactiveCarePermissionsTitle": "Android 运行条件",
+  "assistantEditProactiveCareNotificationsTitle": "通知",
+  "assistantEditProactiveCareExactAlarmTitle": "精确闹钟",
+  "assistantEditProactiveCareAutoStartTitle": "自启动",
+  "assistantEditProactiveCareBatteryTitle": "忽略电池优化",
+  "assistantEditProactiveCarePermissionRequired": "必需",
+  "assistantEditProactiveCarePermissionRecommended": "建议",
+  "assistantEditProactiveCarePermissionReady": "已就绪",
+  "assistantEditProactiveCarePermissionMissing": "点击获取权限",
+  "assistantEditProactiveCarePermissionManual": "需手动确认",
+  "assistantEditProactiveCarePermissionUnknown": "未知",
+  "assistantEditProactiveCareNextMessageTimeTitle": "下次助手主动发消息时间",
+  "assistantEditProactiveCareNextMessageTimeUnset": "未设置",
+  "assistantEditProactiveCarePromptTitle": "主动关怀提示词",
+  "assistantEditProactiveCarePromptHint": "助手主动发消息时使用的提示词",
+  "assistantEditProactiveCarePromptDefault": "请根据助手的角色设定、上下文、以及目前时间，给用户发一条消息",
+  "assistantEditProactiveCareDecisionPromptTitle": "决策时间功能说明提示词",
+  "assistantEditProactiveCareDecisionPromptDefault": "你是一个角色扮演场景的导演，负责判断助手（assistant）下一次应主动向用户发消息的时间。\n\n【功能说明】\n· 主动发消息：助手可在设定时间主动向用户发送消息，无需用户提问。\n· 若不设置主动发消息的时间，则助手无法在用户不发言的情况下主动发送任何消息。\n· 你需要评估当前设定的下次发消息时间：若认为无需调整，则保持原时间；否则进行修改。\n\n【注意】\n· 只考虑助手的视角看到的信息，不考虑用户的视角。\n\n【考虑角度】\n1. 助手在睡醒、完成某件事、安全回到宿舍等情况下，应主动向用户报备或打招呼。\n2. 若上下文中提到助手因睡着、忙碌等原因未能及时查看用户的消息，则应设定在助手睡醒或忙完后，主动给用户发一条消息。\n3. 若上下文中提到助手需要在某个时间点监督或提醒用户，则设定在该时间点主动发消息。\n4. 当一个话题尚未聊完时，需要假设：用户在助手最后一条消息发出后始终没有回复，那么助手应在什么时间主动发消息？请据此设定时间。\n\n【示例】\n1. 聊天记录中，用户凌晨发消息称自己失眠，预计早上10:30起床，但助手没有失眠，会按正常时间（如8:30）起床。此时应将主动发消息时间设为助手的起床时间。\n2. 聊天记录中，用户与助手正在聊考试话题。你在8:30看到的最后一条消息是助手在8:30发出的一个提问。依据第4条规则，需考虑用户一直未回复的情况，助手应在10分钟之内主动发消息追问。",
+  "assistantEditProactiveCareDateTimePickerTitle": "选择日期和时间",
+  "assistantEditProactiveCareTimeMustBeFuture": "请选择未来的时间。",
+  "conversationProactiveCareTitle": "对话主动关怀",
+  "conversationProactiveCareFollowingAssistantOn": "跟随助手设置：已开启",
+  "conversationProactiveCareFollowingAssistantOff": "跟随助手设置：已关闭",
+  "conversationProactiveCareExplicitOn": "对话设置：已开启",
+  "conversationProactiveCareExplicitOff": "对话设置：已关闭",
+  "conversationProactiveCareRestoreFollowing": "跟随助手设置",
+  "conversationProactiveCareClearTime": "清除下次发消息时间",
+  "conversationProactiveCareUpdateFailed": "无法更新对话主动关怀设置。",
+  "defaultModelPageProactiveCareModelTitle": "Ta的来信决策模型",
+  "defaultModelPageProactiveCareModelSubtitle": "用于决定助手何时主动发消息的模型",
+  "proactiveCareFailedNotificationBody": "主动关怀消息生成失败，请打开应用检查模型配置与网络。",
+  "proactiveCareLetterArrivalBody": "Ta的来信已到达，打开应用即可查看。",
+  "assistantEditPageRoleplayTab": "角色扮演",
+  "assistantEditProactiveCareFeatureTitle": "Ta的来信",
+  "tokenDetailFirstResponse": "{value}s（首响应）",
+  "tokenDetailFirstOutput": "{value}s（首输出）",
+  "@assistantProviderSampleAssistantSystemPrompt": {
+    "placeholders": {
+      "model_name": {
+        "type": "String"
+      }
+    }
+  },
+  "@homePageTranslateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@assistantEditTabLayoutDragHandle": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "@multiKeyPageImportedSnackbar": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@assistantEditPromptAppendTimeInfoBody": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "@assistantEditPromptTimeVarDialogBody": {
+    "placeholders": {
+      "variables": {
+        "type": "String"
+      }
+    }
+  },
+  "@codeBlockCollapsedLines": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@backupPageScopeSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@backupPageRestartContentWithSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@backupRestoreFailureDiagnostic": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@startupDatabaseUpdateRequiredDowngradeStep2": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupPageForwardCompatBody": {
+    "placeholders": {
+      "backupVersion": {
+        "type": "int"
+      },
+      "currentVersion": {
+        "type": "int"
+      }
+    }
+  },
+  "@backupProgressSkippedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@backupProgressDiscoveredFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@backupProgressElapsed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupProgressBytes": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupProgressItems": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupReminderCustomDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressContextEstimatePreview": {
+    "description": "Keep-recent compression preview: summarized/kept char counts and the estimated result token band",
+    "placeholders": {
+      "summarized": {
+        "type": "int"
+      },
+      "kept": {
+        "type": "int"
+      },
+      "minTokens": {
+        "type": "int"
+      },
+      "maxTokens": {
+        "type": "int"
+      },
+      "totalTokens": {
+        "type": "int"
+      }
+    }
+  },
+  "@reasoningLevelBudgetTokens": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatMessageWidgetWebFetch": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatMessageWidgetSpeakText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "@imagePreviewSheetSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@sideDrawerSelectionTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@sideDrawerSelectionDeleteConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@sideDrawerDeleteSelectedSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@sideDrawerMoveSelectedSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@assistantEditRecentChatsSummaryFrequencyOption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@backgroundTaskFailed": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageBalanceResult": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageBalanceError": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServicesPageWebFetchFollowValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServicesPageWebFetchFollowSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorUsageRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorUsageBalance": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorUsageUsed": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorUsageFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorTestFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorTestFetchFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorTestFetchStats": {
+    "placeholders": {
+      "characters": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchServiceEditorDeleteMessage": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "@aboutPageVersionDetail": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "buildNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "@aboutPagePlatformOther": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      }
+    }
+  },
+  "@chainOfThoughtExpandSteps": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "@imageViewerPageCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@imageViewerPageImageLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@imageViewerPageSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@instructionInjectionImportSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@multiKeyPageDeletedErrorsSnackbar": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@providersPageExportSelectedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@networkProxyTestFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoRetryCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      },
+      "attempt": {
+        "type": "int"
+      },
+      "maxRetries": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerDetailPageDeleteSelectedModelsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerDetailPageDeleteFailedDetectedModelsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerDetailPageSelectedModelsDeletedSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memorySettingsInjectionMaxItemsOption": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryEntryScopeAssistantNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@memoryEntryUpdatedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@memoryEntryBatchDeleteConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryOrphanBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryOrphanConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryOrganizeStatusLast": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "@memoryOrganizeStatusExtracted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryOrganizeStatusFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@memoryOrganizeStatusSkippedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@memoryOrganizeMinutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryOrganizeHoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryOrganizeDaysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@legacyMemoryAssistantHeader": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@legacyMemoryDeletedAssistantHeader": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@legacyMemoryGroupCleanupConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@legacyMemoryMigrationSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@legacyMemoryMigrationProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@legacyMemoryMigrationResult": {
+    "placeholders": {
+      "created": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "@legacyMemoryMigrationPartial": {
+    "placeholders": {
+      "created": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "@legacyMemoryMigrationErrorOther": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@assistantEditOrganizeFrequencyOption": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@worldBookDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@worldBookExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@worldBookKeywordsLine": {
+    "placeholders": {
+      "keywords": {
+        "type": "String"
+      }
+    }
+  },
+  "@debugPageConversationCreated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@debugPageCreateConversationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@debugPageOversizedConversationTitle": {
+    "placeholders": {
+      "sizeMB": {
+        "type": "int"
+      }
+    }
+  },
+  "@debugPageManyMessagesConversationTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@debugPageDailyMixedMarkdownConversationTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@debugPageLongReasoningConversationTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@debugPageManyMessagesSeedText": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      },
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "@migrationBackingUpDetail": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "@migrationMigratingDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@largeContentShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTraceStepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTraceMutationsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTraceRepeatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTraceWindowValue": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolStepRead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolStepView": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolStepWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolStepEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolStepList": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolStepGlob": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolStepGrep": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceToolGroupSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolShowHiddenLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolDurationMin": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolDurationMinSec": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceEnvApplyingMirror": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "@terminalExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceMgmtImportDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceMgmtLastUsedMinutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceMgmtLastUsedHoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceMgmtLastUsedDaysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceMgmtRowDetail": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceMgmtRowDetailNever": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "@workspaceFilesItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolExitCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolFileMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceToolContentMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@startupRecoverySnapshotConfirm": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "@startupRecoverySnapshotFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "@worldBookEnabledCount": {
+    "placeholders": {
+      "enabled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@recoveryFoundCopies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@recoveryInvalidCopy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@imageExportDiagrams": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@imageExportCapturing": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@browserTabsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiPendingNode": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiNodesFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiErrorLine": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiErrorUnknownComponent": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiErrorUnknownProperty": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiErrorMissingProperty": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiMetricTrend": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiFormErrorsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiNumberRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiNumberMinimum": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiNumberMaximum": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiFieldTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiFieldTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiActionDisabledDep": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiDecrease": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiIncrease": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiCharacterCount": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiChartSummary": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "series": {
+        "type": "int"
+      },
+      "points": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiChartPieSummary": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiChartDomainSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiChartShowSeries": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiChartHideSeries": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiChartMissingValues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiChartUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "@genuiTableRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiTablePageInfo": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@genuiTablePerPage": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@toolApprovalPendingKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageBaseUrlExample": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageUrlWillAppendVersion": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageUrlAppendedVersion": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageUrlMovedPath": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageTestSuccessWithLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageTestFailedWithCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerDetailPageTestHintMissingVersion": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "@providerAutoVersionAdded": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "@contextOperationsStored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@contextOperationsEffective": {
+    "placeholders": {
+      "summaries": {
+        "type": "int"
+      },
+      "messages": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionRange": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "turns": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionUsageValues": {
+    "placeholders": {
+      "input": {
+        "type": "String"
+      },
+      "output": {
+        "type": "String"
+      }
+    }
+  },
+  "@compressionUsageUnknown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionTemplateReferences": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionPlannedCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionRecipeReferences": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressionLastUsed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@compressionRequestTimedOut": {
+    "placeholders": {
+      "minutes": {
+        "type": "num"
+      }
+    }
+  },
+  "@sideDrawerDeleteConfirmContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@conversationSearchShowAllTopics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@conversationSearchMoreMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@conversationSearchHiddenMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@conversationSearchNoResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "@conversationSearchNoResultsInAssistant": {
+    "placeholders": {
+      "assistant": {
+        "type": "String"
+      }
+    }
+  },
+  "@conversationSearchTruncated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@conversationSearchSummary": {
+    "placeholders": {
+      "topics": {
+        "type": "int"
+      },
+      "messages": {
+        "type": "String"
+      }
+    }
+  },
+  "@sideDrawerGlobalSearchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressContextReadoutRounds": {
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressContextReadoutKeptRounds": {
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "@compressContextReadoutTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "@compressContextReadoutTokensBand": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@compressContextReadoutReduction": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "@assistantEditProactiveCareEnableTitle": {
+    "description": "主动关怀开关标题"
+  },
+  "@assistantEditProactiveCareDefaultDescription": {
+    "description": "说明助手主动关怀开关只是对话默认值"
+  },
+  "@assistantEditProactiveCareDecisionHistoryLimitTitle": {
+    "description": "主动关怀时间决策历史消息数量限制标题"
+  },
+  "@assistantEditProactiveCareDecisionHistoryLimitDescription": {
+    "description": "主动关怀时间决策历史消息数量限制说明"
+  },
+  "@assistantEditProactiveCareConversationTimesTitle": {
+    "description": "对话主动关怀时间折叠区域标题"
+  },
+  "@assistantEditProactiveCareNoEligibleConversations": {
+    "description": "助手对话主动关怀时间列表空状态"
+  },
+  "@assistantEditProactiveCareConversationTimeFuture": {
+    "description": "对话主动关怀时间为未来时的状态",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@assistantEditProactiveCareConversationTimeExpired": {
+    "description": "对话主动关怀时间已过期时的状态",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@assistantEditProactiveCareConversationTimeUnset": {
+    "description": "已开启对话未设置主动关怀时间时的状态"
+  },
+  "@assistantEditProactiveCarePermissionsTitle": {
+    "description": "Android 主动关怀运行条件折叠区域标题"
+  },
+  "@assistantEditProactiveCareNotificationsTitle": {
+    "description": "Android 应用通知和主动关怀通知渠道状态行"
+  },
+  "@assistantEditProactiveCareExactAlarmTitle": {
+    "description": "Android 精确闹钟状态行"
+  },
+  "@assistantEditProactiveCareAutoStartTitle": {
+    "description": "Android 自启动设置行"
+  },
+  "@assistantEditProactiveCareBatteryTitle": {
+    "description": "Android 忽略电池优化状态行"
+  },
+  "@assistantEditProactiveCarePermissionRequired": {
+    "description": "标记 Android 主动关怀必需设置"
+  },
+  "@assistantEditProactiveCarePermissionRecommended": {
+    "description": "标记 Android 主动关怀建议设置"
+  },
+  "@assistantEditProactiveCarePermissionReady": {
+    "description": "Android 主动关怀设置已就绪"
+  },
+  "@assistantEditProactiveCarePermissionMissing": {
+    "description": "Android 主动关怀设置未开启"
+  },
+  "@assistantEditProactiveCarePermissionManual": {
+    "description": "Android 主动关怀设置需手动确认"
+  },
+  "@assistantEditProactiveCarePermissionUnknown": {
+    "description": "无法确定 Android 主动关怀设置状态"
+  },
+  "@assistantEditProactiveCareNextMessageTimeTitle": {
+    "description": "下次主动发消息时间标签"
+  },
+  "@assistantEditProactiveCareNextMessageTimeUnset": {
+    "description": "未设置主动发消息时间时显示"
+  },
+  "@assistantEditProactiveCarePromptTitle": {
+    "description": "主动关怀提示词编辑器标题"
+  },
+  "@assistantEditProactiveCarePromptHint": {
+    "description": "主动关怀提示词输入框提示"
+  },
+  "@assistantEditProactiveCarePromptDefault": {
+    "description": "默认主动关怀提示词"
+  },
+  "@assistantEditProactiveCareDecisionPromptTitle": {
+    "description": "决策提示词编辑器标题"
+  },
+  "@assistantEditProactiveCareDecisionPromptDefault": {
+    "description": "默认决策时间提示词"
+  },
+  "@assistantEditProactiveCareDateTimePickerTitle": {
+    "description": "日期时间选择器标题"
+  },
+  "@assistantEditProactiveCareTimeMustBeFuture": {
+    "description": "主动关怀时间已不是未来时间时的提示"
+  },
+  "@conversationProactiveCareTitle": {
+    "description": "对话级主动关怀标题和输入栏操作标签"
+  },
+  "@conversationProactiveCareFollowingAssistantOn": {
+    "description": "对话继承助手已开启主动关怀设置时的状态"
+  },
+  "@conversationProactiveCareFollowingAssistantOff": {
+    "description": "对话继承助手已关闭主动关怀设置时的状态"
+  },
+  "@conversationProactiveCareExplicitOn": {
+    "description": "对话主动关怀已明确开启时的状态"
+  },
+  "@conversationProactiveCareExplicitOff": {
+    "description": "对话主动关怀已明确关闭时的状态"
+  },
+  "@conversationProactiveCareRestoreFollowing": {
+    "description": "清除对话主动关怀覆盖设置的操作"
+  },
+  "@conversationProactiveCareClearTime": {
+    "description": "清除对话主动关怀时间的操作"
+  },
+  "@conversationProactiveCareUpdateFailed": {
+    "description": "更新对话主动关怀失败时的错误提示"
+  },
+  "@defaultModelPageProactiveCareModelTitle": {
+    "description": "主动关怀决策模型卡片标题"
+  },
+  "@defaultModelPageProactiveCareModelSubtitle": {
+    "description": "主动关怀决策模型卡片副标题"
+  },
+  "@proactiveCareFailedNotificationBody": {
+    "description": "主动关怀消息生成失败时的通知内容"
+  },
+  "@proactiveCareLetterArrivalBody": {
+    "description": "在只做到达提醒的平台上，来信到期时通知的内容"
+  },
+  "@assistantEditPageRoleplayTab": {
+    "description": "Assistant edit page tab for roleplay features (Their Letter)"
+  },
+  "@assistantEditProactiveCareFeatureTitle": {
+    "description": "Feature header for the proactive care (Their Letter) section"
+  }
 }

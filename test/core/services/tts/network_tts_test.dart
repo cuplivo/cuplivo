@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:Kelivo/core/services/tts/network_tts.dart';
+import 'package:Cuplivo/core/services/tts/network_tts.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -313,7 +313,7 @@ void main() {
         bitrate: 64000,
         channel: 2,
         subtitleEnable: true,
-        pronunciationDictionary: const <String>['Kelivo/ke-li-vo'],
+        pronunciationDictionary: const <String>['Cuplivo/ke-li-vo'],
       );
       final miniMaxAgain =
           TtsServiceOptions.fromJson(miniMax.toJson()) as MiniMaxTtsOptions;
@@ -326,7 +326,9 @@ void main() {
       expect(miniMaxAgain.bitrate, 64000);
       expect(miniMaxAgain.channel, 2);
       expect(miniMaxAgain.subtitleEnable, isTrue);
-      expect(miniMaxAgain.pronunciationDictionary, <String>['Kelivo/ke-li-vo']);
+      expect(miniMaxAgain.pronunciationDictionary, <String>[
+        'Cuplivo/ke-li-vo',
+      ]);
 
       final step = StepTtsOptions(
         enabled: true,
@@ -670,7 +672,7 @@ void main() {
           language: 'zh-CN',
           voice: 'zh-CN-XiaoxiaoNeural',
         ),
-        text: '你好 & <Kelivo>',
+        text: '你好 & <Cuplivo>',
       );
 
       expect(captured.uri.path, '/cognitiveservices/v1');
@@ -683,7 +685,7 @@ void main() {
         requestBody,
         '<speak version="1.0" xml:lang="zh-CN">'
         '<voice name="zh-CN-XiaoxiaoNeural">'
-        '你好 &amp; &lt;Kelivo&gt;</voice></speak>',
+        '你好 &amp; &lt;Cuplivo&gt;</voice></speak>',
       );
       expect(result.mime, 'audio/mpeg');
       expect(result.bytes, <int>[1, 2, 3]);
@@ -1576,7 +1578,7 @@ void main() {
             bitrate: 128000,
             channel: 2,
             subtitleEnable: true,
-            pronunciationDictionary: const <String>['Kelivo/ke-li-vo'],
+            pronunciationDictionary: const <String>['Cuplivo/ke-li-vo'],
           ),
           text: 'hello',
         );
@@ -1594,7 +1596,7 @@ void main() {
           'channel': 2,
         });
         expect(requestBody['pronunciation_dict'], {
-          'tone': <String>['Kelivo/ke-li-vo'],
+          'tone': <String>['Cuplivo/ke-li-vo'],
         });
         expect(requestBody['subtitle_enable'], isTrue);
         expect(result.bytes, <int>[1, 2, 3]);

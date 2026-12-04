@@ -1,6 +1,6 @@
-import 'package:Kelivo/core/models/compression_config.dart';
+import 'package:Cuplivo/core/models/compression_config.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/core/models/compress_context_options.dart';
+import 'package:Cuplivo/core/models/compress_context_options.dart';
 
 void main() {
   test(

@@ -54,7 +54,6 @@
 		W5A0000000000000000F001 /* KelivoISHFilesystem.m in Sources */ = {isa = PBXBuildFile; fileRef = W5A0000000000000000F003 /* KelivoISHFilesystem.m */; };
 		W5D0000000000000000000A1 /* WorkspaceDirectoryAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = W5D0000000000000000000B1 /* WorkspaceDirectoryAccess.swift */; };
 		W5D0000000000000000F001 /* KelivoISHMountTarget.m in Sources */ = {isa = PBXBuildFile; fileRef = W5D0000000000000000F003 /* KelivoISHMountTarget.m */; };
-		86D62B0E68B9579C81AA43DE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 723B0BAE986F5114BEC4E56C /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -723,7 +722,7 @@
 				"$(SRCROOT)/sandbox/patches/0006-kernel-uname-hostname-bounds.patch",
 				"$(SRCROOT)/sandbox/patches/0008-kernel-memory-refresh-hook.patch",
 				"$(SRCROOT)/sandbox/prepare_alpine_rootfs.sh",
-				"$(SRCROOT)/sandbox/overlay/usr/local/bin/kelivo-repair-rootfs",
+				"$(SRCROOT)/sandbox/overlay/usr/local/bin/cuplivo-repair-rootfs",
 				"$(SRCROOT)/sandbox/resources/VERSION",
 			);
 			name = "Ensure Workspace Sandbox Artifacts";
@@ -731,7 +730,7 @@
 				"$(SRCROOT)/sandbox/build/$(PLATFORM_NAME)/libish.a",
 				"$(SRCROOT)/sandbox/build/$(PLATFORM_NAME)/libish_emu.a",
 				"$(SRCROOT)/sandbox/build/$(PLATFORM_NAME)/libfakefs.a",
-				"$(SRCROOT)/sandbox/build/$(PLATFORM_NAME)/.kelivo-ish-build",
+				"$(SRCROOT)/sandbox/build/$(PLATFORM_NAME)/.cuplivo-ish-build",
 				"$(SRCROOT)/sandbox/build/fakefsify",
 				"$(SRCROOT)/sandbox/build/ish",
 				"$(SRCROOT)/sandbox/build/include/ish/cpu-offsets.h",
@@ -902,7 +901,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -1008,7 +1007,7 @@
 					"-lfakefs",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -1028,7 +1027,7 @@
 				DEVELOPMENT_TEAM = CQD34Y5L42;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1048,7 +1047,7 @@
 				DEVELOPMENT_TEAM = CQD34Y5L42;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
@@ -1066,7 +1065,7 @@
 				DEVELOPMENT_TEAM = CQD34Y5L42;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
@@ -1093,7 +1092,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -1259,7 +1258,7 @@
 					"-lfakefs",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -1312,7 +1311,7 @@
 					"-lfakefs",
 					"-lsqlite3",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -1340,7 +1339,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.GenerationActivityExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.GenerationActivityExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -1369,7 +1368,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.GenerationActivityExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.GenerationActivityExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -1398,7 +1397,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.GenerationActivityExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.GenerationActivityExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -1428,7 +1427,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = psyche.kelivo.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = psyche.cuplivo.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;

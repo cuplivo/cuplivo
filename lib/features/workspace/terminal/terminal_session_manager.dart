@@ -10,11 +10,11 @@ import 'package:terminal_view/ui.dart';
 import 'package:uuid/uuid.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:Kelivo/core/services/storage/attachment_file_lock.dart';
-import 'package:Kelivo/core/services/workspace/workspace_file_coordinator.dart';
-import 'package:Kelivo/core/services/workspace/workspace_paths.dart';
-import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
-import 'package:Kelivo/features/workspace/terminal/osc_1337.dart';
+import 'package:Cuplivo/core/services/storage/attachment_file_lock.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_file_coordinator.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_paths.dart';
+import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
+import 'package:Cuplivo/features/workspace/terminal/osc_1337.dart';
 
 typedef TerminalWakelockSetter = Future<void> Function(bool enable);
 

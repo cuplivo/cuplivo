@@ -7,7 +7,7 @@ import '../utils/stats_format.dart';
 import 'stats_labels.dart';
 import 'stats_model_card.dart';
 import 'stats_section_card.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// The conversations that spent the most. A row opens to its purposes.
 class StatsConversationCard extends StatefulWidget {

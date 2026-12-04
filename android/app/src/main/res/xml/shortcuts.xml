@@ -6,7 +6,7 @@
         android:shortcutShortLabel="@string/safe_launch_title">
         <intent
             android:action="android.intent.action.MAIN"
-            android:targetPackage="com.psyche.kelivo"
-            android:targetClass="com.psyche.kelivo.SafeLaunchActivity" />
+            android:targetPackage="com.cuplivo.cuplivo"
+            android:targetClass="com.cuplivo.cuplivo.SafeLaunchActivity" />
     </shortcut>
 </shortcuts>

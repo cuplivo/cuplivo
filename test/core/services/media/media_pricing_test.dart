@@ -1,11 +1,11 @@
-import 'package:Kelivo/core/models/media_creation.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/media/media_generation_cost.dart';
-import 'package:Kelivo/core/services/model_catalog/media_price_catalog.dart';
-import 'package:Kelivo/core/utils/model_cost.dart';
-import 'package:Kelivo/core/models/media_pricing.dart';
-import 'package:Kelivo/core/services/media/media_request.dart';
-import 'package:Kelivo/core/services/media/media_usage_meter.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/media/media_generation_cost.dart';
+import 'package:Cuplivo/core/services/model_catalog/media_price_catalog.dart';
+import 'package:Cuplivo/core/utils/model_cost.dart';
+import 'package:Cuplivo/core/models/media_pricing.dart';
+import 'package:Cuplivo/core/services/media/media_request.dart';
+import 'package:Cuplivo/core/services/media/media_usage_meter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

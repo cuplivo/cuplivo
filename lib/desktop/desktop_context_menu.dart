@@ -5,7 +5,7 @@ import '../icons/lucide_adapter.dart';
 import '../shared/widgets/ios_tactile.dart';
 import '../shared/widgets/ios_switch.dart';
 import '../core/services/haptics.dart';
-import 'package:Kelivo/theme/app_font_weights.dart';
+import 'package:Cuplivo/theme/app_font_weights.dart';
 import 'desktop_overlay_backdrop.dart';
 
 /// Simple anchored context menu for desktop.

@@ -4,18 +4,18 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:Kelivo/core/database/usage_ledger_repository.dart';
-import 'package:Kelivo/core/models/usage_event.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/utils/model_cost.dart';
-import 'package:Kelivo/features/stats/models/stats_models.dart';
-import 'package:Kelivo/features/stats/pages/stats_page.dart';
-import 'package:Kelivo/features/stats/services/stats_aggregation_service.dart';
-import 'package:Kelivo/features/stats/widgets/stats_heatmap.dart';
-import 'package:Kelivo/features/stats/widgets/stats_labels.dart';
-import 'package:Kelivo/features/stats/widgets/stats_requests_view.dart';
-import 'package:Kelivo/features/stats/widgets/stats_segmented.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/database/usage_ledger_repository.dart';
+import 'package:Cuplivo/core/models/usage_event.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/utils/model_cost.dart';
+import 'package:Cuplivo/features/stats/models/stats_models.dart';
+import 'package:Cuplivo/features/stats/pages/stats_page.dart';
+import 'package:Cuplivo/features/stats/services/stats_aggregation_service.dart';
+import 'package:Cuplivo/features/stats/widgets/stats_heatmap.dart';
+import 'package:Cuplivo/features/stats/widgets/stats_labels.dart';
+import 'package:Cuplivo/features/stats/widgets/stats_requests_view.dart';
+import 'package:Cuplivo/features/stats/widgets/stats_segmented.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 
 import '../services/stats_aggregation_service_test.dart' show day;
 

@@ -11,7 +11,7 @@ import '../../../shared/widgets/ios_tactile.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../provider/widgets/oauth_account_card.dart';
 import 'stats_section_card.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// What is left of each signed-in subscription's usage windows.
 /// Renders nothing when no subscription is signed in.

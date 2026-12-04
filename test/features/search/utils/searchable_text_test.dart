@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/features/search/utils/searchable_text.dart';
+import 'package:Cuplivo/features/search/utils/searchable_text.dart';
 
 void main() {
   test('index text separates unsegmented scripts and keeps words whole', () {

@@ -310,9 +310,11 @@ void main() {
       expect(settings.appFontLocalAlias, isNotEmpty);
       expect(settings.appFontFamily, settings.appFontLocalAlias);
       final prefs = harness.preferences;
+      // The remapped path is built with the platform separator, so the two
+      // differ at the first join on Windows.
       expect(
-        prefs.getString('display_app_font_local_path_v1'),
-        currentFont.path,
+        p.normalize(prefs.getString('display_app_font_local_path_v1')!),
+        p.normalize(currentFont.path),
       );
     });
   });

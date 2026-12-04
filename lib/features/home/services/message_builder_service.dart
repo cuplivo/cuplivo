@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/database/chat_database_repository.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_input_data.dart';
@@ -141,6 +142,20 @@ class MemoryInjectionPass {
   void recordCurrentSnapshot(MemorySnapshotState snapshot) {
     _currentSnapshot = snapshot;
   }
+
+  /// The message that may take the snapshot in this request, decided once before
+  /// assembly (see `_planMemoryCarrier`). When [planDecided] is set and this is
+  /// null, no message may take it — the recorded carrier already holds the
+  /// current snapshot, or memory is off.
+  String? planTarget;
+
+  /// Whether [planTarget] is a decision rather than "not decided yet".
+  ///
+  /// The two cannot share a null: a plan that names nobody is the common case
+  /// (every turn that changes no memory), and treating it as undecided is what
+  /// let the last message inject a second copy while the real carrier was
+  /// stripped.
+  bool planDecided = false;
 }
 
 /// Service for building API messages from conversation state.
@@ -1268,6 +1283,19 @@ class MessageBuilderService {
       },
     );
 
+    // §7.6 / #1086: decide the carrier once, before assembling anything. The
+    // loop replays frozen rows and visits messages oldest first, so a
+    // per-message decision let an old stale carrier be rewritten in place while
+    // the tail — whose frozen row carries no snapshot — was skipped entirely.
+    injectionPass.planTarget = await _planMemoryCarrier(
+      assistant: assistant,
+      settings: settings,
+      apiMessages: apiMessages,
+      frozenPrompts: frozenPrompts,
+      pass: injectionPass,
+    );
+    injectionPass.planDecided = true;
+
     // Revision ids whose payload really came from memory injection. Format
     // alone must never decide this: a user who pastes a snapshot copied out of
     // the context log would otherwise have that text treated as an internal
@@ -1458,7 +1486,10 @@ class MessageBuilderService {
 
       // Reuse the frozen text and replace only its OCR for filtered requests.
       final existing = frozenPrompts[revisionId];
-      if (existing != null) {
+      // The planned carrier takes a fresh snapshot, so its own frozen row —
+      // written on a turn whose memory state was empty — must not replay over
+      // it.
+      if (existing != null && revisionId != injectionPass.planTarget) {
         var sendPayload = _legacyAwareFrozenPayload(
           payload: existing.payload,
           carriesMemorySnapshot: existing.carriesMemorySnapshot,
@@ -1988,6 +2019,80 @@ class MessageBuilderService {
     );
   }
 
+  /// The revision id of the last user message in this request, if any.
+  ///
+  /// The memory snapshot belongs there and nowhere else: moving it rewrites
+  /// everything from the carrier onwards, so the position with nothing behind it
+  /// is the only one that keeps the provider's prefix cache intact.
+  static String? _lastUserRevisionId(List<Map<String, dynamic>> apiMessages) {
+    for (var i = apiMessages.length - 1; i >= 0; i--) {
+      final message = apiMessages[i];
+      if ((message['role'] ?? '').toString() != 'user') continue;
+      final revisionId = (message[internalRevisionIdKey] ?? '')
+          .toString()
+          .trim();
+      if (revisionId.isNotEmpty) return revisionId;
+    }
+    return null;
+  }
+
+  /// Which message of this request may take the memory snapshot, or null when
+  /// the request must leave the recorded carrier alone.
+  ///
+  /// The record decides, not the assembly order: walking the *request* and
+  /// comparing each carrier's own frozen prefix against the snapshot the state
+  /// produces right now is what keeps the same state on the same carrier every
+  /// turn. A carrier that already holds it means nothing moves — a move rewrites
+  /// the request from the carrier onwards and the provider's prefix cache stops
+  /// paying there. When nothing current is recorded (a freshly synced
+  /// conversation, whose freeze rows never travel) the snapshot goes to the last
+  /// user message: the one position with nothing behind it.
+  ///
+  /// "Last in request order" is also the tie-break between two carriers that
+  /// both hold it, because that is the position whose rewrite costs the least if
+  /// the snapshot ever has to move.
+  Future<String?> _planMemoryCarrier({
+    required Assistant? assistant,
+    required SettingsProvider settings,
+    required List<Map<String, dynamic>> apiMessages,
+    required Map<String, MessagePromptRow> frozenPrompts,
+    required MemoryInjectionPass pass,
+  }) async {
+    if (_repo == null || assistant == null || !assistant.enableMemory) {
+      return null;
+    }
+    if (_legacyMemoryMode(settings)) return null;
+    final current = await currentMemorySnapshot(
+      assistant: assistant,
+      lang: settings.resolvedMemoryPromptLang,
+      settings: settings,
+    );
+    if (current != null) pass.recordCurrentSnapshot(current);
+    if (current == null) return null;
+    final wanted = current.isEmpty ? '' : current.prefix;
+    if (wanted.isEmpty) return null;
+
+    final order = <String>[];
+    final carriers = <String, String>{};
+    for (final message in apiMessages) {
+      if ((message['role'] ?? '').toString() != 'user') continue;
+      final revisionId = (message[internalRevisionIdKey] ?? '')
+          .toString()
+          .trim();
+      if (revisionId.isEmpty || carriers.containsKey(revisionId)) continue;
+      final row = frozenPrompts[revisionId];
+      if (row == null || !row.carriesMemorySnapshot) continue;
+      final split = MemoryBlockBuilder.splitInjectedPrefix(row.payload);
+      if (split == null) continue;
+      carriers[revisionId] = split.prefix;
+      order.add(revisionId);
+    }
+    for (final id in order) {
+      if (carriers[id] == wanted) return null;
+    }
+    return _lastUserRevisionId(apiMessages);
+  }
+
   /// §7.6 hash gating + self-healing. Compare hash **before** writing it.
   Future<MemoryPrefixResolution> resolveMemoryPrefix({
     required Conversation conversation,
@@ -2005,6 +2110,20 @@ class MessageBuilderService {
     final repo = _repo;
     if (repo == null) {
       return _noMemoryPrefix;
+    }
+
+    // The request's plan decides where the snapshot goes (see
+    // `_planMemoryCarrier`); a message the plan did not name injects nothing,
+    // however stale its own row looks. Standalone callers without a pass fall
+    // back to the last-user-message rule, which is the same decision the plan
+    // makes when nothing recorded is current.
+    if (pass != null && pass.planDecided) {
+      if (pass.planTarget != currentMessageId) return _noMemoryPrefix;
+    } else {
+      final target = _lastUserRevisionId(apiMessages);
+      if (target != null && target != currentMessageId) {
+        return _noMemoryPrefix;
+      }
     }
 
     final current = await currentMemorySnapshot(

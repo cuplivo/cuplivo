@@ -1456,6 +1456,151 @@ final class BusinessKeyRegistry {
       KeyPolicy.discarded,
       PolicyReason.legacyBookkeeping,
     ),
+
+    // ---- v1.3.8's own keys, which this table did not know ------------------
+    // backupOnly — deviceViewState
+    'display_chat_image_info_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_chat_image_link_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_chat_math_font_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_desktop_full_width_chat_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_inline_chat_images_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_text_attachment_limit_mib_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_token_footer_items_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_token_footer_placement_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'display_use_legacy_details_block_style_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_block_order_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_entries_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_hide_assistant_when_single_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_show_customize_in_more_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'mobile_sidebar_style_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'desktop_rail_entries_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'desktop_show_window_pin_button_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'media_entry_seen_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    'conversation_search_recent_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+    ),
+    // backupOnly — newDeviceConfiguration
+    'creation_auto_title_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'creation_composer_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'creation_topic_view_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'creation_wait_game_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'image_model_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'video_model_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'prompt_enhance_model_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'prompt_enhance_prompt_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'translate_custom_languages_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'translate_visible_language_codes_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'usage_cny_per_usd_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'usage_display_currency_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'restore_archive_prune_cold_starts_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'theme_custom_primary_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'theme_custom_seed_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    'theme_custom_surface_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.newDeviceConfiguration,
+    ),
+    // synced — syncCompanionOfEntity
+    'world_books_grouping_v1': KeyRule(
+      KeyPolicy.synced,
+      PolicyReason.syncCompanionOfEntity,
+    ),
   };
 
   /// Which preference keys organize which entity kind.

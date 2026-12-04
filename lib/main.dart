@@ -55,6 +55,7 @@ import 'core/providers/backup_provider.dart';
 import 'core/providers/local_snapshot_provider.dart';
 import 'features/backup/local_snapshot_scheduler.dart';
 import 'features/backup/external_backup_auto_scheduler.dart';
+import 'features/sync/widgets/sync_arrival_announcer.dart';
 import 'core/providers/external_backup_auto_provider.dart';
 import 'core/services/backup/backup_secure_password_store.dart';
 import 'core/services/backup/backup_partials.dart';
@@ -62,6 +63,7 @@ import 'core/services/memory/memory_pipeline.dart';
 import 'core/services/memory/memory_repository.dart';
 import 'core/providers/s3_backup_provider.dart';
 import 'core/providers/backup_reminder_provider.dart';
+import 'core/providers/sync_provider.dart';
 import 'core/providers/hotkey_provider.dart';
 import 'core/providers/workspace_provider.dart';
 import 'core/services/workspace/workspace_binding_actions.dart';
@@ -1005,6 +1007,19 @@ class MyApp extends StatelessWidget {
           create: (_) => UserProvider(preferences: businessPreferences),
         ),
         ChangeNotifierProvider(create: (_) => chatService),
+        ChangeNotifierProvider(
+          create: (ctx) => SyncProvider(
+            chatService: ctx.read<ChatService>(),
+            repository: databaseLease.chatRepository,
+            businessRepository: databaseLease.businessRepository,
+            businessPreferences: businessPreferences,
+            reloader: ctx.read<BusinessStateReloader>(),
+            syncDirectory: AppDirectories.getSyncDirectory,
+            // The same bin the delete paths stage into: a workspace file a
+            // sync round replaces or removes goes here too (ADR-0016).
+            recycle: databaseLease.recycleService,
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => McpToolService()),
         ChangeNotifierProvider(create: (_) => ToolApprovalService()),
         ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
@@ -1517,6 +1532,15 @@ class MyApp extends StatelessWidget {
                     });
                   }
 
+                  // LAN sync's listener starts with the app. Pairing is the
+                  // opt-in: the pairing window stays closed until opened, and
+                  // `/pair` refuses while it is.
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    try {
+                      unawaited(ctx.read<SyncProvider>().start());
+                    } catch (_) {}
+                  });
+
                   // Desktop tray + close behaviour (minimize to tray) sync
                   final l10n = AppLocalizations.of(ctx);
                   if (l10n != null) {
@@ -1579,7 +1603,12 @@ class MyApp extends StatelessWidget {
                       child: ExternalBackupAutoScheduler(
                         child: UpdateRestartOverlay(
                           child: AppOverlays(
-                            child: child ?? const SizedBox.shrink(),
+                            // An automatic LAN sync that brings data announces
+                            // itself wherever the user is; the announcer renders
+                            // nothing of its own.
+                            child: SyncArrivalAnnouncer(
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

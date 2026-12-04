@@ -519,29 +519,41 @@ void main() {
           final assistant = assistants.assistants.singleWhere(
             (a) => a.id == 'source',
           );
-          expect(assistant.avatar, '${newContent.path}/avatars/assistant.png');
+          // Restored paths are built with the platform separator, so the
+          // expectations compare normalized forms rather than `/`-joined
+          // strings — the same repair the baseline's POSIX-only tests needed.
           expect(
-            assistant.background,
-            '${newContent.path}/images/background.png',
+            p.normalize(assistant.avatar!),
+            p.normalize('${newContent.path}/avatars/assistant.png'),
           );
           expect(
-            SandboxPathResolver.fix(preferences.getString('avatar_value')!),
-            '${newContent.path}/avatars/user.png',
+            p.normalize(assistant.background!),
+            p.normalize('${newContent.path}/images/background.png'),
+          );
+          expect(
+            p.normalize(
+              SandboxPathResolver.fix(preferences.getString('avatar_value')!),
+            ),
+            p.normalize('${newContent.path}/avatars/user.png'),
           );
           final providers =
               jsonDecode(preferences.getString('provider_configs_v1')!) as Map;
           expect(
-            SandboxPathResolver.fix(
-              providers['source']['avatarValue'] as String,
+            p.normalize(
+              SandboxPathResolver.fix(
+                providers['source']['avatarValue'] as String,
+              ),
             ),
-            '${newContent.path}/avatars/provider.png',
+            p.normalize('${newContent.path}/avatars/provider.png'),
           );
           expect(
-            SandboxPathResolver.fix(
-              providers['source']['modelOverrides']['model']['avatar']['value']
-                  as String,
+            p.normalize(
+              SandboxPathResolver.fix(
+                providers['source']['modelOverrides']['model']['avatar']['value']
+                    as String,
+              ),
             ),
-            '${newContent.path}/avatars/model.png',
+            p.normalize('${newContent.path}/avatars/model.png'),
           );
         },
       );

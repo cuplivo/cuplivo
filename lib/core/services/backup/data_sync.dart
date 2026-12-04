@@ -40,6 +40,7 @@ import '../../../utils/kelivo_file_uri.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../database/backup_portability.dart';
 import '../../database/media_repository.dart';
+import '../sync/sync_store.dart';
 import 'backup_settings_validator.dart';
 import 'restore_bundle_preparation.dart';
 import 'restore_durability.dart';
@@ -335,6 +336,19 @@ class DataSync {
     // Public injection name deliberately omits the private-field prefix.
     // ignore: prefer_initializing_formals
   }) : _restoreDurability = restoreDurability;
+
+  /// Announces a replacement of the business row face to the pairing state.
+  ///
+  /// A settings-only restore replaces rows and touches no conversation, so the
+  /// per-peer row entries then describe rows this device no longer holds: kept,
+  /// the peer reads each missing row as a deletion and destroys its own copies.
+  /// The epoch moves so both sides re-converge from "nothing shared", and the
+  /// conversation entries survive because nothing replaced them.
+  Future<void> _announceRowFaceReplacement() async {
+    await SyncStore.resetRowFaceForBulkReplacement(
+      await AppDirectories.getSyncDirectory(),
+    );
+  }
 
   Future<T> _runLiveBusinessRestore<T>(
     Future<T> Function() operation, {
@@ -3831,6 +3845,7 @@ class DataSync {
 
       final businessRestore = BusinessRestoreService(businessRepository);
       Future<void> Function()? pendingBusinessRestore;
+      var pendingBusinessReplacesRows = false;
       if (versionedBackup != null) {
         final entityRowIds = versionedBackup.businessEntityRowIds == null
             ? null
@@ -3884,6 +3899,7 @@ class DataSync {
                 entityRowIds: entityRowIds,
               ),
             );
+            await _announceRowFaceReplacement();
             return;
           }
           final appDataPath = (await AppDirectories.getAppDataDirectory()).path;
@@ -3999,6 +4015,7 @@ class DataSync {
           preserveExplicitEmptyInstructionList: true,
           assumePreV3EmbeddingMigrationWhenVersionMissing: true,
         );
+        pendingBusinessReplacesRows = mode == RestoreMode.overwrite;
         pendingBusinessRestore = mode == RestoreMode.overwrite
             ? () => businessRestore.overwrite(
                 settings,
@@ -4176,6 +4193,7 @@ class DataSync {
       if (restoreBusiness != null) {
         beginNonCancellableCommit();
         await _runLiveBusinessRestore(restoreBusiness);
+        if (pendingBusinessReplacesRows) await _announceRowFaceReplacement();
       }
     } catch (error) {
       restoreError = error;

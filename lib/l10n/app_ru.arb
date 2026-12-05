@@ -6142,6 +6142,7 @@
   "pdfExportResultDegradedDiagram": "Диаграммы как код: {count}",
   "pdfExportResultDegradedImage": "Изображения не прочитаны: {count}",
   "pdfExportResultDone": "Готово",
+  "pdfExportResultSave": "Сохранить PDF",
   "sideDrawerMenuCopyLink": "Копировать ссылку",
   "conversationLinkCopied": "Ссылка скопирована",
   "conversationLinkMissing": "Этого чата нет на этом устройстве.",

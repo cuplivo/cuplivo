@@ -20809,6 +20809,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pdfExportResultDone => '완료';
 
   @override
+  String get pdfExportResultSave => 'PDF 저장';
+
+  @override
   String get sideDrawerMenuCopyLink => '링크 복사';
 
   @override

@@ -6125,5 +6125,18 @@
   "assistantEditPageRoleplayTab": "Rol yapma",
   "assistantEditProactiveCareFeatureTitle": "Onun Mektubu",
   "tokenDetailFirstResponse": "{value}sn (ilk yanıt)",
-  "tokenDetailFirstOutput": "{value}sn (ilk çıktı)"
+  "tokenDetailFirstOutput": "{value}sn (ilk çıktı)",
+  "mcpServerEditSheetLocalOnlyLabel": "Yalnızca bu cihaz",
+  "mcpServerEditSheetLocalOnlySaveFailed": "Kaydedildi, ancak bu sunucu yalnızca bu cihazda tutulamadı.",
+  "recycleBinKindSkill": "Beceri",
+  "recycleBinKindCompressionHistory": "Sıkıştırma geçmişi",
+  "recycleBinKindImageContext": "Görsel bağlamı",
+  "recycleBinKindCompressionSettings": "Sıkıştırma ayarları",
+  "recycleBinRestoreNoConversation": "Bu kaydın sohbeti silindiği için geri koyulacak bir yer yok.",
+  "lanSyncPairErrorBusy": "Diğer cihaz başka bir eşitleme isteğiyle meşgul. Birazdan tekrar deneyin.",
+  "lanSyncPhaseSendingOf": "Gönderiliyor {done}/{total} · {bytes}",
+  "lanSyncPhaseReceivingOf": "Alınıyor {done}/{total} · {bytes}",
+  "lanSyncReportDeletesBlocked": "{count} silme işlemi atlandı (yerel kopya değişti)",
+  "lanSyncReportDocumentsReplaced": "{n} sohbetin sıkıştırma geçmişi, görsel bağlam ayarları veya sıkıştırma ayarları eşteki daha yeni sürümle değiştirildi",
+  "lanSyncPhasePreparing": "Hazırlanıyor…"
 }

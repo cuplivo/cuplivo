@@ -21630,4 +21630,54 @@ class AppLocalizationsRu extends AppLocalizations {
   String tokenDetailFirstOutput(String value) {
     return '$value с (первый вывод)';
   }
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => 'Только это устройство';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      'Сохранено, но этот сервер не удалось оставить только на этом устройстве.';
+
+  @override
+  String get recycleBinKindSkill => 'Навык';
+
+  @override
+  String get recycleBinKindCompressionHistory => 'История сжатия';
+
+  @override
+  String get recycleBinKindImageContext => 'Контекст изображений';
+
+  @override
+  String get recycleBinKindCompressionSettings => 'Настройки сжатия';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      'Диалог, к которому относится эта запись, удалён — возвращать её некуда.';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      'Другое устройство занято другим запросом на сопряжение. Повторите попытку через минуту.';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return 'Отправка $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return 'Получение $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return 'Пропущено удалений: $count (локальная копия изменилась)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return 'Заменено более новой версией с другого устройства: история сжатия, настройки контекста изображений или настройки сжатия $n диалогов';
+  }
+
+  @override
+  String get lanSyncPhasePreparing => 'Подготовка…';
 }

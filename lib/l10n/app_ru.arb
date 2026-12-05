@@ -6125,5 +6125,18 @@
   "assistantEditPageRoleplayTab": "Ролевая игра",
   "assistantEditProactiveCareFeatureTitle": "Письмо Ta",
   "tokenDetailFirstResponse": "{value} с (первый ответ)",
-  "tokenDetailFirstOutput": "{value} с (первый вывод)"
+  "tokenDetailFirstOutput": "{value} с (первый вывод)",
+  "mcpServerEditSheetLocalOnlyLabel": "Только это устройство",
+  "mcpServerEditSheetLocalOnlySaveFailed": "Сохранено, но этот сервер не удалось оставить только на этом устройстве.",
+  "recycleBinKindSkill": "Навык",
+  "recycleBinKindCompressionHistory": "История сжатия",
+  "recycleBinKindImageContext": "Контекст изображений",
+  "recycleBinKindCompressionSettings": "Настройки сжатия",
+  "recycleBinRestoreNoConversation": "Диалог, к которому относится эта запись, удалён — возвращать её некуда.",
+  "lanSyncPairErrorBusy": "Другое устройство занято другим запросом на сопряжение. Повторите попытку через минуту.",
+  "lanSyncPhaseSendingOf": "Отправка {done}/{total} · {bytes}",
+  "lanSyncPhaseReceivingOf": "Получение {done}/{total} · {bytes}",
+  "lanSyncReportDeletesBlocked": "Пропущено удалений: {count} (локальная копия изменилась)",
+  "lanSyncReportDocumentsReplaced": "Заменено более новой версией с другого устройства: история сжатия, настройки контекста изображений или настройки сжатия {n} диалогов",
+  "lanSyncPhasePreparing": "Подготовка…"
 }

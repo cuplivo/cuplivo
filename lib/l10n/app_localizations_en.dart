@@ -21263,4 +21263,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String tokenDetailFirstOutput(String value) {
     return '${value}s (first output)';
   }
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => 'This device only';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      'Saved, but this server could not be held on this device.';
+
+  @override
+  String get recycleBinKindSkill => 'Skill';
+
+  @override
+  String get recycleBinKindCompressionHistory => 'Compression history';
+
+  @override
+  String get recycleBinKindImageContext => 'Image context';
+
+  @override
+  String get recycleBinKindCompressionSettings => 'Compression settings';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      'This entry\'s conversation was deleted, so there is nothing to put it back into.';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      'The other device is busy with another pairing request. Try again in a moment.';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return 'Sending $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return 'Receiving $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count deletions skipped (the local copy changed)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n conversations\' compression history, image-context switches or compression settings replaced by the peer\'s newer copy';
+  }
+
+  @override
+  String get lanSyncPhasePreparing => 'Preparing…';
 }

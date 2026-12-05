@@ -661,18 +661,18 @@ List<InternalMediaRef> supplementalMediaRefs({
   // The same attachment arrives in two spellings: the message's own refs carry
   // one (`file:///…` here, a native path there) and the caller's `userPaths` the
   // other. Comparing the raw strings uploads the media twice.
+  // `fix` keeps the platform's own spelling, so the two forms of one file do
+  // not meet there; the comparison form is `normalizeForMatch`.
   final seen = <String>{};
+  String keyOf(String raw) =>
+      SandboxPathResolver.normalizeForMatch(SandboxPathResolver.fix(raw));
   void remember(String raw) {
-    seen.add(raw);
-    final fixed = SandboxPathResolver.fix(raw);
-    if (fixed != raw) seen.add(fixed);
+    seen
+      ..add(raw)
+      ..add(keyOf(raw));
   }
 
-  bool known(String raw) {
-    if (seen.contains(raw)) return true;
-    final fixed = SandboxPathResolver.fix(raw);
-    return fixed != raw && seen.contains(fixed);
-  }
+  bool known(String raw) => seen.contains(raw) || seen.contains(keyOf(raw));
 
   for (final ref in refs) {
     remember(ref.uri);

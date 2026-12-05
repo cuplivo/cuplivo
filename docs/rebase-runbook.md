@@ -73,7 +73,10 @@ each landing commit materializes its paths from the old tip
 (`git restore --source=<old-tip> --staged --worktree -- <paths>`), which reproduces the tip tree byte
 for byte as long as no path is split across two of them — `f75363461` and `724affebc` each hand their
 document hunks to 17 and the rest to 16 and 15. The fold is what removes the replay rounds; it does
-not move the conflict surface, which is the union of the same 77 paths.
+not move the conflict surface, which is the union of the same 77 paths. What it also does not do is
+decide ownership: a path materialised from the tip belongs to the unit whose feature needs it, not
+to the commit that happened to carry it — rule 19, added after that same rule was read as an
+ownership claim and produced a four-unit-long red series.
 
 Units from earlier series that are **gone, and must not come back**:
 
@@ -378,6 +381,18 @@ Units from earlier series that are **gone, and must not come back**:
     provider list gaining upstream's newest built-ins — but re-adding `KelivoIN` to
     `_builtInProviderKeysInOrder`, or restoring its seeding, defaults, prefill or UI special cases, is
     the boundary coming back ([ADR-0018](adr/0018-remove-built-in-kelivoin.md)).
+19. **Definition ownership is decided semantically, never by which unit touched a path last.**
+    The unit compression that produced the 4.5/4.6 series was a set of `git commit-tree` calls over
+    path sets, so a definition landed in whichever unit *last* edited its file. That is a fact about
+    the fold, not about the feature, and treating it as ownership is what made a series of otherwise
+    self-consistent units un-replayable: a sync unit inherited the conversation clock it merely
+    touched, lost the row read that binds it, and referenced a backup vocabulary three units away.
+    Judge ownership by what the code *is*: a definition belongs to the unit whose feature first
+    needs it, and it must ship there even when another unit's commit happened to touch the file.
+    Two consequences a replay must act on: (a) a unit that cannot compile without a definition that
+    is still ahead of it gets that definition **carried into it**, with the carry named in its body;
+    (b) a path-set fold reproduces a tree and can never be evidence about who owns what — when the
+    two disagree, the semantics win and the fold is what gets repaired.
 
 ## The CI rule
 

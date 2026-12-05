@@ -36887,6 +36887,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{value}s (first output)'**
   String tokenDetailFirstOutput(String value);
+
+  /// Label for the toggle switch that keeps an MCP server on this device: a held row is neither offered to a paired device nor overwritten by one.
+  ///
+  /// In en, this message translates to:
+  /// **'This device only'**
+  String get mcpServerEditSheetLocalOnlyLabel;
+
+  /// Warning shown after saving an MCP server whose "this device only" switch could not be written. The server itself was saved; the message says what did not happen, so the user knows the server is still shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but this server could not be held on this device.'**
+  String get mcpServerEditSheetLocalOnlySaveFailed;
+
+  /// Kind label on a recycle-bin entry that is a skill — an installed skill's folder of files, deleted as one item.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill'**
+  String get recycleBinKindSkill;
+
+  /// Recycle-bin label for a conversation's record of context operations (compressions and clears), which sync may replace with the peer's newer copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression history'**
+  String get recycleBinKindCompressionHistory;
+
+  /// Recycle-bin label for a conversation's pinned images and image-recall switches, which sync may replace with the peer's newer copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Image context'**
+  String get recycleBinKindImageContext;
+
+  /// Recycle-bin label for a conversation's own compression configuration, which sync may replace with the peer's newer copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression settings'**
+  String get recycleBinKindCompressionSettings;
+
+  /// Toast explaining that the entry belongs to a conversation that no longer exists, so the record has nowhere to go back to. Restoring the conversation from the bin brings it back.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry\'s conversation was deleted, so there is nothing to put it back into.'**
+  String get recycleBinRestoreNoConversation;
+
+  /// Pairing error shown when the other device's pairing lane is full (four requests in flight), so this one was refused. The advice must not be about the address: the device answered.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device is busy with another pairing request. Try again in a moment.'**
+  String get lanSyncPairErrorBusy;
+
+  /// Progress line while pages are pushed to the other device: done and total count conversations finished and planned, bytes is how much has been sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {done}/{total} · {bytes}'**
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total);
+
+  /// Progress line while the other device's changes are fetched: done and total count conversations finished and requested, bytes is how much has arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving {done}/{total} · {bytes}'**
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total);
+
+  /// Sync report count of deletions this device skipped because its own copy had changed since the two devices last agreed; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} deletions skipped (the local copy changed)'**
+  String lanSyncReportDeletesBlocked(Object count);
+
+  /// Sync report count of conversations whose compression history, image-context switches or compression settings the peer's newer copy replaced. Each of those is stored as one whole record per conversation, so a divergence is settled by replacing the record, never by merging it field by field; n is a count of conversations, not of records.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} conversations\' compression history, image-context switches or compression settings replaced by the peer\'s newer copy'**
+  String lanSyncReportDocumentsReplaced(Object n);
+
+  /// Progress line during a sync while this device reads its own rows and packs them into pages; no traffic is on the wire yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing…'**
+  String get lanSyncPhasePreparing;
 }
 
 class _AppLocalizationsDelegate

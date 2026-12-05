@@ -21375,4 +21375,54 @@ class AppLocalizationsTr extends AppLocalizations {
   String tokenDetailFirstOutput(String value) {
     return '${value}sn (ilk çıktı)';
   }
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => 'Yalnızca bu cihaz';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      'Kaydedildi, ancak bu sunucu yalnızca bu cihazda tutulamadı.';
+
+  @override
+  String get recycleBinKindSkill => 'Beceri';
+
+  @override
+  String get recycleBinKindCompressionHistory => 'Sıkıştırma geçmişi';
+
+  @override
+  String get recycleBinKindImageContext => 'Görsel bağlamı';
+
+  @override
+  String get recycleBinKindCompressionSettings => 'Sıkıştırma ayarları';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      'Bu kaydın sohbeti silindiği için geri koyulacak bir yer yok.';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      'Diğer cihaz başka bir eşitleme isteğiyle meşgul. Birazdan tekrar deneyin.';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return 'Gönderiliyor $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return 'Alınıyor $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '$count silme işlemi atlandı (yerel kopya değişti)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '$n sohbetin sıkıştırma geçmişi, görsel bağlam ayarları veya sıkıştırma ayarları eşteki daha yeni sürümle değiştirildi';
+  }
+
+  @override
+  String get lanSyncPhasePreparing => 'Hazırlanıyor…';
 }

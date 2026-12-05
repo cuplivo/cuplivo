@@ -7611,5 +7611,18 @@
     "description": "Feature header for the proactive care (Their Letter) section"
   },
   "tokenDetailFirstResponse": "{value}s（首响应）",
-  "tokenDetailFirstOutput": "{value}s（首输出）"
+  "tokenDetailFirstOutput": "{value}s（首输出）",
+  "mcpServerEditSheetLocalOnlyLabel": "仅本机",
+  "mcpServerEditSheetLocalOnlySaveFailed": "已保存，但这台服务器没能设成仅本机。",
+  "recycleBinKindSkill": "技能",
+  "recycleBinKindCompressionHistory": "压缩历史",
+  "recycleBinKindImageContext": "图片上下文",
+  "recycleBinKindCompressionSettings": "压缩设置",
+  "recycleBinRestoreNoConversation": "该条目的对话已被删除，没有可以放回的位置。",
+  "lanSyncPairErrorBusy": "另一台设备正在处理另一个配对请求，请稍后再试。",
+  "lanSyncPhaseSendingOf": "正在发送 {done}/{total} · {bytes}",
+  "lanSyncPhaseReceivingOf": "正在接收 {done}/{total} · {bytes}",
+  "lanSyncReportDeletesBlocked": "{count} 项删除已略过（本机内容已变更）",
+  "lanSyncReportDocumentsReplaced": "{n} 个会话的压缩历史、图片上下文开关或压缩设置被对端较新的版本替换",
+  "lanSyncPhasePreparing": "正在准备…"
 }

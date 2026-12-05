@@ -519,14 +519,17 @@ void main() {
           final assistant = assistants.assistants.singleWhere(
             (a) => a.id == 'source',
           );
-          expect(assistant.avatar, '${newContent.path}/avatars/assistant.png');
+          expect(
+            assistant.avatar,
+            p.normalize('${newContent.path}/avatars/assistant.png'),
+          );
           expect(
             assistant.background,
-            '${newContent.path}/images/background.png',
+            p.normalize('${newContent.path}/images/background.png'),
           );
           expect(
             SandboxPathResolver.fix(preferences.getString('avatar_value')!),
-            '${newContent.path}/avatars/user.png',
+            p.normalize('${newContent.path}/avatars/user.png'),
           );
           final providers =
               jsonDecode(preferences.getString('provider_configs_v1')!) as Map;
@@ -534,14 +537,14 @@ void main() {
             SandboxPathResolver.fix(
               providers['source']['avatarValue'] as String,
             ),
-            '${newContent.path}/avatars/provider.png',
+            p.normalize('${newContent.path}/avatars/provider.png'),
           );
           expect(
             SandboxPathResolver.fix(
               providers['source']['modelOverrides']['model']['avatar']['value']
                   as String,
             ),
-            '${newContent.path}/avatars/model.png',
+            p.normalize('${newContent.path}/avatars/model.png'),
           );
         },
       );

@@ -6125,5 +6125,18 @@
   "assistantEditPageRoleplayTab": "角色扮演",
   "assistantEditProactiveCareFeatureTitle": "Ta的來信",
   "tokenDetailFirstResponse": "{value}s（首次回應）",
-  "tokenDetailFirstOutput": "{value}s（首次輸出）"
+  "tokenDetailFirstOutput": "{value}s（首次輸出）",
+  "mcpServerEditSheetLocalOnlyLabel": "僅本機",
+  "mcpServerEditSheetLocalOnlySaveFailed": "已儲存，但這台伺服器沒能設成僅本機。",
+  "recycleBinKindSkill": "技能",
+  "recycleBinKindCompressionHistory": "壓縮歷史",
+  "recycleBinKindImageContext": "圖片上下文",
+  "recycleBinKindCompressionSettings": "壓縮設定",
+  "recycleBinRestoreNoConversation": "該條目的對話已被刪除，沒有可以放回的位置。",
+  "lanSyncPairErrorBusy": "另一台裝置正在處理另一個配對請求，請稍後再試。",
+  "lanSyncPhaseSendingOf": "正在傳送 {done}/{total} · {bytes}",
+  "lanSyncPhaseReceivingOf": "正在接收 {done}/{total} · {bytes}",
+  "lanSyncReportDeletesBlocked": "已略過 {count} 項刪除（本機內容已變更）",
+  "lanSyncReportDocumentsReplaced": "{n} 個對話的壓縮歷史、圖片上下文開關或壓縮設定被對端較新的版本取代",
+  "lanSyncPhasePreparing": "正在準備…"
 }

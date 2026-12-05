@@ -26240,6 +26240,10 @@
   "@pdfExportResultDone": {
     "description": "Button that closes the PDF export result dialog."
   },
+  "pdfExportResultSave": "Save PDF",
+  "@pdfExportResultSave": {
+    "description": "Primary button on the panel that offers a finished PDF; it opens the system save picker."
+  },
   "sideDrawerMenuCopyLink": "Copy Link",
   "@sideDrawerMenuCopyLink": {
     "description": "Menu item in the conversation sidebar that copies a link to the conversation."

@@ -7182,6 +7182,7 @@
   "pdfExportResultDegradedDiagram": "{count} 个图表已按代码显示",
   "pdfExportResultDegradedImage": "{count} 张图片未能读取，已显示图片地址",
   "pdfExportResultDone": "完成",
+  "pdfExportResultSave": "保存 PDF",
   "sideDrawerMenuCopyLink": "复制链接",
   "conversationLinkCopied": "已复制链接",
   "conversationLinkMissing": "此对话不在本设备上。",

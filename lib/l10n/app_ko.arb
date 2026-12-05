@@ -5835,6 +5835,7 @@
   "pdfExportResultDegradedDiagram": "{count}개 다이어그램이 코드로 표시됐어요",
   "pdfExportResultDegradedImage": "{count}개 이미지를 읽지 못해 링크로 표시했어요",
   "pdfExportResultDone": "완료",
+  "pdfExportResultSave": "PDF 저장",
   "sideDrawerMenuCopyLink": "링크 복사",
   "conversationLinkCopied": "링크를 복사했어요",
   "conversationLinkMissing": "이 대화는 이 기기에 없어요.",

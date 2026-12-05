@@ -20318,6 +20318,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pdfExportResultDone => 'Bitti';
 
   @override
+  String get pdfExportResultSave => 'PDF\'yi kaydet';
+
+  @override
   String get sideDrawerMenuCopyLink => 'Bağlantıyı kopyala';
 
   @override

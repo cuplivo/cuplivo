@@ -35142,6 +35142,12 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get pdfExportResultDone;
 
+  /// Primary button on the panel that offers a finished PDF; it opens the system save picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PDF'**
+  String get pdfExportResultSave;
+
   /// Menu item in the conversation sidebar that copies a link to the conversation.
   ///
   /// In en, this message translates to:

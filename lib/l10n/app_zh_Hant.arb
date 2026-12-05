@@ -5835,6 +5835,7 @@
   "pdfExportResultDegradedDiagram": "{count} 個圖表已按程式碼顯示",
   "pdfExportResultDegradedImage": "{count} 張圖片無法讀取，已顯示圖片位址",
   "pdfExportResultDone": "完成",
+  "pdfExportResultSave": "儲存 PDF",
   "sideDrawerMenuCopyLink": "複製連結",
   "conversationLinkCopied": "已複製連結",
   "conversationLinkMissing": "此對話不在本裝置上。",

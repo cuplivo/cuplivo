@@ -82,7 +82,9 @@ class NativeInputAttachments {
       final source = remote || ref.uri.startsWith('data:')
           ? ref.uri
           : SandboxPathResolver.resolveForIo(ref.uri) ?? ref.uri;
-      if (!seen.add(source)) continue;
+      if (!seen.add(SandboxPathResolver.normalizeForMatch(source))) {
+        continue;
+      }
       if (!pdf && protocol == NativeInputProtocol.responses) {
         responsesMedia ??= ResponsesMediaInput();
         try {

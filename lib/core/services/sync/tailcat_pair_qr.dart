@@ -2,16 +2,14 @@ import 'dart:convert';
 
 import 'sync_transport.dart';
 
-/// One remote pairing code, as shown by one device and scanned or pasted into
+/// One pairing code, as shown by one device and scanned or pasted into
 /// another.
 ///
-/// This is the remote counterpart of the LAN pairing code (`SyncPairQrPayload`,
-/// ADR-0003): the LAN code carries the peer's endpoints because the LAN pairing
-/// walk dials them directly, while the remote code carries the peer's tailcat
-/// address because
-/// that address is the only way to reach it. The scheme is separate on
-/// purpose — an old app scanning a remote code must answer "not a sync code",
-/// not misread it, and the LAN parser is left untouched by this feature.
+/// The code carries the peer's tailcat address (the only way to reach it), its
+/// device identity and the one-shot PIN. There used to be a second code
+/// carrying candidate network addresses; the tailcat takeover deleted that
+/// transport, so this is the only pairing payload and the scheme stays distinct
+/// so a LAN-era build answers "not a sync code" rather than misreading it.
 class TailcatPairQrPayload {
   const TailcatPairQrPayload({
     required this.deviceId,
@@ -26,8 +24,8 @@ class TailcatPairQrPayload {
   static final RegExp _deviceIdPattern = RegExp(r'^[0-9a-fA-F]{64}$');
   static final RegExp _pinPattern = RegExp(r'^\d{6}$');
 
-  /// The peer's certificate fingerprint, the trust anchor pairing exchanges
-  /// (the same value the LAN QR carries).
+  /// The peer's stable device identity (64 hex). The transport authenticates
+  /// the peer; this value names it in the record the pairing writes.
   final String deviceId;
 
   /// The peer's self-reported device name, shown before pairing completes.
@@ -38,13 +36,8 @@ class TailcatPairQrPayload {
   /// dialog's QR/paste flow.
   final String address;
 
-  /// The one-shot pairing PIN, from the same pairing window the LAN flow uses.
+  /// The one-shot pairing PIN the responder's window is holding.
   final String pin;
-
-  /// The endpoint candidate a pairing walk starts from.
-  List<(String, int)> get endpoints => [
-    (tailcatHost(address), kTailcatRemotePort),
-  ];
 
   /// The text a QR code encodes.
   String toQrString() {

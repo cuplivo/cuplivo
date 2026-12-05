@@ -34,9 +34,11 @@ all: `flutter test` stays entirely green while the archive is unusable.
 ## Decisions
 
 1. **The export has a target, and the target is data.** `BackupTarget.cuplivo` writes every kind in
-   the current format. `BackupTarget.kelivoV1_3_4` writes only the kinds, categories and archive
-   format frozen in `KelivoVocabulary.v1_3_4` — one constant per release, never edited in place,
-   generated from that release's own tree (`business_data.dart`, `backup_scope.dart`).
+   the current format. `BackupTarget.kelivo` writes only the kinds, categories and archive format
+   frozen in `KelivoVocabulary.v1_3_10` — one constant per release, never edited in place, generated
+   from that release's own tree (`business_data.dart`, `backup_scope.dart`). The earlier pins
+   `v1_3_8` and `v1_3_2` stay beside it as history; a later release adds a pin rather than editing
+   the old one.
 
 2. **One list decides what is unreadable, and three call sites read it.**
    `unreadableEntitySourceKeys(target)` is the difference between `BusinessEntityKind.values` and the
@@ -70,7 +72,9 @@ all: `flutter test` stays entirely green while the archive is unusable.
 4. **The vocabulary is pinned by a test, not by a comment.**
    `test/core/database/kelivo_vocabulary_test.dart` refuses a `BusinessEntityKind` that is neither in
    the pinned vocabulary nor in `unreadableKindDispositions`, so a new kind — the next #1052 — cannot
-   ship without someone writing down what a Kelivo user loses.
+   ship without someone writing down what a Kelivo user loses. It also pins the schema axis and the
+   release's published schema set: a read-time floor must open every schema the build writes, and the
+   label is derived from the pin rather than restated in the UI.
 
 5. **Group chats do not travel backwards, and that is said out loud.** A group has no Kelivo
    equivalent; its rows and the `groupChat.id` link leave with the archive, while the conversations
@@ -97,5 +101,6 @@ all: `flutter test` stays entirely green while the archive is unusable.
 - Adding a business kind now costs a disposition line: in the vocabulary if the release knows it,
   otherwise a sentence about what the older reader loses. This is the check that makes the
   rebase-runbook's rule 17 mechanical.
-- Pinning a later Kelivo release means adding a constant next to `v1_3_4` and re-generating it from
-  that tag — never editing the old one, or archives already written change meaning.
+- Pinning a later Kelivo release means adding a constant next to `v1_3_10` and re-generating it from
+  that tag — never editing the old one, or archives already written change meaning. `v1_3_8` was
+  frozen when the baseline moved to v1.3.10; no `v1_3_9` pin was added.

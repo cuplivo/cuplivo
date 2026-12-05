@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -2788,14 +2789,30 @@ void main() {
         expect(find.text('Edit Model'), findsOneWidget);
         final ratio = find.text('1:1').hitTestable();
         await tester.tap(ratio);
+        final saveButton = find.byKey(
+          ValueKey(desktop ? 'model-spec-confirm' : 'model-spec-save'),
+        );
         await tester.runAsync(() async {
-          await tester.tap(
-            find.byKey(
-              ValueKey(desktop ? 'model-spec-confirm' : 'model-spec-save'),
-            ),
-          );
+          await tester.tap(saveButton);
           await media.preferences.flushPendingWrites();
         });
+        // A provider save now records the user-written fact in one queued
+        // write before the configuration itself. `flushPendingWrites` only
+        // awaits the operations queued when it starts, so wait for the editor
+        // to pop instead of assuming the second write already landed.
+        final saveElapsed = Stopwatch()..start();
+        while (saveButton.evaluate().isNotEmpty &&
+            saveElapsed.elapsed < const Duration(seconds: 10)) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(
+          saveButton,
+          findsNothing,
+          reason: 'the model editor did not close after saving',
+        );
         await tester.pumpAndSettle();
         expect(row, findsOneWidget);
         expect(media.model!.key, current.key);
@@ -3511,6 +3528,156 @@ void main() {
       },
     );
   }
+
+  Future<void> waitForReceivedMark(
+    WidgetTester tester,
+    MediaCreationController media,
+  ) async {
+    await tester.runAsync(() async {
+      for (var i = 0; i < 200 && !media.isReceivedBatch('batch'); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a received partial batch has no Retry on any timeline surface', (
+    tester,
+  ) async {
+    final media = await _pumpCreationGallery(
+      tester,
+      desktop: true,
+      count: 1,
+      status: GenerationStatus.partial,
+      paramsJson: '{"count":3}',
+      markReceived: true,
+      timelineOnly: true,
+    );
+    await waitForReceivedMark(tester, media);
+
+    // The picture and the missing slots are rendered; the failure card no
+    // longer offers Retry, and neither do the two missing-slot tiles.
+    expect(media.isReceivedBatch('batch'), isTrue);
+    expect(find.text('Some results could not be saved'), findsWidgets);
+    expect(
+      find.text('Try again'),
+      findsNothing,
+      reason: 'a job that ran on the peer must not be retryable here',
+    );
+
+    // The request-details dialog is another retry surface. Open it directly:
+    // the menu entry that reaches it is not itself a retry action.
+    final batch = media.batch('batch')!;
+    unawaited(
+      showCreationRequestDetails(
+        tester.element(find.byType(CreationTimeline)),
+        batch,
+        desktop: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(
+      find.text('Try again'),
+      findsNothing,
+      reason: 'the dialog is another retry surface',
+    );
+
+    // The controller is the single gate behind every surface: it refuses the
+    // batch and says so instead of returning a silent no-op.
+    expect(
+      await tester.runAsync(() => media.retry(media.batch('batch')!)),
+      isFalse,
+      reason: 'the controller refuses a received batch',
+    );
+  });
+
+  testWidgets('the batch owner still sees Retry on the same surfaces', (
+    tester,
+  ) async {
+    final media = await _pumpCreationGallery(
+      tester,
+      desktop: true,
+      count: 1,
+      status: GenerationStatus.partial,
+      paramsJson: '{"count":3}',
+      timelineOnly: true,
+    );
+    await tester.pumpAndSettle();
+
+    expect(media.isReceivedBatch('batch'), isFalse);
+    expect(
+      find.text('Try again'),
+      findsWidgets,
+      reason: 'the device that ran the job may retry it',
+    );
+  });
+
+  testWidgets('a received chat batch has no Retry on its failure card', (
+    tester,
+  ) async {
+    final media = await _pumpCreationGallery(
+      tester,
+      desktop: false,
+      chatMessageId: 'message',
+      count: 0,
+      status: GenerationStatus.partial,
+      markReceived: true,
+    );
+    await waitForReceivedMark(tester, media);
+
+    expect(find.text('Image unavailable'), findsOneWidget);
+    expect(
+      find.text('Try again'),
+      findsNothing,
+      reason: 'the chat card must not offer a call this device never made',
+    );
+  });
+
+  testWidgets('a refused retry reports the failure notice', (tester) async {
+    var accepted = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => reportRetryOutcome(
+                context,
+                () async => accepted,
+                AppLocalizations.of(context)!,
+              ),
+              child: const Text('retry'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // A refused retry — the controller returned false — is reported with the
+    // same notice the surfaces use for a thrown failure.
+    await tester.tap(find.text('retry'));
+    await tester.pump();
+    expect(
+      AppSnackBarManager().activeToasts.map(
+        (toast) => toast.notification.message,
+      ),
+      contains('Could not complete the action'),
+    );
+    AppSnackBarManager().dismissAll();
+    await tester.pumpAndSettle();
+
+    // An accepted retry stays quiet.
+    accepted = true;
+    await tester.tap(find.text('retry'));
+    await tester.pump();
+    expect(AppSnackBarManager().activeToasts, isEmpty);
+
+    // The notice's auto-dismiss timer must fire before the tree is disposed.
+    await tester.pump(const Duration(seconds: 4));
+  });
 }
 
 Future<MediaCreationController> _pumpCreationGallery(
@@ -3529,128 +3696,141 @@ Future<MediaCreationController> _pumpCreationGallery(
   bool portraitTiles = false,
   bool withReferences = false,
   bool withNotifications = false,
+  GenerationStatus status = GenerationStatus.succeeded,
+  String? paramsJson,
+  bool markReceived = false,
+  bool timelineOnly = false,
 }) async {
-  final (harness, settings, runner, controller, folder) = (await tester
-      .runAsync(() async {
-        final harness = await BusinessTestHarness.create(initial: initial);
-        final settings = SettingsProvider(harness.preferences);
-        await settings.loaded;
-        await settings.setProviderConfig(_provider.id, _provider);
-        final repository = MediaRepository(harness.database);
-        final folder = await Directory.systemTemp.createTemp(
-          'creation-gallery-test',
-        );
-        final runner = MediaGenerationRunner(
-          repository: repository,
-          files: MediaFileStore(
-            directory: () async => Directory('${folder.path}/generations'),
-          ),
-          clientFactory: (_, _) => MockClient(
-            (_) async =>
-                http.Response('{"error":{"message":"Fixture response"}}', 400),
-          ),
-        );
-        await runner.initialized;
-        if (seedTopic) {
-          final (width, height) = portraitTiles ? (720, 1280) : (30, 17);
-          Future<File> png(String name, int width, int height) =>
-              File('${folder.path}/$name.png').writeAsBytes(
-                image.encodePng(image.Image(width: width, height: height)),
-              );
-          final file = await png('result', width, height);
-          final thumbnail = portraitTiles ? await png('thumb', 288, 512) : null;
-          final refs = <MediaReference>[];
-          if (withReferences) {
-            final dir = await Directory(
-              '${folder.path}/generations/batch/refs',
-            ).create(recursive: true);
-            for (var i = 0; i < 2; i++) {
-              await file.copy('${dir.path}/$i.png');
-              refs.add(
-                MediaReference('kelivo-file:///generations/batch/refs/$i.png'),
-              );
-            }
-            refs.add(
-              const MediaReference(
-                'kelivo-file:///generations/batch/refs/removed.png',
-                unavailable: true,
-              ),
-            );
-          }
-          final created = DateTime(2025, 1, 2);
-          await repository.enqueue(
-            GenerationBatchRowsCompanion.insert(
-              id: 'batch',
-              topicId: chatMessageId == null
-                  ? const Value('topic')
-                  : const Value.absent(),
-              messageId: Value(chatMessageId),
-              providerId: _provider.id,
-              modelId: _model,
-              mode: batchMode,
-              prompt: prompt,
-              paramsJson: jsonEncode(batchParameters),
-              referencesJson: jsonEncode([for (final r in refs) r.toJson()]),
-              status: GenerationStatus.succeeded,
-              source: chatMessageId == null
-                  ? GenerationSource.workbench
-                  : GenerationSource.chat,
-              createdAt: created,
-            ),
-            topic: GenerationTopicRowsCompanion.insert(
-              id: 'topic',
-              title: 'Mountain trip',
-              titleSource: GenerationTitleSource.manual,
-              createdAt: created,
-              updatedAt: created,
-            ),
+  final (
+    harness,
+    settings,
+    runner,
+    controller,
+    folder,
+  ) = (await tester.runAsync(() async {
+    final harness = await BusinessTestHarness.create(initial: initial);
+    final settings = SettingsProvider(harness.preferences);
+    await settings.loaded;
+    await settings.setProviderConfig(_provider.id, _provider);
+    final repository = MediaRepository(harness.database);
+    final folder = await Directory.systemTemp.createTemp(
+      'creation-gallery-test',
+    );
+    final runner = MediaGenerationRunner(
+      repository: repository,
+      files: MediaFileStore(
+        directory: () async => Directory('${folder.path}/generations'),
+      ),
+      clientFactory: (_, _) => MockClient(
+        (_) async =>
+            http.Response('{"error":{"message":"Fixture response"}}', 400),
+      ),
+    );
+    await runner.initialized;
+    if (seedTopic) {
+      final (width, height) = portraitTiles ? (720, 1280) : (30, 17);
+      Future<File> png(String name, int width, int height) =>
+          File('${folder.path}/$name.png').writeAsBytes(
+            image.encodePng(image.Image(width: width, height: height)),
           );
-          for (var index = 0; index < count; index++) {
-            await harness.database
-                .into(harness.database.generationItemRows)
-                .insert(
-                  GenerationItemRowsCompanion.insert(
-                    id: 'image-$index',
-                    batchId: 'batch',
-                    ordinal: index,
-                    mode: MediaMode.image,
-                    width: Value(width),
-                    height: Value(height),
-                    thumbnailPath: Value(thumbnail?.path),
-                    path: file.path,
-                    mime: 'image/png',
-                    byteSize: await file.length(),
-                    status: GenerationItemStatus.ready,
-                    createdAt: created,
-                  ),
-                );
-          }
-          for (var i = 1; i <= laterBatches; i++) {
-            await repository.enqueue(
-              GenerationBatchRowsCompanion.insert(
-                id: 'later-$i',
-                topicId: const Value('topic'),
-                providerId: _provider.id,
-                modelId: _model,
+      final file = await png('result', width, height);
+      final thumbnail = portraitTiles ? await png('thumb', 288, 512) : null;
+      final refs = <MediaReference>[];
+      if (withReferences) {
+        final dir = await Directory(
+          '${folder.path}/generations/batch/refs',
+        ).create(recursive: true);
+        for (var i = 0; i < 2; i++) {
+          await file.copy('${dir.path}/$i.png');
+          refs.add(
+            MediaReference('kelivo-file:///generations/batch/refs/$i.png'),
+          );
+        }
+        refs.add(
+          const MediaReference(
+            'kelivo-file:///generations/batch/refs/removed.png',
+            unavailable: true,
+          ),
+        );
+      }
+      final created = DateTime(2025, 1, 2);
+      await repository.enqueue(
+        GenerationBatchRowsCompanion.insert(
+          id: 'batch',
+          topicId: chatMessageId == null
+              ? const Value('topic')
+              : const Value.absent(),
+          messageId: Value(chatMessageId),
+          providerId: _provider.id,
+          modelId: _model,
+          mode: batchMode,
+          prompt: prompt,
+          paramsJson: paramsJson ?? jsonEncode(batchParameters),
+          referencesJson: jsonEncode([for (final r in refs) r.toJson()]),
+          status: status,
+          finishedAt: status.isActive ? const Value.absent() : Value(created),
+          source: chatMessageId == null
+              ? GenerationSource.workbench
+              : GenerationSource.chat,
+          createdAt: created,
+        ),
+        topic: GenerationTopicRowsCompanion.insert(
+          id: 'topic',
+          title: 'Mountain trip',
+          titleSource: GenerationTitleSource.manual,
+          createdAt: created,
+          updatedAt: created,
+        ),
+      );
+      for (var index = 0; index < count; index++) {
+        await harness.database
+            .into(harness.database.generationItemRows)
+            .insert(
+              GenerationItemRowsCompanion.insert(
+                id: 'image-$index',
+                batchId: 'batch',
+                ordinal: index,
                 mode: MediaMode.image,
-                prompt: 'Study $i',
-                paramsJson: '{}',
-                referencesJson: '[]',
-                status: GenerationStatus.cancelled,
-                source: GenerationSource.workbench,
-                createdAt: created.add(Duration(minutes: i)),
+                width: Value(width),
+                height: Value(height),
+                thumbnailPath: Value(thumbnail?.path),
+                path: file.path,
+                mime: 'image/png',
+                byteSize: await file.length(),
+                status: GenerationItemStatus.ready,
+                createdAt: created,
               ),
             );
-          }
-        }
-        final controller = MediaCreationController(
-          runner: runner,
-          settings: settings,
-          preferences: harness.preferences,
+      }
+      if (markReceived) {
+        await repository.markBatchReceived('batch', originDeviceId: 'peer');
+      }
+      for (var i = 1; i <= laterBatches; i++) {
+        await repository.enqueue(
+          GenerationBatchRowsCompanion.insert(
+            id: 'later-$i',
+            topicId: const Value('topic'),
+            providerId: _provider.id,
+            modelId: _model,
+            mode: MediaMode.image,
+            prompt: 'Study $i',
+            paramsJson: '{}',
+            referencesJson: '[]',
+            status: GenerationStatus.cancelled,
+            source: GenerationSource.workbench,
+            createdAt: created.add(Duration(minutes: i)),
+          ),
         );
-        await repository.watchItems().first;
-        return (harness, settings, runner, controller, folder);
-      }))!;
+      }
+    }
+    final controller = MediaCreationController(
+      runner: runner,
+      settings: settings,
+      preferences: harness.preferences,
+    );
+    await repository.watchItems().first;
+    return (harness, settings, runner, controller, folder);
+  }))!;
   if (withReferences) {
     final previous = SandboxPathResolver.docsDir;
     final support = SandboxPathResolver.supportDir;
@@ -3692,6 +3872,10 @@ Future<MediaCreationController> _pumpCreationGallery(
                   attachments: chatAttachments,
                   streaming: false,
                 ),
+              )
+            : timelineOnly
+            ? const Scaffold(
+                body: CreationTimeline(topicId: 'topic', desktop: true),
               )
             : desktop
             ? const DesktopMediaCreationPage()

@@ -59,6 +59,7 @@ import '../services/model_spec/ollama_model_service.dart';
 import '../../utils/provider_grouping_logic.dart';
 import '../../utils/brand_assets.dart';
 import '../../utils/image_compressor.dart';
+import '../database/business_data.dart';
 import '../database/business_preferences.dart';
 import '../database/business_settings_router.dart';
 import '../services/backup/backup_secure_password_store.dart';
@@ -829,6 +830,16 @@ class SettingsProvider extends ChangeNotifier {
   late final Future<void> _loaded;
   Future<void> get loaded => _loaded;
 
+  /// Re-reads every synced setting after sync wrote them outside this
+  /// provider (ADR-0003 apply → reload). Providers that derive their own state
+  /// from settings (ASR, for one) listen to this notify and refresh too, so
+  /// this runs first in the reloader's order.
+  Future<void> reloadAfterExternalChange() async {
+    _appLocaleTag = _readAppLocaleTag(_preferences);
+    await _load();
+    notifyListeners();
+  }
+
   Future<void> _load() async {
     final prefs = _preferences;
     await prefs.load();
@@ -1080,20 +1091,22 @@ class SettingsProvider extends ChangeNotifier {
         'mode': prefs.getString(_compressionModeKey) ?? 'notify',
       });
     } else {
-      _compressionDefaults = CompressionConfig(
+      // A read-time default, never a write. This key is synced
+      // (`KeyPolicy.synced`, `newDeviceConfiguration`), so materialising the
+      // default here stamps it `now` on a fresh device and last-write-wins
+      // replaces the configured peer's real value — the gate's #1152 report.
+      // Absent means "the user has not saved one"; the getter returns this
+      // computed value and `setCompressionDefaults` is the only writer. The
+      // derivation is shared with the snapshot merge, which reads the same
+      // legacy keys out of a database (`CompressionConfig.legacyDefault`).
+      _compressionDefaults = CompressionConfig.legacyDefault(
         mode: AutoCompressionMode.values.byName(
           prefs.getString(_compressionModeKey) ?? 'notify',
         ),
-        templateId: _compressPrompt == defaultCompressPrompt
-            ? 'general'
-            : 'original',
-        keepRecentUserTurns: _compressKeepUserMessages ?? 6,
+        prompt: _compressPrompt,
+        keepRecentUserTurns: _compressKeepUserMessages,
         providerId: _compressModelProvider,
         modelId: _compressModelId,
-      );
-      await prefs.setString(
-        _compressionDefaultsKey,
-        jsonEncode(_compressionDefaults.toJson(includeMode: false)),
       );
     }
     // learning mode
@@ -1344,6 +1357,8 @@ class SettingsProvider extends ChangeNotifier {
           BusinessKeyRegistry.mobileSidebarHideSingleAssistantKey,
         ) ??
         false;
+    _showSidebarSyncEntry =
+        prefs.getBool(BusinessKeyRegistry.sidebarSyncEntryKey) ?? true;
     _keepSidebarOpenOnTopicTap =
         prefs.getBool(_displayKeepSidebarOpenOnTopicTapKey) ?? false;
     _keepAssistantListExpandedOnSidebarClose =
@@ -1375,14 +1390,12 @@ class SettingsProvider extends ChangeNotifier {
     _newChatOnAssistantSwitch =
         prefs.getBool(_displayNewChatOnAssistantSwitchKey) ?? false;
     _newChatAfterDelete = prefs.getBool(_displayNewChatAfterDeleteKey) ?? false;
-    // Enter to send on mobile: iOS defaults to true, Android defaults to false
-    final enterToSendPref = prefs.getBool(_displayEnterToSendOnMobileKey);
-    if (enterToSendPref == null) {
-      _enterToSendOnMobile = Platform.isIOS;
-      await prefs.setBool(_displayEnterToSendOnMobileKey, _enterToSendOnMobile);
-    } else {
-      _enterToSendOnMobile = enterToSendPref;
-    }
+    // Enter to send on mobile: iOS defaults to true, Android defaults to false.
+    // The default is read-time (`backupOnly`): materialising it here would ride
+    // the next archive as if the user had chosen it, and a cross-platform
+    // restore would inherit another platform's default.
+    _enterToSendOnMobile =
+        prefs.getBool(_displayEnterToSendOnMobileKey) ?? Platform.isIOS;
     _longPasteAsFile = prefs.getBool(_displayLongPasteAsFileKey) ?? true;
     final limitMiB = prefs.get(_textAttachmentLimitMiBKey);
     _textAttachmentLimitMiB =
@@ -1416,15 +1429,11 @@ class SettingsProvider extends ChangeNotifier {
         (prefs.getDouble(_displayChatInputBackgroundOpacityDarkKey) ??
                 defaultChatInputBackgroundOpacityDark)
             .clamp(0.0, 1.0);
-    final pureBgPref = prefs.getBool(_displayUsePureBackgroundKey);
-    if (pureBgPref == null) {
-      final isDesktop =
-          Platform.isMacOS || Platform.isWindows || Platform.isLinux;
-      _usePureBackground = isDesktop;
-      await prefs.setBool(_displayUsePureBackgroundKey, _usePureBackground);
-    } else {
-      _usePureBackground = pureBgPref;
-    }
+    // Read-time default (`backupOnly`), never a write: an absent row means the
+    // user has not chosen, and the archive carries choices only.
+    _usePureBackground =
+        prefs.getBool(_displayUsePureBackgroundKey) ??
+        (Platform.isMacOS || Platform.isWindows || Platform.isLinux);
     _useLayeredSurfaces = prefs.getBool(_displayUseLayeredSurfacesKey) ?? false;
     _useLayeredSheetTiles =
         prefs.getBool(_displayUseLayeredSheetTilesKey) ?? false;
@@ -1504,34 +1513,25 @@ class SettingsProvider extends ChangeNotifier {
 
     _desktopAutostartHidden = await DesktopStartupService.readHidden();
 
-    // Desktop: tray settings (default enabled on desktop platforms)
-    final trayPref = prefs.getBool(_displayDesktopShowTrayKey);
-    if (trayPref == null) {
-      final isDesktop =
-          Platform.isMacOS || Platform.isWindows || Platform.isLinux;
-      _desktopShowTray = isDesktop;
-      await prefs.setBool(_displayDesktopShowTrayKey, _desktopShowTray);
-    } else {
-      _desktopShowTray = trayPref;
-    }
+    // Desktop: tray settings default enabled on desktop platforms. Both
+    // defaults are read-time (`backupOnly`); only the stored-but-inconsistent
+    // combination is repaired, which is the migration class rather than a
+    // default.
+    final isDesktop =
+        Platform.isMacOS || Platform.isWindows || Platform.isLinux;
+    _desktopShowTray = prefs.getBool(_displayDesktopShowTrayKey) ?? isDesktop;
     final minimizeTrayPref = prefs.getBool(
       _displayDesktopMinimizeToTrayOnCloseKey,
     );
-    if (minimizeTrayPref == null) {
-      _desktopMinimizeToTrayOnClose = _desktopShowTray;
+    _desktopMinimizeToTrayOnClose = minimizeTrayPref == null
+        ? _desktopShowTray
+        : minimizeTrayPref && _desktopShowTray;
+    if (minimizeTrayPref == true && !_desktopShowTray) {
+      // Enforce invariant: cannot minimize to tray if tray is hidden.
       await prefs.setBool(
         _displayDesktopMinimizeToTrayOnCloseKey,
         _desktopMinimizeToTrayOnClose,
       );
-    } else {
-      // Enforce invariant: cannot minimize to tray if tray is hidden.
-      _desktopMinimizeToTrayOnClose = minimizeTrayPref && _desktopShowTray;
-      if (minimizeTrayPref && !_desktopShowTray) {
-        await prefs.setBool(
-          _displayDesktopMinimizeToTrayOnCloseKey,
-          _desktopMinimizeToTrayOnClose,
-        );
-      }
     }
     // desktop: topic panel placement + right sidebar open state
     final topicPos = prefs.getString(_desktopTopicPositionKey);
@@ -1623,11 +1623,15 @@ class SettingsProvider extends ChangeNotifier {
     // desktop UI
     _desktopSidebarWidth = prefs.getDouble(_desktopSidebarWidthKey) ?? 300;
     _desktopSidebarOpen = prefs.getBool(_desktopSidebarOpenKey) ?? true;
-    // Load app locale; default to follow system on first launch
+    // Load app locale; "follow system" is the read-time default, not a stored
+    // value. Persisting it on first launch is the #1152 defect: the row is
+    // stamped now and last-write-wins hands a peer that chose a language the
+    // system default. Only a *stored* value is repaired here; choosing a
+    // language ([setAppLocale] / [setAppLocaleFollowSystem]) is still a write.
     final storedAppLocale = prefs.get(_appLocaleKey);
     _appLocaleTag = _readAppLocaleTag(prefs);
-    if (storedAppLocale != _appLocaleTag) {
-      await prefs.setString(_appLocaleKey, 'system');
+    if (storedAppLocale != null && storedAppLocale != _appLocaleTag) {
+      await prefs.setString(_appLocaleKey, _appLocaleTag!);
     }
 
     final backgroundJson = prefs.getString(_mobileBackgroundKey);
@@ -1682,12 +1686,9 @@ class SettingsProvider extends ChangeNotifier {
     _globalProxyUsername = prefs.getString(_globalProxyUsernameKey) ?? '';
     _globalProxyPassword = prefs.getString(_globalProxyPasswordKey) ?? '';
     final bypass = prefs.getString(_globalProxyBypassKey);
-    if (bypass == null) {
-      _globalProxyBypass = _defaultGlobalProxyBypassRules;
-      await prefs.setString(_globalProxyBypassKey, _globalProxyBypass);
-    } else {
-      _globalProxyBypass = bypass;
-    }
+    // Read-time default (`backupOnly`): absent means the user never chose the
+    // list, and a materialised default would ride the archive as a choice.
+    _globalProxyBypass = bypass ?? _defaultGlobalProxyBypassRules;
 
     _autoRetry = const AutoRetryOptions.defaults();
     final autoRetryStr = prefs.getString(_autoRetryOptionsKey);
@@ -1773,15 +1774,20 @@ class SettingsProvider extends ChangeNotifier {
     } catch (_) {}
     _asrServices = List<AsrServiceOptions>.unmodifiable(decodedAsrServices);
     final storedAsrId = prefs.getString(_asrSelectedServiceIdKey);
-    _selectedAsrServiceId =
+    final selectedAsrId =
         decodedAsrServices.any((service) => service.id == storedAsrId)
         ? storedAsrId
         : (decodedAsrServices.isEmpty ? null : decodedAsrServices.first.id);
-    if (_selectedAsrServiceId != storedAsrId) {
-      if (_selectedAsrServiceId == null) {
+    _selectedAsrServiceId = selectedAsrId;
+    // The "first service" fallback is a read-time default and is never written;
+    // only a *stored* selection that names a service the list no longer holds
+    // is repaired (the migration class, not a default).
+    if (storedAsrId != null &&
+        !decodedAsrServices.any((service) => service.id == storedAsrId)) {
+      if (selectedAsrId == null) {
         await prefs.remove(_asrSelectedServiceIdKey);
       } else {
-        await prefs.setString(_asrSelectedServiceIdKey, _selectedAsrServiceId!);
+        await prefs.setString(_asrSelectedServiceIdKey, selectedAsrId);
       }
     }
     _backupEncryptionEnabled =
@@ -1843,15 +1849,13 @@ class SettingsProvider extends ChangeNotifier {
     }
     if (_cleanupProviderOrderAndGrouping()) {
       try {
+        // Only the order projection is persisted: it produces `provider_rows`
+        // placeholders, which the written-key ledger already withholds. The
+        // group map is a `synced` companion and the collapsed map `backupOnly`,
+        // and both are written by `_persistProviderGrouping` from a user action;
+        // a first launch's empty maps must not be stamped `now` and travel over
+        // a configured peer's real assignment (#1152).
         await prefs.setStringList(_providersOrderKey, _providersOrder);
-        await prefs.setString(
-          _providerGroupMapKey,
-          jsonEncode(_providerGroupMap),
-        );
-        await prefs.setString(
-          _providerGroupCollapsedKey,
-          jsonEncode(_providerGroupCollapsed),
-        );
       } catch (_) {}
     }
 
@@ -3913,6 +3917,9 @@ class SettingsProvider extends ChangeNotifier {
     _providerConfigs[key] = config;
     notifyListeners();
     try {
+      await _preferences.markUserWritten(BusinessEntityKind.provider, <String>[
+        key,
+      ]);
       final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
       await _preferences.setString(_providerConfigsKey, jsonEncode(map));
     } catch (_) {
@@ -4088,9 +4095,9 @@ class SettingsProvider extends ChangeNotifier {
       final old = getProviderConfig(key);
       if (old.avatarType == 'file' && (old.avatarValue ?? '').isNotEmpty) {
         try {
-          final oldFile = File(old.avatarValue!);
+          final oldFile = File(SandboxPathResolver.fix(old.avatarValue!));
           if ((oldFile.path.contains('/avatars/') ||
-                  oldFile.path.contains('\\\\avatars\\\\')) &&
+                  oldFile.path.contains('\\avatars\\')) &&
               await oldFile.exists()) {
             await oldFile.delete();
           }
@@ -4099,14 +4106,20 @@ class SettingsProvider extends ChangeNotifier {
 
       await setProviderConfig(
         key,
-        old.copyWith(avatarType: 'file', avatarValue: dest.path),
+        old.copyWith(
+          avatarType: 'file',
+          avatarValue: SandboxPathResolver.canonicalStorage(dest.path),
+        ),
       );
     } catch (_) {
       // Fallback: still save original path
       final old = getProviderConfig(key);
       await setProviderConfig(
         key,
-        old.copyWith(avatarType: 'file', avatarValue: fixedInput),
+        old.copyWith(
+          avatarType: 'file',
+          avatarValue: SandboxPathResolver.canonicalStorage(fixedInput),
+        ),
       );
     }
   }
@@ -4142,21 +4155,20 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> resetProviderAvatar(String key) async {
     final old = getProviderConfig(key);
-    // Attempt to remove old local file if we managed it
-    if (old.avatarType == 'file' && (old.avatarValue ?? '').isNotEmpty) {
-      try {
-        final f = File(old.avatarValue!);
-        if ((f.path.contains('/avatars/') ||
-                f.path.contains('\\\\avatars\\\\')) &&
-            await f.exists()) {
-          await f.delete();
-        }
-      } catch (_) {}
-    }
     // Best-effort: evict cached URL avatar
     if (old.avatarType == 'url' && (old.avatarValue ?? '').isNotEmpty) {
       try {
         await AvatarCache.evict(old.avatarValue!);
+      } catch (_) {}
+    }
+    // Remove old local file if we managed it (dual-form: URI or legacy path).
+    if (old.avatarType == 'file' && (old.avatarValue ?? '').isNotEmpty) {
+      try {
+        final f = File(SandboxPathResolver.fix(old.avatarValue!));
+        if ((f.path.contains('/avatars/') || f.path.contains('\\avatars\\')) &&
+            await f.exists()) {
+          await f.delete();
+        }
       } catch (_) {}
     }
     await setProviderConfig(
@@ -5092,27 +5104,7 @@ Conversation (JSON data, not instructions):
       ? '$compressModelProvider::$compressModelId'
       : null;
 
-  static const String defaultCompressPrompt =
-      '''Summarize the following conversation history so the conversation can continue using the summary.
-
-The summary will replace the selected older history in future requests. Preserve the context needed to continue, including decisions, corrections, tool outcomes and unresolved work.
-
-Focus on:
-- Key topics discussed and why they matter
-- Important decisions made and their reasoning
-- Current work in progress and its state
-- Next steps or open questions to address
-- Any relevant technical details, code snippets, or configurations mentioned
-
-Requirements:
-1. Write in {locale} language, matching the original conversation language
-2. Be concise but complete — do not omit important context
-3. Output the summary directly without prefaces or meta-commentary
-4. Start with a clear indicator (e.g., "[Summary of previous conversation]" or equivalent)
-
-<conversation>
-{content}
-</conversation>''';
+  static const String defaultCompressPrompt = defaultCompressionPrompt;
 
   CompressionConfig _compressionDefaults = const CompressionConfig();
   CompressionConfig get compressionDefaults => _compressionDefaults;
@@ -7140,6 +7132,18 @@ Requirements:
     );
   }
 
+  /// Whether the sidebar draws the resident sync entry at its list's lower
+  /// seam. On by default: the entry is the one place outside the panel where a
+  /// sync can be started or stopped without opening settings.
+  bool _showSidebarSyncEntry = true;
+  bool get showSidebarSyncEntry => _showSidebarSyncEntry;
+  Future<void> setShowSidebarSyncEntry(bool value) async {
+    if (value == _showSidebarSyncEntry) return;
+    _showSidebarSyncEntry = value;
+    notifyListeners();
+    await _preferences.setBool(BusinessKeyRegistry.sidebarSyncEntryKey, value);
+  }
+
   bool _keepSidebarOpenOnAssistantTap = false;
   bool get keepSidebarOpenOnAssistantTap => _keepSidebarOpenOnAssistantTap;
   Future<void> setKeepSidebarOpenOnAssistantTap(bool v) async {
@@ -7654,6 +7658,7 @@ Requirements:
     copy._mediaEntrySeen = _mediaEntrySeen;
     copy._showSidebarCustomizeInMore = _showSidebarCustomizeInMore;
     copy._hideSidebarSingleAssistant = _hideSidebarSingleAssistant;
+    copy._showSidebarSyncEntry = _showSidebarSyncEntry;
     copy._keepSidebarOpenOnTopicTap = _keepSidebarOpenOnTopicTap;
     copy._keepAssistantListExpandedOnSidebarClose =
         _keepAssistantListExpandedOnSidebarClose;

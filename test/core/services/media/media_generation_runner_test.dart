@@ -1681,4 +1681,51 @@ void main() {
     expect(await file.readAsString(), 'fixture artwork');
     expect(await removed.exists(), isFalse);
   });
+
+  test('a batch received from a peer is not retried here', () async {
+    final cfg = provider('local-provider');
+    Future<void> seed(String id) => repository.enqueue(
+      GenerationBatchRowsCompanion.insert(
+        id: id,
+        providerId: cfg.id,
+        modelId: model,
+        mode: MediaMode.image,
+        prompt: 'An orange cat',
+        paramsJson: '{}',
+        referencesJson: '[]',
+        status: GenerationStatus.partial,
+        source: GenerationSource.workbench,
+        createdAt: DateTime.now(),
+        finishedAt: Value(DateTime.now()),
+      ),
+    );
+    await seed('local-partial');
+    await seed('received-partial');
+    await repository.markBatchReceived(
+      'received-partial',
+      originDeviceId: 'peer',
+    );
+
+    var submissions = 0;
+    final runner = MediaGenerationRunner(
+      repository: repository,
+      files: files,
+      delay: (_) async {},
+      clientFactory: (_, _) => MockClient((request) async {
+        submissions++;
+        return http.Response(success(1), 200);
+      }),
+    );
+    addTearDown(runner.shutdown);
+
+    // The device that ran the job may retry its own partial batch...
+    final ticket = await runner.retry('local-partial', cfg);
+    expect(ticket, isNotNull);
+    await ticket!.completed;
+    expect(submissions, 1);
+    // ...but a batch that arrived from a peer must not ask this provider for a
+    // call it never made.
+    expect(await runner.retry('received-partial', cfg), isNull);
+    expect(submissions, 1);
+  });
 }

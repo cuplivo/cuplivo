@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=360">
+<title>#1142 · 侧边栏同步入口（最终稿）</title>
+<style>
+  body{margin:0;background:#f2f2f7;color:#1c1c1e;font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+  .wrap{max-width:360px;margin:0 auto;padding:14px 12px 48px}
+  h1{font-size:16px;font-weight:600;margin:4px 4px 2px}
+  p.lead{font-size:12px;color:#6b6b70;margin:0 4px 14px;line-height:1.55}
+  .cap{font-size:12px;color:#6b6b70;margin:20px 4px 6px;font-weight:600}
+  .cap span{font-weight:400;color:#a1a1a6}
+  .side{background:#fff;border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.10);overflow:hidden;margin-bottom:10px}
+  .shead{padding:12px 14px 8px;border-bottom:.5px solid #f0f0f2}
+  .tabs{display:flex;gap:16px;font-size:13px;margin-top:8px}
+  .tabs b{font-weight:600;border-bottom:2px solid #0a84ff;padding-bottom:4px}
+  .tabs s{color:#a1a1a6;text-decoration:none}
+  .clist{padding:4px 0 0}
+  .citem{padding:9px 14px;display:flex;gap:8px;align-items:center;font-size:13px;color:#3a3a3c}
+  .citem .meta{font-size:11px;color:#a1a1a6;margin-left:auto}
+  .seam{display:flex;align-items:center;gap:8px;padding:9px 12px;position:relative;background:#f7f7fa;border-top:.5px solid #ececf0;border-bottom:.5px solid #ececf0}
+  .seam .t{font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3a3a3c;min-width:0;font-variant-numeric:tabular-nums}
+  .seam .slot{font-size:11px;flex:none;font-variant-numeric:tabular-nums;font-weight:500;display:flex;align-items:center;gap:5px}
+  .seam .act{font-size:13px;color:#0a84ff;flex:none;font-weight:500;width:44px;text-align:right}
+  .seam .act.off{color:#bcbcc2}
+  .seam .dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .g{background:#34c759}.a{background:#ff9f0a}.n{background:#c7c7cc}
+  .ok{color:#248a3d}.warn{color:#b26a00}.mute{color:#8e8e93}
+  .run{background:#f6f9ff}
+  .run .t{color:#2c5c9e}
+  .seam .ibar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#e5e5ea}
+  .seam .ibar i{display:block;height:100%;background:#0a84ff}
+  .ucard{margin:8px 10px;border:1px solid #eee;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#8e8e93}
+  .ubar{padding:9px 12px 11px;display:flex;align-items:center;gap:9px;border-top:.5px solid #f0f0f2}
+  .avatar{width:28px;height:28px;border-radius:50%;background:#dfe6f5;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .uname{font-size:13px;font-weight:500}
+  .usub{font-size:10.5px;color:#8e8e93}
+  .note{font-size:11.5px;color:#6b6b70;margin:2px 6px 10px;line-height:1.55}
+  .note b{color:#1c1c1e}
+  code{background:#ededf0;border-radius:4px;padding:0 3px;font-size:10.5px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04);font-size:11.5px;margin-bottom:10px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:.5px solid #eee;vertical-align:top;line-height:1.45}
+  th{color:#6b6b70;font-weight:600;font-size:11px;background:#fafafa}
+  td:first-child{color:#8e8e93;white-space:nowrap}
+  .scope{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .scope ul{margin:0;padding-left:18px}
+  .scope li{font-size:12.5px;line-height:1.6;color:#3a3a3c}
+  .ruler{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.04);margin-bottom:10px}
+  .ruler .bar{display:flex;height:30px;border-radius:8px;overflow:hidden;font-size:10px;color:#fff;text-align:center;line-height:30px}
+  .r-a{flex:1;background:#0a84ff}
+  .r-b{width:54px;background:#8e8e93}
+  .r-c{width:56px;background:#34c759}
+  .ruler .legend{display:flex;gap:12px;font-size:10.5px;color:#8e8e93;margin-top:7px;flex-wrap:wrap}
+  .ruler .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+  .tag{display:inline-block;font-size:10.5px;color:#ff3b30;border:1px solid rgba(255,59,48,.4);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>侧边栏同步入口（#1142 最终稿）</h1>
+  <p class="lead">对话列表下沿、更新卡与用户栏之上的一条常驻入口。它不是侧边栏的 block，不吃用户的排序；默认开，设置里可关。三态：静止 → 运行 → 取消中；失败与取消都不在这条带上收场（结果归设备卡与日志）。</p>
+
+  <div class="cap">① 静止 <span>（设备名 + 路径延迟 + 一个动作）</span></div>
+  <div class="side">
+    <div class="shead">
+      <div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;color:#8e8e93">🔍 搜索对话</div><div style="font-size:12px;color:#0a84ff">＋</div></div>
+      <div class="tabs"><b>话题</b><s>助手</s></div>
+    </div>
+    <div class="clist">
+      <div class="citem">周末出行计划<span class="meta">12:40</span></div>
+      <div class="citem">Flutter 布局笔记<span class="meta">昨天</span></div>
+      <div class="citem">长文档翻译<span class="meta">周一</span></div>
+    </div>
+    <div class="seam">
+      <span class="t">客厅的 Mac</span>
+      <span class="slot ok"><span class="dot g"></span>12 ms</span>
+      <span class="act">同步</span>
+    </div>
+    <div class="ucard">有新版本 v1.3.9 可用</div>
+    <div class="ubar"><div class="avatar">🙂</div><div><div class="uname">小明</div><div class="usub">设置 · 夜间模式</div></div></div>
+  </div>
+  <p class="note">直连=成功绿、中继=警告橙（沿用设备卡 path chip 的唯一取色规则，<b>没有</b>延迟阈值）；没有当前测量时是灰点 + <code>—</code>。延迟来自 presence tick 的 <code>peerPath</code>，永不落盘。颜色之外还有屏幕阅读器标签：「直接连接 · 12 毫秒」/「中继 · 48 毫秒」/「没有当前测量」。</p>
+
+  <div class="cap">①′ 中继 / 无测量 <span>（同一槽位，不同色与数）</span></div>
+  <div class="side">
+    <div class="seam"><span class="t">小明的 iPhone</span><span class="slot warn"><span class="dot a"></span>48 ms</span><span class="act">同步</span></div>
+    <div class="seam"><span class="t">书房的 PC</span><span class="slot mute"><span class="dot n"></span>—</span><span class="act">同步</span></div>
+  </div>
+
+  <div class="cap">② 运行 <span>（相位 + 计数 + 已用时 + 取消）</span></div>
+  <div class="side">
+    <div class="shead">
+      <div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;color:#8e8e93">🔍 搜索对话</div><div style="font-size:12px;color:#0a84ff">＋</div></div>
+      <div class="tabs"><b>话题</b><s>助手</s></div>
+    </div>
+    <div class="clist">
+      <div class="citem">周末出行计划<span class="meta">12:40</span></div>
+      <div class="citem">Flutter 布局笔记<span class="meta">昨天</span></div>
+    </div>
+    <div class="seam run">
+      <span class="t">发送中 · <b>4/12</b> · 0:41</span>
+      <span class="act">取消</span>
+      <div class="ibar"><i style="width:33%"></i></div>
+    </div>
+    <div class="ucard">有新版本 v1.3.9 可用</div>
+    <div class="ubar"><div class="avatar">🙂</div><div><div class="uname">小明</div><div class="usub">设置 · 夜间模式</div></div></div>
+  </div>
+  <p class="note">被叫端拨号进来的会话用同一行、同一组词与同一个取消：接收方也能停。字节只在设备卡里，这条行只放每秒都在变的三个读数。</p>
+
+  <div class="cap">③ 取消中 <span>（引擎/会话的真实状态，不是本地计时器）</span></div>
+  <div class="side">
+    <div class="seam">
+      <span class="t">正在取消…</span>
+      <span class="act off">取消</span>
+    </div>
+  </div>
+  <p class="note">发起端在最近的 await 处停；被叫端不能打断已在事务中的 apply，所以会话被标记、当前这一拍跑完才收尾，这段就是「取消中」。按钮灰掉、不可重复点。对端下一拍收到 <code>sync_session_cancelled</code>，报告「已取消」而不是「同步失败」；失败/取消结束后入口直接回静止，不在带上报结果。</p>
+
+  <div class="cap">④ 多台设备显示谁 <span>（固定规则，有单测）</span></div>
+  <table>
+    <tr><th>顺序</th><th>显示</th></tr>
+    <tr><td>1</td><td>正在会话的那一台（本机发起或被拨号都算）</td></tr>
+    <tr><td>2</td><td>否则：最近成功同步的一台（<code>lastSyncedAt</code> 最大）</td></tr>
+    <tr><td>3</td><td>否则：配对顺序里的第一台</td></tr>
+    <tr><td>没有配对</td><td>整条不渲染（不是「未配对」空行）</td></tr>
+    <tr><td>开关关闭</td><td>整条不渲染，面板不受影响</td></tr>
+  </table>
+  <p class="note">换设备靠点整行进面板；运行中只取消当前显示的那一台，其余在面板里各自可见。</p>
+
+  <div class="cap">⑤ 360dp 的宽度账</div>
+  <div class="ruler">
+    <div class="bar"><div class="r-a">设备名 / 相位（flex，单行省略）</div><div class="r-b">延迟 54</div><div class="r-c">动作 56</div></div>
+    <div class="legend"><span><i style="background:#0a84ff"></i>名字是唯一 flex</span><span><i style="background:#8e8e93"></i>运行态槽位让给相位</span><span><i style="background:#34c759"></i>动作 56dp 含 44dp 触达区</span></div>
+  </div>
+
+  <div class="cap">⑥ 交互与边界</div>
+  <div class="scope">
+    <ul>
+      <li>整行点击进同步面板：桌面经设置总线选同步面板，手机 push 同步设置页。动作按钮在独立 hit area 里，点它不会冒泡成整行点击（两处都有测试）。</li>
+      <li>任何状态下不出现地址；面板外也没有第二个入口。</li>
+      <li>常驻的代价：抽屉永久少约 44dp 列表高度。设置里关掉即恢复今天就有的高度，面板照旧。</li>
+      <li>不做 bottom sheet（桌面与手机都不用）。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

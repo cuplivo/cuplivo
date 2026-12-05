@@ -7,6 +7,7 @@ enum DesktopSettingsPane {
   providers,
   defaultModel,
   voice,
+  sync,
 }
 
 typedef DesktopSettingsNavigationTarget = ({
@@ -54,4 +55,7 @@ class DesktopSettingsNavigationBus {
       _open(DesktopSettingsPane.providers, providerKey: providerKey);
   void openVoice() => _open(DesktopSettingsPane.voice);
   void openDefaultModel() => _open(DesktopSettingsPane.defaultModel);
+
+  /// The sidebar sync entry's row tap: the settings tab selects the sync pane.
+  void openSync() => _open(DesktopSettingsPane.sync);
 }

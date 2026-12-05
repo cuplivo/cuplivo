@@ -21,6 +21,7 @@ class MobileSidebarLayout extends StatefulWidget {
     this.header,
     this.footer,
     this.updateCard,
+    this.statusStrip,
     this.fade,
   });
 
@@ -36,6 +37,16 @@ class MobileSidebarLayout extends StatefulWidget {
   final Widget? header;
   final Widget? footer;
   final Widget? updateCard;
+
+  /// The sync entry, pinned at the very top of the bottom region — above the
+  /// update card and the user bar, below the conversation list. It belongs to
+  /// the list area rather than to a block, so the user's block order can never
+  /// move it. It is resident (ADR-0023): with a paired device and the switch on,
+  /// the drawer's list is permanently about 44dp shorter, and the row shows a
+  /// device, its latency and one action even when no session runs. It renders
+  /// nothing only when there is no paired device or the user switched it off.
+  final Widget? statusStrip;
+
   final Widget? fade;
 
   bool get _pickerOpen =>
@@ -170,6 +181,7 @@ class _MobileSidebarLayoutState extends State<MobileSidebarLayout> {
     if (widget.footer != null) bottom.add(widget.footer!);
     final fade = bottom.isNotEmpty ? widget.fade : null;
     if (widget.updateCard != null) bottom.insert(0, widget.updateCard!);
+    if (widget.statusStrip != null) bottom.insert(0, widget.statusStrip!);
 
     final below = _below;
     final assistant = widget.blocks[SidebarBlock.assistant];

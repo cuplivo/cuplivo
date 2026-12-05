@@ -3424,18 +3424,22 @@ class ChatService extends ChangeNotifier {
   }
 
   /// Re-reads persisted chat state after a writer outside this service changed
-  /// the database — the recycle bin's restore writes rows through the
-  /// repository and then needs the in-memory caches to catch up. Mirrors the
-  /// post-merge tail of [mergeDatabaseSnapshot]; no restart is involved.
+  /// the database — the recycle bin's restore and a sync apply both write
+  /// rows through the repository and then need the in-memory caches to catch
+  /// up. Mirrors the post-merge tail of [mergeDatabaseSnapshot]; no restart is
+  /// involved.
   ///
   /// [touchedConversations] names what the external writer changed, so the open
   /// window knows to rebuild itself instead of leaving the user on the content
-  /// that was there before the write.
+  /// that was there before the write: each one moves its
+  /// [externalWriteRevision] as well as its context revision.
   Future<void> reloadAfterExternalChange({
     Set<String>? touchedConversations,
   }) async {
     if (touchedConversations != null) {
       for (final conversationId in touchedConversations) {
+        _externalWriteRevisions[conversationId] =
+            (_externalWriteRevisions[conversationId] ?? 0) + 1;
         _bumpContextRevision(conversationId);
       }
     }
@@ -3557,6 +3561,17 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
     return report;
   }
+
+  /// Bumped for each conversation an *external* writer (sync's apply)
+  /// changed. A window that has already rendered the row set holds the counter
+  /// it rendered with, so a notification for any other reason never rebuilds
+  /// it, and a rebuild that had to be skipped — a local generation owned the
+  /// window — still happens on the next notification.
+  final Map<String, int> _externalWriteRevisions = <String, int>{};
+
+  /// How many external writes have landed in [conversationId] since launch.
+  int externalWriteRevision(String conversationId) =>
+      _externalWriteRevisions[conversationId] ?? 0;
 
   /// Chats-only merge/restore follow-up for imported conversations.
   Future<int> recomputeImportedAttachmentAvailability({
@@ -3728,10 +3743,9 @@ class ChatService extends ChangeNotifier {
         (expectedTitle != null && conversation.title != expectedTitle)) {
       return;
     }
-    final now = DateTime.now();
     if (!_draftConversations.containsKey(id)) {
       // A read-only timeline can still be showing an unsaved legacy clear.
-      // Its timestamp comes from updatedAt, which the rename will replace.
+      // The title write is selective, so materialise the conversion first.
       if (conversation.truncateIndex >= 0) {
         await _repo.readContextOperations(id);
         conversation.truncateIndex = -1;
@@ -3739,7 +3753,6 @@ class ChatService extends ChangeNotifier {
       final renamed = await _repo.updateConversationTitle(
         id,
         newTitle,
-        now,
         expectedTitle: expectedTitle,
       );
       if (!renamed) return;
@@ -3748,7 +3761,6 @@ class ChatService extends ChangeNotifier {
     final current = getConversation(id);
     if (current == null) return;
     current.title = newTitle;
-    current.updatedAt = now;
     notifyListeners();
   });
 

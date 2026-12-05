@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show compute;
 
-import '../../../utils/app_directories.dart';
 import 'context_log_models.dart';
+import 'daily_log_file.dart';
 
 typedef _PreparedLog = ({
   List<Map<String, dynamic>> messages,
@@ -37,65 +37,13 @@ class ContextLogger {
     if (!v) await _writeQueue;
   }
 
-  static IOSink? _sink;
-  static DateTime? _sinkDate;
+  static final DailyLogFile _file = DailyLogFile(
+    activeFileName: activeFileName,
+    rotatedFilePrefix: rotatedFilePrefix,
+  );
   static Future<void> _writeQueue = Future<void>.value();
 
-  static String _two(int v) => v.toString().padLeft(2, '0');
-  static DateTime _dayOf(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
-  static String _formatDate(DateTime dt) =>
-      '${dt.year}-${_two(dt.month)}-${_two(dt.day)}';
-
-  static Future<void> _closeSink() async {
-    try {
-      await _sink?.flush();
-    } catch (_) {}
-    try {
-      await _sink?.close();
-    } catch (_) {}
-    _sink = null;
-    _sinkDate = null;
-  }
-
-  static Future<IOSink> _ensureSink() async {
-    final today = _dayOf(DateTime.now());
-    if (_sink != null && _sinkDate == today) return _sink!;
-    await _closeSink();
-    _sinkDate = today;
-
-    final dir = await AppDirectories.getContentDirectory();
-    final logsDir = Directory('${dir.path}/logs');
-    if (!await logsDir.exists()) {
-      await logsDir.create(recursive: true);
-    }
-
-    final active = File('${logsDir.path}/$activeFileName');
-    if (await active.exists()) {
-      try {
-        final stat = await active.stat();
-        final fileDay = _dayOf(stat.modified.toLocal());
-        if (fileDay != today) {
-          final suffix = _formatDate(fileDay);
-          var rotated = File('${logsDir.path}/$rotatedFilePrefix$suffix.txt');
-          if (await rotated.exists()) {
-            int i = 1;
-            while (await File(
-              '${logsDir.path}/$rotatedFilePrefix${suffix}_$i.txt',
-            ).exists()) {
-              i++;
-            }
-            rotated = File(
-              '${logsDir.path}/$rotatedFilePrefix${suffix}_$i.txt',
-            );
-          }
-          await active.rename(rotated.path);
-        }
-      } catch (_) {}
-    }
-
-    _sink = active.openWrite(mode: FileMode.append);
-    return _sink!;
-  }
+  static Future<void> _closeSink() => _file.close();
 
   static ContextLogSnapshot buildSnapshot({
     required List<Map<String, dynamic>> apiMessages,
@@ -177,10 +125,7 @@ class ContextLogger {
     _writeQueue = _writeQueue.then((_) async {
       try {
         final bytes = await compute(_encodePrepared, input);
-        final sink = await _ensureSink();
-        sink.add(bytes);
-        sink.add(const [10]);
-        await sink.flush();
+        await _file.appendLine(bytes);
       } catch (_) {
         await _closeSink();
         if (!_writeErrorReported) {

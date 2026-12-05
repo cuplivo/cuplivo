@@ -856,6 +856,7 @@ class HomePageController extends ChangeNotifier {
   void _handleStreamTick() {
     if (_composerDisposed) return;
     _scrollCtrl.autoScrollToBottomIfNeeded();
+    if (!_canUseContext('_handleStreamTick')) return;
     if (!_context.read<SettingsProvider>().hapticsOnGenerate) return;
     if (_generateHapticClock.isRunning &&
         _generateHapticClock.elapsed < _generateHapticInterval) {
@@ -958,7 +959,7 @@ class HomePageController extends ChangeNotifier {
   }
 
   void _showBackgroundTaskFailure(BackgroundTaskKind task, Object error) {
-    if (!_context.mounted) return;
+    if (!_canUseContext('_showBackgroundTaskFailure')) return;
     final l10n = AppLocalizations.of(_context)!;
     final taskName = switch (task) {
       BackgroundTaskKind.ocr => l10n.defaultModelPageOcrModelTitle,
@@ -977,6 +978,7 @@ class HomePageController extends ChangeNotifier {
 
   void _wireViewModelCallbacks() {
     _viewModel.onContextOverflow = (message, error, originalParts) {
+      if (!_canUseContext('onContextOverflow')) return;
       _chatService.contextCompression.showNotice(
         message.conversationId,
         CompressionNotice(
@@ -987,6 +989,7 @@ class HomePageController extends ChangeNotifier {
       );
     };
     _viewModel.onError = (error) {
+      if (!_canUseContext('onError')) return;
       final l10n = AppLocalizations.of(_context)!;
       final taskError = _chatService.contextCompression
           .taskFor(currentConversation?.id ?? '')
@@ -1015,6 +1018,7 @@ class HomePageController extends ChangeNotifier {
       );
     };
     _viewModel.onWarning = (warning) {
+      if (!_canUseContext('onWarning')) return;
       final l10n = AppLocalizations.of(_context)!;
       if (warning == 'no_model') {
         showAppSnackBar(
@@ -1031,6 +1035,7 @@ class HomePageController extends ChangeNotifier {
       );
     };
     _viewModel.onHapticFeedback = () {
+      if (!_canUseContext('onHapticFeedback')) return;
       try {
         final settings = _context.read<SettingsProvider>();
         if (settings.hapticsOnGenerate) Haptics.light();
@@ -1233,7 +1238,7 @@ class HomePageController extends ChangeNotifier {
   void _handleNotificationConversationTap(String conversationId) {
     if (_safeLaunchMenuOpen) return;
     _pendingNotificationConversationId = conversationId;
-    if (_context.mounted) {
+    if (_canUseContext('_handleNotificationConversationTap')) {
       final homeRoute = _readHomeRoute();
       if (homeRoute != null && !homeRoute.isCurrent) {
         Navigator.of(_context).popUntil(
@@ -3062,7 +3067,10 @@ class HomePageController extends ChangeNotifier {
   }
 
   Future<void> _handleAssistantMessageFinished(ChatMessage message) async {
-    if (!_context.mounted || message.role != 'assistant') return;
+    if (!_canUseContext('_handleAssistantMessageFinished') ||
+        message.role != 'assistant') {
+      return;
+    }
     final settings = _context.read<SettingsProvider>();
     if (settings.ttsAutoPlayAssistantReplies) {
       await _speakAssistantMessage(message, autoPlay: true);
@@ -4410,6 +4418,44 @@ class HomePageController extends ChangeNotifier {
   // Lifecycle Management
   // ============================================================================
 
+  /// Whether the page element that owns this controller is still active.
+  ///
+  /// [BuildContext.mounted] does not answer this: a deactivated element still
+  /// owns its widget, so `mounted` stays true from `deactivate()` until
+  /// `unmount()` — while every ancestor lookup on it throws ("Looking up a
+  /// deactivated widget's ancestor is unsafe"). Only `active` is safe, and
+  /// Flutter reports that transition solely through the element's own
+  /// lifecycle, so the page forwards `deactivate`/`activate` here. Nothing else
+  /// may write this; a callback that runs while it is false must not touch
+  /// [_context].
+  bool _attached = true;
+
+  /// Called by the owning page from `State.activate`.
+  void attachToTree() {
+    _attached = true;
+  }
+
+  /// Called by the owning page from `State.deactivate`.
+  void detachFromTree() {
+    _attached = false;
+  }
+
+  /// Whether callback [name] may look up ancestors through [_context].
+  ///
+  /// Streams, generations and background tasks outlive the page: their
+  /// callbacks can fire once the element is deactivated or disposed, when an
+  /// ancestor lookup throws instead of resolving. Such a callback has nothing
+  /// left to decorate, so it returns early. The one-line debug trace is what
+  /// keeps a skipped toast diagnosable.
+  bool _canUseContext(String name) {
+    if (_attached && _context.mounted) return true;
+    assert(() {
+      debugPrint('HomePageController.$name skipped: page is detached');
+      return true;
+    }());
+    return false;
+  }
+
   void onAppLifecycleStateChanged(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       unawaited(
@@ -4589,6 +4635,7 @@ class HomePageController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _attached = false;
     _switchSerial++;
     uiSearchNavigation.dispose();
     final owner = _composerOwner;

@@ -21163,27 +21163,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get settingsPageLanSync => 'LAN 동기화';
-
-  @override
-  String get lanSyncThisDevice => '이 기기';
-
-  @override
-  String get lanSyncListenerStarting => '수신 대기 시작 중…';
-
-  @override
-  String get lanSyncListenerNotRunning => '수신 대기가 꺼져 있어요';
-
-  @override
-  String lanSyncListenerFailed(Object error) {
-    return '수신 대기를 시작하지 못했어요: $error';
-  }
-
-  @override
   String get lanSyncPairSectionTitle => '기기 페어링';
-
-  @override
-  String get lanSyncPairIntro => '같은 LAN의 두 기기에서 한쪽이 QR 코드를 보여주고 다른 쪽이 스캔해요.';
 
   @override
   String get lanSyncPairFirstSyncNote =>
@@ -21204,17 +21184,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => '다른 기기에 이 주소를 입력하세요';
-
-  @override
-  String get lanSyncPairingNoIpHint =>
-      'LAN 주소를 찾지 못했어요. 다른 기기에서 이 기기의 IP나 호스트 이름으로 연결할 수는 있어요.';
-
-  @override
   String get lanSyncHostLabel => '주소';
-
-  @override
-  String get lanSyncPortLabel => '포트';
 
   @override
   String get lanSyncPairButton => '페어링';
@@ -21234,25 +21204,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncPairErrorInvalidPin => '페어링 코드가 틀렸거나 상대 기기의 페어링 창이 닫혔어요.';
 
   @override
-  String get lanSyncPairErrorInvalidAddress => '상대 기기의 주소와 포트를 입력하세요.';
-
-  @override
   String get lanSyncPairErrorUnreachable =>
-      '기기에 연결하지 못했어요. 주소와 포트, 두 기기가 같은 네트워크에 있는지 확인하세요.';
-
-  @override
-  String get lanSyncPairErrorNoCertificate => '상대 기기가 신원을 제시하지 않아 페어링을 중단했어요.';
-
-  @override
-  String get lanSyncPairErrorIdMismatch => '상대 기기의 신원을 확인할 수 없어 페어링을 중단했어요.';
-
-  @override
-  String get lanSyncPairErrorNoListener => '이 기기의 동기화 수신 대기가 아직 시작되지 않았어요.';
-
-  @override
-  String lanSyncPairErrorUnknown(Object error) {
-    return '페어링 실패: $error';
-  }
+      '기기에 연결하지 못했어요. 주소와 두 기기가 모두 온라인인지 확인하세요.';
 
   @override
   String get lanSyncScanQr => '페어링 QR 스캔';
@@ -21264,24 +21217,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String lanSyncPairUpdatedSnackbar(Object name) {
     return '$name과의 페어링을 업데이트했어요';
   }
-
-  @override
-  String get lanSyncPairErrorFingerprintMismatch =>
-      '기기 인증서가 스캔한 코드와 맞지 않아 페어링을 중단했어요.';
-
-  @override
-  String get lanSyncPairErrorNoEndpointInQr =>
-      '코드에 주소가 없어요. 아래에 주소를 입력해 페어링하세요.';
-
-  @override
-  String get lanSyncPairErrorNotPairingQr => 'Cuplivo 페어링 코드가 아니에요.';
-
-  @override
-  String get lanSyncPairErrorInvalidQr => '페어링 코드를 읽을 수 없어요.';
-
-  @override
-  String get lanSyncPairErrorQrBadVersion =>
-      '최신 버전에서 만든 페어링 코드예요. 앱을 업데이트한 뒤 다시 시도하세요.';
 
   @override
   String get lanSyncClosePairing => '페어링 창 닫기';
@@ -21388,18 +21323,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncOfflineFromSession => '오프라인 — 마지막 동기화에서 연결하지 못함';
 
   @override
-  String lanSyncPhaseConnectingTo(Object address) {
-    return '$address에 연결 중…';
-  }
-
-  @override
   String get lanSyncOffline => '오프라인';
 
   @override
   String get lanSyncUpToDate => '최신 상태';
-
-  @override
-  String get lanSyncPhaseConnecting => '연결 중…';
 
   @override
   String get lanSyncPhaseExchanging => '데이터 비교 중…';
@@ -21412,11 +21339,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '파일 다운로드 중… ($done/$total)';
+    return '파일 전송 중… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '파일 다운로드 중…';
+  String get lanSyncPhaseFilesNoTotal => '파일 전송 중…';
 
   @override
   String get lanSyncPhaseApplying => '변경 사항 적용 중…';
@@ -21430,9 +21357,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncRenameTitle => '기기 이름';
-
-  @override
-  String get lanSyncEditAddress => '주소 편집';
 
   @override
   String get lanSyncAddressCopied => '주소를 복사했어요';
@@ -21561,11 +21485,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lanSyncReportUnreachable =>
-      '동기화 실패: 상대 기기에 연결하지 못했어요. 오프라인이거나 다른 네트워크일 수 있어요. QR 코드를 다시 스캔하거나 카드에서 주소를 수정하세요.';
-
-  @override
-  String get lanSyncReportNoEndpoint =>
-      '동기화 실패: 상대 기기의 주소가 저장되어 있지 않아요. QR 코드를 다시 스캔하거나 카드에서 주소를 입력하세요.';
+      '동기화 실패: 상대 기기에 연결하지 못했어요. 오프라인일 수 있어요. 나중에 다시 시도하거나 다시 페어링하세요.';
 
   @override
   String get lanSyncReportTimeout => '동기화 실패: 상대 기기가 응답을 멈췄어요.';
@@ -21596,20 +21516,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncRefusedBusy => '다른 동기화 세션이 진행 중이에요. 잠시 후 다시 시도하세요.';
 
   @override
-  String get lanSyncFirewallTitle => 'Windows 방화벽';
-
-  @override
-  String lanSyncFirewallHint(Object port) {
-    return '포트 $port의 인바운드 규칙에 관리자 승인이 한 번 필요해요.';
-  }
-
-  @override
-  String get lanSyncFirewallFix => '액세스 허용(UAC)';
-
-  @override
-  String get lanSyncFirewallFixed => '인바운드 액세스를 허용했어요.';
-
-  @override
   String lanSyncArrivalToast(Object name) {
     return '$name과 동기화했어요';
   }
@@ -21618,76 +21524,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncArrivalDetails => '상세';
 
   @override
-  String get lanSyncNever => '없음';
-
-  @override
   String get lanSyncTemporarilyUnreachable => '지금은 연결할 수 없음';
 
   @override
-  String get lanSyncListening => '수신 대기 중';
-
-  @override
-  String get lanSyncCopy => '복사';
-
-  @override
   String get lanSyncMoreActions => '추가 작업';
-
-  @override
-  String get lanSyncEndpointTip =>
-      '주소마다 타일이 하나씩 있어요. 이름을 눌러 바꾸고, 지연을 눌러 상세 정보(마지막 측정 시각, 동기화 횟수, 추가 시각)를 보세요. 주소는 거기서 수정하거나 삭제할 수 있어요.';
-
-  @override
-  String get lanSyncJustNow => '방금';
-
-  @override
-  String get lanSyncShowAddresses => '주소';
-
-  @override
-  String get lanSyncPairTrustTip =>
-      '코드는 신뢰하는 네트워크에서만 사용하세요. 수동 도청은 막지만 중간자 기기는 막지 못해요. QR은 상대 기기의 인증서 지문을 함께 담기 때문에 더 안전해요.';
-
-  @override
-  String get lanSyncNoAddress => '이 기기의 주소가 저장되어 있지 않아요.';
-
-  @override
-  String get lanSyncAddAddress => '주소 추가';
-
-  @override
-  String lanSyncAddressLimit(Object count) {
-    return '이 기기는 그 기기의 주소를 이미 $count개 기억하고 있어요. 하나를 삭제한 뒤 추가하세요.';
-  }
-
-  @override
-  String get lanSyncRenameEndpointTitle => '주소 이름';
-
-  @override
-  String get lanSyncRenameEndpointHint => '예: 집 네트워크';
-
-  @override
-  String get lanSyncEndpointLatency => '지연 시간';
-
-  @override
-  String get lanSyncEndpointLastMeasured => '마지막 측정';
-
-  @override
-  String get lanSyncEndpointLastReached => '마지막 연결';
-
-  @override
-  String get lanSyncEndpointSuccessCount => '동기화 횟수';
-
-  @override
-  String get lanSyncEndpointAddedAt => '추가 시각';
-
-  @override
-  String lanSyncEndpointSuccessTimes(Object n) {
-    return '$n회';
-  }
-
-  @override
-  String get lanSyncDeleteEndpoint => '이 주소 삭제';
-
-  @override
-  String get lanSyncEndpointUnreachable => '연결할 수 없음';
 
   @override
   String get lanSyncSupersededByPeer => '이번 동기화는 상대 기기가 시작했어요.';
@@ -21844,5 +21684,324 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String tokenDetailFirstOutput(String value) {
     return '$value초 (첫 출력)';
+  }
+
+  @override
+  String get settingsPageSync => '편리한 동기화';
+
+  @override
+  String get lanSyncCancel => '취소';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '마지막 동기화: $when · 성공';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '사이드바에 동기화 항목 표시';
+
+  @override
+  String get lanSyncEntrySync => '동기화';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '직접 연결 · $ms밀리초';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '릴레이 $region · $ms밀리초';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '현재 측정값 없음';
+
+  @override
+  String get lanSyncEntryConnecting => '연결 중';
+
+  @override
+  String get lanSyncEntryExchanging => '비교 중';
+
+  @override
+  String get lanSyncEntryPreparing => '준비 중';
+
+  @override
+  String get lanSyncEntrySending => '보내는 중';
+
+  @override
+  String get lanSyncEntryReceiving => '받는 중';
+
+  @override
+  String get lanSyncEntryFiles => '파일';
+
+  @override
+  String get lanSyncEntryApplying => '적용 중';
+
+  @override
+  String get lanSyncCancelling => '취소 중…';
+
+  @override
+  String get syncLogTabTitle => '동기화';
+
+  @override
+  String get syncLogResultOk => '성공';
+
+  @override
+  String get syncLogResultCancelled => '취소됨';
+
+  @override
+  String get syncLogResultUnreachable => '연결 불가';
+
+  @override
+  String get syncLogResultTimeout => '시간 초과';
+
+  @override
+  String get syncLogResultIdentity => '재페어링 필요';
+
+  @override
+  String get syncLogResultRefused => '거부됨';
+
+  @override
+  String get syncLogResultFailed => '실패';
+
+  @override
+  String get syncLogResultUnfinished => '미완료';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes분 $seconds초';
+  }
+
+  @override
+  String get syncLogFactStopped => '중단 지점';
+
+  @override
+  String get syncLogFactKept => '보존됨';
+
+  @override
+  String get syncLogFactNext => '다음 라운드';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count개 대화';
+  }
+
+  @override
+  String get syncLogKeptNothing => '확인된 내용 없음';
+
+  @override
+  String get syncLogNextRetry => '체크포인트에서 재시도';
+
+  @override
+  String get syncLogNextRepair => '다시 페어링해야 동기화됩니다';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '동기화 로그';
+
+  @override
+  String get syncLogFileChanged => '로그가 변경되었습니다. 눌러서 새로고침하세요.';
+
+  @override
+  String get lanSyncReportCancelled =>
+      '동기화가 취소되었습니다. 확인된 진행 상황은 유지되며, 끝나지 않은 항목은 다음에 다시 시도합니다.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 파일을 보내지 못했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get remoteSyncThisDevice => '이 기기';
+
+  @override
+  String get remoteSyncStatusRunning => '실행 중';
+
+  @override
+  String get remoteSyncStatusStarting => '시작 중…';
+
+  @override
+  String get remoteSyncStatusStopped => '실행 안 됨';
+
+  @override
+  String remoteSyncStatusFailed(Object error) {
+    return '시작 실패: $error';
+  }
+
+  @override
+  String get remoteSyncPairIntro =>
+      '어느 네트워크에서나 두 기기를 페어링할 수 있어요. 한 기기가 원격 페어링 QR 코드를 보여주면 다른 기기가 스캔하거나 주소를 붙여넣습니다.';
+
+  @override
+  String get remoteSyncEnterCode => '코드 스캔 또는 붙여넣기';
+
+  @override
+  String get remoteSyncAddressHint => '다른 기기에 표시된 원격 주소를 붙여넣으세요';
+
+  @override
+  String get remoteSyncAddressNote =>
+      '원격 주소는 긴 문자열이라 스캔하는 것이 더 간편해요. 스캔할 수 없으면 다른 기기에서 복사해 여기에 붙여넣으세요.';
+
+  @override
+  String get remoteSyncShowAddress => '주소 표시';
+
+  @override
+  String get remoteSyncCopyAddress => '주소 복사';
+
+  @override
+  String get remoteSyncAddressEmpty =>
+      '아직 이 기기의 원격 주소를 가져올 수 없어요. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get remoteSyncPhaseConnecting => '원격 터널로 연결하는 중…';
+
+  @override
+  String get remoteSyncKeySection => '원격 키';
+
+  @override
+  String get remoteSyncKeyIntro =>
+      '동기화는 tailcat 터널을 통해 이루어집니다. 이 기기는 고정된 원격 신원을 사용하므로 원격 주소가 앱을 다시 시작해도 바뀌지 않습니다. 키를 재설정하면 이 주소가 바뀌며, 페어링한 모든 기기를 다시 페어링해야 합니다.';
+
+  @override
+  String get remoteSyncResetKey => '키 재설정';
+
+  @override
+  String get remoteSyncResetTitle => '원격 키를 재설정할까요?';
+
+  @override
+  String get remoteSyncResetBody =>
+      '이 기기에 새 원격 주소가 발급되며, 페어링한 모든 기기를 다시 페어링해야 합니다.';
+
+  @override
+  String get remoteSyncResetDone => '원격 키를 재설정했어요';
+
+  @override
+  String remoteSyncResetFailed(Object error) {
+    return '원격 키를 재설정하지 못했어요: $error';
+  }
+
+  @override
+  String get remoteSyncAboutSection => '원격 동기화 정보';
+
+  @override
+  String get remoteSyncAboutTailcat =>
+      '원격 동기화는 tailcat을 사용하며, 기기 간에 전송되는 데이터는 WireGuard로 암호화됩니다.';
+
+  @override
+  String get remoteSyncLearnMore => '자세히 알아보기';
+
+  @override
+  String get remoteSyncAboutTransport =>
+      '대부분의 경우 기기가 P2P 홀 펀칭으로 직접 연결됩니다. 연결에 실패하면 데이터가 Tailscale 공식 DERP 서버를 거쳐 중계되지만 여전히 WireGuard로 암호화됩니다. Cuplivo는 아직 자체 DERP 서버를 운영하지 않습니다. 규정을 준수하는 DERP 서버를 제공해 주실 수 있다면 문의해 주세요.';
+
+  @override
+  String get remoteSyncContactUs => '문의하기';
+
+  @override
+  String get remoteSyncMetadataNote =>
+      'DERP 중계 서버는 연결 메타데이터만 볼 수 있으며 동기화 내용은 복호화할 수 없습니다.';
+
+  @override
+  String get remoteSyncPairErrorInvalidAddress => '올바른 원격 주소를 입력하세요.';
+
+  @override
+  String get remoteSyncPairErrorUnavailable =>
+      '지금은 원격 동기화를 사용할 수 없어요. 잠시 후 다시 시도하세요.';
+
+  @override
+  String remoteSyncPairErrorUnknown(Object error) {
+    return '원격 페어링에 실패했어요: $error';
+  }
+
+  @override
+  String get remoteSyncQrErrorNotTailcat => '원격 페어링 QR 코드가 아니에요.';
+
+  @override
+  String get remoteSyncQrErrorBadVersion =>
+      '이 원격 페어링 QR 코드는 더 새로운 버전에서 만들어졌어요. 앱을 업데이트한 후 다시 시도하세요.';
+
+  @override
+  String get remoteSyncQrErrorMalformed => '원격 페어링 QR 코드를 읽을 수 없어요.';
+
+  @override
+  String get mcpServerEditSheetLocalOnlyLabel => '이 기기에서만';
+
+  @override
+  String get mcpServerEditSheetLocalOnlySaveFailed =>
+      '저장했지만 이 서버를 이 기기에서만 쓰도록 설정하지 못했습니다.';
+
+  @override
+  String get recycleBinKindSkill => '스킬';
+
+  @override
+  String get recycleBinKindCompressionHistory => '압축 기록';
+
+  @override
+  String get recycleBinKindImageContext => '이미지 컨텍스트';
+
+  @override
+  String get recycleBinKindCompressionSettings => '압축 설정';
+
+  @override
+  String get recycleBinRestoreNoConversation =>
+      '이 항목의 대화가 삭제되어 되돌려 놓을 곳이 없습니다.';
+
+  @override
+  String get lanSyncPairErrorBusy =>
+      '다른 기기에서 다른 페어링 요청을 처리 중입니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String lanSyncPhaseSendingOf(Object bytes, Object done, Object total) {
+    return '보내는 중 $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncPhaseReceivingOf(Object bytes, Object done, Object total) {
+    return '받는 중 $done/$total · $bytes';
+  }
+
+  @override
+  String lanSyncReportDeletesBlocked(Object count) {
+    return '삭제 $count건을 건너뛰었습니다(로컬 사본이 변경됨)';
+  }
+
+  @override
+  String lanSyncReportDocumentsReplaced(Object n) {
+    return '상대 기기의 최신 버전으로 대체된 대화 $n개의 압축 기록, 이미지 컨텍스트 설정 또는 압축 설정';
+  }
+
+  @override
+  String get lanSyncPhasePreparing => '준비 중…';
+
+  @override
+  String remoteSyncPathDirect(int ms) {
+    return '직접 · $ms ms';
+  }
+
+  @override
+  String remoteSyncPathRelay(String region, int ms) {
+    return '중계 $region · $ms ms';
   }
 }

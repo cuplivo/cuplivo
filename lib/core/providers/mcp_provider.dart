@@ -649,6 +649,14 @@ class McpProvider extends ChangeNotifier {
   bool isOAuthAuthorized(String id) =>
       getById(id)?.oauth?.accessToken.isNotEmpty == true;
 
+  /// Re-reads MCP servers after sync wrote them outside this provider.
+  /// Serialized against server mutations so a reload cannot interleave with a
+  /// tool call editing the same list.
+  Future<void> reloadAfterExternalChange() async {
+    await _serializeServerMutation(_load);
+    notifyListeners();
+  }
+
   Future<void> _load() async {
     await preferences.load();
     final timeoutMs = preferences.getInt(_prefsTimeoutKey);
@@ -679,12 +687,15 @@ class McpProvider extends ChangeNotifier {
         _servers = list;
       } catch (_) {}
     }
-    // Ensure built-in @kelivo/fetch is present by default
+    // Ensure the built-in @kelivo/fetch is present by default — in memory only.
+    // Persisting it here would write a row stamped `now` on a fresh install, and
+    // `mcp_servers_v1` is a synced kind: the peer's real list (or an edited
+    // built-in) would lose last-write-wins to a server the user never added.
+    // The first user save — `_persistServers` from an add/edit/toggle — writes
+    // the list, built-in included.
     final builtin = _builtinFetchServerIfMissing();
     if (builtin != null) {
-      final next = <McpServerConfig>[..._servers, builtin];
-      await _persistServers(next);
-      _servers = next;
+      _servers = <McpServerConfig>[..._servers, builtin];
     }
     // initialize statuses
     for (final s in _servers) {
@@ -1675,6 +1686,9 @@ class McpProvider extends ChangeNotifier {
           !_authorizationIsCurrent(server, state, generation)) {
         return false;
       }
+      // Awaited like the attempt above it: this retry is the same call, so a
+      // failure has to land in the same handler (which turns it into a status
+      // and a `false`) instead of escaping as a thrown error.
       _resetConnectionRetry(state);
       return await session.wait(_connect(server.id, retryUnauthorized: false));
     } on McpOAuthCancelled {

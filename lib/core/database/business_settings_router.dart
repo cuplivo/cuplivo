@@ -2248,6 +2248,7 @@ final class BusinessSettingsRouter {
             'limitContextMessages',
             'streamOutput',
             'searchEnabled',
+            'suggestionsEnabled',
             'enableMemory',
             // Read as a fallback for allowPastConversationRecall in old backups.
             'enableRecentChatsReference',

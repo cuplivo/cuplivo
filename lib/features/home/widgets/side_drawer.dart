@@ -70,6 +70,7 @@ import '../../sync/widgets/sync_sidebar_entry.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
+import '../../../core/services/conversation_link.dart';
 
 typedef _MobileTopicLayout = Widget Function(Widget sliver, int rowCount);
 
@@ -312,6 +313,19 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             label: l10n.sideDrawerMenuCopy,
             onTap: copyConversation,
           ),
+          if (ConversationLink.osRegistered &&
+              ConversationLink.supportsId(chat.id))
+            DesktopContextMenuItem(
+              icon: Lucide.Link,
+              label: l10n.sideDrawerMenuCopyLink,
+              onTap: () async {
+                await copyTextWithConfirmation(
+                  context,
+                  ConversationLink(conversationId: chat.id).url,
+                  message: l10n.conversationLinkCopied,
+                );
+              },
+            ),
           DesktopContextMenuItem(
             icon: Lucide.Shuffle,
             label: l10n.sideDrawerMenuMoveTo,
@@ -514,6 +528,19 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                       label: l10n.sideDrawerMenuCopy,
                       action: copyConversation,
                     ),
+                    if (ConversationLink.osRegistered &&
+                        ConversationLink.supportsId(chat.id))
+                      row(
+                        icon: Lucide.Link,
+                        label: l10n.sideDrawerMenuCopyLink,
+                        action: () async {
+                          await copyTextWithConfirmation(
+                            context,
+                            ConversationLink(conversationId: chat.id).url,
+                            message: l10n.conversationLinkCopied,
+                          );
+                        },
+                      ),
                     row(
                       icon: Lucide.Shuffle,
                       label: l10n.sideDrawerMenuMoveTo,

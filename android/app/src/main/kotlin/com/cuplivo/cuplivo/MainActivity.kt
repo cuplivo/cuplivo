@@ -17,6 +17,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
+import com.cuplivo.cuplivo.background.BackgroundRuntime
 import com.cuplivo.cuplivo.workspace.WorkspacePlugin
 import io.flutter.plugin.common.MethodChannel
 import com.crazecoder.openfile.OpenFilePlugin
@@ -143,7 +144,13 @@ class MainActivity : FlutterActivity() {
         (kelivo.engine.plugins.get(FlutterLocalNotificationsPlugin::class.java) as? FlutterLocalNotificationsPlugin)?.let {
             forwardCachedNotificationLaunch(reusedEngine, savedInstanceState, intent, it)
         }
-        kelivo.backgroundRuntime.receiveConversation(intent, kelivo.safeLaunch.recovering)
+        val origin = if (savedInstanceState == null) BackgroundRuntime.Origin.TASK_LAUNCH
+            else BackgroundRuntime.Origin.RECORD_RESTORE
+        kelivo.backgroundRuntime.receiveConversation(
+            intent,
+            recovering = kelivo.safeLaunch.recovering,
+            origin = origin,
+        )
         receivedShare = savedInstanceState?.getBoolean("kelivo.receivedShare") == true
         if (!receivedShare) {
             receivedShare = incomingShareHandler?.receive(
@@ -241,7 +248,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        kelivo.backgroundRuntime.receiveConversation(intent, kelivo.safeLaunch.recovering)
+        kelivo.backgroundRuntime.receiveConversation(
+            intent,
+            recovering = kelivo.safeLaunch.recovering,
+            origin = BackgroundRuntime.Origin.NEW_INTENT,
+        )
         setIntent(intent)
         // An in-place send briefly pauses the activity. A share returning
         // from another app can arrive after onStart, before the first resume.

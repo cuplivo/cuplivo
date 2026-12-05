@@ -72,6 +72,9 @@ extension ChatArchive on ChatService {
       if (archive && targets.contains(_currentConversationId)) {
         _currentConversationId = null;
       }
+      for (final id in targets) {
+        _syncProactiveCareAlarm(id);
+      }
       _bumpConversationListRevision();
       _scheduleArchiveCleanup();
       notifyListeners();

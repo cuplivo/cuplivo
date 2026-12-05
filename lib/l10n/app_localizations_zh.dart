@@ -12113,6 +12113,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundWorking => '正在处理';
 
   @override
+  String get backgroundCareLetter => '正在写信';
+
+  @override
+  String get backgroundCareWorking => '正在准备来信';
+
+  @override
   String get backgroundTasks => '任务';
 
   @override
@@ -34144,6 +34150,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get backgroundWorking => '正在处理';
+
+  @override
+  String get backgroundCareLetter => '正在写信';
+
+  @override
+  String get backgroundCareWorking => '正在准备来信';
 
   @override
   String get backgroundTasks => '任务';
@@ -56205,6 +56217,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backgroundWorking => '正在處理';
+
+  @override
+  String get backgroundCareLetter => '正在寫信';
+
+  @override
+  String get backgroundCareWorking => '正在準備來信';
 
   @override
   String get backgroundTasks => '任務';

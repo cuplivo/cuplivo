@@ -61,11 +61,13 @@ import '../api/providers/claude/claude_container.dart';
 import '../api/providers/claude/claude_history.dart';
 import '../api/providers/claude/claude_thinking_recovery.dart';
 import '../api/providers/google_gemini.dart';
+import '../../models/assistant.dart';
 import '../api/providers/openai/responses_history.dart';
 import '../../models/message_part.dart';
 import '../../models/conversation.dart';
 import '../../models/conversation_mcp_settings.dart';
 import '../../models/workspace_binding.dart';
+import '../proactive_care_alarm_service.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/app_directories.dart';
 import '../mcp/mcp_image_snapshot.dart';
@@ -2664,6 +2666,14 @@ class ChatService extends ChangeNotifier {
       _currentConversationId = null;
     }
     _forgetContextRevision(id);
+    // A deleted conversation must leave no orphaned letter alarm behind.
+    if (ProactiveCareAlarmService.isSupported) {
+      unawaited(
+        ProactiveCareAlarmService.cancelFor(id).catchError((Object e) {
+          debugPrint('[ProactiveCare] cancel on delete failed: $e');
+        }),
+      );
+    }
   }
 
   Future<void> deleteConversationsForAssistant(
@@ -3542,19 +3552,22 @@ class ChatService extends ChangeNotifier {
     );
 
     if (overwrite) {
-      return _replaceData(() async {
+      await _replaceData(() async {
         await _repo.composerDrafts.overwrite(() async {
           await commit();
           await _resetAfterOverwriteRestore();
         });
         if (deleteUploads) await _deleteUploadDirectory();
       });
+      _rescheduleProactiveCareAlarms();
+      return;
     }
     await commit();
     _clearPersistedMessageCache();
     await _backfillAssetReferencesForCurrentRoot();
     await _loadConversationsCache();
     notifyListeners();
+    _rescheduleProactiveCareAlarms();
   }
 
   Future<void> replaceAllDataFromBackup({
@@ -3562,18 +3575,49 @@ class ChatService extends ChangeNotifier {
     required List<ChatMessage> messages,
     required Map<String, List<Map<String, dynamic>>> toolEventsByMessageId,
     required Map<String, String> geminiSignaturesByMessageId,
-  }) => _replaceData(
-    () => _repo.composerDrafts.overwrite(() async {
-      await _repo.replaceBackupData(
-        conversations: conversations,
-        messages: ChatDatabaseRepository.orderBackupMessages(messages),
-        toolEventsByMessageId: toolEventsByMessageId,
-        geminiSignaturesByMessageId: geminiSignaturesByMessageId,
-      );
+  }) async {
+    await _replaceData(
+      () => _repo.composerDrafts.overwrite(() async {
+        await _repo.replaceBackupData(
+          conversations: conversations,
+          messages: ChatDatabaseRepository.orderBackupMessages(messages),
+          toolEventsByMessageId: toolEventsByMessageId,
+          geminiSignaturesByMessageId: geminiSignaturesByMessageId,
+        );
 
-      await _resetAfterOverwriteRestore();
-    }),
-  );
+        await _resetAfterOverwriteRestore();
+      }),
+    );
+    _rescheduleProactiveCareAlarms();
+  }
+
+  /// Re-arms every pending letter alarm after a bulk restore/import replaced
+  /// conversation rows (the extras hook does not run for repo-level writes).
+  ///
+  /// An empty snapshot is still a replace-all: the platform scheduler must see
+  /// it so alarms for the conversations the restore removed are cancelled.
+  void _rescheduleProactiveCareAlarms() {
+    if (!ProactiveCareAlarmService.isSupported) return;
+    final resolver = proactiveCareAssistantResolver;
+    if (resolver == null) return;
+    final conversations = getAllConversations()
+        .where((c) => c.proactiveCareNextMessageAt != null)
+        .toList(growable: false);
+    final assistants = <Assistant?>[
+      for (final id in conversations.map((c) => c.assistantId).toSet())
+        id == null ? null : resolver(id),
+    ].whereType<Assistant>().toList(growable: false);
+    unawaited(
+      ProactiveCareAlarmService.rescheduleAll(
+        conversations: conversations,
+        assistants: assistants,
+        assistantStoreLoaded:
+            proactiveCareAssistantStoreLoaded?.call() ?? false,
+      ).catchError((Object e) {
+        debugPrint('[ProactiveCare] post-restore reschedule failed: $e');
+      }),
+    );
+  }
 
   /// Snapshot scheduling can inspect change fingerprints before it builds an
   /// archive, so pending UI writes must be observable at both entry points.
@@ -3898,11 +3942,29 @@ class ChatService extends ChangeNotifier {
   }
 
   /// Reads extras, applies [update], writes the result, and refreshes the cache.
+  ///
+  /// When the update touches a proactive-care key, the Android alarm for
+  /// the conversation is re-armed (or cancelled) — one central sync point
+  /// for every schedule write (decision flow, letter tab, conversation
+  /// sheet, restore imports).
   Future<void> updateConversationExtras(
     String conversationId,
     Map<String, dynamic> Function(Map<String, dynamic> current) update, {
     Conversation? expectedOwner,
   }) async {
+    var touchedProactiveCare = false;
+    const careKeys = [
+      Conversation.proactiveCareEnabledOverrideKey,
+      Conversation.proactiveCareNextMessageAtKey,
+    ];
+    Map<String, dynamic> applyTracked(Map<String, dynamic> current) {
+      final before = {for (final key in careKeys) key: current[key]};
+      final next = update(Map<String, dynamic>.from(current));
+      final after = {for (final key in careKeys) key: next[key]};
+      touchedProactiveCare = !mapEquals(before, after);
+      return next;
+    }
+
     final draft = _draftConversations[conversationId];
     if (draft != null) {
       if (expectedOwner != null &&
@@ -3915,15 +3977,17 @@ class ChatService extends ChangeNotifier {
               _repo.composerDrafts.isNewEntry(conversationId)
           ? await _repo.composerDrafts.updateNewEntryExtras(
               conversationId,
-              update,
+              applyTracked,
               expectedOwner: expectedOwner,
             )
-          : update(Map<String, dynamic>.from(draft.extras));
+          : applyTracked(draft.extras);
       final current = _draftConversations[conversationId];
       if (current == null) throw StateError('conversation_not_found');
       _draftConversations[conversationId] = current.copyWith(extras: extras);
       _bumpContextRevision(conversationId);
       notifyListeners();
+      // Drafts have no alarm yet; the schedule arms when the draft is
+      // promoted and the extras survive the first message.
       return;
     }
     if (!_initialized) return;
@@ -3931,13 +3995,49 @@ class ChatService extends ChangeNotifier {
     await _serializeConversationPublication(conversationId, () async {
       await _repo.updateConversationExtras(
         conversationId,
-        update,
+        applyTracked,
         expectedOwner: expectedOwner,
       );
       await _refreshConversation(conversationId);
       _bumpContextRevision(conversationId);
       notifyListeners();
     });
+    if (touchedProactiveCare) _syncProactiveCareAlarm(conversationId);
+  }
+
+  /// Resolves the owner assistant for proactive-care alarm syncing. Wired at
+  /// startup (main.dart) because ChatService has no AssistantProvider.
+  Assistant? Function(String assistantId)? proactiveCareAssistantResolver;
+
+  /// Whether the assistant store this service resolves owners from has finished
+  /// its first read. A re-arm is a replace-all, so a half-loaded store would
+  /// cancel letters it cannot see; the post-restore re-arm therefore asks this
+  /// instead of assuming. Null (no provider wired) reads as "not loaded", which
+  /// skips the re-arm — the startup path arms them anyway.
+  bool Function()? proactiveCareAssistantStoreLoaded;
+
+  void _syncProactiveCareAlarm(String conversationId) {
+    if (!ProactiveCareAlarmService.isSupported) return;
+    // Archived conversations still own alarm entries: resolving them through
+    // the complete store lets the eligibility check cancel an alarm whose
+    // conversation just left the visible list.
+    final conversation = getCompleteConversation(conversationId);
+    if (conversation == null) return;
+    final resolver = proactiveCareAssistantResolver;
+    final assistantId = conversation.assistantId;
+    final Assistant? assistant = assistantId == null
+        ? null
+        : resolver?.call(assistantId);
+    // Fire-and-forget: extras writes must not wait on alarm I/O. A missing
+    // assistant (deleted owner, resolver unwired) cancels the alarm.
+    unawaited(
+      ProactiveCareAlarmService.sync(
+        conversation: conversation,
+        assistant: assistant,
+      ).catchError((Object e) {
+        debugPrint('[ProactiveCare] alarm sync failed: $e');
+      }),
+    );
   }
 
   Future<void> updateConversationSuggestions(
@@ -4136,6 +4236,7 @@ class ChatService extends ChangeNotifier {
       return message;
     }
 
+    var promotedDraft = false;
     int? temporaryInsertIndex;
     if (temporary) {
       message = _withTemporaryUiContext(message, uiContext);
@@ -4176,7 +4277,7 @@ class ChatService extends ChangeNotifier {
       if (_messageCanOwnAssets(message)) {
         await _synchronizeMessageAssetsBestEffort(message);
       }
-      _draftConversations.remove(conversationId);
+      promotedDraft = _draftConversations.remove(conversationId) != null;
       _conversationsCache[conversationId] = persisted.conversation;
       conversation = persisted.conversation;
       _messageCounts[conversationId] = await _repo.getMessageCount(
@@ -4201,6 +4302,7 @@ class ChatService extends ChangeNotifier {
     _bumpContextRevision(conversationId);
 
     notifyListeners();
+    if (promotedDraft) _syncProactiveCareAlarm(conversationId);
     return message;
   });
 
@@ -4369,7 +4471,7 @@ class ChatService extends ChangeNotifier {
 
   Future<void> _publishGenerationBegin(GenerationBeginResult result) async {
     final conversationId = result.conversation.id;
-    _draftConversations.remove(conversationId);
+    final promotedDraft = _draftConversations.remove(conversationId) != null;
     _conversationsCache[conversationId] = result.conversation;
     final messages = [
       if (result.userMessage case final userMessage?) userMessage,
@@ -4392,6 +4494,7 @@ class ChatService extends ChangeNotifier {
     _bumpContextRevision(conversationId);
     await loadContextOperations(conversationId, refresh: true);
     notifyListeners();
+    if (promotedDraft) _syncProactiveCareAlarm(conversationId);
   }
 
   ChatMessage? _cachedTemporaryMessage(String messageId) {
@@ -6188,6 +6291,7 @@ class ChatService extends ChangeNotifier {
         for (final id in _temporaryConversationIds) {
           _rememberDiscardedTemporaryConversation(id);
         }
+        final clearedConversationIds = _conversationsCache.keys.toSet();
         _messagesCache.clear();
         _invalidateSubtaskIndex();
         _conversationsCache.clear();
@@ -6212,6 +6316,16 @@ class ChatService extends ChangeNotifier {
         _contextRevisions.clear();
         _compressionHistoryRevisions.clear();
         _resetContextPreviewCaches();
+        // Clearing all data must also clear every letter alarm.
+        if (ProactiveCareAlarmService.isSupported) {
+          for (final id in clearedConversationIds) {
+            unawaited(
+              ProactiveCareAlarmService.cancelFor(id).catchError((Object e) {
+                debugPrint('[ProactiveCare] cancel on clear failed: $e');
+              }),
+            );
+          }
+        }
         if (deleteUploads) await _deleteUploadDirectory();
         _bumpConversationListRevision();
         notifyListeners();

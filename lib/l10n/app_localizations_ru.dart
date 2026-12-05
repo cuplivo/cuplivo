@@ -12883,6 +12883,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backgroundWorking => 'Выполняется';
 
   @override
+  String get backgroundCareLetter => 'Пишем письмо';
+
+  @override
+  String get backgroundCareWorking => 'Готовим ваше письмо';
+
+  @override
   String get backgroundTasks => 'Задачи';
 
   @override

@@ -12782,6 +12782,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get backgroundWorking => 'İşleniyor';
 
   @override
+  String get backgroundCareLetter => 'Mektup yazılıyor';
+
+  @override
+  String get backgroundCareWorking => 'Mektubunuz hazırlanıyor';
+
+  @override
   String get backgroundTasks => 'Görevler';
 
   @override

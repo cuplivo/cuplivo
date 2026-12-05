@@ -3619,6 +3619,8 @@
   "backgroundToolRunning": "도구 실행 중",
   "backgroundRetrying": "재시도 대기 중",
   "backgroundWorking": "처리 중",
+  "backgroundCareLetter": "편지 작성 중",
+  "backgroundCareWorking": "편지를 준비하는 중",
   "backgroundTasks": "작업",
   "backgroundStopTasks": "작업 중지",
   "backgroundOpenChat": "대화 열기",

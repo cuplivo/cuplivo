@@ -21843,6 +21843,18 @@ abstract class AppLocalizations {
   /// **'Working'**
   String get backgroundWorking;
 
+  /// Notification title while a proactive-care letter is being written, shown on the platform notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing a letter'**
+  String get backgroundCareLetter;
+
+  /// Notification body while a proactive-care letter is being generated in the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing your letter'**
+  String get backgroundCareWorking;
+
   /// Label for the tasks count/section in background status and notification labels.
   ///
   /// In en, this message translates to:

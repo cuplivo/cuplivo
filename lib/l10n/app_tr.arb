@@ -3619,6 +3619,8 @@
   "backgroundToolRunning": "Araç çalıştırılıyor",
   "backgroundRetrying": "Yeniden deneme bekleniyor",
   "backgroundWorking": "İşleniyor",
+  "backgroundCareLetter": "Mektup yazılıyor",
+  "backgroundCareWorking": "Mektubunuz hazırlanıyor",
   "backgroundTasks": "Görevler",
   "backgroundStopTasks": "Görevleri durdur",
   "backgroundOpenChat": "Sohbeti aç",

@@ -4527,6 +4527,8 @@
   "backgroundToolRunning": "正在执行工具",
   "backgroundRetrying": "等待重试",
   "backgroundWorking": "正在处理",
+  "backgroundCareLetter": "正在写信",
+  "backgroundCareWorking": "正在准备来信",
   "backgroundTasks": "任务",
   "backgroundStopTasks": "停止任务",
   "backgroundOpenChat": "打开会话",

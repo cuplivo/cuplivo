@@ -6100,6 +6100,14 @@
   "backgroundToolRunning": "Running tool",
   "backgroundRetrying": "Waiting to retry",
   "backgroundWorking": "Working",
+  "backgroundCareLetter": "Writing a letter",
+  "@backgroundCareLetter": {
+    "description": "Notification title while a proactive-care letter is being written, shown on the platform notification."
+  },
+  "backgroundCareWorking": "Preparing your letter",
+  "@backgroundCareWorking": {
+    "description": "Notification body while a proactive-care letter is being generated in the background."
+  },
   "backgroundTasks": "Tasks",
   "backgroundStopTasks": "Stop tasks",
   "backgroundOpenChat": "Open chat",

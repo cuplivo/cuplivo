@@ -21488,6 +21488,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pdfExportResultDone => 'Done';
 
   @override
+  String get pdfExportResultSave => 'Save PDF';
+
+  @override
   String get sideDrawerMenuCopyLink => 'Copy Link';
 
   @override

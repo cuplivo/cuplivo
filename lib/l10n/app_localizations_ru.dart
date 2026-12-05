@@ -21919,6 +21919,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pdfExportResultDone => 'Готово';
 
   @override
+  String get pdfExportResultSave => 'Сохранить PDF';
+
+  @override
   String get sideDrawerMenuCopyLink => 'Копировать ссылку';
 
   @override

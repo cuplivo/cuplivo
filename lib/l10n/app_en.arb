@@ -6152,6 +6152,7 @@
   "pdfExportResultDegradedDiagram": "{count} diagram(s) shown as code",
   "pdfExportResultDegradedImage": "{count} image(s) could not be read and are shown as their reference",
   "pdfExportResultDone": "Done",
+  "pdfExportResultSave": "Save PDF",
   "sideDrawerMenuCopyLink": "Copy Link",
   "conversationLinkCopied": "Link copied",
   "conversationLinkMissing": "This conversation isn't on this device.",
@@ -28046,6 +28047,9 @@
   },
   "@pdfExportResultDone": {
     "description": "Button that closes the PDF export result dialog."
+  },
+  "@pdfExportResultSave": {
+    "description": "Primary button on the panel that offers a finished PDF; it opens the system save picker."
   },
   "@sideDrawerMenuCopyLink": {
     "description": "Menu item in the conversation sidebar that copies a link to the conversation."

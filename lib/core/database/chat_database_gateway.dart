@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'database_installation_gate.dart';
 
+import '../services/recycle/recycle_service.dart';
 import 'app_database.dart';
 import 'business_repository.dart';
 import 'chat_database_observer.dart';
@@ -15,6 +16,7 @@ final class ChatDatabaseLease {
     this.businessRepository,
     this.extensionEntityStore,
     this.mediaRepository,
+    this.recycleService,
     this._gateway,
   );
 
@@ -24,6 +26,11 @@ final class ChatDatabaseLease {
   final BusinessRepository businessRepository;
   final ExtensionEntityStore extensionEntityStore;
   final MediaRepository mediaRepository;
+
+  /// The device-local recycle bin (ADR-0016), when the opener supplied one. One
+  /// instance per open database, shared by both repositories so a staged entry
+  /// and a restore agree on the same store.
+  final RecycleService? recycleService;
   final ChatDatabaseGateway _gateway;
   bool _released = false;
 
@@ -39,6 +46,7 @@ typedef _DatabaseRepositories = ({
   BusinessRepository business,
   ExtensionEntityStore extensionEntities,
   MediaRepository media,
+  RecycleService? recycle,
 });
 
 final class ChatDatabaseGateway {
@@ -46,6 +54,16 @@ final class ChatDatabaseGateway {
     : _observer = observer ?? ChatDatabaseObserver.instance;
 
   static final ChatDatabaseGateway instance = ChatDatabaseGateway();
+
+  /// Builds the recycle bin for a database this gateway opens, or null (the
+  /// default) to open without one.
+  ///
+  /// Supplying it is deliberately the opener's decision rather than the
+  /// gateway's: the gateway is what test harnesses acquire too, and a bin that
+  /// writes files *after* the operation that fed it returns must not be handed
+  /// to every harness that happens to delete a conversation. `main` supplies it
+  /// once at startup; the bin's own tests construct the service directly.
+  RecycleService Function(AppDatabase database)? recycleFactory;
 
   _DatabaseRepositories? _repositories;
   Future<_DatabaseRepositories>? _opening;
@@ -92,6 +110,7 @@ final class ChatDatabaseGateway {
       repositories.business,
       repositories.extensionEntities,
       repositories.media,
+      repositories.recycle,
       this,
     );
   }
@@ -121,19 +140,22 @@ final class ChatDatabaseGateway {
         file: databaseFile,
         requireExisting: installed,
       );
+      final recycle = recycleFactory?.call(database);
       final chatRepository = ChatDatabaseRepository(
         database,
         databaseFile: databaseFile,
         observer: _observer,
+        recycle: recycle,
       );
       try {
         await chatRepository.ensureReady();
         await chatRepository.validateConnectionContract();
         return (
           chat: chatRepository,
-          business: BusinessRepository(database),
+          business: BusinessRepository(database, recycle: recycle),
           extensionEntities: ExtensionEntityStore(database),
           media: chatRepository.mediaRepository,
+          recycle: recycle,
         );
       } catch (_) {
         await chatRepository.close();

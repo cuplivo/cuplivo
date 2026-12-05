@@ -77,6 +77,11 @@ deleted, and would put "your deleted conversation" into a peer's storage.
    entry's `jsonEncode` are both linear in the conversation's size, and the delete is something the user is
    waiting for while the bin is only the net under it.
 
+   A delegated child conversation is a conversation too: when the funnel deletes a parent — including the
+   children reached through an assistant's cascade — each child is captured with its own subtree as its own
+   entry, with the parent's origin and group, before its row goes. A message edit's cleanup of its own
+   delegates remains the message-level edit decision below, not a separate conversation delete.
+
    The first version of this said the same thing and did the opposite, in a way worth recording because it
    is a Dart language trap rather than a slip: `_detach(() async { … })` *calls* the closure, and an `async`
    body runs synchronously up to its first `await` — so the `jsonDecode` that was supposed to be detached

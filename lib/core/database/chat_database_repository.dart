@@ -80,6 +80,7 @@ import '../services/api/providers/claude/claude_thinking_recovery.dart';
 import '../services/api/providers/claude/claude_history.dart';
 import '../services/backup/restore_durability.dart';
 import '../services/backup/restore_previous_plan.dart';
+import '../services/recycle/recycle_service.dart';
 
 part 'chat_context_repository.dart';
 part 'chat_image_context_repository.dart';
@@ -272,10 +273,16 @@ class ChatDatabaseRepository {
     this._db, {
     File? databaseFile,
     ChatDatabaseObserver? observer,
+    this.recycle,
   }) : _databaseFile = databaseFile?.absolute,
        _observer = observer ?? ChatDatabaseObserver.instance;
 
   final AppDatabase _db;
+
+  /// The recycle bin, when one is installed for this database: the delete paths
+  /// stage what they remove through it before committing.
+  final RecycleService? recycle;
+
   bool get _readOnly => _db is TimelineReadDatabase;
   ChatDatabaseRepository? _navigationReader;
 
@@ -8314,19 +8321,51 @@ WHERE g.conversation_id=? AND g.anchor_order>?
   /// replacing the whole local state is not a cross-device deletion intent.
   /// Draft conversations never reach this method (they are not persisted), so
   /// no tombstone is written for them.
-  Future<void> deleteConversation(String id) => composerDrafts.delete(
-    id,
-    deleteConversation: () async {
-      if (!await _deleteConversationRows(id)) return;
-      await _deleteSubagents(id);
-      await _acknowledgeIntentionalEmptyState();
-    },
-  );
+  Future<void> deleteConversation(
+    String id, {
+    RecycleOrigin origin = RecycleOrigin.local,
+    RecycleGroup? group,
+  }) async {
+    final captures = <RecycleConversationCapture>[];
+    await composerDrafts.delete(
+      id,
+      deleteConversation: () async {
+        final parent = await recycle?.captureConversationDeletion(
+          id,
+          origin: origin,
+          group: group,
+        );
+        if (parent != null) captures.add(parent);
+        if (!await _deleteConversationRows(id)) return;
+        await _deleteSubagents(
+          id,
+          captures: captures,
+          origin: origin,
+          group: group,
+        );
+        await _acknowledgeIntentionalEmptyState();
+      },
+    );
+    for (final capture in captures) {
+      recycle?.stageCapturedConversation(capture);
+    }
+  }
 
+  /// Removes the delegated conversations attached to [parentId].
+  ///
+  /// A supplied [captures] list means this is part of a conversation delete:
+  /// every child is itself a conversation, so it is captured as its own bin
+  /// entry (with the parent's [origin] and [group]) before its row goes. A
+  /// message edit passes no list: that cleanup happens inside a conversation
+  /// which survives, and ADR-0016 treats message-level deletion as an edit,
+  /// not a bin operation.
   Future<void> _deleteSubagents(
     String parentId, {
     Iterable<String>? messageIds,
     String? groupId,
+    List<RecycleConversationCapture>? captures,
+    RecycleOrigin origin = RecycleOrigin.local,
+    RecycleGroup? group,
   }) async {
     final children = await _db
         .customSelect(
@@ -8342,7 +8381,16 @@ WHERE g.conversation_id=? AND g.anchor_order>?
         )
         .get();
     for (final row in children) {
-      await _deleteConversationRows(row.read<String>('id'));
+      final childId = row.read<String>('id');
+      if (captures != null) {
+        final child = await recycle?.captureConversationDeletion(
+          childId,
+          origin: origin,
+          group: group,
+        );
+        if (child != null) captures.add(child);
+      }
+      await _deleteConversationRows(childId);
     }
   }
 

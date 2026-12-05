@@ -7,6 +7,7 @@ import com.cuplivo.cuplivo.workspace.WorkspacePlugin
 import com.cuplivo.cuplivo.scheduled.ScheduledTasks
 import com.cuplivo.cuplivo.input.CursorAnchorPlugin
 import com.cuplivo.cuplivo.input.NativeMessageInputPlugin
+import com.cuplivo.cuplivo.scheduled.ProactiveCareAlarms
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 
@@ -15,6 +16,7 @@ class KelivoApplication : Application() {
     val safeLaunch = SafeLaunchShortcut()
     val backgroundRuntime by lazy { BackgroundRuntime(this) }
     val scheduledTasks by lazy { ScheduledTasks(this) }
+    val proactiveCareAlarms by lazy { ProactiveCareAlarms(this) }
     val workspace by lazy { WorkspacePlugin(this) }
     val deviceTools by lazy { DeviceLocalToolsHandler(this) }
     internal lateinit var cursorAnchors: CursorAnchorPlugin
@@ -39,6 +41,7 @@ class KelivoApplication : Application() {
             messageInput = NativeMessageInputPlugin(this, messenger, cursorAnchors)
             backgroundRuntime.configure(messenger)
             scheduledTasks.configure(messenger)
+            proactiveCareAlarms.configure(messenger)
             workspace.configure(messenger)
             deviceTools.configure(messenger)
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())

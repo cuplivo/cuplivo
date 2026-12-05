@@ -265,6 +265,33 @@ class DefaultModelPage extends StatelessWidget {
             const SizedBox(height: 16),
             _buildCreationCard(context, settings, slot),
           ],
+          const SizedBox(height: 16),
+          _ModelCard(
+            icon: Lucide.HeartPulse,
+            title: l10n.defaultModelPageProactiveCareModelTitle,
+            subtitle: l10n.defaultModelPageProactiveCareModelSubtitle,
+            modelProvider: settings.proactiveCareDecisionModelProvider,
+            modelId: settings.proactiveCareDecisionModelId,
+            fallbackProvider: settings.currentModelProvider,
+            fallbackModelId: settings.currentModelId,
+            onReset: () async {
+              await settings.resetProactiveCareDecisionModel();
+            },
+            onPick: () async {
+              final sel = await showModelSelectorWithCurrentChatFallback(
+                context,
+                initialProviderKey: settings.proactiveCareDecisionModelProvider,
+                initialModelId: settings.proactiveCareDecisionModelId,
+                includeDecisionModels: true,
+              );
+              if (sel != null) {
+                await settings.setProactiveCareDecisionModel(
+                  sel.providerKey,
+                  sel.modelId,
+                );
+              }
+            },
+          ),
         ],
       ),
     );

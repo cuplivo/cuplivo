@@ -12697,6 +12697,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundWorking => 'Working';
 
   @override
+  String get backgroundCareLetter => 'Writing a letter';
+
+  @override
+  String get backgroundCareWorking => 'Preparing your letter';
+
+  @override
   String get backgroundTasks => 'Tasks';
 
   @override

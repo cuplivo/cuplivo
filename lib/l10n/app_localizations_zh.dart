@@ -20155,6 +20155,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pdfExportResultDone => '完成';
 
   @override
+  String get pdfExportResultSave => '保存 PDF';
+
+  @override
   String get sideDrawerMenuCopyLink => '复制链接';
 
   @override
@@ -42205,6 +42208,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pdfExportResultDone => '完成';
+
+  @override
+  String get pdfExportResultSave => '保存 PDF';
 
   @override
   String get sideDrawerMenuCopyLink => '复制链接';
@@ -64383,6 +64389,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pdfExportResultDone => '完成';
+
+  @override
+  String get pdfExportResultSave => '儲存 PDF';
 
   @override
   String get sideDrawerMenuCopyLink => '複製連結';

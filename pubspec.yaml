@@ -64,8 +64,17 @@ dependencies:
   crypto: ^3.0.3
   pointycastle: ^4.0.0
   hashlib: ^2.4.2
+  # Tailcat (ADR-0021): Dart bindings over Tailscale's tailcat library, used by
+  # remote sync as its tunnel transport and by the ds-hu remote-access plugin to
+  # expose a remote DeepSeek Harness over a tailnet address. The fork pins the
+  # upstream commit and the one Android interface registration patch; prebuilt
+  # native libraries come from its CI release.
+  libtailcat:
+    git:
+      url: https://github.com/cuplivo/libtailcat.git
+      ref: e2384d3024c64e669498d03e4593f353758fc341
   ffi: ^2.2.0
-  code_assets: ^1.2.1
+  code_assets: ^2.2.0
   hooks: ^2.2.0
   native_toolchain_c: ^0.19.2
   dio: 5.9.2
@@ -106,8 +115,8 @@ dependencies:
   syncfusion_flutter_pdf: ^31.2.5
   audioplayers: ^6.5.1
   record: ^7.1.1
-  # Keep this release for compatibility with our macOS 12 deployment target.
-  # Newer native binaries can require macOS 13.4/15.5 (see overrides below).
+  # Keep this release: newer native binaries require macOS 13.4/15.5, above the
+  # 13.0 floor libtailcat sets (ADR-0021); see the overrides below.
   sherpa_onnx: 1.12.20
   speech_to_text: ^7.4.0
   html: ^0.15.6

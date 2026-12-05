@@ -19,6 +19,7 @@ class SegmentedTabs extends StatelessWidget {
     required this.index,
     required this.onChanged,
     this.expand = true,
+    this.shrinkLabels = false,
     this.height = 40,
     this.enabled = true,
     this.radioGroup = false,
@@ -35,6 +36,14 @@ class SegmentedTabs extends StatelessWidget {
   final int index;
   final ValueChanged<int> onChanged;
   final bool expand;
+
+  /// Scales a label down to its segment instead of ending it in an ellipsis.
+  ///
+  /// For a control whose labels are a closed set the user is comparing, a
+  /// shortened word is a different word: two long labels on a narrow phone
+  /// ellipsize into the same "[Remote Sync (Ex…]", which tells the reader
+  /// nothing about which one they are choosing between.
+  final bool shrinkLabels;
   final double height;
   final bool enabled, radioGroup, compact, iconOnly, enableHaptics;
   final Color? backgroundColor,
@@ -127,7 +136,14 @@ class SegmentedTabs extends StatelessWidget {
           if (!iconOnly) const SizedBox(width: 6),
         ],
         if (!iconOnly || tab.icon == null)
-          if (expand) Flexible(child: label) else label,
+          if (!expand)
+            label
+          else if (shrinkLabels)
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: label),
+            )
+          else
+            Flexible(child: label),
       ],
     );
 

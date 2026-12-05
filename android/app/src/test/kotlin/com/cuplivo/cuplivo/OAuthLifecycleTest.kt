@@ -32,7 +32,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28, 35], application = OAuthLifecycleTest.TestApplication::class, manifest = Config.NONE)
 class OAuthLifecycleTest {
     private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-    private val redirect = "psyche.kelivo://mcp-oauth-callback/test"
+    // Derived from the registered constants: OAuthHandler validates the scheme
+    // and host, so a literal here would be the same drift one level up.
+    private val redirect = "${OAuthHandler.CALLBACK_SCHEME}://${OAuthHandler.CALLBACK_HOST}/test"
     private val sessions = mutableListOf<String>()
     private val browser = ComponentName("test.browser", "test.browser.CustomTabsService")
     private val application get() = activity.application as TestApplication
@@ -335,7 +337,7 @@ class OAuthLifecycleTest {
         assertEquals("https://auth.example.com/authorize?state=$id", launched.data.toString())
         assertEquals(authTab, launched.getBooleanExtra(AuthTabIntent.EXTRA_LAUNCH_AUTH_TAB, false))
         if (authTab) {
-            assertEquals("psyche.kelivo", launched.getStringExtra(AuthTabIntent.EXTRA_REDIRECT_SCHEME))
+            assertEquals(OAuthHandler.CALLBACK_SCHEME, launched.getStringExtra(AuthTabIntent.EXTRA_REDIRECT_SCHEME))
             OAuthHandler.completeAuthTab(id, Uri.parse("$redirect?code=ok&state=$id"))
         } else {
             assertTrue(OAuthHandler.handleCallback(Uri.parse("$redirect?code=ok&state=$id")))

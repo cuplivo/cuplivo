@@ -38,6 +38,8 @@ class _InterruptRetirement implements RestoreDurability {
 }
 
 void main() {
+  // The recovery path reaches `ServicesBinding` for its logger.
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpRecoverySnapshotPaths();
   late Directory root;
   setUp(

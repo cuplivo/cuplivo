@@ -1037,8 +1037,16 @@ class ComposerDraftStore extends ChangeNotifier {
         if (draft == null || suspended || _deleted.contains(id)) return true;
         final directory = await directoryFor(id);
         String ownedPath(String raw) {
+          // `ownFile` records the copy under `resolveForIo`'s spelling, which
+          // differs from `fix`'s for a Windows drive path (`fix` rewrites the
+          // separators to `/`), so the lookup has to accept both spellings or
+          // the private copy of an external image is never released.
           final fixed = SandboxPathResolver.fix(raw);
-          return p.normalize(_ownedPaths['$id\u0000$fixed'] ?? fixed);
+          final io = SandboxPathResolver.resolveForIo(raw);
+          final owned =
+              _ownedPaths['$id\u0000$fixed'] ??
+              (io == null ? null : _ownedPaths['$id\u0000$io']);
+          return p.normalize(owned ?? fixed);
         }
 
         for (final path in candidates.map(ownedPath).toSet()) {

@@ -26,6 +26,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowContentResolver
 import com.cuplivo.cuplivo.IncomingShareHandler
+import com.cuplivo.cuplivo.PosixHost
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -326,6 +327,7 @@ class WorkspaceDocumentsProviderTest {
 
     @Test
     fun hidesEscapingSymlinksWhileAllowingInternalLinks() {
+        PosixHost.assumeFileSystem()
         val root = workspace()
         File(root, "ok.txt").writeText("ok")
         Files.createSymbolicLink(File(root, "private").toPath(), appData.toPath())
@@ -336,6 +338,7 @@ class WorkspaceDocumentsProviderTest {
 
     @Test
     fun refusesRedirectedWorkspaceRoots() {
+        PosixHost.assumeFileSystem()
         val root = workspace()
         root.delete()
         Files.createSymbolicLink(root.toPath(), appData.toPath())

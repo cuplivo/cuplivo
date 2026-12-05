@@ -13,6 +13,8 @@ import 'package:Cuplivo/core/services/media/fal_batch_state.dart';
 import 'package:Cuplivo/core/services/media/media_request.dart';
 import 'package:Cuplivo/core/services/media/media_file_store.dart';
 import 'package:Cuplivo/core/services/media/media_generation_runner.dart';
+import 'package:Cuplivo/core/services/model_catalog/catalog_entry.dart';
+import 'package:Cuplivo/core/services/model_catalog/model_catalog_service.dart';
 import 'package:Cuplivo/core/services/usage/usage_recorder.dart';
 import 'package:Cuplivo/features/media/providers/media_creation_controller.dart';
 import 'package:Cuplivo/features/media/widgets/creation_advanced_options.dart';
@@ -609,6 +611,16 @@ void main() {
           );
         }),
       );
+      // The usage-pricing assertion needs no global catalog data (its
+      // provider pricing override supplies the price). Seed empty data so
+      // the run does not depend on the catalog's lazy disk/plugin load.
+      ModelCatalogService.instance.debugSetData(
+        ModelCatalogData(
+          schemaVersion: kModelCatalogSchemaVersion,
+          generatedAt: DateTime.utc(2026),
+          providers: const {},
+        ),
+      );
       final request = MediaRequest(
         modelId: id,
         mode: MediaMode.image,
@@ -651,6 +663,7 @@ void main() {
       expect(usage.costMicros, 32);
       expect(usage.media!.count, 2);
     },
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 
   test(

@@ -641,6 +641,7 @@ class HiveToSqliteMigrationService {
     LazyBox<ChatMessage>? messagesBox;
     LazyBox<dynamic>? toolEventsBox;
     var published = false;
+    var operationFailed = false;
     try {
       // Bind canonicalize to this process's app data root (refresh even if a
       // previous test/session left docsDir pointing elsewhere).
@@ -983,6 +984,7 @@ class HiveToSqliteMigrationService {
       );
       await _clearCompletedAttemptState();
     } catch (error, stackTrace) {
+      operationFailed = true;
       _logLine('$error');
       _logLine(stackTrace.toString());
       _publishStatus(
@@ -1003,6 +1005,8 @@ class HiveToSqliteMigrationService {
       );
       rethrow;
     } finally {
+      Object? cleanupError;
+      StackTrace? cleanupStackTrace;
       try {
         await repo?.close();
         await conversationsBox?.close();
@@ -1013,8 +1017,17 @@ class HiveToSqliteMigrationService {
             File('${decision.sqliteFile.path}.migrating'),
           );
         }
+      } catch (error, stackTrace) {
+        cleanupError = error;
+        cleanupStackTrace = stackTrace;
       } finally {
         _operationInProgress = false;
+      }
+      if (cleanupError != null) {
+        _logLine('cleanup failed after migration: $cleanupError');
+        if (!operationFailed) {
+          Error.throwWithStackTrace(cleanupError, cleanupStackTrace!);
+        }
       }
     }
   }
@@ -1868,7 +1881,7 @@ class HiveToSqliteMigrationService {
       final sidecar = File('${databaseFile.path}$suffix');
       if (await FileSystemEntity.type(sidecar.path, followLinks: false) !=
           FileSystemEntityType.notFound) {
-        await sidecar.delete();
+        await _deleteWithWindowsRetry(sidecar);
       }
     }
   }
@@ -1879,9 +1892,29 @@ class HiveToSqliteMigrationService {
   static Future<void> _deleteSqliteFamilyStatic(File file) async {
     for (final suffix in ['', '-wal', '-shm', '-journal']) {
       final target = File('${file.path}$suffix');
-      if (await FileSystemEntity.type(target.path, followLinks: false) !=
+      if (await FileSystemEntity.type(target.path, followLinks: false) ==
           FileSystemEntityType.notFound) {
-        await target.delete();
+        continue;
+      }
+      await _deleteWithWindowsRetry(target);
+    }
+  }
+
+  static Future<void> _deleteWithWindowsRetry(File file) async {
+    // A just-closed SQLite handle, a Windows indexer or a scanner can hold
+    // the just-written database family briefly; wait for the handle rather
+    // than treating a transient sharing violation as a failed migration.
+    const waits = [50, 100, 200, 400, 800, 1600, 3200, 6400, 12800];
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await file.delete();
+        return;
+      } on FileSystemException catch (error) {
+        // 32 = ERROR_SHARING_VIOLATION, 33 = ERROR_LOCK_VIOLATION.
+        final code = error.osError?.errorCode;
+        final retryable = Platform.isWindows && (code == 32 || code == 33);
+        if (!retryable || attempt >= waits.length) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: waits[attempt]));
       }
     }
   }

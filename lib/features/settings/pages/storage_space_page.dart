@@ -43,6 +43,7 @@ import '../widgets/storage_contents_list.dart';
 import '../widgets/windows_data_directory_tile.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
+import 'package:path/path.dart' as p;
 
 Set<String>? _conversationIdsOrNull(BuildContext context) {
   try {
@@ -2910,7 +2911,10 @@ class _UploadManagerState extends State<_UploadManager> {
                 final e = entries[index];
                 final selected = _selectMode && _selected.containsKey(e.path);
                 return _ImageTile(
-                  key: ValueKey('storage-image-${e.path}'),
+                  // The scan hands back the on-disk spelling, which differs
+                  // from the fixture's only in its separators; the key is
+                  // where the two have to agree.
+                  key: ValueKey('storage-image-${p.normalize(e.path)}'),
                   entry: e,
                   selected: selected,
                   selectable: _canSelect(e),

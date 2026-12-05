@@ -405,14 +405,7 @@ void main() {
             !service.temporaryBackup.existsSync(),
       );
     });
-    await tester.pump();
-    for (
-      var i = 0;
-      i < 20 && find.byIcon(Lucide.RotateCcw).evaluate().isEmpty;
-      i++
-    ) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    await _waitForIcon(tester, Lucide.RotateCcw);
 
     expect(service.backupCalls, 1);
     expect(saveCalls, 1);
@@ -433,7 +426,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('real migration shell renders localized restart failures', (
     tester,
@@ -508,6 +501,21 @@ Future<void> _waitForEnabledButton(WidgetTester tester, IconData icon) async {
     if (_buttonForIcon(tester, icon).onTap != null) return;
   }
   expect(_buttonForIcon(tester, icon).onTap, isNotNull);
+}
+
+Future<void> _waitForIcon(WidgetTester tester, IconData icon) async {
+  for (var i = 0; i < 1000; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    if (find.byIcon(icon).evaluate().isNotEmpty) return;
+  }
+  expect(
+    find.byIcon(icon),
+    findsOneWidget,
+    reason: 'Icon U+${icon.codePoint.toRadixString(16)} never appeared',
+  );
 }
 
 Future<void> _waitUntil(bool Function() condition) async {

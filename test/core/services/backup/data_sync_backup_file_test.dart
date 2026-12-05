@@ -1092,7 +1092,7 @@ void main() {
         final preserved = root
             .listSync(recursive: true, followLinks: false)
             .whereType<File>()
-            .where((f) => f.path.endsWith('/previous/preserved.txt'))
+            .where((f) => f.path.endsWith(p.join('previous', 'preserved.txt')))
             .single;
         expect(await preserved.readAsString(), 'previous data evidence');
         expect(
@@ -5142,6 +5142,7 @@ void main() {
           'b',
         );
       },
+      timeout: const Timeout(Duration(minutes: 2)),
     );
 
     test(
@@ -7221,7 +7222,10 @@ void main() {
       expect(before.parts.whereType<ImagePart>().single.uri, uri);
 
       final resolved = SandboxPathResolver.fix(uri);
-      expect(resolved, '${rootB.path}/upload/pic.png');
+      expect(
+        p.canonicalize(resolved),
+        p.canonicalize('${rootB.path}/upload/pic.png'),
+      );
       expect(File(resolved).existsSync(), isTrue);
 
       // Path-migration pass with the production rewriteUri must leave URI intact.

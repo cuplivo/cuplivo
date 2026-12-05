@@ -1,5 +1,6 @@
 package com.cuplivo.cuplivo.workspace
 
+import com.cuplivo.cuplivo.PosixHost
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,7 @@ import org.junit.Test
 class ProotArgvTest {
     @Test
     fun execArgvMatchesGoldenString() {
+        PosixHost.assumeFileSystem()
         val launch = ProotCommand.build(
             nativeLibDir = File("/nativelib"),
             rootfsDir = File("/data/rootfs"),
@@ -88,6 +90,7 @@ class ProotArgvTest {
 
     @Test
     fun readOnlyPreferenceUsesUnmodifiedProotForExecAndPty() {
+        PosixHost.assumeFileSystem()
         for (command in listOf("echo hello", null)) {
             val binds = listOf(BindMount("/storage/My Notes", "/mounts/Notes", true))
             validateExternalMounts(binds)
@@ -113,6 +116,7 @@ class ProotArgvTest {
 
     @Test
     fun kernelCompatibilityAppliesToExecAndPtyWithoutChangingGuestCommand() {
+        PosixHost.assumeFileSystem()
         for (release in listOf("4.19.198-28701120-abA135FXXSEEZB2", "6.1.128-android14")) {
             for (command in listOf("date +%s", null)) {
                 val launch = ProotCommand.build(

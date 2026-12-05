@@ -28,6 +28,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../support/business_test_harness.dart';
 import '../../../../support/markdown_render_helpers.dart';
+import '../../../../support/temp_directory_cleanup.dart';
 
 const _pngBytes = <int>[
   0x89,
@@ -232,10 +233,13 @@ void main() {
     tempDir = Directory.systemTemp.createTempSync('kelivo_preview_');
   });
 
-  tearDown(() {
-    if (tempDir.existsSync()) {
-      tempDir.deleteSync(recursive: true);
-    }
+  tearDown(() async {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    // The preview keeps its file reader open past the test, so the unlink can
+    // never win on Windows; the directory stays for the OS to reclaim.
+    await deleteDirectoryWhenReleased(tempDir, keepLockedLeftovers: true);
   });
 
   test('classifies preview kind by extension and content sniff', () async {

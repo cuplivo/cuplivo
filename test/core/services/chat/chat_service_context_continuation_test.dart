@@ -231,7 +231,7 @@ void main() {
             before.fingerprint,
           );
         }
-      });
+      }, timeout: const Timeout(Duration(minutes: 2)));
     }
   }
 

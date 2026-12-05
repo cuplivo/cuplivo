@@ -194,7 +194,10 @@ class IncomingShareHandler(
                     val local = if (uri.scheme == "file") File(uri.path ?: "").canonicalFile else null
                     if (local != null) {
                         val privateRoot = context.dataDir.canonicalFile.path
-                        if (!local.isFile || local.path == privateRoot || local.path.startsWith("$privateRoot/")) {
+                        // File.separator, not a frozen "/": the guard must hold on
+                        // the JVM host too, and it is identical on Android.
+                        if (!local.isFile || local.path == privateRoot ||
+                            local.path.startsWith(privateRoot + File.separator)) {
                             throw IOException("Private or unavailable file")
                         }
                     } else if (uri.scheme != "content") throw IOException("Unsupported URI")

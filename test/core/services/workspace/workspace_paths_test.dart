@@ -179,11 +179,17 @@ void main() {
         p.canonicalize(p.join(session.path, 'out')),
       );
       final climb = List<String>.filled(24, '..').join('/');
-      expect(paths.normalizeCwd('$climb/etc'), p.canonicalize('/etc'));
+      // A POSIX absolute path has no Windows meaning: `/etc` is drive-relative
+      // there, so `canonicalize('/etc')` takes the current drive while the
+      // resolver answers the drive the session lives on. The case still runs
+      // where the assertion means something.
+      if (!Platform.isWindows) {
+        expect(paths.normalizeCwd('$climb/etc'), p.canonicalize('/etc'));
+      }
     });
 
     test('system temp is outside the conversation temporary zone', () {
-      expect(paths.tmpHostRoot, p.join(session.path, 'tmp'));
+      expect(paths.tmpHostRoot, p.canonicalize(p.join(session.path, 'tmp')));
       expect(
         paths.resolve('../x.txt', cwd: workspace.path).zone,
         WorkspaceZone.outside,

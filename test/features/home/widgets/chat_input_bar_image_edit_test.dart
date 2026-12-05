@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:image/image.dart' as image;
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:Cuplivo/core/models/chat_input_data.dart';
 import 'package:Cuplivo/core/models/composer_draft.dart';
@@ -24,6 +25,7 @@ import 'package:Cuplivo/features/chat/pages/image_editor_page.dart';
 import 'package:Cuplivo/features/chat/pages/image_viewer_page.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import '../../../support/business_test_harness.dart';
+import '../../../support/temp_directory_cleanup.dart';
 
 class _Picker extends ImagePickerPlatform {
   _Picker(this.gallery, this.camera);
@@ -78,7 +80,7 @@ void main() {
   });
   tearDown(() async {
     PathProviderPlatform.instance = previous;
-    await dir.delete(recursive: true);
+    await deleteDirectoryWhenReleased(dir, keepLockedLeftovers: true);
   });
   Future<void> drain(WidgetTester tester, {bool Function()? done}) async {
     for (var i = 0; i < 80; i++) {
@@ -411,7 +413,10 @@ void main() {
       final viewer = tester.widget<ImageViewerPage>(
         find.byType(ImageViewerPage),
       );
-      expect(viewer.images, [paths[0], paths[2]]);
+      expect(viewer.images.map(p.normalize), [
+        p.normalize(paths[0]),
+        p.normalize(paths[2]),
+      ]);
       expect(viewer.initialIndex, 1);
       await tester.tap(find.byTooltip('Close preview'));
       await tester.pumpAndSettle();
@@ -654,7 +659,7 @@ void main() {
       final saved = draft.images.single;
       expect(saved.path, isNot(paths[0]));
       expect(saved.quality, ImageUploadQuality.saver);
-      expect(saved.sourcePath, paths[0]);
+      expect(p.normalize(saved.sourcePath!), p.normalize(paths[0]));
       expect(saved.sourceIsOriginal, isFalse);
       media.restoreDraft(draft);
       await tester.pumpAndSettle();
@@ -794,8 +799,8 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(
-        media.snapshotDraft(text.text).images.single.sourcePath,
-        source.path,
+        p.normalize(media.snapshotDraft(text.text).images.single.sourcePath!),
+        p.normalize(source.path),
       );
       await tester.tap(find.byKey(const ValueKey('chat-input-image-remove:0')));
       await drain(tester, done: () => !source.existsSync());

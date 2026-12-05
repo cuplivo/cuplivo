@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
+import 'package:path/path.dart' as p;
 
 AttachmentReferenceReader _workerReader(SendPort appIsolate, String? path) =>
     () {
@@ -69,7 +70,11 @@ void main() {
       addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
       final typed = await session.classifyImages();
       expect(
-        typed.images.singleWhere((e) => e.path == ambiguous.path).imageKind,
+        typed.images
+            .singleWhere(
+              (e) => p.normalize(e.path) == p.normalize(ambiguous.path),
+            )
+            .imageKind,
         StorageImageKind.chat,
       );
       expect(identical(await session.classifyImages(), typed), isTrue);
@@ -84,7 +89,9 @@ void main() {
       ]);
       final updated = await session.classifyImages();
       expect(
-        updated.images.singleWhere((e) => e.path == chat.path).imageKind,
+        updated.images
+            .singleWhere((e) => p.normalize(e.path) == p.normalize(chat.path))
+            .imageKind,
         StorageImageKind.avatar,
       );
     },
@@ -225,8 +232,8 @@ void main() {
         includeUploadFiles: true,
       );
       final files = report.uploads;
-      expect(files.images.single.path, photo.path);
-      expect(files.files.single.path, pdf.path);
+      expect(p.normalize(files.images.single.path), p.normalize(photo.path));
+      expect(p.normalize(files.files.single.path), p.normalize(pdf.path));
       expect(files.files.single.bytes, await pdf.length());
       expect(files.files.single.modifiedAt, (await pdf.stat()).modified);
       expect(files.files.single.isInUse, isNull);

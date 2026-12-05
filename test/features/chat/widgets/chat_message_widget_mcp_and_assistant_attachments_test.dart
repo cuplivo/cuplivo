@@ -6,6 +6,7 @@ import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'dart:convert';
 
 import "../../../support/business_test_harness.dart";
+import '../../../support/temp_directory_cleanup.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
@@ -22,6 +23,7 @@ import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -647,7 +649,8 @@ more text
       PathProviderPlatform.instance = FakePathProviderPlatform(root!.path);
       addTearDown(() async {
         PathProviderPlatform.instance = previous;
-        await root.delete(recursive: true);
+        // The open image viewer can still hold its cached files in an image decoder.
+        await deleteDirectoryWhenReleased(root, keepLockedLeftovers: true);
       });
       final small = UriData.parse(_tinyPngDataUri).contentAsBytes();
       final images = [
@@ -711,7 +714,10 @@ more text
       final page = tester.widget<ImageViewerPage>(find.byType(ImageViewerPage));
       expect(page.images, hasLength(2));
       expect(
-        page.images.every((src) => src.startsWith('${root.path}/cache/')),
+        page.images.every(
+          (src) =>
+              p.isWithin(p.normalize('${root.path}/cache'), p.normalize(src)),
+        ),
         isTrue,
       );
       for (var i = 0; i < 2; i++) {

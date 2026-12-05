@@ -15,6 +15,11 @@ const _downloadTimeout = Duration(seconds: 10);
 const _connectAttemptTimeout = Duration(seconds: 2);
 const _maxRedirects = 3;
 
+/// The exit-proxy environment image downloads read. Tests point it at an empty
+/// map to describe a host without one; a proxy configured in SettingsProvider
+/// still has its own answer.
+Map<String, String> workspaceImageProxyEnvironment = Platform.environment;
+
 Future<Uint8List> downloadWorkspaceImage(
   Uri uri, {
   required void Function() checkAccess,
@@ -86,7 +91,10 @@ Future<ConnectionTask<Socket>> _connectToPublicAddress(
   Future<Socket> connect() async {
     final Uri? proxy;
     try {
-      proxy = SettingsProvider.proxyForUrl(uri);
+      proxy = SettingsProvider.proxyForUrl(
+        uri,
+        environment: workspaceImageProxyEnvironment,
+      );
     } on FormatException {
       throw const ToolImageException(
         'Invalid proxy address for image download',

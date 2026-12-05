@@ -19,6 +19,7 @@ import 'package:Cuplivo/utils/mcp_structured_image.dart';
 import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
+import 'package:path/path.dart' as p;
 
 AttachmentReferenceReader _temporaryPhoto(String uri) =>
     () => {
@@ -42,7 +43,7 @@ void main() {
   Future<StorageFileEntry> list() async =>
       (await StorageUsageService.listUploadEntries(
         images: true,
-      )).singleWhere((e) => e.path == photo.path);
+      )).singleWhere((e) => p.normalize(e.path) == p.normalize(photo.path));
   Future<ChatMessage> message(
     String title,
     List<MessagePart> parts, {
@@ -96,7 +97,7 @@ void main() {
       final entries = (await StorageUsageService.readUploadFiles()).images;
       var reviews = 0;
       final result = (await StorageUsageService.removeChatImages(
-        entries.where((e) => e.path != keep.path),
+        entries.where((e) => p.normalize(e.path) != p.normalize(keep.path)),
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
           reviews++;
@@ -106,7 +107,11 @@ void main() {
         },
       ))!;
       expect(reviews, 1);
-      expect(result.paths, {photo.path, second.path, unused.path});
+      expect(result.paths, {
+        p.normalize(photo.path),
+        p.normalize(second.path),
+        p.normalize(unused.path),
+      });
       expect(result.conversations, {c.id, fork.id});
       expect(result.changedRevisions, hasLength(2));
       for (final id in result.changedRevisions) {
@@ -140,7 +145,7 @@ void main() {
           return true;
         },
       ))!;
-      expect(result.paths, {other.path});
+      expect(result.paths, {p.normalize(other.path)});
       expect(photo.existsSync(), isTrue);
     },
   );
@@ -413,7 +418,7 @@ void main() {
           return true;
         },
       );
-      expect(result!.paths, {photo.path});
+      expect(result!.paths, {p.normalize(photo.path)});
       expect((await repo.getMessage(msg.id))!.content, 'open (Image deleted)');
     },
   );
@@ -693,7 +698,7 @@ void main() {
         },
       );
       expect(removed!.conversations, {intended.conversationId});
-      expect(removed.paths, {photo.path});
+      expect(removed.paths, {p.normalize(photo.path)});
       final asset = await fixture.database
           .customSelect("SELECT path FROM asset_rows WHERE id='shared'")
           .getSingle();

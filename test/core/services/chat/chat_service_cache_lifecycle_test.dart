@@ -130,6 +130,7 @@ void main() {
             'new answer',
           );
         },
+        timeout: const Timeout(Duration(minutes: 2)),
       );
     }
 

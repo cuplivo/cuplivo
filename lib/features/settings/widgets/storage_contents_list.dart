@@ -152,8 +152,15 @@ class StorageContentsList extends StatelessWidget {
                   ?.where(
                     (item) =>
                         item.status == GenerationItemStatus.ready &&
-                        SandboxPathResolver.resolveForIo(item.path) ==
-                            file.path,
+                        // The listing and the controller spell one file two
+                        // ways (`'…/x.png'` against `'…\x.png'`), and a raw
+                        // `==` then never matches on Windows, so the artwork
+                        // opened in the file preview instead of its lightbox.
+                        SandboxPathResolver.dedupeKey(
+                              SandboxPathResolver.resolveForIo(item.path) ??
+                                  item.path,
+                            ) ==
+                            SandboxPathResolver.dedupeKey(file.path),
                   )
                   .firstOrNull;
               if (artwork != null) {

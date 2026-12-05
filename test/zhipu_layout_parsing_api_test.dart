@@ -9,6 +9,8 @@ import 'package:Cuplivo/core/services/api/chat_api_service.dart';
 import 'package:Cuplivo/core/services/api/providers/zhipu_layout_parsing.dart';
 import 'package:Cuplivo/core/services/api/stream/stream_chunk.dart';
 
+import 'support/temp_directory_cleanup.dart';
+
 ProviderConfig _config(
   String baseUrl, {
   String id = 'Zhipu AI',
@@ -206,7 +208,7 @@ void main() {
 
     test('encodes local files as data URIs', () async {
       final dir = await Directory.systemTemp.createTemp('kelivo_glm_ocr_');
-      addTearDown(() => dir.delete(recursive: true));
+      addTearDown(() => deleteDirectoryWhenReleased(dir));
       final file = File('${dir.path}/sample.png');
       await file.writeAsBytes(const [1, 2, 3, 4]);
 
@@ -227,6 +229,14 @@ void main() {
     });
 
     test('does not reroute non-official hosts to layout_parsing', () async {
+      final dir = await Directory.systemTemp.createTemp('kelivo_glm_ocr_');
+      addTearDown(() => deleteDirectoryWhenReleased(dir));
+      final image = File('${dir.path}/sample.png');
+      await image.writeAsBytes(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        ),
+      );
       late Uri requestUri;
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
@@ -252,9 +262,7 @@ void main() {
         messages: const [
           {'role': 'user', 'content': 'ocr'},
         ],
-        userImagePaths: const [
-          'https://cdn.bigmodel.cn/static/logo/introduction.png',
-        ],
+        userImagePaths: [image.path],
         ocrActive: true,
       );
 

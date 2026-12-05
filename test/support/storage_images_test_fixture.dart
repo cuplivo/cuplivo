@@ -14,6 +14,7 @@ import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/utils/app_directories.dart';
 import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
+import 'temp_directory_cleanup.dart';
 
 class StorageImagesFixture {
   StorageImagesFixture._(this.root, this.database, this.previousPaths)
@@ -68,7 +69,8 @@ class StorageImagesFixture {
     await database.close();
     PathProviderPlatform.instance = previousPaths;
     SandboxPathResolver.debugSetDirs();
-    await root.delete(recursive: true);
+    // The usage service keeps a reader open past `dispose()` on Windows.
+    await deleteDirectoryWhenReleased(root, keepLockedLeftovers: true);
   }
 }
 

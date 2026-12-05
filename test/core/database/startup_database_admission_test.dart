@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:path/path.dart' as p;
 
 import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/database_installation_gate.dart';
@@ -240,7 +241,10 @@ void main() {
       var triedDuringBackup = false;
       final durability = FaultDurability()
         ..onSync = (copy) async {
-          if (copy.path != '${file.path}.upgrade-copy.tmp') return;
+          if (p.normalize(copy.path) !=
+              p.normalize('${file.path}.upgrade-copy.tmp')) {
+            return;
+          }
           final writer = sqlite.sqlite3.open(file.path);
           try {
             expect(

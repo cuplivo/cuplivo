@@ -27,15 +27,24 @@ import 'package:Cuplivo/shared/widgets/ios_tile_button.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
+import 'package:path/path.dart' as p;
 
-Future<void> _until(WidgetTester tester, bool Function() ready) async {
-  for (var i = 0; i < 500 && !ready(); i++) {
+Future<void> _until(
+  WidgetTester tester,
+  bool Function() ready, {
+  String? description,
+}) async {
+  for (var i = 0; i < 1000 && !ready(); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump(const Duration(milliseconds: 20));
   }
-  expect(ready(), isTrue);
+  expect(
+    ready(),
+    isTrue,
+    reason: description == null ? null : '$description never became ready',
+  );
 }
 
 Future<void> _showUsage(WidgetTester tester) async {
@@ -45,26 +54,59 @@ Future<void> _showUsage(WidgetTester tester) async {
   await tester.pump();
 }
 
-Widget _storagePage(StorageImagesFixture fixture, {ChatService? chat}) =>
-    MultiProvider(
-      providers: [
-        Provider<BusinessRepository>.value(
-          value: BusinessRepository(fixture.database),
-        ),
-        if (chat != null)
-          ChangeNotifierProvider<ChatService>.value(value: chat),
-        ChangeNotifierProvider(
-          create: (_) => SettingsProvider(fixture.preferences),
-        ),
-      ],
-      child: MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (_, child) => AppSnackBarOverlay(child: child!),
-        home: const StorageSpacePage(),
-      ),
+Future<void> _pumpStoragePage(
+  WidgetTester tester,
+  StorageImagesFixture fixture, {
+  ChatService? chat,
+}) async {
+  final settings = SettingsProvider(fixture.preferences);
+  Object? loadError;
+  var loaded = false;
+  unawaited(
+    settings.loaded.then<void>(
+      (_) {
+        loaded = true;
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        loadError = error;
+      },
+    ),
+  );
+  await tester.pumpWidget(
+    _storagePage(fixture, chat: chat, settings: settings),
+  );
+  for (var i = 0; i < 1000 && !loaded && loadError == null; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  if (loadError != null) throw loadError!;
+  expect(loaded, isTrue, reason: 'SettingsProvider did not finish loading');
+}
+
+Widget _storagePage(
+  StorageImagesFixture fixture, {
+  ChatService? chat,
+  SettingsProvider? settings,
+}) => MultiProvider(
+  providers: [
+    Provider<BusinessRepository>.value(
+      value: BusinessRepository(fixture.database),
+    ),
+    if (chat != null) ChangeNotifierProvider<ChatService>.value(value: chat),
+    ChangeNotifierProvider(
+      create: (_) => settings ?? SettingsProvider(fixture.preferences),
+    ),
+  ],
+  child: MaterialApp(
+    locale: const Locale('zh'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    builder: (_, child) => AppSnackBarOverlay(child: child!),
+    home: const StorageSpacePage(),
+  ),
+);
 
 AttachmentReferenceReader _waitForGalleryScan(String started, String release) =>
     () {
@@ -105,7 +147,7 @@ void main() {
         {'id': 'broken', 'name': 'Assistant'},
       ]);
     });
-    await tester.pumpWidget(_storagePage(fixture));
+    await _pumpStoragePage(tester, fixture);
     await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
     await tester.tap(find.text('图片').last);
     await tester.pumpAndSettle();
@@ -150,7 +192,7 @@ void main() {
       active: () => false,
     );
     addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
-    await tester.pumpWidget(_storagePage(fixture));
+    await _pumpStoragePage(tester, fixture);
     await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
     await tester.tap(find.text('图片').last);
     await tester.pumpAndSettle();
@@ -185,7 +227,7 @@ void main() {
         await fixture.message([ImagePart(uri: photo.path)]);
         return photo;
       }))!;
-      await tester.pumpWidget(_storagePage(fixture));
+      await _pumpStoragePage(tester, fixture);
       await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
       await tester.tap(find.text('图片').last);
       await _showUsage(tester);
@@ -250,11 +292,15 @@ void main() {
           active: () => false,
         );
         addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
-        await tester.pumpWidget(_storagePage(fixture));
+        await _pumpStoragePage(tester, fixture);
         await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
         if (!desktop) await tester.tap(find.text('图片').last);
-        final a = find.byKey(ValueKey('storage-image-${files.first.path}'));
-        final b = find.byKey(ValueKey('storage-image-${files[1].path}'));
+        final a = find.byKey(
+          ValueKey('storage-image-${p.normalize(files.first.path)}'),
+        );
+        final b = find.byKey(
+          ValueKey('storage-image-${p.normalize(files[1].path)}'),
+        );
         await _until(tester, () => find.text('使用情况').evaluate().isNotEmpty);
         await tester.pumpAndSettle();
         final gallery = find.byType(CustomScrollView).last;
@@ -336,7 +382,7 @@ void main() {
         final events = <ChatNavigationAction>[];
         final sub = ChatActionBus.instance.navigationStream.listen(events.add);
         addTearDown(sub.cancel);
-        await tester.pumpWidget(_storagePage(fixture, chat: chat));
+        await _pumpStoragePage(tester, fixture, chat: chat);
         await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
         if (!desktop) await tester.tap(find.text('图片').last);
         await _showUsage(tester);
@@ -390,7 +436,7 @@ void main() {
           active: () => false,
         );
         addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
-        await tester.pumpWidget(_storagePage(fixture));
+        await _pumpStoragePage(tester, fixture);
         await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
         // Exclude the preferences provider's startup writes from this cache check.
         final settings = tester
@@ -448,7 +494,7 @@ void main() {
           tester,
           () =>
               find
-                  .byKey(ValueKey('storage-image-${photo.path}'))
+                  .byKey(ValueKey('storage-image-${p.normalize(photo.path)}'))
                   .evaluate()
                   .isNotEmpty &&
               find.text('未使用').evaluate().isNotEmpty,
@@ -473,7 +519,7 @@ void main() {
       final file = (await tester.runAsync(
         () => fixture.file('upload/icon.dat'),
       ))!;
-      await tester.pumpWidget(_storagePage(fixture));
+      await _pumpStoragePage(tester, fixture);
       await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
       await tester.tap(find.text('文件').last);
       await _until(tester, () => find.text('未使用').evaluate().isNotEmpty);
@@ -527,7 +573,7 @@ void main() {
       await chat.runAssetMaintenance();
     });
     addTearDown(chat.close);
-    await tester.pumpWidget(_storagePage(fixture, chat: chat));
+    await _pumpStoragePage(tester, fixture, chat: chat);
     await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
     await tester.tap(find.text('文件').last);
     await _until(tester, () => find.text('暂无内容').evaluate().isNotEmpty);
@@ -592,7 +638,7 @@ void main() {
         await fixture.message([part]);
         await setPayload('private message content');
       });
-      await tester.pumpWidget(_storagePage(fixture));
+      await _pumpStoragePage(tester, fixture);
       await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
       await tester.tap(find.text('文件').last);
       await _until(tester, () => find.text('复制错误详情').evaluate().isNotEmpty);
@@ -706,12 +752,14 @@ void main() {
             expectedSizes[file] = expectedSize;
           }
         });
-        await tester.pumpWidget(_storagePage(fixture));
+        await _pumpStoragePage(tester, fixture);
         await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
         if (!desktop) await tester.tap(find.text('图片').last);
 
         for (final sample in expectedSizes.entries) {
-          final tile = find.byKey(ValueKey('storage-image-${sample.key.path}'));
+          final tile = find.byKey(
+            ValueKey('storage-image-${p.normalize(sample.key.path)}'),
+          );
           final pixels = find.descendant(
             of: tile,
             matching: find.byType(RawImage),
@@ -754,7 +802,7 @@ void main() {
             {'id': 'a', 'name': 'A', 'avatar': active.path},
           ]);
         });
-        await tester.pumpWidget(_storagePage(fixture));
+        await _pumpStoragePage(tester, fixture);
         await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
         expect(find.text('助手'), findsNothing);
         if (!desktop) {
@@ -767,11 +815,10 @@ void main() {
         await tester.tap(toolType);
         await _until(tester, () => find.text('共 1 项').evaluate().isNotEmpty);
         expect(find.text('使用中'), findsNothing);
-        final toolImage = find.byKey(
-          ValueKey(
-            'storage-image-${fixture.root.path}/images/mcp_img_preview.png',
-          ),
+        final toolImagePath = p.normalize(
+          '${fixture.root.path}/images/mcp_img_preview.png',
         );
+        final toolImage = find.byKey(ValueKey('storage-image-$toolImagePath'));
         expect(toolImage, findsOneWidget);
         await _showUsage(tester);
         await _until(tester, () => find.text('未使用').evaluate().isNotEmpty);
@@ -817,7 +864,9 @@ void main() {
         );
         await filter('头像与背景');
         expect(find.text('共 2 项'), findsOneWidget);
-        final activeTile = find.byKey(ValueKey('storage-image-${active.path}'));
+        final activeTile = find.byKey(
+          ValueKey('storage-image-${p.normalize(active.path)}'),
+        );
         expect(
           find.descendant(of: activeTile, matching: find.byType(IosCheckbox)),
           findsNothing,
@@ -880,6 +929,14 @@ void main() {
         expect(find.text('头像与背景'), findsOneWidget);
         AppSnackBarManager().dismissAll();
         await tester.pump(const Duration(seconds: 3));
+        // The directory-change debounce starts image classification in real
+        // async after the timer fires; pumpAndSettle alone cannot let that
+        // work finish. Poll until its progress indicator has cleared.
+        await _until(
+          tester,
+          () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+          description: 'the image classification spinner to clear',
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         tester.view.physicalSize = Size(desktop ? 1200 : 400, 320);

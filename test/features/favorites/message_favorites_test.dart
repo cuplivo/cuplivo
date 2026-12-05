@@ -28,6 +28,7 @@ import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:Cuplivo/utils/safe_resize_image.dart';
 
 import '../../support/business_test_harness.dart';
+import '../../support/temp_directory_cleanup.dart';
 
 final _day = DateTime(2026, 11, 28, 9);
 const _onePixelPng =
@@ -108,7 +109,10 @@ class _Fixture {
         message('c1', 'c', 'Day one: Asakusa.'),
       ]);
       final directory = Directory.systemTemp.createTempSync('favorites_');
-      addTearDown(() => directory.deleteSync(recursive: true));
+      // The open image widget still holds the cover file when teardown runs.
+      addTearDown(
+        () => deleteDirectoryWhenReleased(directory, keepLockedLeftovers: true),
+      );
       fixture.cover = File('${directory.path}/cover.png')
         ..writeAsBytesSync(base64Decode(_onePixelPng));
       await put('d', 'Weekly report', [

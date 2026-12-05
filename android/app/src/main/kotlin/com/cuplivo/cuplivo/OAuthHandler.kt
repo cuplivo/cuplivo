@@ -20,8 +20,10 @@ import java.lang.ref.WeakReference
 
 internal object OAuthHandler {
     private const val CHANNEL_NAME = "app.oauth"
-    private const val CALLBACK_SCHEME = "com.cuplivo.cuplivo"
-    private const val CALLBACK_HOST = "mcp-oauth-callback"
+    // internal: the test fixture derives its redirect URI from these instead of
+    // restating them, so a rebrand cannot leave the two spelling different schemes.
+    internal const val CALLBACK_SCHEME = "com.cuplivo.cuplivo"
+    internal const val CALLBACK_HOST = "mcp-oauth-callback"
     private const val BROWSER_BIND_TIMEOUT_MS = 1000L
 
     private var authorizationUri: Uri? = null

@@ -185,8 +185,8 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
       expect(
-        approval.pendingRequests.single.realTarget,
-        original.resolveSymbolicLinksSync(),
+        p.canonicalize(approval.pendingRequests.single.realTarget!),
+        p.canonicalize(original.resolveSymbolicLinksSync()),
       );
       link.deleteSync();
       link.createSync(other.path);
@@ -307,7 +307,7 @@ void main() {
     'system temp and sibling sessions are not implicitly authorized',
     () async {
       final paths = ctx().paths;
-      expect(paths.tmpHostRoot, p.join(session.path, 'tmp'));
+      expect(paths.tmpHostRoot, p.canonicalize(p.join(session.path, 'tmp')));
       final sibling = File(p.join(root.path, 'sibling.txt'))
         ..writeAsStringSync(marker);
       final result = ClientToolResult.fromHandler(

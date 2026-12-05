@@ -174,6 +174,11 @@ void main() {
     late Completer<void> received;
 
     setUp(() async {
+      final originalImageProxyEnvironment = workspaceImageProxyEnvironment;
+      workspaceImageProxyEnvironment = const {};
+      addTearDown(
+        () => workspaceImageProxyEnvironment = originalImageProxyEnvironment,
+      );
       requests = [];
       received = Completer<void>();
       final image = img.Image(width: 9, height: 5);

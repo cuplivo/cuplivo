@@ -454,6 +454,12 @@ class McpProvider extends ChangeNotifier {
   bool get supportsStdioWorkspaceBinding =>
       !kIsWeb && !_isDesktopPlatform() && workspaces != null;
 
+  /// True while a reconnect is in flight. Callers that are about to change the
+  /// workspace again can wait for it to settle instead of losing the update.
+  @visibleForTesting
+  bool get hasPendingReconnect =>
+      _connections.values.any((state) => state.reconnectFuture != null);
+
   void _onWorkspacesChanged() {
     if (_disposed || !supportsStdioWorkspaceBinding) return;
     for (final entry in _workspacePool.entries.values.toList()) {

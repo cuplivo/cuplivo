@@ -83,6 +83,10 @@ Future<ModelSelection?> showModelSelector(
   String? inheritLabel,
   String? inheritModelName,
   bool pinInheritAction = false,
+  // Decision models answer typed questions and never a chat; only a decision
+  // slot asks for them. Every chat-facing picker keeps the default and so
+  // cannot offer a model that would answer with nothing.
+  bool includeDecisionModels = false,
 }) => _showModelPicker<ModelSelection>(
   context,
   _ModelPicker(
@@ -94,6 +98,7 @@ Future<ModelSelection?> showModelSelector(
     inheritLabel: inheritLabel,
     inheritModelName: inheritModelName,
     pinInheritAction: pinInheritAction,
+    includeDecisionModels: includeDecisionModels,
     parentContext: context,
   ),
 );
@@ -193,12 +198,14 @@ Future<ModelSelection?> showModelSelectorWithCurrentChatFallback(
   BuildContext context, {
   String? initialProviderKey,
   String? initialModelId,
+  bool includeDecisionModels = false,
 }) {
   if (initialProviderKey != null && initialModelId != null) {
     return showModelSelector(
       context,
       initialProviderKey: initialProviderKey,
       initialModelId: initialModelId,
+      includeDecisionModels: includeDecisionModels,
     );
   }
 
@@ -220,6 +227,7 @@ Future<ModelSelection?> showModelSelectorWithCurrentChatFallback(
     context,
     initialProviderKey: current.providerKey,
     initialModelId: current.modelId,
+    includeDecisionModels: includeDecisionModels,
   );
 }
 
@@ -305,6 +313,7 @@ class _ModelPicker extends StatefulWidget {
     this.inheritLabel,
     this.inheritModelName,
     this.pinInheritAction = false,
+    this.includeDecisionModels = false,
   }) : onOpenProvider = ((key) {
          if (parentContext.mounted) {
            openDesktopProviderSettings(parentContext, key);
@@ -318,6 +327,7 @@ class _ModelPicker extends StatefulWidget {
   final String? limitProviderKey, initialProviderKey, initialModelId;
   final String? inheritLabel, inheritModelName;
   final bool pinInheritAction;
+  final bool includeDecisionModels;
   final CreationModelSlot? creationSlot;
   final ValueChanged<String> onOpenProvider;
 
@@ -378,6 +388,7 @@ class _ModelPickerState extends State<_ModelPicker> {
       widget.limitProviderKey,
       widget.creationSlot,
       chatOnly: _checked != null,
+      includeDecisionModels: widget.includeDecisionModels,
     );
     _providers = {};
     _providerCounts.clear();

@@ -3305,10 +3305,20 @@ class DataSync {
             case 'version':
               version = value;
             case 'conversations':
-              final c = Conversation.fromJson(value as Map<String, dynamic>);
-              conversations.add(
-                c.copyWith(extras: ToolPermissionMode.withoutGrant(c.extras)),
-              );
+              final raw = value as Map<String, dynamic>;
+              final c = Conversation.fromJson(raw);
+              // Fork-lineage per-conversation proactive care state rides extras here.
+              final extras = {...ToolPermissionMode.withoutGrant(c.extras)};
+              final careOverride = raw['proactiveCareEnabledOverride'];
+              if (careOverride is bool) {
+                extras[Conversation.proactiveCareEnabledOverrideKey] =
+                    careOverride;
+              }
+              final careNextAt = raw['proactiveCareNextMessageAt'];
+              if (careNextAt is String && careNextAt.isNotEmpty) {
+                extras[Conversation.proactiveCareNextMessageAtKey] = careNextAt;
+              }
+              conversations.add(c.copyWith(extras: extras));
             case 'messages':
               final raw = value as Map<String, dynamic>;
               final original = ChatMessage.fromJson(raw);

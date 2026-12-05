@@ -78,6 +78,7 @@ List<_PickerModel> _pickerModels(
   String? limit,
   CreationModelSlot? slot, {
   required bool chatOnly,
+  bool includeDecisionModels = false,
 }) {
   final configured = settings.providerConfigs;
   final providerKeys = {...settings.providersOrder, ...configured.keys};
@@ -118,8 +119,11 @@ List<_PickerModel> _pickerModels(
       if (cfg.disabledModels.contains(id)) continue;
       final spec = ModelSpecResolver.instance.spec(cfg, id);
       if (slot == null) {
+        final decisionAllowed =
+            includeDecisionModels && spec.type == ModelType.decision;
         if (spec.type != ModelType.chat &&
-            (chatOnly || spec.type != ModelType.embedding)) {
+            (chatOnly || spec.type != ModelType.embedding) &&
+            !decisionAllowed) {
           continue;
         }
       } else if (slot.mode case final mode?) {

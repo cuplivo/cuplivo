@@ -12322,6 +12322,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backgroundWorking => '처리 중';
 
   @override
+  String get backgroundCareLetter => '편지 작성 중';
+
+  @override
+  String get backgroundCareWorking => '편지를 준비하는 중';
+
+  @override
   String get backgroundTasks => '작업';
 
   @override

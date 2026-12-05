@@ -129,6 +129,7 @@ Future<void> _pumpModelSelector(
   String? initialModelId,
   CreationModelSlot? creationSlot,
   bool allowInherit = false,
+  bool includeDecisionModels = false,
   TextScaler textScaler = TextScaler.noScaling,
   ValueChanged<ModelSelection?>? onSelected,
   ValueChanged<List<ModelRoute>?>? onMultiSelected,
@@ -180,6 +181,7 @@ Future<void> _pumpModelSelector(
                     allowInherit: allowInherit,
                     initialProviderKey: initialProviderKey,
                     initialModelId: initialModelId,
+                    includeDecisionModels: includeDecisionModels,
                   );
                   onSelected?.call(selection);
                 },
@@ -599,6 +601,54 @@ void main() {
       },
     );
   }
+
+  testWidgets('decision models are offered only to a decision-aware picker', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    try {
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      addTearDown(settings.dispose);
+      for (final key in settings.providerConfigs.keys) {
+        await settings.removeProviderConfig(key);
+      }
+      await settings.setProviderConfig(
+        'decision-provider',
+        _providerConfig('decision-provider', 'Decisions', [
+          'chat-model',
+          'decision-model',
+        ]).copyWith(
+          modelOverrides: {
+            'decision-model': {'type': 'decision', 'name': 'Decision model'},
+          },
+        ),
+      );
+      await settings.setCurrentModel('decision-provider', 'chat-model');
+
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+      expect(find.text('Decision model'), findsNothing);
+      Navigator.of(tester.element(find.text('chat-model'))).pop();
+      await tester.pumpAndSettle();
+
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        includeDecisionModels: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Decision model'), findsOneWidget);
+      Navigator.of(tester.element(find.text('chat-model'))).pop();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets(
     'mobile model selector uses explicit initial model over global current model',

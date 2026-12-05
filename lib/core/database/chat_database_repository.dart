@@ -81,6 +81,7 @@ import '../services/api/providers/claude/claude_thinking_recovery.dart';
 import '../services/api/providers/claude/claude_history.dart';
 import '../services/backup/restore_durability.dart';
 import '../services/backup/restore_previous_plan.dart';
+import '../services/recycle/recycle_service.dart';
 
 part 'chat_context_repository.dart';
 part 'chat_image_context_repository.dart';
@@ -281,10 +282,16 @@ class ChatDatabaseRepository {
     this._db, {
     File? databaseFile,
     ChatDatabaseObserver? observer,
+    this.recycle,
   }) : _databaseFile = databaseFile?.absolute,
        _observer = observer ?? ChatDatabaseObserver.instance;
 
   final AppDatabase _db;
+
+  /// The recycle bin, when one is installed for this database: the delete paths
+  /// stage what they remove through it before committing.
+  final RecycleService? recycle;
+
   bool get _readOnly => _db is TimelineReadDatabase;
   ChatDatabaseRepository? _navigationReader;
 
@@ -8395,36 +8402,67 @@ WHERE g.conversation_id=? AND g.anchor_order>?
   Future<void> deleteConversation(
     String id, {
     ArchiveDeletion? archive,
-  }) => composerDrafts.delete(
-    id,
-    deleteConversation: () async {
-      if (archive != null) {
-        // The composer queue may have waited behind a restore. Validate in
-        // the delete transaction, before touching the draft or any messages.
-        final row =
-            await (_db.selectOnly(_db.conversationRows)
-                  ..addColumns([_db.conversationRows.extrasJson])
-                  ..where(_db.conversationRows.id.equals(id)))
-                .getSingleOrNull();
-        final extras = row?.read(_db.conversationRows.extrasJson);
-        if (extras == null ||
-            _decodeExtrasJson(extras)[Conversation.archiveKey] !=
-                archive.timestamp) {
-          throw StateError('archive_changed');
+    RecycleOrigin origin = RecycleOrigin.local,
+    RecycleGroup? group,
+  }) async {
+    final captures = <RecycleConversationCapture>[];
+    await composerDrafts.delete(
+      id,
+      deleteConversation: () async {
+        if (archive != null) {
+          // The composer queue may have waited behind a restore. Validate in
+          // the delete transaction, before touching the draft or any messages.
+          final row =
+              await (_db.selectOnly(_db.conversationRows)
+                    ..addColumns([_db.conversationRows.extrasJson])
+                    ..where(_db.conversationRows.id.equals(id)))
+                  .getSingleOrNull();
+          final extras = row?.read(_db.conversationRows.extrasJson);
+          if (extras == null ||
+              _decodeExtrasJson(extras)[Conversation.archiveKey] !=
+                  archive.timestamp) {
+            throw StateError('archive_changed');
+          }
         }
-      }
-      if (!await _deleteConversationRows(id)) return;
-      await _deleteSubagents(id, childIds: archive?.childIds);
-      await _acknowledgeIntentionalEmptyState();
-      archive?.checkBeforeCommit();
-    },
-  );
+        final parent = await recycle?.captureConversationDeletion(
+          id,
+          origin: origin,
+          group: group,
+        );
+        if (parent != null) captures.add(parent);
+        if (!await _deleteConversationRows(id)) return;
+        await _deleteSubagents(
+          id,
+          childIds: archive?.childIds,
+          captures: captures,
+          origin: origin,
+          group: group,
+        );
+        await _acknowledgeIntentionalEmptyState();
+        archive?.checkBeforeCommit();
+      },
+    );
+    for (final capture in captures) {
+      recycle?.stageCapturedConversation(capture);
+    }
+  }
 
+  /// Removes the delegated conversations attached to [parentId].
+  ///
+  /// A supplied [captures] list means this is part of a conversation delete:
+  /// every child is itself a conversation, so it is captured as its own bin
+  /// entry (with the parent's [origin] and [group]) before its row goes. A
+  /// message edit passes no list: that cleanup happens inside a conversation
+  /// which survives, and ADR-0016 treats message-level deletion as an edit,
+  /// not a bin operation.
   Future<void> _deleteSubagents(
     String parentId, {
     List<String>? childIds,
     Iterable<String>? messageIds,
     String? groupId,
+    List<RecycleConversationCapture>? captures,
+    RecycleOrigin origin = RecycleOrigin.local,
+    RecycleGroup? group,
   }) async {
     if (childIds != null && childIds.isEmpty) return;
     final children = await _db
@@ -8443,7 +8481,16 @@ WHERE g.conversation_id=? AND g.anchor_order>?
         )
         .get();
     for (final row in children) {
-      await _deleteConversationRows(row.read<String>('id'));
+      final childId = row.read<String>('id');
+      if (captures != null) {
+        final child = await recycle?.captureConversationDeletion(
+          childId,
+          origin: origin,
+          group: group,
+        );
+        if (child != null) captures.add(child);
+      }
+      await _deleteConversationRows(childId);
     }
   }
 

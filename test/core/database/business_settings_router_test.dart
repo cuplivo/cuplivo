@@ -762,6 +762,43 @@ void main() {
       );
     });
 
+    test('validates the per-assistant suggestions opt-out as a boolean', () {
+      for (final value in <bool>[true, false]) {
+        final assistant = <String, Object?>{
+          'id': 'assistant-1',
+          'name': 'Assistant',
+          'suggestionsEnabled': value,
+        };
+        final snapshot = BusinessSettingsRouter.normalizeAndRoute({
+          'assistants_v1': jsonEncode([assistant]),
+        });
+        final exported = BusinessSettingsRouter.exportSnapshot(snapshot);
+        final assistants =
+            jsonDecode(exported['assistants_v1']! as String) as List;
+        expect(
+          (assistants.single as Map)['suggestionsEnabled'],
+          value,
+          reason: '$value is a legal opt-out',
+        );
+      }
+
+      for (final invalid in <Object?>['yes', 1, 0, <String, Object?>{}]) {
+        expect(
+          () => BusinessSettingsRouter.normalizeAndRoute({
+            'assistants_v1': jsonEncode([
+              {
+                'id': 'assistant-1',
+                'name': 'Assistant',
+                'suggestionsEnabled': invalid,
+              },
+            ]),
+          }),
+          throwsA(isA<FormatException>()),
+          reason: '$invalid must be rejected at the import boundary',
+        );
+      }
+    });
+
     test('preserves optional boolean provider prompt cache key settings', () {
       for (final fields in <Map<String, Object?>>[
         {},

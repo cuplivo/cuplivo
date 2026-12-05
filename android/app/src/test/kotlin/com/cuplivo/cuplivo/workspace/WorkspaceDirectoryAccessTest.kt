@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.provider.DocumentsContract
+import com.cuplivo.cuplivo.PosixHost
 import io.flutter.plugin.common.MethodChannel
 import org.junit.Assert.*
 import org.junit.Rule
@@ -59,6 +60,7 @@ class WorkspaceDirectoryAccessTest {
     }
 
     @Test fun persistedGrantRestoresOriginalFolderAndRevocationFailsClosed() {
+        PosixHost.assumeFileSystem()
         val root = temporary.newFolder("shared")
         ShadowEnvironment.setExternalStorageDirectory(root.toPath())
         val folder = File(root, "Documents/My Vault").apply { mkdirs() }

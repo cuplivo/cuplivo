@@ -32,6 +32,7 @@ import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/business_test_harness.dart';
 import '../../../support/claude_test_api.dart' show FakePathProviderPlatform;
+import '../../../support/temp_directory_cleanup.dart';
 
 class _Chat extends ChatService {
   Future<void> Function()? afterHistoryRead;
@@ -181,7 +182,11 @@ void main() {
     await chat.close();
     await Hive.close();
     SandboxPathResolver.debugSetDirs(docsDir: null, supportDir: null);
-    await directory.delete(recursive: true);
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    // A provider keeps its attachment reader open past the test.
+    await deleteDirectoryWhenReleased(directory, keepLockedLeftovers: true);
   });
 
   Future<void> mount(

@@ -15,6 +15,7 @@ import 'package:Cuplivo/core/services/storage/storage_usage_service.dart';
 import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
+import 'package:path/path.dart' as p;
 
 AttachmentReferenceReader _temporaryPhoto(String uri) =>
     () => {
@@ -38,7 +39,7 @@ void main() {
   Future<StorageFileEntry> list() async =>
       (await StorageUsageService.listUploadEntries(
         images: true,
-      )).singleWhere((e) => e.path == photo.path);
+      )).singleWhere((e) => p.normalize(e.path) == p.normalize(photo.path));
   Future<ChatMessage> message(
     String title,
     List<MessagePart> parts, {

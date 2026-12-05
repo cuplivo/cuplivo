@@ -11,6 +11,8 @@ import 'package:Cuplivo/core/services/backup/local_copy_catalog.dart';
 import 'package:Cuplivo/core/services/backup/restore_durability.dart';
 import 'package:Cuplivo/core/services/backup/restore_startup_gate.dart';
 import 'package:Cuplivo/core/database/schema_migrations.dart';
+import '../../support/claude_test_api.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _InterruptRetirement implements RestoreDurability {
   final delegate = RestorePlatformDurability();
@@ -37,11 +39,17 @@ class _InterruptRetirement implements RestoreDurability {
 }
 
 void main() {
+  // The recovery path reaches `ServicesBinding` for its logger.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
-  setUp(
-    () async =>
-        root = await Directory.systemTemp.createTemp('family-preservation-'),
-  );
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('family-preservation-');
+    // The archive preparation resolves the app-data directory through
+    // path_provider, which a test host has no plugin for.
+    final previous = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = FakePathProviderPlatform(root.path);
+    addTearDown(() => PathProviderPlatform.instance = previous);
+  });
   tearDown(() async => root.delete(recursive: true));
 
   test(

@@ -19,6 +19,8 @@ import 'package:Cuplivo/theme/app_font_weights.dart';
 
 import '../../support/business_test_harness.dart';
 import '../../support/markdown_backdrop_host.dart';
+import 'package:path/path.dart' as p;
+import '../../support/temp_directory_cleanup.dart';
 
 Widget host(
   Widget child, {
@@ -390,12 +392,14 @@ void main() {
     final provider = markdownImageProvider(data) as MemoryImage;
     expect(provider.bytes, isNotEmpty);
     final dir = Directory.systemTemp.createTempSync('markstream images ');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteDirectoryWhenReleased(dir));
     final file = File('${dir.path}/image one.png')
       ..writeAsBytesSync(provider.bytes);
     expect(
-      (markdownImageProvider(file.uri.toString()) as FileImage).file.path,
-      file.path,
+      p.normalize(
+        (markdownImageProvider(file.uri.toString()) as FileImage).file.path,
+      ),
+      p.normalize(file.path),
     );
     expect(markdownImageProvider('data:image/png;base64,invalid!'), isNull);
     expect(

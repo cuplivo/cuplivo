@@ -1081,3 +1081,123 @@ timer the test does not own and cannot prove it has drained without the full run
 and unlike the request-log case there is no handle whose release can be waited for. Registered here
 as load-shaped rather than in `.toolbridge/known-failures.json`, which is for platform claims proven
 at upstream's tip.
+
+## 20. The `885be3b2e` baseline: 195 Dart failures and 75 Android ones, and the eight lines of product code behind them
+
+The replay's first full run on this machine ended at **13 693 passed, 102 skipped, 195 failed** across
+46 files. The Android unit suite — which `pr-check.yml` never runs (§17) — was worse: it did not even
+compile, and once it did, **325 tests, 75 failed, 1 skipped**.
+
+The Dart pass is not a diagnosis from scratch: **41 of those 46 files carry a v1.3.7 delta in
+`git diff e0832d2b4 c4accaeff`**, so the fork had already met and repaired every one of them on the
+previous baseline. Partitioning by whether *upstream* also touched the file at v1.3.8 is what decides
+how the repair travels:
+
+| partition | files | how the repair is applied |
+|---|---|---|
+| upstream did not touch it at v1.3.8 | 24 | `git restore --source=c4accaeff` reproduces the repaired file verbatim. Two of the 24 were reverted instead: their v1.3.7 version also carried the *next* unit's tests (`WorkspacePaths.canonicalHostPath`, `replaceMessageAssetReferences(conversationId:)`), which do not exist until that unit lands |
+| both sides touched it | 20 | the repair is re-applied by hand on top of upstream's version, so v1.3.8's own test changes survive |
+| new or rewritten at v1.3.8 | 4 | nothing to replay — `startup_database_admission`, `chat_image_generation_service`, `storage_chat_image_removal`, `media_creation` |
+
+The first triage, by the error a case reported: **68** the embedded browser engine, **40** `errno = 32`,
+**21** a path spelling, **16** `Bad state`, **7** the window manager, **6** an expected throw, and 37
+that had to have a value printed before they could be named at all. That last group is the rule, not a
+gap.
+
+**The Dart mechanisms, as they turned out:**
+
+- **The browser engine was the test's own fake platform controller, not the platform.** `67` cases:
+  `NativeBrowserEngine._onCreated` calls `addDevToolsProtocolEventListener` only under
+  `Platform.isWindows`, and the fake `_Controller` in `browser_native_engine_test` overrode a dozen
+  methods but not that one, so engine creation died in the platform interface's default
+  `UnimplementedError` before any assertion ran. §17 reached the same conclusion for the 63 cases of
+  the earlier baseline; this pass only had to re-apply it (69 passed, 1 skipped).
+- **`errno = 32` is a handle, and the test can usually name it.** The teardowns now call
+  `deleteDirectoryWhenReleased` from `test/support/` (§19's helper). Six sites cannot win the unlink at
+  all — the harness keeps its reader or database open past the test — and there the helper's
+  `keepLockedLeftovers` is used, with a comment at each site naming what holds the handle.
+- **A path is spelled two ways and the assertion has to say which.** `p.normalize` / `p.canonicalize`
+  around the *assertion*, `p.join` in the *fixture*; never at the entry, which is what the recycle bin
+  and the attachment-usage map compare. `storage-image-`'s widget key is the one place both sides have
+  to agree, so both sides normalize it.
+- **The window manager answers `false`.** `home_selection_back_test` and `browser_desktop_layout_test`
+  mock the channel and let `isFullScreen` return `null`, which the typed `Future<bool>` await rejects
+  before `startDragging` is ever invoked.
+- **The platform a test runs on can be the shell.** `view_image_test`'s guard refuses a download when
+  the environment routes through a proxy — which is correct, and fatal on a machine that exports
+  `HTTP_PROXY`. `workspaceImageFindProxy` is the seam: production resolves it from the environment,
+  the test points it at `DIRECT`, and the case that *is* about proxy routing still sets its own answer.
+- **`dart:io` and a database can be waited for; a fake clock cannot.** `media_creation_test`'s preview
+  and several image flows needed `runAsync` + a real delay rather than `pumpAndSettle`.
+
+**Eight lines of the baseline's own code had to change, and none of them is a test compromise:**
+
+1. `ComposerDraftStore.releaseReplacedFiles` looked its private copies up under
+   `SandboxPathResolver.fix(raw)` while `ownFile` registered them under `resolveForIo(raw)`. On Windows
+   `fix` rewrites a drive path's separators to `/`, so the two spellings named the same file and the
+   lookup missed: **an external image's private copy was never released on Windows**. The lookup now
+   accepts both spellings.
+2. `StorageSpacePage`'s image tile key is normalised, for the reason §(v1.3.6) gives about keys.
+3. The same page's delete confirmation re-read `_usageReady` *after* the dialog returned. The page
+   refreshes its report while the dialog is open, and a report whose `isInUse` is still unknown makes
+   that reading `false` — so a confirmed deletion was dropped silently, with no toast and no delete.
+   The gate belongs to the method's entry, where it already is; the delete itself re-checks every path
+   against the live usage data.
+4. `supplementalMediaRefs` deduped `userPaths` against the message's own refs by raw string. The same
+   attachment arrives as `file:///…` on one side and a native path on the other, so it was uploaded
+   twice — two `input_audio` parts where the case expects one. Both spellings are now remembered.
+5. `StorageContentsList`'s creation drill opened the artwork lightbox only when
+   `resolveForIo(item.path) == file.path`; that raw `==` never matched on Windows, so the artwork
+   opened in the generic file preview — which has no More action at all, which is why the case looked
+   like a missing toolbar. It compares with `SandboxPathResolver.dedupeKey` now, the codebase's own
+   Windows-aware identity for a media source.
+6. `StorageAttachmentUsage.deleteUnusedFiles` now retries a Windows unlink that fails with
+   `ERROR_SHARING_VIOLATION` (32) or `ERROR_LOCK_VIOLATION` (33), 25/50/100/200/300 ms, then rethrows.
+   The retry sits inside the writer transaction that vetted the path, so no invariant moved and the
+   budget is bounded (≤675 ms, and only when a file is genuinely held).
+7. `OAuthHandler.CALLBACK_SCHEME` / `CALLBACK_HOST` widened from `private` to `internal`, so the
+   Android fixture derives both from the registered values instead of restating them.
+8. `IncomingShareHandler`'s private-root guard used a frozen `"$privateRoot/"`; it uses
+   `File.separator`, which is `/` on Android and correct on every host.
+
+**The Android suite, which CI never runs, was a second front.** It did not compile: `FileSaveEngineHandoffTest`
+spelled the application class `CuplivoApplication` in six places and `KelivoApplication` in the seventh,
+while the class has always been `KelivoApplication` (the identity spec keeps that name deliberately).
+The same six-to-one split exists at `c4accaeff`, i.e. the file has been unbuildable since it was
+written, and nothing said so because `pr-check.yml` runs no Gradle task. After it compiled, the 75
+failures were four mechanisms:
+
+| cases | what it was | repair |
+|---|---|---|
+| 52 `OAuthLifecycleTest` | the fixture still spelled upstream's callback scheme, `psyche.kelivo://…`, which `OAuthHandler.validRedirectUri` rejects — the identity moved the scheme and the fixture did not follow | the fixture derives scheme and host from `OAuthHandler`, so a second literal cannot drift again |
+| 21 across ten workspace classes | these fixtures *are* the Android filesystem: they create symlinks, set `r-x` modes, run `/bin/sh`, and treat `/storage/My Notes` as an absolute host path. None exists on a Windows JVM | a new `PosixHost.assumeFileSystem()` / `assumeShell()` (the helper §17 prescribed, which this line never had) skips on Windows and changes nothing on POSIX, so ubuntu still runs every case |
+| 1 `IncomingShareHandlerTest` | item 8 above — a `/` frozen into a rule | `File.separator` |
+| 1 `FileSaveEngineHandoffTest` | `open_filex` calls `FileProvider.getUriForFile` outside its own try/catch, and that class runs with `manifest = Config.NONE`, so the harness has no provider and the plugin throws before launching | a `FileProviderAuthority` shadow in the class `@Config` answers `getUriForFile` with the URI the real provider would build; every assertion stays |
+
+Final Android state: **325 tests, 0 failed, 22 skipped** (one pre-existing skip plus the 21 conditional
+POSIX ones).
+
+**Four lessons worth carrying into the next re-base:**
+
+- **A control run proves the failure is not yours; it does not prove the mechanism.** Item 1 is the
+  shape: the fix looked obvious and was wrong in a way only printing both strings showed
+  (`resolveForIo` returned `C:\…/picked.png`, `fix` returned `C:/…/picked.png`). And item 6 was found
+  by falsifying a confident theory: the storage-page delete was blamed on "the decoded image keeps the
+  file mapped", a probe that painted, cached and listened dropped the file fine, and instrumented
+  timings showed an in-flight `readAsBytes` of the same file spanning the unlink. Neither a control run
+  nor a plausible story is a mechanism; a timeline with timestamps is.
+- **A test's platform is not only `Platform.isWindows`.** The proxy in the shell, the drive the working
+  directory is on, and whether `bin/cache` is writable are all part of the environment a case runs in.
+- **Two spellings of one key is a defect wherever it appears.** The composer store, the storage tile
+  key, the media-ref dedupe and the artwork lookup were four independent instances in one pass; the
+  guard is "one choke point for the key", which is a grep, not a memory.
+- **A suite CI never runs is a suite that rots, and a suite that does not compile is worse.** The
+  Android tests had been drifting since the identity pass — 52 cases against a scheme the app no longer
+  registers, a class name nothing resolves, and 21 cases for a filesystem only CI's image has. §17 said
+  this once; this pass found the same suite in the same state, which is the argument for running
+  `gradlew :app:testDebugUnitTest` in the local checklist even though CI does not.
+
+**Gates.** `dart analyze --fatal-infos lib test integration_test tool` clean; `dart format
+--output=none --set-exit-if-changed` 2 805 files, 0 changed; the root suite at the tip:
+**13 883 passed, 107 skipped, 0 failed**; `gradlew -p android :app:testDebugUnitTest` → `BUILD SUCCESSFUL`, 325 tests, 0 failed,
+22 skipped; `dependencies/markstream` `flutter test` green.

@@ -174,6 +174,13 @@ void main() {
     late Completer<void> received;
 
     setUp(() async {
+      // This machine may well have `HTTP_PROXY` set, and the guard refuses a
+      // proxied download by design — which is not what these cases are about.
+      // Pointing the probe at DIRECT says "pretend no exit proxy exists"; the
+      // case that *is* about proxy routing sets its own settings-driven answer.
+      final originalFindProxy = workspaceImageFindProxy;
+      workspaceImageFindProxy = (_) => 'DIRECT';
+      addTearDown(() => workspaceImageFindProxy = originalFindProxy);
       requests = [];
       received = Completer<void>();
       final image = img.Image(width: 9, height: 5);

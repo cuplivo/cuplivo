@@ -30,6 +30,35 @@ part 'storage_chat_image_removal.dart';
 
 enum StorageImageKind { chat, tool, avatar }
 
+/// Deletes [path], waiting out an open handle that refuses the unlink.
+///
+/// Windows `DeleteFile` fails with `ERROR_SHARING_VIOLATION` (errno 32) while
+/// any other handle still has the file open, and it lets such a handle exist
+/// without asking this app: a thumbnail decode that has not finished reading
+/// the file it displays, a virus scan of a file that was just written, an
+/// indexer. Those holds are short-lived by nature, so a bounded wait turns a
+/// failed deletion into a slower one. A file that stays locked still raises, so
+/// nothing is ever reported as deleted that was not. POSIX unlinks an open
+/// file, so only Windows ever waits here.
+///
+/// The caller runs this inside the writer transaction that vetted the path, and
+/// the wait holds that lock, which is why the budget stays bounded.
+void _deleteFileToleratingOpenHandles(String path) {
+  const waits = [25, 50, 100, 200, 300];
+  for (var attempt = 0; ; attempt++) {
+    try {
+      File(path).deleteSync();
+      return;
+    } on FileSystemException catch (error) {
+      // 32 = ERROR_SHARING_VIOLATION, 33 = ERROR_LOCK_VIOLATION.
+      final code = error.osError?.errorCode;
+      final retryable = Platform.isWindows && (code == 32 || code == 33);
+      if (!retryable || attempt >= waits.length) rethrow;
+      sleep(Duration(milliseconds: waits[attempt]));
+    }
+  }
+}
+
 /// One persisted snapshot for association labels and deletion protection.
 /// Message parts cover references whose asset-index backfill is still pending.
 class StorageAttachmentUsage {
@@ -243,7 +272,7 @@ class StorageAttachmentUsage {
               protected.contains(real)) {
             continue;
           }
-          File(normalized).deleteSync();
+          _deleteFileToleratingOpenHandles(normalized);
           removed.add(normalized);
         }
         database?.execute('COMMIT');

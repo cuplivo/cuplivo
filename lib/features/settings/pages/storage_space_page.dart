@@ -43,6 +43,7 @@ import '../widgets/storage_contents_list.dart';
 import '../widgets/windows_data_directory_tile.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
+import 'package:path/path.dart' as p;
 
 Set<String>? _conversationIdsOrNull(BuildContext context) {
   try {
@@ -2501,7 +2502,11 @@ class _UploadManagerState extends State<_UploadManager> {
       }
       return;
     }
-    if (ok != true || !_usageReady) return;
+    // The usage gate belongs to the entry of this method: re-reading it here
+    // would sample a report that the page refreshed while the dialog was open,
+    // whose `isInUse` is still unknown, and drop a confirmed deletion silently.
+    // The delete itself re-checks every path against the live usage data.
+    if (ok != true) return;
     setState(() => _deleting = true);
 
     try {
@@ -2759,7 +2764,10 @@ class _UploadManagerState extends State<_UploadManager> {
                 final e = entries[index];
                 final selected = _selectMode && _selected.contains(e.path);
                 return _ImageTile(
-                  key: ValueKey('storage-image-${e.path}'),
+                  // The scan hands back the on-disk spelling, which differs
+                  // from the fixture's only in its separators; the key is
+                  // where the two have to agree.
+                  key: ValueKey('storage-image-${p.normalize(e.path)}'),
                   entry: e,
                   selected: selected,
                   onShowDetails: e.conversations.isNotEmpty && !_deleting

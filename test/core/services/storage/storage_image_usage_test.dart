@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:path/path.dart' as p;
 import 'package:Cuplivo/core/models/avatar_config.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/utils/icon_cache.dart';
@@ -273,7 +274,8 @@ void main() {
       for (final entry in entries) {
         expect(
           entry.imageKind,
-          entry.path == code.path || entry.path == inlineCode.path
+          p.equals(entry.path, code.path) ||
+                  p.equals(entry.path, inlineCode.path)
               ? isNull
               : StorageImageKind.chat,
           reason: entry.name,
@@ -309,15 +311,21 @@ void main() {
       ]);
 
       final images = await StorageUsageService.listUploadEntries(images: true);
-      expect(images.single.path, image.path);
+      expect(p.normalize(images.single.path), p.normalize(image.path));
       expect(images.single.isInUse, isTrue);
       expect(images.single.imageKind, StorageImageKind.tool);
       final files = await StorageUsageService.listUploadEntries(images: false);
-      final document = files.singleWhere((entry) => entry.path == pdf.path);
+      final document = files.singleWhere(
+        (entry) => p.normalize(entry.path) == p.normalize(pdf.path),
+      );
       expect(document.isInUse, isTrue);
       expect(document.conversations.values, ['Images']);
       expect(
-        files.singleWhere((entry) => entry.path == unused.path).isInUse,
+        files
+            .singleWhere(
+              (entry) => p.normalize(entry.path) == p.normalize(unused.path),
+            )
+            .isInUse,
         isFalse,
       );
 
@@ -388,7 +396,7 @@ void main() {
         ),
       ]);
       final files = await StorageUsageService.listUploadEntries(images: false);
-      expect(files.single.path, unused.path);
+      expect(p.normalize(files.single.path), p.normalize(unused.path));
       expect(files.single.isInUse, isFalse);
       expect(
         await StorageUsageService.deleteUploadFiles([
@@ -424,7 +432,7 @@ void main() {
       final entries = await StorageUsageService.listUploadEntries(
         images: false,
       );
-      expect(entries.single.path, path);
+      expect(p.equals(entries.single.path, path), isTrue);
       expect(entries.single.isInUse, isTrue);
       expect(
         await StorageUsageService.deleteUploadFiles([path], images: false),
@@ -460,7 +468,7 @@ void main() {
         ]),
       );
       final entries = await StorageUsageService.listUploadEntries(images: true);
-      expect(entries.single.path, path);
+      expect(p.equals(entries.single.path, path), isTrue);
       expect(entries.single.isInUse, isTrue);
       expect(
         await StorageUsageService.deleteUploadFiles([path], images: true),

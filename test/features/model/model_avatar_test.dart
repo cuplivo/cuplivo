@@ -19,6 +19,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:provider/provider.dart';
 
 import '../../support/business_test_harness.dart';
+import 'package:path/path.dart' as p;
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.root);
@@ -146,7 +147,10 @@ void main() {
       expect(await managed.exists(), isFalse);
       expect(await edit.save(sp), isTrue);
       final path = sp.getProviderConfig('A').modelAvatar('nemotron')!.value;
-      expect(path, startsWith('${managed.path}/'));
+      expect(
+        p.normalize(path),
+        startsWith('${p.normalize(managed.path)}${p.separator}'),
+      );
       expect(await File(path).readAsString(), await source.readAsString());
       await source.delete();
       expect(await File(path).exists(), isTrue);

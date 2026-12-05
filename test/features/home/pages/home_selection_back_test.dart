@@ -127,6 +127,10 @@ void main() {
           windowChannel,
           (call) async {
             windowCalls.add(call.method);
+            // `window_manager` 0.5.2 probes `isFullScreen` at the head of
+            // `startDragging` on Windows, and an unanswered channel hands the
+            // typed `Future<bool>` a null, so the drag throws before the invoke.
+            if (call.method == 'isFullScreen') return false;
             if (call.method == 'isMaximized') return false;
             return null;
           },

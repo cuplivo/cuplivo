@@ -658,10 +658,29 @@ List<InternalMediaRef> supplementalMediaRefs({
   if (!includeUserPaths || userPaths == null || userPaths.isEmpty) {
     return refs;
   }
-  final seen = <String>{for (final ref in refs) ref.uri};
+  // The same attachment arrives in two spellings: the message's own refs carry
+  // one (`file:///…` here, a native path there) and the caller's `userPaths` the
+  // other. Comparing the raw strings uploads the media twice.
+  final seen = <String>{};
+  void remember(String raw) {
+    seen.add(raw);
+    final fixed = SandboxPathResolver.fix(raw);
+    if (fixed != raw) seen.add(fixed);
+  }
+
+  bool known(String raw) {
+    if (seen.contains(raw)) return true;
+    final fixed = SandboxPathResolver.fix(raw);
+    return fixed != raw && seen.contains(fixed);
+  }
+
+  for (final ref in refs) {
+    remember(ref.uri);
+  }
   for (final path in userPaths) {
     final trimmed = path.trim();
-    if (trimmed.isEmpty || !seen.add(trimmed)) continue;
+    if (trimmed.isEmpty || known(trimmed)) continue;
+    remember(trimmed);
     refs.add((uri: trimmed, mime: null, unavailable: false));
   }
   return refs;

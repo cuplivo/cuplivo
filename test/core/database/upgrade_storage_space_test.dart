@@ -14,6 +14,7 @@ import 'package:Cuplivo/core/services/storage/storage_space.dart';
 
 import 'generated_schema/schema_v3.dart' as v3;
 import '../../support/recovery_fault_durability.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -166,7 +167,7 @@ void main() {
       final scratch = File('${source.path}.upgrade-copy.tmp');
       final fault = FaultDurability()
         ..onSync = (file) async {
-          if (file.path == scratch.path) {
+          if (p.normalize(file.path) == p.normalize(scratch.path)) {
             throw const FileSystemException('Interrupted backup flush');
           }
         };

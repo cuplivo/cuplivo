@@ -29,6 +29,7 @@ import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/utils/app_directories.dart';
 import 'package:Cuplivo/utils/kelivo_file_uri.dart';
 import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
+import 'package:path/path.dart' as p;
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.root, {this.separateDirectories = false});
@@ -1010,7 +1011,9 @@ void main() {
       final candidate =
           (await workspace
                   .list(recursive: true)
-                  .where((e) => e is Directory && e.path.endsWith('/candidate'))
+                  .where(
+                    (e) => e is Directory && p.basename(e.path) == 'candidate',
+                  )
                   .toList())
               .single;
       expect(await Directory('${candidate.path}/upload').exists(), isFalse);

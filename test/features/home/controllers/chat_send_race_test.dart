@@ -66,6 +66,7 @@ import 'package:Cuplivo/features/home/widgets/chat_input_bar.dart';
 import '../../../support/conversation_search_probe.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
+import '../../../support/temp_directory_cleanup.dart';
 
 class _GatedCompressionRepository extends CompressionRepository {
   _GatedCompressionRepository(super.store);
@@ -615,7 +616,8 @@ void main() {
       await repository.close().timeout(const Duration(seconds: 10));
     } catch (_) {}
     PathProviderPlatform.instance = previousPathProvider;
-    if (await directory.exists()) await directory.delete(recursive: true);
+    // The controller's providers keep file handles open past the body.
+    await deleteDirectoryWhenReleased(directory, keepLockedLeftovers: true);
   });
 
   Future<HomePageController> pumpHarness(

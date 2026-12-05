@@ -140,11 +140,13 @@ void main() {
       await settle(tester);
       expect(find.byType(FilePreviewFrame), findsOneWidget);
       expect(
-        tester
-            .widget<FilePreviewFrame>(find.byType(FilePreviewFrame))
-            .file
-            .path,
-        p.join(root.path, 'note.txt'),
+        p.canonicalize(
+          tester
+              .widget<FilePreviewFrame>(find.byType(FilePreviewFrame))
+              .file
+              .path,
+        ),
+        p.canonicalize(p.join(root.path, 'note.txt')),
       );
       expect(tester.takeException(), isNull);
     },
@@ -182,7 +184,10 @@ void main() {
         expect(find.byType(FileBrowser), findsOneWidget);
         final browser = tester.widget<FileBrowser>(find.byType(FileBrowser));
         expect(browser.readOnly, isTrue);
-        expect(browser.root.path, p.join(root.path, 'folder'));
+        expect(
+          p.canonicalize(browser.root.path),
+          p.canonicalize(p.join(root.path, 'folder')),
+        );
         expect(
           browser.modelPathOf(p.join(root.path, 'folder', 'child.txt')),
           p.join(root.path, 'folder', 'child.txt'),
@@ -233,8 +238,11 @@ void main() {
       await settle(tester);
 
       final browser = tester.widget<FileBrowser>(find.byType(FileBrowser));
-      expect(browser.root.path, p.join(root.path, 'folder'));
-      expect(browser.rootLabel, folderPath);
+      expect(
+        p.canonicalize(browser.root.path),
+        p.canonicalize(p.join(root.path, 'folder')),
+      );
+      expect(p.canonicalize(browser.rootLabel), p.canonicalize(folderPath));
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
@@ -280,11 +288,13 @@ void main() {
     await settle(tester);
     expect(find.byType(WorkspaceFileThumbnail), findsOneWidget);
     expect(
-      tester
-          .widget<WorkspaceFileThumbnail>(find.byType(WorkspaceFileThumbnail))
-          .entry
-          .hostPath,
-      imageFile.path,
+      p.canonicalize(
+        tester
+            .widget<WorkspaceFileThumbnail>(find.byType(WorkspaceFileThumbnail))
+            .entry
+            .hostPath,
+      ),
+      p.canonicalize(imageFile.path),
     );
     expect(tester.takeException(), isNull);
   });

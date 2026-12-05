@@ -15,6 +15,13 @@ const _downloadTimeout = Duration(seconds: 10);
 const _connectAttemptTimeout = Duration(seconds: 2);
 const _maxRedirects = 3;
 
+/// The exit proxy this build sees for a URL, resolved from the environment in
+/// production. A test replaces it to describe an environment without one, which
+/// is what the guard below is actually about (the settings-driven route has its
+/// own answer).
+String Function(Uri url) workspaceImageFindProxy =
+    HttpClient.findProxyFromEnvironment;
+
 Future<Uint8List> downloadWorkspaceImage(
   Uri uri, {
   required void Function() checkAccess,
@@ -31,7 +38,7 @@ Future<Uint8List> downloadWorkspaceImage(
     checkAccess();
     if (closed) throw const SocketException('Image download stopped');
     if (SettingsProvider.routesThroughGlobalProxy(url) ||
-        HttpClient.findProxyFromEnvironment(url) != 'DIRECT') {
+        workspaceImageFindProxy(url) != 'DIRECT') {
       throw const ToolImageException(
         'Image download requires a direct connection under the current proxy settings',
       );

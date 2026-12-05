@@ -27,6 +27,7 @@ import 'package:Cuplivo/shared/widgets/ios_tile_button.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
+import 'package:path/path.dart' as p;
 
 Future<void> _until(WidgetTester tester, bool Function() ready) async {
   for (var i = 0; i < 500 && !ready(); i++) {
@@ -242,7 +243,7 @@ void main() {
           tester,
           () =>
               find
-                  .byKey(ValueKey('storage-image-${photo.path}'))
+                  .byKey(ValueKey('storage-image-${p.normalize(photo.path)}'))
                   .evaluate()
                   .isNotEmpty &&
               find.text('未使用').evaluate().isNotEmpty,
@@ -505,7 +506,9 @@ void main() {
         if (!desktop) await tester.tap(find.text('图片').last);
 
         for (final sample in expectedSizes.entries) {
-          final tile = find.byKey(ValueKey('storage-image-${sample.key.path}'));
+          final tile = find.byKey(
+            ValueKey('storage-image-${p.normalize(sample.key.path)}'),
+          );
           final pixels = find.descendant(
             of: tile,
             matching: find.byType(RawImage),
@@ -586,7 +589,9 @@ void main() {
         );
         await filter('头像与背景');
         expect(find.text('共 2 项'), findsOneWidget);
-        final activeTile = find.byKey(ValueKey('storage-image-${active.path}'));
+        final activeTile = find.byKey(
+          ValueKey('storage-image-${p.normalize(active.path)}'),
+        );
         expect(
           find.descendant(of: activeTile, matching: find.byType(IosCheckbox)),
           findsNothing,
@@ -600,11 +605,33 @@ void main() {
         await tester.tap(find.text('删除'));
         await tester.pumpAndSettle();
         expect(find.textContaining('仍在使用的文件会保留'), findsOneWidget);
-        await tester.tap(find.widgetWithText(IosTileButton, '删除').last);
+        // The page has a 删除 of its own behind the barrier, so the confirm is
+        // scoped to the dialog that carries the message rather than to whichever
+        // 删除 happens to come last in tree order.
+        final confirmDelete = find
+            .descendant(
+              of: find.ancestor(
+                of: find.textContaining('仍在使用的文件会保留'),
+                matching: find.byType(Column),
+              ),
+              matching: find.widgetWithText(IosTileButton, '删除'),
+            )
+            .first;
+        await tester.ensureVisible(confirmDelete);
+        await tester.pumpAndSettle();
+        await tester.tap(confirmDelete);
+        await tester.pumpAndSettle();
+        // Wait on the outcome, not on the toast's copy: the file leaving the
+        // disk is what this case is about. The toast is raised by the page
+        // after the service call returns, so it is awaited as well instead of
+        // being sampled at the instant the file goes.
         await _until(
           tester,
-          () => find.text('已删除 1 个项目').evaluate().isNotEmpty,
+          () =>
+              !unused.existsSync() &&
+              find.textContaining('已删除').evaluate().isNotEmpty,
         );
+        expect(find.textContaining('已删除'), findsWidgets);
         await _until(tester, () => find.text('共 1 项').evaluate().isNotEmpty);
         AppSnackBarManager().dismissAll();
         await tester.pump(const Duration(seconds: 3));

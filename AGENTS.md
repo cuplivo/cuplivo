@@ -42,9 +42,12 @@ analysis or Flutter tests. CI (`pr-check.yml`) still runs static analysis and
 the full test suites for both packages on every PR.
 
 It formats with the Dart SDK bundled in the Flutter version `pr-check.yml` pins
-(`FLUTTER_VERSION`, currently 3.47.6 -> Dart 3.13.0). `release.yml` still pins 3.44.9, so a
-release build and the PR check are on two different SDKs; aligning them belongs to the release
-unit, and until it lands the formatting gate is the PR check's Dart. A newer local SDK lays the same code out
+(`FLUTTER_VERSION`, currently 3.47.6 -> Dart 3.13.0), and `release.yml` now pins the same one, so the
+release build and the PR check run one SDK and the formatting gate agrees with the shipped binary.
+That alignment was a release of its own: the committed lock resolves `meta 1.19.0` through the
+native-asset `hooks`/`code_assets` the tunnel dependency needs, and the older 3.44.9 pin could not
+solve it at all — its `flutter_test` pins `meta 1.18.0`, so `flutter pub get` failed before the first
+compile. A newer local SDK lays the same code out
 differently, so `dart format` with the local SDK both reformats files CI would leave alone and
 leaves files CI wants changed — either way turning the PR check red. Format with that pinned Dart
 whenever the local one differs, and confirm with `--output=none --set-exit-if-changed` before
@@ -75,7 +78,8 @@ the same commit as any `pubspec.yaml` change, or the next CI run fails on `--enf
 - **Changelog**: `CHANGELOG.md` (English) and `CHANGELOG_CN.md` (Chinese) carry the same entries,
   newest first, with keep-a-changelog headings (`Added` / `Changed` / `Removed` / `Fixed`). Update
   both in the version-bump commit.
-- **Build**: `.github/workflows/release.yml` is the only build workflow (Flutter 3.44.9;
+- **Build**: `.github/workflows/release.yml` is the only build workflow (Flutter 3.47.6, the same SDK
+  `pr-check.yml` pins;
   `workflow_dispatch` with `publish_release` + `release_tag`; artifacts `Cuplivo_<platform>_*`). It
   is the workflow that uploads to a GitHub Release — do not re-add per-Flutter-version copies.
 - **Release body**: the Chinese block first, then the English one, taken from the two changelogs.

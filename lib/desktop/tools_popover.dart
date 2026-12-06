@@ -22,6 +22,8 @@ import '../features/chat/utils/tools_summary.dart';
 import '../features/home/services/local_tool_labels.dart';
 import '../features/home/services/local_tools_service.dart';
 import '../features/home/services/local_tool_toggle.dart';
+import '../features/subagent/widgets/subagent_config_sheet.dart';
+import '../shared/widgets/tool_summary_row.dart';
 import '../core/models/assistant.dart';
 import '../features/group_chat/widgets/group_member_strip.dart';
 import '../features/home/utils/model_display_helper.dart';
@@ -424,6 +426,63 @@ class _ToolsContent extends StatelessWidget {
       );
       for (final id in localToolIds) {
         final isEnabled = enabledLocalTools.contains(id);
+        // 子代理 has two lines while it is on: the switch, and underneath it a
+        // summary that opens the config dialog. With it off the summary folds
+        // away — the popover never offers a second control for one decision.
+        if (id == LocalToolNames.delegate) {
+          final assistant = a;
+          rows.add(
+            (context) => _RowItem(
+              leading: Icon(
+                localToolIcon(id),
+                size: 16,
+                color: isEnabled ? cs.primary : cs.onSurface,
+              ),
+              label: localToolTitle(l10n, id),
+              selected: isEnabled,
+              onTap: () => unawaited(
+                setSubagentEnabled(
+                  context,
+                  assistant: assistant,
+                  value: !isEnabled,
+                ),
+              ),
+            ),
+          );
+          if (isEnabled) {
+            rows.add(
+              (context) => ToolSummaryRow(
+                label: subagentSummary(
+                  context,
+                  AppLocalizations.of(context)!,
+                  assistant,
+                ),
+                configured: true,
+                inset: 36,
+                height: 30,
+                fontSize: 12,
+                onTap: () {
+                  // Closing the popover destroys this row's context, so the
+                  // dialog is opened on the navigator's overlay instead — the
+                  // same host the drawing row uses for its picker.
+                  final host = Navigator.of(
+                    context,
+                    rootNavigator: true,
+                  ).overlay!.context;
+                  onDone();
+                  unawaited(
+                    showSubagentConfig(
+                      host,
+                      assistantId: assistantId,
+                      conversationId: conversationId,
+                    ),
+                  );
+                },
+              ),
+            );
+          }
+          continue;
+        }
         final needsImageModel =
             id == LocalToolNames.generateImage && !hasImageModel;
         rows.add(

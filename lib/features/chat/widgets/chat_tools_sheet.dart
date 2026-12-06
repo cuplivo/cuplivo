@@ -31,6 +31,8 @@ import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 import 'tools_sheet_row.dart';
 import '../../group_chat/widgets/group_member_strip.dart';
+import '../../../shared/widgets/tool_summary_row.dart';
+import '../../subagent/widgets/subagent_config_sheet.dart';
 import '../../mcp/widgets/mcp_server_avatar.dart';
 import '../../mcp/widgets/mcp_tool_connection_status.dart';
 import '../../mcp/utils/mcp_tool_groups.dart';
@@ -286,6 +288,7 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
                             SliverToBoxAdapter(
                               child: _LocalToolsGroup(
                                 assistantId: _targetId,
+                                conversationId: widget.conversationId,
                                 expanded: _expanded.contains(
                                   _ToolsGroupId.local,
                                 ),
@@ -482,11 +485,13 @@ class _ToolsGroup extends StatelessWidget {
 class _LocalToolsGroup extends StatelessWidget {
   const _LocalToolsGroup({
     required this.assistantId,
+    required this.conversationId,
     required this.expanded,
     required this.onToggle,
   });
 
   final String assistantId;
+  final String? conversationId;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -524,35 +529,88 @@ class _LocalToolsGroup extends StatelessWidget {
       onToggle: onToggle,
       children: [
         for (final id in ids)
-          ToolsSheetRow(
-            key: ChatToolsSheet.localToolKey(id),
-            icon: localToolIcon(id),
-            label: localToolTitle(l10n, id),
-            subtitle: id == LocalToolNames.generateImage && !hasImageModel
-                ? l10n.creationSelectDefaultImage
-                : null,
-            selected: enabled.contains(id),
-            onTap: () => unawaited(
-              setLocalToolEnabled(
-                context,
-                assistant: assistant,
-                toolId: id,
-                value: !enabled.contains(id),
+          if (id == LocalToolNames.delegate)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ToolsSheetRow(
+                  key: ChatToolsSheet.localToolKey(LocalToolNames.delegate),
+                  icon: localToolIcon(LocalToolNames.delegate),
+                  label: localToolTitle(l10n, LocalToolNames.delegate),
+                  selected: enabled.contains(id),
+                  trailing: IosSwitch(
+                    value: enabled.contains(id),
+                    semanticLabel: localToolTitle(l10n, id),
+                    onChanged: (value) => unawaited(
+                      setSubagentEnabled(
+                        context,
+                        assistant: assistant,
+                        value: value,
+                      ),
+                    ),
+                  ),
+                  onTap: () => unawaited(
+                    setSubagentEnabled(
+                      context,
+                      assistant: assistant,
+                      value: !enabled.contains(id),
+                    ),
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: enabled.contains(id)
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: ToolSummaryRow(
+                            label: subagentSummary(context, l10n, assistant),
+                            configured: true,
+                            onTap: () => unawaited(
+                              showSubagentConfig(
+                                context,
+                                assistantId: assistant.id,
+                                conversationId: conversationId,
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity, height: 0),
+                ),
+              ],
+            )
+          else
+            ToolsSheetRow(
+              key: ChatToolsSheet.localToolKey(id),
+              icon: localToolIcon(id),
+              label: localToolTitle(l10n, id),
+              subtitle: id == LocalToolNames.generateImage && !hasImageModel
+                  ? l10n.creationSelectDefaultImage
+                  : null,
+              selected: enabled.contains(id),
+              trailing: IosSwitch(
+                value: enabled.contains(id),
+                semanticLabel: localToolTitle(l10n, id),
+                onChanged: (value) => unawaited(
+                  setLocalToolEnabled(
+                    context,
+                    assistant: assistant,
+                    toolId: id,
+                    value: value,
+                  ),
+                ),
               ),
-            ),
-            trailing: IosSwitch(
-              value: enabled.contains(id),
-              semanticLabel: localToolTitle(l10n, id),
-              onChanged: (value) => unawaited(
+              onTap: () => unawaited(
                 setLocalToolEnabled(
                   context,
                   assistant: assistant,
                   toolId: id,
-                  value: value,
+                  value: !enabled.contains(id),
                 ),
               ),
             ),
-          ),
       ],
     );
   }

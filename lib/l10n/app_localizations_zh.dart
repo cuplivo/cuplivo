@@ -20460,6 +20460,214 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get markdownExportReducedResolution => '文档较长，已降低分辨率以保证仍然是一张图';
+
+  @override
+  String get assistantEditDescriptionHint => '例如：把需求写成 SQL 并解释执行计划';
+
+  @override
+  String get assistantEditDescriptionSet => '已填写';
+
+  @override
+  String get assistantEditDescriptionTip => '只作为群聊、子代理调度时参考，不使用这两个功能就无需填写。';
+
+  @override
+  String get assistantEditDescriptionTitle => '描述';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '等待任务';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '子代理';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '停止子代理';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '发送消息';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '派遣子代理：$label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '派遣 $assistant：$label';
+  }
+
+  @override
+  String get subagentConfigDepth => '深度';
+
+  @override
+  String get subagentConfigDepthDescription => '允许子代理再派子代理的层数';
+
+  @override
+  String get subagentConfigDepthOne => '子代理不可再派子代理';
+
+  @override
+  String get subagentConfigDepthThree => '子代理最多再派两层';
+
+  @override
+  String get subagentConfigDepthTwo => '子代理可以再派一层';
+
+  @override
+  String get subagentConfigModel => '模型';
+
+  @override
+  String get subagentConfigModelDescription => '用哪个模型跑子代理';
+
+  @override
+  String get subagentConfigModelInherit => '继承本助手';
+
+  @override
+  String get subagentConfigSubtitle => '在本会话自己的工作区里派一个分身去做完一件任务。';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 深度 $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 目标 $targets 个 · 深度 $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => '可委派的目标';
+
+  @override
+  String get subagentConfigTargetsAlways => '总是';
+
+  @override
+  String get subagentConfigTargetsDescription => '可作为子代理的助手';
+
+  @override
+  String get subagentConfigTargetsFooter => '不勾任何人，就是只派给本助手。';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '还可以指名';
+
+  @override
+  String get subagentConfigTargetsSelf => '本助手';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '与当前助手同提示、同模型、同工具';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '本助手 + $count 个';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '派给本助手的分身，总是可以';
+
+  @override
+  String get subagentEscalation => '子代理提权访问';
+
+  @override
+  String get subagentEscalationAllow => '始终允许';
+
+  @override
+  String get subagentEscalationAsk => '询问';
+
+  @override
+  String get subagentEscalationDeny => '始终拒绝';
+
+  @override
+  String get subagentMailCopied => '已复制';
+
+  @override
+  String get subagentMailCopy => '复制';
+
+  @override
+  String get subagentMailDelegatorLabel => '委派方消息';
+
+  @override
+  String get subagentMailLabel => '子代理消息';
+
+  @override
+  String get subagentMailOpenConversation => '打开对话';
+
+  @override
+  String get subagentPanelCancelled => '已取消';
+
+  @override
+  String get subagentPanelCompleted => '已完成';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get subagentPanelEmpty => '这个会话还没有子代理。';
+
+  @override
+  String get subagentPanelFailed => '失败';
+
+  @override
+  String get subagentPanelInterrupted => '已中断';
+
+  @override
+  String get subagentPanelRunning => '正在运行';
+
+  @override
+  String get subagentPanelTitle => '子代理';
+
+  @override
+  String get subagentPanelWaitingAnswer => '等你回答';
+
+  @override
+  String get subagentPanelWaitingApproval => '等待批准';
+
+  @override
+  String get subagentResultCancelled => '子代理已取消';
+
+  @override
+  String get subagentResultCompleted => '子代理完成';
+
+  @override
+  String get subagentResultFailed => '子代理失败';
+
+  @override
+  String get subagentResultInterrupted => '子代理已中断';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count 个子代理（$running 个正在运行）';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '子代理运行中（$elapsed）$label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '$count 个子代理正在运行';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '子代理在等你回答 · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '子代理在等你批准 · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '查看主对话 · $label';
+  }
+
+  @override
+  String get subagentTag => '子代理';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -40918,6 +41126,214 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get markdownExportReducedResolution => '文档较长，已降低分辨率以保证仍然是一张图';
+
+  @override
+  String get assistantEditDescriptionHint => '例如：把需求写成 SQL 并解释执行计划';
+
+  @override
+  String get assistantEditDescriptionSet => '已填写';
+
+  @override
+  String get assistantEditDescriptionTip => '只作为群聊、子代理调度时参考，不使用这两个功能就无需填写。';
+
+  @override
+  String get assistantEditDescriptionTitle => '描述';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '等待任务';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '子代理';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '停止子代理';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '发送消息';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '派遣子代理：$label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '派遣 $assistant：$label';
+  }
+
+  @override
+  String get subagentConfigDepth => '深度';
+
+  @override
+  String get subagentConfigDepthDescription => '允许子代理再派子代理的层数';
+
+  @override
+  String get subagentConfigDepthOne => '子代理不可再派子代理';
+
+  @override
+  String get subagentConfigDepthThree => '子代理最多再派两层';
+
+  @override
+  String get subagentConfigDepthTwo => '子代理可以再派一层';
+
+  @override
+  String get subagentConfigModel => '模型';
+
+  @override
+  String get subagentConfigModelDescription => '用哪个模型跑子代理';
+
+  @override
+  String get subagentConfigModelInherit => '继承本助手';
+
+  @override
+  String get subagentConfigSubtitle => '在本会话自己的工作区里派一个分身去做完一件任务。';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 深度 $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 目标 $targets 个 · 深度 $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => '可委派的目标';
+
+  @override
+  String get subagentConfigTargetsAlways => '总是';
+
+  @override
+  String get subagentConfigTargetsDescription => '可作为子代理的助手';
+
+  @override
+  String get subagentConfigTargetsFooter => '不勾任何人，就是只派给本助手。';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '还可以指名';
+
+  @override
+  String get subagentConfigTargetsSelf => '本助手';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '与当前助手同提示、同模型、同工具';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '本助手 + $count 个';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '派给本助手的分身，总是可以';
+
+  @override
+  String get subagentEscalation => '子代理提权访问';
+
+  @override
+  String get subagentEscalationAllow => '始终允许';
+
+  @override
+  String get subagentEscalationAsk => '询问';
+
+  @override
+  String get subagentEscalationDeny => '始终拒绝';
+
+  @override
+  String get subagentMailCopied => '已复制';
+
+  @override
+  String get subagentMailCopy => '复制';
+
+  @override
+  String get subagentMailDelegatorLabel => '委派方消息';
+
+  @override
+  String get subagentMailLabel => '子代理消息';
+
+  @override
+  String get subagentMailOpenConversation => '打开对话';
+
+  @override
+  String get subagentPanelCancelled => '已取消';
+
+  @override
+  String get subagentPanelCompleted => '已完成';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get subagentPanelEmpty => '这个会话还没有子代理。';
+
+  @override
+  String get subagentPanelFailed => '失败';
+
+  @override
+  String get subagentPanelInterrupted => '已中断';
+
+  @override
+  String get subagentPanelRunning => '正在运行';
+
+  @override
+  String get subagentPanelTitle => '子代理';
+
+  @override
+  String get subagentPanelWaitingAnswer => '等你回答';
+
+  @override
+  String get subagentPanelWaitingApproval => '等待批准';
+
+  @override
+  String get subagentResultCancelled => '子代理已取消';
+
+  @override
+  String get subagentResultCompleted => '子代理完成';
+
+  @override
+  String get subagentResultFailed => '子代理失败';
+
+  @override
+  String get subagentResultInterrupted => '子代理已中断';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count 个子代理（$running 个正在运行）';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '子代理运行中（$elapsed）$label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '$count 个子代理正在运行';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '子代理在等你回答 · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '子代理在等你批准 · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '查看主对话 · $label';
+  }
+
+  @override
+  String get subagentTag => '子代理';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -61444,4 +61860,212 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get markdownExportReducedResolution => '文件較長，已降低解析度以確保仍是一張圖';
+
+  @override
+  String get assistantEditDescriptionHint => '例如：把需求寫成 SQL 並解釋執行計畫';
+
+  @override
+  String get assistantEditDescriptionSet => '已填寫';
+
+  @override
+  String get assistantEditDescriptionTip => '只作為群聊、子代理調度時參考，不使用這兩個功能就無需填寫。';
+
+  @override
+  String get assistantEditDescriptionTitle => '描述';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '等待任務';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '子代理';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '停止子代理';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '傳送訊息';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '派遣子代理：$label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '派遣 $assistant：$label';
+  }
+
+  @override
+  String get subagentConfigDepth => '深度';
+
+  @override
+  String get subagentConfigDepthDescription => '允許子代理再派子代理的層數';
+
+  @override
+  String get subagentConfigDepthOne => '子代理不可再派子代理';
+
+  @override
+  String get subagentConfigDepthThree => '子代理最多再派兩層';
+
+  @override
+  String get subagentConfigDepthTwo => '子代理可以再派一層';
+
+  @override
+  String get subagentConfigModel => '模型';
+
+  @override
+  String get subagentConfigModelDescription => '用哪個模型跑子代理';
+
+  @override
+  String get subagentConfigModelInherit => '繼承本助手';
+
+  @override
+  String get subagentConfigSubtitle => '在本會話自己的工作區裡派一個分身去做完一件任務。';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 深度 $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 目標 $targets 個 · 深度 $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => '可委派的目標';
+
+  @override
+  String get subagentConfigTargetsAlways => '總是';
+
+  @override
+  String get subagentConfigTargetsDescription => '可作為子代理的助手';
+
+  @override
+  String get subagentConfigTargetsFooter => '不勾任何人，就是只派給本助手。';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '還可以指名';
+
+  @override
+  String get subagentConfigTargetsSelf => '本助手';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '與目前助手同提示、同模型、同工具';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '本助手 + $count 個';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '派給本助手的分身，總是可以';
+
+  @override
+  String get subagentEscalation => '子代理提權存取';
+
+  @override
+  String get subagentEscalationAllow => '始終允許';
+
+  @override
+  String get subagentEscalationAsk => '詢問';
+
+  @override
+  String get subagentEscalationDeny => '始終拒絕';
+
+  @override
+  String get subagentMailCopied => '已複製';
+
+  @override
+  String get subagentMailCopy => '複製';
+
+  @override
+  String get subagentMailDelegatorLabel => '委派方訊息';
+
+  @override
+  String get subagentMailLabel => '子代理訊息';
+
+  @override
+  String get subagentMailOpenConversation => '打開對話';
+
+  @override
+  String get subagentPanelCancelled => '已取消';
+
+  @override
+  String get subagentPanelCompleted => '已完成';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get subagentPanelEmpty => '這個會話還沒有子代理。';
+
+  @override
+  String get subagentPanelFailed => '失敗';
+
+  @override
+  String get subagentPanelInterrupted => '已中斷';
+
+  @override
+  String get subagentPanelRunning => '執行中';
+
+  @override
+  String get subagentPanelTitle => '子代理';
+
+  @override
+  String get subagentPanelWaitingAnswer => '等你回答';
+
+  @override
+  String get subagentPanelWaitingApproval => '等待批准';
+
+  @override
+  String get subagentResultCancelled => '子代理已取消';
+
+  @override
+  String get subagentResultCompleted => '子代理完成';
+
+  @override
+  String get subagentResultFailed => '子代理失敗';
+
+  @override
+  String get subagentResultInterrupted => '子代理已中斷';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count 個子代理（$running 個正在執行）';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '子代理執行中（$elapsed）$label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '$count 個子代理正在執行';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '子代理在等你回答 · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '子代理在等你批准 · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '查看主對話 · $label';
+  }
+
+  @override
+  String get subagentTag => '子代理';
 }

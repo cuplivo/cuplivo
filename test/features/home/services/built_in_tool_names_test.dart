@@ -40,6 +40,10 @@ void main() {
       LocalToolNames.remindersQuery,
       LocalToolNames.remindersCreate,
       LocalToolNames.remindersComplete,
+      LocalToolNames.delegate,
+      LocalToolNames.awaitJob,
+      LocalToolNames.sendMessage,
+      LocalToolNames.interrupt,
     ]);
   });
 }

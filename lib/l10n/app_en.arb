@@ -27988,5 +27988,326 @@
   "markdownExportReducedResolution": "Long document: drawn at a lower resolution so it still fits one picture",
   "@markdownExportReducedResolution": {
     "description": "Notice shown when a long document is captured below the normal 3x scale so it still fits in one image."
+  },
+  "assistantEditDescriptionHint": "e.g. Write SQL from a request and explain the query plan",
+  "@assistantEditDescriptionHint": {
+    "description": "Placeholder inside the description field; teaches what to write (what it does, not who it is)."
+  },
+  "assistantEditDescriptionSet": "Set",
+  "@assistantEditDescriptionSet": {
+    "description": "Value of the description row when one is written; the row does not preview the text because any useful preview would push the label off a phone."
+  },
+  "assistantEditDescriptionTip": "Only read when scheduling group chats and subagents. Leave it empty if you use neither.",
+  "@assistantEditDescriptionTip": {
+    "description": "Says who reads the description and that it is optional. Shown behind the row's help icon and under the field."
+  },
+  "assistantEditDescriptionTitle": "Description",
+  "@assistantEditDescriptionTitle": {
+    "description": "Label of the row that holds what this assistant is for. Read by delegation targets and the group chat director, never shown in the chat itself."
+  },
+  "assistantEditLocalToolAwaitJobTitle": "Wait for task",
+  "@assistantEditLocalToolAwaitJobTitle": {
+    "description": "Name of the capability that blocks until a delegated task finishes."
+  },
+  "assistantEditLocalToolDelegateTitle": "Subagent",
+  "@assistantEditLocalToolDelegateTitle": {
+    "description": "Name of the delegation capability in the assistant's local-tool list."
+  },
+  "assistantEditLocalToolInterruptTitle": "Stop subagent",
+  "@assistantEditLocalToolInterruptTitle": {
+    "description": "Tool-call card title for asking a subagent to stop."
+  },
+  "assistantEditLocalToolSendMessageTitle": "Send message",
+  "@assistantEditLocalToolSendMessageTitle": {
+    "description": "Tool-call card title for a message one side of a delegation sends to the other."
+  },
+  "chatMessageWidgetDelegate": "Delegate: {label}",
+  "@chatMessageWidgetDelegate": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    },
+    "description": "Tool-call title for a delegation; {label} is the model's short name for the job."
+  },
+  "chatMessageWidgetDelegateTo": "Delegate {assistant}: {label}",
+  "@chatMessageWidgetDelegateTo": {
+    "placeholders": {
+      "assistant": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    },
+    "description": "Tool-call title for a delegation the model handed to another assistant; {assistant} is that assistant's name and {label} the short name for the job."
+  },
+  "subagentConfigDepth": "Depth",
+  "@subagentConfigDepth": {
+    "description": "Label of the row that states how deep delegation may go."
+  },
+  "subagentConfigDepthDescription": "How many levels of subagents may delegate again.",
+  "@subagentConfigDepthDescription": {
+    "description": "Explains the depth option itself, not its current value."
+  },
+  "subagentConfigDepthOne": "A subagent cannot delegate again",
+  "@subagentConfigDepthOne": {
+    "description": "Depth choice 1: the chain stops at the first subagent."
+  },
+  "subagentConfigDepthThree": "A subagent may delegate two more levels",
+  "@subagentConfigDepthThree": {
+    "description": "Depth choice 3: two further levels below the first subagent."
+  },
+  "subagentConfigDepthTwo": "A subagent may delegate once more",
+  "@subagentConfigDepthTwo": {
+    "description": "Depth choice 2: one further level below the first subagent."
+  },
+  "subagentConfigModel": "Model",
+  "@subagentConfigModel": {
+    "description": "Label of the row that chooses the model delegations run on."
+  },
+  "subagentConfigModelDescription": "Which model runs the subagent.",
+  "@subagentConfigModelDescription": {
+    "description": "Explains the model option itself, not its current value."
+  },
+  "subagentConfigModelInherit": "Follow this assistant",
+  "@subagentConfigModelInherit": {
+    "description": "The model value shown when delegations follow the assistant, and the matching choice in the model picker."
+  },
+  "subagentConfigSubtitle": "Run one task in a copy of this chat, in the same workspace.",
+  "@subagentConfigSubtitle": {
+    "description": "One sentence above the three settings, saying what delegating does in this conversation."
+  },
+  "subagentConfigSummary": "{model} · depth {depth}",
+  "@subagentConfigSummary": {
+    "description": "Second line of the toolbox row: what a delegation runs on and how deep it may go.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "depth": {
+        "type": "int"
+      }
+    }
+  },
+  "subagentConfigSummaryWithTargets": "{model} · targets {targets} · depth {depth}",
+  "@subagentConfigSummaryWithTargets": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "targets": {
+        "type": "int"
+      },
+      "depth": {
+        "type": "int"
+      }
+    },
+    "description": "Second line of the subagent toolbox row when some assistants may be named."
+  },
+  "subagentConfigTargets": "Delegation targets",
+  "@subagentConfigTargets": {
+    "description": "Label of the row that picks which assistants a delegation may name, and the title of the picker it opens."
+  },
+  "subagentConfigTargetsAlways": "Always",
+  "@subagentConfigTargetsAlways": {
+    "description": "Trailing word on the fixed picker row, explaining why it cannot be unticked."
+  },
+  "subagentConfigTargetsDescription": "Assistants that can work as subagents.",
+  "@subagentConfigTargetsDescription": {
+    "description": "Explains the targets option itself, not its current value."
+  },
+  "subagentConfigTargetsFooter": "Nobody ticked means delegations go to yourself only.",
+  "@subagentConfigTargetsFooter": {
+    "description": "Bottom line of the delegation target picker: what an empty selection means."
+  },
+  "subagentConfigTargetsOthersSection": "Also available by name",
+  "@subagentConfigTargetsOthersSection": {
+    "description": "Heading above the selectable assistants in the delegation target picker."
+  },
+  "subagentConfigTargetsSelf": "This assistant",
+  "@subagentConfigTargetsSelf": {
+    "description": "Value of the delegation targets row when no other assistant is selected; also the label of the fixed row in the picker."
+  },
+  "subagentConfigTargetsSelfCaption": "Same assistant, same model, same tools",
+  "@subagentConfigTargetsSelfCaption": {
+    "description": "Second line of the fixed picker row: what a copy of the delegating assistant inherits."
+  },
+  "subagentConfigTargetsSelfPlus": "This assistant + {count}",
+  "@subagentConfigTargetsSelfPlus": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Value of the delegation targets row, counting the other assistants that may be named; the row never shows a single name because it would be clipped."
+  },
+  "subagentConfigTargetsSelfSection": "Delegating to your own assistant is always possible",
+  "@subagentConfigTargetsSelfSection": {
+    "description": "Heading above the fixed picker row that says delegating to your own assistant always works."
+  },
+  "subagentEscalation": "Subagent escalation",
+  "@subagentEscalation": {
+    "description": "Label of the row that decides how a delegated task may spend the user's permission."
+  },
+  "subagentEscalationAllow": "Always allow",
+  "@subagentEscalationAllow": {
+    "description": "Escalation policy: do not ask, but only up to what the delegating conversation already allows."
+  },
+  "subagentEscalationAsk": "Ask",
+  "@subagentEscalationAsk": {
+    "description": "Escalation policy: ask the user, in the child conversation, whenever a tool call needs approval."
+  },
+  "subagentEscalationDeny": "Always deny",
+  "@subagentEscalationDeny": {
+    "description": "Escalation policy: never ask; refuse the tool call inside a subagent."
+  },
+  "subagentMailCopied": "Copied",
+  "@subagentMailCopied": {
+    "description": "Confirmation shown after a subagent message is copied to the clipboard."
+  },
+  "subagentMailCopy": "Copy",
+  "@subagentMailCopy": {
+    "description": "Button in a subagent message dialog; copies the message text."
+  },
+  "subagentMailDelegatorLabel": "Delegator message",
+  "@subagentMailDelegatorLabel": {
+    "description": "Divider label for a message the delegator sent into a subagent conversation; the sender's conversation title follows it."
+  },
+  "subagentMailLabel": "Subagent message",
+  "@subagentMailLabel": {
+    "description": "Divider label for a message the subagent sent in its parent conversation; the sender's conversation title follows it."
+  },
+  "subagentMailOpenConversation": "Open conversation",
+  "@subagentMailOpenConversation": {
+    "description": "Button in a subagent message dialog; opens the conversation the message came from."
+  },
+  "subagentPanelCancelled": "Cancelled",
+  "@subagentPanelCancelled": {
+    "description": "State word for a subagent the user stopped."
+  },
+  "subagentPanelCompleted": "Finished",
+  "@subagentPanelCompleted": {
+    "description": "State word for a subagent that finished successfully."
+  },
+  "subagentPanelElapsed": "{minutes}m {seconds}s",
+  "@subagentPanelElapsed": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    },
+    "description": "How long one subagent ran, shown at the end of its row in the panel."
+  },
+  "subagentPanelEmpty": "No subagents in this conversation yet.",
+  "@subagentPanelEmpty": {
+    "description": "Shown in the subagent panel when this process has never delegated anything here."
+  },
+  "subagentPanelFailed": "Failed",
+  "@subagentPanelFailed": {
+    "description": "State word for a subagent whose run ended in an error."
+  },
+  "subagentPanelInterrupted": "Interrupted",
+  "@subagentPanelInterrupted": {
+    "description": "State word for a subagent whose run the app stopped, for example when the app restarts."
+  },
+  "subagentPanelRunning": "Running",
+  "@subagentPanelRunning": {
+    "description": "State word for a subagent that is still working, shown at the right of its row in the panel."
+  },
+  "subagentPanelTitle": "Subagents",
+  "@subagentPanelTitle": {
+    "description": "Title of the panel listing the subagents of this conversation."
+  },
+  "subagentPanelWaitingAnswer": "Waiting for you",
+  "@subagentPanelWaitingAnswer": {
+    "description": "State word for a subagent whose question is waiting for the user to answer it."
+  },
+  "subagentPanelWaitingApproval": "Waiting for approval",
+  "@subagentPanelWaitingApproval": {
+    "description": "State word for a subagent whose tool call is waiting for the user's approval."
+  },
+  "subagentResultCancelled": "Subagent cancelled",
+  "@subagentResultCancelled": {
+    "description": "Divider label for a subagent the user stopped."
+  },
+  "subagentResultCompleted": "Subagent finished",
+  "@subagentResultCompleted": {
+    "description": "Divider label where a finished subagent's result appears in the parent conversation."
+  },
+  "subagentResultFailed": "Subagent failed",
+  "@subagentResultFailed": {
+    "description": "Divider label for a subagent whose run ended in an error."
+  },
+  "subagentResultInterrupted": "Subagent interrupted",
+  "@subagentResultInterrupted": {
+    "description": "Divider label for a subagent whose run the app stopped (for example a restart)."
+  },
+  "subagentStripCounts": "{count} subagents ({running} running)",
+  "@subagentStripCounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "running": {
+        "type": "int"
+      }
+    },
+    "description": "Progress line while several subagents exist and at least one waits for the user; {count} is the total, {running} how many are still working."
+  },
+  "subagentStripRunning": "Subagent running ({elapsed}) {label}",
+  "@subagentStripRunning": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    },
+    "description": "Progress line above the composer while one subagent works; {elapsed} is like 13.3s, {label} is the job's short name."
+  },
+  "subagentStripRunningMany": "Subagents running: {count}",
+  "@subagentStripRunningMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Progress line above the composer while several subagents work and none of them needs the user."
+  },
+  "subagentStripWaiting": "Subagent waiting for you · {label}",
+  "@subagentStripWaiting": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    },
+    "description": "Progress line while one subagent is parked on a question or approval in its own conversation; {label} is the job's short name."
+  },
+  "subagentStripWaitingApproval": "Subagent waiting for approval · {label}",
+  "@subagentStripWaitingApproval": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    },
+    "description": "Progress line while one subagent is blocked on a tool approval in its own conversation."
+  },
+  "subagentViewParent": "View parent chat · {label}",
+  "@subagentViewParent": {
+    "description": "The row at the top and bottom of a delegated conversation that returns to the conversation that started it; {label} is that conversation's title.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "subagentTag": "Subagent",
+  "@subagentTag": {
+    "description": "Short tag beside a conversation's title in the sidebar, saying this chat is a delegated task rather than one the user started."
   }
 }

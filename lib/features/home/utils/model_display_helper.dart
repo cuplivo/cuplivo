@@ -125,24 +125,35 @@ bool _isDecisionModel(
   return DecisionClient.canDecide(config, modelId);
 }
 
-/// The name a model is shown by: its display override, else the provider's own
-/// id for it, else the raw model id.
+/// The name a model is shown by: its display override, else the id it is sent
+/// upstream as, else the raw model id.
 ///
 /// One place answers it, so a picker, a settings card and a chat header cannot
-/// disagree about what the same model is called.
+/// disagree about what the same model is called. The name is read when it is
+/// shown and never stored beside the ids, so renaming a model renames it
+/// everywhere, and a binding whose provider is gone still names its raw id.
+///
+/// A malformed override is a display problem, not a reason to drop the row: a
+/// hand-edited or migrated map may hold a string where a map belongs.
 String modelDisplayName(
   SettingsProvider settings,
   String providerKey,
   String modelId,
 ) {
-  final cfg = settings.getProviderConfig(providerKey);
-  final ov = cfg.modelOverrides[modelId] as Map?;
-  if (ov != null) {
-    // Priority: override name > apiModelId > api_model_id > raw modelId
-    final overrideName = (ov['name'] as String?)?.trim();
-    if (overrideName != null && overrideName.isNotEmpty) return overrideName;
-    final apiId = (ov['apiModelId'] ?? ov['api_model_id'])?.toString().trim();
-    if (apiId != null && apiId.isNotEmpty) return apiId;
+  try {
+    final cfg = settings.getProviderConfig(providerKey);
+    final override = cfg.modelOverrides[modelId] as Map?;
+    if (override != null) {
+      // Priority: override name > apiModelId > api_model_id > raw modelId
+      final overrideName = (override['name'] as String?)?.trim();
+      if (overrideName != null && overrideName.isNotEmpty) return overrideName;
+      final apiId = (override['apiModelId'] ?? override['api_model_id'])
+          ?.toString()
+          .trim();
+      if (apiId != null && apiId.isNotEmpty) return apiId;
+    }
+  } catch (_) {
+    // Fall through to the raw id.
   }
   return modelId;
 }

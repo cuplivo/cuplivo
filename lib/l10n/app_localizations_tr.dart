@@ -21828,4 +21828,222 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get markdownExportReducedResolution =>
       'Uzun belge: tek bir görsele sığması için daha düşük çözünürlükte çizildi';
+
+  @override
+  String get assistantEditDescriptionHint =>
+      'ör. İsteği SQL\'e dönüştür ve sorgu planını açıkla';
+
+  @override
+  String get assistantEditDescriptionSet => 'Ayarlı';
+
+  @override
+  String get assistantEditDescriptionTip =>
+      'Yalnızca grup sohbetlerinde ve alt ajan yönlendirmesinde okunur. Bu özellikleri kullanmıyorsanız boş bırakın.';
+
+  @override
+  String get assistantEditDescriptionTitle => 'Açıklama';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => 'Görev bekle';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => 'Alt ajan';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => 'Alt ajanı durdur';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => 'Mesaj gönder';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return 'Alt ajana devret: $label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '$assistant ile devret: $label';
+  }
+
+  @override
+  String get subagentConfigDepth => 'Derinlik';
+
+  @override
+  String get subagentConfigDepthDescription =>
+      'Alt ajanların kaç düzey daha devredebileceği';
+
+  @override
+  String get subagentConfigDepthOne => 'Alt ajan artık devredemez';
+
+  @override
+  String get subagentConfigDepthThree =>
+      'Alt ajan en fazla iki seviye daha devredebilir';
+
+  @override
+  String get subagentConfigDepthTwo => 'Alt ajan bir seviye daha devredebilir';
+
+  @override
+  String get subagentConfigModel => 'Model';
+
+  @override
+  String get subagentConfigModelDescription =>
+      'Alt ajanı hangi model çalıştıracak';
+
+  @override
+  String get subagentConfigModelInherit => 'Bu asistanı izle';
+
+  @override
+  String get subagentConfigSubtitle =>
+      'Bu sohbetin bir kopyasında, aynı çalışma alanında tek bir görevi yürütür.';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · derinlik $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · hedef $targets · derinlik $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => 'Devretme hedefleri';
+
+  @override
+  String get subagentConfigTargetsAlways => 'Her zaman';
+
+  @override
+  String get subagentConfigTargetsDescription =>
+      'Alt ajan olarak çalışabilecek asistanlar';
+
+  @override
+  String get subagentConfigTargetsFooter =>
+      'Kimse seçilmezse görevler yalnızca size gelir.';
+
+  @override
+  String get subagentConfigTargetsOthersSection => 'Adıyla da seçilebilir';
+
+  @override
+  String get subagentConfigTargetsSelf => 'Bu asistan';
+
+  @override
+  String get subagentConfigTargetsSelfCaption =>
+      'Aynı asistan, aynı model, aynı araçlar';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return 'Bu asistan + $count';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection =>
+      'Kendi asistanınıza devretmek her zaman mümkündür';
+
+  @override
+  String get subagentEscalation => 'Alt ajan yetkisi';
+
+  @override
+  String get subagentEscalationAllow => 'Her zaman izin ver';
+
+  @override
+  String get subagentEscalationAsk => 'Sor';
+
+  @override
+  String get subagentEscalationDeny => 'Her zaman reddet';
+
+  @override
+  String get subagentMailCopied => 'Kopyalandı';
+
+  @override
+  String get subagentMailCopy => 'Kopyala';
+
+  @override
+  String get subagentMailDelegatorLabel => 'Görev veren mesajı';
+
+  @override
+  String get subagentMailLabel => 'Alt ajan mesajı';
+
+  @override
+  String get subagentMailOpenConversation => 'Sohbeti aç';
+
+  @override
+  String get subagentPanelCancelled => 'İptal edildi';
+
+  @override
+  String get subagentPanelCompleted => 'Tamamlandı';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes dk $seconds sn';
+  }
+
+  @override
+  String get subagentPanelEmpty => 'Bu sohbette henüz alt ajan yok.';
+
+  @override
+  String get subagentPanelFailed => 'Başarısız';
+
+  @override
+  String get subagentPanelInterrupted => 'Kesildi';
+
+  @override
+  String get subagentPanelRunning => 'Çalışıyor';
+
+  @override
+  String get subagentPanelTitle => 'Alt ajanlar';
+
+  @override
+  String get subagentPanelWaitingAnswer => 'Yanıt bekliyor';
+
+  @override
+  String get subagentPanelWaitingApproval => 'Onay bekliyor';
+
+  @override
+  String get subagentResultCancelled => 'Alt ajan iptal edildi';
+
+  @override
+  String get subagentResultCompleted => 'Alt ajan tamamladı';
+
+  @override
+  String get subagentResultFailed => 'Alt ajan başarısız';
+
+  @override
+  String get subagentResultInterrupted => 'Alt ajan kesildi';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return 'Alt ajan: $count ($running çalışıyor)';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return 'Alt ajan çalışıyor ($elapsed) $label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return 'Çalışan alt ajan: $count';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return 'Alt ajan yanıtınızı bekliyor · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return 'Alt ajan onay bekliyor · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return 'Üst sohbeti gör · $label';
+  }
+
+  @override
+  String get subagentTag => 'Alt ajan';
 }

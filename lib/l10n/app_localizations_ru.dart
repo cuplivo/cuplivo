@@ -22088,4 +22088,224 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get markdownExportReducedResolution =>
       'Длинный документ: отрисован в пониженном разрешении, чтобы уместиться в одно изображение';
+
+  @override
+  String get assistantEditDescriptionHint =>
+      'напр. Писать SQL по запросу и объяснять план запроса';
+
+  @override
+  String get assistantEditDescriptionSet => 'Заполнено';
+
+  @override
+  String get assistantEditDescriptionTip =>
+      'Читается только при планировании групповых чатов и делегировании. Оставьте пустым, если этим не пользуетесь.';
+
+  @override
+  String get assistantEditDescriptionTitle => 'Описание';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => 'Ожидание задачи';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => 'Субагент';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => 'Остановить субагента';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => 'Отправить сообщение';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return 'Поручить субагенту: $label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return 'Делегировать $assistant: $label';
+  }
+
+  @override
+  String get subagentConfigDepth => 'Глубина';
+
+  @override
+  String get subagentConfigDepthDescription =>
+      'Сколько уровней подагентов может делегировать дальше';
+
+  @override
+  String get subagentConfigDepthOne => 'Субагент не может делегировать дальше';
+
+  @override
+  String get subagentConfigDepthThree =>
+      'Субагент может делегировать ещё два уровня';
+
+  @override
+  String get subagentConfigDepthTwo =>
+      'Субагент может делегировать ещё один уровень';
+
+  @override
+  String get subagentConfigModel => 'Модель';
+
+  @override
+  String get subagentConfigModelDescription =>
+      'Какая модель выполняет подагента';
+
+  @override
+  String get subagentConfigModelInherit => 'Как у этого ассистента';
+
+  @override
+  String get subagentConfigSubtitle =>
+      'Выполнить одну задачу в копии этого чата, в том же рабочем пространстве.';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · глубина $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · целей $targets · глубина $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => 'Цели делегирования';
+
+  @override
+  String get subagentConfigTargetsAlways => 'Всегда';
+
+  @override
+  String get subagentConfigTargetsDescription =>
+      'Помощники, которые могут работать как подагенты';
+
+  @override
+  String get subagentConfigTargetsFooter =>
+      'Если никого не отметить, задачи будет выполнять только ваш помощник.';
+
+  @override
+  String get subagentConfigTargetsOthersSection =>
+      'Также можно указать по имени';
+
+  @override
+  String get subagentConfigTargetsSelf => 'Этот помощник';
+
+  @override
+  String get subagentConfigTargetsSelfCaption =>
+      'Тот же помощник, та же модель, те же инструменты';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return 'Этот помощник + $count';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection =>
+      'Поручить своему помощнику можно всегда';
+
+  @override
+  String get subagentEscalation => 'Полномочия подагента';
+
+  @override
+  String get subagentEscalationAllow => 'Всегда разрешать';
+
+  @override
+  String get subagentEscalationAsk => 'Спрашивать';
+
+  @override
+  String get subagentEscalationDeny => 'Всегда запрещать';
+
+  @override
+  String get subagentMailCopied => 'Скопировано';
+
+  @override
+  String get subagentMailCopy => 'Копировать';
+
+  @override
+  String get subagentMailDelegatorLabel => 'Сообщение делегатора';
+
+  @override
+  String get subagentMailLabel => 'Сообщение субагента';
+
+  @override
+  String get subagentMailOpenConversation => 'Открыть чат';
+
+  @override
+  String get subagentPanelCancelled => 'Отменено';
+
+  @override
+  String get subagentPanelCompleted => 'Завершено';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes мин $seconds с';
+  }
+
+  @override
+  String get subagentPanelEmpty => 'В этом разговоре пока нет субагентов.';
+
+  @override
+  String get subagentPanelFailed => 'Ошибка';
+
+  @override
+  String get subagentPanelInterrupted => 'Прервано';
+
+  @override
+  String get subagentPanelRunning => 'Работает';
+
+  @override
+  String get subagentPanelTitle => 'Субагенты';
+
+  @override
+  String get subagentPanelWaitingAnswer => 'Ждёт ответа';
+
+  @override
+  String get subagentPanelWaitingApproval => 'Ждёт разрешения';
+
+  @override
+  String get subagentResultCancelled => 'Субагент отменён';
+
+  @override
+  String get subagentResultCompleted => 'Субагент завершил';
+
+  @override
+  String get subagentResultFailed => 'Субагент не справился';
+
+  @override
+  String get subagentResultInterrupted => 'Субагент прерван';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return 'Субагентов: $count ($running работают)';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return 'Субагент работает ($elapsed) $label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return 'Субагентов работает: $count';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return 'Субагент ждёт вашего ответа · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return 'Субагенту нужно разрешение · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return 'К родительскому чату · $label';
+  }
+
+  @override
+  String get subagentTag => 'Субагент';
 }

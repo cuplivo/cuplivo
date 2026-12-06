@@ -21717,4 +21717,221 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get markdownExportReducedResolution =>
       'Long document: drawn at a lower resolution so it still fits one picture';
+
+  @override
+  String get assistantEditDescriptionHint =>
+      'e.g. Write SQL from a request and explain the query plan';
+
+  @override
+  String get assistantEditDescriptionSet => 'Set';
+
+  @override
+  String get assistantEditDescriptionTip =>
+      'Only read when scheduling group chats and subagents. Leave it empty if you use neither.';
+
+  @override
+  String get assistantEditDescriptionTitle => 'Description';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => 'Wait for task';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => 'Subagent';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => 'Stop subagent';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => 'Send message';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return 'Delegate: $label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return 'Delegate $assistant: $label';
+  }
+
+  @override
+  String get subagentConfigDepth => 'Depth';
+
+  @override
+  String get subagentConfigDepthDescription =>
+      'How many levels of subagents may delegate again.';
+
+  @override
+  String get subagentConfigDepthOne => 'A subagent cannot delegate again';
+
+  @override
+  String get subagentConfigDepthThree =>
+      'A subagent may delegate two more levels';
+
+  @override
+  String get subagentConfigDepthTwo => 'A subagent may delegate once more';
+
+  @override
+  String get subagentConfigModel => 'Model';
+
+  @override
+  String get subagentConfigModelDescription => 'Which model runs the subagent.';
+
+  @override
+  String get subagentConfigModelInherit => 'Follow this assistant';
+
+  @override
+  String get subagentConfigSubtitle =>
+      'Run one task in a copy of this chat, in the same workspace.';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · depth $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · targets $targets · depth $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => 'Delegation targets';
+
+  @override
+  String get subagentConfigTargetsAlways => 'Always';
+
+  @override
+  String get subagentConfigTargetsDescription =>
+      'Assistants that can work as subagents.';
+
+  @override
+  String get subagentConfigTargetsFooter =>
+      'Nobody ticked means delegations go to yourself only.';
+
+  @override
+  String get subagentConfigTargetsOthersSection => 'Also available by name';
+
+  @override
+  String get subagentConfigTargetsSelf => 'This assistant';
+
+  @override
+  String get subagentConfigTargetsSelfCaption =>
+      'Same assistant, same model, same tools';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return 'This assistant + $count';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection =>
+      'Delegating to your own assistant is always possible';
+
+  @override
+  String get subagentEscalation => 'Subagent escalation';
+
+  @override
+  String get subagentEscalationAllow => 'Always allow';
+
+  @override
+  String get subagentEscalationAsk => 'Ask';
+
+  @override
+  String get subagentEscalationDeny => 'Always deny';
+
+  @override
+  String get subagentMailCopied => 'Copied';
+
+  @override
+  String get subagentMailCopy => 'Copy';
+
+  @override
+  String get subagentMailDelegatorLabel => 'Delegator message';
+
+  @override
+  String get subagentMailLabel => 'Subagent message';
+
+  @override
+  String get subagentMailOpenConversation => 'Open conversation';
+
+  @override
+  String get subagentPanelCancelled => 'Cancelled';
+
+  @override
+  String get subagentPanelCompleted => 'Finished';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '${minutes}m ${seconds}s';
+  }
+
+  @override
+  String get subagentPanelEmpty => 'No subagents in this conversation yet.';
+
+  @override
+  String get subagentPanelFailed => 'Failed';
+
+  @override
+  String get subagentPanelInterrupted => 'Interrupted';
+
+  @override
+  String get subagentPanelRunning => 'Running';
+
+  @override
+  String get subagentPanelTitle => 'Subagents';
+
+  @override
+  String get subagentPanelWaitingAnswer => 'Waiting for you';
+
+  @override
+  String get subagentPanelWaitingApproval => 'Waiting for approval';
+
+  @override
+  String get subagentResultCancelled => 'Subagent cancelled';
+
+  @override
+  String get subagentResultCompleted => 'Subagent finished';
+
+  @override
+  String get subagentResultFailed => 'Subagent failed';
+
+  @override
+  String get subagentResultInterrupted => 'Subagent interrupted';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '$count subagents ($running running)';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return 'Subagent running ($elapsed) $label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return 'Subagents running: $count';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return 'Subagent waiting for you · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return 'Subagent waiting for approval · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return 'View parent chat · $label';
+  }
+
+  @override
+  String get subagentTag => 'Subagent';
 }

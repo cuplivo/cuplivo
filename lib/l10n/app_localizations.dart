@@ -37691,6 +37691,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long document: drawn at a lower resolution so it still fits one picture'**
   String get markdownExportReducedResolution;
+
+  /// Placeholder inside the description field; teaches what to write (what it does, not who it is).
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Write SQL from a request and explain the query plan'**
+  String get assistantEditDescriptionHint;
+
+  /// Value of the description row when one is written; the row does not preview the text because any useful preview would push the label off a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get assistantEditDescriptionSet;
+
+  /// Says who reads the description and that it is optional. Shown behind the row's help icon and under the field.
+  ///
+  /// In en, this message translates to:
+  /// **'Only read when scheduling group chats and subagents. Leave it empty if you use neither.'**
+  String get assistantEditDescriptionTip;
+
+  /// Label of the row that holds what this assistant is for. Read by delegation targets and the group chat director, never shown in the chat itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get assistantEditDescriptionTitle;
+
+  /// Name of the capability that blocks until a delegated task finishes.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for task'**
+  String get assistantEditLocalToolAwaitJobTitle;
+
+  /// Name of the delegation capability in the assistant's local-tool list.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent'**
+  String get assistantEditLocalToolDelegateTitle;
+
+  /// Tool-call card title for asking a subagent to stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop subagent'**
+  String get assistantEditLocalToolInterruptTitle;
+
+  /// Tool-call card title for a message one side of a delegation sends to the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Send message'**
+  String get assistantEditLocalToolSendMessageTitle;
+
+  /// Tool-call title for a delegation; {label} is the model's short name for the job.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate: {label}'**
+  String chatMessageWidgetDelegate(String label);
+
+  /// Tool-call title for a delegation the model handed to another assistant; {assistant} is that assistant's name and {label} the short name for the job.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate {assistant}: {label}'**
+  String chatMessageWidgetDelegateTo(String assistant, String label);
+
+  /// Label of the row that states how deep delegation may go.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get subagentConfigDepth;
+
+  /// Explains the depth option itself, not its current value.
+  ///
+  /// In en, this message translates to:
+  /// **'How many levels of subagents may delegate again.'**
+  String get subagentConfigDepthDescription;
+
+  /// Depth choice 1: the chain stops at the first subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'A subagent cannot delegate again'**
+  String get subagentConfigDepthOne;
+
+  /// Depth choice 3: two further levels below the first subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'A subagent may delegate two more levels'**
+  String get subagentConfigDepthThree;
+
+  /// Depth choice 2: one further level below the first subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'A subagent may delegate once more'**
+  String get subagentConfigDepthTwo;
+
+  /// Label of the row that chooses the model delegations run on.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get subagentConfigModel;
+
+  /// Explains the model option itself, not its current value.
+  ///
+  /// In en, this message translates to:
+  /// **'Which model runs the subagent.'**
+  String get subagentConfigModelDescription;
+
+  /// The model value shown when delegations follow the assistant, and the matching choice in the model picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow this assistant'**
+  String get subagentConfigModelInherit;
+
+  /// One sentence above the three settings, saying what delegating does in this conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Run one task in a copy of this chat, in the same workspace.'**
+  String get subagentConfigSubtitle;
+
+  /// Second line of the toolbox row: what a delegation runs on and how deep it may go.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} · depth {depth}'**
+  String subagentConfigSummary(String model, int depth);
+
+  /// Second line of the subagent toolbox row when some assistants may be named.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} · targets {targets} · depth {depth}'**
+  String subagentConfigSummaryWithTargets(String model, int targets, int depth);
+
+  /// Label of the row that picks which assistants a delegation may name, and the title of the picker it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegation targets'**
+  String get subagentConfigTargets;
+
+  /// Trailing word on the fixed picker row, explaining why it cannot be unticked.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get subagentConfigTargetsAlways;
+
+  /// Explains the targets option itself, not its current value.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants that can work as subagents.'**
+  String get subagentConfigTargetsDescription;
+
+  /// Bottom line of the delegation target picker: what an empty selection means.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody ticked means delegations go to yourself only.'**
+  String get subagentConfigTargetsFooter;
+
+  /// Heading above the selectable assistants in the delegation target picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Also available by name'**
+  String get subagentConfigTargetsOthersSection;
+
+  /// Value of the delegation targets row when no other assistant is selected; also the label of the fixed row in the picker.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant'**
+  String get subagentConfigTargetsSelf;
+
+  /// Second line of the fixed picker row: what a copy of the delegating assistant inherits.
+  ///
+  /// In en, this message translates to:
+  /// **'Same assistant, same model, same tools'**
+  String get subagentConfigTargetsSelfCaption;
+
+  /// Value of the delegation targets row, counting the other assistants that may be named; the row never shows a single name because it would be clipped.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant + {count}'**
+  String subagentConfigTargetsSelfPlus(int count);
+
+  /// Heading above the fixed picker row that says delegating to your own assistant always works.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegating to your own assistant is always possible'**
+  String get subagentConfigTargetsSelfSection;
+
+  /// Label of the row that decides how a delegated task may spend the user's permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent escalation'**
+  String get subagentEscalation;
+
+  /// Escalation policy: do not ask, but only up to what the delegating conversation already allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow'**
+  String get subagentEscalationAllow;
+
+  /// Escalation policy: ask the user, in the child conversation, whenever a tool call needs approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get subagentEscalationAsk;
+
+  /// Escalation policy: never ask; refuse the tool call inside a subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Always deny'**
+  String get subagentEscalationDeny;
+
+  /// Confirmation shown after a subagent message is copied to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get subagentMailCopied;
+
+  /// Button in a subagent message dialog; copies the message text.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get subagentMailCopy;
+
+  /// Divider label for a message the delegator sent into a subagent conversation; the sender's conversation title follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegator message'**
+  String get subagentMailDelegatorLabel;
+
+  /// Divider label for a message the subagent sent in its parent conversation; the sender's conversation title follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent message'**
+  String get subagentMailLabel;
+
+  /// Button in a subagent message dialog; opens the conversation the message came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get subagentMailOpenConversation;
+
+  /// State word for a subagent the user stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get subagentPanelCancelled;
+
+  /// State word for a subagent that finished successfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get subagentPanelCompleted;
+
+  /// How long one subagent ran, shown at the end of its row in the panel.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m {seconds}s'**
+  String subagentPanelElapsed(int minutes, int seconds);
+
+  /// Shown in the subagent panel when this process has never delegated anything here.
+  ///
+  /// In en, this message translates to:
+  /// **'No subagents in this conversation yet.'**
+  String get subagentPanelEmpty;
+
+  /// State word for a subagent whose run ended in an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get subagentPanelFailed;
+
+  /// State word for a subagent whose run the app stopped, for example when the app restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get subagentPanelInterrupted;
+
+  /// State word for a subagent that is still working, shown at the right of its row in the panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get subagentPanelRunning;
+
+  /// Title of the panel listing the subagents of this conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagents'**
+  String get subagentPanelTitle;
+
+  /// State word for a subagent whose question is waiting for the user to answer it.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get subagentPanelWaitingAnswer;
+
+  /// State word for a subagent whose tool call is waiting for the user's approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get subagentPanelWaitingApproval;
+
+  /// Divider label for a subagent the user stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent cancelled'**
+  String get subagentResultCancelled;
+
+  /// Divider label where a finished subagent's result appears in the parent conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent finished'**
+  String get subagentResultCompleted;
+
+  /// Divider label for a subagent whose run ended in an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent failed'**
+  String get subagentResultFailed;
+
+  /// Divider label for a subagent whose run the app stopped (for example a restart).
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent interrupted'**
+  String get subagentResultInterrupted;
+
+  /// Progress line while several subagents exist and at least one waits for the user; {count} is the total, {running} how many are still working.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} subagents ({running} running)'**
+  String subagentStripCounts(int count, int running);
+
+  /// Progress line above the composer while one subagent works; {elapsed} is like 13.3s, {label} is the job's short name.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent running ({elapsed}) {label}'**
+  String subagentStripRunning(String elapsed, String label);
+
+  /// Progress line above the composer while several subagents work and none of them needs the user.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagents running: {count}'**
+  String subagentStripRunningMany(int count);
+
+  /// Progress line while one subagent is parked on a question or approval in its own conversation; {label} is the job's short name.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent waiting for you · {label}'**
+  String subagentStripWaiting(String label);
+
+  /// Progress line while one subagent is blocked on a tool approval in its own conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent waiting for approval · {label}'**
+  String subagentStripWaitingApproval(String label);
+
+  /// The row at the top and bottom of a delegated conversation that returns to the conversation that started it; {label} is that conversation's title.
+  ///
+  /// In en, this message translates to:
+  /// **'View parent chat · {label}'**
+  String subagentViewParent(String label);
+
+  /// Short tag beside a conversation's title in the sidebar, saying this chat is a delegated task rather than one the user started.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent'**
+  String get subagentTag;
 }
 
 class _AppLocalizationsDelegate

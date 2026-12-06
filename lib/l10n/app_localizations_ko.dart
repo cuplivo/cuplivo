@@ -21054,4 +21054,213 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get markdownExportReducedResolution =>
       '문서가 길어 한 장의 이미지에 담기도록 해상도를 낮췄습니다';
+
+  @override
+  String get assistantEditDescriptionHint => '예: 요구 사항을 SQL로 작성하고 실행 계획 설명';
+
+  @override
+  String get assistantEditDescriptionSet => '작성됨';
+
+  @override
+  String get assistantEditDescriptionTip =>
+      '그룹 채팅과 하위 에이전트 조정 시에만 참고됩니다. 이 기능을 쓰지 않으면 비워 두세요.';
+
+  @override
+  String get assistantEditDescriptionTitle => '설명';
+
+  @override
+  String get assistantEditLocalToolAwaitJobTitle => '작업 대기';
+
+  @override
+  String get assistantEditLocalToolDelegateTitle => '서브에이전트';
+
+  @override
+  String get assistantEditLocalToolInterruptTitle => '하위 에이전트 중지';
+
+  @override
+  String get assistantEditLocalToolSendMessageTitle => '메시지 보내기';
+
+  @override
+  String chatMessageWidgetDelegate(String label) {
+    return '서브에이전트 파견: $label';
+  }
+
+  @override
+  String chatMessageWidgetDelegateTo(String assistant, String label) {
+    return '$assistant에게 위임: $label';
+  }
+
+  @override
+  String get subagentConfigDepth => '깊이';
+
+  @override
+  String get subagentConfigDepthDescription => '하위 에이전트가 다시 위임할 수 있는 단계 수';
+
+  @override
+  String get subagentConfigDepthOne => '서브에이전트는 더 이상 위임할 수 없습니다';
+
+  @override
+  String get subagentConfigDepthThree => '서브에이전트가 최대 두 단계 더 위임할 수 있습니다';
+
+  @override
+  String get subagentConfigDepthTwo => '서브에이전트가 한 단계 더 위임할 수 있습니다';
+
+  @override
+  String get subagentConfigModel => '모델';
+
+  @override
+  String get subagentConfigModelDescription => '하위 에이전트를 실행할 모델';
+
+  @override
+  String get subagentConfigModelInherit => '이 어시스턴트 따르기';
+
+  @override
+  String get subagentConfigSubtitle => '이 대화의 복제본에서 같은 작업 공간으로 한 가지 작업을 실행합니다.';
+
+  @override
+  String subagentConfigSummary(String model, int depth) {
+    return '$model · 깊이 $depth';
+  }
+
+  @override
+  String subagentConfigSummaryWithTargets(
+    String model,
+    int targets,
+    int depth,
+  ) {
+    return '$model · 대상 $targets개 · 깊이 $depth';
+  }
+
+  @override
+  String get subagentConfigTargets => '위임 대상';
+
+  @override
+  String get subagentConfigTargetsAlways => '항상';
+
+  @override
+  String get subagentConfigTargetsDescription => '하위 에이전트로 활동할 수 있는 어시스턴트';
+
+  @override
+  String get subagentConfigTargetsFooter => '아무도 선택하지 않으면 이 어시스턴트에게만 맡깁니다.';
+
+  @override
+  String get subagentConfigTargetsOthersSection => '이름으로 지정할 수도 있음';
+
+  @override
+  String get subagentConfigTargetsSelf => '이 어시스턴트';
+
+  @override
+  String get subagentConfigTargetsSelfCaption => '같은 어시스턴트, 같은 모델, 같은 도구';
+
+  @override
+  String subagentConfigTargetsSelfPlus(int count) {
+    return '이 어시스턴트 + $count개';
+  }
+
+  @override
+  String get subagentConfigTargetsSelfSection => '이 어시스턴트에게 맡기는 것은 항상 가능합니다';
+
+  @override
+  String get subagentEscalation => '하위 에이전트 권한 위임';
+
+  @override
+  String get subagentEscalationAllow => '항상 허용';
+
+  @override
+  String get subagentEscalationAsk => '묻기';
+
+  @override
+  String get subagentEscalationDeny => '항상 거부';
+
+  @override
+  String get subagentMailCopied => '복사됨';
+
+  @override
+  String get subagentMailCopy => '복사';
+
+  @override
+  String get subagentMailDelegatorLabel => '위임자 메시지';
+
+  @override
+  String get subagentMailLabel => '서브에이전트 메시지';
+
+  @override
+  String get subagentMailOpenConversation => '대화 열기';
+
+  @override
+  String get subagentPanelCancelled => '취소됨';
+
+  @override
+  String get subagentPanelCompleted => '완료';
+
+  @override
+  String subagentPanelElapsed(int minutes, int seconds) {
+    return '$minutes분 $seconds초';
+  }
+
+  @override
+  String get subagentPanelEmpty => '이 대화에는 아직 서브에이전트가 없습니다.';
+
+  @override
+  String get subagentPanelFailed => '실패';
+
+  @override
+  String get subagentPanelInterrupted => '중단됨';
+
+  @override
+  String get subagentPanelRunning => '실행 중';
+
+  @override
+  String get subagentPanelTitle => '서브에이전트';
+
+  @override
+  String get subagentPanelWaitingAnswer => '답변 대기';
+
+  @override
+  String get subagentPanelWaitingApproval => '승인 대기';
+
+  @override
+  String get subagentResultCancelled => '서브에이전트 취소됨';
+
+  @override
+  String get subagentResultCompleted => '서브에이전트 완료';
+
+  @override
+  String get subagentResultFailed => '서브에이전트 실패';
+
+  @override
+  String get subagentResultInterrupted => '서브에이전트 중단됨';
+
+  @override
+  String subagentStripCounts(int count, int running) {
+    return '서브에이전트 $count개 ($running개 실행 중)';
+  }
+
+  @override
+  String subagentStripRunning(String elapsed, String label) {
+    return '서브에이전트 실행 중 ($elapsed) $label';
+  }
+
+  @override
+  String subagentStripRunningMany(int count) {
+    return '서브에이전트 $count개 실행 중';
+  }
+
+  @override
+  String subagentStripWaiting(String label) {
+    return '서브에이전트가 답변을 기다립니다 · $label';
+  }
+
+  @override
+  String subagentStripWaitingApproval(String label) {
+    return '서브에이전트가 승인을 기다립니다 · $label';
+  }
+
+  @override
+  String subagentViewParent(String label) {
+    return '상위 대화 보기 · $label';
+  }
+
+  @override
+  String get subagentTag => '서브에이전트';
 }

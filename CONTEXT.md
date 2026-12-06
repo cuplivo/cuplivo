@@ -51,6 +51,22 @@ contradicts one of them is a bug, not a preference.
   - Internal identifiers: `KelivoFileUri`, `KelivoApplication`, `KelivoISH*`,
     `kelivo_fetch/`, isolate/queue labels, guest-side script and path names
     (`kelivo-open`, `.kelivo-ish-build`, `/run/kelivo/...`).
+  - The iOS Live Activity identity: `ios/Runner/KelivoGenerationActivityAttributes.swift`, the Swift
+    type `KelivoGenerationActivityAttributes` it declares, and every use of that type
+    (`GenerationActivityExtension`, `MobileBackgroundHandler`, `RunnerTests`) — kept because the type
+    name *is* the ActivityKit activity type the system records for a running activity, and because
+    the file, the type and the Xcode reference have to agree. The `.pbxproj` reference is the one
+    copy that carries a brand token, so a rename sweep touches it alone and points Xcode at a file
+    that does not exist — which is how the first v5.1.0 iOS build died (`Build input file cannot be
+    found: …/CuplivoGenerationActivityAttributes.swift`).
+  - The Windows run-at-login **registry value name** `Kelivo`
+    (`windows/runner/desktop_startup.h`, `kValueName`) — kept deliberately (2026-12-07): renaming it
+    would orphan the autorun setting of every user who has it on, and the only cost of keeping it is
+    that a machine running Cuplivo and Kelivo **both** with autorun on shares one entry. That is
+    accepted: someone comparing the two starts the second one by hand, and two always-on instances
+    would hold two sets of background work in memory anyway. The Inno `AppId` is *not* in this
+    category — it is `B924949D-…`, ours, because two installers sharing one GUID would upgrade and
+    uninstall each other.
 - **Rule of thumb**: if a third party or a stored payload can observe the string, rename it; if it
   is a key into stored data or a name on the wire between two processes, keep it.
 

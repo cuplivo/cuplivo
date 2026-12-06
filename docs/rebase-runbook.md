@@ -422,7 +422,12 @@ newest one at re-base time:
    the macOS `.app`, the Windows `.exe` and installer, and the DEB/RPM package and desktop entries),
    then set the Windows `MyAppPublisher`, the installer `AppId` (ours is
    `B924949D-FD7C-4688-B812-4ED64BFAACDC` — it must not collide with upstream's) and the RPM
-   changelog author.
+   changelog author. **Two names in that file are traps for a string sweep**: the `AppId` GUID has no
+   brand token in it, so a re-derive keeps upstream's and ships an installer that upgrades Kelivo;
+   and the iOS Live-Activity reference in `ios/Runner.xcodeproj/project.pbxproj` is
+   `KelivoGenerationActivityAttributes.swift`, which must stay — the file and its Swift type are
+   named that, and renaming the reference alone makes Xcode fail on a missing input file. Both are
+   pinned by `test/release_workflow_identity_test.dart`.
 3. Update `tool/build_appimage.sh` / `tool/test_appimage.sh` with the same two renames, then re-check
    rule 5 against them: the AppImage window-class probe is where the disguised form lives.
 4. Bump `FLUTTER_VERSION` in `pr-check.yml` to the same version, and update AGENTS.md's
@@ -433,6 +438,15 @@ A re-base that does not move the Flutter line has no CI work to do: on `e15df548
 workflow files were byte-identical to the ones the previous re-base derived `release.yml` from, so the
 right answer was to leave `.github/workflows/` untouched. Check that first (`git diff --stat
 <old-baseline> <new-baseline> -- .github/workflows/`) instead of re-deriving by habit.
+
+**A queued job can end as `cancelled` with zero steps.** GitHub sometimes has no runner for a
+platform, and the job never starts; the run still finishes (`failure`, from another job) with that
+one marked `cancelled` and no steps recorded. It is a capacity fact about GitHub, not a verdict on
+the change — re-run that job alone (`gh run rerun <run-id> --job <job-id>`) instead of reviewing the
+tree. Two things follow: read `conclusion` together with the step list before believing a
+cancellation, and never call `gh run cancel` on a run that still has jobs queued behind a failing
+one — the cancel can land on a queued job after the API has already reported the run complete, which
+is how the v5.1.0 build lost its iOS job twice.
 
 The carry itself is a union, not a checkout: `pubspec.yaml` takes upstream's file (its new
 dependencies, path overrides and the `shaders:` section) and re-applies the fork's deltas — `name:

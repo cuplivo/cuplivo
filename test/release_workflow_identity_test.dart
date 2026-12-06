@@ -59,4 +59,36 @@ void main() {
     );
     expect(produced.single, startsWith('cuplivo-'));
   });
+
+  test('every Swift file the Xcode project names exists on disk', () async {
+    // The identity sweep renamed the Live-Activity attributes reference in
+    // `project.pbxproj` and nothing else, so Xcode stopped at "Build input file
+    // cannot be found: …/CuplivoGenerationActivityAttributes.swift". The type,
+    // its file and every use of it are `Kelivo…` on purpose (the type name is
+    // the ActivityKit activity type), so the reference has to stay that too.
+    //
+    // Rather than pin that one name, this checks the property that failed:
+    // every `X.swift` the project compiles must exist somewhere under `ios/`.
+    final project = await File(
+      'ios/Runner.xcodeproj/project.pbxproj',
+    ).readAsString();
+
+    final named = RegExp(
+      r'([A-Za-z0-9_+]+\.swift) in Sources',
+    ).allMatches(project).map((match) => match.group(1)!).toSet();
+    expect(named, isNotEmpty, reason: 'the project compiles Swift sources');
+
+    final onDisk = <String>{
+      await for (final entity in Directory('ios').list(recursive: true))
+        if (entity is File && entity.path.endsWith('.swift'))
+          entity.uri.pathSegments.last,
+    };
+
+    final missing = named.difference(onDisk).toList()..sort();
+    expect(
+      missing,
+      isEmpty,
+      reason: 'the Xcode project names Swift files that do not exist',
+    );
+  });
 }

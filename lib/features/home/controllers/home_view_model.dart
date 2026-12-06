@@ -1390,8 +1390,10 @@ class HomeViewModel extends ChangeNotifier {
     final id = conversation?.id;
     if (conversation != null && conversation.isGroupConversation) {
       // Stop the round, not just the speaker: the loop is what would otherwise
-      // start the next one.
-      await _chatActions.cancelGroupRound(conversation.id);
+      // start the next one. The user asked for it, so the tokens the round
+      // already spent are worth a balance refresh, exactly as in the 1:1 stop
+      // below.
+      await _chatActions.cancelGroupRound(conversation.id, userRequested: true);
       _chatService.contextCompression.resumeIfReady(conversation.id);
       unawaited(_drainQueuedInputIfReady(conversation.id));
       return;

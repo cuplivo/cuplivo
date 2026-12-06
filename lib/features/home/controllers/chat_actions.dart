@@ -467,7 +467,7 @@ class ChatActions {
         // stream would let the loop pick the next speaker and keep talking after
         // the user pressed Cancel.
         if (isGroupRoundLoading(conversationId)) {
-          await cancelGroupRound(conversationId);
+          await cancelGroupRound(conversationId, userRequested: true);
           return;
         }
         await cancelStreamingById(conversationId);
@@ -948,9 +948,16 @@ class ChatActions {
   }
 
   /// Stop a round at the next safe point and cancel whatever is streaming now.
-  Future<void> cancelGroupRound(String conversationId) async {
+  ///
+  /// [userRequested] is the same fact the 1:1 stop carries: the user pressed
+  /// Stop, so a request that already dispatched is worth a balance refresh. A
+  /// round cancelled because its conversation or group is going away is not.
+  Future<void> cancelGroupRound(
+    String conversationId, {
+    bool userRequested = false,
+  }) async {
     _cancelledGroupRounds.add(conversationId);
-    await cancelStreamingById(conversationId);
+    await cancelStreamingById(conversationId, userRequested: userRequested);
   }
 
   /// Appends one assistant reply after [anchor], written by [speaker].

@@ -192,6 +192,8 @@ void main() {
     'error',
     'cancel',
     'cancel before request',
+    'cancel group',
+    'cancel group automatic',
   ]) {
     testWidgets('empty reasoning stops on $terminal without an end event', (
       tester,
@@ -287,10 +289,28 @@ void main() {
             state.conversationId,
             userRequested: true,
           );
+        // A group round reaches the same cancellation through its own entry
+        // point, so the balance answer must come from the flag rather than from
+        // which of the two doors the stop came through.
+        case 'cancel group' || 'cancel group automatic':
+          actions.debugTrackActiveMessage(
+            state.ctx.assistantMessage.copyWith(
+              parts: state.partsHandler.parts,
+            ),
+            state: state,
+          );
+          await actions.cancelGroupRound(
+            state.conversationId,
+            userRequested: terminal == 'cancel group',
+          );
       }
       expect(
         settings.balanceReplies,
-        terminal == 'complete' || terminal == 'cancel' ? ['test'] : isEmpty,
+        terminal == 'complete' ||
+                terminal == 'cancel' ||
+                terminal == 'cancel group'
+            ? ['test']
+            : isEmpty,
       );
       expect(segments.every((segment) => segment.finishedAt != null), isTrue);
       final saved = service.lastMessage!;

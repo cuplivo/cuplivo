@@ -114,6 +114,35 @@ had: the earlier readings (15434/107/4 at the subagent unit) came from the same 
    `SidebarEntry` enum with a customizable sidebar. They are **not re-carried**: see "Decided, not
    open" below.
 
+## The sidebar, audited
+
+v1.3.8 replaced the fork's tool rail with a customizable sidebar: an `SidebarEntry` enum, two default
+tables (desktop and mobile), a per-user order and visibility, and a decoder that migrates a stored
+profile. The replay added exactly one entry to it — `SidebarEntry.markdownImage` — and the price of
+one entry is measurable: seven files, twenty-four lines, three of them the two default tables and one
+the enum. The decoder needed no edit, because insertion is generic.
+
+**No unit is owed.** Every entry the fork's old `app_tools.dart` exposed is either in the model
+(`translate`, `storage`, `markdownImage`) or reachable elsewhere (sync through Settings → Convenient
+Sync, which the fork's own sync unit added; the recycle bin from the storage page; the tools in the
+composer's popover). The two tables differ on purpose: the desktop rail carries all six entries, the
+phone drawer four.
+
+What the audit did find was a **test gap**, now closed. Nothing exercised the decoder's insertion
+path — both fixtures happened to contain every default key, so an old profile gaining a new entry
+was never decoded. The new cases pin: an old profile gaining the entry in place (desktop, before
+`storage`) and at the end of its shorter list (mobile); a payload naming an entry the platform's
+table no longer carries being dropped, which is how a retired entry leaves a profile; a corrupt
+payload becoming the whole default list; and both tables' exact order — which is the *rail's* order,
+not the enum's declaration order. The injection that proves them is recorded in the commit: emptying
+`defaultOrder` turns four of the nine cases red, and the file was restored byte-exact.
+
+Two checks for the next re-base: a new entry must not come back through `app_tools.dart` (the file is
+gone; the rail is the enum), and `defaultMobileSidebarEntries` must keep omitting `search` and
+`storage` deliberately — the phone's entry handler has no route for `storage` (`side_drawer.dart`'s
+`case SidebarEntry.storage: break;`), so putting it on the mobile list would swallow the tap in
+silence.
+
 ## Decided, not open
 
 | item | decision |

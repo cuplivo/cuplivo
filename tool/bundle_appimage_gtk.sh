@@ -43,7 +43,7 @@ for context in fcitx ibus xim; do
   fi
 done
 
-cat > "$app_dir/apprun-hooks/kelivo-gtk-immodules.sh" <<EOF
+cat > "$app_dir/apprun-hooks/cuplivo-gtk-immodules.sh" <<EOF
 #!/usr/bin/env bash
 export GTK_IM_MODULE_FILE="\$APPDIR/$modules_relative/../immodules.cache"
 export LD_LIBRARY_PATH="\$APPDIR/usr/lib:\$APPDIR/$modules_relative\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"

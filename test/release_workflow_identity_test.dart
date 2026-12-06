@@ -33,4 +33,30 @@ void main() {
     expect(workflow, contains('#define MyAppExeName "cuplivo.exe"'));
     expect(workflow, contains('OutputBaseFilename=Cuplivo_windows_'));
   });
+
+  test('the AppImage hook has one name on both sides of the build', () async {
+    // The identity sweep renamed the file the launch test sources but not the
+    // file the bundler writes, so the Linux build died at `source
+    // "$APPDIR/apprun-hooks/cuplivo-gtk-immodules.sh": No such file`.
+    // A rename that touches one side of a producer/consumer pair is the same
+    // defect class as the installer GUID above — this pins the pair.
+    final bundler = await File('tool/bundle_appimage_gtk.sh').readAsString();
+    final launcher = await File('tool/test_appimage.sh').readAsString();
+
+    Set<String?> hooksIn(String source) => RegExp(
+      r'apprun-hooks/([A-Za-z0-9_-]+-gtk-immodules\.sh)',
+    ).allMatches(source).map((match) => match.group(1)).toSet();
+
+    final produced = hooksIn(bundler);
+    final sourced = hooksIn(launcher);
+
+    expect(produced, hasLength(1), reason: 'one hook, written once');
+    expect(sourced, isNotEmpty, reason: 'the launch test sources it');
+    expect(
+      sourced.difference(produced),
+      isEmpty,
+      reason: 'the launch test sources a hook nothing writes',
+    );
+    expect(produced.single, startsWith('cuplivo-'));
+  });
 }

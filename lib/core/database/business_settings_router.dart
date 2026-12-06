@@ -489,10 +489,6 @@ final class BusinessKeyRegistry {
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
     ),
-    'translate_visible_languages_v1': KeyRule(
-      KeyPolicy.synced,
-      PolicyReason.newDeviceConfiguration,
-    ),
     'tts_pitch_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
@@ -1489,7 +1485,7 @@ final class BusinessKeyRegistry {
     'translate_visible_language_codes_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
-      'The target languages the translator offers. Beside translate_visible_languages_v1, which the table already syncs.',
+      'The target languages the translator offers, in the order the picker shows them. Before this line the fork kept a set of codes under translate_visible_languages_v1, which nothing here reads any more.',
     ),
     'translate_custom_languages_v1': KeyRule(
       KeyPolicy.synced,

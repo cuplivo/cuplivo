@@ -108,7 +108,6 @@ void main() {
       'translate_prompt_v1',
       'translate_target_lang_v1',
       'translate_visible_language_codes_v1',
-      'translate_visible_languages_v1',
       'tts_pitch_v1',
       'tts_selected_service_id_v1',
       'tts_speech_rate_v1',

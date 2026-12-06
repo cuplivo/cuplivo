@@ -1,5 +1,16 @@
 # ADR-0014: Translate Language Catalog and User-Visible Set (翻译语言目录与可见集)
 
+> **Re-base note (v1.3.8 baseline).** This decision is **superseded by the baseline** and the code it
+> describes is not carried by the v1.3.8 replay. Kelivo v1.3.8 shipped the same capability in the
+> v1.3.7→v1.3.8 window (`493380ba5 feat(translate): manage visible target languages`), with a
+> stronger model: an ordered `List<String>` under `translate_visible_language_codes_v1`, the ability
+> to hold `custom:<id>` entries, and a locale-aware fallback (`standaloneTranslationLanguage`). The
+> fork's set-of-codes model, its nine-language default and its `translateLanguageDisplayName` resolver
+> are therefore not replayed; see `docs/rebase-v1.3.8-landing.md`. The key this ADR introduced,
+> `translate_visible_languages_v1`, is retired — including its sync rule — and the one-time effect on
+> a v4.8.0 user's trimmed list is stated in the changelog. Read the rest of this document as the
+> record of the reasoning, not as a description of the tree.
+
 The translate-target selector was a fixed 9-language list
 (`language_select_sheet.dart` `supportedLanguages`), with six more languages
 left commented out and no way for users to trim the list. Issue #767 asked for

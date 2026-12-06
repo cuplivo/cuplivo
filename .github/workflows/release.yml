@@ -424,7 +424,7 @@ jobs:
           #define MyAppPublisher "Psyche"
           #define MyAppExeName "cuplivo.exe"
           [Setup]
-          AppId={{A7B8C9D0-E1F2-4A5B-8C9D-0E1F2A3B4C5D}}
+          AppId={{B924949D-FD7C-4688-B812-4ED64BFAACDC}}
           AppName={#MyAppName}
           AppVersion={#MyAppVersion}
           AppPublisher={#MyAppPublisher}

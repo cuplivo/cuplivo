@@ -193,6 +193,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('MCP'));
     await tester.tap(find.text('MCP'));
     await tester.pumpAndSettle();
     tester.view.devicePixelRatio = 1;
@@ -230,6 +231,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('MCP'));
     await tester.tap(find.text('MCP'));
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(390, 844);

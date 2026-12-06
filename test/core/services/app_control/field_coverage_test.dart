@@ -102,6 +102,13 @@ void main() {
         'availableAsSubagent',
         'subagentDescription',
         'localToolIds',
+        // DeepSeek Harness connections are not chat assistants: the kind and
+        // its connection fields stay in the harness editor, not app control.
+        'kind',
+        'harnessUrl',
+        'harnessConnectionMode',
+        'harnessTailcatAddress',
+        'harnessTailcatPort',
         'skillIds',
         'healthDataTypeIds',
         'defaultWorkspaceId',

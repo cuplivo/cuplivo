@@ -23,6 +23,12 @@ void main() {
       platformDefaultAssistantEditTabIds(),
       contains(assistantEditTabRoleplay),
     );
+    // The fork's roleplay list must carry upstream's delegation tab too.
+    expect(order, contains(assistantEditTabDelegation));
+    expect(
+      order.indexOf(assistantEditTabDelegation),
+      order.indexOf(assistantEditTabMcp) + 1,
+    );
   });
 
   test(

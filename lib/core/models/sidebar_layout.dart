@@ -2,7 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-enum SidebarEntry { search, media, history, favorites, translate, storage }
+enum SidebarEntry {
+  search,
+  media,
+  history,
+  favorites,
+  translate,
+  storage,
+  markdownImage,
+}
 
 enum SidebarVisibility { show, more, hidden }
 
@@ -114,6 +122,7 @@ const defaultMobileSidebarEntries = {
   SidebarEntry.history: SidebarVisibility.show,
   SidebarEntry.favorites: SidebarVisibility.show,
   SidebarEntry.translate: SidebarVisibility.show,
+  SidebarEntry.markdownImage: SidebarVisibility.show,
 };
 
 /// Entries that sit beside the search field while they are shown, instead of
@@ -124,6 +133,7 @@ const defaultDesktopSidebarEntries = {
   SidebarEntry.search: SidebarVisibility.show,
   SidebarEntry.media: SidebarVisibility.show,
   SidebarEntry.translate: SidebarVisibility.show,
+  SidebarEntry.markdownImage: SidebarVisibility.show,
   SidebarEntry.storage: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
   SidebarEntry.favorites: SidebarVisibility.show,

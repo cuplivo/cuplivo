@@ -149,6 +149,14 @@ void main() {
         settings = SettingsProvider(prefs);
         user = UserProvider(preferences: prefs);
         await settings.loaded;
+        // The bar shows at most two icons on mobile, while this baseline's
+        // default table already carries media, translate and markdownImage.
+        // Configure the two-icon case here so "no More" is tested at width,
+        // rather than always meaning "the defaults overflow".
+        await settings.setMobileSidebarEntries(const {
+          SidebarEntry.media: SidebarVisibility.show,
+          SidebarEntry.translate: SidebarVisibility.show,
+        });
       });
       addTearDown(settings.dispose);
       addTearDown(user.dispose);
@@ -224,7 +232,10 @@ void main() {
       expect(opened, isEmpty);
 
       await tester.runAsync(() async {
-        await settings.setMobileSidebarEntries(defaultMobileSidebarEntries);
+        await settings.setMobileSidebarEntries(const {
+          SidebarEntry.media: SidebarVisibility.show,
+          SidebarEntry.translate: SidebarVisibility.show,
+        });
         await settings.setShowSidebarCustomizeInMore(false);
       });
       await tester.pump();

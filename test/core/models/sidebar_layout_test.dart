@@ -49,6 +49,7 @@ void main() {
       SidebarEntry.history: SidebarVisibility.hidden,
       SidebarEntry.translate: SidebarVisibility.show,
       SidebarEntry.favorites: SidebarVisibility.hidden,
+      SidebarEntry.markdownImage: SidebarVisibility.show,
       SidebarEntry.search: SidebarVisibility.more,
     };
     final restored = decodeSidebarEntries(
@@ -67,6 +68,7 @@ void main() {
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.show), [
       SidebarEntry.media,
       SidebarEntry.translate,
+      SidebarEntry.markdownImage,
     ]);
   });
 
@@ -86,9 +88,142 @@ void main() {
       SidebarEntry.translate,
       SidebarEntry.history,
       SidebarEntry.media,
+      SidebarEntry.markdownImage,
     ]);
     expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
     expect(restored[SidebarEntry.history], SidebarVisibility.hidden);
+  });
+
+  test('a desktop profile from before an entry existed gains it in place', () {
+    // A profile written before markdownImage and favorites existed, one entry
+    // moved and one hidden. markdownImage lands at its default position —
+    // before `storage` — favorites appends, and the user's own choices survive.
+    final stored = encodeSidebarEntries(const {
+      SidebarEntry.search: SidebarVisibility.show,
+      SidebarEntry.media: SidebarVisibility.more,
+      SidebarEntry.translate: SidebarVisibility.show,
+      SidebarEntry.storage: SidebarVisibility.show,
+      SidebarEntry.history: SidebarVisibility.hidden,
+    });
+    final restored = decodeSidebarEntries(stored, defaultDesktopSidebarEntries);
+    expect(
+      restored.keys,
+      orderedEquals(const [
+        SidebarEntry.search,
+        SidebarEntry.media,
+        SidebarEntry.translate,
+        SidebarEntry.markdownImage,
+        SidebarEntry.storage,
+        SidebarEntry.history,
+        SidebarEntry.favorites,
+      ]),
+    );
+    expect(restored[SidebarEntry.markdownImage], SidebarVisibility.show);
+    expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
+    expect(restored[SidebarEntry.media], SidebarVisibility.more);
+    expect(restored[SidebarEntry.history], SidebarVisibility.hidden);
+  });
+
+  test('a mobile profile gains the same entry at the end of its own list', () {
+    // The phone's list is shorter and has no `storage`, so markdownImage has no
+    // default sibling after it: it is appended. The baseline's favorites entry
+    // stays in its default position before `translate`.
+    final stored = encodeSidebarEntries(const {
+      SidebarEntry.media: SidebarVisibility.show,
+      SidebarEntry.history: SidebarVisibility.show,
+      SidebarEntry.translate: SidebarVisibility.more,
+    });
+    final restored = decodeSidebarEntries(stored, defaultMobileSidebarEntries);
+    expect(
+      restored.keys,
+      orderedEquals(const [
+        SidebarEntry.media,
+        SidebarEntry.history,
+        SidebarEntry.favorites,
+        SidebarEntry.translate,
+        SidebarEntry.markdownImage,
+      ]),
+    );
+    expect(restored[SidebarEntry.markdownImage], SidebarVisibility.show);
+    expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
+    expect(restored[SidebarEntry.translate], SidebarVisibility.more);
+  });
+
+  test('an entry the platform defaults do not carry is dropped', () {
+    // The defaults table is the gate, which is how a retired entry leaves a
+    // stored profile: it is in the payload, not in the table, and the decoder
+    // would otherwise have no value to give it.
+    final restored = decodeSidebarEntries(
+      encodeSidebarEntries(const {
+        SidebarEntry.storage: SidebarVisibility.show,
+        SidebarEntry.media: SidebarVisibility.hidden,
+      }),
+      const {
+        SidebarEntry.media: SidebarVisibility.show,
+        SidebarEntry.translate: SidebarVisibility.show,
+      },
+    );
+    expect(
+      restored.keys,
+      orderedEquals(const [SidebarEntry.media, SidebarEntry.translate]),
+    );
+    expect(restored[SidebarEntry.media], SidebarVisibility.hidden);
+    expect(restored[SidebarEntry.translate], SidebarVisibility.show);
+  });
+
+  test('a payload that cannot be read becomes the whole default list', () {
+    for (final broken in ['{not json', '[]', '[1, 2]', '{"a": 1}']) {
+      final restored = decodeSidebarEntries(
+        broken,
+        defaultDesktopSidebarEntries,
+      );
+      expect(
+        restored.keys,
+        orderedEquals(defaultDesktopSidebarEntries.keys),
+        reason: broken,
+      );
+      expect(
+        restored,
+        equals(
+          Map<SidebarEntry, SidebarVisibility>.of(defaultDesktopSidebarEntries),
+        ),
+        reason: broken,
+      );
+    }
+  });
+
+  test('the two default tables decide what each platform offers', () {
+    // The table's order is the rail's order, not the enum's declaration order:
+    // `markdownImage` sits before `storage`, and the baseline's favorites entry
+    // sits last. Every entry is on the desktop rail; the phone's shorter list is
+    // a decision, not an accident — its entry handler has no route for `search`
+    // or `storage`.
+    expect(
+      defaultDesktopSidebarEntries.keys,
+      orderedEquals(const [
+        SidebarEntry.search,
+        SidebarEntry.media,
+        SidebarEntry.translate,
+        SidebarEntry.markdownImage,
+        SidebarEntry.storage,
+        SidebarEntry.history,
+        SidebarEntry.favorites,
+      ]),
+    );
+    expect(
+      defaultDesktopSidebarEntries.keys.toSet(),
+      equals(SidebarEntry.values.toSet()),
+    );
+    expect(
+      defaultMobileSidebarEntries.keys,
+      orderedEquals(const [
+        SidebarEntry.media,
+        SidebarEntry.history,
+        SidebarEntry.favorites,
+        SidebarEntry.translate,
+        SidebarEntry.markdownImage,
+      ]),
+    );
   });
 
   test('preset changes retain visibility and preferences reload', () async {
@@ -106,6 +241,7 @@ void main() {
       SidebarEntry.media: SidebarVisibility.show,
       SidebarEntry.history: SidebarVisibility.hidden,
       SidebarEntry.favorites: SidebarVisibility.show,
+      SidebarEntry.markdownImage: SidebarVisibility.show,
     };
     await settings.setMobileSidebarEntries(entries);
     await settings.setCenterMobileSidebarSearch(true);

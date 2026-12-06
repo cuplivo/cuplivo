@@ -36,15 +36,13 @@ Cuplivo goes beyond chat. Models can search the web, call MCP servers, follow sk
 
 Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
 
-## ✨ What's new in 5.0
+## ✨ What's new in 5.1
 
-- **Remote sync, experimental** — two devices that are not on the same network sync through an embedded tailcat WireGuard tunnel: direct peer-to-peer when NAT traversal succeeds, Tailscale's public DERP relays otherwise, with no account and no port forwarding.
-- **A remote DeepSeek Harness as an assistant** — a DSH instance sits beside your local assistants and the chat page opens its own WebUI in a WebView, reached through a tokenized public link or through a tailnet address published by the `@ds-hu/dsh-tailcat-remote` plugin.
-- **A subagent can name its target** — a delegation can go to another assistant and inherit its prompt and model configuration, run up to three levels deep, and message the delegating side in both directions while it works.
-- **A group chat rewrites one reply** — a single member's answer regenerates with the same ↻ as a one-to-one chat, and the rest of the round is left alone.
-- **LAN sync protocol 11** — both ends must be updated: the conversation and workspace hard caps are gone, and a transfer resumes where its last page stopped.
+- **Re-based on Kelivo v1.3.8** — everything upstream has shipped since v1.3.7 arrives together: a studio for image and video creation, token statistics rebuilt, image generation inside the chat, translation targets the user manages, and Markdown performance work.
+- **Image generation is upstream's now** — a text model calls `generate_image`, and the picture is drawn on the line the call sits on, replacing Cuplivo's own implementation.
+- **Your own translation target list** — reorder, add and remove, and define custom languages, replacing Cuplivo's own implementation.
 
-The [changelog](CHANGELOG.md) carries 4.8 and everything before it.
+The [changelog](CHANGELOG.md) carries 5.0 and everything before it.
 
 ## ✨ Since 4.0
 

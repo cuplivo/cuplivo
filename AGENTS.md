@@ -90,6 +90,21 @@ fork forward.
 Never let the fork diverge permanently — the 3.x line ended because hand-syncing every upstream change
 became unmaintainable. See `docs/adr/0004-follow-upstream-rebase.md`.
 
+**The schema version is upstream's, and the fork does not move it.** `currentSchemaVersion`, the
+`stepByStep` migration, `publishedSchemaVersions` and `drift_schemas/` are Kelivo's. Cuplivo adds no
+table, column or index of its own: its features are *rows* in upstream tables (`tombstone_rows` for
+the recycle bin, `extension_entity_rows` with an `extensionKind` for group chats, templates and
+recipes, `conversation_rows.extras_json` and `message_prompt_rows.carries_memory_snapshot` for sync
+and memory bookkeeping). So there is nothing for the fork to migrate, and a `from8To9` of our own
+would claim a version upstream never published while the fork's own data rode on it untouched.
+A fork feature that seems to need a column either fits in an existing table (rows or `extras_json`)
+or waits for upstream to widen the schema. The check before a release is mechanical and
+DDL-only: our `drift_schemas/*` must be entity-equal to the baseline's, `app_database.dart` must not
+differ from the baseline's tables, and every released version's file must upgrade to exactly the
+shape a fresh database creates — the last of those is now a test
+(`test/core/database/schema_migrations_test.dart`, "a schema-5 file upgrades to the shape a fresh
+database gets"), and `docs/rebase-v1.3.8-landing.md` records its first run.
+
 A re-base never carries patches to a package we consume. `dependencies/markstream` is upstream's
 code, vendored by path; a defect found there is filed on upstream and waited for, not patched
 locally — a local patch is the first thing the next re-base silently drops, and it makes the

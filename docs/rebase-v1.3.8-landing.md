@@ -143,6 +143,41 @@ gone; the rail is the enum), and `defaultMobileSidebarEntries` must keep omittin
 `case SidebarEntry.storage: break;`), so putting it on the mobile list would swallow the tap in
 silence.
 
+## The schema, checked
+
+The fork owns no DDL. `@DriftDatabase(tables:)` lists the same 35 classes at HEAD as at `885be3b2e`,
+and the fork's features are **rows inside upstream tables** — the recycle bin in `tombstone_rows`, a
+group chat as `extension_entity_rows` with an `extensionKind`, templates and recipes in the same
+table, sync and memory bookkeeping in `conversation_rows.extras_json` and
+`message_prompt_rows.carries_memory_snapshot`. That is why the schema number is upstream's to move
+and the fork's to inherit, and why there is nothing here for a `from8To9` to do.
+
+What the DDL audit found, measured rather than assumed:
+
+- `v5.0.0` and `v5.0.1` ship the **same** shape — 30 tables, 176 columns, 17 indexes, zero
+  differences — both at `user_version = 5`, so the two released databases are one shape.
+- This tree adds exactly **five tables, ten indexes and 75 columns**, every one of them upstream's
+  (`generation_topic_rows`, `generation_batch_rows`, `generation_item_rows`, `usage_event_rows`,
+  `usage_day_rows`). Nothing was dropped, retyped, renarrowed or reindexed.
+- No replay commit introduces them: `git log -S UsageDayRows 885be3b2e..HEAD` is empty, and the only
+  replay commit touching `app_database.dart` in that range contributes a comment block. The v8 export
+  in `drift_schemas/` is entity-equal to the baseline's after the package rename alone
+  (`git diff --stat 885be3b2e HEAD -- drift_schemas` is 4 lines per file, all `package:Kelivo/`).
+- The upgrade path is upstream's three steps (`from5To6`, `from6To7`, `from7To8`), and each creates or
+  recreates only objects whose shapes are identical to `createAll`'s. A v5 file is not admitted on an
+  ordinary open (`acceptsLiveSchema`); it goes through `DatabaseInstallationGate` →
+  `migrateInstalledDatabase`, which copies a `.premigrate-v5` file, takes `BEGIN EXCLUSIVE`, runs DDL
+  and `user_version` in one transaction and restores the copy on failure.
+- Resident coverage of the residual axes (index SQL, CHECK/FK, triggers) existed only from v1 and on a
+  fresh database, so the check is now a test:
+  `test/core/database/schema_migrations_test.dart`, "a schema-5 file upgrades to the shape a fresh
+  database gets". It seeds a real `drift_schemas` v5 file and runs `migrateAndValidate` against
+  `createAll`.
+
+The rule this leaves behind is in `AGENTS.md` § "Upstream policy": the schema version, the migration
+and `drift_schemas/` are Kelivo's; a fork feature that seems to need a column either fits in an
+existing table or waits for upstream to widen the schema.
+
 ## Decided, not open
 
 | item | decision |

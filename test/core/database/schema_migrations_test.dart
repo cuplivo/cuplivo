@@ -67,6 +67,41 @@ void main() {
     return file;
   }
 
+  /// Writes a real schema-5 database — the shape Cuplivo shipped at v5.0.0 and
+  /// v5.0.1, and the last one either line wrote — and returns it.
+  ///
+  /// The fixture comes from `drift_schemas`, which is upstream's: the fork adds
+  /// no table of its own (its features are rows inside `tombstone_rows`,
+  /// `extension_entity_rows` and `extras_json`), so a v5 file differs from this
+  /// tree only by the objects upstream's 5→6→7→8 steps add.
+  Future<File> createV5Database() async {
+    final file = databasePath();
+    final database = GeneratedHelper().databaseForVersion(
+      NativeDatabase(file),
+      5,
+    );
+    try {
+      await database.customStatement('PRAGMA user_version = 5;');
+      await database.customStatement(
+        'INSERT INTO conversation_rows '
+        '(id, title, created_at, updated_at) '
+        "VALUES ('conv-5', 'Legacy chat', 1, 2);",
+      );
+    } finally {
+      await database.close();
+    }
+    // NativeDatabase leaves the file in WAL mode; fold it back so the upgrade
+    // sees a self-contained database, exactly like a shipped one.
+    final raw = sqlite.sqlite3.open(file.path);
+    try {
+      raw.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+      raw.select('PRAGMA journal_mode = DELETE;');
+    } finally {
+      raw.close();
+    }
+    return file;
+  }
+
   List<String> columnsOf(File file, String table) {
     final raw = sqlite.sqlite3.open(file.path, mode: sqlite.OpenMode.readOnly);
     try {
@@ -346,6 +381,30 @@ void main() {
         AppDatabase.currentSchemaVersion,
         options: const ValidationOptions(validateDropped: true),
       );
+    } finally {
+      await database.close();
+    }
+  });
+
+  test('a schema-5 file upgrades to the shape a fresh database gets', () async {
+    // The upgrade every user of the previous release runs: 5 → 6 → 7 → 8, all
+    // three steps upstream's, over a database that already holds the fork's
+    // rows. `migrateAndValidate` compares the result against `createAll` on
+    // every axis — columns, defaults, primary keys, foreign keys, indexes and
+    // triggers — which is what "the fork did not drift the schema" means in
+    // executable form.
+    final file = await createV5Database();
+    final database = AppDatabase(AppDatabase.upgradeExecutor(file));
+    try {
+      await verifier.migrateAndValidate(
+        database,
+        AppDatabase.currentSchemaVersion,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      final kept = await database
+          .customSelect('SELECT COUNT(*) AS c FROM conversation_rows')
+          .getSingle();
+      expect(kept.read<int>('c'), 1, reason: 'the upgrade keeps the row');
     } finally {
       await database.close();
     }

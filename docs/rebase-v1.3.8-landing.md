@@ -111,14 +111,19 @@ had: the earlier readings (15434/107/4 at the subagent unit) came from the same 
    this; the count is in the section above and in each unit's own commit message.
 4. **The fork's own tool list is a moving target.** The old line's `AppTool.lanSync` /
    `DesktopTab.lanSync` entries have no home in v1.3.8, whose desktop rail is a closed
-   `SidebarEntry` enum with a customizable sidebar. They are not dropped, they are deferred: the
-   shortcut surface is re-expressed on the sidebar in the unit listed under "Open".
+   `SidebarEntry` enum with a customizable sidebar. They are **not re-carried**: see "Decided, not
+   open" below.
+
+## Decided, not open
+
+| item | decision |
+| --- | --- |
+| the tool-shortcut surface (`AppTool.lanSync`, the rail entries, the settings-search destination) | not carried. v1.3.8's sidebar is the shortcut surface now and it is the user's to arrange; the fork's entries have no counterpart in it, and each is still reachable elsewhere (sync through Settings → Convenient Sync, the recycle bin through its page, the tools through the composer). Re-expressing them would add rows to a model the user already curates |
+| `translate_visible_languages_v1` + ADR-0014 | retired in `39777f110`; no migration, and the ADR keeps its reasoning with a re-base note at the top |
+| `CHANGELOG` #1096 wording | the next release's `Changed` section describes what the app does now (`generate_image`, the picture where the call sits); the released sections stay as history |
 
 ## Open
 
 | item | state |
 | --- | --- |
-| the tool-shortcut surface (`AppTool.lanSync`, the rail entries, the settings-search destination) | deferred to a unit of its own; v1.3.8's sidebar is the model to build against |
-| `translate_visible_languages_v1` retirement + ADR-0014 amendment | decided here, landed in `fix(translate)` |
-| `CHANGELOG` #1096 wording | the entry describes the dropped stack's Markdown-placeholder behaviour; it must describe what v1.3.8 actually does |
 | the machine-only test classes (`HTTP_PROXY`, Windows file handles, host font metrics) | unchanged by this replay; `docs/flaky-tests.md` is the registry, and each entry keeps its control run |

@@ -1,0 +1,124 @@
+# The v1.3.8 landing
+
+The replay of this fork onto Kelivo upstream `885be3b2e` (`v1.3.8`). The unit table lives in
+`docs/rebase-runbook.md` §"The replay units, in order"; this document is the record of what the
+replay decided, what it measured, and what it left open.
+
+## Shape
+
+| | |
+| --- | --- |
+| baseline | `885be3b2e` — Kelivo `v1.3.8`, tagged on upstream `master` |
+| old line | `master`, built on Kelivo `v1.3.6`; eighteen units |
+| branch | `replay/v1.3.8` |
+| commits above the baseline | 19 — sixteen unit commits, three repairs |
+| units not replayed | two, both because v1.3.8 already ships the capability (`#1096`, `#1039`) |
+
+Eighteen units on the old line, minus the two drops, is sixteen; `99e0041fe`, `d49463048` and
+`c2ae49522` stand alone (the runbook says why).
+
+## The two units that did not come back
+
+### `9e66aed8` — the drawing stack (`#1096`)
+
+Dropped whole. v1.3.8 ships the same feature under the same tool name — `GenerateImageTool`
+(`lib/core/services/tools/generate_image_tool.dart`), `ChatImageGenerationService`
+(`lib/core/services/media/chat_image_generation_service.dart`), `MediaGenerationRunner`, ten-odd
+adapters under `lib/core/services/media/adapters/`, the Creation studio under
+`lib/features/media/**`, and the picture rendered at the tool call's own position
+(`chat_creation_images.dart`, keyed by `imageCallOrdinal`). The built-in catalog already skips a
+local tool named `generate_image`, so carrying the fork's copy would have left two definitions of
+one name.
+
+What survived the drop: the subagent row's second line. The unit's `ImageModelSubRow` became
+`lib/shared/widgets/tool_summary_row.dart` — the same geometry, no image dependency — because that
+row genuinely needs a summary line under a label.
+
+### `f10f73713` — user-managed translation targets (`#1039`)
+
+Not replayed. v1.3.8 ships the capability itself, in the v1.3.7→v1.3.8 window
+(`493380ba5 feat(translate): manage visible target languages`): `lib/core/models/translation_language.dart`
+(`LanguageOption`, `supportedLanguages`, `standaloneTranslationLanguage`, `formatTranslationPrompt`),
+`SettingsProvider.visibleTranslationLanguages` under `translate_visible_language_codes_v1`, and the
+settings surface (`lib/features/translate/pages/translation_languages_page.dart`,
+`widgets/translation_languages_editor.dart`), reachable from both translate pages.
+
+The baseline's model is the stronger one, which is why the fork's unit is not merged into it:
+
+| the unit | the baseline |
+| --- | --- |
+| a `Set<String>` of codes under `translate_visible_languages_v1` | an **ordered** `List<String>` under `translate_visible_language_codes_v1`, so the picker's order survives |
+| catalog of 16, Turkish dropped, custom languages unsupported | 13 entries **plus** `custom:<id>` entries the editor can add |
+| `effectiveTranslateLanguage` hardcodes `en` as the locale fallback | `standaloneTranslationLanguage` honours the actual UI locale |
+| naming keyed by code, falling back to the raw code for a custom language | naming keyed by the option, falling back to its `displayName` |
+
+So the fork's translation unit is a regression against this baseline, not an addition.
+
+**The retired key.** `v4.8.0` shipped `translate_visible_languages_v1` with users' trimmed lists.
+This tree has no reader for it — its single remaining trace was a sync rule
+(`business_settings_router.dart`, `KeyPolicy.synced`) that could only ever receive a value and ignore
+it. The decision is **no migration**: the project's rule is that a compatibility layer is not kept
+for its own sake, and the cost of dropping it is a one-time widening — a list the user had trimmed
+falls back to the full catalog they can trim again in the language editor. The key and its rule are
+retired in `39777f110 fix(translate): the visible-set key v4.8.0 wrote is retired`, and the changelog
+says so in the user's words. `docs/adr/0014-translate-language-catalog-and-visible-set.md` is
+amended in the same commit: it described an implementation this line does not carry.
+
+## What the carry cost
+
+Twelve of the branch's nineteen commits carry ARB their unit commit did not. On the old line those
+messages live in `c55182f7c` (the settle-to-the-tip commit), never in the units that read them, so
+each replayed unit imports the keys it uses: sync 13, remote sync 43, care 2, PDF 1, group-chat 52,
+backup 5, markdown-image 19, subagent 60, harness 35 — 230 keys across seven locales, each with a
+`@description`, a `zh_Hans` alias and a `tool/l10n/state/` fingerprint. The recycle unit needed
+none: all 58 `recycle*` messages were already in the identity commit's tree.
+
+Two line-ending repairs exist because a commit can be green and still be wrong:
+
+- `d49463048` — `app_zh_Hant.arb` was CRLF while the other six were LF; the content was identical,
+  so nothing failed, and every later write would have replayed as a twelve-thousand-line diff.
+- `c2ae49522` — `lib/features/chat/utils/export_document.dart` arrived as CRLF from the PDF unit.
+  `git diff --ignore-cr-at-eol` against its parent is empty, which is the proof that the repair is
+  the only change in it.
+
+## Measurements at the tip
+
+| gate | reading |
+| --- | --- |
+| `dart analyze --fatal-infos lib test integration_test tool` | No issues found |
+| `dart format --output=none --set-exit-if-changed` | 3139 files, 0 changed |
+| `python tool/l10n/translate.py check` | 0 pending / 6356 messages in each of `ko`, `ru`, `tr`, `zh_Hant` |
+| `flutter test` | **15568 passed, 107 skipped, 0 failed** (25:06) |
+
+The full run reported four `Failed to load model list metadata` lines from tests that still pass —
+a `debugPrint` from the provider list, not a failure. No case in the run belongs to the three
+machine classes `docs/flaky-tests.md` registers, which is the first clean full run this line has
+had: the earlier readings (15434/107/4 at the subagent unit) came from the same tree under load.
+
+## What this landing learned
+
+1. **A baseline release can retire a unit.** Two of eighteen were superseded inside the window
+   between the old baseline and the new one — and both times the superseding implementation was
+   published under a different name, so the unit only looked missing. The check is not "does the
+   fork's symbol exist" (it will not, because the fork names its own things) but "does the baseline
+   do what the unit does", read from the baseline's own files.
+2. **A unit commit can be unbuildable and still be in the history.** `aefacecb8` shipped literal
+   conflict markers inside two Dart files and a `dart analyze: 86` in its message; the next unit
+   cleaned it up. A replay that takes the unit verbatim inherits the markers — here they were
+   resolved inside the unit, which is why this line never had a red commit.
+3. **ARB belongs to the unit that reads it.** A key carried by an earlier commit is invisible in the
+   unit's diff, and a cherry-pick of that unit yields a tree that cannot analyse. Nine units needed
+   this; the count is in the section above and in each unit's own commit message.
+4. **The fork's own tool list is a moving target.** The old line's `AppTool.lanSync` /
+   `DesktopTab.lanSync` entries have no home in v1.3.8, whose desktop rail is a closed
+   `SidebarEntry` enum with a customizable sidebar. They are not dropped, they are deferred: the
+   shortcut surface is re-expressed on the sidebar in the unit listed under "Open".
+
+## Open
+
+| item | state |
+| --- | --- |
+| the tool-shortcut surface (`AppTool.lanSync`, the rail entries, the settings-search destination) | deferred to a unit of its own; v1.3.8's sidebar is the model to build against |
+| `translate_visible_languages_v1` retirement + ADR-0014 amendment | decided here, landed in `fix(translate)` |
+| `CHANGELOG` #1096 wording | the entry describes the dropped stack's Markdown-placeholder behaviour; it must describe what v1.3.8 actually does |
+| the machine-only test classes (`HTTP_PROXY`, Windows file handles, host font metrics) | unchanged by this replay; `docs/flaky-tests.md` is the registry, and each entry keeps its control run |

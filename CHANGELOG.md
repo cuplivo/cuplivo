@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Re-based on Kelivo v1.3.8**: everything the upstream line has shipped since v1.3.6 — among it image generation in the chat, user-managed translation targets, world-book groups, the Creation studio and a full-width chat switch (by @Chevey339)
+- **The drawing tool is upstream's implementation**: a text model calls `generate_image`, and the picture appears where the call sits in the reply instead of arriving through a Markdown placeholder (#1096 by @cup113)
+- **Translation targets are an ordered, editable list**: the languages a translator offers are managed in the app's language editor, which also takes custom languages; a list trimmed in an earlier version is not carried over once (#826, #1039 by @cup113)
+
 ## [5.0.0] - 2026-11-26
 
 ### Added

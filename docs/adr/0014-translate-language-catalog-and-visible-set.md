@@ -7,9 +7,10 @@
 > to hold `custom:<id>` entries, and a locale-aware fallback (`standaloneTranslationLanguage`). The
 > fork's set-of-codes model, its nine-language default and its `translateLanguageDisplayName` resolver
 > are therefore not replayed; see `docs/rebase-v1.3.8-landing.md`. The key this ADR introduced,
-> `translate_visible_languages_v1`, is retired — including its sync rule — and the one-time effect on
-> a v4.8.0 user's trimmed list is stated in the changelog. Read the rest of this document as the
-> record of the reasoning, not as a description of the tree.
+> `translate_visible_languages_v1`, is retired — including its sync rule
+> (`39777f110 fix(translate): the visible-set key v4.8.0 wrote is retired`) — and the one-time effect
+> on a user's trimmed list is stated in the changelog. Read the rest of this document as the record
+> of the reasoning, not as a description of the tree.
 
 The translate-target selector was a fixed 9-language list
 (`language_select_sheet.dart` `supportedLanguages`), with six more languages

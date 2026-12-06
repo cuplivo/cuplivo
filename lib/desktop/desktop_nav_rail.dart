@@ -20,6 +20,7 @@ import '../shared/widgets/sidebar_entry_labels.dart';
 import 'desktop_context_menu.dart';
 import 'desktop_sidebar_customization.dart';
 import 'desktop_tab.dart';
+import 'desktop_settings_navigation_bus.dart';
 
 /// A compact left rail for desktop with avatar, primary actions, and bottom system toggles.
 class DesktopNavRail extends StatelessWidget {
@@ -145,6 +146,15 @@ class DesktopNavRail extends StatelessWidget {
             ),
           ),
         ),
+        _CircleAction(
+          tooltip: l10n.settingsPlugins,
+          icon: lucide.Lucide.Puzzle,
+          onTap: () {
+            onTapSettings();
+            DesktopSettingsNavigationBus.instance.openPlugins();
+          },
+        ),
+        const SizedBox(height: 8),
         _ThemeCycleButton(),
         const SizedBox(height: 8),
         _CircleAction(

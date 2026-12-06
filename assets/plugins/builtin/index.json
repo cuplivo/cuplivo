@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "cpl-hello",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js"
+      ]
+    },
+    {
+      "id": "cpl-new-words",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js"
+      ]
+    },
+    {
+      "id": "cpl-token-ratio",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js",
+        "ui/index.html"
+      ]
+    }
+  ]
+}

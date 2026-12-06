@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>页脚新位置 · B</title>
+<style>
+  :root{--bg:#0f1115;--panel:#151920;--fg:#e8e8ea;--muted:#8b8f98;--line:#262a33}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       display:flex;gap:36px;padding:32px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .win{width:720px;height:420px;background:var(--bg);border-radius:14px;overflow:hidden;display:flex;
+       box-shadow:0 20px 50px rgba(0,0,0,.3);color:var(--fg)}
+  .side{width:250px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .side .hd{padding:12px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+  .side .it{padding:9px 14px;font-size:13px;color:#c9cdd6}
+  .side .it.on{background:#1e232c;color:#fff}
+  .side .grow{flex:1}
+  .side .foot{border-top:1px solid var(--line);padding:10px 14px}
+  .side .foot .h{display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .side .foot .chev{width:7px;height:7px;border-right:1.5px solid #7d838e;border-top:1.5px solid #7d838e;
+                    transform:rotate(135deg);margin-left:auto}
+  .side .foot .body{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:11.5px;color:var(--muted);line-height:1.6}
+  .main{flex:1;padding:16px;color:var(--muted);font-size:13px}
+  .note{width:340px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div>
+  <h2>B｜侧栏底部可折叠小块</h2>
+  <div class="win">
+    <div class="side">
+      <div class="hd">助手</div>
+      <div class="it on">默认助手</div>
+      <div class="it">翻译</div>
+      <div class="hd" style="border-top:1px solid var(--line)">话题</div>
+      <div class="it">今天的用量</div>
+      <div class="grow"></div>
+      <div class="foot">
+        <div class="h"><span>用量监控</span><span style="color:var(--muted)">1.2M tok</span><span class="chev"></span></div>
+        <div class="body">缓存 38% · 峰时 14:00 · 10 分钟前刷新<br>点这里进面板</div>
+      </div>
+    </div>
+    <div class="main">对话区</div>
+  </div>
+</div>
+<div class="note">
+  <b>B</b>：标题行默认收起（一行高），点开显示完整数据与"进面板"。多个插件时每个一行标题，可分别展开。
+</div>
+</body>
+</html>

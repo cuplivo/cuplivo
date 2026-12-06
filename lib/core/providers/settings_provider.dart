@@ -454,6 +454,10 @@ class SettingsProvider extends ChangeNotifier {
       'display_code_font_local_alias_v1';
   static const String _appLocaleKey = 'app_locale_v1';
   static const String _translateModelKey = 'translate_model_v1';
+
+  /// The model a plugin's `llm` capability spends. Its own key so a plugin
+  /// never borrows the chat or translate choice by accident: the user decides
+  /// once, here, which model pays for plugin work.
   static const String _translatePromptKey = 'translate_prompt_v1';
   static const String _translateTargetLangKey = 'translate_target_lang_v1';
   static const String _translateVisibleLanguageCodesKey =

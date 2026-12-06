@@ -66,6 +66,15 @@ const unreadableKindDispositions = <String, UnreadableKindDisposition>{
         'travel, so the topics survive as ordinary chats.',
     conversationLink: Conversation.groupChatIdKey,
   ),
+  'plugins_v1': (
+    loss:
+        'Plugins have no Kelivo equivalent. A Kelivo-target archive drops the '
+        'plugin rows and their folders; the conversations still travel, and a '
+        'chat that used a plugin footer simply renders without it.',
+    // No chat points at a plugin through `extras`: the slot it contributes is
+    // resolved from the installed set at render time.
+    conversationLink: null,
+  ),
   'compression_templates_v1': (
     loss:
         'Compression templates have no Kelivo equivalent. A Kelivo-target '

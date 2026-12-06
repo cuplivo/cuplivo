@@ -22433,4 +22433,212 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assistantHarnessWebUiUrlLabel =>
       'Введите ссылку доступа к DeepSeek Harness WebUI';
+
+  @override
+  String get settingsPlugins => 'Плагины';
+
+  @override
+  String get pluginsGroupInstalled => 'Установленные';
+
+  @override
+  String get pluginsGroupAvailable => 'Встроенные · можно установить';
+
+  @override
+  String get pluginsInstall => 'Установить';
+
+  @override
+  String get pluginsEmpty => 'Плагинов пока нет.';
+
+  @override
+  String get pluginRetry => 'Повторить';
+
+  @override
+  String get pluginStateRunning => 'Работает';
+
+  @override
+  String get pluginStateDisabled => 'Остановлен';
+
+  @override
+  String get pluginStateNotInstalled => 'Не установлен';
+
+  @override
+  String get pluginStateBroken => 'Требует внимания';
+
+  @override
+  String get pluginActionEnable => 'Включить';
+
+  @override
+  String get pluginActionDisable => 'Отключить';
+
+  @override
+  String get pluginActionUninstall => 'Удалить';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return 'Удалить «$name»?';
+  }
+
+  @override
+  String get pluginUninstallBody =>
+      'Плагин удаляется с этого устройства. Сохранённые данные останутся, если их не удалить.';
+
+  @override
+  String get pluginUninstallKeepData => 'Удалить, данные оставить';
+
+  @override
+  String get pluginUninstallDeleteData => 'Удалить вместе с данными';
+
+  @override
+  String get pluginCancel => 'Отмена';
+
+  @override
+  String get pluginErrorNotInstalled => 'Этот плагин не установлен';
+
+  @override
+  String get pluginErrorBroken => 'Не удаётся прочитать манифест плагина';
+
+  @override
+  String get pluginErrorDisabled => 'Плагин отключён';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      'Плагинам нужен встроенный браузер, которого в этой системе нет. Они работают на Android, iOS, macOS и Windows.';
+
+  @override
+  String get pluginErrorFailed => 'Плагин остановился';
+
+  @override
+  String get pluginErrorNotGenUi => 'Плагин не вернул интерфейс';
+
+  @override
+  String get pluginDetailCapabilities => 'Что ему разрешено';
+
+  @override
+  String get pluginDetailData => 'Данные';
+
+  @override
+  String get pluginDetailOpenPanel => 'Открыть панель';
+
+  @override
+  String get pluginGranted => 'Разрешено';
+
+  @override
+  String get pluginDetailDataNote =>
+      'Хранится на этом устройстве и не попадает в резервную копию.';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return 'Файлов: $files · $size';
+  }
+
+  @override
+  String get pluginDetailThisDeviceOnly => 'Только на этом устройстве';
+
+  @override
+  String get pluginModelTitle => 'Модель';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return 'Использует вашу модель для: $roles';
+  }
+
+  @override
+  String get pluginModelFollowChat => 'Как в чате';
+
+  @override
+  String get pluginModelFollowChatHint =>
+      'В момент вызова берётся текущая модель чата';
+
+  @override
+  String get pluginModelFollowTask => 'Как в задаче';
+
+  @override
+  String get pluginModelFollowTaskHint =>
+      'Взять модель, уже назначенную переводу, заголовкам и т. п.';
+
+  @override
+  String get pluginModelPickSpecific => 'Указать модель';
+
+  @override
+  String get pluginModelDisabled => 'Без модели';
+
+  @override
+  String get pluginModelDisabledHint =>
+      'Плагин не сможет обращаться к модели; функции, которым она нужна, отключатся';
+
+  @override
+  String get pluginUpdateAction => 'Обновить';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return 'Обновить до $version';
+  }
+
+  @override
+  String get pluginUpdateModifiedTitle => 'Вы изменили этот плагин';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      'Обновление заменит ваши файлы новой версией. Ваша копия переместится в `.trash` в папке плагинов и не потеряется.';
+
+  @override
+  String get pluginUpdateKeepMine => 'Оставить моё';
+
+  @override
+  String get pluginUpdateOverwrite => 'Взять новую версию';
+
+  @override
+  String get pluginCapChatRead => 'Читать счётчики';
+
+  @override
+  String get pluginCapChatWrite => 'Писать в чаты';
+
+  @override
+  String get pluginCapEvents => 'Получать события';
+
+  @override
+  String get pluginCapUsage => 'Получать счётчики токенов';
+
+  @override
+  String get pluginCapStorage => 'Хранить свои данные';
+
+  @override
+  String get pluginCapTools => 'Давать инструменты модели';
+
+  @override
+  String get pluginCapFooter => 'Показываться в подвале';
+
+  @override
+  String get pluginCapPanel => 'Иметь свою панель';
+
+  @override
+  String get pluginCapSettings => 'Добавить раздел настроек';
+
+  @override
+  String get pluginCapWorkspace => 'Открывать страницу рабочей области';
+
+  @override
+  String get pluginCapHttp => 'Обращаться к разрешённым сайтам';
+
+  @override
+  String get pluginCapProviders => 'Читать провайдеров и балансы';
+
+  @override
+  String get pluginCapBackground => 'Работать в фоне';
+
+  @override
+  String get pluginCapNotify => 'Отправлять уведомления';
+
+  @override
+  String get pluginCapSecrets => 'Использовать сохранённые секреты';
+
+  @override
+  String get pluginCapTheme => 'Переопределять цвета темы';
+
+  @override
+  String get pluginManageLabel => 'Управление плагином';
+
+  @override
+  String get pluginConsentFootnote =>
+      'После установки разрешения можно отключить в любой момент, а данные — удалить отдельно.';
 }

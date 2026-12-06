@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U2｜安装授权卡</title>
+<style>
+  :root{--bg:#f2f2f7;--card:#fff;--fg:#111;--muted:#8a8a8e;--line:#e5e5ea;
+        --accent:#0a84ff;--green:#34c759;--orange:#ff9f0a}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:44px;align-items:flex-start;padding:40px;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:44px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:rgba(0,0,0,.28);border-radius:34px;overflow:hidden;height:760px;display:flex;
+          flex-direction:column;justify-content:flex-end}
+  .sheet{background:var(--bg);border-radius:22px 22px 0 0;padding:8px 0 18px}
+  .grab{width:36px;height:5px;border-radius:3px;background:#c9c9cf;margin:0 auto 10px}
+  .head{display:flex;gap:12px;padding:6px 20px 12px;align-items:center}
+  .ic{width:46px;height:46px;border-radius:11px;background:#eef4ff;display:grid;place-items:center;flex:0 0 auto}
+  .ic svg{width:26px;height:26px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .hname{font-size:19px;font-weight:600;display:flex;align-items:center;gap:7px}
+  .badge{font-size:10.5px;font-weight:500;color:#0a6cff;background:#e6f0ff;border-radius:5px;padding:2px 6px}
+  .ver{font-size:12px;color:var(--muted);margin-top:2px}
+  .desc{font-size:13.5px;line-height:1.55;color:#3c3c43;padding:0 20px 14px}
+  .sect{font-size:12px;color:var(--muted);padding:0 20px 6px}
+  .group{background:var(--card);border-radius:12px;margin:0 16px 14px;overflow:hidden}
+  .row{display:flex;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--line);align-items:flex-start}
+  .row:last-child{border-bottom:0}
+  .row .txt{flex:1;min-width:0}
+  .t1{font-size:15px;line-height:1.35}
+  .t2{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+  .toggle{width:47px;height:29px;border-radius:15px;background:#e3e3e8;position:relative;flex:0 0 auto;margin-top:2px}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;
+                 box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .toggle.on::after{left:20px}
+  .slots{display:flex;gap:6px;flex-wrap:wrap;padding:0 20px 14px}
+  .chip{font-size:11.5px;background:#fff;border:.5px solid #e8e8ed;border-radius:7px;padding:3px 8px;color:#48484e}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.5;padding:0 20px 14px}
+  .btn{display:block;margin:0 16px;text-align:center;font-size:16px;font-weight:500;padding:13px 0;border-radius:12px;
+       background:var(--accent);color:#fff}
+  .cancel{text-align:center;color:var(--accent);font-size:15px;padding-top:12px}
+  /* desktop dialog */
+  .dlg-wrap{width:392px;background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .dlg{padding:20px 20px 16px}
+  .dlg h1{font-size:17px;margin:0 0 4px}
+  .dlg .sub{font-size:12.5px;color:var(--muted);margin-bottom:16px}
+  .dlg .group{margin:0 0 12px;border:.5px solid var(--line)}
+  .dlg .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+  .dlg .actions .b{font-size:13.5px;padding:8px 18px;border-radius:9px;background:#f1f1f5}
+  .dlg .actions .b.primary{background:var(--accent);color:#fff;font-weight:500}
+  .cl{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>移动端 · 底部弹层（390px）</h2>
+  <div class="phone"><div class="screen">
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="head">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0 3 3v2H9V6a3 3 0 0 0 3-3Z"/><rect x="4" y="8" width="16" height="14" rx="3"/><path d="M12 12v6"/></svg></div>
+        <div>
+          <div class="hname">用量监控 <span class="badge">内置</span></div>
+          <div class="ver">cpl-token-ratio · 0.1.0</div>
+        </div>
+      </div>
+      <div class="desc">在会话页脚显示峰谷时段额度，以及缓存命中 : 输入 : 输出的比值。统计存在插件自己的目录里，删消息不会丢。</div>
+
+      <div class="sect">它会出现在</div>
+      <div class="slots"><span class="chip">会话页脚</span><span class="chip">侧栏底部</span></div>
+
+      <div class="sect">它想做的事</div>
+      <div class="group">
+        <div class="row">
+          <div class="txt"><div class="t1">读你的对话用量</div><div class="t2">每条消息的 token 数与缓存命中，不含对话正文</div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row">
+          <div class="txt"><div class="t1">读服务商余额</div><div class="t2">只读取，不写入；不会拿到你的 API 密钥</div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row">
+          <div class="txt"><div class="t1">连接 api.deepseek.com</div><div class="t2">除这个域名之外的请求一律拒绝</div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row">
+          <div class="txt"><div class="t1">保存一份自己的数据</div><div class="t2">放在 app 数据目录，不进备份、不进导出</div></div>
+          <div class="toggle on"></div>
+        </div>
+      </div>
+
+      <div class="note">关掉的项会在运行期被拒绝，插件只会收到一个可读的错误。代码跑在 WASM 沙盒里，碰不到你的文件、网络和别的插件。</div>
+      <div class="btn">安装</div>
+      <div class="cancel">取消</div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>桌面端 · 对话框（不用底部弹层）</h2>
+  <div class="dlg-wrap"><div class="dlg">
+    <h1>安装「用量监控」？</h1>
+    <div class="sub">cpl-token-ratio · 0.1.0 · 内置</div>
+    <div class="group">
+      <div class="row">
+        <div class="txt"><div class="t1">读对话用量</div><div class="t2">token 数与缓存命中，不含正文</div></div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="row">
+        <div class="txt"><div class="t1">读服务商余额</div><div class="t2">只读；拿不到 API 密钥</div></div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="row">
+        <div class="txt"><div class="t1">连接 api.deepseek.com</div><div class="t2">白名单外的请求一律拒绝</div></div>
+        <div class="toggle on"></div>
+      </div>
+    </div>
+    <div class="slots" style="padding:0 0 12px"><span class="chip">会话页脚</span><span class="chip">侧栏底部</span></div>
+    <div class="actions"><div class="b">取消</div><div class="b primary">安装</div></div>
+  </div></div>
+  <div class="cl" style="margin-top:14px"><b>这张卡的规矩</b><br>
+    一行一个人话能力，默认全开但可逐项关；关掉的运行期一律拒绝。<br>
+    没有"高级选项"折叠、没有 JSON、没有插件自述——用户不需要读作者的文案来判断风险。<br>
+    升级时如果多了新能力，只把新增的这几行再问一次。</div>
+</div>
+
+</body>
+</html>

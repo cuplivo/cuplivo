@@ -1,0 +1,398 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../icons/lucide_adapter.dart';
+import '../../../utils/platform_utils.dart';
+import '../../../core/services/plugins/plugin_web_runtime.dart';
+
+/// One plugin's page, in the engine the app already ships for its browser.
+///
+/// `addJavaScriptHandler` hands the Dart return value back to JavaScript as the
+/// promise's result, so a host call is one round trip. The page's own `render()`
+/// answers over the same handler: a platform call cannot await a JavaScript
+/// promise, so the tree travels as a message rather than as a return value.
+class InAppWebViewPluginView implements PluginWebView {
+  InAppWebViewPluginView({
+    required this.controller,
+    this.onTerminated,
+    this.onLog,
+  });
+
+  static const String handlerName = 'cuplivo';
+
+  final InAppWebViewController controller;
+
+  /// The platform killed the page (Android renderer gone, or WebKit's content
+  /// process terminated). The owner drops this runtime and rebuilds on the next
+  /// render — there is no way to revive a dead page in place.
+  final void Function()? onTerminated;
+
+  /// What the page printed. A plugin that throws on its first line is
+  /// otherwise completely silent: the render just times out.
+  final void Function(String message)? onLog;
+
+  Completer<void>? _ready;
+
+  @override
+  Future<void> get ready {
+    // A view that has never been asked to load anything is not ready — and an
+    // empty document's `onLoadStop` must not be mistaken for ours. This is
+    // what made the first Android run flaky: the initial about:blank load
+    // completed `ready`, the render ran against about:blank, and
+    // `window.__cuplivo` was undefined there.
+    return (_ready ??= Completer<void>()).future;
+  }
+
+  /// Called by the widget when the document has finished loading.
+  void markReady() {
+    final ready = _ready;
+    if (ready != null && !ready.isCompleted) ready.complete();
+  }
+
+  Future<Object?> Function(Object? message)? _handler;
+
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {
+    _handler = handler;
+    controller.addJavaScriptHandler(
+      handlerName: handlerName,
+      callback: (args) async {
+        final handler = _handler;
+        if (handler == null) return null;
+        return handler(args.isEmpty ? null : args.first);
+      },
+    );
+  }
+
+  @override
+  Future<void> loadDocument({
+    required String html,
+    required String baseUrl,
+  }) async {
+    // Arm the wait *before* the load, so the `onLoadStop` that answers it can
+    // only be this document's.
+    _ready = Completer<void>();
+    await controller.loadData(
+      data: html,
+      mimeType: 'text/html',
+      encoding: 'utf-8',
+      baseUrl: WebUri(baseUrl),
+    );
+  }
+
+  @override
+  Future<void> evaluate(String script) async {
+    await controller.evaluateJavascript(source: script);
+  }
+
+  bool _disposed = false;
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    final ready = _ready;
+    if (ready != null && !ready.isCompleted) {
+      ready.completeError(
+        PluginHostException(
+          PluginHostErrorCode.failed,
+          'the plugin page was dropped before it loaded',
+        ),
+      );
+    }
+    // The *widget* owns the controller: taking the page out of the tree
+    // disposes it. Disposing it here as well is what threw
+    // "used after being disposed" on the first device run — the second owner
+    // finds a channel that is already gone.
+    onTerminated?.call();
+  }
+}
+
+/// Mounts the pages behind the pool.
+///
+/// A plugin's slot runtime is never visible — slots return a GenUI tree and
+/// Flutter draws that — but a platform view still has to be in the tree for its
+/// engine to exist. So each live plugin gets a one-pixel, non-interactive page
+/// in an overlay, and nothing else on screen knows it is there.
+///
+/// The host is the only place that knows a plugin id has a page; the pool asks
+/// for one and gets a view back.
+class PluginWebHost extends StatefulWidget {
+  const PluginWebHost({
+    super.key,
+    this.buildHost,
+    required this.child,
+    this.mountTimeout = const Duration(seconds: 15),
+    this.mountable,
+  });
+
+  /// Called with the state so the app can request pages without holding the
+  /// widget itself: `key.currentState!.viewFor(id)`.
+  final void Function(PluginWebHostState state)? buildHost;
+
+  /// Whether this build can mount a page at all. Null asks the one platform
+  /// predicate the browser shares; a test overrides it, because a widget test
+  /// has no `InAppWebViewPlatform` and building one asserts.
+  final bool? mountable;
+
+  bool get _canMount => mountable ?? PlatformUtils.hasEmbeddedWebView;
+
+  /// How long a page may take to come up.
+  ///
+  /// A platform view that never calls back would otherwise leave every slot
+  /// waiting forever — a spinner with no end is worse than an error the user
+  /// can read and the next render can retry.
+  final Duration mountTimeout;
+
+  /// The app's own tree. The pages ride above it in a one-pixel overlay
+  /// instead of beside it, so a plugin's engine cannot affect layout.
+  final Widget child;
+
+  @override
+  State<PluginWebHost> createState() => PluginWebHostState();
+}
+
+class PluginWebHostState extends State<PluginWebHost> {
+  final _mounted = <String, _MountedPlugin>{};
+
+  /// The plugin whose page fills the window, or null.
+  ///
+  /// A panel is the same document as the slot runtime, made visible
+  /// (round U-Panel-Surface): nothing reloads, nothing is evaluated twice, and
+  /// state the user built up in the panel is still there when it closes.
+  String? _panelId;
+
+  /// Told when a panel opens or closes, so the runtime pool can pin the page
+  /// the user is looking at. Set by `PluginProvider`; null everywhere else.
+  static void Function(String pluginId, bool open)? onPanelChanged;
+
+  /// The mounted host, or null when no app tree is running (a test, a unit
+  /// probe). A static handle rather than a provider lookup on purpose: the
+  /// host sits above the app's own `MaterialApp`, and reaching back up into a
+  /// context from `initState` threw in a release build once already — the
+  /// symptom was a grey window with no error on it.
+  static PluginWebHostState? instance;
+
+  @override
+  void initState() {
+    super.initState();
+    instance = this;
+    widget.buildHost?.call(this);
+  }
+
+  @override
+  void dispose() {
+    if (identical(instance, this)) instance = null;
+    super.dispose();
+  }
+
+  /// Shows [pluginId]'s page full screen. The page is mounted if needed.
+  Future<void> openPanel(String pluginId) async {
+    if (!widget._canMount) {
+      // Still a panel state change, so the pool pin and the way back are
+      // exercised even where no engine exists.
+      setState(() => _panelId = pluginId);
+      onPanelChanged?.call(pluginId, true);
+      return;
+    }
+    // Mount now so the panel has something to show; a mount that fails shows
+    // up in the slot, and the panel still needs a way back out.
+    unawaited(viewFor(pluginId).then<void>((_) {}, onError: (Object _) {}));
+    setState(() => _panelId = pluginId);
+    onPanelChanged?.call(pluginId, true);
+  }
+
+  void closePanel() {
+    final id = _panelId;
+    if (id == null) return;
+    setState(() => _panelId = null);
+    onPanelChanged?.call(id, false);
+  }
+
+  bool get panelOpen => _panelId != null;
+
+  /// The page for [pluginId], mounting one if there is none.
+  Future<PluginWebView> viewFor(String pluginId) async {
+    if (!widget._canMount) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'this build has no plugin engine',
+      );
+    }
+    final existing = _mounted[pluginId];
+    if (existing != null) return _awaitReady(pluginId, existing);
+    final mounted = _MountedPlugin();
+    _mounted[pluginId] = mounted;
+    if (kDebugMode) debugPrint('plugin host: mounting $pluginId');
+    setState(() {});
+    return _awaitReady(pluginId, mounted);
+  }
+
+  Future<PluginWebView> _awaitReady(String pluginId, _MountedPlugin mounted) {
+    return mounted.ready.future.timeout(
+      widget.mountTimeout,
+      onTimeout: () {
+        unmount(pluginId);
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'the plugin engine did not start within '
+          '${widget.mountTimeout.inSeconds}s',
+        );
+      },
+    );
+  }
+
+  /// The page died or the pool evicted it: drop it, so the next request mounts a
+  /// fresh engine rather than handing back a corpse.
+  void unmount(String pluginId) {
+    final mounted = _mounted.remove(pluginId);
+    if (mounted == null) return;
+    if (!mounted.ready.isCompleted) {
+      // Anyone already waiting must hear about it; a dropped page that leaves
+      // its callers hanging is the bug this whole timeout exists for.
+      mounted.ready.completeError(
+        PluginHostException(
+          PluginHostErrorCode.failed,
+          'the plugin page went away before it started',
+        ),
+      );
+    }
+    mounted.view?.dispose();
+    // A pool that is shutting down disposes runtimes after the tree is gone;
+    // there is nothing left to rebuild then, and setState would assert.
+    // (`this.mounted`, because the local `mounted` above is the page.)
+    if (this.mounted) setState(() {});
+  }
+
+  @visibleForTesting
+  Set<String> get mountedIds => _mounted.keys.toSet();
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = _panelId;
+    if (_mounted.isEmpty) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          // Not `IgnorePointer` around the whole stack: the panel is this
+          // stack's full-size page and the user is meant to tap and scroll it.
+          // Each page decides for itself — a slot page is one invisible pixel
+          // and must never take input (the browser's own hidden/active tab
+          // pair does exactly this).
+          child: Stack(
+            children: [
+              for (final entry in _mounted.entries)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  // The panel is the *same* page with a bigger box; giving
+                  // it a second InAppWebView would be a second document.
+                  width: entry.key == panel ? null : 1,
+                  height: entry.key == panel ? null : 1,
+                  right: entry.key == panel ? 0 : null,
+                  bottom: entry.key == panel ? 0 : null,
+                  child: IgnorePointer(
+                    // Toggling this instead of wrapping only when open keeps
+                    // the page at one tree position: moving an
+                    // `InAppWebView` to another parent recreates it, and a
+                    // recreated page is a reloaded document.
+                    ignoring: entry.key != panel,
+                    child: InAppWebView(
+                      key: ValueKey(entry.key),
+                      initialSettings: InAppWebViewSettings(
+                        javaScriptEnabled: true,
+                        disableContextMenu: true,
+                        transparentBackground: true,
+                        supportZoom: false,
+                        // The entry is inlined, so the page needs no file
+                        // access at all — and without it the page cannot read
+                        // a neighbouring plugin's data.
+                        allowFileAccess: false,
+                        allowContentAccess: false,
+                        allowFileAccessFromFileURLs: false,
+                        allowUniversalAccessFromFileURLs: false,
+                        javaScriptCanOpenWindowsAutomatically: false,
+                        supportMultipleWindows: false,
+                        geolocationEnabled: false,
+                        // No downloads, no media autoplay: a plugin renders
+                        // GenUI, it does not get to start background audio.
+                        allowBackgroundAudioPlaying: false,
+                      ),
+                      // Anything that would leave the document is a bug in
+                      // the plugin, not a destination the user asked for.
+                      shouldOverrideUrlLoading: (_, action) async =>
+                          NavigationActionPolicy.CANCEL,
+                      onWebViewCreated: (controller) {
+                        final view = InAppWebViewPluginView(
+                          controller: controller,
+                          onTerminated: () => unmount(entry.key),
+                          onLog: (line) =>
+                              debugPrint('plugin ${entry.key}: $line'),
+                        );
+                        entry.value.markReady = view.markReady;
+                        if (kDebugMode) {
+                          debugPrint('plugin host: created ${entry.key}');
+                        }
+                        entry.value.view = view;
+                        entry.value.ready.complete(view);
+                      },
+                      onWebContentProcessDidTerminate: (_) =>
+                          unmount(entry.key),
+                      // The document is in place and its scripts have run:
+                      // this is the only safe moment to ask it to draw.
+                      onLoadStop: (_, url) {
+                        if (kDebugMode) {
+                          debugPrint('plugin host: loaded ${entry.key} ($url)');
+                        }
+                        entry.value.markReady?.call();
+                      },
+                      onConsoleMessage: (_, message) => debugPrint(
+                        'plugin ${entry.key} console: ${message.message}',
+                      ),
+                      onReceivedError: (_, request, error) => debugPrint(
+                        'plugin ${entry.key}: ${error.description} '
+                        '(${request.url})',
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (panel != null)
+          // Chrome, not chrome *and* a page: if the panel cannot come up,
+          // the user still needs a way out.
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
+                    onPressed: closePanel,
+                    icon: const Icon(Lucide.ArrowLeft),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MountedPlugin {
+  final ready = Completer<PluginWebView>();
+  InAppWebViewPluginView? view;
+  void Function()? markReady;
+}

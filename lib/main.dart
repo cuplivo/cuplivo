@@ -20,6 +20,7 @@ import 'l10n/app_localizations.dart';
 import 'features/chat/utils/placeholder_titles.dart';
 import 'features/group_chat/services/group_transcript.dart';
 import 'features/home/pages/home_page.dart';
+import 'features/plugins/providers/plugin_provider.dart';
 import 'features/migration/hive_to_sqlite_migration_page.dart';
 import 'features/migration/hive_to_sqlite_migration_service.dart';
 import 'desktop/desktop_home_page.dart';
@@ -96,6 +97,7 @@ import 'core/database/private_data_storage.dart';
 import 'core/database/app_database.dart';
 import 'core/database/business_migration_engine.dart';
 import 'core/database/business_preferences.dart';
+import 'core/database/business_data.dart';
 import 'core/database/business_repository.dart';
 import 'core/database/business_startup_gate.dart';
 import 'core/database/chat_database_gateway.dart';
@@ -148,6 +150,9 @@ import 'core/services/browser/browser_workspace_resources.dart';
 import 'core/services/workspace/workspace_file_access.dart';
 import 'core/services/workspace/workspace_paths.dart';
 import 'core/services/conversation_tool_permissions.dart';
+import 'core/services/plugins/plugin_llm.dart';
+import 'core/services/plugins/plugin_model_bindings.dart';
+import 'features/plugins/widgets/plugin_web_host.dart';
 
 final RouteObserver<ModalRoute<dynamic>> routeObserver =
     RouteObserver<ModalRoute<dynamic>>();
@@ -1057,6 +1062,7 @@ class MyApp extends StatelessWidget {
   final MediaGenerationRunner mediaRunner;
   final BusinessPreferences businessPreferences;
   final Directory appDataDirectory;
+
   final RestoreReceiptState? restoreOutcome;
 
   @override
@@ -1161,6 +1167,43 @@ class MyApp extends StatelessWidget {
           },
         ),
         ChangeNotifierProvider.value(value: mediaRunner),
+        // Below SettingsProvider on purpose: the model roles resolve through
+        // the app's settings, so this provider's `create` reads it. Sitting
+        // above used to be a latent ordering bug — nothing read the plugin
+        // layer early enough to notice, and then a footer did, and the first
+        // frame after startup painted an ErrorWidget.
+        //
+        // Plugin services are built on first use.
+        // One bindings instance for the app: the file is the state, and two
+        // readers racing to write it would be two answers to one question.
+        Provider<PluginModelBindings>(
+          create: (_) => PluginModelBindings(
+            File('${appDataDirectory.path}/${PluginModelBindings.fileName}'),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final bindings = ctx.read<PluginModelBindings>();
+            return PluginProvider(
+              directoryLoader: AppDirectories.getPluginsDirectory,
+              // Model roles resolve through the same settings the rest of the
+              // app reads; the bindings themselves are device-local.
+              modelBindings: bindings,
+              llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
+              // The row is what tells a paired device the plugin exists; the
+              // folder rides sync on its own schedule, as a skill body does.
+              writeSyncRow: (id, row) async {
+                final store = databaseLease.extensionEntityStore;
+                final kind = BusinessEntityKind.plugin.extensionKind!;
+                if (row == null) {
+                  await store.delete(kind, id);
+                } else {
+                  await store.upsert(kind, id, row);
+                }
+              },
+            );
+          },
+        ),
         ChangeNotifierProvider(
           create: (context) => MediaCreationController(
             runner: mediaRunner,
@@ -1734,7 +1777,13 @@ class MyApp extends StatelessWidget {
                             // itself wherever the user is; the announcer renders
                             // nothing of its own.
                             child: SyncArrivalAnnouncer(
-                              child: child ?? const SizedBox.shrink(),
+                              // Plugin pages live here: one pixel per live
+                              // plugin, above every route, because a slot can
+                              // render from any screen and its engine has to
+                              // exist before the first render asks for it.
+                              child: PluginWebHost(
+                                child: child ?? const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         ),

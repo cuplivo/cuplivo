@@ -107,7 +107,7 @@ import 'sync_limits.dart';
 /// v10 peer would read one page as the whole conversation and delete every row
 /// the other pages carried, which is why this is a refusal and not a field a
 /// reader may ignore.
-const int kSyncProtocolVersion = 11;
+const int kSyncProtocolVersion = 13;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons
@@ -1076,10 +1076,14 @@ class SyncBlobEntry {
   static const String kindFile = 'file';
   static const String kindSkillDir = 'skill-dir';
 
-  /// The two kinds the wire accepts, and the only values a parsed entry may
+  /// A plugin folder, shipped whole like a skill body: the row is what makes
+  /// the plugin exist, the blob is what makes it run.
+  static const String kindPluginDir = 'plugin-dir';
+
+  /// The kinds the wire accepts, and the only values a parsed entry may
   /// carry: everything downstream branches on [kind], so an unknown one is a
-  /// dropped entry rather than a third behaviour nobody wrote.
-  static const Set<String> kinds = {kindFile, kindSkillDir};
+  /// dropped entry rather than a behaviour nobody wrote.
+  static const Set<String> kinds = {kindFile, kindSkillDir, kindPluginDir};
 
   final String kind;
   final String key;
@@ -1175,6 +1179,10 @@ class SyncDeltaBatch {
   final List<SyncBlobEntry> assets;
   final Map<String, String> skillHashes;
 
+  /// Plugin id → folder hash, for the same reason skill bodies are listed:
+  /// the record says a plugin exists, the hash says which folder it is.
+  final Map<String, String> pluginHashes;
+
   /// Every workspace this device shares content for, with its file table
   /// (slice 18). Sent on both beats — the push and the fetch response — because
   /// each direction's receiver is the one that pulls, and a session that
@@ -1186,6 +1194,7 @@ class SyncDeltaBatch {
     this.business = const SyncBusinessPayload(),
     this.assets = const [],
     this.skillHashes = const {},
+    this.pluginHashes = const {},
     this.workspaceFiles = const {},
   });
 
@@ -1194,6 +1203,7 @@ class SyncDeltaBatch {
     'business': business.toJson(),
     'assets': [for (final entry in assets) entry.toJson()],
     'skillHashes': skillHashes,
+    'pluginHashes': pluginHashes,
     'workspaceFiles': {
       for (final entry in workspaceFiles.entries)
         entry.key: {
@@ -1219,6 +1229,11 @@ class SyncDeltaBatch {
     skillHashes: {
       if (json['skillHashes'] is Map)
         for (final entry in (json['skillHashes'] as Map).entries)
+          entry.key.toString(): entry.value.toString(),
+    },
+    pluginHashes: {
+      if (json['pluginHashes'] is Map)
+        for (final entry in (json['pluginHashes'] as Map).entries)
           entry.key.toString(): entry.value.toString(),
     },
     workspaceFiles: _fileTablesFromJson(json['workspaceFiles']),
@@ -1445,6 +1460,10 @@ class SyncCheckpoint {
   /// on it — the baseline for content-conflict detection (slice 3).
   final Map<String, String> skillHashes;
 
+  /// Plugin id → folder hash, for the same reason skill bodies are listed:
+  /// the record says a plugin exists, the hash says which folder it is.
+  final Map<String, String> pluginHashes;
+
   /// Per workspace, the file versions both sides last demonstrably held, keyed
   /// by relative path (slice 18). This is the ledger the workspace content
   /// plan reads: it is what tells "the peer deleted this file" from "the peer
@@ -1481,6 +1500,7 @@ class SyncCheckpoint {
     this.preferences = const {},
     this.pendingBlobs = const {},
     this.skillHashes = const {},
+    this.pluginHashes = const {},
     this.workspaceFiles = const {},
     this.unappliedConversations = const [],
     this.unappliedBusiness = false,
@@ -1503,6 +1523,7 @@ class SyncCheckpoint {
       (target, entry) => MapEntry(target, entry.toJson()),
     ),
     'skillHashes': skillHashes,
+    'pluginHashes': pluginHashes,
     if (workspaceFiles.isNotEmpty)
       'workspaceFiles': {
         for (final workspace in workspaceFiles.entries)

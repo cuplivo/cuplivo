@@ -1,0 +1,121 @@
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+PluginManifest manifestWith(List<String> capabilities) {
+  final json = <String, dynamic>{
+    'schema': 1,
+    'id': 'dev.test.gate',
+    'name': 'Gate',
+    'description': '测试门',
+    'version': '0.1.0',
+    'api': 1,
+    'runtime': 'js',
+    'entry': 'main.js',
+    'capabilities': capabilities,
+    // Two capabilities carry a structural requirement of their own.
+    if (capabilities.contains(PluginCapabilities.workspace))
+      'ui': 'ui/index.html',
+    if (capabilities.contains(PluginCapabilities.background))
+      'backgroundIntervalSeconds': 60,
+  };
+  return PluginManifest.fromJson(json);
+}
+
+void main() {
+  late Directory root;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('gate_test');
+  });
+
+  tearDown(() async {
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  PluginCapabilityGate gateFor(List<String> capabilities) {
+    return PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(capabilities),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+    );
+  }
+
+  test('log needs no grant', () async {
+    final result = await gateFor(
+      const [],
+    ).call('log', {'level': 'info', 'message': 'hi'});
+    expect(result['ok'], isTrue);
+  });
+
+  test(
+    'a call without its capability is denied with a readable error',
+    () async {
+      final result = await gateFor(
+        const [],
+      ).call('store', {'op': 'get', 'key': 'words.json'});
+      expect(result['ok'], isFalse);
+      expect(result['error'], contains('requires the "storage" capability'));
+    },
+  );
+
+  test('storage round-trips through the gate', () async {
+    final gate = gateFor([PluginCapabilities.storage]);
+    final write = await gate.call('store', {
+      'op': 'set',
+      'key': 'words.json',
+      'value': [
+        {'word': 'abyss'},
+      ],
+    });
+    expect(write['ok'], isTrue);
+
+    final read = await gate.call('store', {'op': 'get', 'key': 'words.json'});
+    expect(read['ok'], isTrue);
+    expect(read['result'], [
+      {'word': 'abyss'},
+    ]);
+
+    final list = await gate.call('store', {'op': 'list'});
+    expect(list['result'], ['words.json']);
+  });
+
+  test('an unknown kind is refused, not routed elsewhere', () async {
+    final result = await gateFor(
+      PluginCapabilities.all.toList(),
+    ).call('telepathy', {});
+    expect(result['ok'], isFalse);
+    expect(result['error'], contains('unknown call'));
+  });
+
+  test('every frozen capability has at least one kind behind it', () {
+    final gate = gateFor(const []);
+    final capabilities = gate.operations.values
+        .map((operation) => operation.capability)
+        .whereType<String>()
+        .toSet();
+    // `panel`, `settings`, `workspace`, `background` and `footer` are declared by
+    // the manifest and enforced at their own surfaces, not through host_call.
+    const surfaced = {
+      PluginCapabilities.storage,
+      PluginCapabilities.http,
+      PluginCapabilities.footer,
+      PluginCapabilities.providers,
+      PluginCapabilities.usage,
+      PluginCapabilities.chatRead,
+      PluginCapabilities.chatWrite,
+      PluginCapabilities.events,
+      PluginCapabilities.notify,
+      PluginCapabilities.secrets,
+      PluginCapabilities.theme,
+      // The seventeenth: `llm.generate` is a host_call, so it is in the set
+      // the gate answers for rather than one enforced elsewhere.
+      PluginCapabilities.llm,
+    };
+    expect(capabilities, surfaced);
+  });
+}

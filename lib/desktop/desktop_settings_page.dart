@@ -132,6 +132,7 @@ import '../core/providers/harness_connection_provider.dart';
 import '../features/harness/harness_navigation.dart';
 import '../features/harness/widgets/deepseek_harness_icon.dart';
 import '../features/home/widgets/assistant_avatar.dart';
+import 'setting/plugins_settings_pane.dart';
 
 part 'setting/assistants_pane.dart';
 part 'setting/providers_pane.dart';
@@ -156,6 +157,7 @@ enum _SettingsMenuItem {
   mcp,
   workspace,
   skills,
+  plugins,
   quickPhrases,
   instructionInjection,
   worldBook,
@@ -264,6 +266,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
           DesktopSettingsPane.topicPosition => _SettingsMenuItem.display,
           DesktopSettingsPane.backup => _SettingsMenuItem.backup,
           DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
+          DesktopSettingsPane.plugins => _SettingsMenuItem.plugins,
           DesktopSettingsPane.providers => _SettingsMenuItem.providers,
           DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
         };
@@ -380,6 +383,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       return const DesktopSkillsSettingsPane(
                         key: ValueKey('skills'),
                       );
+                    case _SettingsMenuItem.plugins:
+                      return const DesktopPluginsPane(key: ValueKey('plugins'));
                     case _SettingsMenuItem.networkProxy:
                       return const DesktopNetworkProxyPane(
                         key: ValueKey('networkProxy'),
@@ -476,6 +481,7 @@ class _SettingsMenu extends StatelessWidget {
         lucide.Lucide.WandSparkles,
         l10n.workspaceDeskMenuSkills,
       ),
+      (_SettingsMenuItem.plugins, lucide.Lucide.Box, l10n.settingsPlugins),
       (
         _SettingsMenuItem.quickPhrases,
         lucide.Lucide.Zap,

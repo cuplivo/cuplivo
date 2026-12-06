@@ -29,6 +29,7 @@ import '../services/sync/tailcat_pair_qr.dart';
 import '../services/sync/tailcat_remote_service.dart';
 import '../services/sync/windows_firewall.dart';
 import '../services/sync/workspace_content_sync.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `unreachable`, `no_certificate`,
@@ -657,6 +658,14 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           );
           return entry != null;
         },
+      ),
+      // Plugin folders ride the same carriage one kind over: the row says the
+      // plugin exists, the folder blob makes it run. A folder a peer's version
+      // overwrites is kept by the plane itself, under `<plugins>/.trash/` — a
+      // plugin folder is not a skill body, and staging it as one made a restore
+      // land in the skills root.
+      pluginDirectories: PluginDirectorySync(
+        await AppDirectories.getPluginsDirectory(),
       ),
       // Managed workspace folders ride as files (slice 18); the root resolver
       // is the same one the workspace provider hands the tools.

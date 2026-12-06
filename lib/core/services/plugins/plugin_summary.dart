@@ -1,0 +1,143 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import 'plugin_catalog.dart';
+import 'plugin_manifest.dart';
+
+/// One row of the plugin list, resolved down to what the UI needs to draw.
+///
+/// The UI maps this to strings; keeping the mapping here means the list page has
+/// no idea about folders, manifests or markers.
+class PluginSummary {
+  const PluginSummary({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.installed,
+    required this.enabled,
+    required this.availableBuiltin,
+    this.iconPath,
+    this.error,
+    this.slotCount = 0,
+    this.hasPanel = false,
+    this.slotRefreshSeconds = const <String, int>{},
+    this.capabilities = const <String>[],
+    this.slots = const <String>[],
+    this.version,
+    this.updateVersion,
+    this.modified = false,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final bool installed;
+  final bool enabled;
+
+  /// Ships with the app, so it can be installed from the list.
+  final bool availableBuiltin;
+
+  /// Absolute path of the plugin's `icon.svg`, when it has one.
+  final String? iconPath;
+
+  /// Set when the manifest on disk is unusable. The row stays visible.
+  final String? error;
+  final int slotCount;
+
+  /// The plugin ships its own page (`ui/index.html`), so tapping the row can
+  /// open it directly and the row grows a ⚙ for management.
+  final bool hasPanel;
+
+  /// The capability set from the manifest; the consent card lists exactly
+  /// these, and the detail page later reports the same set as granted.
+  final List<String> capabilities;
+
+  /// Per-slot refresh cadence declared by the plugin, in seconds. A slot that
+  /// is absent renders once.
+  final Map<String, int> slotRefreshSeconds;
+
+  /// The bundled version when it is newer than [version], else null. A row
+  /// shows an update affordance exactly when this is set.
+  final String? updateVersion;
+
+  /// The folder no longer matches what was installed — the user edited it.
+  /// Only ever consulted when [updateVersion] is set: an edit is not news by
+  /// itself, and saying so on a plugin that will never update is noise.
+  final bool modified;
+
+  /// The slots this plugin declares, by name — what a host surface asks before
+  /// offering the plugin anywhere.
+  final List<String> slots;
+
+  /// The version this device has, as the install record knows it.
+  final String? version;
+
+  bool get broken => error != null;
+  bool get canUpdate => updateVersion != null;
+
+  static PluginSummary fromEntry(
+    PluginEntry entry, {
+    required Directory root,
+    required bool enabled,
+    required bool availableBuiltin,
+    String locale = 'en',
+    String? version,
+    String? updateVersion,
+    bool modified = false,
+  }) {
+    final manifest = entry.manifest;
+    final iconPath = manifest == null || manifest.icon.isEmpty
+        ? null
+        : p.join(root.path, entry.id, manifest.icon);
+    return PluginSummary(
+      slots: manifest?.slots.map((spec) => spec.slot).toList() ?? const [],
+      version: version ?? manifest?.version,
+      updateVersion: updateVersion,
+      modified: modified,
+      id: entry.id,
+      name: manifest?.displayName(locale) ?? entry.id,
+      description: manifest?.displayDescription(locale) ?? '',
+      installed: manifest != null,
+      enabled: enabled,
+      availableBuiltin: availableBuiltin,
+      iconPath: iconPath,
+      error: entry.error,
+      slotCount: manifest?.slots.length ?? 0,
+      hasPanel: manifest?.ui.isNotEmpty ?? false,
+      capabilities: manifest?.capabilities.toList() ?? const <String>[],
+      slotRefreshSeconds: {
+        if (manifest != null)
+          for (final slot in manifest.slots)
+            if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,
+      },
+    );
+  }
+
+  /// A sample that is not installed yet: the row still needs a name and a line
+  /// of description, which come from the bundled manifest.
+  static PluginSummary fromBuiltin(
+    PluginManifest manifest, {
+    required Directory root,
+    String locale = 'en',
+  }) {
+    return PluginSummary(
+      id: manifest.id,
+      name: manifest.displayName(locale),
+      description: manifest.displayDescription(locale),
+      installed: false,
+      enabled: false,
+      availableBuiltin: true,
+      iconPath: manifest.icon.isEmpty
+          ? null
+          : p.join(root.path, manifest.id, manifest.icon),
+      slotCount: manifest.slots.length,
+      hasPanel: manifest.ui.isNotEmpty,
+      capabilities: manifest.capabilities.toList(),
+      slotRefreshSeconds: {
+        for (final slot in manifest.slots)
+          if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,
+      },
+    );
+  }
+}

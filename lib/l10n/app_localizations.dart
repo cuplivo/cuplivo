@@ -38261,6 +38261,390 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter the DeepSeek Harness WebUI access link'**
   String get assistantHarnessWebUiUrlLabel;
+
+  /// Settings row that opens the installed-plugin list.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get settingsPlugins;
+
+  /// Group heading above the plugins installed on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get pluginsGroupInstalled;
+
+  /// Group heading above the samples shipped with the app that are not installed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in · available'**
+  String get pluginsGroupAvailable;
+
+  /// Button on a sample row that installs that sample plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get pluginsInstall;
+
+  /// Empty state on the plugin list when nothing is installed and no samples are bundled.
+  ///
+  /// In en, this message translates to:
+  /// **'No plugins yet.'**
+  String get pluginsEmpty;
+
+  /// Retry action on a plugin slot that failed to render.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get pluginRetry;
+
+  /// Status line on a plugin card: the plugin is installed and running.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get pluginStateRunning;
+
+  /// Status line on a plugin card: the plugin is installed but switched off.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get pluginStateDisabled;
+
+  /// Status line on a built-in sample card that has not been installed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get pluginStateNotInstalled;
+
+  /// Status line on a plugin card whose manifest on disk cannot be used.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get pluginStateBroken;
+
+  /// Menu action that switches an installed plugin back on.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get pluginActionEnable;
+
+  /// Menu action that stops an installed plugin without uninstalling it.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable'**
+  String get pluginActionDisable;
+
+  /// Menu action that removes an installed plugin from this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall'**
+  String get pluginActionUninstall;
+
+  /// Title of the dialog that asks whether to delete a plugin's saved data.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall “{name}”?'**
+  String pluginUninstallTitle(String name);
+
+  /// Body of the uninstall dialog, explaining that data survives by default.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from this device. Its saved data stays unless you delete it.'**
+  String get pluginUninstallBody;
+
+  /// Uninstall choice that keeps the plugin's saved data.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall, keep data'**
+  String get pluginUninstallKeepData;
+
+  /// Destructive uninstall choice that also deletes the plugin's saved data.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall and delete data'**
+  String get pluginUninstallDeleteData;
+
+  /// Dismisses the plugin uninstall dialog without changing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get pluginCancel;
+
+  /// Slot error line: a plugin was asked about but its folder is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin is not installed'**
+  String get pluginErrorNotInstalled;
+
+  /// Slot error line: the plugin exists but its manifest cannot be parsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin\'s manifest cannot be read'**
+  String get pluginErrorBroken;
+
+  /// Slot error line: the plugin is installed but switched off.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin is switched off'**
+  String get pluginErrorDisabled;
+
+  /// Shown instead of the plugin list on a platform with no embedded WebView (Linux, web). Names the platforms where plugins do work.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins need an embedded browser, which this system does not provide. They work on Android, iOS, macOS and Windows.'**
+  String get pluginUnsupportedPlatform;
+
+  /// Slot error line: the plugin failed while rendering.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin stopped'**
+  String get pluginErrorFailed;
+
+  /// Slot error line: the plugin answered with something other than a GenUI page.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin did not return a page'**
+  String get pluginErrorNotGenUi;
+
+  /// Plugin detail page: pluginDetailCapabilities.
+  ///
+  /// In en, this message translates to:
+  /// **'What it may do'**
+  String get pluginDetailCapabilities;
+
+  /// Plugin detail page: pluginDetailData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get pluginDetailData;
+
+  /// Plugin detail page: pluginDetailOpenPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Open panel'**
+  String get pluginDetailOpenPanel;
+
+  /// Plugin detail page: pluginGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get pluginGranted;
+
+  /// Plugin detail page: one line clarifying that plugin data stays out of backups.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored on this device; not part of a backup export.'**
+  String get pluginDetailDataNote;
+
+  /// Plugin detail page: how many files the plugin keeps and how large they are.
+  ///
+  /// In en, this message translates to:
+  /// **'{files} files · {size}'**
+  String pluginDetailDataSize(int files, String size);
+
+  /// Label of the switch that stops a plugin's code and data from syncing to paired devices. On the plugin's detail page.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on this device'**
+  String get pluginDetailThisDeviceOnly;
+
+  /// Section heading for the model roles a plugin declares, on its management page: the user binds each purpose to a model.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get pluginModelTitle;
+
+  /// Consent card line naming the model purposes a plugin declares. It is the one capability that costs the user money.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your model for: {roles}'**
+  String pluginConsentModels(String roles);
+
+  /// Model source option: use whatever the chat model is at call time.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the chat model'**
+  String get pluginModelFollowChat;
+
+  /// Explanation under that option: it resolves when needed, not now.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses whatever the chat model is, at the moment it is needed'**
+  String get pluginModelFollowChatHint;
+
+  /// Model source option: reuse the model assigned to one of the app's own tasks (translation, titles...).
+  ///
+  /// In en, this message translates to:
+  /// **'Follow a task model'**
+  String get pluginModelFollowTask;
+
+  /// Explanation under that option.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse a model you already assigned to translation, titles and so on'**
+  String get pluginModelFollowTaskHint;
+
+  /// Model source option: pick one provider and model explicitly.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model'**
+  String get pluginModelPickSpecific;
+
+  /// Model source option and status: this plugin may not call a model at all.
+  ///
+  /// In en, this message translates to:
+  /// **'No model'**
+  String get pluginModelDisabled;
+
+  /// Explanation under that option: the features that need a model switch off.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin cannot call a model; what needs one is switched off'**
+  String get pluginModelDisabledHint;
+
+  /// Button on a plugin row that installs the newer version bundled with the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get pluginUpdateAction;
+
+  /// Detail-page row that installs a newer bundled version of the plugin. The placeholder is the version number.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to {version}'**
+  String pluginUpdateAvailable(String version);
+
+  /// You changed this plugin
+  ///
+  /// In en, this message translates to:
+  /// **'You changed this plugin'**
+  String get pluginUpdateModifiedTitle;
+
+  /// Dialog body explaining that updating replaces the user's edited files, and where their copy goes. Keep it concrete.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.'**
+  String get pluginUpdateModifiedBody;
+
+  /// Dialog button that cancels the update and keeps the user's version.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep mine'**
+  String get pluginUpdateKeepMine;
+
+  /// Dialog button that accepts the update, replacing the user's edited files.
+  ///
+  /// In en, this message translates to:
+  /// **'Use new version'**
+  String get pluginUpdateOverwrite;
+
+  /// Capability label shown on a plugin's detail page.
+  ///
+  /// In en, this message translates to:
+  /// **'Read usage counts'**
+  String get pluginCapChatRead;
+
+  /// Plugin detail page: pluginCapChatWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write into chats'**
+  String get pluginCapChatWrite;
+
+  /// Plugin detail page: pluginCapEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive events'**
+  String get pluginCapEvents;
+
+  /// Plugin detail page: pluginCapUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive token counts'**
+  String get pluginCapUsage;
+
+  /// Plugin detail page: pluginCapStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep its own data'**
+  String get pluginCapStorage;
+
+  /// Plugin detail page: pluginCapTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer tools to the model'**
+  String get pluginCapTools;
+
+  /// Plugin detail page: pluginCapFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Appear in the footer'**
+  String get pluginCapFooter;
+
+  /// Plugin detail page: pluginCapPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Have its own panel'**
+  String get pluginCapPanel;
+
+  /// Plugin detail page: pluginCapSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a settings section'**
+  String get pluginCapSettings;
+
+  /// Plugin detail page: pluginCapWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a workspace page'**
+  String get pluginCapWorkspace;
+
+  /// Plugin detail page: pluginCapHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach allowed sites'**
+  String get pluginCapHttp;
+
+  /// Plugin detail page: pluginCapProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Read provider list and balances'**
+  String get pluginCapProviders;
+
+  /// Plugin detail page: pluginCapBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in the background'**
+  String get pluginCapBackground;
+
+  /// Plugin detail page: pluginCapNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Send notifications'**
+  String get pluginCapNotify;
+
+  /// Plugin detail page: pluginCapSecrets.
+  ///
+  /// In en, this message translates to:
+  /// **'Use stored secrets'**
+  String get pluginCapSecrets;
+
+  /// Plugin detail page: pluginCapTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Override theme tokens'**
+  String get pluginCapTheme;
+
+  /// Tooltip of the settings button on a plugin row that also opens its own page.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage plugin'**
+  String get pluginManageLabel;
+
+  /// One line at the bottom of the install consent card.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions can be turned off at any time after installing; data can be deleted separately.'**
+  String get pluginConsentFootnote;
 }
 
 class _AppLocalizationsDelegate

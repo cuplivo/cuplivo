@@ -1,6 +1,13 @@
 import 'dart:async';
 
-enum DesktopSettingsPane { backup, mcp, topicPosition, providers, defaultModel }
+enum DesktopSettingsPane {
+  backup,
+  mcp,
+  plugins,
+  topicPosition,
+  providers,
+  defaultModel,
+}
 
 typedef DesktopSettingsNavigationTarget = ({
   DesktopSettingsPane pane,
@@ -43,6 +50,7 @@ class DesktopSettingsNavigationBus {
   void openTopicPosition() => _open(DesktopSettingsPane.topicPosition);
   void openBackup() => _open(DesktopSettingsPane.backup);
   void openMcp() => _open(DesktopSettingsPane.mcp);
+  void openPlugins() => _open(DesktopSettingsPane.plugins);
   void openProviders({String? providerKey}) =>
       _open(DesktopSettingsPane.providers, providerKey: providerKey);
   void openDefaultModel() => _open(DesktopSettingsPane.defaultModel);

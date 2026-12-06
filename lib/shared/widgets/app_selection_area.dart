@@ -48,6 +48,7 @@ class AppSelectionArea extends StatefulWidget {
     this.session,
     this.clipboardWriter,
     this.copyByteLimit,
+    this.pluginActions = const <AppSelectionPluginAction>[],
   });
 
   final Widget child;
@@ -59,8 +60,21 @@ class AppSelectionArea extends StatefulWidget {
   /// What this selection can do. Null leaves the platform's own menu to it.
   final SelectionSession? session;
 
+  /// Extra actions a caller contributes — the plugin a message's selection can
+  /// run. The area itself knows nothing about plugins: a caller that has none
+  /// passes nothing, and the toolbar is exactly what it was.
+  final List<AppSelectionPluginAction> pluginActions;
+
   @override
   State<AppSelectionArea> createState() => _AppSelectionAreaState();
+}
+
+/// One contributed action, with the label its owner chose.
+class AppSelectionPluginAction {
+  const AppSelectionPluginAction({required this.label, required this.onTap});
+
+  final String label;
+  final void Function(String selectedText) onTap;
 }
 
 class _AppSelectionAreaState extends State<AppSelectionArea>
@@ -780,6 +794,16 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
                     onTranslate: () => _runQuickAction(
                       (snapshot) => _translate(snapshot, anchor),
                     ),
+                    pluginActions: [
+                      for (final action in widget.pluginActions)
+                        SelectionPluginAction(
+                          label: action.label,
+                          onTap: () => _runQuickAction((snapshot) {
+                            _hideQuickToolbar();
+                            action.onTap(snapshot.text);
+                          }),
+                        ),
+                    ],
                   ),
                 ),
               ),

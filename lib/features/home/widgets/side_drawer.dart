@@ -76,6 +76,7 @@ import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
 import '../../../core/services/conversation_link.dart';
 import '../../subagent/services/subagent_rules.dart' show SubagentExtrasKeys;
+import '../../plugins/widgets/plugin_footer_slot.dart';
 
 class SideDrawer extends StatefulWidget {
   const SideDrawer({
@@ -1723,6 +1724,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 ),
                 Expanded(child: list),
                 if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
+                // Plugin footers close the column, above whatever bar the
+                // platform builds: a slot that rides the bar would vanish on
+                // desktop, which builds none.
+                const PluginFooterSlot(),
                 footer,
               ],
             )
@@ -1764,7 +1769,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
               },
               conversations: list,
               updateCard: const UpdateCard(desktop: false),
-              footer: _selectionMode ? footer : null,
+              footer: _selectionMode ? footer : const PluginFooterSlot(),
               fade: !_selectionMode && !widget.embedded
                   ? IgnorePointer(
                       child: Container(

@@ -21,6 +21,7 @@ import 'package:Cuplivo/shared/widgets/ios_tile_button.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 
+import '../models/selection_session.dart';
 import 'quote_interaction_scope.dart';
 import 'tool_detail_text_section.dart';
 import 'unified_diff_view.dart';
@@ -586,9 +587,12 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
     );
     final selection = isShell
         ? AppSelectionArea(
-            message: widget.message,
-            quoteTextOnly: true,
-            onQuoteSelected: () => Navigator.of(context).pop(),
+            session: SelectionSession(
+              message: widget.message,
+              source: widget.message.content,
+              quoteTextOnly: true,
+              onQuoteSelected: () => Navigator.of(context).pop(),
+            ),
             child: scrollView,
           )
         : SelectionArea(child: scrollView);

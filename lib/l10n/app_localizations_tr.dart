@@ -21767,4 +21767,65 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get backupPageTargetKelivoNote =>
       'Kelivo\'ya aktarılabilir, ancak grup sohbetleri kaybolur';
+
+  @override
+  String get markdownExportTitle => 'Markdown görseli';
+
+  @override
+  String get markdownExportHint =>
+      'Markdown yapıştırın veya bir .md dosyası içe aktarın';
+
+  @override
+  String get markdownExportImport => 'İçe aktar';
+
+  @override
+  String get markdownExportPaste => 'Yapıştır';
+
+  @override
+  String get markdownExportExportImage => 'Görseli dışa aktar';
+
+  @override
+  String get markdownExportTextSize => 'Yazı boyutu';
+
+  @override
+  String get markdownExportTextSizeSmall => 'Küçük';
+
+  @override
+  String get markdownExportTextSizeStandard => 'Standart';
+
+  @override
+  String get markdownExportTextSizeLarge => 'Büyük';
+
+  @override
+  String get markdownExportShowSource => 'Kaynağı göster';
+
+  @override
+  String get markdownExportHideSource => 'Kaynağı gizle';
+
+  @override
+  String get markdownExportPreviewEmpty => 'Henüz önizlenecek bir şey yok';
+
+  @override
+  String get markdownExportEditTab => 'Düzenle';
+
+  @override
+  String get markdownExportPreviewTab => 'Önizleme';
+
+  @override
+  String get markdownExportDropHint => 'Markdown içe aktarmak için bırakın';
+
+  @override
+  String get markdownExportNothingToPaste =>
+      'Panoda bu aracın kullanabileceği bir içerik yok';
+
+  @override
+  String get markdownExportUnsupportedFile =>
+      'Yalnızca Markdown metin dosyaları desteklenir';
+
+  @override
+  String get markdownExportReadFailed => 'Bu dosya okunamadı';
+
+  @override
+  String get markdownExportReducedResolution =>
+      'Uzun belge: tek bir görsele sığması için daha düşük çözünürlükte çizildi';
 }

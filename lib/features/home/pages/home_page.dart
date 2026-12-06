@@ -2196,32 +2196,8 @@ class _HomePageState extends State<HomePage>
     if (!_controller.isDesktopPlatform) return child;
     return DesktopFileDropTarget(
       onFiles: _controller.onFilesDroppedDesktop,
-      overlay: Container(
-        color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.12),
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.surface.withValues(alpha: 0.95),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.4),
-                width: 2,
-              ),
-            ),
-            child: Text(
-              AppLocalizations.of(context)!.homePageDropToUpload,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: AppFontWeights.semibold,
-              ),
-            ),
-          ),
-        ),
+      overlay: DesktopDropOverlay(
+        label: AppLocalizations.of(context)!.homePageDropToUpload,
       ),
       child: child,
     );

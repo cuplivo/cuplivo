@@ -22026,4 +22026,66 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get backupPageTargetKelivoNote =>
       'Импортируется в Kelivo, но групповые чаты теряются';
+
+  @override
+  String get markdownExportTitle => 'Markdown-изображение';
+
+  @override
+  String get markdownExportHint =>
+      'Вставьте Markdown или импортируйте файл .md';
+
+  @override
+  String get markdownExportImport => 'Импорт';
+
+  @override
+  String get markdownExportPaste => 'Вставить';
+
+  @override
+  String get markdownExportExportImage => 'Экспортировать изображение';
+
+  @override
+  String get markdownExportTextSize => 'Размер текста';
+
+  @override
+  String get markdownExportTextSizeSmall => 'Мелкий';
+
+  @override
+  String get markdownExportTextSizeStandard => 'Стандартный';
+
+  @override
+  String get markdownExportTextSizeLarge => 'Крупный';
+
+  @override
+  String get markdownExportShowSource => 'Показать исходник';
+
+  @override
+  String get markdownExportHideSource => 'Скрыть исходник';
+
+  @override
+  String get markdownExportPreviewEmpty => 'Пока нечего просматривать';
+
+  @override
+  String get markdownExportEditTab => 'Редактирование';
+
+  @override
+  String get markdownExportPreviewTab => 'Предпросмотр';
+
+  @override
+  String get markdownExportDropHint =>
+      'Отпустите, чтобы импортировать Markdown';
+
+  @override
+  String get markdownExportNothingToPaste =>
+      'В буфере обмена нет подходящего содержимого';
+
+  @override
+  String get markdownExportUnsupportedFile =>
+      'Поддерживаются только текстовые файлы Markdown';
+
+  @override
+  String get markdownExportReadFailed => 'Не удалось прочитать этот файл';
+
+  @override
+  String get markdownExportReducedResolution =>
+      'Длинный документ: отрисован в пониженном разрешении, чтобы уместиться в одно изображение';
 }

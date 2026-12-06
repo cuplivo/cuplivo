@@ -19,6 +19,7 @@ import '../../../core/providers/backup_reminder_provider.dart';
 import '../../../core/models/chat_item.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/providers/user_provider.dart';
+import '../../markdown_export/pages/markdown_export_page.dart';
 import '../../translate/pages/translate_page.dart';
 import '../../backup/pages/backup_page.dart';
 import '../../../core/providers/assistant_provider.dart';
@@ -2042,6 +2043,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         unawaited(_openSearch());
       case SidebarEntry.storage:
         break;
+      case SidebarEntry.markdownImage:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const MarkdownExportPage()),
+        );
     }
   }
 

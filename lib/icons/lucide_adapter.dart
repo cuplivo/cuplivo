@@ -132,6 +132,8 @@ class Lucide {
   static const IconData chevronDown = lucide.LucideIcons.chevronDown;
   static const IconData panelLeft = lucide.LucideIcons.panelLeft;
   static const IconData panelRight = lucide.LucideIcons.panelRight;
+  static const IconData PanelLeftClose = lucide.LucideIcons.panelLeftClose;
+  static const IconData PanelLeftOpen = lucide.LucideIcons.panelLeftOpen;
   static const IconData Square = lucide.LucideIcons.square;
   static const IconData Download = lucide.LucideIcons.download;
   static const IconData ZoomIn = lucide.LucideIcons.zoomIn;

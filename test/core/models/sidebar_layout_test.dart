@@ -48,6 +48,7 @@ void main() {
       SidebarEntry.history: SidebarVisibility.hidden,
       SidebarEntry.translate: SidebarVisibility.show,
       SidebarEntry.search: SidebarVisibility.more,
+      SidebarEntry.markdownImage: SidebarVisibility.show,
     };
     final restored = decodeSidebarEntries(
       encodeSidebarEntries(entries),
@@ -64,6 +65,7 @@ void main() {
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.show), [
       SidebarEntry.media,
       SidebarEntry.translate,
+      SidebarEntry.markdownImage,
     ]);
   });
 
@@ -80,6 +82,7 @@ void main() {
       SidebarEntry.translate: SidebarVisibility.more,
       SidebarEntry.media: SidebarVisibility.show,
       SidebarEntry.history: SidebarVisibility.hidden,
+      SidebarEntry.markdownImage: SidebarVisibility.show,
     };
     await settings.setMobileSidebarEntries(entries);
     await settings.setMobileSidebarLayout(SidebarPreset.allAtTop.layout);

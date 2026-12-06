@@ -19,6 +19,7 @@ import '../icons/lucide_adapter.dart';
 import 'desktop_settings_page.dart';
 import 'desktop_translate_page.dart';
 import '../features/settings/pages/storage_space_page.dart';
+import '../features/markdown_export/pages/markdown_export_page.dart';
 import '../l10n/app_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 import 'dart:async';
@@ -189,6 +190,8 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         _selectTab(DesktopTab.translate);
       case SidebarEntry.storage:
         _selectTab(DesktopTab.storage);
+      case SidebarEntry.markdownImage:
+        _selectTab(DesktopTab.markdownImage);
       case SidebarEntry.history:
         _selectTab(DesktopTab.chat);
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,6 +241,10 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
       ),
       DesktopTab.settings => const DesktopSettingsPage(
         key: ValueKey('settings_page'),
+      ),
+      DesktopTab.markdownImage => TickerMode(
+        enabled: _activeTab == tab,
+        child: const MarkdownExportPage(key: ValueKey('markdown_export_page')),
       ),
     };
   }

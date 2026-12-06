@@ -21657,4 +21657,64 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupPageTargetKelivoNote =>
       'Imports into Kelivo, but group chats are lost';
+
+  @override
+  String get markdownExportTitle => 'Markdown image';
+
+  @override
+  String get markdownExportHint => 'Paste Markdown, or import a .md file';
+
+  @override
+  String get markdownExportImport => 'Import';
+
+  @override
+  String get markdownExportPaste => 'Paste';
+
+  @override
+  String get markdownExportExportImage => 'Export image';
+
+  @override
+  String get markdownExportTextSize => 'Text size';
+
+  @override
+  String get markdownExportTextSizeSmall => 'Small';
+
+  @override
+  String get markdownExportTextSizeStandard => 'Standard';
+
+  @override
+  String get markdownExportTextSizeLarge => 'Large';
+
+  @override
+  String get markdownExportShowSource => 'Show source';
+
+  @override
+  String get markdownExportHideSource => 'Hide source';
+
+  @override
+  String get markdownExportPreviewEmpty => 'Nothing to preview yet';
+
+  @override
+  String get markdownExportEditTab => 'Edit';
+
+  @override
+  String get markdownExportPreviewTab => 'Preview';
+
+  @override
+  String get markdownExportDropHint => 'Drop to import Markdown';
+
+  @override
+  String get markdownExportNothingToPaste =>
+      'The clipboard has nothing this tool can use';
+
+  @override
+  String get markdownExportUnsupportedFile =>
+      'Only Markdown text files are supported';
+
+  @override
+  String get markdownExportReadFailed => 'This file could not be read';
+
+  @override
+  String get markdownExportReducedResolution =>
+      'Long document: drawn at a lower resolution so it still fits one picture';
 }

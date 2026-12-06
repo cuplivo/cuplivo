@@ -1,6 +1,8 @@
 import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
+
+import '../../theme/app_font_weights.dart';
 
 /// Desktop drop events are broadcast to every registered target in the window.
 /// Accept them only on the surface that would receive a pointer at that point.
@@ -70,4 +72,37 @@ class _DesktopFileDropTargetState extends State<DesktopFileDropTarget> {
       ),
     ),
   );
+}
+
+/// The drop look every desktop surface shows: the surface dims and one bordered
+/// card says what will happen.
+class DesktopDropOverlay extends StatelessWidget {
+  const DesktopDropOverlay({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: cs.scrim.withValues(alpha: 0.12),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          decoration: BoxDecoration(
+            color: cs.surface.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: cs.primary.withValues(alpha: 0.4),
+              width: 2,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 16, fontWeight: AppFontWeights.semibold),
+          ),
+        ),
+      ),
+    );
+  }
 }

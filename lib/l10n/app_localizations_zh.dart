@@ -20403,6 +20403,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupPageTargetKelivoNote => '可在 Kelivo 中导入，但会丢失群聊数据';
+
+  @override
+  String get markdownExportTitle => 'Markdown 出图';
+
+  @override
+  String get markdownExportHint => '粘贴 Markdown，或导入 .md 文件';
+
+  @override
+  String get markdownExportImport => '导入文件';
+
+  @override
+  String get markdownExportPaste => '粘贴';
+
+  @override
+  String get markdownExportExportImage => '导出图片';
+
+  @override
+  String get markdownExportTextSize => '字号';
+
+  @override
+  String get markdownExportTextSizeSmall => '小';
+
+  @override
+  String get markdownExportTextSizeStandard => '标准';
+
+  @override
+  String get markdownExportTextSizeLarge => '大';
+
+  @override
+  String get markdownExportShowSource => '显示源码';
+
+  @override
+  String get markdownExportHideSource => '收起源码';
+
+  @override
+  String get markdownExportPreviewEmpty => '还没有可以预览的内容';
+
+  @override
+  String get markdownExportEditTab => '编辑';
+
+  @override
+  String get markdownExportPreviewTab => '预览';
+
+  @override
+  String get markdownExportDropHint => '松开以导入 Markdown';
+
+  @override
+  String get markdownExportNothingToPaste => '剪贴板里没有可用的内容';
+
+  @override
+  String get markdownExportUnsupportedFile => '只支持 Markdown 文本文件';
+
+  @override
+  String get markdownExportReadFailed => '无法读取这个文件';
+
+  @override
+  String get markdownExportReducedResolution => '文档较长，已降低分辨率以保证仍然是一张图';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -40804,6 +40861,63 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get backupPageTargetKelivoNote => '可在 Kelivo 中导入，但会丢失群聊数据';
+
+  @override
+  String get markdownExportTitle => 'Markdown 出图';
+
+  @override
+  String get markdownExportHint => '粘贴 Markdown，或导入 .md 文件';
+
+  @override
+  String get markdownExportImport => '导入文件';
+
+  @override
+  String get markdownExportPaste => '粘贴';
+
+  @override
+  String get markdownExportExportImage => '导出图片';
+
+  @override
+  String get markdownExportTextSize => '字号';
+
+  @override
+  String get markdownExportTextSizeSmall => '小';
+
+  @override
+  String get markdownExportTextSizeStandard => '标准';
+
+  @override
+  String get markdownExportTextSizeLarge => '大';
+
+  @override
+  String get markdownExportShowSource => '显示源码';
+
+  @override
+  String get markdownExportHideSource => '收起源码';
+
+  @override
+  String get markdownExportPreviewEmpty => '还没有可以预览的内容';
+
+  @override
+  String get markdownExportEditTab => '编辑';
+
+  @override
+  String get markdownExportPreviewTab => '预览';
+
+  @override
+  String get markdownExportDropHint => '松开以导入 Markdown';
+
+  @override
+  String get markdownExportNothingToPaste => '剪贴板里没有可用的内容';
+
+  @override
+  String get markdownExportUnsupportedFile => '只支持 Markdown 文本文件';
+
+  @override
+  String get markdownExportReadFailed => '无法读取这个文件';
+
+  @override
+  String get markdownExportReducedResolution => '文档较长，已降低分辨率以保证仍然是一张图';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -61273,4 +61387,61 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupPageTargetKelivoNote => '可在 Kelivo 中匯入，但會遺失群組聊天資料';
+
+  @override
+  String get markdownExportTitle => 'Markdown 出圖';
+
+  @override
+  String get markdownExportHint => '貼上 Markdown，或匯入 .md 檔案';
+
+  @override
+  String get markdownExportImport => '匯入檔案';
+
+  @override
+  String get markdownExportPaste => '貼上';
+
+  @override
+  String get markdownExportExportImage => '匯出圖片';
+
+  @override
+  String get markdownExportTextSize => '字級';
+
+  @override
+  String get markdownExportTextSizeSmall => '小';
+
+  @override
+  String get markdownExportTextSizeStandard => '標準';
+
+  @override
+  String get markdownExportTextSizeLarge => '大';
+
+  @override
+  String get markdownExportShowSource => '顯示原始碼';
+
+  @override
+  String get markdownExportHideSource => '收起源碼';
+
+  @override
+  String get markdownExportPreviewEmpty => '尚無可預覽的內容';
+
+  @override
+  String get markdownExportEditTab => '編輯';
+
+  @override
+  String get markdownExportPreviewTab => '預覽';
+
+  @override
+  String get markdownExportDropHint => '放開以匯入 Markdown';
+
+  @override
+  String get markdownExportNothingToPaste => '剪貼簿裡沒有可用的內容';
+
+  @override
+  String get markdownExportUnsupportedFile => '僅支援 Markdown 文字檔';
+
+  @override
+  String get markdownExportReadFailed => '無法讀取這個檔案';
+
+  @override
+  String get markdownExportReducedResolution => '文件較長，已降低解析度以確保仍是一張圖';
 }

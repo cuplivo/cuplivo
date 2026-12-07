@@ -120,6 +120,10 @@ the same commit as any `pubspec.yaml` change, or the next CI run fails on `--enf
   version already published. The rewritten line gets the *next* version's tag (`v4.7.0`), cut on the
   new tip; older tags keep pointing into the pre-rebase history, which stays reachable through the
   `backup/*` refs pushed before each force push.
+- **A tag is released when it has something to lose.** A tag created minutes earlier with no assets
+  and no announcement — a pre-release whose first build failed, say — may be re-pointed at a fixed
+  tip once, with the commit message saying so and why. The moment an asset exists or a user can
+  download it, the tag is frozen and the fix takes the next version number.
 - **Changelog**: `CHANGELOG.md` (English) and `CHANGELOG_CN.md` (Chinese) carry the same entries,
   newest first, with keep-a-changelog headings (`Added` / `Changed` / `Removed` / `Fixed`). Update
   both in the version-bump commit.
@@ -260,6 +264,12 @@ flutter test test/perf/timeline_scroll_bench.dart
 - **Replay a pre-rewrite branch with `git rebase --onto <new-base> <old-base> <branch>`.** Every
   release rewrites the line, so the old base is not an ancestor of the new one and a bare
   `git rebase origin/master` reopens every conflict in the files the two sides disagree about.
+- **A rename is a pair, and the second half is where it breaks.** Renaming one side of a
+  producer/consumer pair leaves a build that compiles and then cannot find its input: the Inno `AppId`
+  has no brand token for a sweep to catch, the AppImage hook had its test renamed but not the script
+  that writes it, and the iOS Live-Activity reference was renamed while the file and the Swift type it
+  names stayed. List the pairs before editing (writer/reader, reference/file, enum value/default
+  tables, identifier/GUID) and pin each with a test that reads both sides.
 - **A verdict comes from the run, not from the watcher.** Use `gh run watch <id> --exit-status` on the
   run you dispatched: a transient TLS or API error can leave a watcher showing `pending`, and a PR
   GitHub marks `DIRTY` dispatches no run at all — so "no run" is not "passed".
@@ -268,6 +278,11 @@ flutter test test/perf/timeline_scroll_bench.dart
   when a figure is historical.
 - **Assert the trigger before asserting the absence.** An absence check passes wherever the mechanism
   never ran, and a fixture that builds the state it then looks for cannot fail.
+- **"It was dropped" is a claim about a line, not about a file.** Something can be absent from this
+  tree because it never travelled here: `## Working rules` lived on a sibling line whose commits are
+  not ancestors of `master`, while `git grep` on the old tip had always been empty. Run
+  `git merge-base --is-ancestor <that commit> <this line>` before concluding a re-base dropped
+  something, and report the line it does belong to instead of restoring it blind.
 - **No fixed sleeps, no short wall-clock ceilings.** Suites here run beside an engine suite that takes
   minutes: poll a condition and, on timeout, name what never appeared. A 2 s window or a
   `pumpAndSettle` that passes alone fails under load.

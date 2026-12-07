@@ -19,6 +19,7 @@ import 'package:Cuplivo/features/update/widgets/update_card.dart';
 import 'package:Cuplivo/features/update/pages/update_details.dart';
 import 'package:Cuplivo/features/update/widgets/update_settings_section.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/markdown/markdown_with_code_highlight.dart';
 
 class _Installer extends UpdateInstaller {
   int permissions = 0;
@@ -563,4 +564,31 @@ void main() {
       expect(find.byType(ModalBarrier).evaluate().length, barriers);
     },
   );
+  testWidgets('a release body renders as Markdown in the reader\'s language', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    await settings.loaded;
+    final u = _Update(UpdateTarget.macos);
+    u.release = UpdateManifest.fromGithubRelease({
+      'tag_name': 'v1.3.7',
+      'published_at': '2026-11-22T00:00:00Z',
+      'body': '## 中文\n\n- 中文内容\n\n---\n\n## English\n\n- English content\n',
+      'assets': [
+        {'name': 'Cuplivo_macos_1.3.7+89.dmg'},
+      ],
+    });
+    await _pumpUpdate(t, u, locale: const Locale('zh'), settings: settings);
+    final card = find.byType(UpdateCard);
+    final title = AppLocalizations.of(t.element(card))!.appUpdateNew('1.3.7');
+    await t.tap(find.text(title));
+    await t.pumpAndSettle();
+
+    final markdown = t.widget<MarkdownWithCodeHighlight>(
+      find.byType(MarkdownWithCodeHighlight),
+    );
+    expect(markdown.text, contains('中文内容'));
+    expect(markdown.text, isNot(contains('English content')));
+  });
 }

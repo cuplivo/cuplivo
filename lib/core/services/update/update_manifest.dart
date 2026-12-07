@@ -150,12 +150,44 @@ class UpdateManifest {
     required this.build,
     required this.date,
     required this.notes,
+    this.notesAreMarkdown = false,
   });
 
   final String version;
   final int build;
   final DateTime date;
   final Map<String, List<UpdateNoteSection>> notes;
+
+  /// Whether [notes] carry the release body as Markdown rather than the
+  /// structured sections a published manifest provides.
+  ///
+  /// A GitHub release body has headings, lists and inline emphasis that the
+  /// section renderer would show as syntax, so the details panel hands it to
+  /// the app's Markdown renderer instead.
+  final bool notesAreMarkdown;
+
+  /// A horizontal rule alone on a line is the release body's separator between
+  /// the Chinese and English changelog blocks.
+  static final _releaseNotesSeparator = RegExp(
+    r'^---[ \t]*\r?$',
+    multiLine: true,
+  );
+
+  /// The notes for [languageCode]'s language.
+  ///
+  /// The release body carries both changelogs — Chinese above a horizontal
+  /// rule, English below it — so Chinese (either script) reads the block above
+  /// the rule and every other language the block below it. A selected side
+  /// that is empty falls back to the other one, so a release that carried only
+  /// one language still shows its notes.
+  List<UpdateNoteSection> notesFor(String languageCode) {
+    final zh = notes['zh'] ?? const <UpdateNoteSection>[];
+    final en = notes['en'] ?? const <UpdateNoteSection>[];
+    final chinese = languageCode == 'zh';
+    final selected = chinese ? zh : en;
+    final other = chinese ? en : zh;
+    return selected.isNotEmpty ? selected : other;
+  }
 
   static final _versionPattern = RegExp(r'^\d{1,8}(?:\.\d{1,8}){0,2}$');
   static int compareVersions(String first, String second) {
@@ -194,6 +226,7 @@ class UpdateManifest {
               .map((s) => UpdateNoteSection.fromJson(s as Map<String, dynamic>))
               .toList(growable: false),
       },
+      notesAreMarkdown: json['notesAreMarkdown'] as bool? ?? false,
     );
   }
   Map<String, Object?> toJson() => {
@@ -204,6 +237,7 @@ class UpdateManifest {
       for (final entry in notes.entries)
         entry.key: entry.value.map((s) => s.toJson()).toList(),
     },
+    if (notesAreMarkdown) 'notesAreMarkdown': notesAreMarkdown,
   };
 
   /// The release identity from a GitHub Releases API payload.
@@ -211,9 +245,12 @@ class UpdateManifest {
   /// The fork publishes `vX.Y.Z` tags and its assets carry the build number, so
   /// the build is read from the first asset that names one; a release whose
   /// assets name none is still a valid identity, and the filename pattern then
-  /// drops the build instead of inventing it. The body is published bilingual
-  /// (Chinese block first, English second), so it is shown as one section in
-  /// both languages rather than parsed apart.
+  /// drops the build instead of inventing it.
+  ///
+  /// The release body carries both changelogs — Chinese above a horizontal
+  /// rule, English below it — so the body is split on the first rule and each
+  /// side is kept as one Markdown section. A body without the rule is kept
+  /// whole for both languages.
   factory UpdateManifest.fromGithubRelease(Map<String, dynamic> json) {
     final tag = (json['tag_name'] ?? '').toString();
     final version = tag.startsWith('v') ? tag.substring(1) : tag;
@@ -232,19 +269,27 @@ class UpdateManifest {
         break;
       }
     }
-    final body = (json['body'] ?? '').toString().trimRight();
-    final sections = [
-      UpdateNoteSection(null, [
-        for (final line in body.split('\n')) line.trimRight(),
-      ]),
-    ];
+    final body = (json['body'] ?? '').toString().trim();
+    final separator = _releaseNotesSeparator.firstMatch(body);
+    final chinese = separator == null
+        ? body
+        : body.substring(0, separator.start).trim();
+    final english = separator == null
+        ? body
+        : body.substring(separator.end).trim();
+    List<UpdateNoteSection> sections(String markdown) => markdown.isEmpty
+        ? const <UpdateNoteSection>[]
+        : [
+            UpdateNoteSection(null, [markdown]),
+          ];
     return UpdateManifest(
       version: version,
       build: build,
       date:
           DateTime.tryParse((json['published_at'] ?? '').toString())?.toUtc() ??
           DateTime.now().toUtc(),
-      notes: {'zh': sections, 'en': sections},
+      notes: {'zh': sections(chinese), 'en': sections(english)},
+      notesAreMarkdown: true,
     );
   }
 

@@ -925,4 +925,142 @@ void main() {
       expect(installer.handedOff, true);
     },
   );
+  group('release body notes', () {
+    const bilingualBody = '''
+## [9.9.9] - 2026-12-07
+
+### 变更
+
+- **中文内容**
+
+---
+
+## [9.9.9] - 2026-12-07
+
+### Changed
+
+- **English content**
+''';
+    UpdateManifest releaseFromBody(String body) =>
+        UpdateManifest.fromGithubRelease({
+          'tag_name': 'v9.9.9',
+          'published_at': '2026-12-07T00:00:00Z',
+          'body': body,
+          'assets': [
+            {'name': 'Cuplivo_macos_9.9.9+99.dmg'},
+          ],
+        });
+    String markdown(UpdateManifest release, String language) =>
+        release.notesFor(language).single.items.single;
+    test(
+      'splits at the rule: Chinese above it, every other language below',
+      () {
+        final notes = releaseFromBody(bilingualBody);
+
+        expect(markdown(notes, 'zh'), contains('中文内容'));
+        expect(markdown(notes, 'zh'), isNot(contains('English content')));
+        expect(markdown(notes, 'zh'), isNot(contains('---')));
+        for (final language in ['en', 'ru', 'ko']) {
+          expect(markdown(notes, language), contains('English content'));
+          expect(markdown(notes, language), isNot(contains('中文内容')));
+          expect(markdown(notes, language), isNot(contains('---')));
+        }
+        expect(notes.notesAreMarkdown, isTrue);
+      },
+    );
+    test('a body without the rule is shown whole in every language', () {
+      const body = '## English only\n\nNo Chinese block here.';
+      final notes = releaseFromBody(body);
+
+      for (final language in ['zh', 'en', 'ru']) {
+        expect(markdown(notes, language), body);
+      }
+    });
+    test('an empty side falls back to the other language', () {
+      expect(markdown(releaseFromBody('## 中文\n\n---\n'), 'en'), '## 中文');
+      expect(
+        markdown(releaseFromBody('---\n\n## English\n'), 'zh'),
+        '## English',
+      );
+    });
+    test('an empty or rule-only body has no notes', () {
+      for (final body in ['', '   ', '---', '\r\n---\r\n']) {
+        final notes = releaseFromBody(body);
+        expect(notes.notesFor('zh'), isEmpty);
+        expect(notes.notesFor('en'), isEmpty);
+      }
+    });
+    test('CRLF line endings and trailing spaces still separate', () {
+      final notes = releaseFromBody('## 中文\r\n\r\n---  \r\n\r\n## English\r\n');
+
+      expect(markdown(notes, 'zh'), '## 中文');
+      expect(markdown(notes, 'en'), '## English');
+    });
+    test('a table alignment row is not a separator', () {
+      const body = '| Name | Value |\n| --- | --- |\n| Alpha | 1 |';
+
+      expect(markdown(releaseFromBody(body), 'en'), body);
+    });
+    test('only the first rule separates the two blocks', () {
+      final notes = releaseFromBody(
+        '## 中文\n\n---\n\n## English\n\n---\n\nTail',
+      );
+
+      expect(markdown(notes, 'zh'), '## 中文');
+      expect(markdown(notes, 'en'), '## English\n\n---\n\nTail');
+    });
+    test('the split survives the cached snapshot round trip', () {
+      final copy = UpdateManifest.fromJson(
+        releaseFromBody(bilingualBody).toJson(),
+      );
+
+      expect(markdown(copy, 'zh'), contains('中文内容'));
+      expect(markdown(copy, 'en'), contains('English content'));
+      expect(copy.notesAreMarkdown, isTrue);
+    });
+  });
+  group('published manifest notes', () {
+    test('keeps its structured notes for the reader\'s language', () {
+      final notes = UpdateManifest.fromJson({
+        'version': '1.3.7',
+        'build': 89,
+        'date': '2026-11-22',
+        'notes': {
+          'en': [
+            {
+              'title': 'New',
+              'items': ['Groups'],
+            },
+          ],
+          'zh': [
+            {
+              'items': ['分组'],
+            },
+          ],
+        },
+      });
+
+      expect(notes.notesAreMarkdown, isFalse);
+      expect(notes.notesFor('zh').single.items, ['分组']);
+      expect(notes.notesFor('ru').single.title, 'New');
+    });
+    test('falls back when the selected language has no sections', () {
+      final notes = UpdateManifest.fromJson({
+        'version': '1.3.7',
+        'build': 89,
+        'date': '2026-11-22',
+        'notes': {
+          'zh': <Object>[],
+          'en': [
+            {
+              'title': 'New',
+              'items': ['Groups'],
+            },
+          ],
+        },
+      });
+
+      expect(notes.notesFor('zh').single.items, ['Groups']);
+    });
+  });
 }

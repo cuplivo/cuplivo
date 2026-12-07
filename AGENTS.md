@@ -12,6 +12,51 @@ Cuplivo is a cross-platform LLM chat client built with Flutter, targeting iOS, A
 - **Database**: Drift (`lib/core/database/`). Schema versions tracked in `drift_schemas/`.
 - **Localization**: ARB-based (`lib/l10n/`), English template (`app_en.arb`). Run `flutter gen-l10n` after editing ARB files and commit the generated output exactly as it is written — the generator formats its own files, so never hand-edit or reformat them. CI regenerates and compares (`pr-check.yml`), and a generated file that was reformatted outside the package (e.g. a copy under the system temp directory, where the package's language version does not apply) fails that comparison.
 
+## Data, versions and generated files
+
+Four version numbers describe four different promises, and each one is enforced somewhere:
+
+| what | today | where | what a bump costs |
+| --- | --- | --- | --- |
+| Database schema | `currentSchemaVersion` 8, `publishedSchemaVersions` `{1,2,3,5,6,7,8}` | `lib/core/database/app_database.dart` | nothing on this line: the number is **upstream's** and the fork owns no DDL — see "Upstream policy". The fork rides the next Kelivo bump |
+| Backup archive | `current` 4, `minimumReadable` 4; a Kelivo-targeted export is written as 3 | `lib/core/services/backup/backup_archive_format.dart` | a reader and a writer that disagree reject this build's own archive |
+| Sync protocol | `kSyncProtocolVersion` 11 | `lib/core/services/sync/sync_models.dart` | the hello handler refuses any other value, so both ends move or nothing syncs |
+| Kelivo vocabulary | schema 8, archive format 3 (`v1_3_8`) | `lib/core/models/backup_target.dart` | a release that cannot read a Kelivo archive is a shipped regression |
+
+**A backup written for a Kelivo reader is format 3, not `current` (4).** Keeping 3 restorable is what
+lets an archive this build writes for a Kelivo user be read back by the build that produced it;
+raising `current` without that set turns the build against its own output.
+
+**An unregistered preference key silently does nothing.** `BusinessKeyRegistry.rules`
+(`lib/core/database/business_settings_router.dart`) is the whole authority: a key outside it is never
+synced and never backed up, and only the debug writer scan
+(`test/core/database/business_key_registry_sync_test.dart`) turns that into a failure. A new
+`setBool`/`setString` call therefore needs a row, and the row's policy decides whether the value
+travels, stays per-device, or is rebuilt on a new device. Lists that look like a second authority —
+`BackupPortability.devicePreferenceKeys` — are *derived* from that table; adding a literal to one is
+the bug. The converse bites too: a row with no writer is a key that can only arrive from another
+device and be ignored, which is why the retired `translate_visible_languages_v1` row was removed.
+
+**A new entity kind must state its Kelivo disposition.** The pin test throws unless the kind appears
+in a vocabulary or among the unreadable-kind dispositions; that is what stops an archive
+contradicting its own manifest.
+
+**The schema has one owner, and it is not this fork.** `drift_schemas/`, `currentSchemaVersion` and
+the `stepByStep` migration are Kelivo's; the fork adds no table, column or index — its features are
+rows inside upstream tables — so a fork-only `from8To9` would claim a version upstream never
+published. The pre-release check is DDL equality against the released tree plus the upgrade the
+released version's users actually run, seeded from `drift_schemas` in
+`test/core/database/schema_migrations_test.dart`. If upstream bumps, their five-step procedure
+(append-only columns, a frozen `drift_schema_vN.json`, a step callback, `_validateRawSchema`) applies
+to *their* tree, which this line re-derives rather than edits. `stepByStep` never creates new
+indexes: a step that adds a `@TableIndex` must call `m.create(schema.idx…)` itself.
+
+**`build_runner` prunes two committed `part` files.** `dart run build_runner build` deletes
+`lib/core/models/chat_message.g.dart` and `conversation.g.dart` — the current builder no longer emits
+them, and `conversation.dart` says in its own comment that the part file is *intentionally stale*.
+Restore both from git after any run, and regenerate **before** the reformat, never after.
+
+
 ## Pre-commit checklist
 
 Format changed Dart files with `dart format`, including files under `lib/`,
@@ -203,6 +248,32 @@ fail. They are named out of the default `_test.dart` glob and so are skipped by
 ```bash
 flutter test test/perf/timeline_scroll_bench.dart
 ```
+
+## Working rules (each one paid for somewhere)
+
+- **Stage by explicit path.** `git add -A` sweeps half-resolved files (conflict markers included) and
+  local probes into a commit. Stage the files you edited, and keep probes out of `test/` — a probe
+  under it runs in CI while asserting the defect it demonstrates.
+- **`flutter pub get` before format, analyze or test in a fresh worktree.** Without
+  `.dart_tool/package_config.json` the formatter rewrites unrelated lines and the analyzer reports
+  thousands of phantom issues; both read as a broken tree.
+- **Replay a pre-rewrite branch with `git rebase --onto <new-base> <old-base> <branch>`.** Every
+  release rewrites the line, so the old base is not an ancestor of the new one and a bare
+  `git rebase origin/master` reopens every conflict in the files the two sides disagree about.
+- **A verdict comes from the run, not from the watcher.** Use `gh run watch <id> --exit-status` on the
+  run you dispatched: a transient TLS or API error can leave a watcher showing `pending`, and a PR
+  GitHub marks `DIRTY` dispatches no run at all — so "no run" is not "passed".
+- **A number is true only of the tree it was measured on.** Counts, percentages and "the suite is
+  green" age faster than they read. Re-measure against the tree you are about to describe, and say
+  when a figure is historical.
+- **Assert the trigger before asserting the absence.** An absence check passes wherever the mechanism
+  never ran, and a fixture that builds the state it then looks for cannot fail.
+- **No fixed sleeps, no short wall-clock ceilings.** Suites here run beside an engine suite that takes
+  minutes: poll a condition and, on timeout, name what never appeared. A 2 s window or a
+  `pumpAndSettle` that passes alone fails under load.
+- **Real I/O in a widget test goes through `tester.runAsync`.** `testWidgets` runs in fake async, so a
+  `dart:io` call never completes and the symptom is a timeout rather than a failure.
+
 
 ## UI guidelines
 

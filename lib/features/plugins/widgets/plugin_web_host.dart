@@ -166,6 +166,15 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// state the user built up in the panel is still there when it closes.
   String? _panelId;
 
+  /// Where the panel sits, in this stack's coordinates; null fills the window.
+  ///
+  /// A desktop settings pane sets it so the plugin's page stays inside the
+  /// column it was opened from, instead of covering the window (round
+  /// U-Panel-Surface's A, narrowed for desktop). The page cannot simply be
+  /// moved into the pane: re-parenting an `InAppWebView` recreates it, and a
+  /// recreated page is a reloaded document.
+  Rect? _panelFrame;
+
   /// Told when a panel opens or closes, so the runtime pool can pin the page
   /// the user is looking at. Set by `PluginProvider`; null everywhere else.
   static void Function(String pluginId, bool open)? onPanelChanged;
@@ -214,6 +223,24 @@ class PluginWebHostState extends State<PluginWebHost> {
   }
 
   bool get panelOpen => _panelId != null;
+
+  /// The plugin whose page is showing, if any.
+  String? get panelId => _panelId;
+
+  /// The box the panel is confined to, in this stack's coordinates; null when
+  /// it fills the window.
+  Rect? get panelFrame => _panelFrame;
+
+  /// The box a caller measures a frame against: this host's area.
+  RenderBox? get frameSpace => context.findRenderObject() as RenderBox?;
+
+  /// Confines the panel to [frame] (this stack's coordinates), or lets it fill
+  /// the window when null. The page reports its own rect, so the panel follows
+  /// a resize without the document ever moving.
+  void setPanelFrame(Rect? frame) {
+    if (_panelFrame == frame) return;
+    setState(() => _panelFrame = frame);
+  }
 
   /// The page for [pluginId], mounting one if there is none.
   Future<PluginWebView> viewFor(String pluginId) async {
@@ -287,86 +314,13 @@ class PluginWebHostState extends State<PluginWebHost> {
           child: Stack(
             children: [
               for (final entry in _mounted.entries)
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  // The panel is the *same* page with a bigger box; giving
-                  // it a second InAppWebView would be a second document.
-                  width: entry.key == panel ? null : 1,
-                  height: entry.key == panel ? null : 1,
-                  right: entry.key == panel ? 0 : null,
-                  bottom: entry.key == panel ? 0 : null,
-                  child: IgnorePointer(
-                    // Toggling this instead of wrapping only when open keeps
-                    // the page at one tree position: moving an
-                    // `InAppWebView` to another parent recreates it, and a
-                    // recreated page is a reloaded document.
-                    ignoring: entry.key != panel,
-                    child: InAppWebView(
-                      key: ValueKey(entry.key),
-                      initialSettings: InAppWebViewSettings(
-                        javaScriptEnabled: true,
-                        disableContextMenu: true,
-                        transparentBackground: true,
-                        supportZoom: false,
-                        // The entry is inlined, so the page needs no file
-                        // access at all — and without it the page cannot read
-                        // a neighbouring plugin's data.
-                        allowFileAccess: false,
-                        allowContentAccess: false,
-                        allowFileAccessFromFileURLs: false,
-                        allowUniversalAccessFromFileURLs: false,
-                        javaScriptCanOpenWindowsAutomatically: false,
-                        supportMultipleWindows: false,
-                        geolocationEnabled: false,
-                        // No downloads, no media autoplay: a plugin renders
-                        // GenUI, it does not get to start background audio.
-                        allowBackgroundAudioPlaying: false,
-                      ),
-                      // Anything that would leave the document is a bug in
-                      // the plugin, not a destination the user asked for.
-                      shouldOverrideUrlLoading: (_, action) async =>
-                          NavigationActionPolicy.CANCEL,
-                      onWebViewCreated: (controller) {
-                        final view = InAppWebViewPluginView(
-                          controller: controller,
-                          onTerminated: () => unmount(entry.key),
-                          onLog: (line) =>
-                              debugPrint('plugin ${entry.key}: $line'),
-                        );
-                        entry.value.markReady = view.markReady;
-                        if (kDebugMode) {
-                          debugPrint('plugin host: created ${entry.key}');
-                        }
-                        entry.value.view = view;
-                        entry.value.ready.complete(view);
-                      },
-                      onWebContentProcessDidTerminate: (_) =>
-                          unmount(entry.key),
-                      // The document is in place and its scripts have run:
-                      // this is the only safe moment to ask it to draw.
-                      onLoadStop: (_, url) {
-                        if (kDebugMode) {
-                          debugPrint('plugin host: loaded ${entry.key} ($url)');
-                        }
-                        entry.value.markReady?.call();
-                      },
-                      onConsoleMessage: (_, message) => debugPrint(
-                        'plugin ${entry.key} console: ${message.message}',
-                      ),
-                      onReceivedError: (_, request, error) => debugPrint(
-                        'plugin ${entry.key}: ${error.description} '
-                        '(${request.url})',
-                      ),
-                    ),
-                  ),
-                ),
+                _positionedPage(entry, panel: panel),
             ],
           ),
         ),
-        if (panel != null)
-          // Chrome, not chrome *and* a page: if the panel cannot come up,
-          // the user still needs a way out.
+        // Chrome only while the panel fills the window: a confined panel sits
+        // inside a page that draws its own way back.
+        if (panel != null && _panelFrame == null)
           SafeArea(
             child: Align(
               alignment: Alignment.topLeft,
@@ -387,6 +341,93 @@ class PluginWebHostState extends State<PluginWebHost> {
             ),
           ),
       ],
+    );
+  }
+
+  /// One plugin's page: one pixel while hidden, the panel's box while open.
+  Widget _positionedPage(
+    MapEntry<String, _MountedPlugin> entry, {
+    required String? panel,
+  }) {
+    final open = entry.key == panel;
+    final frame = open ? _panelFrame : null;
+    final page = InAppWebView(
+      key: ValueKey(entry.key),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        disableContextMenu: true,
+        transparentBackground: true,
+        supportZoom: false,
+        // The entry is inlined, so the page needs no file access at all — and
+        // without it the page cannot read a neighbouring plugin's data.
+        allowFileAccess: false,
+        allowContentAccess: false,
+        allowFileAccessFromFileURLs: false,
+        allowUniversalAccessFromFileURLs: false,
+        javaScriptCanOpenWindowsAutomatically: false,
+        supportMultipleWindows: false,
+        geolocationEnabled: false,
+        // No downloads, no media autoplay: a plugin renders GenUI, it does not
+        // get to start background audio.
+        allowBackgroundAudioPlaying: false,
+      ),
+      // Anything that would leave the document is a bug in the plugin, not a
+      // destination the user asked for.
+      shouldOverrideUrlLoading: (_, action) async =>
+          NavigationActionPolicy.CANCEL,
+      onWebViewCreated: (controller) {
+        final view = InAppWebViewPluginView(
+          controller: controller,
+          onTerminated: () => unmount(entry.key),
+          onLog: (line) => debugPrint('plugin ${entry.key}: $line'),
+        );
+        entry.value.markReady = view.markReady;
+        if (kDebugMode) {
+          debugPrint('plugin host: created ${entry.key}');
+        }
+        entry.value.view = view;
+        entry.value.ready.complete(view);
+      },
+      onWebContentProcessDidTerminate: (_) => unmount(entry.key),
+      // The document is in place and its scripts have run: this is the only
+      // safe moment to ask it to draw.
+      onLoadStop: (_, url) {
+        if (kDebugMode) {
+          debugPrint('plugin host: loaded ${entry.key} ($url)');
+        }
+        entry.value.markReady?.call();
+      },
+      onConsoleMessage: (_, message) =>
+          debugPrint('plugin ${entry.key} console: ${message.message}'),
+      onReceivedError: (_, request, error) => debugPrint(
+        'plugin ${entry.key}: ${error.description} (${request.url})',
+      ),
+    );
+    if (open && frame != null) {
+      return Positioned(
+        left: frame.left,
+        top: frame.top,
+        width: frame.width,
+        height: frame.height,
+        child: ClipRect(child: page),
+      );
+    }
+    return Positioned(
+      left: 0,
+      top: 0,
+      // The panel is the *same* page with a bigger box; giving it a second
+      // InAppWebView would be a second document.
+      width: open ? null : 1,
+      height: open ? null : 1,
+      right: open ? 0 : null,
+      bottom: open ? 0 : null,
+      child: IgnorePointer(
+        // Toggling this instead of wrapping only when open keeps the page at
+        // one tree position: moving an `InAppWebView` to another parent
+        // recreates it, and a recreated page is a reloaded document.
+        ignoring: !open,
+        child: page,
+      ),
     );
   }
 }

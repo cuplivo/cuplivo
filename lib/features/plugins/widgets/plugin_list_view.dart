@@ -15,7 +15,12 @@ import '../../../features/settings/widgets/custom_theme_widgets.dart';
 /// Owns the refresh, the locale hand-off, the failure surface and install/
 /// toggle; enable, uninstall and the data question live on the detail page.
 class PluginListView extends StatefulWidget {
-  const PluginListView({super.key});
+  const PluginListView({super.key, this.onOpen});
+
+  /// How a row opens the plugin's own page. Null means the host overlay, which
+  /// fills the window; the desktop settings pane passes a page so the panel
+  /// stays inside its column.
+  final void Function(PluginSummary summary)? onOpen;
 
   @override
   State<PluginListView> createState() => _PluginListViewState();
@@ -145,8 +150,14 @@ class _PluginListViewState extends State<PluginListView> {
             for (final summary in provider.available)
               PluginTileData(summary: summary, state: _stateOf(summary)),
           ],
-          onOpen: (tile) =>
-              PluginWebHostState.instance?.openPanel(tile.summary.id),
+          onOpen: (tile) {
+            final open = widget.onOpen;
+            if (open != null) {
+              open(tile.summary);
+            } else {
+              PluginWebHostState.instance?.openPanel(tile.summary.id);
+            }
+          },
           onManage: (tile) => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => PluginDetailPage(pluginId: tile.summary.id),

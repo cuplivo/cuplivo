@@ -1,26 +1,61 @@
 # TODO — `feat/plugin` 距离可合并
 
+## 重放（2026-12-07）
+
+分支从 `e0832d2b4` 起共 81 个提交，但前 27 个是 Cuplivo 自己的线（v1.3.7 落地 + 5.0.1）——
+master 已经在 v1.3.8 上重做过。真正属于插件的是第 27–80 个，**54 个**。
+
+重放做成了一次三方合并：合并基取插件前的那一点 `6e5f32045`，所以"我们的改动"只是插件本身，
+master 的 v1.3.8 重做、群聊、subagent、创作卡片、侧栏重构都活着。结果是一个提交
+`a24922906`（216 个文件，+23 373/−336）；54 个提交的标题记在提交正文里，原件在
+`backup/plugin-1a2a0eeb5`。
+
+按 master 的新形状改的四处：
+
+- `DesktopSettingsNavigationTarget` 枚举 → 带 `pane` 的 record：插件是 `DesktopSettingsPane.plugins`
+- `AppTool` 在 v1.3.8 被删掉、换成可定制侧栏条目：抽屉里的工具菜单项没有宿主了
+- `_ModelCard` / `_TactileRow` 抽到 `shared/widgets/model_card.dart`：对 master 的新页面也做同样的抽取
+- 抽屉拆成桌面列 + 移动布局：footer 槽位分别接在桌面列底栏之前与移动端 `footer`
+
+重放后被发现并修掉的三处行为偏差：
+
+- 桌面侧栏的插件按钮落进了底部 chrome 组（主题/设置）——回到条目列末尾
+- 设置里的插件图标仍是 `Box`——桌面菜单与移动设置行都改成 `Puzzle`
+- 桌面点开插件会铺满整个窗口——收窄到设置面板的内容区（`panelFrame`，见 `u-panel-surface.md`）
+
 ## 闸门状态（每次改动后重跑）
 
 | 闸门 | 命令 | 状态 |
 |---|---|---|
 | 静态分析 | `dart analyze --fatal-infos lib test integration_test tool` | ✅ 干净 |
-| 插件测试 | `flutter test test/core/services/plugins test/features/plugins` | ✅ 147 通过 |
-| 全量测试 | `flutter test` | ⚠️ 15,122 通过 / 95 跳过；11 条 `quote_source_mapping` 报**did not complete**（超时，不是断言失败）。该文件**单独重跑 21 条全过**；同一测试在这台机器更早的两次全量跑里也是 0 失败。记为负载敏感的超时，不是回归 |
-| 本地化 | `python tool/l10n/translate.py check` | ✅ 0 pending |
-| 格式 | `dart format --output=none --set-exit-if-changed`（改动文件） | ✅ 干净 |
-| 集成·渲染 | `flutter test integration_test/plugin_web_render_test.dart -d emulator-5554` | ✅ Android 首次 2756 ms / 稳态 31 ms；Windows 592 ms / 5 ms |
-| 集成·沙箱 | `… plugin_web_sandbox_test.dart -d …` | ✅ 两类违规全被拦，Windows + Android |
-| 集成·面板 | `… plugin_web_panel_test.dart -d …` | ✅ `loads=1` 前后不变（不重载） |
-| 手工设备验证 | Windows release 构建 | ✅ 页脚两行 |
+| 插件测试 | `flutter test test/core/services/plugins test/features/plugins` | ✅ 153 通过（含面板裁剪的新用例） |
+| 邻近目录 | `flutter test test/features/settings test/features/home test/features/scheduled_tasks` | ✅ 与插件目录合跑 2 231 通过 / 1 跳过 |
+| 全量测试 | `flutter test` | ✅ 15 729 通过 / 107 跳过 / 0 失败（修复后重跑；重放那一轮的 1 条失败是懒列表挤掉菜单项，已修） |
+| 本地化 | `python tool/l10n/translate.py check` | ✅ 4 个语言各 0 pending / 6 420 条 |
+| 格式 | `dart format --output=none --set-exit-if-changed`（改动文件） | ✅ 干净（Dart 3.13.0，与 CI 同版本） |
+| 集成·渲染 | `… plugin_web_render_test.dart -d emulator-5554` | 重放前 ✅ 2756 ms / 31 ms；Windows 592 ms / 5 ms。**重放后未重跑** |
+| 集成·沙箱 | `… plugin_web_sandbox_test.dart -d …` | 重放前 ✅ 两类违规全被拦。**重放后未重跑** |
+| 集成·面板 | `… plugin_web_panel_test.dart -d …` | 重放前 ✅ `loads=1` 前后不变。**重放后未重跑** |
+| 手工设备验证 | Windows release 构建 | 重放前 ✅ 页脚两行。**重放后未重验** |
 
 > Windows 的 `flutter test -d windows` 在本机**间歇性**报
 > `Error waiting for a debug connection`（发生在 Dart 代码之前，与插件无关）；
 > 同一批测试在 Android 上稳定通过。记录在这里，不当成通过。
 
-## 合并前必须做
+## 重放后的待办
 
-- [x] 全量 `flutter test`：安静机器上 15,128 通过、3 条 sync 时序 flake（单独重跑全过）
+- [ ] **设备/桌面重验**：抽屉 footer 位置、导航栏插件按钮、桌面面板裁剪、设置图标。
+      集成测试在重放前是绿的，但重放改了宿主与抽屉的结构，需要在新基线上重跑
+- [ ] **评审 #3 的报告文案**（下面仍未做的那条）
+- [ ] **移动端的插件快捷入口**：v1.3.8 删掉工具菜单后只剩设置页那一行；正确的补法是把
+      插件做成 `SidebarEntry`（枚举 + 标签 + 默认可见性 + 桌面路由），不是再挂一个按钮
+- [ ] **面板在真桌面的观感**：AppBar 与插件的边界、插件自己的滚动区，还没有人看过
+- [ ] release 性能数字与 iOS / macOS（沿用下节）
+
+## 重放前已经做完的
+
+- [x] 全量 `flutter test`（v1.3.7 线上）：安静机器上 15 128 通过、3 条 sync 时序 flake
+      （单独重跑全过）。重放后的数字见上面的闸门表
 - [x] **Android 上跑一次**：模拟器 API 36，渲染 / 沙箱 / 面板三个集成测试都通过；
       界面上也走通了——插件列表、授权卡、页脚 `Hello from a plugin · drawn 1 times`
 - [x] **沙箱的拦截侧**：故意违规的插件证明 `fetch`、`WebSocket`、`file://`、

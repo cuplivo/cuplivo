@@ -271,7 +271,7 @@ class SettingsPage extends StatelessWidget {
               _iosDivider(context),
               _iosNavRow(
                 context,
-                icon: Lucide.Box,
+                icon: Lucide.Puzzle,
                 label: l10n.settingsPlugins,
                 onTap: () {
                   Navigator.of(context).push(

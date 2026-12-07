@@ -481,7 +481,7 @@ class _SettingsMenu extends StatelessWidget {
         lucide.Lucide.WandSparkles,
         l10n.workspaceDeskMenuSkills,
       ),
-      (_SettingsMenuItem.plugins, lucide.Lucide.Box, l10n.settingsPlugins),
+      (_SettingsMenuItem.plugins, lucide.Lucide.Puzzle, l10n.settingsPlugins),
       (
         _SettingsMenuItem.quickPhrases,
         lucide.Lucide.Zap,

@@ -142,19 +142,23 @@ class DesktopNavRail extends StatelessWidget {
                     ),
                   ),
                 ],
+                // Plugins sit with the app's own entries, not with the bottom
+                // chrome: the rail's top half is where screens live, and the
+                // theme and settings buttons below are a different kind of
+                // destination.
+                const SizedBox(height: 8),
+                _CircleAction(
+                  tooltip: l10n.settingsPlugins,
+                  icon: lucide.Lucide.Puzzle,
+                  onTap: () {
+                    onTapSettings();
+                    DesktopSettingsNavigationBus.instance.openPlugins();
+                  },
+                ),
               ],
             ),
           ),
         ),
-        _CircleAction(
-          tooltip: l10n.settingsPlugins,
-          icon: lucide.Lucide.Puzzle,
-          onTap: () {
-            onTapSettings();
-            DesktopSettingsNavigationBus.instance.openPlugins();
-          },
-        ),
-        const SizedBox(height: 8),
         _ThemeCycleButton(),
         const SizedBox(height: 8),
         _CircleAction(

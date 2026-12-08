@@ -17,7 +17,7 @@ sandboxes:
 
 Upstream: <https://github.com/tailscale/tailcat> (BSD-3-Clause). Cuplivo embeds it through the
 `libtailcat` native library, built from the pinned upstream commit
-`7dda9877537278cde7ce9e700e8381436acc92a8`.
+`b9491c13c63925af4119aca70bd21b1691ff3d5b` (Tailcat v0.8.0).
 
 Tailcat is Tailscale's embeddable WireGuard tunnel library: it gives two processes ordinary TCP
 and UDP sockets over an encrypted point-to-point path, using NAT traversal where possible and
@@ -25,7 +25,7 @@ Tailscale's DERP relays as the fallback. Cuplivo uses it for sync: it is the onl
 so every sync request — pairing, hello, push, fetch, blobs, workspace files, pings — crosses the
 tunnel, and the sync engine and protocol above it are unchanged.
 
-Pinned upstream revision: `7dda9877537278cde7ce9e700e8381436acc92a8` (Go 1.27.4, C ABI 1). The
+Pinned upstream revision: `b9491c13c63925af4119aca70bd21b1691ff3d5b` (Go 1.27.4, C ABI 1). The
 native libraries are not patched beyond the one build overlay described under *libtailcat*
 below.
 
@@ -65,8 +65,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Fork: <https://github.com/cuplivo/libtailcat> (BSD-3-Clause), forked from the libtailcat Dart
 package by Velzosoft and the libtailcat Dart package authors. Cuplivo pins it to upstream tailcat
-commit `7dda9877537278`; the prebuilt native libraries used by the app are release
-`native-7dda98775372-1`.
+commit `b9491c13c639` (v0.8.0); the prebuilt native libraries used by the app are release
+`native-b9491c13c639-1`.
 
 `libtailcat` is a small Dart FFI binding plus the C ABI build (`cmd/libtailcat`, ABI version 1) of
 the Tailcat repository. It keeps the platform work out of Cuplivo's Dart code: the app gets
@@ -83,11 +83,10 @@ upstream lands an equivalent fallback.
 
 The native binaries redistributed inside Cuplivo are **not built on developers' machines**. They
 are built by the `cuplivo/libtailcat` GitHub Actions workflow from the pinned commit and
-published as a release tag whose name carries that commit: `native-7dda98775372-1` (the `-1` is
+published as a release tag whose name carries that commit: `native-b9491c13c639-1` (the `-1` is
 the build number for the same upstream pin). Each publication carries:
 
-- `BUILD_INFO.json` — pinned upstream commit, Go toolchain, C ABI version and per-target build
-  metadata;
+- `BUILD_INFO.json` — pinned upstream commit, Go toolchain and per-target build metadata;
 - `SHA256SUMS` for every platform artifact, verified by the Dart build hook against the hashes
   recorded in the package (`lib/src/hook/native_manifest.dart`);
 - GitHub build-provenance attestations, verifiable with

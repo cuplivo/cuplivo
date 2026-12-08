@@ -130,6 +130,11 @@ class TailcatSyncService implements SyncListenerService {
     try {
       identity = await _loadOrCreateIdentity();
       if (_stopped) return;
+      // The identity's 256-bit WireGuard pre-shared key is mixed into the
+      // handshake (Noise IKpsk2): that address-PSK layer is sync's
+      // post-quantum confidentiality (ADR-0022). `_loadOrCreateIdentity` fails
+      // closed when the key is missing, so there is no separate check to make
+      // here.
       final server = await TailcatServer.start(
         TailcatServerConfig(
           privateKey: TailcatPrivateKey(identity.privateKey),

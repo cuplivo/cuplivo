@@ -42,7 +42,7 @@ Cuplivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按�
 - **对话内绘图改由上游实现** —— 文本模型调用 `generate_image`，图片画在调用所在的那一行，取代 Cuplivo 自己的实现。
 - **翻译目标语言自己定** —— 可排序、可增删，并支持自定义语言，取代 Cuplivo 自己的实现。
 
-> **5.0 之后同步已经改变。** 局域网同步与实验性远程同步已合并为单一的 tailcat 传输：协议 12，所有设备一起升级，并重新配对。详见[更新日志](CHANGELOG_CN.md)与 [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md)。
+> **5.1 之后同步已经改变。** 局域网同步与实验性远程同步已合并为单一的 tailcat 传输：协议 12，所有设备一起升级，并重新配对。详见[更新日志](CHANGELOG_CN.md)与 [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md)。
 
 ## ✨ 4.0 新增
 

@@ -1201,11 +1201,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: e2384d3024c64e669498d03e4593f353758fc341
-      resolved-ref: e2384d3024c64e669498d03e4593f353758fc341
+      ref: a078fdcbde1a21bd9a0ad84a879e1f884b58a245
+      resolved-ref: a078fdcbde1a21bd9a0ad84a879e1f884b58a245
       url: "https://github.com/cuplivo/libtailcat.git"
     source: git
-    version: "1.1.0"
+    version: "0.8.0"
   lints:
     dependency: transitive
     description:

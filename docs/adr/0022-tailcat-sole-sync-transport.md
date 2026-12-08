@@ -46,8 +46,15 @@ built by CI, and the sync content exactly as it is.
    - **The tunnel protects the channel and pins the dialed device.** A tailcat address carries the
      server's public node key (and its discovery key and relay metadata); the WireGuard handshake
      proves the far end holds the matching private key, so a relay that forwards a connection cannot
-     impersonate the responder or read the traffic. The tunnel does not learn who the caller is —
-     the caller's identity is the per-peer secret's job, checked on every `/sync/*` request.
+     impersonate the responder or read the traffic. In addition, Tailcat mixes a 256-bit symmetric
+     WireGuard pre-shared key (PSK) into the Noise IK handshake; because the address is shared
+     out-of-band and kept secret as a capability token, this PSK provides post-quantum confidentiality
+     against harvest-now-decrypt-later adversaries — as long as the address stays secret, because a
+     recorded handshake is decryptable by anyone who holds it. Tailcat v0.8.0's experimental hybrid
+     ML-KEM-768 handshake would not depend on address secrecy, but `libtailcat` 0.8.0's C ABI does
+     not expose `Server.Hybrid`, so sync uses the address-PSK layer only; enabling hybrid is a future
+     address-format and protocol migration, not a pin bump. The tunnel does not learn who the caller
+     is — the caller's identity is the per-peer secret's job, checked on every `/sync/*` request.
    - **The address is a capability.** Whoever holds a device's address can reach its listener. The
      address is therefore secret: it is shown only in the pairing dialog (as a QR code or a paste
      field), stored in the peer record as the address a later session dials, kept out of the panel's

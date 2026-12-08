@@ -1557,7 +1557,7 @@ class SyncEngine implements SyncServerHandler {
     // copy it read, so the later write would discard the other's advance — but
     // only once the local round is a *session*. A round that has not heard the
     // peer's hello has proved nothing, while this hello just proved the peer
-    // reaches this device: on a LAN that only works one way, refusing it made
+    // reaches this device: when only one direction is reachable, refusing it made
     // both devices fail forever while the reachable direction sat idle (the
     // local dial times out, and every retry collides with the same refusal).
     // The arriving hello therefore wins over a round that is still dialing, and

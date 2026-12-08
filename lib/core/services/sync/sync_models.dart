@@ -647,7 +647,7 @@ enum SyncRefusalReason {
   /// refusal *by* it: the round is recorded nowhere, because the pair's real
   /// outcome arrives from the answered side. A round that had not heard the
   /// peer's hello yet when the peer's hello arrived is the one that yields —
-  /// on a LAN that only works one way, refusing it instead left both devices
+  /// when only one direction is reachable, refusing it instead left both devices
   /// failing forever while the reachable direction sat idle.
   superseded('superseded');
 

@@ -1069,7 +1069,7 @@ class SyncServer {
 
   /// Cap on a `/pair` request body. The route is reachable without a pairing,
   /// so this is the one body an unauthenticated host controls; a real pairing
-  /// request (certificate PEM + metadata) is a few KB.
+  /// request (device metadata plus the initiator's address) is a few KB.
   static const int _pairMaxBodyBytes = 64 * 1024;
 
   // The cap on an authenticated `/sync/*` JSON body, counted after

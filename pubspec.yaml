@@ -73,7 +73,7 @@ dependencies:
   libtailcat:
     git:
       url: https://github.com/cuplivo/libtailcat.git
-      ref: e2384d3024c64e669498d03e4593f353758fc341
+      ref: a078fdcbde1a21bd9a0ad84a879e1f884b58a245
   ffi: ^2.2.0
   code_assets: ^2.2.0
   hooks: ^2.2.0

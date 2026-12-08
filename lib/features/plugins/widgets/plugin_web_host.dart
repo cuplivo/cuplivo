@@ -301,23 +301,28 @@ class PluginWebHostState extends State<PluginWebHost> {
   @override
   Widget build(BuildContext context) {
     final panel = _panelId;
-    if (_mounted.isEmpty) return widget.child;
+    // The stack is always here, even with no page mounted: returning `child`
+    // directly and switching to a `Stack` on the first page would change this
+    // widget's shape, and Flutter answers a shape change by rebuilding the
+    // subtree — the app's whole navigator in this case.
     return Stack(
+      fit: StackFit.expand,
       children: [
         widget.child,
-        Positioned.fill(
-          // Not `IgnorePointer` around the whole stack: the panel is this
-          // stack's full-size page and the user is meant to tap and scroll it.
-          // Each page decides for itself — a slot page is one invisible pixel
-          // and must never take input (the browser's own hidden/active tab
-          // pair does exactly this).
-          child: Stack(
-            children: [
-              for (final entry in _mounted.entries)
-                _positionedPage(entry, panel: panel),
-            ],
+        if (_mounted.isNotEmpty)
+          Positioned.fill(
+            // Not `IgnorePointer` around the whole stack: the panel is this
+            // stack's full-size page and the user is meant to tap and scroll
+            // it. Each page decides for itself — a slot page is one invisible
+            // pixel and must never take input (the browser's own hidden/active
+            // tab pair does exactly this).
+            child: Stack(
+              children: [
+                for (final entry in _mounted.entries)
+                  _positionedPage(entry, panel: panel),
+              ],
+            ),
           ),
-        ),
         // Chrome only while the panel fills the window: a confined panel sits
         // inside a page that draws its own way back.
         if (panel != null && _panelFrame == null)
@@ -382,10 +387,17 @@ class PluginWebHostState extends State<PluginWebHost> {
           onLog: (line) => debugPrint('plugin ${entry.key}: $line'),
         );
         entry.value.markReady = view.markReady;
+        entry.value.view = view;
         if (kDebugMode) {
           debugPrint('plugin host: created ${entry.key}');
         }
-        entry.value.view = view;
+        if (entry.value.ready.isCompleted) {
+          // The platform built a second view under us. The newest controller is
+          // the live one, but completing `ready` twice is a crash — and whoever
+          // is waiting already holds the old view.
+          debugPrint('plugin host: recreated ${entry.key}');
+          return;
+        }
         entry.value.ready.complete(view);
       },
       onWebContentProcessDidTerminate: (_) => unmount(entry.key),
@@ -403,30 +415,28 @@ class PluginWebHostState extends State<PluginWebHost> {
         'plugin ${entry.key}: ${error.description} (${request.url})',
       ),
     );
-    if (open && frame != null) {
-      return Positioned(
-        left: frame.left,
-        top: frame.top,
-        width: frame.width,
-        height: frame.height,
-        child: ClipRect(child: page),
-      );
-    }
+    // One wrapper chain in every state — 1 px, the panel's frame, or the whole
+    // window. Only `Positioned`'s numbers change, so Flutter updates the
+    // subtree in place. Swapping a wrapper when the panel opened (an earlier
+    // version wrapped the framed page in a `ClipRect` and the hidden one in an
+    // `IgnorePointer`) changed the subtree's shape: Flutter rebuilt it, the
+    // platform view was created twice, `ready` completed twice, and the second,
+    // empty view is what the user ended up looking at.
+    final rect = open ? frame : null;
+    final stretch = open && rect == null;
     return Positioned(
-      left: 0,
-      top: 0,
-      // The panel is the *same* page with a bigger box; giving it a second
-      // InAppWebView would be a second document.
-      width: open ? null : 1,
-      height: open ? null : 1,
-      right: open ? 0 : null,
-      bottom: open ? 0 : null,
+      left: rect?.left ?? 0,
+      top: rect?.top ?? 0,
+      width: !open ? 1 : rect?.width,
+      height: !open ? 1 : rect?.height,
+      right: stretch ? 0 : null,
+      bottom: stretch ? 0 : null,
       child: IgnorePointer(
         // Toggling this instead of wrapping only when open keeps the page at
         // one tree position: moving an `InAppWebView` to another parent
         // recreates it, and a recreated page is a reloaded document.
         ignoring: !open,
-        child: page,
+        child: ClipRect(child: page),
       ),
     );
   }

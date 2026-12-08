@@ -122,15 +122,11 @@ void main() {
     } catch (_) {}
   });
 
-  Future<GroupDirectorDecision> decide({
-    Set<String> spokeThisRound = const {},
-    int remainingTurns = 3,
-  }) {
+  Future<GroupDirectorDecision> decide({int remainingTurns = 3}) {
     return GroupDirector(settings: settings).decide(
       group: group,
       members: members,
       transcript: transcript,
-      spokeThisRound: spokeThisRound,
       resolve: resolve,
       remainingTurns: remainingTurns,
     );
@@ -156,13 +152,17 @@ void main() {
     },
   );
 
-  test('offers only members who have not replied', () async {
-    await decide(spokeThisRound: const {'a'});
+  test('offers every member on every step', () async {
+    await decide();
 
     final criteria =
         questionOf(requests.single)['criteria'] as Map<String, dynamic>;
-    expect(criteria.keys, containsAll(['b', 'c', GroupDirector.endTurnChoice]));
-    expect(criteria.keys, isNot(contains('a')));
+    // A round is not a roll call: a member who already spoke is still a valid
+    // next speaker, so the option set never shrinks.
+    expect(
+      criteria.keys,
+      containsAll(['a', 'b', 'c', GroupDirector.endTurnChoice]),
+    );
   });
 
   test('a description travels only for the members that have one', () async {
@@ -178,7 +178,6 @@ void main() {
       group: group,
       members: described,
       transcript: transcript,
-      spokeThisRound: const {},
       resolve: (id) {
         for (final member in described) {
           if (member.id == id) return member;
@@ -205,7 +204,6 @@ void main() {
       group: group,
       members: members,
       transcript: transcript,
-      spokeThisRound: const {},
       resolve: resolve,
       remainingTurns: 3,
       requestId: requestId,
@@ -225,7 +223,7 @@ void main() {
   test(
     'roster and state carry no per-step flags, so the prefix is stable',
     () async {
-      await decide(spokeThisRound: const {'a'});
+      await decide();
 
       final state = requests.single.body['state'] as Map<String, dynamic>;
       expect(state.containsKey('replies_remaining'), isFalse);
@@ -238,11 +236,26 @@ void main() {
     },
   );
 
-  test('everyone replied: the round ends without a request', () async {
-    final decision = await decide(spokeThisRound: const {'a', 'b', 'c'});
+  test('a member who already replied is still a valid pick', () async {
+    // The option set never shrinks: nothing on the previous steps removes a
+    // member, so the decision endpoint is asked the same question each time and
+    // its own answer decides who speaks.
+    answer = {
+      'answers': {
+        'next_speaker': {
+          'type': 'choice',
+          'choice': 'a',
+          'confidence': 0.8,
+          'probabilities': {'a': 0.8},
+        },
+      },
+    };
 
-    expect(decision, isA<GroupDirectorEndTurn>());
-    expect(requests, isEmpty);
+    final decision = await decide();
+
+    expect(decision, isA<GroupDirectorSpeak>());
+    expect((decision as GroupDirectorSpeak).assistantId, 'a');
+    expect(requests, hasLength(1));
   });
 
   test('end_round is a decision, not a failure', () async {

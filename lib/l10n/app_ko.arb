@@ -6151,7 +6151,7 @@
   "groupChatDirectorSubtitle": "다음 발언자를 선택하는 모델입니다. 빠르고 비용이 낮은 모델을 권장합니다.",
   "groupChatDirectorTitle": "디렉터 모델",
   "groupChatInvite": "어시스턴트 초대",
-  "groupChatMaxTurnsSubtitle": "한 메시지에 최대 몇 명의 멤버가 답변할 수 있는지",
+  "groupChatMaxTurnsSubtitle": "한 라운드에서 생성할 수 있는 최대 답변 수",
   "groupChatMaxTurnsTitle": "라운드당 최대 답변 수",
   "groupChatMembers": "멤버",
   "groupChatMembersEmpty": "아직 멤버가 없습니다",

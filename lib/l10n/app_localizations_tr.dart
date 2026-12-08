@@ -21464,7 +21464,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get groupChatMaxTurnsSubtitle =>
-      'Bir mesaja en fazla kaç üye yanıt verebilir';
+      'Bir turda üretilebilecek en fazla yanıt sayısı';
 
   @override
   String get groupChatMaxTurnsTitle => 'Tur başına yanıt';

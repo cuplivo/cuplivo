@@ -148,15 +148,11 @@ void main() {
 
   GroupDirector director() => GroupDirector(settings: settings);
 
-  Future<GroupDirectorDecision> decide({
-    Set<String> spokeThisRound = const {},
-    int remainingTurns = 3,
-  }) {
+  Future<GroupDirectorDecision> decide({int remainingTurns = 3}) {
     return director().decide(
       group: group,
       members: members,
       transcript: transcript,
-      spokeThisRound: spokeThisRound,
       resolve: resolve,
       remainingTurns: remainingTurns,
     );
@@ -179,25 +175,27 @@ void main() {
 
     final system = (body['messages'] as List).first as Map;
     expect(system['role'], 'system');
-    // The rule the round runner enforces: one reply per member per round, then
-    // end the turn. A prompt that invites a repeat would be rewarding an answer
-    // the runner throws away.
-    expect(system['content'], contains('A member replies at most once'));
+    // A round is not a roll call: the prompt says any member may reply again,
+    // and only asks the director to prefer someone else. The old "at most once"
+    // rule would be rewarding an answer the runner no longer throws away.
+    expect(system['content'], contains('Any member may reply more than once'));
+    expect(system['content'], contains('Unless there is a special reason'));
     expect(system['content'], contains('end_turn'));
-    // Nobody has spoken yet, so no roster entry carries the mark.
-    expect(system['content'], isNot(contains('"already_replied":true')));
+    // Nobody has spoken yet, so no roster entry carries a per-step mark.
+    expect(system['content'], isNot(contains('already_replied')));
   });
 
-  test(
-    'marks who already replied, and the round ceiling it can still spend',
-    () async {
-      await decide(spokeThisRound: {'a'}, remainingTurns: 2);
+  test('the prompt carries no per-step speaker state', () async {
+    await decide(remainingTurns: 1);
 
-      final system = (requests.single['messages'] as List).first as Map;
-      expect(system['content'], contains('"already_replied":true'));
-      expect(system['content'], contains('At most 2 more replies remain'));
-    },
-  );
+    final system = (requests.single['messages'] as List).first as Map;
+    // The roster and the rules are the same on every step of a round: who has
+    // spoken is in the transcript, and the remaining budget is the runner's,
+    // not the model's. A per-step line would break prompt caching.
+    expect(system['content'], isNot(contains('already_replied')));
+    expect(system['content'], isNot(contains('more replies remain')));
+    expect(system['content'], isNot(contains('reply remains')));
+  });
 
   test('an id nobody has is refused at once', () async {
     toolArgs = const {'assistant_id': 'ghost'};
@@ -211,22 +209,17 @@ void main() {
     expect(requests, hasLength(1));
   });
 
-  test(
-    'a member who already spoke is refused even if the model picks them',
-    () async {
-      toolArgs = const {'assistant_id': 'a'};
+  test('a member who already spoke can be picked again', () async {
+    toolArgs = const {'assistant_id': 'a'};
 
-      final decision = await decide(spokeThisRound: {'a'});
+    final decision = await decide();
 
-      expect(decision, isA<GroupDirectorUnavailable>());
-      expect(
-        (decision as GroupDirectorUnavailable).failure,
-        'repeated_speaker',
-      );
-      // The model is given one more chance to answer with someone else.
-      expect(requests, hasLength(GroupDirector.attempts));
-    },
-  );
+    // The transcript already shows that `a` spoke; picking them again is a
+    // decision about the conversation, not a repeat to be refused.
+    expect(decision, isA<GroupDirectorSpeak>());
+    expect((decision as GroupDirectorSpeak).assistantId, 'a');
+    expect(requests, hasLength(1));
+  });
 
   test('a text answer is retried with the rule and the ids restated', () async {
     plainText = true;
@@ -299,7 +292,6 @@ void main() {
       group: group,
       members: members,
       transcript: transcript,
-      spokeThisRound: const {},
       resolve: resolve,
       remainingTurns: 3,
       isCancelled: () => stopped,
@@ -314,7 +306,6 @@ void main() {
       group: group,
       members: members,
       transcript: transcript,
-      spokeThisRound: const {},
       resolve: resolve,
       remainingTurns: 3,
       isCancelled: () => stopped,

@@ -6207,7 +6207,7 @@
   "groupChatDirectorSubtitle": "Sırada kimin konuşacağını seçen model. Hızlı ve düşük maliyetli bir model doğru seçimdir.",
   "groupChatDirectorTitle": "Yönetmen modeli",
   "groupChatInvite": "Asistan davet et",
-  "groupChatMaxTurnsSubtitle": "Bir mesaja en fazla kaç üye yanıt verebilir",
+  "groupChatMaxTurnsSubtitle": "Bir turda üretilebilecek en fazla yanıt sayısı",
   "groupChatMaxTurnsTitle": "Tur başına yanıt",
   "groupChatMembers": "Üyeler",
   "groupChatMembersEmpty": "Henüz üye yok",

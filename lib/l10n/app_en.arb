@@ -27771,9 +27771,9 @@
   "@groupChatInvite": {
     "description": "Action that opens the roster picker to add assistants to the group."
   },
-  "groupChatMaxTurnsSubtitle": "How many members may reply to one message",
+  "groupChatMaxTurnsSubtitle": "How many replies one round may produce",
   "@groupChatMaxTurnsSubtitle": {
-    "description": "Explanation under the replies-per-round setting."
+    "description": "Explanation under the replies-per-round setting. The number counts replies, not members: the same member may reply more than once."
   },
   "groupChatMaxTurnsTitle": "Replies per round",
   "@groupChatMaxTurnsTitle": {

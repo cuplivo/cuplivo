@@ -21917,7 +21917,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get groupChatMaxTurnsSubtitle =>
-      'Сколько участников могут ответить на одно сообщение';
+      'Сколько ответов может быть в одном раунде';
 
   @override
   String get groupChatMaxTurnsTitle => 'Ответов за раунд';

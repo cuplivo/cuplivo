@@ -7693,7 +7693,7 @@
   "groupChatDirectorSubtitle": "选择下一个谁来发言的模型，建议选择快速且低成本的模型",
   "groupChatDirectorTitle": "导演模型",
   "groupChatInvite": "邀请助手",
-  "groupChatMaxTurnsSubtitle": "一条消息最多由几位成员回复",
+  "groupChatMaxTurnsSubtitle": "一轮最多可以产生几条回复",
   "groupChatMaxTurnsTitle": "每轮最多发言",
   "groupChatMembers": "成员",
   "groupChatMembersEmpty": "还没有成员",

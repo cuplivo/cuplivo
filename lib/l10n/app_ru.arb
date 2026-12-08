@@ -6207,7 +6207,7 @@
   "groupChatDirectorSubtitle": "Модель, которая выбирает следующего говорящего. Лучше выбрать быструю и недорогую модель.",
   "groupChatDirectorTitle": "Модель-режиссёр",
   "groupChatInvite": "Пригласить ассистентов",
-  "groupChatMaxTurnsSubtitle": "Сколько участников могут ответить на одно сообщение",
+  "groupChatMaxTurnsSubtitle": "Сколько ответов может быть в одном раунде",
   "groupChatMaxTurnsTitle": "Ответов за раунд",
   "groupChatMembers": "Участники",
   "groupChatMembersEmpty": "Участников пока нет",

@@ -20892,7 +20892,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get groupChatInvite => '어시스턴트 초대';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '한 메시지에 최대 몇 명의 멤버가 답변할 수 있는지';
+  String get groupChatMaxTurnsSubtitle => '한 라운드에서 생성할 수 있는 최대 답변 수';
 
   @override
   String get groupChatMaxTurnsTitle => '라운드당 최대 답변 수';

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/services/plugins/plugin_summary.dart';
 import '../../features/plugins/pages/plugin_panel_page.dart';
+import '../../features/plugins/providers/plugin_provider.dart';
 import '../../features/plugins/widgets/plugin_list_view.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -48,6 +50,7 @@ class _PluginsListPaneState extends State<_PluginsListPane> {
         pluginId: open.id,
         title: open.name,
         onClose: () => setState(() => _open = null),
+        prepare: () => context.read<PluginProvider>().preparePage(open.id),
       );
     }
     final l10n = AppLocalizations.of(context)!;

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../pages/plugin_detail_page.dart';
 import '../providers/plugin_provider.dart';
-import 'plugin_web_host.dart';
 import 'plugin_consent_card.dart';
 import 'plugin_list.dart';
 import '../../../l10n/app_localizations.dart';
@@ -155,7 +154,9 @@ class _PluginListViewState extends State<PluginListView> {
             if (open != null) {
               open(tile.summary);
             } else {
-              PluginWebHostState.instance?.openPanel(tile.summary.id);
+              // The provider prepares the page first: a plugin the user opens
+              // before any slot drew has no document yet.
+              context.read<PluginProvider>().openPage(tile.summary.id);
             }
           },
           onManage: (tile) => Navigator.of(context).push(

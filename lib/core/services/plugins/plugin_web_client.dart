@@ -85,6 +85,16 @@ class PluginWebClient implements PluginRenderer {
   void setPanelOpen(String pluginId, bool open) =>
       _pool.setPanelOpen(pluginId, open);
 
+  /// Makes sure [pluginId] has a page: mounted, document loaded.
+  ///
+  /// A panel shows the plugin's own page, and a page only exists once a runtime
+  /// was created — which happens on the first slot render. A plugin the user
+  /// opens from the list before any slot drew would otherwise be shown over an
+  /// empty document: a black rectangle with the right title.
+  Future<void> prepare(String pluginId) async {
+    await _pool.acquire(pluginId);
+  }
+
   /// One plugin's page is going away: dropped by the pool, disabled, or
   /// uninstalled. The catalog entry stays; only the engine goes.
   Future<void> stop(String pluginId) async {

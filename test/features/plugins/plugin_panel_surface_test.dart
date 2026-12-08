@@ -92,6 +92,7 @@ void main() {
                           pluginId: 'cpl-panel',
                           title: 'Panel',
                           onClose: () {},
+                          prepare: () async => true,
                         ),
                       ),
                     ),

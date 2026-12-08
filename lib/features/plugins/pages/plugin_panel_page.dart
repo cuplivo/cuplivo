@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../widgets/plugin_web_host.dart';
 
 /// One plugin's page, hosted by the surface that opened it.
@@ -15,6 +18,7 @@ class PluginPanelPage extends StatefulWidget {
     required this.pluginId,
     required this.title,
     required this.onClose,
+    required this.prepare,
   });
 
   final String pluginId;
@@ -24,12 +28,22 @@ class PluginPanelPage extends StatefulWidget {
   /// desktop this page is a body inside a pane, not a route.
   final VoidCallback onClose;
 
+  /// Makes the page showable: the runtime mounts and loads its document.
+  ///
+  /// It has to happen before the panel opens, because a plugin opened from the
+  /// list may never have rendered a slot, and a page over an empty document is
+  /// a black rectangle. False means it could not start here.
+  final Future<bool> Function() prepare;
+
   @override
   State<PluginPanelPage> createState() => _PluginPanelPageState();
 }
 
 class _PluginPanelPageState extends State<PluginPanelPage> {
   final _frameKey = GlobalKey();
+  bool _started = false;
+  bool _ready = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -50,6 +64,19 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     super.dispose();
   }
 
+  Future<void> _start() async {
+    if (_started) return;
+    _started = true;
+    final ready = await widget.prepare();
+    if (!mounted) return;
+    if (!ready) {
+      setState(() => _failed = true);
+      return;
+    }
+    PluginWebHostState.instance?.openPanel(widget.pluginId);
+    if (mounted) setState(() => _ready = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     // The box is only known after layout, so the frame is reported first and
@@ -64,7 +91,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
       if (host == null || box == null || space == null || !box.hasSize) return;
       final local = space.globalToLocal(box.localToGlobal(Offset.zero));
       host.setPanelFrame(local & box.size);
-      if (host.panelId != widget.pluginId) host.openPanel(widget.pluginId);
+      unawaited(_start());
     });
     return Scaffold(
       // The page itself is painted by the host over this box; a scaffold
@@ -74,7 +101,16 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
         leading: BackButton(onPressed: widget.onClose),
         title: Text(widget.title),
       ),
-      body: SizedBox.expand(key: _frameKey),
+      body: SizedBox.expand(
+        key: _frameKey,
+        child: _failed
+            ? Center(
+                child: Text(AppLocalizations.of(context)!.pluginStateBroken),
+              )
+            : (_ready
+                  ? null
+                  : const Center(child: CircularProgressIndicator())),
+      ),
     );
   }
 }

@@ -138,6 +138,39 @@ class PluginProvider extends ChangeNotifier {
     return _client!;
   }
 
+  /// Makes sure [pluginId] has a page to show: mounted, document loaded.
+  ///
+  /// A panel is the plugin's own page made visible, and that page only exists
+  /// once a runtime does — which the first slot render creates. Opening from
+  /// the list before any slot drew would otherwise show an empty document.
+  /// False means the page could not start; the caller says so instead of
+  /// leaving a black rectangle on screen.
+  Future<bool> preparePage(String pluginId) async {
+    try {
+      await _prepare();
+    } catch (error) {
+      debugPrint('plugin: cannot prepare the plugin layer: $error');
+      return false;
+    }
+    final client = _client;
+    if (client == null) return false;
+    try {
+      await client.prepare(pluginId);
+      return true;
+    } catch (error) {
+      debugPrint('plugin: $pluginId has no page to show: $error');
+      return false;
+    }
+  }
+
+  /// Opens [pluginId]'s page in the host overlay, preparing it first. This is
+  /// the mobile path; the desktop settings pane frames the same page instead
+  /// (see `PluginPanelPage`).
+  Future<void> openPage(String pluginId) async {
+    if (!await preparePage(pluginId)) return;
+    PluginWebHostState.instance?.openPanel(pluginId);
+  }
+
   /// Loads the kernel and fills the two lists. Safe to call repeatedly.
   void _listenToGenerationEvents() {
     _eventsSub ??= PluginEvents.instance.generated.listen(_recordUsage);

@@ -94,6 +94,14 @@ typedef HarnessTailcatDialerFactory =
 /// Creates the production dialer for [address]: one libtailcat client that
 /// presents [privateKey].
 ///
+/// The client comes from the baseline's libtailcat pin (0.8.0, wrapping
+/// Tailcat v0.8.0). That tunnel mixes in the peer address's 256-bit WireGuard
+/// pre-shared key when the address carries one — the post-quantum
+/// confidentiality layer the baseline uses by default — and negotiates
+/// Tailcat's experimental hybrid ML-KEM-768 handshake only when the address
+/// was minted for it. The native client makes that decision; this side adds no
+/// requirement, so a peer without the hybrid handshake still connects.
+///
 /// Throws [HarnessTailcatTunnelException] when the address turns out to be
 /// malformed at the library level (the shape check before this only rejects
 /// obvious non-addresses).

@@ -7,7 +7,10 @@ import 'package:provider/provider.dart';
 
 import 'package:Cuplivo/core/models/assistant.dart';
 import 'package:Cuplivo/core/providers/assistant_provider.dart';
+import 'package:Cuplivo/core/providers/harness_connection_provider.dart';
+import 'package:Cuplivo/core/services/harness/harness_connection_probe.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_dialer.dart';
+import 'package:Cuplivo/core/services/harness/harness_web_view_keep_alives.dart';
 import 'package:Cuplivo/core/services/harness/harness_tailcat_tunnels.dart';
 import 'package:Cuplivo/features/harness/pages/harness_web_page.dart';
 import 'package:Cuplivo/features/harness/widgets/harness_web_view.dart';
@@ -52,6 +55,16 @@ final class _FailingDialer implements HarnessTailcatDialer {
   Future<void> close() async {}
 }
 
+/// Answers every probe without a network: these tests are about the page's
+/// wiring, not about the remote instance being reachable.
+final class _ConnectedProbe extends HarnessConnectionProbe {
+  const _ConnectedProbe();
+
+  @override
+  Future<HarnessConnectionResult> check(String rawUrl) async =>
+      const HarnessConnectionResult.connected();
+}
+
 HarnessTailcatTunnels _unavailableTunnels() => HarnessTailcatTunnels(
   dialer: (_) => throw const HarnessTailcatTunnelException(
     HarnessTailcatTunnelFailure.tunnelUnavailable,
@@ -90,6 +103,15 @@ Future<void> _pumpPage(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+        ChangeNotifierProvider<HarnessConnectionProvider>(
+          create: (_) => HarnessConnectionProvider(
+            assistants: assistants,
+            probe: const _ConnectedProbe(),
+          ),
+        ),
+        Provider<HarnessWebViewKeepAlives>(
+          create: (_) => HarnessWebViewKeepAlives(dispose: (_) async {}),
+        ),
         Provider<HarnessTailcatTunnels>.value(
           value:
               tunnels ??
@@ -272,6 +294,15 @@ void main() {
         MultiProvider(
           providers: [
             ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+            ChangeNotifierProvider<HarnessConnectionProvider>(
+              create: (_) => HarnessConnectionProvider(
+                assistants: assistants,
+                probe: const _ConnectedProbe(),
+              ),
+            ),
+            Provider<HarnessWebViewKeepAlives>(
+              create: (_) => HarnessWebViewKeepAlives(dispose: (_) async {}),
+            ),
             Provider<HarnessTailcatTunnels>(
               create: (_) => HarnessTailcatTunnels(
                 dialer: (_) =>
@@ -316,6 +347,15 @@ void main() {
         MultiProvider(
           providers: [
             ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+            ChangeNotifierProvider<HarnessConnectionProvider>(
+              create: (_) => HarnessConnectionProvider(
+                assistants: assistants,
+                probe: const _ConnectedProbe(),
+              ),
+            ),
+            Provider<HarnessWebViewKeepAlives>(
+              create: (_) => HarnessWebViewKeepAlives(dispose: (_) async {}),
+            ),
             Provider<HarnessTailcatTunnels>(
               create: (_) => HarnessTailcatTunnels(
                 dialer: (_) =>

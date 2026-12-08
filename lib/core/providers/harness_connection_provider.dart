@@ -6,6 +6,7 @@ import '../models/assistant.dart';
 import '../services/harness/harness_connection_probe.dart';
 import '../services/harness/harness_tailcat_probe.dart';
 import '../services/harness/harness_tailcat_tunnels.dart';
+import '../services/harness/harness_web_view_keep_alives.dart';
 import 'assistant_provider.dart';
 
 /// What the app currently knows about one DeepSeek Harness assistant's link.
@@ -30,6 +31,7 @@ class HarnessConnectionProvider extends ChangeNotifier {
     HarnessConnectionProbe? probe,
     HarnessTailcatProbe? tailcatProbe,
     HarnessTailcatTunnels? tailcatTunnels,
+    HarnessWebViewKeepAlives? keepAlives,
   }) : // Public injection name intentionally omits the private-field prefix
        // (same convention as SyncProvider's dependencies).
        // ignore: prefer_initializing_formals
@@ -38,7 +40,9 @@ class HarnessConnectionProvider extends ChangeNotifier {
        // ignore: prefer_initializing_formals
        _tailcatProbe = tailcatProbe,
        // ignore: prefer_initializing_formals
-       _tailcatTunnels = tailcatTunnels {
+       _tailcatTunnels = tailcatTunnels,
+       // ignore: prefer_initializing_formals
+       _keepAlives = keepAlives {
     _assistants.addListener(_prune);
   }
 
@@ -51,6 +55,11 @@ class HarnessConnectionProvider extends ChangeNotifier {
 
   /// The tunnels [check] starts, so an assistant that is gone can stop them.
   final HarnessTailcatTunnels? _tailcatTunnels;
+
+  /// The native pages kept alive for open WebUIs. A page is a view of one
+  /// assistant, so the same assistant list change that releases a tunnel must
+  /// release it too.
+  final HarnessWebViewKeepAlives? _keepAlives;
   final Map<String, HarnessConnectionResult> _results =
       <String, HarnessConnectionResult>{};
 
@@ -75,6 +84,17 @@ class HarnessConnectionProvider extends ChangeNotifier {
 
   HarnessConnectionFailure? failureOf(String assistantId) =>
       _results[assistantId]?.failure;
+
+  /// The round trip the last successful check measured, or `null` when the
+  /// last answer was a failure or could not be timed.
+  Duration? latencyOf(String assistantId) => _results[assistantId]?.latency;
+
+  /// Whether the last proved path runs through a relay; `null` when the last
+  /// answer has no path reading or was a failure.
+  bool? relayedOf(String assistantId) => _results[assistantId]?.relayed;
+
+  /// The relay region the last proved tailcat path named, if any.
+  String? relayLabelOf(String assistantId) => _results[assistantId]?.relayLabel;
 
   bool isConnected(String assistantId) =>
       phaseOf(assistantId) == HarnessConnectionPhase.connected;
@@ -147,10 +167,15 @@ class HarnessConnectionProvider extends ChangeNotifier {
   }
 
   /// Forget one assistant's answer — e.g. its link is about to change.
+  ///
+  /// Also releases its kept WebUI page: the page belongs to the credential
+  /// that just stopped being current, and reattaching it would show the old
+  /// server under the new one's name.
   void reset(String assistantId) {
     final changed = _results.remove(assistantId) != null;
     _generations[assistantId] = (_generations[assistantId] ?? 0) + 1;
     _checking.remove(assistantId);
+    _keepAlives?.releaseAssistant(assistantId);
     if (changed) _notify();
   }
 
@@ -191,6 +216,14 @@ class HarnessConnectionProvider extends ChangeNotifier {
     unawaited(
       _tailcatTunnels?.prune(liveTailcatAddresses) ?? Future<void>.value(),
     );
+    // A kept page belongs to a configured connection. Dropping the credential
+    // (a sync apply, or the settings page's reset) leaves nothing to show, so
+    // the page goes with it instead of holding a native view for an assistant
+    // that can no longer open it.
+    _keepAlives?.retainOnly(<String>{
+      for (final assistant in live.values)
+        if (assistant.hasHarnessConnection) assistant.id,
+    });
     if (stale.isEmpty) return;
     final hadAnswer = stale.any(_results.containsKey);
     for (final id in stale) {

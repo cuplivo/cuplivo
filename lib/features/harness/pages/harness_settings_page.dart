@@ -13,6 +13,7 @@ import '../../../core/services/harness/harness_connection_probe.dart';
 import '../../../core/services/harness/harness_tailcat_identity.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
@@ -22,6 +23,8 @@ import '../../../theme/app_semantic_colors.dart';
 import '../../home/controllers/chat_actions.dart';
 import '../../home/widgets/assistant_avatar.dart';
 import '../../scan/pages/qr_scan_page.dart';
+import '../harness_navigation.dart';
+import '../widgets/harness_connection_copy.dart';
 
 /// Connection settings for one [AssistantKind.deepSeekHarness] assistant: its
 /// name, the way it reaches the remote instance, and that way's credential.
@@ -131,12 +134,14 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
         widget.assistantId,
       );
       if (assistant == null || !assistant.hasHarnessConnection) return;
-      unawaited(
-        _probeStoredConnection(
-          context.read<HarnessConnectionProvider>(),
-          assistant,
-        ),
-      );
+      final connections = context.read<HarnessConnectionProvider>();
+      // A list surface may already be proving the same saved link. Do not
+      // replace that answer with a second identical probe.
+      if (connections.phaseOf(assistant.id) ==
+          HarnessConnectionPhase.checking) {
+        return;
+      }
+      unawaited(_probeStoredConnection(connections, assistant));
     });
   }
 
@@ -147,9 +152,45 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
     try {
       await connections.check(assistant);
     } catch (_) {
-      // A probe that throws is still "not connected": the page shows no status
-      // row, and the next explicit 确认 runs it again. Never an unhandled error.
+      // A probe that throws is still "not connected": the status card shows
+      // the failure, and the next explicit check runs it again. Never an
+      // unhandled error.
     }
+  }
+
+  void _checkConnection(Assistant assistant) {
+    if (context.read<HarnessConnectionProvider>().phaseOf(assistant.id) ==
+        HarnessConnectionPhase.checking) {
+      return;
+    }
+    unawaited(
+      _probeStoredConnection(
+        context.read<HarnessConnectionProvider>(),
+        assistant,
+      ),
+    );
+  }
+
+  Future<void> _openWebUi(Assistant assistant) async {
+    await openHarnessWebUi(context, assistant.id);
+    if (!mounted) return;
+    // The WebUI may have healed a cookie or lost the connection while it was
+    // open; returning to settings should describe the link it left behind.
+    final latest = context.read<AssistantProvider>().getById(assistant.id);
+    if (latest == null || !latest.hasHarnessConnection) return;
+    await _probeStoredConnection(
+      context.read<HarnessConnectionProvider>(),
+      latest,
+    );
+  }
+
+  Future<void> _setAutoOpen(bool value) async {
+    // The switch only exists for a configured harness, so this cannot ask the
+    // provider for an assistant it would refuse. It replaces any previous
+    // choice, which is why the switch is exclusive across assistants.
+    await context.read<AssistantProvider>().setHarnessAutoOpen(
+      value ? widget.assistantId : null,
+    );
   }
 
   @override
@@ -164,9 +205,8 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final assistant = context.watch<AssistantProvider>().getById(
-      widget.assistantId,
-    );
+    final assistantProvider = context.watch<AssistantProvider>();
+    final assistant = assistantProvider.getById(widget.assistantId);
     if (assistant == null) {
       // Deleted underneath the page (or opened with no assistant): leave on the
       // next frame instead of keeping a dead page on top of the list.
@@ -177,12 +217,12 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
     final connections = context.watch<HarnessConnectionProvider>();
     final phase = connections.phaseOf(assistant.id);
     final confirming = _confirming || phase == HarnessConnectionPhase.checking;
-    // The status row describes the *stored* connection. While the user edits
-    // the method or a field, the dot is reset by [_onConnectionEdit], so it
+    final hasConnection = assistant.hasHarnessConnection;
+    // The status card describes the *stored* connection. While the user edits
+    // the method or a field, the provider drops the old answer, so the card
     // cannot claim the configuration that is no longer on screen.
-    final connected =
-        phase == HarnessConnectionPhase.connected &&
-        _mode == assistant.harnessConnectionMode;
+    final autoOpen =
+        assistantProvider.harnessAutoOpenAssistantId == assistant.id;
 
     return Scaffold(
       appBar: AppBar(
@@ -233,6 +273,19 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
                   nameController: _nameCtrl,
                   onNameChanged: _onNameChanged,
                 ),
+                if (hasConnection) ...[
+                  const SizedBox(height: 14),
+                  _ConnectionStatusCard(
+                    l10n: l10n,
+                    phase: phase,
+                    failure: connections.failureOf(assistant.id),
+                    latency: connections.latencyOf(assistant.id),
+                    relayed: connections.relayedOf(assistant.id),
+                    relayLabel: connections.relayLabelOf(assistant.id),
+                    onOpen: () => unawaited(_openWebUi(assistant)),
+                    onCheck: () => _checkConnection(assistant),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _ConnectionCard(
                   l10n: l10n,
@@ -241,13 +294,20 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
                   urlController: _urlCtrl,
                   tailcatController: _tailcatCtrl,
                   confirming: confirming,
-                  connected: connected,
                   onFieldChanged: _onConnectionEdit,
                   onConfirm: _confirmConnection,
                   onScan: _mode == HarnessConnectionMode.tailcat && _canScanQr
                       ? _scanTailcat
                       : null,
                 ),
+                if (hasConnection) ...[
+                  const SizedBox(height: 14),
+                  _AutoOpenCard(
+                    l10n: l10n,
+                    value: autoOpen,
+                    onChanged: (value) => unawaited(_setAutoOpen(value)),
+                  ),
+                ],
                 if (_mode == HarnessConnectionMode.tailcat) ...[
                   const SizedBox(height: 14),
                   _TailcatAccessCard(
@@ -362,7 +422,7 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
       // Keep the typed text: the user has to correct it and try again.
       showAppSnackBar(
         context,
-        message: _connectionFailureMessage(l10n, result.failure),
+        message: harnessConnectionFailureMessage(l10n, result.failure),
         type: NotificationType.error,
       );
       return;
@@ -486,31 +546,193 @@ class _HarnessSettingsPageState extends State<HarnessSettingsPage> {
     if (uri.scheme != 'http' && uri.scheme != 'https') return false;
     return uri.host.isNotEmpty;
   }
+}
 
-  static String _connectionFailureMessage(
-    AppLocalizations l10n,
-    HarnessConnectionFailure? failure,
-  ) {
-    switch (failure) {
-      case HarnessConnectionFailure.invalidUrl:
-        return l10n.assistantHarnessInvalidUrl;
-      case HarnessConnectionFailure.missingToken:
-        return l10n.assistantHarnessMissingToken;
-      case HarnessConnectionFailure.rejected:
-        return l10n.assistantHarnessRejected;
-      case HarnessConnectionFailure.unreachable:
-        return l10n.assistantHarnessUnreachable;
-      case HarnessConnectionFailure.apiUnavailable:
-        return l10n.assistantHarnessApiUnavailable;
-      case HarnessConnectionFailure.invalidTailcatAddress:
-        return l10n.assistantHarnessTailcatInvalidAddress;
-      case HarnessConnectionFailure.tailcatUnavailable:
-        return l10n.assistantHarnessTailcatUnavailable;
-      case HarnessConnectionFailure.tailcatUnsupported:
-        return l10n.assistantHarnessTailcatUnsupported;
-      case null:
-        return l10n.assistantHarnessConnectionFailed;
-    }
+/// The measured state of the saved connection: the one place that answers
+/// "is the remote instance there, how fast, and by which path".
+///
+/// It sits above the credential form because it describes what is stored, while
+/// the form below changes it. The refresh action is the explicit re-check; the
+/// card also updates itself when the page opens and after the WebUI returns.
+class _ConnectionStatusCard extends StatelessWidget {
+  const _ConnectionStatusCard({
+    required this.l10n,
+    required this.phase,
+    required this.failure,
+    required this.latency,
+    required this.relayed,
+    required this.relayLabel,
+    required this.onOpen,
+    required this.onCheck,
+  });
+
+  final AppLocalizations l10n;
+  final HarnessConnectionPhase phase;
+  final HarnessConnectionFailure? failure;
+  final Duration? latency;
+  final bool? relayed;
+  final String? relayLabel;
+  final VoidCallback onOpen;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final checking = phase == HarnessConnectionPhase.checking;
+    final connected = phase == HarnessConnectionPhase.connected;
+    final failed = phase == HarnessConnectionPhase.failed;
+    final latencyLabel = latency == null
+        ? null
+        : l10n.assistantHarnessLatencyMs(latency!.inMilliseconds);
+    final pathLabel = harnessPathLabel(l10n, relayed, relayLabel);
+    final metrics = <String>[
+      if (latencyLabel != null) latencyLabel,
+      if (pathLabel != null) pathLabel,
+    ].join(' · ');
+
+    final status = checking
+        ? l10n.assistantHarnessChecking
+        : connected
+        ? l10n.assistantHarnessConnected
+        : failed
+        ? harnessConnectionFailureMessage(l10n, failure)
+        : '—';
+
+    return SectionCard(
+      radius: 14,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.assistantHarnessConnectionStatusTitle,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: AppFontWeights.emphasis,
+                  ),
+                ),
+              ),
+              IosIconButton(
+                key: const Key('harness-check-connection'),
+                icon: Lucide.RefreshCw,
+                size: 18,
+                minSize: 36,
+                enabled: !checking,
+                tooltip: l10n.assistantHarnessCheckConnection,
+                semanticLabel: l10n.assistantHarnessCheckConnection,
+                onTap: onCheck,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            key: connected
+                ? const Key('harness-connected-status')
+                : const Key('harness-connection-status'),
+            children: [
+              if (checking)
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: connected
+                        ? context.appColors.success
+                        : failed
+                        ? cs.error
+                        : cs.outlineVariant,
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  status,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.3,
+                    color: connected
+                        ? cs.onSurface.withValues(alpha: 0.65)
+                        : failed
+                        ? cs.error
+                        : cs.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (connected && metrics.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 17),
+              child: Text(
+                metrics,
+                key: const Key('harness-connection-metrics'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: cs.onSurface.withValues(alpha: 0.5),
+                ),
+              ),
+            ),
+          ],
+          if (connected) ...[
+            const SizedBox(height: 12),
+            _HarnessPrimaryButton(
+              key: const Key('harness-open-webui'),
+              label: l10n.assistantHarnessOpen,
+              busy: false,
+              onTap: onOpen,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The exclusive "open this Harness when Cuplivo starts" choice.
+///
+/// The choice is a device preference, not part of the assistant's identity: it
+/// names one assistant per device, is validated against the live list at load,
+/// and is cleared with the assistant it names.
+class _AutoOpenCard extends StatelessWidget {
+  const _AutoOpenCard({
+    required this.l10n,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final AppLocalizations l10n;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionCard(
+          children: [
+            IosSwitchRow(
+              key: const Key('harness-auto-open-switch'),
+              icon: Lucide.Power,
+              label: l10n.assistantHarnessAutoOpen,
+              value: value,
+              onChanged: onChanged,
+            ),
+          ],
+        ),
+        IosSectionFooter(text: l10n.assistantHarnessAutoOpenHelp),
+      ],
+    );
   }
 }
 
@@ -572,8 +794,7 @@ class _IdentityCard extends StatelessWidget {
 }
 
 /// The connection card: method selector, that method's credential field,
-/// explanation, prove-and-save button and — only while the saved connection is
-/// verified — the connected status line.
+/// explanation and the prove-and-save button.
 class _ConnectionCard extends StatelessWidget {
   const _ConnectionCard({
     required this.l10n,
@@ -582,7 +803,6 @@ class _ConnectionCard extends StatelessWidget {
     required this.urlController,
     required this.tailcatController,
     required this.confirming,
-    required this.connected,
     required this.onFieldChanged,
     required this.onConfirm,
     required this.onScan,
@@ -594,7 +814,6 @@ class _ConnectionCard extends StatelessWidget {
   final TextEditingController urlController;
   final TextEditingController tailcatController;
   final bool confirming;
-  final bool connected;
   final VoidCallback onFieldChanged;
   final VoidCallback onConfirm;
 
@@ -717,41 +936,14 @@ class _ConnectionCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
-          _ConfirmButton(
+          _HarnessPrimaryButton(
             key: const Key('harness-confirm-button'),
             label: confirming
                 ? l10n.assistantHarnessChecking
                 : l10n.assistantHarnessConfirm,
-            confirming: confirming,
+            busy: confirming,
             onTap: onConfirm,
           ),
-          if (connected) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Row(
-                key: const Key('harness-connected-status'),
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: context.appColors.success,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.assistantHarnessConnected,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: cs.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -913,26 +1105,28 @@ class _FilledTextField extends StatelessWidget {
   }
 }
 
-/// Full-width primary action. Shows its progress in place: the request is a
-/// probe of the credential the user just pasted, so the button is where the
-/// waiting happens.
-class _ConfirmButton extends StatefulWidget {
-  const _ConfirmButton({
+/// Full-width primary action with an in-place progress state.
+///
+/// Two actions on this page are primary in their own card: saving a typed
+/// credential (waiting is part of it) and opening the proved WebUI. They share
+/// the same shape so neither has to look like a secondary text link.
+class _HarnessPrimaryButton extends StatefulWidget {
+  const _HarnessPrimaryButton({
     super.key,
     required this.label,
-    required this.confirming,
+    required this.busy,
     required this.onTap,
   });
 
   final String label;
-  final bool confirming;
+  final bool busy;
   final VoidCallback onTap;
 
   @override
-  State<_ConfirmButton> createState() => _ConfirmButtonState();
+  State<_HarnessPrimaryButton> createState() => _HarnessPrimaryButtonState();
 }
 
-class _ConfirmButtonState extends State<_ConfirmButton> {
+class _HarnessPrimaryButtonState extends State<_HarnessPrimaryButton> {
   bool _pressed = false;
 
   void _setPressed(bool value) {
@@ -944,13 +1138,13 @@ class _ConfirmButtonState extends State<_ConfirmButton> {
     final cs = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      enabled: !widget.confirming,
+      enabled: !widget.busy,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: widget.confirming ? null : (_) => _setPressed(true),
-        onTapUp: widget.confirming ? null : (_) => _setPressed(false),
+        onTapDown: widget.busy ? null : (_) => _setPressed(true),
+        onTapUp: widget.busy ? null : (_) => _setPressed(false),
         onTapCancel: () => _setPressed(false),
-        onTap: widget.confirming
+        onTap: widget.busy
             ? null
             : () {
                 Haptics.soft();
@@ -971,7 +1165,7 @@ class _ConfirmButtonState extends State<_ConfirmButton> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.confirming) ...[
+                if (widget.busy) ...[
                   SizedBox(
                     width: 16,
                     height: 16,
@@ -982,12 +1176,17 @@ class _ConfirmButtonState extends State<_ConfirmButton> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  widget.label,
-                  style: TextStyle(
-                    color: cs.onPrimary,
-                    fontSize: 16,
-                    fontWeight: AppFontWeights.semibold,
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: cs.onPrimary,
+                      fontSize: 16,
+                      fontWeight: AppFontWeights.semibold,
+                    ),
                   ),
                 ),
               ],

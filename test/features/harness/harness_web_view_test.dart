@@ -1,3 +1,4 @@
+import 'package:Cuplivo/core/services/harness/harness_web_view_keep_alives.dart';
 import 'package:Cuplivo/features/harness/widgets/harness_web_view.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
@@ -125,7 +126,13 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          home: const Scaffold(body: HarnessWebView(url: _launchUrl)),
+          home: Scaffold(
+            body: HarnessWebView(
+              assistantId: 'unsupported-platform',
+              url: _launchUrl,
+              keepAlives: HarnessWebViewKeepAlives(dispose: (_) async {}),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();

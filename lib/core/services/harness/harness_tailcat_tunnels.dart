@@ -114,6 +114,11 @@ class HarnessTailcatTunnels {
   /// render a link; `null` until [ensureOpen] succeeded.
   Uri? localUriFor(String address) => _open[address]?.localUri;
 
+  /// The path a live tunnel to [address] currently takes, or `null` when no
+  /// tunnel is open or its client cannot report one.
+  Future<HarnessTailcatPath?> pathFor(String address) async =>
+      _open[address]?.ping();
+
   /// Closes [address]'s tunnel, if one is open or opening.
   Future<void> closeAddress(String address) async {
     final opening = _opening.remove(address);

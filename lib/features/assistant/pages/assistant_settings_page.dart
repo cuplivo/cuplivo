@@ -18,6 +18,7 @@ import '../../../shared/widgets/action_sheet.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../group_chat/group_navigation.dart';
 import '../../group_chat/widgets/group_member_list.dart';
+import '../../harness/widgets/harness_connection_copy.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'assistant_settings_edit_page.dart';
 import '../widgets/assistant_copy_dialog.dart';
@@ -412,8 +413,16 @@ class _AssistantCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final connected =
-        item.isDeepSeekHarness && (connections?.isConnected(item.id) ?? false);
+    // Only a configured row can have a page to open; an answer left by a
+    // failed edit to an unsaved harness must not read as its status.
+    final phase = item.isDeepSeekHarness && item.hasHarnessConnection
+        ? (connections?.phaseOf(item.id) ?? HarnessConnectionPhase.unknown)
+        : HarnessConnectionPhase.unknown;
+    final connected = phase == HarnessConnectionPhase.connected;
+    final unreachable = phase == HarnessConnectionPhase.failed;
+    final latency = item.isDeepSeekHarness
+        ? connections?.latencyOf(item.id)
+        : null;
 
     final baseBg = context.appColors.surfaceCard;
     final content = _TactileCard(
@@ -477,7 +486,9 @@ class _AssistantCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             item.isDeepSeekHarness
-                                ? l10n.assistantHarnessRemoteSubtitle
+                                ? (unreachable
+                                      ? l10n.assistantHarnessOffline
+                                      : l10n.assistantHarnessRemoteSubtitle)
                                 : (promptPreview.isEmpty
                                       ? l10n.assistantSettingsNoPromptPlaceholder
                                       : promptPreview),
@@ -485,7 +496,9 @@ class _AssistantCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
-                              color: cs.onSurface.withValues(alpha: 0.7),
+                              color: unreachable
+                                  ? cs.error.withValues(alpha: 0.8)
+                                  : cs.onSurface.withValues(alpha: 0.7),
                               height: 1.25,
                             ),
                           ),
@@ -493,13 +506,43 @@ class _AssistantCard extends StatelessWidget {
                       ),
                     ),
                     if (connected) ...[
+                      if (latency != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.assistantHarnessLatencyMs(
+                            latency.inMilliseconds,
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       Container(
+                        key: const Key('harness-connected-dot'),
                         width: 9,
                         height: 9,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: context.appColors.success,
+                        ),
+                      ),
+                    ] else if (unreachable) ...[
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: harnessConnectionFailureMessage(
+                          l10n,
+                          connections?.failureOf(item.id),
+                        ),
+                        child: Container(
+                          key: const Key('harness-unreachable-dot'),
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cs.error,
+                          ),
                         ),
                       ),
                     ],

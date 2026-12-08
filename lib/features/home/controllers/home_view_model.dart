@@ -185,6 +185,9 @@ class HomeViewModel extends ChangeNotifier {
     _chatActions.onGroupDirectorFallback = (conversationId) {
       onWarning?.call('group_director_fallback');
     };
+    // A group round asks this at every reply boundary: a message the user sent
+    // while the round was speaking gets that boundary, not the round's end.
+    _chatActions.hasQueuedUserInput = _hasQueuedUserInput;
     _chatService.contextCompression.isConversationBusy = _isConversationBusy;
     _chatService.contextCompression.isInputPaused =
         _pausedQueuedInputs.contains;
@@ -1126,8 +1129,31 @@ class HomeViewModel extends ChangeNotifier {
   /// when a turn may land.
   void enqueueQueuedTurn(QueuedTurn turn) {
     (_queue[turn.conversationId] ??= <QueuedTurn>[]).add(turn);
+    // A user message that arrives while a group round is speaking interrupts
+    // it: the round finishes the reply in flight and hands the conversation to
+    // this message, or drops a director decision it is waiting on. A message
+    // that arrives while no round runs is ordinary queue work.
+    if (turn is QueuedUserInput) {
+      _chatActions.requestGroupRoundInterrupt(turn.conversationId);
+    }
     notifyListeners();
     unawaited(_drainQueuedInputIfReady(turn.conversationId));
+  }
+
+  /// Whether a user message is waiting in [conversationId]'s queue.
+  ///
+  /// The group round's boundary check. A delegation's result is not a user
+  /// message and never makes a round yield; a paused queue cannot be delivered
+  /// yet, so it does not either. While the drain is taking the head, that head
+  /// is being started as its own turn and must not count as waiting — asking
+  /// would otherwise end the round that head just opened.
+  bool _hasQueuedUserInput(String conversationId) {
+    if (_pausedQueuedInputs.contains(conversationId)) return false;
+    if (_drainingQueuedInputs.contains(conversationId)) return false;
+    if (_chatService.contextCompression.blocksSending(conversationId)) {
+      return false;
+    }
+    return _queue[conversationId]?.firstOrNull is QueuedUserInput;
   }
 
   /// Whether the turn running in [conversationId] should end at its next step
@@ -1149,8 +1175,7 @@ class HomeViewModel extends ChangeNotifier {
     }
     if (_chatActions.isGroupRoundLoading(conversationId)) return false;
     if (_hasPendingMail(conversationId)) return true;
-    final head = _queue[conversationId]?.firstOrNull;
-    return head is QueuedUserInput;
+    return _hasQueuedUserInput(conversationId);
   }
 
   /// Starts the turn a handoff ended the previous one for.

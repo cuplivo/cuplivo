@@ -21353,7 +21353,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupChatMaxTurnsSubtitle =>
-      'How many members may reply to one message';
+      'How many replies one round may produce';
 
   @override
   String get groupChatMaxTurnsTitle => 'Replies per round';

@@ -37038,10 +37038,10 @@ abstract class AppLocalizations {
   /// **'Invite assistants'**
   String get groupChatInvite;
 
-  /// Explanation under the replies-per-round setting.
+  /// Explanation under the replies-per-round setting. The number counts replies, not members: the same member may reply more than once.
   ///
   /// In en, this message translates to:
-  /// **'How many members may reply to one message'**
+  /// **'How many replies one round may produce'**
   String get groupChatMaxTurnsSubtitle;
 
   /// Setting label: the most member replies one round may produce.

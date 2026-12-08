@@ -17,8 +17,9 @@ class GroupChat {
     required this.updatedAt,
   });
 
-  /// Speakers one round may take, inclusive. A round stops when the director
-  /// ends it, when it runs out of members, or at this cap.
+  /// Replies one round may contain, inclusive. A round stops when the director
+  /// ends it or at this cap; the same member may contribute more than once, so
+  /// the cap is not clamped to the member count.
   static const int minSpeakerTurns = 1;
   static const int maxSpeakerTurnsLimit = 6;
   static const int defaultMaxSpeakerTurns = 3;

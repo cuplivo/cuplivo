@@ -655,6 +655,30 @@ class ChatActions {
   /// Conversations whose round the user stopped (or whose group was deleted).
   final Set<String> _cancelledGroupRounds = <String>{};
 
+  /// Conversations where a queued user message asked the round to yield.
+  ///
+  /// This is a property of the running round, not of the queue: it is raised
+  /// when the user sends during a round and cleared when that round ends, so a
+  /// message enqueued while no round runs can never end the next one. The flag
+  /// alone never stops a round — [_groupRoundShouldStop] also asks whether the
+  /// message is still queued, so cancelling the queued message lets the round
+  /// carry on.
+  final Set<String> _groupRoundInterrupts = <String>{};
+
+  /// Conversations whose round is waiting on the director right now.
+  ///
+  /// The director registers its request under the conversation id, the same key
+  /// a speaker's stream uses, so an interrupt may only abort the HTTP request
+  /// while no speaker is streaming.
+  final Set<String> _groupRoundDeciding = <String>{};
+
+  /// Whether a user message is waiting in [conversationId]'s queue.
+  ///
+  /// The round asks this at each reply boundary — the queue owns delivery, the
+  /// round only decides when to yield. Set by the host; a round without it
+  /// (tests, reduced trees) never yields to the queue.
+  bool Function(String conversationId)? hasQueuedUserInput;
+
   /// Turn waiters, keyed by conversation: one turn runs at a time, and the
   /// round awaits the one it started.
   final Map<String, Completer<void>> _turnWaiters = <String, Completer<void>>{};
@@ -682,6 +706,33 @@ class ChatActions {
   /// typing". Anything that would start a second writer has to read it.
   bool isGroupRoundLoading(String conversationId) =>
       _roundLoadingConversations.contains(conversationId);
+
+  /// End the running round at its next reply boundary, because the user queued
+  /// a message while it was speaking.
+  ///
+  /// The round does not stop mid-reply: the message is delivered after the
+  /// reply the user was watching when they sent it. Between replies, while the
+  /// director is deciding, the decision is void — its request is aborted so a
+  /// call already paid for is not also waited out — and the round ends without
+  /// another reply. The host drains the queue when the round finishes, the same
+  /// way a stopped round hands its queue over.
+  ///
+  /// Cancelling the queued message before the boundary withdraws the request:
+  /// the round keeps going (and re-asks a director decision the abort voided).
+  ///
+  /// A no-op when no round is loading: a message queued outside a round is
+  /// ordinary work for the next send, never an interrupt of one that has not
+  /// started.
+  void requestGroupRoundInterrupt(String conversationId) {
+    if (!_roundLoadingConversations.contains(conversationId)) return;
+    _groupRoundInterrupts.add(conversationId);
+    if (_groupRoundDeciding.contains(conversationId)) {
+      // Abort the request the director is blocked on. The round re-reads the
+      // interrupt right after the decision returns and breaks, so whatever the
+      // aborted call had already captured is discarded.
+      ChatApiService.cancelRequest(conversationId);
+    }
+  }
 
   /// Send one user message into a group conversation and start a round.
   ///
@@ -736,8 +787,11 @@ class ChatActions {
       }
     } catch (error) {
       // The round claim is raised by now: a failed append has to give it back,
-      // or every later send queues behind a round that never started.
+      // or every later send queues behind a round that never started. The
+      // interrupt latch belongs to that aborted round too: leaving it set would
+      // make the next round yield before its first decision.
       _roundLoadingConversations.remove(conversation.id);
+      _groupRoundInterrupts.remove(conversation.id);
       _setConversationLoading(conversation.id, false);
       return ChatActionResult.error(error.toString());
     }
@@ -824,6 +878,9 @@ class ChatActions {
   /// round has finished, failed or been cancelled.
   void _claimGroupRound(String conversationId) {
     _cancelledGroupRounds.remove(conversationId);
+    // A new round starts with no interrupt of its own. Any message still queued
+    // behind it is picked up by the reply-boundary check, not by this latch.
+    _groupRoundInterrupts.remove(conversationId);
     _roundLoadingConversations.add(conversationId);
     _setConversationLoading(conversationId, true);
     // The loading guard now owns re-entry exclusion for this conversation.
@@ -847,6 +904,8 @@ class ChatActions {
       ).whenComplete(() {
         _roundLoadingConversations.remove(conversation.id);
         _cancelledGroupRounds.remove(conversation.id);
+        _groupRoundInterrupts.remove(conversation.id);
+        _groupRoundDeciding.remove(conversation.id);
         _setConversationLoading(conversation.id, false);
         onGroupRoundFinished?.call(conversation.id);
       }),
@@ -880,35 +939,57 @@ class ChatActions {
           if (message.id != userMessage.id) message,
         userMessage,
       ];
-      // One reply per member per round, so a configured limit above the member
-      // count could never be reached: clamping here keeps the number the
-      // director is told about truthful.
-      final turnLimit = group.speakerTurnLimit < members.length
-          ? group.speakerTurnLimit
-          : members.length;
+      // The group's reply budget is the whole cap. It used to be clamped to the
+      // member count because a member could speak only once; a member may speak
+      // again now, so the configured number is the only ceiling and the only
+      // thing that stops a round from talking forever.
+      final turnLimit = group.speakerTurnLimit;
+
+      Future<GroupDirectorDecision> askDirector(int remaining) async {
+        _groupRoundDeciding.add(conversation.id);
+        try {
+          return await director.decide(
+            group: group,
+            members: members,
+            transcript: transcript,
+            resolve: resolveAssistant,
+            remainingTurns: remaining,
+            // Stop and an interrupting message are both answers for this round:
+            // a decision still in flight must not be retried after one lands…
+            isCancelled: () => _groupRoundShouldStop(conversation.id),
+            // …and the request itself is registered under the conversation, so
+            // the stop (or the interrupt) aborts it instead of leaving the round
+            // loading for up to the decision timeout.
+            requestId: conversation.id,
+          );
+        } finally {
+          _groupRoundDeciding.remove(conversation.id);
+        }
+      }
+
       for (var turn = 0; turn < turnLimit; turn++) {
-        if (isGroupRoundCancelled(conversation.id)) break;
+        if (_groupRoundShouldStop(conversation.id)) break;
         final remaining = turnLimit - turn;
-        final decision = await director.decide(
-          group: group,
-          members: members,
-          transcript: transcript,
-          spokeThisRound: spokeThisRound,
-          resolve: resolveAssistant,
-          remainingTurns: remaining,
-          // Stop is the user's answer for this round: a decision still in
-          // flight must not be retried after it lands…
-          isCancelled: () => isGroupRoundCancelled(conversation.id),
-          // …and the request itself is registered under the conversation, so
-          // Stop aborts it instead of leaving the round loading for up to the
-          // decision timeout.
-          requestId: conversation.id,
-        );
-        if (isGroupRoundCancelled(conversation.id)) break;
+        var decision = await askDirector(remaining);
+        // The director's answer is void when the round was interrupted while it
+        // was being decided: no reply follows from a decision the user already
+        // superseded with a message of their own.
+        if (_groupRoundShouldStop(conversation.id)) break;
+        if (decision is GroupDirectorUnavailable &&
+            decision.failure == 'cancelled') {
+          // The request was aborted for an interrupt whose message the user
+          // then cancelled from the queue: nothing holds this round any more,
+          // so ask again instead of ending a round nobody asked to end.
+          decision = await askDirector(remaining);
+          if (_groupRoundShouldStop(conversation.id)) break;
+        }
 
         Assistant? speaker;
         switch (decision) {
           case GroupDirectorSpeak(:final assistantId):
+            // A member may be picked again; the director reads the transcript
+            // and the prompt asks it to prefer someone else, so a repeat is a
+            // decision, not a mistake to overturn here.
             for (final member in members) {
               if (member.id == assistantId) {
                 speaker = member;
@@ -949,6 +1030,12 @@ class ChatActions {
         // A fallback round answers once by design: there is no director to stop
         // it, and repeating the first member forever is not a group chat.
         if (decision is GroupDirectorUnavailable) break;
+        // The next boundary is the reply the user was watching when they sent.
+        // A message queued before this round opened (behind the one that opened
+        // it) gets the same treatment: one queued message per reply, which is
+        // the cadence a 1:1 turn has. The queue itself delivers; the round only
+        // stops taking replies.
+        if (hasQueuedUserInput?.call(conversation.id) ?? false) break;
       }
     } catch (error, stackTrace) {
       FlutterLogger.log(
@@ -956,6 +1043,21 @@ class ChatActions {
         tag: 'GroupChat',
       );
     }
+  }
+
+  /// Whether the round should not ask for another reply.
+  ///
+  /// Two different facts share the stop: the user pressed Stop (the round is
+  /// over for good) and the user sent a message while the round was speaking
+  /// (the round yields, and the queue opens the next one). The second one only
+  /// counts while the message is still queued: cancelling it from the queued bar
+  /// withdraws the request, so a round the user no longer interrupted keeps
+  /// talking. A host that cannot answer the queue question (reduced trees, tests)
+  /// makes the latch final, which is the conservative reading.
+  bool _groupRoundShouldStop(String conversationId) {
+    if (isGroupRoundCancelled(conversationId)) return true;
+    if (!_groupRoundInterrupts.contains(conversationId)) return false;
+    return hasQueuedUserInput?.call(conversationId) ?? true;
   }
 
   /// Stop a round at the next safe point and cancel whatever is streaming now.
@@ -1020,10 +1122,11 @@ class ChatActions {
       includeFollowingAssistant: true,
     );
 
-    // Stop can land inside the two reads above. Without this check the turn
-    // would create a placeholder and generate a whole reply after the round was
-    // stopped, because nothing is streaming yet for Stop to cancel.
-    if (isGroupRoundCancelled(conversation.id)) return null;
+    // Stop (and a message that interrupted the round) can land inside the two
+    // reads above. Without this check the turn would create a placeholder and
+    // generate a whole reply after the round was stopped, because nothing is
+    // streaming yet for Stop to cancel.
+    if (_groupRoundShouldStop(conversation.id)) return null;
 
     late final ChatMessage assistantMessage;
     String? runId;

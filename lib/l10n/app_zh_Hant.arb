@@ -6151,7 +6151,7 @@
   "groupChatDirectorSubtitle": "選擇下一位發言者的模型，建議選擇快速且低成本的模型",
   "groupChatDirectorTitle": "導演模型",
   "groupChatInvite": "邀請助手",
-  "groupChatMaxTurnsSubtitle": "一則訊息最多由幾位成員回覆",
+  "groupChatMaxTurnsSubtitle": "一輪最多可以產生幾條回覆",
   "groupChatMaxTurnsTitle": "每輪最多發言",
   "groupChatMembers": "成員",
   "groupChatMembersEmpty": "尚無成員",

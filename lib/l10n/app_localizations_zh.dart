@@ -20117,7 +20117,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get groupChatInvite => '邀请助手';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+  String get groupChatMaxTurnsSubtitle => '一轮最多可以产生几条回复';
 
   @override
   String get groupChatMaxTurnsTitle => '每轮最多发言';
@@ -40753,7 +40753,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get groupChatInvite => '邀请助手';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+  String get groupChatMaxTurnsSubtitle => '一轮最多可以产生几条回复';
 
   @override
   String get groupChatMaxTurnsTitle => '每轮最多发言';
@@ -61457,7 +61457,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get groupChatInvite => '邀請助手';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '一則訊息最多由幾位成員回覆';
+  String get groupChatMaxTurnsSubtitle => '一輪最多可以產生幾條回覆';
 
   @override
   String get groupChatMaxTurnsTitle => '每輪最多發言';

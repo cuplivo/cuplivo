@@ -33,7 +33,17 @@ class PluginProvider extends ChangeNotifier {
     this.writeSyncRow,
     this.modelBindings,
     this.llm,
+    this.providerNameOf,
+    this.assistantNameOf,
   }) : _assets = assets ?? rootBundle.load;
+
+  /// Display names for the usage ledger. The event carries ids — the same ids
+  /// that survive a rename — so the panel would otherwise list a provider and
+  /// an assistant by their internal keys. Injected because resolving them means
+  /// reading settings and the assistant list, which the plugin layer must not
+  /// reach into on its own. Null leaves the ids as they are.
+  final String? Function(String providerId)? providerNameOf;
+  final String? Function(String assistantId)? assistantNameOf;
 
   /// Writes or removes the business row that tells a peer this plugin exists
   /// — the row is immediate; the folder travels on the next sync cycle. A
@@ -201,16 +211,46 @@ class PluginProvider extends ChangeNotifier {
   Future<void> _recordUsage(PluginUsageEvent event) async {
     final directory = _directory;
     if (directory == null) return;
+    final labelled = _withNames(event);
     for (final pluginId in _usageRecipients) {
       final ledger = _ledgerFor(pluginId);
       try {
-        await ledger.append(event);
+        await ledger.append(labelled);
         await _pruneOnce(pluginId, ledger, event.at);
       } catch (failure) {
         // A plugin that cannot take the record must not break the others.
         debugPrint('plugin $pluginId: usage append failed: $failure');
       }
     }
+  }
+
+  /// One record with the display names it will carry into the ledger.
+  ///
+  /// Resolved once, at write time: a ledger is history, and a history that
+  /// renames itself whenever a provider or an assistant is renamed is not one.
+  PluginUsageEvent _withNames(PluginUsageEvent event) {
+    final provider = providerNameOf?.call(event.providerId);
+    final assistantId = event.assistantId;
+    final assistant = assistantId == null
+        ? null
+        : assistantNameOf?.call(assistantId);
+    if (provider == null && assistant == null) return event;
+    return PluginUsageEvent(
+      at: event.at,
+      providerId: event.providerId,
+      providerName: provider ?? event.providerName,
+      modelId: event.modelId,
+      modelName: event.modelName,
+      assistantId: assistantId,
+      assistantName: assistant ?? event.assistantName,
+      conversationId: event.conversationId,
+      conversationTitle: event.conversationTitle,
+      inputTokens: event.inputTokens,
+      outputTokens: event.outputTokens,
+      cacheReadTokens: event.cacheReadTokens,
+      cacheWriteTokens: event.cacheWriteTokens,
+      totalTokens: event.totalTokens,
+    );
   }
 
   Future<void> refresh() async {
@@ -473,6 +513,9 @@ class PluginProvider extends ChangeNotifier {
         );
       },
       openPanel: (pluginId) => openPanel?.call(pluginId),
+      // The page writes its own copy; only the host knows which language the
+      // app is showing, and it can change while a page is loaded.
+      locale: () => locale,
     );
   }
 

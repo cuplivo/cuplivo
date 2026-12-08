@@ -32,6 +32,7 @@ class PluginCapabilityGate {
     void Function(String message)? log,
     this.complete,
     this.openPanel,
+    this.locale,
   }) : _log = log ?? debugPrint;
 
   final String pluginId;
@@ -49,6 +50,13 @@ class PluginCapabilityGate {
   /// Opens the plugin's own page, for an action that produced something worth
   /// looking at. Null in a surface with nowhere to push a page.
   final void Function()? openPanel;
+
+  /// The app's UI language, so a page can write its own copy in it.
+  ///
+  /// A function, not a value: the user can switch language without restarting,
+  /// and a page reads it at every render. Null means nothing is wired; the
+  /// clock then reports `en` rather than inventing a locale.
+  final String Function()? locale;
 
   static const String _notImplemented = 'not implemented yet';
 
@@ -78,6 +86,10 @@ class PluginCapabilityGate {
           'beijingHour': beijing.hour,
           'beijingMinute': beijing.minute,
           'beijingWeekday': beijing.weekday,
+          // A plugin page renders its own copy; the app's language is the one
+          // thing only the host knows. Same call as the calendar, because a
+          // page that draws text needs both at the same moment.
+          'locale': locale?.call() ?? 'en',
         },
       };
     }),

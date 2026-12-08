@@ -29,6 +29,7 @@ class PluginWebClient implements PluginRenderer {
     this.limit,
     this.complete,
     this.openPanel,
+    this.locale,
     this.log,
   }) {
     _pool = PluginRuntimePool(limit: limit, create: _create);
@@ -51,6 +52,11 @@ class PluginWebClient implements PluginRenderer {
   final Future<String?> Function(String pluginId, String prompt, String? role)?
   complete;
   final void Function(String pluginId)? openPanel;
+
+  /// The app's UI language, handed to every page (see `clock`). A function so a
+  /// language switch reaches a page without restarting its document.
+  final String Function()? locale;
+
   final void Function(String pluginId, String message)? log;
 
   late final PluginRuntimePool _pool;
@@ -126,6 +132,7 @@ class PluginWebClient implements PluginRenderer {
         log: (message) => log?.call(pluginId, message),
         complete: complete,
         openPanel: openPanel == null ? null : () => openPanel!(pluginId),
+        locale: locale,
       ),
       view: view,
       timeout: timeout,

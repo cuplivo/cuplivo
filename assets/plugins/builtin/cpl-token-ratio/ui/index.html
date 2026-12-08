@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>用量统计</title>
+<title>Usage</title>
 <style>
   :root{
     --bg:#0f1115;--card:#151922;--fg:#dbe2ee;--sec:#a9b2c5;--mut:#8b94a8;
@@ -15,31 +15,41 @@
     padding:12px 12px 24px;-webkit-text-size-adjust:100%}
   .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
   .tot .k{font-size:12px;color:var(--mut)}
-  .tot .v{font-size:18px;font-weight:600}
-  .chips{display:flex;gap:8px;margin-bottom:12px}
+  .tot .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  /* The two dimensions wrap: German and Russian labels are long enough to
+     overflow a 320 px pane on one line. */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
   .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
   .chip.on{background:rgba(79,140,255,.16);border-color:rgba(79,140,255,.5);color:#cfe0ff}
   .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
   .r1{display:flex;align-items:baseline;gap:8px}
-  .nm{font-size:13.5px;font-weight:600}
-  .pv{font-size:11px;color:var(--mut)}
-  .amt{margin-left:auto;font-size:12.5px;color:var(--sec);font-variant-numeric:tabular-nums}
-  .big{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:7px}
-  .big .a{color:var(--ok)}.big .b{color:var(--blue)}.big .c{color:var(--violet)}
-  .lab{margin-top:3px;font-size:10.5px;display:flex;gap:12px}
-  .lab .hit{color:var(--ok)}.lab .miss{color:var(--blue)}.lab .out{color:var(--violet)}
-  .season{margin-top:7px;font-size:11px;color:var(--mut)}
+  /* A long provider or model name ellipsises; the amount never shrinks. */
+  .nm{font-size:13.5px;font-weight:600;min-width:0;overflow:hidden;
+      text-overflow:ellipsis;white-space:nowrap}
+  .pv{font-size:11px;color:var(--mut);flex:none}
+  .amt{margin-left:auto;font-size:12.5px;color:var(--sec);font-variant-numeric:tabular-nums;flex:none}
+  /* One row, one item (命中 / 未命中 / 输出): the numbers used to sit on their
+     own line with the labels underneath, and the two never lined up. */
+  .ratio{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;
+    font-size:11.5px;color:var(--sec);font-variant-numeric:tabular-nums}
+  .ratio span{display:inline-flex;align-items:center;gap:5px}
+  .ratio b{font-size:12.5px;font-weight:600}
+  .sw{width:7px;height:7px;border-radius:2px;display:inline-block;flex:none}
+  .hit{color:var(--ok)}.miss{color:var(--blue)}.out{color:var(--violet)}
+  .season{margin-top:8px;font-size:11px;color:var(--mut)}
   .sub{margin:2px 0 9px 12px;border-left:1px solid var(--line);padding-left:10px}
   .sub .row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sec);padding:4px 0}
+  .sub .row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sub .row .amt{font-size:11.5px}
-  .empty{color:var(--mut);font-size:12.5px;padding:16px 2px}
+  .empty{color:var(--mut);font-size:12.5px;padding:16px 2px;line-height:1.6}
+  .empty .detail{display:block;margin-top:4px;font-size:11px;opacity:.75;word-break:break-word}
 </style>
 </head>
 <body>
-<div class="tot"><span class="k">今日</span><span class="v" id="total">—</span><span class="k">tokens</span></div>
+<div class="tot"><span class="k" id="todayLabel">—</span><span class="v" id="total">—</span><span class="k">tokens</span></div>
 <div class="chips">
-  <span class="chip on" data-dim="provider">按供应商</span>
-  <span class="chip" data-dim="assistant">按助手</span>
+  <span class="chip on" data-dim="provider" id="chipProvider">—</span>
+  <span class="chip" data-dim="assistant" id="chipAssistant">—</span>
 </div>
 <div id="list"></div>
 
@@ -49,10 +59,49 @@
   // Instances). `cuplivo` is the same bridge the slot code uses, so the panel
   // and the footer read one ledger through one gate.
   var now = null;
+  var day = '';
+  var dim = 'provider';
+  var selected = null;
+  var records = [];
+  var loaded = false;
+
+  // Copy lives here, not in the ledger: a page renders its own words, and the
+  // host only says which language the app is showing (clock.locale).
+  var T = {
+    zh: {
+      today: '今日', byProvider: '按供应商', byAssistant: '按助手',
+      hit: '命中', miss: '未命中', out: '输出',
+      peak: '峰价', valley: '谷价', switchIn: function (c) { return c + ' 后切换'; },
+      loading: '正在读取…',
+      empty: '今天还没有记录。产生一次回复后这里就会有数字。',
+      readFailed: '读不到账本',
+      unknownProvider: '未知供应商', unknownAssistant: '未知助手',
+      unnamedConversation: '未命名会话', noModel: '未标注模型'
+    },
+    en: {
+      today: 'Today', byProvider: 'By provider', byAssistant: 'By assistant',
+      hit: 'Cache hits', miss: 'Misses', out: 'Output',
+      peak: 'Peak', valley: 'Off-peak', switchIn: function (c) { return 'switches in ' + c; },
+      loading: 'Reading…',
+      empty: 'No usage yet today. Send a message and the numbers appear here.',
+      readFailed: 'Could not read the ledger',
+      unknownProvider: 'Unknown provider', unknownAssistant: 'Unknown assistant',
+      unnamedConversation: 'Untitled chat', noModel: 'No model recorded'
+    }
+  };
+  var text = T.en;
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
 
   function fmt(n) {
-    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
-    if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+    // 999,999 used to read "1000K" while 1,000,000 read "1.0M"; rounding to the
+    // next unit before choosing one keeps the step at the boundary.
+    if (n >= 999500) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 999.5) return Math.round(n / 1e3) + 'K';
     return String(Math.floor(n));
   }
 
@@ -73,6 +122,10 @@
     if (base <= 0) return ['0.00', '0.00', '0.00'];
     function f(x) {
       if (x <= 0) return '0.00';
+      // A ratio is not a quantity: past three digits the exact value stops
+      // meaning anything, and a long one used to push the card out of a 320 px
+      // pane.
+      if (x >= 1000) return '999+';
       var d = Math.max(0, Math.min(4, 2 - Math.floor(Math.log10(x))));
       var s = x.toFixed(d);
       return parseFloat(s) === 0 ? '<0.0001' : s;
@@ -91,9 +144,9 @@
     return (b.min >= 540 && b.min < 720) || (b.min >= 840 && b.min < 1080);
   }
   function nextFlip(ms) {
-    var now = isPeak(ms);
+    var start = isPeak(ms);
     for (var i = 1; i <= 8 * 24 * 60; i++) {
-      if (isPeak(ms + i * 60000) !== now) return i * 60 * 1000;
+      if (isPeak(ms + i * 60000) !== start) return i * 60 * 1000;
     }
     return null;
   }
@@ -105,22 +158,36 @@
     return m + 'm';
   }
 
-  var dim = 'provider';
-  var selected = null;
-  var records = [];
+  function providerName(r) { return r.providerName || r.provider || text.unknownProvider; }
+  function assistantName(r) { return r.assistantName || r.assistant || text.unknownAssistant; }
+  function conversationName(r) {
+    return r.conversationTitle || r.conversation || text.unnamedConversation;
+  }
 
   function groupKey(r) {
-    if (dim === 'provider') return (r.provider || '未知供应商') + '\u0000' + (r.model || '');
-    return (r.assistant || '未知助手') + '\u0000' + (r.conversation || '');
+    if (dim === 'provider') return providerName(r) + '\u0000' + (r.model || '');
+    return assistantName(r) + '\u0000' + (r.assistant || '');
+  }
+
+  function listPlaceholder(message, detail) {
+    document.getElementById('list').innerHTML =
+      '<div class="empty">' + esc(message) +
+      (detail ? '<span class="detail">' + esc(detail) + '</span>' : '') + '</div>';
   }
 
   function render() {
     var all = sum(records);
-    document.getElementById('total').textContent = fmt(all.total);
+    document.getElementById('todayLabel').textContent = text.today;
+    document.getElementById('chipProvider').textContent = text.byProvider;
+    document.getElementById('chipAssistant').textContent = text.byAssistant;
+    document.getElementById('total').textContent = loaded ? fmt(all.total) : '—';
+
+    var filtered = records.filter(function (r) {
+      return !(selected && dim === 'assistant' && assistantName(r) !== selected);
+    });
 
     var groups = {};
-    records.forEach(function (r) {
-      if (selected && dim === 'assistant' && r.assistant !== selected) return;
+    filtered.forEach(function (r) {
       var k = groupKey(r);
       (groups[k] = groups[k] || []).push(r);
     });
@@ -131,7 +198,7 @@
 
     var list = document.getElementById('list');
     if (!keys.length) {
-      list.innerHTML = '<div class="empty">今天还没有记录。产生一次回复后这里就会有数字。</div>';
+      listPlaceholder(loaded ? text.empty : text.loading, '');
       return;
     }
 
@@ -140,35 +207,38 @@
       var rs = groups[k], t = sum(rs), p = parts(t);
       var name = k.split('\u0000')[0];
       var share = all.total > 0 ? Math.round(t.total / all.total * 100) : 0;
-      var out =
-        '<div class="card" data-key="' + name + '">' +
-        '<div class="r1"><span class="nm">' + name + '</span>' +
+      var sub = {};
+      rs.forEach(function (r) {
+        var sk = dim === 'provider' ? (r.model || text.noModel) : conversationName(r);
+        sub[sk] = (sub[sk] || 0) + (Number(r.total) || 0);
+      });
+      var subKeys = Object.keys(sub).sort(function (a, b) { return sub[b] - sub[a]; });
+      return '<div class="card" data-key="' + esc(name) + '">' +
+        '<div class="r1"><span class="nm">' + esc(name) + '</span>' +
         (share > 0 ? '<span class="pv">' + share + '%</span>' : '') +
         '<span class="amt">' + fmt(t.total) + '</span></div>' +
-        '<div class="big"><span class="a">' + p[0] + '</span> : <span class="b">' + p[1] +
-        '</span> : <span class="c">' + p[2] + '</span></div>' +
-        '<div class="lab"><span class="hit">命中</span><span class="miss">未命中</span>' +
-        '<span class="out">输出</span></div>' +
-        '<div class="season">' + (peak ? '峰价' : '谷价') + ' · ' +
-        countdown(nextFlip(now)) + ' 后切换</div></div>';
-      var subs = {};
-      rs.forEach(function (r) {
-        var sk = dim === 'provider' ? (r.model || '未标注模型') : (r.conversation || '未命名会话');
-        subs[sk] = (subs[sk] || 0) + (Number(r.total) || 0);
-      });
-      var subKeys = Object.keys(subs).sort(function (a, b) { return subs[b] - subs[a]; });
-      if (subKeys.length > 1) {
-        out += '<div class="sub">' + subKeys.map(function (sk) {
-          return '<div class="row"><span>' + sk + '</span><span class="amt">' +
-            fmt(subs[sk]) + '</span></div>';
-        }).join('') + '</div>';
-      }
-      return out;
+        '<div class="ratio">' +
+        '<span><i class="sw" style="background:var(--ok)"></i>' + esc(text.hit) +
+        ' <b class="hit">' + p[0] + '</b></span>' +
+        '<span><i class="sw" style="background:var(--blue)"></i>' + esc(text.miss) +
+        ' <b class="miss">' + p[1] + '</b></span>' +
+        '<span><i class="sw" style="background:var(--violet)"></i>' + esc(text.out) +
+        ' <b class="out">' + p[2] + '</b></span></div>' +
+        (subKeys.length > 1
+          ? '<div class="sub">' + subKeys.map(function (sk) {
+              return '<div class="row"><span class="name">' + esc(sk) + '</span>' +
+                '<span class="amt">' + fmt(sub[sk]) + '</span></div>';
+            }).join('') + '</div>'
+          : '') +
+        '<div class="season">' + esc(peak ? text.peak : text.valley) + ' · ' +
+        esc(text.switchIn(countdown(nextFlip(now)))) + '</div>' +
+        '</div>';
     }).join('');
 
     list.innerHTML = html;
     Array.prototype.forEach.call(list.querySelectorAll('.card'), function (el) {
       el.addEventListener('click', function () {
+        if (dim !== 'assistant') return;
         var key = el.getAttribute('data-key');
         selected = selected === key ? null : key;
         render();
@@ -178,10 +248,10 @@
 
   // A day is written in shards because one file is capped; read them until the
   // next one is missing.
-  async function loadDay(day) {
+  async function loadDay(which) {
     var out = [];
     for (var shard = 1; shard < 50; shard++) {
-      var key = shard === 1 ? 'ledger/' + day + '.json' : 'ledger/' + day + '-' + shard + '.json';
+      var key = shard === 1 ? 'ledger/' + which + '.json' : 'ledger/' + which + '-' + shard + '.json';
       var chunk = await cuplivo.store('get', key);
       if (!Array.isArray(chunk) || !chunk.length) break;
       chunk.forEach(function (r) { out.push(r); });
@@ -189,12 +259,33 @@
     return out;
   }
 
-  async function start() {
+  async function refresh() {
     var clock = await cuplivo.clock();
+    text = String(clock.locale || 'en').toLowerCase().indexOf('zh') === 0 ? T.zh : T.en;
     now = clock.epochMs || Date.now();
-    records = await loadDay(clock.localDate || '');
+    var nextDay = clock.localDate || '';
+    if (nextDay !== day || !loaded) {
+      day = nextDay;
+      records = await loadDay(day);
+      loaded = true;
+    }
     render();
   }
+
+  // The panel can stay open across a price boundary, so the clock is re-read
+  // on a timer instead of once at open: a countdown frozen at "2h 14m" is a
+  // number that is silently wrong.
+  setInterval(function () {
+    if (!now) return;
+    now += 30000;
+    render();
+  }, 30000);
+  // The totals move only when the host writes a record; five minutes is soon
+  // enough for a panel, and it keeps the shard reads off the main path.
+  setInterval(function () {
+    if (!loaded) return;
+    refresh().catch(function () {});
+  }, 300000);
 
   document.querySelectorAll('.chip').forEach(function (chip) {
     chip.addEventListener('click', function () {
@@ -206,9 +297,16 @@
     });
   });
 
-  start().catch(function (error) {
-    document.getElementById('list').innerHTML =
-      '<div class="empty">读不到账本：' + String(error && error.message ? error.message : error) + '</div>';
+  // Something has to be on screen before the first host call returns, or the
+  // panel opens as a blank rectangle with a title bar above it.
+  document.getElementById('todayLabel').textContent = T.en.today;
+  document.getElementById('chipProvider').textContent = T.en.byProvider;
+  document.getElementById('chipAssistant').textContent = T.en.byAssistant;
+  listPlaceholder(T.en.loading);
+
+  refresh().catch(function (error) {
+    listPlaceholder(text.readFailed,
+      String(error && error.message ? error.message : error));
   });
 })();
 </script>

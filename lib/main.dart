@@ -1184,8 +1184,19 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (ctx) {
             final bindings = ctx.read<PluginModelBindings>();
+            // The usage ledger stores what a person reads, not the key it was
+            // written under. Both sources are already above this provider.
+            final settings = ctx.read<SettingsProvider>();
+            final assistants = ctx.read<AssistantProvider>();
             return PluginProvider(
               directoryLoader: AppDirectories.getPluginsDirectory,
+              providerNameOf: (id) => settings.providerConfigs[id]?.name,
+              assistantNameOf: (id) {
+                for (final assistant in assistants.assistants) {
+                  if (assistant.id == id) return assistant.name;
+                }
+                return null;
+              },
               // Model roles resolve through the same settings the rest of the
               // app reads; the bindings themselves are device-local.
               modelBindings: bindings,

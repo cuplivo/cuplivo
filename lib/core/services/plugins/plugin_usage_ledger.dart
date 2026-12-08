@@ -129,9 +129,15 @@ class PluginUsageLedger {
     'at': event.at.millisecondsSinceEpoch,
     'updatedAt': DateTime.now().millisecondsSinceEpoch,
     'provider': event.providerId,
+    // The ids are the record's identity; the names are what a person reads.
+    // Both travel: a peer that lacks the provider still shows the same label.
+    'providerName': event.providerName,
     'model': event.modelId,
+    'modelName': event.modelName,
     'assistant': event.assistantId,
+    'assistantName': event.assistantName,
     'conversation': event.conversationId,
+    'conversationTitle': event.conversationTitle,
     'input': event.inputTokens,
     'output': event.outputTokens,
     'cacheRead': event.cacheReadTokens,

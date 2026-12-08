@@ -9,7 +9,7 @@
     "zh": "页脚显示今日 token 用量与峰谷倒计时",
     "en": "Today's tokens and the price window, in the chat footer"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",

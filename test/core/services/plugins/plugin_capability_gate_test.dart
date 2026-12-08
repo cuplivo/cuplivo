@@ -52,6 +52,24 @@ void main() {
     expect(result['ok'], isTrue);
   });
 
+  test('the clock says which language the app is showing', () async {
+    // A plugin page writes its own copy; only the host knows the language, and
+    // the user can switch it while a page stays loaded.
+    var locale = 'zh-Hans';
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(const []),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      locale: () => locale,
+    );
+    final first = await gate.call('clock', const {});
+    expect((first['result']! as Map)['locale'], 'zh-Hans');
+    locale = 'ru';
+    final second = await gate.call('clock', const {});
+    expect((second['result']! as Map)['locale'], 'ru');
+  });
+
   test(
     'a call without its capability is denied with a readable error',
     () async {

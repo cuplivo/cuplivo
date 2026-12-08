@@ -64,6 +64,17 @@ void main() {
     expect(first['conversation'], 'c1');
   });
 
+  test('a record keeps the names a person reads, not just the ids', () async {
+    // The panel groups by these; with ids alone the "by assistant" tab showed
+    // `a1` as the title and `c1` as the row.
+    await ledger.append(event());
+    final records = await ledger.store.read('ledger/2026-11-29.json');
+    final first = ((records! as List).first as Map).cast<String, Object?>();
+    expect(first['assistantName'], '默认助手');
+    expect(first['conversationTitle'], '周报草稿');
+    expect(first['modelName'], 'deepseek-v3');
+  });
+
   test('a record survives the message it came from', () async {
     await ledger.append(event());
     // Nothing in this layer knows about messages; deleting one in the app

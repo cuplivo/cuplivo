@@ -8,8 +8,10 @@
 var PEAK_WINDOWS = [[9 * 60, 12 * 60], [14 * 60, 18 * 60]];
 
 function fmtTokens(n) {
-  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
-  if (n >= 1000) return Math.round(n / 1000) + 'K';
+  // Round to the next unit before choosing one, so 999,999 does not read
+  // "1000K" while 1,000,000 reads "1.0M".
+  if (n >= 999500) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 999.5) return Math.round(n / 1000) + 'K';
   return String(Math.floor(n));
 }
 
@@ -67,8 +69,27 @@ async function todayTotals(clock) {
   return { input: 0, output: 0, cacheRead: 0, total: 0 };
 }
 
+// The host says which language the app is showing (`clock().locale`); the
+// footer is one line, so it carries only the two it needs.
+var COPY = {
+  zh: {
+    today: '今日', tokens: 'tokens', peak: '峰价', valley: '谷价',
+    switchIn: function (countdown) { return countdown + ' 后切换'; }
+  },
+  en: {
+    today: 'Today', tokens: 'tokens', peak: 'Peak', valley: 'Off-peak',
+    switchIn: function (countdown) { return 'switches in ' + countdown; }
+  }
+};
+
+function copyFor(clock) {
+  var locale = String((clock && clock.locale) || 'en').toLowerCase();
+  return locale.indexOf('zh') === 0 ? COPY.zh : COPY.en;
+}
+
 async function render(slot) {
   var clock = await cuplivo.clock();
+  var copy = copyFor(clock);
   var totals = await todayTotals(clock);
 
   var weekday = clock.beijingWeekday || 1;
@@ -78,8 +99,9 @@ async function render(slot) {
   // One line, nothing else (U-Footer): the sidebar is 232 px wide, and GenUI's
   // Row lays children out in equal columns, so several Text nodes stack instead
   // of sharing a line. A single Text wraps as prose and stays on one line.
-  var line = '今日 ' + fmtTokens(totals.total) + ' tokens · ' +
-    (peak ? '峰价' : '谷价') + ' · ' + fmtCountdown(secondsToFlip(clock)) + ' 后切换';
+  var line = copy.today + ' ' + fmtTokens(totals.total) + ' ' + copy.tokens + ' · ' +
+    (peak ? copy.peak : copy.valley) + ' · ' +
+    copy.switchIn(fmtCountdown(secondsToFlip(clock)));
   return 'root = Text(text="' + line + '", variant="caption", tone="' +
     (peak ? 'warning' : 'success') + '")';
 }

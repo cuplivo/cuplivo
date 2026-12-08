@@ -53,9 +53,10 @@ this repository's sync client already speaks.
 
 Two audit facts shaped the choice of *which* libtailcat to consume. Upstream moves quickly, and
 the pinned tree needs one Android-specific behaviour overlay: Android denies apps the netlink
-socket Go's `net.Interfaces` uses (golang/go#40569), so tailcat's region probe dereferences a nil
-interface. The overlay (`native/patches/android_ifaces.go`) registers one synthetic interface with
-the outbound source addresses instead. The fork's previous pin had fallen **28 commits behind**
+socket Go's `net.Interfaces` uses (golang/go#40569). Tailcat v0.8.0 no longer crashes on that,
+but without local addresses peers stay relayed instead of going direct. The overlay
+(`native/patches/android_ifaces.go`) registers one synthetic interface with the outbound source
+addresses instead. The fork's previous pin had fallen **28 commits behind**
 `tailscale/tailcat` `main` — the gap that argued for owning the pin and its audit rather than
 inheriting whatever the upstream package happened to publish — and the pin names the tailcat
 v0.8.0 commit, `b9491c13c639`, explicitly.

@@ -51,9 +51,10 @@ built by CI, and the sync content exactly as it is.
      out-of-band and kept secret as a capability token, this PSK provides post-quantum confidentiality
      against harvest-now-decrypt-later adversaries — as long as the address stays secret, because a
      recorded handshake is decryptable by anyone who holds it. Tailcat v0.8.0's experimental hybrid
-     ML-KEM-768 handshake would not depend on address secrecy, but `libtailcat` 0.8.0's C ABI does
-     not expose `Server.Hybrid`, so sync uses the address-PSK layer only; enabling hybrid is a future
-     address-format and protocol migration, not a pin bump. The tunnel does not learn who the caller
+     ML-KEM-768 handshake would not depend on address secrecy, but the C ABI shipped with Tailcat
+     v0.8.0 (`cmd/libtailcat`) does not expose `Server.Hybrid` and libtailcat 0.8.0 has no field
+     for it, so sync uses the address-PSK layer only; enabling hybrid is a future address-format
+     and protocol migration, not a pin bump. The tunnel does not learn who the caller
      is — the caller's identity is the per-peer secret's job, checked on every `/sync/*` request.
    - **The address is a capability.** Whoever holds a device's address can reach its listener. The
      address is therefore secret: it is shown only in the pairing dialog (as a QR code or a paste

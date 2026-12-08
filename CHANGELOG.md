@@ -9,7 +9,7 @@
 - **The peer card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself. The online dot still comes from the authenticated ping: an answer means the peer is reachable, a `204` also proves the pairing is still there, and a `401` still proves the device is there.
 - **Reset key now unpairs all devices** — it mints a new tailcat address, so every pairing has to be made again.
 - **The tunnel's native library is bundled on every platform** — about 6 MB compressed (14–17 MB uncompressed) per shipped architecture, including for users who never pair.
-- **The bundled tailcat native library is Tailcat v0.8.0** — `libtailcat` 0.8.0 wraps the v0.8.0 release, with the C ABI unchanged. The tunnel's post-quantum confidentiality comes from the 256-bit WireGuard pre-shared key embedded in each device's tailcat address, and that protection depends on the address staying secret. The experimental hybrid ML-KEM-768 handshake in Tailcat v0.8.0 is not exposed through `libtailcat`'s C ABI, so sync does not negotiate it.
+- **The bundled tailcat native library is Tailcat v0.8.0** — `libtailcat` 0.8.0 wraps the v0.8.0 release, with the C ABI unchanged. The tunnel's post-quantum confidentiality comes from the 256-bit WireGuard pre-shared key embedded in each device's tailcat address, and that protection depends on the address staying secret. The experimental hybrid ML-KEM-768 handshake in Tailcat v0.8.0 is not exposed by the C ABI `libtailcat` wraps, so sync does not negotiate it.
 
 ### Removed
 

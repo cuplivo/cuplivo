@@ -75,9 +75,9 @@ unchanged above the socket; there is no TLS layer of ours on top, because the tu
 encryption boundary. Cuplivo's fork changes exactly one thing relative to the pinned upstream:
 `native/patches/android_ifaces.go`, a build overlay that registers a synthetic network interface
 on Android. Android denies apps the netlink socket Go's `net.Interfaces` uses
-(golang/go#40569), so Tailcat's region probe dereferences a nil interface; the overlay supplies
-the outbound source addresses instead. It is Android-only and is expected to disappear once
-upstream lands an equivalent fallback.
+(golang/go#40569). Tailcat v0.8.0 no longer crashes on that, but without local addresses peers
+stay relayed instead of going direct, so the overlay supplies the outbound source addresses. It
+is Android-only and is expected to disappear once upstream lands an equivalent fallback.
 
 ### Build provenance
 

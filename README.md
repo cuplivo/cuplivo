@@ -42,7 +42,7 @@ Conversations, settings and files are stored locally. Cuplivo has no account sys
 - **Image generation is upstream's now** — a text model calls `generate_image`, and the picture is drawn on the line the call sits on, replacing Cuplivo's own implementation.
 - **Your own translation target list** — reorder, add and remove, and define custom languages, replacing Cuplivo's own implementation.
 
-> **Sync has changed since 5.1.** LAN sync and the experimental remote sync are replaced by a single tailcat transport: protocol 12, every device updated together, and pairings made again. See the [changelog](CHANGELOG.md) and [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
+> **Sync has changed after 5.1.** LAN sync and the experimental remote sync are replaced by a single tailcat transport: protocol 12, every device updated together, and pairings made again. See the [changelog](CHANGELOG.md) and [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
 
 The [changelog](CHANGELOG.md) carries 5.0 and everything before it.
 

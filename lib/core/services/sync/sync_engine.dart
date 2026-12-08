@@ -1716,8 +1716,8 @@ class SyncEngine implements SyncServerHandler {
 
     // Blob beat, responder side. The initiator pushed rows before the fetch
     // beat, so anything those rows reference has to arrive now — and the only
-    // way here is back over the initiator's own listener, which its hello
-    // advertised. A missing endpoint or a refused connection is not fatal:
+    // way here is back over the initiator's own listener, whose address this
+    // device stored when the pair was made. A refused connection is not fatal:
     // the blobs go pending and the rows still apply (a skill record waits).
     final mySkillHashes = firstBeat
         ? await dataPlane.skillDirHashes()
@@ -1748,8 +1748,8 @@ class SyncEngine implements SyncServerHandler {
     //
     // Only opened when the beat has something to bring back. A page after the
     // first carries no workspace work (`firstBeat` above) and often no assets
-    // at all, while on a remote endpoint opening the connection is a tunnel
-    // dial plus a ping — a relay round trip per page for nothing.
+    // at all, while opening the connection costs a tunnel dial plus a ping —
+    // a relay round trip per page for nothing.
     final needsReverse =
         wanted.isNotEmpty ||
         (firstBeat &&

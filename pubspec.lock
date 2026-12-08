@@ -129,14 +129,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.9"
-  basic_utils:
-    dependency: "direct main"
-    description:
-      name: basic_utils
-      sha256: "548047bef0b3b697be19fa62f46de54d99c9019a69fb7db92c69e19d87f633c7"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.8.2"
   bidi:
     dependency: transitive
     description:
@@ -1209,11 +1201,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: e2384d3024c64e669498d03e4593f353758fc341
-      resolved-ref: e2384d3024c64e669498d03e4593f353758fc341
+      ref: a078fdcbde1a21bd9a0ad84a879e1f884b58a245
+      resolved-ref: a078fdcbde1a21bd9a0ad84a879e1f884b58a245
       url: "https://github.com/cuplivo/libtailcat.git"
     source: git
-    version: "1.1.0"
+    version: "0.8.0"
   lints:
     dependency: transitive
     description:

@@ -11,13 +11,10 @@ import 'sync_budget.dart';
 import 'sync_client.dart';
 import 'sync_data_plane.dart';
 import 'sync_family_registry.dart';
-import 'sync_endpoint_prober.dart';
 import 'sync_identity.dart';
 import 'sync_limits.dart';
-import 'sync_local_addresses.dart';
 import 'sync_merge.dart';
 import 'sync_models.dart';
-import 'sync_pairing_prober.dart';
 import 'sync_server.dart';
 import 'sync_store.dart';
 import 'sync_transport.dart';
@@ -25,7 +22,7 @@ import 'workspace_content_sync.dart';
 
 /// One beat of an initiator session, for the card's progress line.
 enum SyncSessionPhase {
-  /// Dialing the remembered endpoints.
+  /// Opening the tunnel to the peer's address.
   connecting,
 
   /// Hello: exchanging manifests and planning.
@@ -58,7 +55,6 @@ class SyncSessionProgress {
     this.done = 0,
     this.total = 0,
     this.bytes = 0,
-    this.address,
   });
 
   final SyncSessionPhase phase;
@@ -77,15 +73,6 @@ class SyncSessionProgress {
   /// percentage: how much is left is not known before the plan is read, and a
   /// progress bar that moves to a made-up denominator is a lie the user can see.
   final int bytes;
-
-  /// The endpoint this beat is working on, `host:port`. Only
-  /// [SyncSessionPhase.connecting] names one: an address that never answers is
-  /// the one case where "which address?" is the whole story, and without it the
-  /// card showed an opaque spinner while the dial, the handshake and a hello in
-  /// flight (up to the hello deadline) all looked like "comparing data". Never
-  /// a rank among candidates: the probe already ranked them at once, and how
-  /// many addresses the dial has left is not something a user can act on.
-  final String? address;
 }
 
 /// Outcome of one session, for the peer card and the sync report.
@@ -243,7 +230,12 @@ class SyncSessionReport {
   );
 }
 
-/// Orchestrates LAN sync sessions (ADR-0003, slice 1: conversations only).
+/// Orchestrates sync sessions over the tailcat tunnel (ADR-0022).
+///
+/// What a session *does* — manifests, plans, pages, checkpoints, merge — is the
+/// content half of ADR-0003 and is unchanged. What changed is how a peer is
+/// reached: the address is a tailcat capability, the dial crosses the tunnel,
+/// and there is exactly one of them per pair.
 ///
 /// The engine owns both roles. As the initiator it drives the six-beat session;
 /// as the responder it implements [SyncServerHandler], keeping one bounded
@@ -258,11 +250,10 @@ class SyncEngine implements SyncServerHandler {
     required this.identity,
     required this.store,
     required this.dataPlane,
-    this.transport,
+    required this.transport,
     required this.onStateChanged,
     this.onProgressChanged,
     this.onResponderSession,
-    this.onProbes,
     this.sessionIdleTtl = kSessionIdleTtl,
     this.yieldedSessionTtl = kYieldedSessionTtl,
     this.pageBytes = kSyncPageBytes,
@@ -275,11 +266,14 @@ class SyncEngine implements SyncServerHandler {
   final SyncStore store;
   final SyncDataPlane dataPlane;
 
-  /// The remote transport a `tcat:` endpoint dials through (ADR-0021). The
-  /// engine never reads it: it is handed to [SyncClient], which owns the URL
-  /// rewrite and the tunnel dial, so every session path gets remote support by
-  /// construction and LAN endpoints stay on the plain dial.
-  final SyncTransport? transport;
+  /// The client half of the tunnel (ADR-0022). The engine hands it to
+  /// [SyncClient], which owns dialing; the engine itself never speaks tailcat.
+  final SyncTransport transport;
+
+  /// This device's own tailcat address while its listener runs. Set by the
+  /// provider whenever the service starts or stops; the pairing request
+  /// advertises it so the responder can dial back.
+  String? localAddress;
 
   /// How long an accepted session may go *untouched* before it is swept.
   ///
@@ -337,34 +331,7 @@ class SyncEngine implements SyncServerHandler {
   final void Function(SyncPeerRecord peer, SyncSessionReport report)?
   onResponderSession;
 
-  /// This device's own candidate addresses, pushed by the provider whenever it
-  /// re-enumerates them. The dial uses them to tell an address on the network
-  /// this device is standing on from a memory of another one; empty until the
-  /// first enumeration lands, which leaves candidate order untouched.
-  List<LanAddress> localAddresses = const [];
-
-  /// Addresses this device advertises in addition to [localAddresses]: its
-  /// tailcat endpoint while remote sync runs (ADR-0021). Kept separate rather
-  /// than folded into [localAddresses] because the LAN enumeration is about
-  /// interfaces this device stands on, while a remote endpoint is a capability
-  /// that comes and goes with the remote listener.
-  List<String> extraAdvertisedHosts = const [];
-
-  /// The listener port this device advertises in its hello: [port], unless a
-  /// test says otherwise.
-  ///
-  /// The seam exists for one condition a two-peer test cannot otherwise produce:
-  /// both sides of a test pair are dialable at 127.0.0.1, so "the peer wants a
-  /// file it cannot fetch for itself" — the case the push fallback is for — has
-  /// no other way to be constructed.
-  @visibleForTesting
-  int? advertisedListenPort;
-
-  late final SyncServer server = SyncServer(
-    identity: identity,
-    store: store,
-    handler: this,
-  );
+  late final SyncServer server = SyncServer(store: store, handler: this);
   late final SyncClient client = SyncClient(
     identity: identity,
     transport: transport,
@@ -383,22 +350,6 @@ class SyncEngine implements SyncServerHandler {
   /// ([_InitiatorRound]).
   final Map<String, _InitiatorRound> _initiatorRounds = {};
 
-  /// The probes this device has for each peer's endpoints, pushed by the
-  /// provider so the dial can spend the measurement it already paid for
-  /// instead of probing again: the address that answered in 4 ms is the one to
-  /// dial, and its round trip is what bounds the connect timeout.
-  ///
-  /// Each measurement carries its own timestamp, and one older than
-  /// [kSyncProbeFreshness] is ignored — it describes a network this device may
-  /// have already left. A snapshot is not re-stamped per publish: the figure's
-  /// age is the figure's, not the round's.
-  Map<String, List<EndpointProbeResult>> endpointProbes = const {};
-
-  /// Called when this engine ran a probe round of its own (a session whose
-  /// snapshot had gone stale). The consumer folds the results into the cards'
-  /// latency figures and its own snapshot.
-  void Function(String deviceId, List<EndpointProbeResult> results)? onProbes;
-
   /// Live progress of this device's initiator sessions, by peer id — the
   /// provider surfaces it on the peer cards. Entries live exactly as long as
   /// the session in [syncWithPeer]'s `finally`.
@@ -412,14 +363,12 @@ class SyncEngine implements SyncServerHandler {
     int done = 0,
     int total = 0,
     int bytes = 0,
-    String? address,
   }) {
     initiatorProgress[deviceId] = SyncSessionProgress(
       phase,
       done: done,
       total: total,
       bytes: bytes,
-      address: address,
     );
     (onProgressChanged ?? onStateChanged)();
   }
@@ -466,14 +415,6 @@ class SyncEngine implements SyncServerHandler {
   /// session that has never been touched is not a slow session.
   static const kYieldedSessionTtl = Duration(seconds: 4);
 
-  /// The port a sync listener prefers, so a firewall rule and a peer's stored
-  /// endpoint stay stable across launches. A busy port falls back to an
-  /// ephemeral one (two app instances on one machine).
-  static const kPreferredPort = 9527;
-
-  /// The port this device's sync listener is bound to, or null when stopped.
-  int? get port => server.port;
-
   /// Whether this device currently holds an accepted session for [deviceId].
   ///
   /// The state the sweep rules are about, exposed so a test can assert on the
@@ -499,19 +440,18 @@ class SyncEngine implements SyncServerHandler {
 
   DateTime? get pairingExpiresAt => isPairingOpen ? _pairingExpiresAt : null;
 
-  /// Starts listening on [preferredPort], falling back to an ephemeral port
-  /// when it is taken. Returns the bound port.
-  Future<int> start({int preferredPort = kPreferredPort}) async {
+  /// Starts serving on [listener], the socket the tailcat service opened.
+  ///
+  /// The listener is created by the transport, not here: the engine has no
+  /// business opening sockets any more, and the port is a protocol constant
+  /// (`kSyncTunnelPort`) rather than a preference.
+  Future<void> start(ServerSocket listener) async {
     await store.ensureDirectories();
     // Transfer scratch and served-zip caches are reproducible, so a launch
     // starts from an empty cache instead of accumulating stale archives.
     await store.clearBlobCache();
     await dataPlane.clearSkillBlobCache();
-    try {
-      return await server.start(requestedPort: preferredPort);
-    } on SocketException {
-      return server.start(requestedPort: 0);
-    }
+    await server.start(listener);
   }
 
   Future<void> stop() async {
@@ -541,53 +481,36 @@ class SyncEngine implements SyncServerHandler {
     onStateChanged();
   }
 
-  /// Pairs with a peer showing [pin] at `host:port`. [expectedDeviceId] is
-  /// the QR-scanned certificate fingerprint; see [SyncClient.pair].
+  /// Pairs with the device at [address] showing [pin].
   ///
-  /// [knownCandidates] are the other endpoints the QR advertised: only `host`
-  /// has answered, so the rest are remembered as hints behind it.
-  /// [advertisedAddresses] are this device's own addresses, sent so the
-  /// responder remembers more than the one address this connection came from.
-  Future<SyncPeerRecord> pairWith({
-    required String host,
-    required int port,
+  /// One dial, no walk: the address is the peer's whole reachability, and the
+  /// PIN is the human authorization of the capability it names. A device that
+  /// answers as a different identity than [expectedDeviceId] is refused by the
+  /// client, which is what keeps a scanned QR bound to one device.
+  Future<SyncPeerRecord> pairWithAddress({
+    required String address,
     required String pin,
     String? expectedDeviceId,
-    List<(String, int)> knownCandidates = const [],
-    List<String> advertisedAddresses = const [],
   }) async {
-    final result = await client.pair(
-      host: host,
-      port: port,
+    final normalized = normalizeTailcatAddress(address);
+    // The request advertises this device's own address so the responder can
+    // dial back; the provider keeps it current whenever the listener starts or
+    // stops.
+    client.myAddress = localAddress;
+    final answer = await client.pair(
+      address: normalized,
       pin: pin,
-      listenPort: this.port,
       expectedDeviceId: expectedDeviceId,
-      candidateHosts: advertisedAddresses,
     );
-    final answer = result.answer;
     final peer = SyncPeerRecord(
       deviceId: answer.deviceId,
-      certPem: result.certPem,
       secret: answer.secret,
+      address: normalized,
       name: answer.deviceName.isEmpty ? answer.deviceId : answer.deviceName,
       platform: answer.platform,
     );
     final existing = await store.findPeer(answer.deviceId);
     _carryPairingFacts(peer, existing);
-    peer.noteEndpointSuccess(host, port);
-    _reportDroppedEndpoints(
-      answer.deviceId,
-      peer.rememberEndpointCandidates(knownCandidates),
-    );
-    // And behind both, the networks the pair has already met: re-pairing is the
-    // drift-repair journey, so forgetting them here is what made alternating
-    // home and office cost a re-scan every time.
-    if (existing != null) {
-      _reportDroppedEndpoints(
-        answer.deviceId,
-        peer.rememberEndpointHistory(existing.endpoints),
-      );
-    }
     await store.savePeer(peer);
     // This listener must accept the peer too: pairing may have been initiated
     // from this side, in which case the answer (not a request) carried the
@@ -597,97 +520,19 @@ class SyncEngine implements SyncServerHandler {
     return peer;
   }
 
-  /// Pairs with a peer by trying [endpoints] in order until one answers.
-  ///
-  /// The candidates are probed in parallel first (see [orderPairingCandidates]),
-  /// so a black-holed address costs one shared probe instead of a full dial
-  /// budget per candidate. This is the one walk that keeps the *bare TCP* probe:
-  /// pairing is where no secret exists yet, so there is nothing to authenticate
-  /// with until the PIN (or the scanned fingerprint) has been spent.
-  ///
-  /// What a failing candidate means decides whether the next one is tried:
-  ///
-  /// - A dead address (refused connection, timeout, failed handshake) moves on:
-  ///   the next candidate is still a fair attempt. A failed handshake in
-  ///   particular says nothing about the pairing — the pin refuses that address
-  ///   inside the handshake, before any request byte leaves this device — so an
-  ///   address belonging to someone else disqualifies the *address*.
-  /// - A verdict from the scanned device itself (a refused PIN, an identity
-  ///   mismatch) ends the attempt: the device answered, and it would answer the
-  ///   same way on every other address it holds.
-  ///
-  /// When nothing answers, the last connectivity error is rethrown for the
-  /// caller to classify — unless some address answered as a different device,
-  /// which is the more actionable outcome (no retry helps; a fresh code does).
-  /// Neither is ever rendered raw.
-  ///
-  /// Every endpoint this loop does *not* spend the pairing on stays on the
-  /// record as a hint behind the winner: the peer's other addresses are
-  /// exactly what a later roaming round needs when this one stops working.
-  Future<SyncPeerRecord> pairWithCandidates({
-    required List<(String, int)> endpoints,
-    required String pin,
-    String? expectedDeviceId,
-    List<String> advertisedAddresses = const [],
-  }) async {
-    final candidates = await orderPairingCandidates(
-      endpoints,
-      localAddresses: localAddresses,
-    );
-    Object? lastConnectivityError;
-    var sawWrongCertificate = false;
-    for (final (host, port) in candidates) {
-      try {
-        return await pairWith(
-          host: host,
-          port: port,
-          pin: pin,
-          expectedDeviceId: expectedDeviceId,
-          // Probe-ordered rather than as scanned: the addresses that answered
-          // just now are the ones a later roaming round should try first.
-          knownCandidates: candidates,
-          advertisedAddresses: advertisedAddresses,
-        );
-      } on SyncClientException catch (error) {
-        if (error.message != 'pair_fingerprint_mismatch') rethrow;
-        // Not a verdict from the scanned device: this address presented another
-        // certificate, so the pin refused it before the PIN was sent anywhere.
-        // The peer's remaining addresses are still untried.
-        sawWrongCertificate = true;
-      } on SocketException catch (error) {
-        lastConnectivityError = error;
-      } on TimeoutException catch (error) {
-        lastConnectivityError = error;
-      }
-    }
-    if (sawWrongCertificate) {
-      // An address answered and it was not the scanned device. That is more
-      // actionable than silence: the code in hand is wrong or stale, and
-      // retrying the same list changes nothing.
-      throw const SyncClientException('pair_fingerprint_mismatch');
-    }
-    throw lastConnectivityError ??
-        const SocketException('no pairing endpoint answered');
-  }
-
   /// Removes a pairing from this device, and — best effort — tells the peer to
   /// forget us too. The remote call is fire-and-forget with the secret we
   /// still hold: unpairing must not wait on a peer that may be gone, and any
   /// failure leaves the fallback intact (the peer's next session ends as a
   /// localized `not_paired` refusal instead of a raw error).
   ///
-  /// The notice goes to the best-remembered endpoint only: it is a courtesy
-  /// within a three-second budget, and every candidate it did not reach is
-  /// covered by the fallback above.
+  /// The notice goes to the peer's one address: it is a courtesy within a
+  /// short budget, and a peer it cannot reach refuses this device's next
+  /// session as unpaired anyway.
   Future<void> unpair(String deviceId) async {
     final peer = await store.findPeer(deviceId);
-    final endpoint = peer?.primaryEndpoint;
-    if (peer != null && endpoint != null) {
-      unawaited(
-        client
-            .revoke(peer: peer, host: endpoint.host, port: endpoint.port)
-            .catchError((_) {}),
-      );
+    if (peer != null) {
+      unawaited(client.revoke(peer: peer).catchError((_) {}));
     }
     await store.deletePeer(deviceId);
     server.forgetPeer(deviceId);
@@ -728,26 +573,12 @@ class SyncEngine implements SyncServerHandler {
   /// isolate makes that the whole lock — and a peer initiating at the same
   /// moment is refused instead of interleaved.
   ///
-  /// The remembered endpoints are probed in parallel and the dial spends that
-  /// proof: the addresses the probe reached — best measured first — are dialed
-  /// in order until one answers, and an address it did not reach is not dialed
-  /// at all. The probe already asked every address at once, so re-asking them
-  /// one at a time would spend the same parallel answer twice, and pay a full
-  /// connect budget for each repetition. An address is a hint from a network
-  /// this device may have left — the same laptop sits at a different address at
-  /// home, at work and on a phone hotspot — and the certificate pin re-verifies
-  /// whoever answers.
-  ///
-  /// A probe that proved nothing still buys one dial — the best-remembered
-  /// address — because a single measurement is not a verdict on the network.
-  /// Only "could not be reached at all" falls through to the next proven
-  /// candidate; a refusal from the peer is that peer's verdict, and its other
-  /// addresses would only repeat it.
-  Future<SyncSessionReport> syncWithPeer(
-    SyncPeerRecord peer, {
-    String? host,
-    int? port,
-  }) async {
+  /// The peer is reached through its one stored tailcat address. There is no
+  /// candidate walk to run: the address is a capability, not a guess, so a dial
+  /// that fails *is* the reachability verdict — the peer is off, its relay path
+  /// is down, or it has reset its keys. A second address does not exist to try,
+  /// and the card's action is a retry or a re-pair, never "try the other one".
+  Future<SyncSessionReport> syncWithPeer(SyncPeerRecord peer) async {
     // Before the refusal below: an abandoned session held for this peer is what
     // would refuse this round, so it has to be reconsidered first (see
     // [_sweepSessions]).
@@ -769,77 +600,18 @@ class SyncEngine implements SyncServerHandler {
     // round or finds nothing.
     _initiatorRounds[peer.deviceId] = round;
     try {
+      // The dial and the hello in flight are one opaque beat from the outside
+      // and it is the one that can hang; the phase is what tells the user a
+      // connection is being attempted rather than a comparison.
       _setProgress(peer.deviceId, SyncSessionPhase.connecting);
       if (round.cancelled) return _superseded(peer);
-      // An explicit endpoint (a repair attempt) is the only candidate; the
-      // remembered set is the default, best first.
-      final candidates = (host != null && port != null)
-          ? <(String, int)>[(host, port)]
-          : [
-              for (final endpoint in peer.endpoints)
-                (endpoint.host, endpoint.port),
-            ];
-      if (candidates.isEmpty) {
-        // Recorded on the peer like every other outcome: the card reads
-        // `peer.lastReport`, so an unpersisted failure would leave a stale
-        // success on screen. `noEndpoint` rather than `unreachable`: nothing
-        // was dialed, so the card must ask for an address instead of a retry.
-        return await _finish(
-          const SyncSessionReport(
-            success: false,
-            summary: 'no_endpoint',
-            failure: SyncFailureReason.noEndpoint,
-          ),
-          peer: peer,
-        );
-      }
-      final ordered = await _orderCandidates(peer, candidates, round);
+      final report = await _syncWithPeerAt(peer, round: round);
       if (round.cancelled) return _superseded(peer);
-      // One address is the probe's own degenerate case: there is nothing to
-      // choose between, so the dial is the probe and no measurement is needed
-      // to justify it.
-      final dialable = ordered.length == 1
-          ? ordered
-          : dialableCandidates(ordered, round.probed);
-      // The probe is the dial's parallel pre-step, and the dial spends it: only
-      // an address it proved (or was too loaded to judge) is worth a session.
-      // Proving nothing is the one case that still gets a single guess — the
-      // best-remembered address — because one measurement is not a verdict on
-      // the network, and walking every other address one at a time is what made
-      // a probe that had already run in parallel look serial.
-      final attempts = dialable.isNotEmpty
-          ? dialable
-          : _oneGuess(ordered, round.lastKnown);
-      for (final (candidateHost, candidatePort) in attempts) {
-        if (round.cancelled) return _superseded(peer);
-        // The dial, the handshake and the hello in flight are one opaque beat
-        // from the outside, and it is the one that can hang: naming the address
-        // is what turns "it is stuck" into "it is stuck on *this* address".
-        _setProgress(
-          peer.deviceId,
-          SyncSessionPhase.connecting,
-          address: isTailcatEndpointHost(candidateHost)
-              ? redactEndpointHost(candidateHost)
-              : formatHostPort(candidateHost, candidatePort),
-        );
-        final report = await _syncWithPeerAt(
-          peer,
-          host: candidateHost,
-          port: candidatePort,
-          round: round,
-          connectTimeout: dialTimeoutFor(
-            round.probed[(candidateHost, candidatePort)],
-          ),
-        );
-        if (round.cancelled) return _superseded(peer);
-        if (report != null) return report;
-      }
-      // Nothing answered: the peer is off, or it moved to a network this device
-      // has not learned yet (re-scan its QR, or type the address on its card).
+      if (report != null) return report;
       return await _finish(
         const SyncSessionReport(
           success: false,
-          summary: 'unreachable:no_candidate_answered',
+          summary: 'unreachable',
           failure: SyncFailureReason.unreachable,
         ),
         peer: peer,
@@ -869,99 +641,34 @@ class SyncEngine implements SyncServerHandler {
     );
   }
 
-  /// Orders [candidates] for the serial dial, from the freshest measurement
-  /// available.
+  /// Runs the session body against the peer's tailcat address. Returns the
+  /// report, or null when the tunnel never carried the hello — the caller then
+  /// records the peer as unreachable.
   ///
-  /// The provider's snapshot is used as-is — that is the whole point of probing
-  /// on a timer, the session must not pay for it twice — but each measurement is
-  /// judged on its own timestamp: the provider reuses the answers for endpoints
-  /// a tick did not visit, so a snapshot can hold one figure from four seconds
-  /// ago and another from a minute ago. Only the fresh ones count, and when none
-  /// is left this round probes for itself. Either way the order is "answered,
-  /// fastest first", and the same measurements set each candidate's connect
-  /// budget.
-  Future<List<(String, int)>> _orderCandidates(
-    SyncPeerRecord peer,
-    List<(String, int)> candidates,
-    _InitiatorRound round,
-  ) async {
-    if (candidates.length <= 1) return candidates;
-    final snapshot = endpointProbes[peer.deviceId];
-    if (snapshot != null) {
-      final now = DateTime.now();
-      round.probed = {
-        for (final result in snapshot)
-          if (now.difference(result.measuredAt) <= kSyncProbeFreshness)
-            result.endpoint: result,
-      };
-      // Kept whole, freshness aside: only the fallback below reads it, and there
-      // a stale answer is the best thing known about an address nothing could
-      // prove this round.
-      round.lastKnown = {
-        for (final result in snapshot) result.endpoint: result,
-      };
-      if (round.probed.isNotEmpty) {
-        return orderCandidatesByProbe(candidates, round.probed, localAddresses);
-      }
-    }
-    final results = await probePeerEndpoints(
-      endpoints: candidates,
-      probe: syncEndpointProbe(client, peer),
-    );
-    round.probed = {for (final result in results) result.endpoint: result};
-    round.lastKnown = round.probed;
-    onProbes?.call(peer.deviceId, results);
-    return orderCandidatesByProbe(candidates, round.probed, localAddresses);
-  }
-
-  /// The one address a round that proved nothing still dials.
-  ///
-  /// The raw head of the order is the memory's first address, which may be one
-  /// that has *never* answered while the address that worked last time sits
-  /// behind it: the freshness rule ([kSyncProbeFreshness]) keeps an old figure
-  /// from ordering the dial, but it does not make the address that figure names
-  /// a bad bet — and the address that answered last is exactly what the round is
-  /// trying to reach again. Candidates whose last answer was silence are only
-  /// reached when *none* ever answered, and the order is preserved inside each
-  /// half, so topology still breaks the tie among the last-known-answered.
-  ///
-  /// One guess, never two: this is the state in which the probe has already
-  /// asked every address, and the session may not turn into a second serial
-  /// probe.
-  static List<(String, int)> _oneGuess(
-    List<(String, int)> ordered,
-    Map<(String, int), EndpointProbeResult> lastKnown,
-  ) {
-    for (final candidate in ordered) {
-      if (lastKnown[candidate]?.answered ?? false) return [candidate];
-    }
-    return ordered.take(1).toList();
-  }
-
-  /// Runs the session body against one fixed endpoint. Returns the report, or
-  /// null when the endpoint never answered — the caller then tries the next
-  /// remembered candidate.
-  ///
-  /// A `TlsException` — a `HandshakeException` among them — is a null too, on
-  /// purpose: it means the address now belongs to another device (a recycled
-  /// lease) or something claims to be the peer. The pin refused it inside the
-  /// handshake, before any request byte, so nothing leaked towards the wrong
-  /// endpoint and the next candidate is still a fair attempt.
+  /// An [IOException] is that null, on purpose: the tunnel is the only route,
+  /// so a failed dial or a dropped socket is the reachability verdict rather
+  /// than an internal error, and the card should say "unreachable" instead of
+  /// painting a bug.
   Future<SyncSessionReport?> _syncWithPeerAt(
     SyncPeerRecord peer, {
-    required String host,
-    required int port,
     required _InitiatorRound round,
-    Duration? connectTimeout,
   }) async {
     onStateChanged();
     if (round.cancelled) return null;
-    final session = client.openSession(
-      peer,
-      host: host,
-      port: port,
-      connectTimeout: connectTimeout,
-    );
+    final SyncClientSession session;
+    try {
+      session = client.openSession(peer);
+    } on IOException catch (error) {
+      // Opening the session is where the stored address is parsed. A closed
+      // transport or an address this build cannot parse is the same verdict as
+      // a dial that fails below: the peer is unreachable, not an internal
+      // error, so the round must not throw out of here.
+      debugPrint(
+        'sync: opening a session with ${peer.deviceId} failed: '
+        '${redactSyncText('$error')}',
+      );
+      return null;
+    }
     // Published on the round so a hello arriving while this one is in flight
     // can break it: a round that yields must not keep a socket, a request or a
     // checkpoint write alive behind the session that superseded it.
@@ -997,17 +704,6 @@ class SyncEngine implements SyncServerHandler {
             deviceName: identity.name,
             platform: platformTag(),
             manifest: myManifest,
-            // Advertised so the responder can pull its blobs back over this
-            // device's listener (slice 3). `this.port` on purpose: the method's
-            // own `port` parameter is the peer's endpoint, not ours.
-            listenPort: advertisedListenPort ?? this.port,
-            // ...and where that listener can be reached (slice 23). The address
-            // the responder sees this connection come from can be its own, so
-            // these are the addresses it falls back to when it has to dial back.
-            candidateHosts: [
-              for (final address in localAddresses) address.address,
-              ...extraAdvertisedHosts,
-            ],
             clockUs: myClockUs,
             unappliedConversations: previous.unappliedConversations,
             unappliedBusiness: previous.unappliedBusiness,
@@ -1022,31 +718,19 @@ class SyncEngine implements SyncServerHandler {
             localOnly: myLocalOnly.toList(growable: false),
           ),
         );
-      } on SocketException catch (error) {
-        // Refused, unroutable: nothing answered at this address. The caller
-        // tries the next one.
-        debugPrint(
-          'sync: ${peer.deviceId} unreachable at '
-          '${redactEndpointHost(host)}:$port: $error',
-        );
-        return null;
-      } on TlsException catch (error) {
-        // The address answered, and the pin refused what answered: a recycled
-        // lease a second install now holds, or an identity that rotated after a
-        // wipe. That is a verdict on the *address*, so the walk continues — the
-        // same reading the pairing walk gives it. A `HandshakeException`
-        // implements `TlsException` (it is **not** a `SocketException`), and the
-        // refusal happens inside the handshake, before any request byte, so
-        // nothing leaked towards the endpoint that answered.
-        debugPrint(
-          'sync: ${peer.deviceId} answered as another device at '
-          '${redactEndpointHost(host)}:$port: ${redactEndpointText('$error')}',
-        );
-        return null;
       } on TimeoutException catch (error) {
+        // The tunnel took the connection but nothing came back inside the
+        // hello budget: not reachable enough to sync, whatever the cause.
         debugPrint(
-          'sync: ${peer.deviceId} timed out at '
-          '${redactEndpointHost(host)}:$port: $error',
+          'sync: ${peer.deviceId} timed out: ${redactSyncText('$error')}',
+        );
+        return null;
+      } on IOException catch (error) {
+        // A tailcat dial failure, a refused/closed socket or a dropped tunnel.
+        // The peer is unreachable, not a bug in this session.
+        debugPrint(
+          'sync: ${peer.deviceId} unreachable: '
+          '${redactSyncText('$error')}',
         );
         return null;
       }
@@ -1064,17 +748,9 @@ class SyncEngine implements SyncServerHandler {
             refusal: hello.refusal!.reason,
           ),
           peer: peer,
-          host: host,
-          port: port,
         );
       }
       final peerHello = hello.hello!;
-      // The hello is where a remote-capable peer advertises its tailcat
-      // endpoint beside its LAN addresses (ADR-0021). A pair made on the LAN
-      // becomes remote-capable the first time the two sessions meet, with no
-      // second pairing step; a peer without the transport advertises nothing
-      // here and the record is unchanged.
-      await _rememberRemoteCandidates(peer.deviceId, peerHello.candidateHosts);
       // Yellow-flag clock divergence (slice 5): informational only, the
       // session proceeds regardless.
       final clockSkewMs = _clockSkewMs(myClockUs, peerHello.clockUs);
@@ -1088,8 +764,6 @@ class SyncEngine implements SyncServerHandler {
             refusal: SyncRefusalReason.peerSchemaNewer,
           ),
           peer: peer,
-          host: host,
-          port: port,
         );
       }
       // Both manifests are in hand and the peer answered: this is the beat the
@@ -1770,8 +1444,6 @@ class SyncEngine implements SyncServerHandler {
             clockSkewMs: clockSkewMs,
           ),
           peer: peer,
-          host: host,
-          port: port,
         );
       } on Object {
         // A page that was acknowledged is a page the peer holds, and the proof
@@ -1802,7 +1474,7 @@ class SyncEngine implements SyncServerHandler {
       // the peer's address) is ever rendered.
       debugPrint(
         'sync: session with ${peer.deviceId} failed: '
-        '${redactEndpointText('$error')}\n$stack',
+        '${redactSyncText('$error')}\n$stack',
       );
       return await _finish(
         SyncSessionReport(
@@ -1811,8 +1483,6 @@ class SyncEngine implements SyncServerHandler {
           failure: _failureReason(error),
         ),
         peer: peer,
-        host: host,
-        port: port,
       );
     } finally {
       session.close();
@@ -1833,7 +1503,6 @@ class SyncEngine implements SyncServerHandler {
   Future<Object> handleHello(
     String peerDeviceId,
     SyncHello initiatorHello, {
-    String? remoteAddress,
     required SyncAdmission admission,
   }) async {
     _sweepSessions();
@@ -1876,13 +1545,6 @@ class SyncEngine implements SyncServerHandler {
         'This device is not paired with the caller.',
       );
     }
-    // Mirror of the initiator side: a paired peer that runs remote sync says so
-    // in its hello, and the next session can therefore reach it across
-    // networks even if this pair was made on the LAN (ADR-0021).
-    await _rememberRemoteCandidates(
-      initiatorHello.deviceId,
-      initiatorHello.candidateHosts,
-    );
     final active = _sessions.isEmpty ? null : _sessions.keys.first;
     if (active != null && active != initiatorHello.deviceId) {
       return const SyncHelloRefusal(
@@ -1895,7 +1557,7 @@ class SyncEngine implements SyncServerHandler {
     // copy it read, so the later write would discard the other's advance — but
     // only once the local round is a *session*. A round that has not heard the
     // peer's hello has proved nothing, while this hello just proved the peer
-    // reaches this device: on a LAN that only works one way, refusing it made
+    // reaches this device: when only one direction is reachable, refusing it made
     // both devices fail forever while the reachable direction sat idle (the
     // local dial times out, and every retry collides with the same refusal).
     // The arriving hello therefore wins over a round that is still dialing, and
@@ -1970,8 +1632,6 @@ class SyncEngine implements SyncServerHandler {
       epochAtHello: myEpoch,
       businessSkipKeys: businessSkipKeys,
       startedAt: now(),
-      myHosts: _myHosts,
-      initiatorHost: remoteAddress,
       clockSkewMs: _clockSkewMs(myClockUs, initiatorHello.clockUs),
       peerReplaced: peerReplaced,
       yielded: yielded,
@@ -1990,15 +1650,7 @@ class SyncEngine implements SyncServerHandler {
       deviceName: identity.name,
       platform: platformTag(),
       manifest: myManifest,
-      listenPort: port,
       clockUs: myClockUs,
-      // The answer carries this device's remote endpoint when it has one: the
-      // initiator persists a `tcat:` candidate from the hello it receives, which
-      // is what makes a LAN pair remote-capable in both directions without a
-      // second pairing (ADR-0021, decision 7). LAN addresses are not repeated
-      // here — the answer has no reverse-dial consumer — and the whole field is
-      // optional on the wire, so older builds simply ignore it.
-      candidateHosts: extraAdvertisedHosts,
       // The responder answers with the same report: it too may have deferred
       // an apply, and the initiator needs it before it plans.
       unappliedConversations: checkpoint.unappliedConversations,
@@ -2064,8 +1716,8 @@ class SyncEngine implements SyncServerHandler {
 
     // Blob beat, responder side. The initiator pushed rows before the fetch
     // beat, so anything those rows reference has to arrive now — and the only
-    // way here is back over the initiator's own listener, which its hello
-    // advertised. A missing endpoint or a refused connection is not fatal:
+    // way here is back over the initiator's own listener, whose address this
+    // device stored when the pair was made. A refused connection is not fatal:
     // the blobs go pending and the rows still apply (a skill record waits).
     final mySkillHashes = firstBeat
         ? await dataPlane.skillDirHashes()
@@ -2096,14 +1748,14 @@ class SyncEngine implements SyncServerHandler {
     //
     // Only opened when the beat has something to bring back. A page after the
     // first carries no workspace work (`firstBeat` above) and often no assets
-    // at all, while on a remote endpoint opening the connection is a tunnel
-    // dial plus a ping — a relay round trip per page for nothing.
+    // at all, while opening the connection costs a tunnel dial plus a ping —
+    // a relay round trip per page for nothing.
     final needsReverse =
         wanted.isNotEmpty ||
         (firstBeat &&
             batch.workspaceFiles.values.any((files) => files.isNotEmpty));
     final reverse = needsReverse
-        ? await _openReverseConnection(peerDeviceId, session)
+        ? await _openReverseConnection(peerDeviceId)
         : null;
     // This batch's per-conversation outcomes, declared outside the connection's
     // lifetime: the acknowledgement below is built after it closes, and what
@@ -2332,141 +1984,34 @@ class SyncEngine implements SyncServerHandler {
     );
   }
 
-  /// Opens the connection back to the initiator over its own listener — the only
-  /// route to a peer that dialed this device — or null when none of the
-  /// addresses this pair knows answers.
+  /// Opens the connection back to the initiator through its tailcat address.
   ///
   /// One connection for the whole beat on purpose: the blobs the pushed rows
   /// reference and the workspace files the push advertised are fetched in the
-  /// same stretch of time, and opening two sockets to answer "is the peer
-  /// dialable back?" would pay the same failure twice.
+  /// same stretch of time, and opening two tunnels to answer "is the peer
+  /// reachable?" would pay the same failure twice.
   ///
-  /// Each candidate is *pinged* before it is used, because opening a session is
-  /// lazy — nothing connects until the first request — so a session object is
-  /// not evidence that the peer is there, and the old single-address version
-  /// could not tell "the peer is not reachable" from "the peer refused this
-  /// file" at all.
-  Future<SyncClientSession?> _openReverseConnection(
-    String peerDeviceId,
-    _ResponderSession session,
-  ) async {
-    final port = session.initiatorHello.listenPort;
-    if (port == null) return null;
+  /// The peer is pinged before it is used, because opening a session is lazy —
+  /// nothing crosses the tunnel until the first request — so a session object is
+  /// not evidence the peer is there. Returns null when it is not; the caller
+  /// then records what the peer owes it without the reverse transfer.
+  Future<SyncClientSession?> _openReverseConnection(String peerDeviceId) async {
     final peer = await store.findPeer(peerDeviceId);
     if (peer == null) return null;
-    for (final (host, candidatePort) in _reverseDialCandidates(session, peer)) {
-      final opened = client.openSession(peer, host: host, port: candidatePort);
-      try {
-        await opened.ping();
-        return opened;
-      } catch (error) {
-        debugPrint(
-          'sync: dialling back ${redactEndpointHost(host)}:'
-          '$candidatePort failed: ${redactEndpointText('$error')}',
-        );
-        opened.close();
-      }
-    }
-    return null;
-  }
-
-  /// Stores the tailcat endpoints a peer advertised in its hello.
-  ///
-  /// The LAN entries in [candidateHosts] are route hints, not facts this device
-  /// may dial later (they are the peer's own idea of where it is, and pairing
-  /// already records them); a tailcat endpoint is the opposite — it is the only
-  /// way to reach that peer once it is on another network, and it costs nothing
-  /// to keep. Endpoints are additive and capped by the record itself, so a
-  /// repeated hello is a read, not a write.
-  Future<void> _rememberRemoteCandidates(
-    String peerDeviceId,
-    Iterable<String> candidateHosts,
-  ) async {
-    final candidates = <(String, int)>[
-      for (final host in candidateHosts)
-        if (isTailcatEndpointHost(host)) (host, kTailcatRemotePort),
-    ];
-    if (candidates.isEmpty) return;
+    SyncClientSession? opened;
     try {
-      await store.mutatePeer(peerDeviceId, (peer) {
-        final before = peer.endpoints.length;
-        peer.rememberEndpointCandidates(candidates);
-        return peer.endpoints.length != before;
-      });
+      opened = client.openSession(peer);
+      await opened.ping();
+      return opened;
     } catch (error) {
-      // A remembered route is an optimization; a store write that fails must
-      // not turn a valid hello into a failed session.
       debugPrint(
-        'sync: could not remember $peerDeviceId\'s remote endpoint: $error',
+        'sync: dialling back $peerDeviceId failed: '
+        '${redactSyncText('$error')}',
       );
+      opened?.close();
+      return null;
     }
   }
-
-  /// The addresses this device may dial the initiator back on, in the order they
-  /// are tried and capped at [kMaxReverseDialCandidates].
-  ///
-  /// The address the caller connected from comes first: on an ordinary LAN it is
-  /// the best evidence there is, because it is where the peer demonstrably
-  /// reaches out from. It is *not* always the peer's own address — a NAT rewrite
-  /// can make it this device's own, which is what the fallbacks are for: the
-  /// addresses the peer advertised in its hello, then the ones this pair
-  /// remembers. A candidate that is this device's own listener is left in the
-  /// list rather than filtered: the ping that follows refuses it in
-  /// milliseconds (the certificate pin cannot match), and filtering needs a
-  /// port comparison that a same-machine peer at a different port would fail.
-  List<(String, int)> _reverseDialCandidates(
-    _ResponderSession session,
-    SyncPeerRecord peer,
-  ) {
-    final port = session.initiatorHello.listenPort;
-    if (port == null) return const [];
-    final candidates = <(String, int)>[];
-    final seen = <String>{};
-    void add(String? host) {
-      if (host == null || host.isEmpty) return;
-      if (candidates.length >= kMaxReverseDialCandidates) return;
-      final normalized = normalizeHost(host);
-      if (!seen.add(normalized)) return;
-      candidates.add((normalized, endpointPortForHost(normalized, port)));
-    }
-
-    // A remote arrival has no source address to prefer: the relay's loopback
-    // source is suppressed (the request carried the remote marker), so the
-    // peer's tailcat endpoint is the one direction that demonstrably works.
-    // Add those first or a laptop full of LAN addresses could fill the cap the
-    // reverse dial depends on.
-    if (session.initiatorHost == null) {
-      for (final host in session.initiatorHello.candidateHosts) {
-        if (isTailcatEndpointHost(host)) add(host);
-      }
-      for (final endpoint in peer.endpoints) {
-        if (isTailcatEndpointHost(endpoint.host)) add(endpoint.host);
-      }
-    }
-    add(session.initiatorHost);
-    for (final host in session.initiatorHello.candidateHosts) {
-      add(host);
-    }
-    for (final endpoint in peer.endpoints) {
-      add(endpoint.host);
-    }
-    return candidates;
-  }
-
-  /// This device's own addresses, in the canonical form every layer stores.
-  ///
-  /// Read from [localAddresses], which the provider keeps current, rather than
-  /// enumerated here: the engine has no business opening the network interface
-  /// list mid-session, and the provider already does it for the pairing screen.
-  ///
-  /// It is the fact that separates "the peer is here" from "a NAT rewrote the
-  /// peer's source to this device", and both an endpoint being remembered and a
-  /// dial being attempted need that answer. Loopback is deliberately *not* in this
-  /// set — the enumeration drops it, and it must: another instance of this app on
-  /// this machine is a legitimate peer at 127.0.0.1.
-  Set<String> get _myHosts => {
-    for (final address in localAddresses) normalizeHost(address.address),
-  };
 
   /// Everything a peer owes this device when it cannot be dialed back: every
   /// wanted blob stays pending (the rows still apply — a conversation is still
@@ -2769,23 +2314,6 @@ class SyncEngine implements SyncServerHandler {
     // was in flight, and a whole-record write would drop it.
     final peer = await store.mutatePeer(peerDeviceId, (current) {
       current.lastSyncedAt = DateTime.now();
-      // The session just ran over the caller's address, so that is where this
-      // network reaches it: refresh the memory (and promote it), which is what
-      // lets a peer that roamed keep syncing without a re-scan.
-      //
-      // Unless that address is one of this device's own: a NAT rewrites the
-      // source of the caller's connection to whoever forwards it, and the Android
-      // emulator's user-mode network rewrites it to the host — so what arrived
-      // here as "where the peer connected from" was this machine's own LAN
-      // address. Remembering it would put an address in the panel that dials this
-      // device itself, and promote it over addresses that might actually work.
-      final learnedHost = session.initiatorHost;
-      final learnedPort = session.initiatorHello.listenPort;
-      if (learnedHost != null &&
-          learnedPort != null &&
-          !session.myHosts.contains(normalizeHost(learnedHost))) {
-        current.noteEndpointSuccess(learnedHost, learnedPort);
-      }
       current.lastReport = report.toPeerReport();
       return true;
     });
@@ -2799,8 +2327,7 @@ class SyncEngine implements SyncServerHandler {
 
   @override
   Future<SyncPairAnswer?> handlePair(
-    SyncPairRequest request,
-    String? initiatorHost, {
+    SyncPairRequest request, {
     required SyncAdmission admission,
   }) async {
     if (!isPairingOpen) return null;
@@ -2824,14 +2351,14 @@ class SyncEngine implements SyncServerHandler {
     // One-shot: a PIN is spent on first success.
     _pairingPin = null;
     _pairingExpiresAt = null;
-    // The per-peer secret binds later sessions to this pairing: the listener
-    // has no TLS client certificate to authenticate the caller with, so this
-    // is what a paired peer must present (see [SyncServer]).
+    // The per-peer secret binds later sessions to this pairing: the tunnel
+    // authenticates the peer's node, but this is what proves the *pairing* on
+    // every `/sync/*` request (see [SyncServer]).
     final secret = _newSecret();
     final peer = SyncPeerRecord(
       deviceId: request.deviceId,
-      certPem: request.certPem,
       secret: secret,
+      address: request.address,
       name: request.deviceName.isEmpty ? request.deviceId : request.deviceName,
       platform: request.platform,
     );
@@ -2839,34 +2366,6 @@ class SyncEngine implements SyncServerHandler {
     // older (and richer) record of the pair.
     final existing = await store.findPeer(request.deviceId);
     _carryPairingFacts(peer, existing);
-    // A source address of this device is not where the peer is: a NAT — the
-    // Android emulator's user-mode network included — rewrites the caller's
-    // source to whoever forwards it. Read once, for the address and for the
-    // candidates below.
-    final myHosts = _myHosts;
-    // The endpoint that demonstrably works: where the initiator connected from,
-    // paired with the listener port it advertised. Null when the initiator had
-    // no listener running; the address can be fixed by hand.
-    if (initiatorHost != null &&
-        request.listenPort != null &&
-        !myHosts.contains(normalizeHost(initiatorHost))) {
-      peer.noteEndpointSuccess(initiatorHost, request.listenPort!);
-    }
-    // Its other addresses are hints only: they have not answered anything here.
-    // One that is this device's own is not a hint at all — the peer that
-    // advertised it was describing the network it reached this device through,
-    // and remembering it would only offer the panel an address that dials this
-    // device itself.
-    if (request.listenPort != null) {
-      peer.rememberEndpointCandidates([
-        for (final host in request.candidateHosts)
-          if (!myHosts.contains(normalizeHost(host)))
-            (host, endpointPortForHost(host, request.listenPort!)),
-      ]);
-    }
-    // And the networks this pair already met, behind the fresh ones — the
-    // responder's half of the memory the initiator keeps (see [pairWith]).
-    if (existing != null) peer.rememberEndpointHistory(existing.endpoints);
     // The commit: from here the pair exists on this side, and a pairing
     // abandoned at the deadline must stop before it — the initiator never gets
     // the answer that carries [secret], and this device would list a peer whose
@@ -2889,7 +2388,6 @@ class SyncEngine implements SyncServerHandler {
       deviceId: identity.deviceId,
       deviceName: identity.name,
       platform: platformTag(),
-      certPem: identity.certPem,
       secret: secret,
     );
   }
@@ -3952,7 +3450,7 @@ class SyncEngine implements SyncServerHandler {
       } catch (error) {
         debugPrint(
           'sync blob ${entry.contentHash} failed: '
-          '${redactEndpointText('$error')}',
+          '${redactSyncText('$error')}',
         );
         outcome.failed[entry.target] = entry;
       } finally {
@@ -4057,7 +3555,7 @@ class SyncEngine implements SyncServerHandler {
       } catch (error) {
         debugPrint(
           'sync workspace: pushing ${request.workspaceId}/${request.relPath} '
-          'failed: ${redactEndpointText('$error')}',
+          'failed: ${redactSyncText('$error')}',
         );
       }
     }
@@ -4103,7 +3601,7 @@ class SyncEngine implements SyncServerHandler {
       } catch (error) {
         debugPrint(
           'sync blob: pushing ${entry.key} failed: '
-          '${redactEndpointText('$error')}',
+          '${redactSyncText('$error')}',
         );
       }
     }
@@ -4371,7 +3869,7 @@ class SyncEngine implements SyncServerHandler {
     } catch (error) {
       debugPrint(
         'sync workspace: receiving the pushed $workspaceId/$relPath failed: '
-        '${redactEndpointText('$error')}',
+        '${redactSyncText('$error')}',
       );
       return false;
     } finally {
@@ -4543,7 +4041,7 @@ class SyncEngine implements SyncServerHandler {
     } catch (error) {
       debugPrint(
         'sync blob: receiving the pushed $kind "$key" failed: '
-        '${redactEndpointText('$error')}',
+        '${redactSyncText('$error')}',
       );
       return false;
     } finally {
@@ -4777,8 +4275,9 @@ class SyncEngine implements SyncServerHandler {
 
   /// Signed clock divergence against a peer, in milliseconds, or null when
   /// either reading is absent or the gap sits inside the warn threshold. The
-  /// comparison uses each side's own clock at hello-build time, so LAN
-  /// latency (~ms) is noise against a threshold measured in minutes.
+  /// comparison uses each side's own clock at hello-build time, so tunnel
+  /// latency (tens of milliseconds, or more when relayed) is noise against a
+  /// threshold measured in minutes.
   static int? _clockSkewMs(int? myClockUs, int? peerClockUs) {
     if (myClockUs == null || peerClockUs == null) return null;
     final skewMs = ((myClockUs - peerClockUs) / 1000).round();
@@ -4797,19 +4296,16 @@ class SyncEngine implements SyncServerHandler {
   /// the report. The save is awaited — the caller sees a report only once it is
   /// durable, and nothing is left writing when the session is already over.
   ///
-  /// [host]/[port] are the endpoint the session ran over. A session that got as
-  /// far as an answer proves that address reaches the peer on this network
-  /// (refusals included), so it is promoted to the front of the remembered set.
-  ///
   /// A failed session updates [SyncPeerRecord.lastReport] but not
   /// [SyncPeerRecord.lastSyncedAt]: "last synced" is a claim about the data the
   /// user sees, and an unreachable peer changed none of it. The stamp otherwise
   /// regressed to "just now" on every failure — exactly when nothing synced.
+  ///
+  /// There is no endpoint to promote any more: the pair has one address, and it
+  /// only changes by re-pairing.
   Future<SyncSessionReport> _finish(
     SyncSessionReport report, {
     SyncPeerRecord? peer,
-    String? host,
-    int? port,
   }) async {
     // A superseded round records nothing: it is not the peer's verdict, it did
     // not run, and the session that did run reports for the pair. Writing it
@@ -4825,9 +4321,6 @@ class SyncEngine implements SyncServerHandler {
       await store.mutatePeer(peer.deviceId, (current) {
         if (report.success) current.lastSyncedAt = DateTime.now();
         current.lastReport = report.toPeerReport();
-        if (host != null && port != null) {
-          current.noteEndpointSuccess(host, port);
-        }
         return true;
       });
     }
@@ -4840,9 +4333,11 @@ class SyncEngine implements SyncServerHandler {
   /// which is the only case where the logs hold the detail.
   static SyncFailureReason _failureReason(Object error) {
     if (error is TimeoutException) return SyncFailureReason.timeout;
-    if (error is SocketException ||
-        error is HttpException ||
-        error is HandshakeException) {
+    // `IOException` covers the tunnel's own failure type (`TailcatException`
+    // implements it), a refused/closed socket and the app layer's HTTP
+    // failures: all of them say the peer could not be reached, not that the
+    // session logic broke.
+    if (error is IOException) {
       return SyncFailureReason.unreachable;
     }
     if (error is SyncClientException) {
@@ -4863,18 +4358,13 @@ class SyncEngine implements SyncServerHandler {
 
   /// Carries the facts a re-pair must not lose from [existing] onto [peer].
   ///
-  /// Pairing rebuilds the record — a new certificate pin, a rotated secret, a
-  /// fresh address set — but a re-pair is the *drift-repair journey*, not a new
-  /// relationship, so three fields of the old record are still true: the manual
-  /// rename (a fact about this device's user, not about the peer), and the
-  /// last-sync stamp and report (the sessions that produced them happened, and
-  /// the checkpoint they advanced survives the re-pair untouched — it is keyed
-  /// by deviceId, which pairing does not change).
-  ///
-  /// Endpoints are deliberately *not* here: they have to land behind the
-  /// address this pairing just proved and the candidates it advertised, so each
-  /// caller appends the old set after its own endpoint writes
-  /// ([SyncPeerRecord.rememberEndpointHistory]).
+  /// Pairing rebuilds the record — a rotated secret, a new address — but a
+  /// re-pair is the *drift-repair journey*, not a new relationship, so three
+  /// fields of the old record are still true: the manual rename (a fact about
+  /// this device's user, not about the peer), and the last-sync stamp and report
+  /// (the sessions that produced them happened, and the checkpoint they advanced
+  /// survives the re-pair untouched — it is keyed by deviceId, which pairing
+  /// does not change).
   static void _carryPairingFacts(
     SyncPeerRecord peer,
     SyncPeerRecord? existing,
@@ -5121,8 +4611,6 @@ class _ResponderSession {
     required this.epochAtHello,
     this.businessSkipKeys = const {},
     required this.startedAt,
-    required this.myHosts,
-    this.initiatorHost,
     this.clockSkewMs,
     this.peerReplaced = false,
     this.yielded = false,
@@ -5150,18 +4638,6 @@ class _ResponderSession {
   /// (see [SyncStore.saveCheckpointUnlessReplaced]).
   final int epochAtHello;
   final DateTime startedAt;
-
-  /// The address the initiator connected from, as this listener saw it: with
-  /// `initiatorHello.listenPort` it is the endpoint used to pull blobs back.
-  final String? initiatorHost;
-
-  /// This device's own addresses, read once when the session was accepted.
-  ///
-  /// The one fact that tells a NAT-rewritten caller address from a real one: a
-  /// source address of *this* device is never where the peer is, and recording it
-  /// as an endpoint would hand the panel an address that can only ever dial this
-  /// device itself.
-  final Set<String> myHosts;
 
   /// Clock divergence against the initiator, when it exceeded the warn
   /// threshold — lands in this side's report at the fetch beat.
@@ -5292,23 +4768,6 @@ class _ResponderSession {
   Set<String> skillConflicts = {};
 }
 
-/// Logs the endpoints a pairing had to drop because the peer's record is at the
-/// cap ([kMaxPeerEndpoints]).
-///
-/// An advertised address is the peer's own answer to "where am I reachable", and
-/// the memory of addresses is what lets a pair survive moving between networks —
-/// so dropping one is a fact worth a line, not a silent trim. A debug line rather
-/// than a report field: this happens only when a QR carries more candidates than
-/// a record can hold, which no shipped path produces.
-void _reportDroppedEndpoints(String deviceId, List<Object> dropped) {
-  if (dropped.isEmpty) return;
-  debugPrint(
-    'sync: $deviceId advertised ${dropped.length} address(es) beyond the '
-    '$kMaxPeerEndpoints remembered '
-    '(${dropped.map((entry) => redactEndpointText('$entry')).join(', ')})',
-  );
-}
-
 /// Outcome of pulling one session's blobs: what landed, what must be retried,
 /// and how many bytes crossed.
 class _BlobPullOutcome {
@@ -5363,25 +4822,15 @@ class _SkillAdoptionPlan {
 /// [answered] turns true the moment the peer's hello response lands: from then
 /// on this round is a live session and the pair must not get a second one, so a
 /// hello from the peer is refused as busy. Before that the round has proved
-/// nothing — it may be stuck on an address that never answers, which is exactly
-/// the one-way LAN case — so the peer's hello, which *has* proved the peer
-/// reaches this device, takes over.
+/// nothing — it may be stuck on a tunnel that never establishes — so the peer's
+/// hello, which *has* proved the peer reaches this device, takes over.
 class _InitiatorRound {
   bool answered = false;
   bool cancelled = false;
 
   /// The session's client, published so [cancel] can break an await that is
-  /// waiting on a peer that may never answer. Null between candidates.
+  /// waiting on a peer that may never answer.
   SyncClientSession? session;
-
-  /// The probe measurements the dial order was built from, kept so each
-  /// candidate's connect budget can come from the round trip it just measured.
-  Map<(String, int), EndpointProbeResult> probed = const {};
-
-  /// The same measurements *without* the freshness filter, so the one guess a
-  /// round that proved nothing still spends can prefer an address that answered
-  /// at some point over one that never has (see [_oneGuess]).
-  Map<(String, int), EndpointProbeResult> lastKnown = const {};
 
   void cancel() {
     cancelled = true;

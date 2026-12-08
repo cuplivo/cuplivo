@@ -69,7 +69,7 @@ class WorkspaceProvider extends ChangeNotifier {
     }
   }
 
-  /// Re-reads the workspace list after LAN sync wrote rows outside this provider
+  /// Re-reads the workspace list after sync wrote rows outside this provider
   /// (ADR-0003 decision 8: apply → one state reload).
   ///
   /// The list is cached and parsed, so an applied workspace row is otherwise

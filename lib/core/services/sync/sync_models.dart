@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'sync_family_registry.dart';
 import 'sync_limits.dart';
 
-/// Wire vocabulary for LAN sync slice 1 (ADR-0003).
+/// Wire vocabulary for sync slice 1 (ADR-0003).
 ///
 /// Everything on the wire is JSON built from plain maps. Conversation subtrees
 /// are exchanged as *raw database row maps* — column name to JSON value — not
@@ -107,7 +107,15 @@ import 'sync_limits.dart';
 /// v10 peer would read one page as the whole conversation and delete every row
 /// the other pages carried, which is why this is a refusal and not a field a
 /// reader may ignore.
-const int kSyncProtocolVersion = 11;
+///
+/// v12 deletes the LAN connection layer: the hello no longer advertises a
+/// listener port or candidate network addresses, because every session now
+/// crosses a tailcat tunnel to the one address the pairing stored. A v11 peer
+/// would read the missing fields as a peer that cannot be dialled back and would
+/// fall back to the push path forever, and its own hello would name addresses
+/// this device must not use; both ends move together, so this is refused like
+/// every other shape change.
+const int kSyncProtocolVersion = 12;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons
@@ -496,20 +504,6 @@ class SyncHello {
   final String platform;
   final SyncManifest manifest;
 
-  /// This device's own sync listener port (slice 3). The responder uses it,
-  /// together with the request's remote address and the pairing it already
-  /// holds, to pull blobs back from the initiator over its own listener.
-  final int? listenPort;
-
-  /// This device's own addresses, beside [listenPort] (slice 23).
-  ///
-  /// The address the responder *sees* the caller connect from is not always the
-  /// caller's own — a NAT rewrite can make it the responder's own address — so
-  /// the responder needs somewhere else to try when it has to dial back. Empty
-  /// on a device that has not enumerated its addresses yet, which leaves the
-  /// observed address as the only candidate, exactly as before.
-  final List<String> candidateHosts;
-
   /// This device's wall clock when the hello was built, in µs since epoch —
   /// the same unit row clocks use, so the peer can flag divergence (slice 5).
   /// Purely informational: sync proceeds regardless; only the report warns.
@@ -569,8 +563,6 @@ class SyncHello {
     required this.deviceName,
     required this.platform,
     required this.manifest,
-    this.listenPort,
-    this.candidateHosts = const [],
     this.clockUs,
     this.unappliedConversations = const [],
     this.unappliedBusiness = false,
@@ -586,8 +578,6 @@ class SyncHello {
     'deviceName': deviceName,
     'platform': platform,
     'manifest': manifest.toJson(),
-    if (listenPort != null) 'listenPort': listenPort,
-    if (candidateHosts.isNotEmpty) 'candidateHosts': candidateHosts,
     if (clockUs != null) 'clockUs': clockUs,
     if (unappliedConversations.isNotEmpty) 'unapplied': unappliedConversations,
     if (unappliedBusiness) 'unappliedBusiness': true,
@@ -609,11 +599,6 @@ class SyncHello {
     manifest: SyncManifest.fromJson(
       (json['manifest'] as Map).cast<String, dynamic>(),
     ),
-    listenPort: (json['listenPort'] as num?)?.toInt(),
-    candidateHosts: [
-      for (final host in (json['candidateHosts'] as List? ?? const []))
-        if (host is String && host.isNotEmpty) host,
-    ],
     clockUs: (json['clockUs'] as num?)?.toInt(),
     unappliedConversations: [
       for (final id in (json['unapplied'] as List? ?? const [])) id.toString(),
@@ -643,7 +628,8 @@ enum SyncRefusalReason {
   /// Peer's wire protocol is unknown to us.
   protocolUnknown('protocol_unknown'),
 
-  /// Device is not paired (certificate not pinned).
+  /// Device is not paired: this listener holds no per-peer secret for the
+  /// caller's deviceId.
   notPaired('not_paired'),
 
   /// The hello's body identity is not the authenticated caller. The pairing
@@ -661,7 +647,7 @@ enum SyncRefusalReason {
   /// refusal *by* it: the round is recorded nowhere, because the pair's real
   /// outcome arrives from the answered side. A round that had not heard the
   /// peer's hello yet when the peer's hello arrived is the one that yields —
-  /// on a LAN that only works one way, refusing it instead left both devices
+  /// when only one direction is reachable, refusing it instead left both devices
   /// failing forever while the reachable direction sat idle.
   superseded('superseded');
 
@@ -698,15 +684,11 @@ class SyncHelloRefusal {
 
 /// Why a session failed when it was not a refusal. Structured rather than a
 /// rendered string for the same reason as [SyncRefusalReason]: the panel
-/// localizes it, and a raw exception — which carries the peer's address and
-/// port — never reaches the card or a snackbar.
+/// localizes it, and a raw exception — which can carry a capability-shaped
+/// string — never reaches the card or a snackbar.
 enum SyncFailureReason {
-  /// The peer record carries no endpoint at all: there is nothing to dial, so
-  /// the fix is a new address (rescan the peer's QR, or edit its card), not a
-  /// retry.
-  noEndpoint('no_endpoint'),
-
-  /// The peer could not be reached: a refused connection, a dead address.
+  /// The peer could not be reached through its tunnel: the relay or the path
+  /// failed, the peer is off, or its address no longer resolves.
   unreachable('unreachable'),
 
   /// A beat stopped answering mid-session.
@@ -722,7 +704,6 @@ enum SyncFailureReason {
   const SyncFailureReason(this.wire);
 
   static SyncFailureReason? tryParse(String? raw) => switch (raw) {
-    'no_endpoint' => noEndpoint,
     'unreachable' => unreachable,
     'timeout' => timeout,
     'peer_error' => peerError,
@@ -1294,7 +1275,7 @@ class SyncApplyAck {
   /// file moves over the one direction that is known to work (slice 23).
   ///
   /// Empty on every session where the reverse direction works, which is what
-  /// keeps the ordinary LAN pair on the original path.
+  /// keeps the ordinary pair on the original path.
   final List<SyncWorkspaceFileRequest> workspaceRequests;
 
   /// Blobs the responder planned to fetch and could not land, for the same

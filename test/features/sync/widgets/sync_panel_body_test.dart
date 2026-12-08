@@ -1,3 +1,8 @@
+// The sync panel body is now the *only* panel: one device row (no address), the
+// workspaces whose files ride, the pairing section, the paired-device cards,
+// the key reset and an about section. These cases pin the panel's structure and
+// the viewer accounting the app-level arrival announcer depends on.
+
 import 'dart:io';
 
 import 'package:Cuplivo/core/database/app_database.dart';
@@ -5,9 +10,8 @@ import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
-import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/business_state_reloader.dart';
-import 'package:Cuplivo/features/sync/sync_messages.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/features/sync/widgets/sync_panel_body.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/utils/format_bytes.dart';
@@ -20,9 +24,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
 
-/// `ChatService.init` asks the platform for the app documents directory, and
-/// the test host has no plugin to answer with. The same fake the sync
-/// integration tests register.
+/// `ChatService.init` asks the platform for the app documents directory, and the
+/// test host has no plugin to answer with.
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
 
@@ -59,6 +62,8 @@ class _PanelCountingProvider extends SyncProvider {
   /// completes inside the fake-async zone these widget tests run in.
   final List<(String, bool)> workspaceToggles = [];
 
+  int resetCalls = 0;
+
   @override
   void panelOpened() => openedPanels++;
 
@@ -68,6 +73,11 @@ class _PanelCountingProvider extends SyncProvider {
   @override
   Future<void> setWorkspaceContentEnabled(String id, bool enabled) async {
     workspaceToggles.add((id, enabled));
+  }
+
+  @override
+  Future<void> resetKeys() async {
+    resetCalls++;
   }
 }
 
@@ -130,7 +140,9 @@ void main() {
   ) async {
     final (:provider, :app) = await _harness(tester);
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
     expect(provider.openedPanels, 1, reason: 'a mounted panel is a viewer');
 
@@ -150,18 +162,17 @@ void main() {
     final (:provider, :app) = await _harness(tester);
 
     // The desktop home page's own shape: the settings page — and, inside it,
-    // the LAN sync pane the user selected — is a permanent `IndexedStack`
-    // child, because the tabs are kept alive ("so ongoing chat streams are not
-    // canceled when switching tabs", desktop_home_page.dart). Switching tabs
-    // there stops painting the panel without unmounting it, so a viewer mark
-    // tied to mount state would mute every arrival for the rest of the launch.
+    // the sync pane the user selected — is a permanent `IndexedStack` child,
+    // because the tabs are kept alive. Switching tabs stops painting the panel
+    // without unmounting it, so a viewer mark tied to mount state would mute
+    // every arrival for the rest of the launch.
     Widget shell(int tab) => app(
       Scaffold(
         body: IndexedStack(
           index: tab,
           children: const [
             Center(child: Text('chat tab')),
-            SyncPanelBody(),
+            SingleChildScrollView(child: SyncPanelBody()),
           ],
         ),
       ),
@@ -169,7 +180,7 @@ void main() {
 
     await tester.pumpWidget(shell(1));
     await tester.pumpAndSettle();
-    expect(provider.openedPanels, 1, reason: 'the LAN sync pane is on screen');
+    expect(provider.openedPanels, 1, reason: 'the sync pane is on screen');
     expect(provider.closedPanels, 0);
 
     // Back to the chat tab: the panel is offstage but still in the element
@@ -181,7 +192,6 @@ void main() {
       findsOneWidget,
       reason: 'IndexedStack keeps the non-selected children mounted',
     );
-    expect(find.byType(SyncPanelBody), findsNothing);
     expect(
       provider.closedPanels,
       1,
@@ -198,29 +208,25 @@ void main() {
   testWidgets('the this-device row shows no address at all', (tester) async {
     final (:provider, :app) = await _harness(tester);
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    // A running listener on a known network — the state the row is *for*, and
-    // the state the old card answered with a list of every interface.
+    // A running listener is the state the row is *for*.
     provider.started = true;
-    provider.port = 9527;
-    provider.localAddresses = const [(name: 'wlan0', address: '10.9.0.5')];
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
 
+    expect(find.text(l10n.remoteSyncThisDevice), findsOneWidget);
     expect(find.text(Platform.localHostname), findsOneWidget);
+    expect(find.text(l10n.remoteSyncStatusRunning), findsOneWidget);
+    // The tailcat address is a capability: it lives only in the pairing dialog.
+    // The row's job is "am I reachable", not "what is my address".
+    expect(find.textContaining('tcat'), findsNothing);
+    expect(find.textContaining('9527'), findsNothing);
     expect(
-      find.text(
-        '${syncPlatformLabel(l10n, Platform.operatingSystem)} · '
-        '${l10n.lanSyncListening} 9527',
-      ),
-      findsOneWidget,
-      reason:
-          'the OS and the port are what this row says instead of an address',
-    );
-    expect(
-      find.textContaining('10.9.0.5'),
+      find.textContaining(Platform.operatingSystem),
       findsNothing,
-      reason: 'the addresses belong to the pairing dialog and to the tiles',
+      reason: 'the platform is an icon here, not a line',
     );
   });
 
@@ -242,14 +248,12 @@ void main() {
       ),
     ];
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
 
-    for (final tip in [
-      l10n.lanSyncPairTrustTip,
-      l10n.lanSyncEndpointTip,
-      l10n.lanSyncWorkspaceTip,
-    ]) {
+    for (final tip in [l10n.lanSyncWorkspaceTip, l10n.remoteSyncPairIntro]) {
       expect(
         find.byWidgetPredicate(
           (widget) => widget is TipIcon && widget.message == tip,
@@ -259,10 +263,63 @@ void main() {
       );
     }
     // The paragraphs that used to be on the face of the panel are gone with
-    // them: the pairing section is one sentence and two buttons.
-    expect(find.text(l10n.lanSyncPairIntro), findsOneWidget);
+    // them: the pairing section is two buttons.
     expect(find.text(l10n.lanSyncShowCode), findsOneWidget);
     expect(find.text(l10n.lanSyncEnterCode), findsOneWidget);
+    expect(find.text(l10n.remoteSyncPairIntro), findsNothing);
+  });
+
+  testWidgets('pairing buttons are disabled while a start is in flight', (
+    tester,
+  ) async {
+    final (:provider, :app) = await _harness(tester);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    provider.starting = true;
+
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
+    await tester.pumpAndSettle();
+
+    for (final label in [l10n.lanSyncShowCode, l10n.lanSyncEnterCode]) {
+      final button = tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
+      expect(button.onPressed, isNull, reason: label);
+    }
+  });
+
+  testWidgets('the key section offers reset, and the confirm is the gate', (
+    tester,
+  ) async {
+    final (:provider, :app) = await _harness(tester);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    await tester.pumpWidget(
+      app(Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.remoteSyncKeySection), findsOneWidget);
+    await tester.tap(find.text(l10n.remoteSyncResetKey));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.remoteSyncResetTitle), findsOneWidget);
+    expect(find.text(l10n.remoteSyncResetBody), findsOneWidget);
+    expect(provider.resetCalls, 0, reason: 'the dialog is the gate');
+
+    await tester.tap(
+      find.widgetWithText(FilledButton, l10n.remoteSyncResetKey),
+    );
+    await tester.pumpAndSettle();
+    expect(provider.resetCalls, 1);
+
+    // The success snackbar's own dismiss timer: let it fire so no timer
+    // outlives the test (the toast has already shown what it had to say).
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the workspace section says what is syncing and what is not', (
@@ -369,7 +426,9 @@ void main() {
     final (:provider, :app) = await _harness(tester);
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
-    await tester.pumpWidget(app(const Scaffold(body: SyncPanelBody())));
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
     await tester.pumpAndSettle();
     expect(
       find.text(l10n.lanSyncWorkspaces),
@@ -384,5 +443,18 @@ void main() {
       findsNothing,
       reason: 'and "no workspaces" is still nothing to say',
     );
+  });
+
+  testWidgets('no devices is said in words, not an empty card', (tester) async {
+    final (:provider, :app) = await _harness(tester);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.lanSyncPairedDevices), findsOneWidget);
+    expect(find.text(l10n.lanSyncNoDevices), findsOneWidget);
   });
 }

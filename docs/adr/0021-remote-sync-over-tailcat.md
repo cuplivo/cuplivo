@@ -1,6 +1,10 @@
 # ADR-0021: Remote sync over tailcat — a second transport under the same sync engine
 
-**Status:** Proposed (2026-11), ships as experimental
+**Status:** Superseded (2026-12) by [ADR-0022](0022-tailcat-sole-sync-transport.md). This ADR
+records how remote sync was first added as a second transport under the LAN one — the TLS terminus,
+the loopback relay, the `tcat:` endpoint token, reset-keeps-LAN semantics and the experimental tab
+are gone. Its pinned, CI-built libtailcat decision, platform floors, size cost, public-DERP stance
+and pin-bump procedure stand and are inherited by ADR-0022.
 **Deciders:** cuplivo
 
 ## Context
@@ -49,12 +53,13 @@ this repository's sync client already speaks.
 
 Two audit facts shaped the choice of *which* libtailcat to consume. Upstream moves quickly, and
 the pinned tree needs one Android-specific behaviour overlay: Android denies apps the netlink
-socket Go's `net.Interfaces` uses (golang/go#40569), so tailcat's region probe dereferences a nil
-interface. The overlay (`native/patches/android_ifaces.go`) registers one synthetic interface with
-the outbound source addresses instead. The fork's previous pin had fallen **28 commits behind**
+socket Go's `net.Interfaces` uses (golang/go#40569). Tailcat v0.8.0 no longer crashes on that,
+but without local addresses peers stay relayed instead of going direct. The overlay
+(`native/patches/android_ifaces.go`) registers one synthetic interface with the outbound source
+addresses instead. The fork's previous pin had fallen **28 commits behind**
 `tailscale/tailcat` `main` — the gap that argued for owning the pin and its audit rather than
-inheriting whatever the upstream package happened to publish — and the pin now names the latest
-tailcat commit, `7dda98775372`, explicitly.
+inheriting whatever the upstream package happened to publish — and the pin names the tailcat
+v0.8.0 commit, `b9491c13c639`, explicitly.
 
 The LAN sync domain language stays in `CONTEXT.md`; this ADR records the remote decisions, the
 rejected alternatives and the platform and size cost the feature is accepted with.
@@ -87,10 +92,10 @@ rejected alternatives and the platform and size cost the feature is accepted wit
 2. **The binding is a fork we pin and CI builds.** Cuplivo consumes
    [`cuplivo/libtailcat`](https://github.com/cuplivo/libtailcat), a fork of the libtailcat Dart
    package, at a pinned commit in `pubspec.yaml` (not a version range or a branch). The fork pins
-   official tailcat commit `7dda9877537278cde7ce9e700e8381436acc92a8` (Go 1.27.4, C ABI 1) and
+   official tailcat v0.8.0 commit `b9491c13c639` (Go 1.27.4, C ABI 1) and
    carries exactly one patch over it, the Android interface overlay described above. Native
    libraries are built by the fork's GitHub Actions workflow from that pin and published under a
-   tag that names the commit, `native-7dda98775372-1`; the release publishes `BUILD_INFO.json`,
+   tag that names the commit, `native-b9491c13c639-1`; the release publishes `BUILD_INFO.json`,
    `SHA256SUMS` and GitHub build-provenance attestations, and the package's build hook verifies
    the downloaded artifact's SHA-256. Nothing is built on a developer machine and nothing is
    patched inside this repository.

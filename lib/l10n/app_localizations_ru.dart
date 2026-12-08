@@ -20930,25 +20930,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsPageSync => 'Удобная синхронизация';
 
   @override
-  String get lanSyncThisDevice => 'Это устройство';
-
-  @override
-  String get lanSyncListenerStarting => 'Запуск прослушивания…';
-
-  @override
-  String get lanSyncListenerNotRunning => 'Прослушивание не запущено';
-
-  @override
-  String lanSyncListenerFailed(Object error) {
-    return 'Не удалось запустить прослушивание: $error';
-  }
-
-  @override
   String get lanSyncPairSectionTitle => 'Сопряжение устройства';
-
-  @override
-  String get lanSyncPairIntro =>
-      'Два устройства в одной локальной сети: одно показывает QR-код, другое его сканирует.';
 
   @override
   String get lanSyncPairFirstSyncNote =>
@@ -20969,17 +20951,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get lanSyncPairingEndpointHint => 'Введите это на другом устройстве';
-
-  @override
-  String get lanSyncPairingNoIpHint =>
-      'Адрес в локальной сети не найден. Другое устройство всё равно сможет подключиться по IP или имени хоста.';
-
-  @override
   String get lanSyncHostLabel => 'Адрес';
-
-  @override
-  String get lanSyncPortLabel => 'Порт';
 
   @override
   String get lanSyncPairButton => 'Сопрячь';
@@ -21000,29 +20972,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Неверный код сопряжения или окно сопряжения на другом устройстве закрыто.';
 
   @override
-  String get lanSyncPairErrorInvalidAddress =>
-      'Укажите адрес и порт другого устройства.';
-
-  @override
   String get lanSyncPairErrorUnreachable =>
-      'Не удалось связаться с устройством. Проверьте адрес и порт, а также что оба устройства в одной сети.';
-
-  @override
-  String get lanSyncPairErrorNoCertificate =>
-      'Другое устройство не подтвердило свою личность. Сопряжение прервано.';
-
-  @override
-  String get lanSyncPairErrorIdMismatch =>
-      'Личность другого устройства проверить не удалось. Сопряжение прервано.';
-
-  @override
-  String get lanSyncPairErrorNoListener =>
-      'Прослушивание синхронизации на этом устройстве ещё не запущено.';
-
-  @override
-  String lanSyncPairErrorUnknown(Object error) {
-    return 'Сопряжение не удалось: $error';
-  }
+      'Не удалось связаться с устройством. Проверьте адрес и убедитесь, что оба устройства в сети.';
 
   @override
   String get lanSyncScanQr => 'Сканировать QR сопряжения';
@@ -21035,25 +20986,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String lanSyncPairUpdatedSnackbar(Object name) {
     return 'Сопряжение с $name обновлено';
   }
-
-  @override
-  String get lanSyncPairErrorFingerprintMismatch =>
-      'Сертификат устройства не совпадает с отсканированным кодом. Сопряжение прервано.';
-
-  @override
-  String get lanSyncPairErrorNoEndpointInQr =>
-      'В коде нет адреса. Введите его ниже, чтобы сопрячь.';
-
-  @override
-  String get lanSyncPairErrorNotPairingQr => 'Это не код сопряжения Cuplivo.';
-
-  @override
-  String get lanSyncPairErrorInvalidQr =>
-      'Не удалось прочитать код сопряжения.';
-
-  @override
-  String get lanSyncPairErrorQrBadVersion =>
-      'Этот код сопряжения из более новой версии. Обновите приложение и повторите.';
 
   @override
   String get lanSyncClosePairing => 'Закрыть окно сопряжения';
@@ -21163,18 +21095,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не в сети — последняя синхронизация не подключилась';
 
   @override
-  String lanSyncPhaseConnectingTo(Object address) {
-    return 'Подключение к $address…';
-  }
-
-  @override
   String get lanSyncOffline => 'Не в сети';
 
   @override
   String get lanSyncUpToDate => 'Актуально';
-
-  @override
-  String get lanSyncPhaseConnecting => 'Подключение…';
 
   @override
   String get lanSyncPhaseExchanging => 'Сравнение данных…';
@@ -21205,9 +21129,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncRenameTitle => 'Имя устройства';
-
-  @override
-  String get lanSyncEditAddress => 'Изменить адрес';
 
   @override
   String get lanSyncAddressCopied => 'Адрес скопирован';
@@ -21336,11 +21257,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncReportUnreachable =>
-      'Синхронизация не удалась: другое устройство недоступно. Возможно, оно не в сети или в другой сети — отсканируйте его QR-код снова или измените адрес на карточке.';
-
-  @override
-  String get lanSyncReportNoEndpoint =>
-      'Синхронизация не удалась: адрес другого устройства не сохранён. Отсканируйте его QR-код снова или введите адрес на карточке.';
+      'Синхронизация не удалась: другое устройство недоступно. Возможно, оно не в сети — повторите попытку позже или сопрягите устройства заново.';
 
   @override
   String get lanSyncReportTimeout =>
@@ -21375,20 +21292,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Идёт другой сеанс синхронизации. Повторите чуть позже.';
 
   @override
-  String get lanSyncFirewallTitle => 'Брандмауэр Windows';
-
-  @override
-  String lanSyncFirewallHint(Object port) {
-    return 'Правило входящих для порта $port требует одноразового подтверждения администратора.';
-  }
-
-  @override
-  String get lanSyncFirewallFix => 'Разрешить доступ (UAC)';
-
-  @override
-  String get lanSyncFirewallFixed => 'Входящий доступ разрешён.';
-
-  @override
   String lanSyncArrivalToast(Object name) {
     return 'Синхронизировано с $name';
   }
@@ -21397,88 +21300,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncArrivalDetails => 'Подробнее';
 
   @override
-  String get lanSyncNever => 'Никогда';
-
-  @override
   String get lanSyncTemporarilyUnreachable => 'Сейчас недоступно';
-
-  @override
-  String get lanSyncListening => 'Прослушивание';
-
-  @override
-  String get lanSyncCopy => 'Копировать';
 
   @override
   String get lanSyncMoreActions => 'Ещё';
 
   @override
-  String get lanSyncEndpointTip =>
-      'Каждый адрес — отдельная плитка: нажмите имя, чтобы переименовать, нажмите задержку, чтобы увидеть подробности — когда измерялась, сколько синхронизаций прошло, когда добавлен. Там же адрес можно изменить или удалить.';
-
-  @override
-  String get lanSyncJustNow => 'Только что';
-
-  @override
-  String get lanSyncShowAddresses => 'Адреса';
-
-  @override
-  String get lanSyncPairTrustTip =>
-      'Код используйте только в доверенной сети: он защищает от пассивного перехвата, но не от машины посередине. QR передаёт отпечаток сертификата другого устройства — поэтому он и надёжнее.';
-
-  @override
-  String get lanSyncNoAddress =>
-      'Для этого устройства не сохранено ни одного адреса.';
-
-  @override
-  String get lanSyncAddAddress => 'Добавить адрес';
-
-  @override
-  String lanSyncAddressLimit(Object count) {
-    return 'Для того устройства уже сохранено адресов: $count. Удалите один, прежде чем добавлять новый.';
-  }
-
-  @override
-  String get lanSyncRenameEndpointTitle => 'Название адреса';
-
-  @override
-  String get lanSyncRenameEndpointHint => 'например, Домашняя сеть';
-
-  @override
-  String get lanSyncEndpointLatency => 'Задержка';
-
-  @override
-  String get lanSyncEndpointLastMeasured => 'Последнее измерение';
-
-  @override
-  String get lanSyncEndpointLastReached => 'Последнее подключение';
-
-  @override
-  String get lanSyncEndpointSuccessCount => 'Синхронизаций';
-
-  @override
-  String get lanSyncEndpointAddedAt => 'Добавлено';
-
-  @override
-  String lanSyncEndpointSuccessTimes(Object n) {
-    return '$n раз';
-  }
-
-  @override
-  String get lanSyncDeleteEndpoint => 'Удалить этот адрес';
-
-  @override
-  String get lanSyncEndpointUnreachable => 'Недоступно';
-
-  @override
   String get lanSyncSupersededByPeer =>
       'Эту синхронизацию запустило другое устройство.';
-
-  @override
-  String get remoteSyncTabLan => 'Синхронизация по локальной сети';
-
-  @override
-  String get remoteSyncTabRemote =>
-      'Удалённая синхронизация (экспериментальная)';
 
   @override
   String get remoteSyncThisDevice => 'Это устройство';
@@ -21498,23 +21327,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get remoteSyncPairSectionTitle => 'Сопряжение устройства';
-
-  @override
   String get remoteSyncPairIntro =>
       'Два устройства в любой сети: одно показывает QR-код удалённого сопряжения, другое сканирует его или вставляет адрес.';
 
   @override
-  String get remoteSyncShowCode => 'Показать QR удалённого сопряжения';
-
-  @override
   String get remoteSyncEnterCode => 'Сканировать или вставить код';
-
-  @override
-  String get remoteSyncPairingCode => 'Код удалённого сопряжения';
-
-  @override
-  String get remoteSyncAddressLabel => 'Удалённый адрес';
 
   @override
   String get remoteSyncAddressHint =>
@@ -21531,9 +21348,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get remoteSyncCopyAddress => 'Копировать адрес';
 
   @override
-  String get remoteSyncAddressCopied => 'Удалённый адрес скопирован';
-
-  @override
   String get remoteSyncAddressEmpty =>
       'Удалённый адрес этого устройства пока недоступен. Подождите немного и повторите попытку.';
 
@@ -21542,21 +21356,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подключение через удалённый туннель…';
 
   @override
-  String get remoteSyncPairedDevices => 'Сопряжённые устройства';
-
-  @override
-  String get remoteSyncNoDevices =>
-      'Устройств, сопряжённых через удалённую синхронизацию, пока нет.';
-
-  @override
-  String get remoteSyncEndpointRemote => 'Удалённое (tailcat)';
-
-  @override
   String get remoteSyncKeySection => 'Удалённый ключ';
 
   @override
   String get remoteSyncKeyIntro =>
-      'Удалённая синхронизация использует фиксированную удалённую идентичность, поэтому удалённый адрес этого устройства не меняется между перезапусками. Сброс ключа заменяет этот адрес; устройства, сопряжённые удалённо, потребуется сопрячь заново. На синхронизацию по локальной сети это не влияет.';
+      'Синхронизация идёт через туннель tailcat. Устройство использует фиксированную удалённую идентичность, поэтому удалённый адрес не меняется между перезапусками. Сброс ключа заменяет этот адрес, и все сопряжённые устройства потребуется сопрячь заново.';
 
   @override
   String get remoteSyncResetKey => 'Сбросить ключ';
@@ -21566,7 +21370,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncResetBody =>
-      'Это устройство получит новый удалённый адрес. Устройства, сопряжённые удалённо, потребуется сопрячь заново. Синхронизация по локальной сети не затрагивается.';
+      'Это устройство получит новый удалённый адрес, и все сопряжённые устройства потребуется сопрячь заново.';
 
   @override
   String get remoteSyncResetDone => 'Удалённый ключ сброшен';
@@ -21588,7 +21392,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remoteSyncAboutTransport =>
-      'В большинстве случаев устройства соединяются напрямую через пробивание NAT, и разницы с синхронизацией по локальной сети почти нет. Если это не удаётся, данные проходят через публичные DERP-серверы Tailscale, но по-прежнему остаются зашифрованными WireGuard. У Cuplivo пока нет собственных DERP-серверов; если вы можете предоставить соответствующий требованиям DERP-сервер, свяжитесь с нами.';
+      'В большинстве случаев устройства соединяются напрямую через пробивание NAT. Если это не удаётся, данные проходят через публичные DERP-серверы Tailscale, но по-прежнему остаются зашифрованными WireGuard. У Cuplivo пока нет собственных DERP-серверов; если вы можете предоставить соответствующий требованиям DERP-сервер, свяжитесь с нами.';
 
   @override
   String get remoteSyncContactUs => 'Связаться с нами';
@@ -22433,4 +22237,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assistantHarnessWebUiUrlLabel =>
       'Введите ссылку доступа к DeepSeek Harness WebUI';
+
+  @override
+  String remoteSyncPathDirect(int ms) {
+    return 'Напрямую · $ms мс';
+  }
+
+  @override
+  String remoteSyncPathRelay(String region, int ms) {
+    return 'Ретранслятор $region · $ms мс';
+  }
 }

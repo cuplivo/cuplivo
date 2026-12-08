@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../features/sync/widgets/sync_mode_panel.dart';
+import '../../features/sync/widgets/sync_panel_body.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_font_weights.dart';
 
-/// Desktop sync pane. Same panel as the mobile page — only the chrome
-/// differs (pane container instead of Scaffold, dialogs instead of sheets).
+/// Desktop sync pane. Same panel as the mobile page — only the chrome differs
+/// (pane container instead of Scaffold, dialogs instead of sheets).
 class DesktopSyncPane extends StatelessWidget {
   const DesktopSyncPane({super.key});
 
@@ -36,7 +36,7 @@ class DesktopSyncPane extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const SyncModePanel(),
+              const SyncPanelBody(),
             ],
           ),
         ),

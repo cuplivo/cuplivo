@@ -2,19 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:basic_utils/basic_utils.dart';
-import 'package:crypto/crypto.dart' as crypto;
-
 import 'sync_admission.dart';
-import 'sync_identity.dart';
 import 'sync_limits.dart';
-import 'sync_local_addresses.dart';
 import 'sync_models.dart';
 import 'sync_store.dart';
 import 'sync_transport.dart';
 
 /// Handler surface the sync engine implements behind [SyncServer]. The server
-/// is transport only: mTLS, routing, JSON/gzip codecs, certificate pinning.
+/// is transport only: routing, the app-layer authentication, JSON/gzip codecs
+/// and request budgets. The tunnel underneath is tailcat's, so there is no TLS
+/// layer or certificate pin here any more.
 ///
 /// Every method takes the request's [SyncAdmission]. It is the only way the
 /// handler can know that the deadline already took this request: the transport
@@ -24,16 +21,11 @@ import 'sync_transport.dart';
 /// checkpoint, landing a file — never inside a transaction) and must run every
 /// await that can hang through `io()`/`ioStream()`.
 abstract class SyncServerHandler {
-  /// Returns this device's hello, or a refusal. [peerDeviceId] is the pinned
-  /// identity of the caller.
-  ///
-  /// [remoteAddress] is the address the caller connected from, as this server
-  /// saw it: with the caller's advertised `listenPort` it is what lets the
-  /// responder pull blobs back over the initiator's own listener (slice 3).
+  /// Returns this device's hello, or a refusal. [peerDeviceId] is the
+  /// authenticated identity of the caller.
   Future<Object> handleHello(
     String peerDeviceId,
     SyncHello initiatorHello, {
-    String? remoteAddress,
     required SyncAdmission admission,
   });
 
@@ -124,17 +116,16 @@ abstract class SyncServerHandler {
   /// Pairing: validate the PIN, persist the peer, answer with our identity.
   /// Returns null when the PIN is wrong or pairing is not open.
   ///
-  /// [initiatorHost] is the address the initiator connected from (as this
-  /// server saw it) and [request.listenPort] the initiator's own sync
-  /// listener — together they let the responder store a usable endpoint.
+  /// The request carries the initiator's own tailcat address, which is what lets
+  /// the responder dial it back later; there is no source address to learn from
+  /// an inbound tunneled socket.
   ///
   /// This route writes a peer record and a secret, so its admission matters more
   /// than most: a pairing abandoned at the deadline must not install the peer,
   /// because the peer never receives the answer and would hold a pairing this
   /// device granted but it cannot prove.
   Future<SyncPairAnswer?> handlePair(
-    SyncPairRequest request,
-    String? initiatorHost, {
+    SyncPairRequest request, {
     required SyncAdmission admission,
   });
 
@@ -153,39 +144,27 @@ class SyncPairRequest {
   final String deviceId;
   final String deviceName;
   final String platform;
-  final String certPem;
 
-  /// The initiator's own sync listener port, so the responder can store a
-  /// usable endpoint (its remote address is known from the connection).
-  final int? listenPort;
-
-  /// The initiator's own candidate addresses, so the responder remembers more
-  /// than the one address this connection came from: a device that roams would
-  /// otherwise be reachable only at the network it paired on. Additive and
-  /// optional — a peer that does not send it pairs exactly as it did before.
-  final List<String> candidateHosts;
+  /// The initiator's own tailcat address. It is the only way this responder
+  /// can dial the initiator back, and it never arrives from the socket: an
+  /// inbound tunneled connection is relayed by tailcat, so its source says
+  /// nothing about where the peer is.
+  final String address;
 
   const SyncPairRequest({
     required this.pin,
     required this.deviceId,
     required this.deviceName,
     required this.platform,
-    required this.certPem,
-    this.listenPort,
-    this.candidateHosts = const [],
+    required this.address,
   });
 
   static SyncPairRequest fromJson(Map<String, dynamic> json) => SyncPairRequest(
     pin: json['pin'] as String,
-    deviceId: json['deviceId'] as String,
+    deviceId: (json['deviceId'] as String).toLowerCase(),
     deviceName: (json['deviceName'] as String?) ?? '',
     platform: (json['platform'] as String?) ?? '',
-    certPem: json['certPem'] as String,
-    listenPort: (json['listenPort'] as num?)?.toInt(),
-    candidateHosts: [
-      for (final host in (json['candidateHosts'] as List?) ?? const [])
-        if (host is String && host.isNotEmpty) host,
-    ],
+    address: normalizeTailcatAddress(json['address'] as String),
   );
 }
 
@@ -193,18 +172,16 @@ class SyncPairAnswer {
   final String deviceId;
   final String deviceName;
   final String platform;
-  final String certPem;
 
   /// The per-peer secret this responder minted for the pairing. The initiator
   /// stores it and presents it on every later `/sync/*` request; it never
-  /// travels outside the pinned TLS session.
+  /// travels outside the tunnel.
   final String secret;
 
   const SyncPairAnswer({
     required this.deviceId,
     required this.deviceName,
     required this.platform,
-    required this.certPem,
     required this.secret,
   });
 
@@ -212,7 +189,6 @@ class SyncPairAnswer {
     'deviceId': deviceId,
     'deviceName': deviceName,
     'platform': platform,
-    'certPem': certPem,
     'secret': secret,
   };
 }
@@ -225,38 +201,27 @@ enum _Lane { ping, pair, read, write }
 /// there, and that arm cannot compile without a lane here.
 enum _Route { ping, pair, hello, subtrees, revoke, workspaceFile, blob }
 
-/// HTTPS server for sync.
+/// HTTP server for sync, listening on a tailcat tunneled socket.
 ///
-/// One listener serves both pairing and sync routes, authenticated in two
-/// layers (a remote session's bytes arrive through the tailcat relay and are
-/// handed to this same listener — ADR-0021):
+/// One listener serves both pairing and sync routes. The transport
+/// authenticates the peer and encrypts the channel (tailcat's WireGuard
+/// tunnel); the app layer authenticates the *pairing*: every `/sync/*` request
+/// names the caller's device and proves it with the per-peer secret minted at
+/// pairing, compared in constant time against the peer store. There is no TLS
+/// handshake and no certificate pin — those were the transport's redundant
+/// second layer (ADR-0022).
 ///
-/// - **Server → client**: the listener presents this device's self-signed
-///   certificate, and the client pins it (SHA-256 of the DER must equal the
-///   paired deviceId). A LAN attacker cannot impersonate the responder.
-/// - **Client → server**: a per-peer secret established at pairing, sent in
-///   the `X-Cuplivo-Token` header (with `X-Cuplivo-Device`) on every
-///   `/sync/*` request and compared in constant time against the peer store.
-///
-/// Mutual TLS with pinned client certificates is **not** what this is, and the
-/// reason is empirical rather than preferential: `HttpServer.bindSecure` with
-/// `requestClientCertificate: true` aborts the handshake against a self-signed
-/// client certificate on this platform (`Connection closed before full header
-/// was received`), with an empty *and* a system trust store alike (measured,
-/// Dart 3.13 / Flutter 3.47). Requesting a certificate therefore cannot be the
-/// authentication mechanism while unpaired devices must still reach `/pair`
-/// over the same listener. The token restores the property that matters — the
-/// sync face carries API keys, so a paired identity must be proven before any
-/// sync route answers — and the pairing PIN remains the human gate.
+/// The blob path is the one route that streams raw bytes; everything else is
+/// gzipped JSON. The pairing route (`/pair`) and the liveness probe
+/// (`/sync/ping`) are the two faces that answer before a session exists — and
+/// the pairing PIN remains the human gate.
 class SyncServer {
   SyncServer({
-    required this.identity,
     required this.store,
     required this.handler,
     Duration Function(String path)? deadlineFor,
   }) : _deadlineForOverride = deadlineFor;
 
-  final SyncDeviceIdentity identity;
   final SyncStore store;
   final SyncServerHandler handler;
 
@@ -266,7 +231,11 @@ class SyncServer {
   final Duration Function(String path)? _deadlineForOverride;
 
   HttpServer? _server;
-  int? get port => _server?.port;
+
+  /// The socket [start] was handed. `HttpServer.listenOn` does not close it
+  /// when the HTTP server closes, so [stop] closes it itself: "stopped" must
+  /// mean the address refuses connections, not just that nothing reads them.
+  ServerSocket? _listener;
 
   /// deviceId → shared secret for every paired peer. Held in memory because it
   /// is consulted on every `/sync/*` request: a disk read per request would put
@@ -279,16 +248,6 @@ class SyncServer {
   static const deviceHeader = 'x-cuplivo-device';
   static const tokenHeader = 'x-cuplivo-token';
 
-  /// Set by a remote session's client on every request (ADR-0021).
-  ///
-  /// A remote connection arrives through this device's own tailcat relay, so
-  /// its socket comes from loopback — not from where the peer is. Without the
-  /// marker the engine would remember `127.0.0.1` as the peer's LAN endpoint
-  /// and dial it back on the next session. The marker is not authentication:
-  /// it only suppresses an address guess, and a peer that sends it merely
-  /// loses the source-address hint.
-  static const String remoteHeader = 'x-cuplivo-remote';
-
   void rememberPeer(SyncPeerRecord peer) {
     _peerSecrets[peer.deviceId] = peer.secret;
   }
@@ -297,15 +256,13 @@ class SyncServer {
     _peerSecrets.remove(deviceId);
   }
 
-  /// The IPv6 any-address, which a dual-stack stack also accepts IPv4 callers
-  /// on (they arrive mapped, see [_remoteHost]).
-  static const anyIpv6 = '::';
-
-  /// The IPv4 any-address this listener used before it went dual-stack, kept as
-  /// the fallback for a machine where the IPv6 bind cannot succeed.
-  static const anyIpv4 = '0.0.0.0';
-
-  Future<int> start({String address = anyIpv6, int requestedPort = 0}) async {
+  /// Starts serving on [listener], the tunneled socket the tailcat service
+  /// opened.
+  ///
+  /// The peer secrets are re-read from the store on every start, so a start
+  /// after a key reset reloads the pairings that still exist (none, after a
+  /// reset: a new address is a new pairing for every peer).
+  Future<void> start(ServerSocket listener) async {
     await stop();
     _peerSecrets
       ..clear()
@@ -314,60 +271,34 @@ class SyncServer {
           (peer) => MapEntry(peer.deviceId, peer.secret),
         ),
       );
-    final server = await _bind(address, requestedPort);
+    _listener = listener;
+    final server = HttpServer.listenOn(listener);
     _server = server;
     unawaited(_serve(server));
-    return server.port;
   }
 
-  /// Binds [address], falling back to IPv4 when the IPv6 any-address is
-  /// refused.
+  /// The port the HTTP server is listening on, or 0 before [start].
   ///
-  /// `::` is the dual-stack bind: measured on Windows, a listener on it accepts
-  /// IPv4 callers as well (they appear as `::ffff:a.b.c.d`), and the test suite
-  /// dials IPv4 loopback against an `::` listener on every platform it runs on.
-  /// A machine with IPv6 disabled refuses the bind, and that refusal is what the
-  /// fallback is for: the IPv4 any-address is exactly what this listener was
-  /// before, so no configuration ends up worse off than the previous release.
-  ///
-  /// Known limit: a host configured with `bindv6only=1` (a Linux sysctl)
-  /// *accepts* the `::` bind and then serves IPv6 only — nothing here notices,
-  /// and IPv4 peers cannot reach this device. Detecting it needs a self-connect
-  /// probe against the bound port, which is an untestable branch on every
-  /// machine without that sysctl; the default is dual-stack on each platform
-  /// this app ships to, so the limit is written down rather than worked around.
-  ///
-  /// A port already in use fails both attempts; the original error is rethrown
-  /// then, and the caller's ephemeral-port fallback handles it either way.
-  Future<HttpServer> _bind(String address, int port) async {
-    try {
-      return await HttpServer.bindSecure(
-        address,
-        port,
-        identity.buildContext(),
-        // Never request a client certificate: see the class comment. Peers are
-        // authenticated per request by their pairing-established secret.
-        requestClientCertificate: false,
-      );
-    } on SocketException catch (error) {
-      if (address != anyIpv6) rethrow;
-      try {
-        return await HttpServer.bindSecure(
-          anyIpv4,
-          port,
-          identity.buildContext(),
-          requestClientCertificate: false,
-        );
-      } on SocketException {
-        throw error;
-      }
-    }
-  }
+  /// Production always serves on the tunnel's own listener; the tests bind a
+  /// loopback socket on an ephemeral port and dial it directly, so they need
+  /// the number the OS picked.
+  int get port => _server?.port ?? 0;
 
   Future<void> stop() async {
     final server = _server;
+    final listener = _listener;
     _server = null;
+    _listener = null;
     if (server != null) await server.close(force: true);
+    if (listener != null) {
+      try {
+        await listener.close();
+      } catch (_) {
+        // The tailcat service closes its own listener on the way down; the
+        // duplicate close is the service's to forgive, and nothing here can
+        // act on it.
+      }
+    }
   }
 
   Future<void> _serve(HttpServer server) async {
@@ -540,10 +471,11 @@ class SyncServer {
       // exception the peer has no use for.
       _safeRespond(request, refusal.statusCode, {'error': refusal.error});
     } catch (error, stack) {
-      // A handler exception can name the request URL, and a sync URL carries
-      // the peer's tailcat address when the request came through a tunnel.
-      // Scrub the capability before it reaches either the response or the log.
-      final reason = redactEndpointText('$error');
+      // A handler exception can name the request URL. The URL host is the
+      // fixed surrogate, not the peer's address, but a diagnostic from lower in
+      // the stack may still carry a capability-shaped string; scrub before it
+      // reaches either the response or the log.
+      final reason = redactSyncText('$error');
       _safeRespond(request, HttpStatus.internalServerError, {'error': reason});
       // ignore: avoid_print
       print('sync server: $reason\n$stack');
@@ -598,9 +530,8 @@ class SyncServer {
   /// Probes in flight. Bounded so a peer (or a bug) cannot open thousands of
   /// connections: the probe path answers 503 past the cap, which the caller
   /// reads as "not now" instead of queueing it behind the session it is
-  /// supposed to outlive. The ceiling itself lives in `sync_limits.dart`,
-  /// derived from the endpoint cap — see the note there on why the two bounds
-  /// have to move together.
+  /// supposed to outlive. The ceiling itself lives in `sync_limits.dart`; there
+  /// is no longer a peer-side fan-out constant to keep it in step with.
   int _pingsInFlight = 0;
 
   /// Path of the liveness probe. Authenticated like every other `/sync/*`
@@ -720,6 +651,13 @@ class SyncServer {
   static const String blobKindHeader = 'x-sync-blob-kind';
   static const String blobKeyHeader = 'x-sync-blob-key';
 
+  /// Whether [value] is the 64-hex shape a deviceId has always had. The
+  /// tailcat address is the transport identity now, but a deviceId still keys
+  /// peer records, checkpoints and the merge tie-break, so a malformed one is a
+  /// client error before it reaches any file.
+  static bool _isDeviceId(String value) =>
+      RegExp(r'^[0-9a-f]{64}$').hasMatch(value);
+
   static bool _constantTimeEquals(String a, String b) {
     final left = utf8.encode(a);
     final right = utf8.encode(b);
@@ -731,22 +669,6 @@ class SyncServer {
     return difference == 0;
   }
 
-  /// The caller's address, in the canonical form the engine stores.
-  ///
-  /// On a dual-stack listener an IPv4 caller arrives as `::ffff:a.b.c.d`, and
-  /// that mapped form is a valid address to a socket but not to a URI or to a
-  /// human: stored as-is it would become an endpoint that cannot be dialed
-  /// back and would double every IPv4 peer under two names.
-  String? _remoteHost(HttpRequest request) {
-    // A relayed connection's source is this device's own loopback, so the
-    // address says nothing about the peer: report "no source hint" instead,
-    // and let the peer's advertised candidates (its tailcat host among them)
-    // carry the return direction.
-    if (request.headers.value(remoteHeader) == '1') return null;
-    final address = request.connectionInfo?.remoteAddress.address;
-    return address == null ? null : normalizeHost(address);
-  }
-
   Future<void> _handlePair(HttpRequest request, SyncAdmission admission) async {
     if (request.method != 'POST') {
       _safeRespond(request, HttpStatus.methodNotAllowed, {
@@ -756,7 +678,7 @@ class SyncServer {
     }
     // /pair is the one route that answers before any authentication, so its
     // body is the only unauthenticated input this listener ever folds into
-    // memory: a pairing request is a certificate plus metadata (a few KB), and
+    // memory: a pairing request is metadata plus an address (a few KB), and
     // anything past the cap is answered, not buffered.
     final Map<String, dynamic>? body;
     try {
@@ -780,29 +702,12 @@ class SyncServer {
       _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_request'});
       return;
     }
-    // The claimed deviceId must hash to the certificate the caller sent: a
-    // passive relay cannot forge that binding. (A full MITM that terminates
-    // both legs remains possible in the PIN path; the QR fingerprint path
-    // added later closes it.)
-    final String presentedId;
-    try {
-      presentedId = crypto.sha256
-          .convert(CryptoUtils.getBytesFromPEMString(pairRequest.certPem))
-          .toString();
-    } catch (_) {
-      // An unparseable certificate is a client error, not a 500.
-      _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_cert'});
+    if (!_isDeviceId(pairRequest.deviceId) ||
+        !looksLikeTailcatAddress(pairRequest.address)) {
+      _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_request'});
       return;
     }
-    if (presentedId != pairRequest.deviceId) {
-      _safeRespond(request, HttpStatus.forbidden, {'error': 'id_mismatch'});
-      return;
-    }
-    final answer = await handler.handlePair(
-      pairRequest,
-      _remoteHost(request),
-      admission: admission,
-    );
+    final answer = await handler.handlePair(pairRequest, admission: admission);
     if (answer == null) {
       _safeRespond(request, HttpStatus.forbidden, {'error': 'invalid_pin'});
       return;
@@ -833,7 +738,6 @@ class SyncServer {
     final result = await handler.handleHello(
       peerDeviceId,
       SyncHello.fromJson(body),
-      remoteAddress: _remoteHost(request),
       admission: admission,
     );
     if (result is SyncHelloRefusal) {
@@ -1165,7 +1069,7 @@ class SyncServer {
 
   /// Cap on a `/pair` request body. The route is reachable without a pairing,
   /// so this is the one body an unauthenticated host controls; a real pairing
-  /// request (certificate PEM + metadata) is a few KB.
+  /// request (device metadata plus the initiator's address) is a few KB.
   static const int _pairMaxBodyBytes = 64 * 1024;
 
   // The cap on an authenticated `/sync/*` JSON body, counted after

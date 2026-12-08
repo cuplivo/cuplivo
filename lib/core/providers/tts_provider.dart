@@ -153,7 +153,7 @@ class TtsProvider extends ChangeNotifier {
     _init();
   }
 
-  /// Re-reads the synced TTS preferences after LAN sync wrote them outside this
+  /// Re-reads the synced TTS preferences after sync wrote them outside this
   /// provider. Only cached scalars move: the service list and the selected
   /// service are read on demand, and re-running [_init] would rebind the
   /// platform engine for a preference change.

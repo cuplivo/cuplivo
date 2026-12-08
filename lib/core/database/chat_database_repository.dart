@@ -6145,7 +6145,7 @@ ORDER BY m.message_order DESC LIMIT 20
   /// patch. Nothing is written unless both repositories share this exact
   /// [AppDatabase] instance.
   // ---------------------------------------------------------------------------
-  // LAN sync (ADR-0003)
+  // sync (ADR-0003)
   //
   // Slice 1 exchanges conversation subtrees as raw row maps. Everything below
   // speaks SQLite's own representation (µs integers, 0/1 booleans), so there is
@@ -10672,7 +10672,7 @@ FROM conversation_rows;
   /// lives: the request that assembles a conversation reads it back
   /// ([MessageBuilderService.resolveMemoryPlan]) instead of keeping a second,
   /// conversation-level ledger of the same fact — that ledger was a column of
-  /// `conversation_rows` and LAN sync overwrote it from the peer, who has its
+  /// `conversation_rows` and sync overwrote it from the peer, who has its
   /// own carriers.
   ///
   /// The flag is the record the next request reads. Two cases meet here:

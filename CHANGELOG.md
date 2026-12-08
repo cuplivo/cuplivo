@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Sync has one transport now: tailcat** — every device syncs through the embedded tailcat WireGuard tunnel, on the same network or not: direct peer-to-peer when NAT traversal succeeds, Tailscale's public DERP relays otherwise, with no account and no port forwarding. There is no LAN Sync / Remote Sync split any more: the mode selector, the experimental label and the second transport are gone.
+- **Upgrading is breaking: protocol 12, and every device pairs again** — both ends must be on this build before syncing, and existing pairings do not carry over, because the old LAN transport never stored a tailcat address. Pair again from either device; a device's tailcat address is shown only in the pairing dialog.
+- **The peer card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself. The online dot still comes from the authenticated ping: an answer means the peer is reachable, a `204` also proves the pairing is still there, and a `401` still proves the device is there.
+- **Reset key now unpairs all devices** — it mints a new tailcat address, so every pairing has to be made again.
+- **The tunnel's native library is bundled on every platform** — about 6 MB compressed (14–17 MB uncompressed) per shipped architecture, including for users who never pair.
+- **The bundled tailcat native library is Tailcat v0.8.0** — `libtailcat` 0.8.0 wraps the v0.8.0 release, with the C ABI unchanged. The tunnel's post-quantum confidentiality comes from the 256-bit WireGuard pre-shared key embedded in each device's tailcat address, and that protection depends on the address staying secret. The experimental hybrid ML-KEM-768 handshake in Tailcat v0.8.0 is not exposed by the C ABI `libtailcat` wraps, so sync does not negotiate it.
+
+### Removed
+
+- **The LAN connection layer** — the LAN listener and port, the Windows firewall rule, address enumeration and endpoint memory (address tiles, add/edit/rename/delete, per-address probe history), TLS certificate pinning, the loopback relay and the LAN/Remote tabs. The sync content — conversations, business data, skills, workspaces, reports and checkpoints — is unchanged.
+
 ## [5.1.0] - 2026-12-07
 
 ### Changed

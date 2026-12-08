@@ -3281,7 +3281,7 @@ class ChatService extends ChangeNotifier {
   }
 
   /// Re-reads persisted chat state after a writer outside this service changed
-  /// the database — the recycle bin's restore and a LAN sync apply both write
+  /// the database — the recycle bin's restore and a sync apply both write
   /// rows through the repository and then need the in-memory caches to catch
   /// up. Mirrors the post-merge tail of [mergeDatabaseSnapshot]; no restart is
   /// involved.
@@ -3459,7 +3459,7 @@ class ChatService extends ChangeNotifier {
     return report;
   }
 
-  /// Bumped for each conversation an *external* writer (LAN sync's apply)
+  /// Bumped for each conversation an *external* writer (sync's apply)
   /// changed. A window that has already rendered the row set holds the counter
   /// it rendered with, so a notification for any other reason never rebuilds
   /// it, and a rebuild that had to be skipped — a local generation owned the

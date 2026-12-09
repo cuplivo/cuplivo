@@ -175,6 +175,11 @@ class ToolCallPermission {
   final String toolCallId;
   final String? conversationId;
   final String? workspaceId;
+
+  /// The conversation's owner, captured when this call was built: a group topic
+  /// owns no assistant (null) and a 1:1 names the assistant it belongs to. Only a
+  /// call with no conversation scope — nothing to compare against — falls back to
+  /// the assistant the request itself names.
   final String? assistantId;
   final ToolPermissionState? Function() readState;
   final ToolApprovalService? approvals;

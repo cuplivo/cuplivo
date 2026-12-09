@@ -155,6 +155,9 @@ class ToolApprovalService extends ChangeNotifier {
   }
 
   /// Release only this conversation's ordinary approvals after persisting its grant.
+  ///
+  /// [assistantId] is the conversation owner the grant was written for, compared
+  /// exactly against the owner each pending call recorded.
   void approveConversationTools({
     required String conversationId,
     String? workspaceId,
@@ -166,9 +169,13 @@ class ToolApprovalService extends ChangeNotifier {
         .toList();
     for (final entry in matches) {
       final req = entry.value;
+      // The owner token is compared exactly, the way `ToolCallPermission.check`
+      // does it: null is a real owner (a group topic and a global conversation
+      // have none), not "unknown", so a grant written for a different owner must
+      // not release a call requested under this one.
       final stale =
           (req.workspaceId != null && req.workspaceId != workspaceId) ||
-          (req.assistantId != null && req.assistantId != assistantId);
+          req.assistantId != assistantId;
       _pending.remove(entry.key);
       if (!req._completer.isCompleted) {
         req._completer.complete(

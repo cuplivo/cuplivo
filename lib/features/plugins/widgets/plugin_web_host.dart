@@ -231,6 +231,13 @@ class PluginWebHostState extends State<PluginWebHost> {
     }
     // Mount now so the panel has something to show; a mount that fails shows
     // up in the slot, and the panel still needs a way back out.
+    final existed = _mounted.containsKey(pluginId);
+    if (kDebugMode) {
+      debugPrint(
+        'plugin host: opening panel $pluginId '
+        '(${existed ? 'already mounted' : 'first open'})',
+      );
+    }
     unawaited(viewFor(pluginId).then<void>((_) {}, onError: (Object _) {}));
     setState(() {
       _panelId = pluginId;

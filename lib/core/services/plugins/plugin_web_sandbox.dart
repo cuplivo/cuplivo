@@ -97,15 +97,17 @@ abstract final class PluginSandbox {
   }) {
     final meta =
         '<meta http-equiv="Content-Security-Policy" content="$policy">';
-    // The shim is the first script in the document, not a later `evaluate`:
-    // `loadData` is async, and a script injected before the document is in
-    // place lands in the previous one and disappears with it.
-    final script =
-        '<script>$shimSource</script>\n<script>$entrySource</script>';
+    // The shim goes into `<head>`, before whatever scripts the page ships: a
+    // page that calls `cuplivo` at the top of its own script otherwise runs
+    // before the shim exists and throws `cuplivo is not defined` — which is
+    // how the usage panel came up stuck on its loading line.
+    final shim = '<script>$shimSource</script>';
+    // The entry stays at the end: a plugin's top-level code reads the DOM.
+    final entry = '<script>$entrySource</script>';
     if (page == null || page.trim().isEmpty) {
-      return '<!doctype html><html><head><meta charset="utf-8">$meta'
+      return '<!doctype html><html><head><meta charset="utf-8">$meta$shim'
           '<meta name="viewport" content="width=device-width, initial-scale=1">'
-          '</head><body>$script</body></html>';
+          '</head><body>$entry</body></html>';
     }
     // An external script cannot load (no file access, and its hash is not
     // admitted), so leaving the tag would be a promise the sandbox will not
@@ -118,14 +120,15 @@ abstract final class PluginSandbox {
     if (head == -1) {
       // No head to put the policy in: prepend one. A policy that is not in the
       // document is not a policy.
-      html = '<head>$meta</head>$html';
+      html = '<head>$meta$shim</head>$html';
     } else {
       final close = html.toLowerCase().indexOf('>', head);
-      html = '${html.substring(0, close + 1)}$meta${html.substring(close + 1)}';
+      html =
+          '${html.substring(0, close + 1)}$meta$shim${html.substring(close + 1)}';
     }
     final bodyClose = html.toLowerCase().lastIndexOf('</body>');
-    if (bodyClose == -1) return '$html$script';
-    return '${html.substring(0, bodyClose)}$script${html.substring(bodyClose)}';
+    if (bodyClose == -1) return '$html$entry';
+    return '${html.substring(0, bodyClose)}$entry${html.substring(bodyClose)}';
   }
 
   static String _digest(String text) =>

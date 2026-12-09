@@ -49,6 +49,39 @@ const String pluginWebShim = r'''
         .callHandler('cuplivo', queued[i].message)
         .then(queued[i].resolve, queued[i].reject);
     }
+    for (var j = 0; j < gate.length; j++) gate[j]();
+    gate = [];
+  }
+
+  // A page may start its first host call before the platform bridge exists; it
+  // can wait for this instead of guessing with a timer.
+  var gate = [];
+  var readyPromise = new Promise(function (resolve) { gate.push(resolve); });
+
+  // No host call may hang forever. `send` queues until the bridge appears, and
+  // a bridge that never appears used to leave the page on its loading line
+  // with nothing to read and no way to say why. Eight seconds is longer than
+  // any call this bridge serves, and a timeout is a message the page can show.
+  function withTimeout(promise, what) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        reject(new Error('the host did not answer ' + what + ' within 8s'));
+      }, 8000);
+      promise.then(function (value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      }, function (error) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
   }
 
   window.addEventListener('flutterInAppWebViewPlatformReady', flush);
@@ -73,15 +106,19 @@ const String pluginWebShim = r'''
   // code reads like ordinary async JavaScript and a refusal is a thrown Error
   // rather than a silently undefined value.
   function call(op, payload) {
-    return send({ kind: 'call', op: op, payload: payload === undefined ? null : payload })
+    var request = send({ kind: 'call', op: op, payload: payload === undefined ? null : payload })
       .then(function (answer) {
         if (answer && answer.ok === true) return answer.result;
         var message = answer && answer.error ? answer.error : 'host call failed';
         throw new Error(String(message));
       });
+    return withTimeout(request, op);
   }
 
   window.cuplivo = {
+    // Resolves once the platform bridge is usable; every call below waits for
+    // it on its own, so a page only needs this to order its own startup.
+    ready: readyPromise,
     log: function (message) { return call('log', { message: String(message) }); },
     store: function (op, key, value) {
       return call('store', { op: op, key: key, value: value });

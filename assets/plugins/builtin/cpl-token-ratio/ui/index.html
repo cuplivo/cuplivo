@@ -260,6 +260,10 @@
   }
 
   async function refresh() {
+    // The document loads before the platform bridge is announced; waiting here
+    // is what keeps the first call from being queued forever.
+    await cuplivo.ready;
+    cuplivo.log('panel: refresh start').catch(function () {});
     var clock = await cuplivo.clock();
     text = String(clock.locale || 'en').toLowerCase().indexOf('zh') === 0 ? T.zh : T.en;
     now = clock.epochMs || Date.now();
@@ -269,6 +273,9 @@
       records = await loadDay(day);
       loaded = true;
     }
+    cuplivo
+      .log('panel: refresh done (' + records.length + ' records)')
+      .catch(function () {});
     render();
   }
 
@@ -305,8 +312,9 @@
   listPlaceholder(T.en.loading);
 
   refresh().catch(function (error) {
-    listPlaceholder(text.readFailed,
-      String(error && error.message ? error.message : error));
+    var message = String(error && error.message ? error.message : error);
+    cuplivo.log('panel: refresh failed: ' + message).catch(function () {});
+    listPlaceholder(text.readFailed, message);
   });
 })();
 </script>

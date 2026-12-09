@@ -231,6 +231,10 @@ class PluginCapabilityGate {
   /// The `storage` capability: JSON documents under the plugin's data folder.
   Future<Map<String, Object?>> _storeCall(Map<String, dynamic> payload) async {
     final op = payload['op'];
+    // One line per store call, with what it asked for: a page stuck on its
+    // loading line can be either "the call never arrived" or "the host never
+    // answered", and this is the only place that can tell the two apart.
+    _log('store $op ${payload['key']}');
     switch (op) {
       case 'get':
         final key = _key(payload);

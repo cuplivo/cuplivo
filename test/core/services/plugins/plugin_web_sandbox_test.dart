@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_bridge.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_sandbox.dart';
 import 'package:crypto/crypto.dart';
@@ -181,6 +182,36 @@ void main() {
         policy: 'p',
       );
       expect(html, contains('http-equiv="Content-Security-Policy"'));
+    });
+
+    test('the shim runs before the page script, the entry after it', () {
+      // A page's own script runs at parse time. With the shim injected at the
+      // end of the body, `cuplivo` did not exist yet and the first call threw
+      // into a catch that left the page on its loading line.
+      const page =
+          '<html><head></head><body><div id="app"></div>'
+          '<script>start();</script></body></html>';
+      final html = PluginSandbox.document(
+        page: page,
+        shimSource: 'window.cuplivo = {};',
+        entrySource: 'render();',
+        policy: 'p',
+      );
+      expect(
+        html.indexOf('window.cuplivo'),
+        lessThan(html.indexOf('start();')),
+      );
+      // The entry still comes last: a plugin's top-level code reads the DOM.
+      expect(html.indexOf('start();'), lessThan(html.indexOf('render();')));
+      expect(html.indexOf('render();'), lessThan(html.indexOf('</body>')));
+    });
+
+    test('the shim bounds a call the host never answers', () {
+      // The bridge queues a call until the platform announces itself; a bridge
+      // that never appears used to leave the page waiting with no way to say
+      // so. Every call now fails with a message after eight seconds.
+      expect(pluginWebShim, contains('did not answer'));
+      expect(pluginWebShim, contains('ready: readyPromise'));
     });
   });
 

@@ -35,7 +35,13 @@ class PluginProvider extends ChangeNotifier {
     this.llm,
     this.providerNameOf,
     this.assistantNameOf,
+    this.localeOf,
   }) : _assets = assets ?? rootBundle.load;
+
+  /// The language the app is showing right now, read at the moment a page asks
+  /// rather than copied once: the user can switch language while a plugin page
+  /// stays loaded, and a snapshot would leave the page in the old one.
+  final String Function()? localeOf;
 
   /// Display names for the usage ledger. The event carries ids — the same ids
   /// that survive a rename — so the panel would otherwise list a provider and
@@ -516,9 +522,13 @@ class PluginProvider extends ChangeNotifier {
         );
       },
       openPanel: (pluginId) => openPanel?.call(pluginId),
+      // A plugin's own `cuplivo.log` reaches the console only if somebody
+      // passes this; without it the sink was null and pages logged into a
+      // hole exactly when they were failing.
+      log: (pluginId, message) => debugPrint('plugin $pluginId: $message'),
       // The page writes its own copy; only the host knows which language the
       // app is showing, and it can change while a page is loaded.
-      locale: () => locale,
+      locale: () => localeOf?.call() ?? locale,
     );
   }
 

@@ -1190,6 +1190,12 @@ class MyApp extends StatelessWidget {
             final assistants = ctx.read<AssistantProvider>();
             return PluginProvider(
               directoryLoader: AppDirectories.getPluginsDirectory,
+              // Read per call, not copied: the shell rebuilds when the user
+              // switches language, and the next plugin render must see it.
+              localeOf: () =>
+                  (settings.appLocaleForMaterialApp ??
+                          WidgetsBinding.instance.platformDispatcher.locale)
+                      .toLanguageTag(),
               providerNameOf: (id) => settings.providerConfigs[id]?.name,
               assistantNameOf: (id) {
                 for (final assistant in assistants.assistants) {

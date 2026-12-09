@@ -1,5 +1,7 @@
 # 审计：「用量与峰谷」面板详情页
 
+> **本文件是出处，不是活清单。** 剩下的条目在 [`../todo.md`](../todo.md) 的 B 组排期。
+
 > 范围：`assets/plugins/builtin/cpl-token-ratio/ui/index.html`（面板本体）、同一插件的 `main.js`（页脚一行）、
 > 宿主侧 `plugin_web_host.dart` / `plugin_panel_page.dart` / `plugin_provider.dart` / `core/services/plugins/`。
 > 对照设计：`u-usage-panel-ui.html`（面板稿）、`u-usage-panel-spec.md`（口径）、`decisions.md` 的 U-Usage / U-Footer / U-Tone。

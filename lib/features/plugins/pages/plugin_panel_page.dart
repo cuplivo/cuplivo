@@ -82,20 +82,11 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   @override
   void dispose() {
     _dropped?.cancel();
-    // Closing a page that is being removed from the tree must not rebuild the
-    // host mid-build, so the host hears about it after this frame. The pane may
-    // also be going away because another settings pane was chosen.
-    final host = PluginWebHostState.instance;
-    if (host == null) {
-      super.dispose();
-      return;
-    }
-    final pluginId = widget.pluginId;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!host.mounted) return;
-      host.setPanelFrame(null);
-      if (host.panelId == pluginId) host.closePanel();
-    });
+    // Close now, not from a callback. The host is the only place that knows a
+    // page is on screen, and a close that waits for the next frame is one that
+    // never happens when the pane is replaced mid-build: the WebView then stays
+    // over the chat with whatever state it was showing.
+    PluginWebHostState.instance?.dropPanel(widget.pluginId);
     super.dispose();
   }
 

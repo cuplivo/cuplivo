@@ -271,6 +271,39 @@ class PluginWebHostState extends State<PluginWebHost> {
     onPanelChanged?.call(id, false);
   }
 
+  /// Closes the panel from a page that is being torn down.
+  ///
+  /// The state changes here and now; only the repaint is scheduled. A close
+  /// that waits for a post-frame callback is a close that can be lost: when the
+  /// pane hosting the page is replaced mid-build, the callback never runs and
+  /// the host keeps a panel id and a frame — the plugin's WebView then stays on
+  /// top of whatever screen replaced the settings.
+  void dropPanel(String pluginId) {
+    if (_panelId != pluginId) {
+      if (_panelFrame != null) _panelFrame = null;
+      _scheduleRebuild();
+      return;
+    }
+    _panelId = null;
+    _panelTitle = null;
+    _panelFrame = null;
+    onPanelChanged?.call(pluginId, false);
+    _scheduleRebuild();
+  }
+
+  bool _rebuildScheduled = false;
+
+  /// One rebuild per frame at most, and never one that runs after this state is
+  /// gone.
+  void _scheduleRebuild() {
+    if (_rebuildScheduled) return;
+    _rebuildScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _rebuildScheduled = false;
+      if (mounted) setState(() {});
+    });
+  }
+
   bool get panelOpen => _panelId != null;
 
   /// The plugin whose page is showing, if any.

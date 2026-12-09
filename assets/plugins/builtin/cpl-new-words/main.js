@@ -118,29 +118,53 @@ async function remember(text, today, epochMs) {
   return { word: word, reviews: 0 };
 }
 
-// One generation: the word as "meaning" and "origin", two lines. Without a model
-// bound to the role this returns null and the card shows only what it knows.
+// One generation: the word's meaning and origin as JSON. A model that answers
+// in prose, or not at all, must not cost the user the whole card — the caller
+// shows `error` beside what it does know.
 async function defineWithModel(word, sentence) {
   var prompt = [
     'Explain the English word "' + word + '" for a Chinese learner.',
     'Context sentence: ' + (sentence || ''),
-    'Reply with exactly three lines and nothing else:',
-    '1) the word',
-    '2) 中文释义 | English definition (one short line each)',
-    '3) 词源助记: one sentence on the origin or a memory hook'
+    'Reply with one JSON object and nothing else:',
+    '{"meaning": "中文释义 | English definition, one line",',
+    ' "origin": "词源助记: one sentence on the origin or a memory hook"}'
   ].join('\n');
   var answer;
   try {
     answer = await cuplivo.llm(prompt, 'define');
   } catch (error) {
+    // The host says why: no model configured, no model for the role, or the
+    // provider's own error. It is more useful than silence.
+    return { error: String(error && error.message ? error.message : error) };
+  }
+  if (typeof answer !== 'string' || !answer.trim()) {
+    return { error: '模型没有返回内容' };
+  }
+  var parsed = parseDefinition(answer);
+  if (!parsed) return { error: '模型的回答读不出释义' };
+  return parsed;
+}
+
+// Accepts the JSON it asked for, and a fenced block around it: models add
+// fences even when told not to. Anything else is a miss, not a crash.
+function parseDefinition(answer) {
+  var body = String(answer).trim();
+  var fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(body);
+  if (fenced) body = fenced[1].trim();
+  var start = body.indexOf('{');
+  var end = body.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+  var parsed;
+  try {
+    parsed = JSON.parse(body.slice(start, end + 1));
+  } catch (error) {
     return null;
   }
-  if (typeof answer !== 'string') return null;
-  var lines = answer.split(/[\r\n]+/).map(function (line) {
-    return line.replace(/^\s*\d+\)\s*/, '').trim();
-  }).filter(function (line) { return line !== ''; });
-  if (lines.length < 2) return null;
-  return { meaning: lines[1], origin: lines[2] };
+  if (!parsed || typeof parsed !== 'object') return null;
+  var meaning = typeof parsed.meaning === 'string' ? parsed.meaning.trim() : '';
+  var origin = typeof parsed.origin === 'string' ? parsed.origin.trim() : '';
+  if (!meaning && !origin) return null;
+  return { meaning: meaning, origin: origin };
 }
 
 function quote(text) {
@@ -162,6 +186,12 @@ function confirmSurface(word, reviews, hint) {
   if (hint && hint.meaning) add('Text(text="' + quote(hint.meaning) + '", variant="body")');
   if (hint && hint.origin) {
     add('Text(text="' + quote(hint.origin) + '", variant="caption", tone="neutral")');
+  }
+  if (hint && hint.error) {
+    // The word is saved either way; only the explanation is missing, and the
+    // reason is the one thing that tells the user what to fix.
+    add('Text(text="' + quote('释义未生成：' + hint.error) +
+      '", variant="caption", tone="warning")');
   }
   add('Text(text="已记下 · ' + when + '", variant="caption", tone="success")');
   lines.push('root = Column(gap="small", children=[' + names.join(',') + '])');

@@ -9,7 +9,7 @@
     "zh": "选中一个词存下来，按 1/3/7/21 天回来复习",
     "en": "Keep the words you select and review them on a 1/3/7/21-day schedule"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",

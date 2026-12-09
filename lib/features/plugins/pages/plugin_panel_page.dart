@@ -45,8 +45,43 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   bool _ready = false;
   bool _failed = false;
 
+  /// How many times this page has been rebuilt after the platform killed it.
+  /// One: a page that keeps dying is a broken plugin, not a page worth
+  /// remounting forever.
+  int _recoveries = 0;
+  StreamSubscription<String>? _dropped;
+
+  @override
+  void initState() {
+    super.initState();
+    // The engine can go away under an open panel — Android kills a renderer,
+    // WebKit terminates a content process, both without asking. The page
+    // cannot come back by itself, and blank is the worst possible answer.
+    _dropped = PluginWebHostState.instance?.pageDropped.listen(_onPageDropped);
+  }
+
+  void _onPageDropped(String pluginId) {
+    if (pluginId != widget.pluginId || !_started || !mounted) return;
+    if (_recoveries >= 1) {
+      setState(() => _failed = true);
+      return;
+    }
+    _recoveries++;
+    setState(() {
+      _started = false;
+      _ready = false;
+      _failed = false;
+    });
+    // The host drops the page during this frame; mounting a new one inside it
+    // would re-enter the host's build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_start());
+    });
+  }
+
   @override
   void dispose() {
+    _dropped?.cancel();
     // Closing a page that is being removed from the tree must not rebuild the
     // host mid-build, so the host hears about it after this frame. The pane may
     // also be going away because another settings pane was chosen.

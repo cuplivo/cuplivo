@@ -1,5 +1,6 @@
 import 'package:Cuplivo/features/plugins/pages/plugin_panel_page.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -119,5 +120,58 @@ void main() {
     await tester.pump();
     expect(host!.panelOpen, isFalse);
     expect(host!.panelFrame, isNull);
+  });
+
+  testWidgets('a page the platform takes away is mounted again, once', (
+    tester,
+  ) async {
+    PluginWebHostState? host;
+    var prepares = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: PluginWebHost(
+          // No engine in a widget test; the drop is simulated with the same
+          // host method the platform callbacks use.
+          mountable: false,
+          buildHost: (state) => host = state,
+          child: PluginPanelPage(
+            pluginId: 'cpl-panel',
+            title: 'Panel',
+            onClose: () {},
+            prepare: () async {
+              prepares++;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    // One frame to measure the box, one for the prepare future.
+    await tester.pump();
+    await tester.pump();
+    expect(prepares, 1);
+    expect(host!.panelOpen, isTrue);
+
+    // Android kills a renderer, WebKit terminates a content process: the host
+    // drops the page, and a panel that kept the frame would be a transparent
+    // rectangle forever.
+    host!.debugDropPage('cpl-panel');
+    await tester.pump();
+    await tester.pump();
+    expect(prepares, 2, reason: 'the panel must ask for a new page');
+
+    // The replacement dies too. That is a broken plugin, not something to
+    // remount in a loop.
+    host!.debugDropPage('cpl-panel');
+    await tester.pump();
+    await tester.pump();
+    expect(prepares, 2);
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(PluginPanelPage)),
+    )!;
+    expect(find.text(l10n.pluginStateBroken), findsOneWidget);
   });
 }

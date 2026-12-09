@@ -487,6 +487,7 @@ class PluginProvider extends ChangeNotifier {
     // attaches, a render reports "not wired" instead of pretending.
     PluginWebHostState.onPanelChanged = (pluginId, open) =>
         _client?.setPanelOpen(pluginId, open);
+    PluginWebHostState.onPageDropped = (pluginId) => _client?.stop(pluginId);
     _client = PluginWebClient(
       catalog: catalog,
       storeRoot: (pluginId) =>

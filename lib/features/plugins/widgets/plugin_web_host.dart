@@ -179,6 +179,21 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// the user is looking at. Set by `PluginProvider`; null everywhere else.
   static void Function(String pluginId, bool open)? onPanelChanged;
 
+  /// Told when the platform took a page away, so the owner can forget the
+  /// runtime behind it. A dead engine cannot be revived in place, and asking
+  /// the pool for it again would hand back a page that answers nothing.
+  static void Function(String pluginId)? onPageDropped;
+
+  /// Pages the platform took away, by id.
+  ///
+  /// A panel showing one has to ask for a new page: the document is gone, and
+  /// the alternative is a transparent rectangle with a title bar that never
+  /// comes back. A stream rather than a callback because the panel is the
+  /// interested party, and it may be any page of the app's tree.
+  final _dropped = StreamController<String>.broadcast();
+
+  Stream<String> get pageDropped => _dropped.stream;
+
   /// The mounted host, or null when no app tree is running (a test, a unit
   /// probe). A static handle rather than a provider lookup on purpose: the
   /// host sits above the app's own `MaterialApp`, and reaching back up into a
@@ -196,6 +211,7 @@ class PluginWebHostState extends State<PluginWebHost> {
   @override
   void dispose() {
     if (identical(instance, this)) instance = null;
+    _dropped.close();
     super.dispose();
   }
 
@@ -289,10 +305,31 @@ class PluginWebHostState extends State<PluginWebHost> {
       );
     }
     mounted.view?.dispose();
+    // The runtime behind this page is dead even though the panel may still be
+    // open: forget it, then tell whoever is showing it. A panel that keeps
+    // drawing this page would stay transparent forever.
+    _notifyDropped(pluginId);
     // A pool that is shutting down disposes runtimes after the tree is gone;
     // there is nothing left to rebuild then, and setState would assert.
     // (`this.mounted`, because the local `mounted` above is the page.)
     if (this.mounted) setState(() {});
+  }
+
+  /// Tells the two owners that the page behind [pluginId] is gone: the client,
+  /// which must forget the runtime, and a panel, which must ask for another.
+  void _notifyDropped(String pluginId) {
+    onPageDropped?.call(pluginId);
+    if (!_dropped.isClosed) _dropped.add(pluginId);
+  }
+
+  /// The same drop, from a test. The platform's own callbacks need an engine,
+  /// and a widget test has none; what the panel does afterwards is the part
+  /// worth pinning.
+  @visibleForTesting
+  void debugDropPage(String pluginId) {
+    _mounted.remove(pluginId)?.view?.dispose();
+    _notifyDropped(pluginId);
+    if (mounted) setState(() {});
   }
 
   @visibleForTesting

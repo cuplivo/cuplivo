@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -100,6 +101,24 @@ void main() {
     // The shim travels inside the document; evaluating it afterwards used to
     // land in the previous one and vanish with it.
     expect(view.scripts, isEmpty);
+  });
+
+  test('a dead page reads as a host error, not a platform one', () async {
+    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    // A disposed platform view answers the channel with MissingPluginException.
+    // Nothing above this layer can use that, and a plugin whose page went away
+    // must not put a platform name on screen.
+    view.onEvaluate = (_) => throw MissingPluginException('no view');
+    await expectLater(
+      runtime.render(slot: 'chat.footer', inputs: const <String, Object?>{}),
+      throwsA(
+        isA<PluginHostException>().having(
+          (error) => error.toString(),
+          'message',
+          contains('could not be asked to draw'),
+        ),
+      ),
+    );
   });
 
   test('a render is a round trip that returns the source', () async {

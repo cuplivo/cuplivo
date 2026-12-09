@@ -41,6 +41,28 @@ void main() {
     await pool.dispose();
   });
 
+  test('disabling one plugin leaves the others running', () async {
+    await pool.acquire('cpl-a');
+    await pool.acquire('cpl-b');
+
+    await pool.release('cpl-a');
+
+    // I6. The half this pins is the pool's: releasing A disposes A and nothing
+    // else. (The half that broke was in the widget layer — keyless siblings
+    // rebuilt B's platform view under a runtime still holding the old
+    // controller — so both halves get a test.)
+    expect(pool.liveIds, contains('cpl-b'));
+    expect(
+      made.firstWhere((runtime) => runtime.id == 'cpl-a').disposed,
+      isTrue,
+    );
+    expect(
+      made.firstWhere((runtime) => runtime.id == 'cpl-b').disposed,
+      isFalse,
+    );
+    expect(await pool.acquire('cpl-b'), isA<FakeRuntime>());
+  });
+
   test('a plugin is created once and reused while it is live', () async {
     final first = await pool.acquire('cpl-a');
     final again = await pool.acquire('cpl-a');

@@ -76,7 +76,18 @@ class PluginWebRuntime implements DisposableRuntime {
     _renders[id] = completer;
     try {
       await view.ready;
-      await view.evaluate(renderScript(id: id, slot: slot, inputs: inputs));
+      try {
+        await view.evaluate(renderScript(id: id, slot: slot, inputs: inputs));
+      } catch (error) {
+        // A view that was disposed under us answers the channel with
+        // `MissingPluginException` (or a platform exception on the other
+        // engines). Nothing above this layer can do anything with that, and a
+        // disabled plugin must not surface a platform name in the interface.
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId could not be asked to draw "$slot": $error',
+        );
+      }
       final message = await completer.future.timeout(
         timeout,
         onTimeout: () => throw PluginHostException(

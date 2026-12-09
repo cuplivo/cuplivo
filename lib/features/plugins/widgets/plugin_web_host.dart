@@ -73,6 +73,12 @@ class InAppWebViewPluginView implements PluginWebView {
     required String html,
     required String baseUrl,
   }) async {
+    if (_disposed) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page is gone',
+      );
+    }
     // Arm the wait *before* the load, so the `onLoadStop` that answers it can
     // only be this document's.
     _ready = Completer<void>();
@@ -86,6 +92,15 @@ class InAppWebViewPluginView implements PluginWebView {
 
   @override
   Future<void> evaluate(String script) async {
+    // A disposed view still has a controller; calling it reaches a platform
+    // view that no longer exists and throws `MissingPluginException` from the
+    // channel. Say what happened instead, in the host's own vocabulary.
+    if (_disposed) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page is gone',
+      );
+    }
     await controller.evaluateJavascript(source: script);
   }
 
@@ -509,6 +524,13 @@ class PluginWebHostState extends State<PluginWebHost> {
     final rect = open ? frame : null;
     final stretch = open && rect == null;
     return Positioned(
+      // The key belongs on the outermost child of the stack, not only on the
+      // view inside it: when one plugin is dropped, a keyless `Positioned`
+      // list shifts by one, Flutter reuses the wrapper by position, the inner
+      // `InAppWebView`'s key no longer matches, and *another* plugin's platform
+      // view is rebuilt under a runtime that still holds the old controller —
+      // every later call then throws MissingPluginException.
+      key: ValueKey(entry.key),
       left: rect?.left ?? 0,
       top: rect?.top ?? 0,
       width: !open ? 1 : rect?.width,

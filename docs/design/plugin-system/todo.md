@@ -217,6 +217,15 @@
 
 ### B8. `theme.tokens` 气泡形态 —— 见 A8（此处不重复）
 
+### B9. 网页面板的语义色与深浅色（用户提的，待定）
+
+| | |
+|---|---|
+| 状态 | 未开始；**决策缺口**。C2 定了"插件自带网页"，那么 app 的语义色（success / warning / error / primary）与深浅色怎么到网页里，目前没有任何机制；token-ratio 的面板是自己写死了一套深色 |
+| 下一步 | 过一轮：**甲** 宿主把当前主题的几个色值通过桥给页面（`cuplivo.theme()`），页面自己用；**乙** 宿主注入一组 CSS 变量（`--cuplivo-fg` 等）；**丙** 什么都不给，作者自便 |
+| 验收 | 浅色 app 下打开网页面板不再是一块黑；两个样例用同一套变量名 |
+| 出处 | C2 的 round 附注；`ui/index.html:8-11`（写死的深色） |
+
 ## C. 生词本 `cpl-new-words`
 
 ### C1. 词源解析：结论是**样例侧**，不是宿主缺能力
@@ -228,14 +237,14 @@
 | 验收 | 未绑定模型时卡片显示"没有为「释义与词源」绑定模型"，而不是什么都不显示；绑定后释义与词源两行都在；模型多回一行、少回一行都不会整段丢失 |
 | 出处 | `assets/plugins/builtin/cpl-new-words/main.js:121-144`；`plugin_capability_gate.dart:122-158`（`llm.generate` 是真实现） |
 
-### C2. 复习面板：逻辑已经写了，但**今天打不开**
+### C2. 复习面板：形态已定为**乙**（插件自带网页）
 
 | | |
 |---|---|
-| 状态 | 未开始；已核实的结论：`panelSurface()`（`main.js:171-207`）已经写出了「今天要复习 / 之后」的完整列表，但**没有任何宿主表面会调 `render('panel.page')` 并把它画出来**。这个样例没有 `ui/index.html`，列表行的 `hasPanel` 因此为 false（`plugin_summary.dart:107`），**面板整个打不开**；即使强行打开，面板显示的也只是插件文档的空壳（`plugin_web_client.dart:158-181`） |
-| 下一步 | 先过一个设计 round，二选一：**甲** 宿主在面板里渲染 `panel.page` 的 GenUI（无 `ui` 的插件才走这条，宿主改动）；**乙** 给样例补一个 `ui/index.html`（纯样例，但复习页变成 WebView 页面，与「一插件一文档」的选择一致）。选定后再谈布局与调度 |
-| 验收 | 打开生词本面板能看到「今天要复习 · N」而不是（今天）根本点不开；点一个词不会重复计次 |
-| 出处 | `assets/plugins/builtin/cpl-new-words/main.js:171-207`；`plugin_manifest.dart`（`ui` 为空）；`rounds/decisions.md` U-WebView-Instances |
+| 状态 | 已判定（2026-12-10，round `clarity-mxgctmlr-4e07e3`）：**乙｜插件自带 `ui/index.html`**。理由是"用户要插件就是要自由度"；语义色与深浅色另议（见 B9）。`panelSurface()` 的列表逻辑（`main.js:171-207`）保留，改由网页调用 |
+| 下一步 | 给 `cpl-new-words` 补一个 `ui/index.html`：今天到期 / 之后 两段、每行一个词 + 到期时间 + 「复习」入口；数据仍走 `cuplivo.store`，页面自己排版。**不需要宿主改动** |
+| 验收 | 列表行的面板可点开；打开看到「今天要复习 · N」；点「复习」不重复计次；深浅色由该页自己负责（见 B9） |
+| 出处 | `assets/plugins/builtin/cpl-new-words/main.js:171-207`；`plugin_manifest.dart`（`ui` 为空）；round `u-c2-review-panel-b.html` |
 
 ### C3. C2 是否依赖 `selection.actions` 的动作粒度：**不依赖**
 

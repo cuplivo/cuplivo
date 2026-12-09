@@ -99,6 +99,10 @@ void main() {
     ).readAsStringSync();
     expect(page, contains('cuplivo.store'));
     expect(page, isNot(contains('__CUPLIVO_LEDGER__')));
+    // The panel is loaded once and lives for the session, so the host has to
+    // tell it when it becomes visible — otherwise a panel opened after a reply
+    // keeps showing the numbers from the moment it first loaded (zero).
+    expect(page, contains('cuplivo:panel-open'));
   });
 
   test(

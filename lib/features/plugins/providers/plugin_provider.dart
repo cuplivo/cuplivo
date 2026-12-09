@@ -493,8 +493,12 @@ class PluginProvider extends ChangeNotifier {
     // A WebView is a widget, so the pages are mounted by the shell and this
     // client only asks for one by id (see PluginWebHost). Until a shell
     // attaches, a render reports "not wired" instead of pretending.
-    PluginWebHostState.onPanelChanged = (pluginId, open) =>
-        _client?.setPanelOpen(pluginId, open);
+    PluginWebHostState.onPanelChanged = (pluginId, open) {
+      _client?.setPanelOpen(pluginId, open);
+      // The page was loaded once and then only its rectangle changed; opening
+      // the panel is the moment its numbers have to be current.
+      if (open) unawaited(_client?.panelOpened(pluginId));
+    };
     PluginWebHostState.onPageDropped = (pluginId) => _client?.stop(pluginId);
     _client = PluginWebClient(
       catalog: catalog,

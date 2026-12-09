@@ -91,6 +91,22 @@ class PluginWebClient implements PluginRenderer {
   void setPanelOpen(String pluginId, bool open) =>
       _pool.setPanelOpen(pluginId, open);
 
+  /// Tells a loaded page that its panel just became visible.
+  ///
+  /// A no-op when the page is not mounted: one that is about to be created
+  /// draws its first numbers after loading anyway.
+  Future<void> panelOpened(String pluginId) async {
+    final runtime = _runtimes[pluginId];
+    if (runtime == null) return;
+    try {
+      await runtime.view.evaluate(panelOpenedScript);
+    } catch (error) {
+      // A page can go away between the check and the call; that is the host's
+      // news to log, not the user's to see.
+      debugPrint('plugin $pluginId: panel-open notice failed: $error');
+    }
+  }
+
   /// Makes sure [pluginId] has a page: mounted, document loaded.
   ///
   /// A panel shows the plugin's own page, and a page only exists once a runtime

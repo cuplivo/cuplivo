@@ -267,16 +267,22 @@
     var clock = await cuplivo.clock();
     text = String(clock.locale || 'en').toLowerCase().indexOf('zh') === 0 ? T.zh : T.en;
     now = clock.epochMs || Date.now();
-    var nextDay = clock.localDate || '';
-    if (nextDay !== day || !loaded) {
-      day = nextDay;
-      records = await loadDay(day);
-      loaded = true;
-    }
+    day = clock.localDate || '';
+    // Read the day on every refresh. The page is loaded once and then lives
+    // for the whole session; keeping the array from its first load is how the
+    // panel showed 0 forever after a message that arrived later.
+    records = await loadDay(day);
+    loaded = true;
     cuplivo
       .log('panel: refresh done (' + records.length + ' records)')
       .catch(function () {});
     render();
+  }
+
+  function fail(error) {
+    var message = String(error && error.message ? error.message : error);
+    cuplivo.log('panel: refresh failed: ' + message).catch(function () {});
+    listPlaceholder(text.readFailed, message);
   }
 
   // The panel can stay open across a price boundary, so the clock is re-read
@@ -311,11 +317,14 @@
   document.getElementById('chipAssistant').textContent = T.en.byAssistant;
   listPlaceholder(T.en.loading);
 
-  refresh().catch(function (error) {
-    var message = String(error && error.message ? error.message : error);
-    cuplivo.log('panel: refresh failed: ' + message).catch(function () {});
-    listPlaceholder(text.readFailed, message);
+  // The host fires this when the panel becomes visible. A document is loaded
+  // once and cannot see that on its own, so without this the panel opened
+  // after a reply would still show the numbers from before it.
+  window.addEventListener('cuplivo:panel-open', function () {
+    refresh().catch(fail);
   });
+
+  refresh().catch(fail);
 })();
 </script>
 </body>

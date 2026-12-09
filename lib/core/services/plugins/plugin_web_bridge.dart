@@ -19,6 +19,18 @@ import 'dart:convert';
 /// only breaks itself — the host never trusts what the page sends back.
 const int shimVersion = 1;
 
+/// The event a page hears when its panel becomes visible.
+///
+/// The host knows a page is on screen; the page does not — a document is loaded
+/// once and then only its rectangle changes. Rather than have every plugin
+/// poll, the host evaluates [panelOpenedScript], and a page that shows live
+/// numbers listens for it.
+const String panelOpenedEvent = 'cuplivo:panel-open';
+
+/// The one-line script that fires [panelOpenedEvent] in a loaded page.
+const String panelOpenedScript =
+    "window.dispatchEvent(new Event('$panelOpenedEvent'));";
+
 const String pluginWebShim = r'''
 (function () {
   if (window.__cuplivo) return;

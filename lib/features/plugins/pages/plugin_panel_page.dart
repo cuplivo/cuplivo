@@ -127,15 +127,22 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
         leading: BackButton(onPressed: widget.onClose),
         title: Text(widget.title),
       ),
-      body: SizedBox.expand(
-        key: _frameKey,
-        child: _failed
-            ? Center(
-                child: Text(AppLocalizations.of(context)!.pluginStateBroken),
-              )
-            : (_ready
-                  ? null
-                  : const Center(child: CircularProgressIndicator())),
+      body: ColoredBox(
+        // The page paints its own background, but only once its CSS is in
+        // place and its first frame is drawn. Until then this shows through,
+        // and a fixed colour here is the difference between "the panel opens"
+        // and "the panel flashes black in a light app".
+        color: Theme.of(context).colorScheme.surface,
+        child: SizedBox.expand(
+          key: _frameKey,
+          child: _failed
+              ? Center(
+                  child: Text(AppLocalizations.of(context)!.pluginStateBroken),
+                )
+              : (_ready
+                    ? null
+                    : const Center(child: CircularProgressIndicator())),
+        ),
       ),
     );
   }

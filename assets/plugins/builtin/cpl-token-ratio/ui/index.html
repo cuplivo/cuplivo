@@ -6,8 +6,13 @@
 <title>Usage</title>
 <style>
   :root{
-    --bg:#0f1115;--card:#151922;--fg:#dbe2ee;--sec:#a9b2c5;--mut:#8b94a8;
-    --line:#1d2330;--ok:#34d399;--blue:#4f8cff;--violet:#a78bfa;--warn:#fbbf24;
+    /* The host injects these nine (`PluginSandbox.themeVariables`); each line
+       keeps a dark fallback so the page still has colours if it is opened on
+       its own. The page never picks a colour of its own beyond this list. */
+    --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
+    --sec:var(--cpl-sec,#a9b2c5);--mut:var(--cpl-sec,#8b94a8);--line:var(--cpl-line,#1d2330);
+    --ok:var(--cpl-ok,#34d399);--blue:var(--cpl-primary,#4f8cff);--violet:var(--cpl-error,#a78bfa);
+    --warn:var(--cpl-warn,#fbbf24);
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--fg);
@@ -20,7 +25,7 @@
      overflow a 320 px pane on one line. */
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
   .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
-  .chip.on{background:rgba(79,140,255,.16);border-color:rgba(79,140,255,.5);color:#cfe0ff}
+  .chip.on{background:transparent;border-color:var(--blue);color:var(--blue)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
   .r1{display:flex;align-items:baseline;gap:8px}
   /* A long provider or model name ellipsises; the amount never shrinks. */

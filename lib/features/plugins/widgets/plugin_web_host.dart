@@ -6,8 +6,35 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../icons/lucide_adapter.dart';
+import '../../../theme/app_semantic_colors.dart';
 import '../../../utils/platform_utils.dart';
 import '../../../core/services/plugins/plugin_web_runtime.dart';
+
+/// The nine colours a plugin's own page reads, taken from the app's theme.
+///
+/// The table in `PluginSandbox.themeVariables` says where each name comes from;
+/// this is the only place that can see the theme. Semantic colours win over the
+/// generated scheme so a panel and the GenUI beside it are the same green.
+Map<String, String> pluginThemeTokens(ThemeData theme) {
+  final scheme = theme.colorScheme;
+  final semantic = theme.extension<AppSemanticColors>();
+  String css(Color color) {
+    final rgb = (color.toARGB32() & 0x00FFFFFF).toRadixString(16);
+    return '#${rgb.padLeft(6, '0')}';
+  }
+
+  return <String, String>{
+    '--cpl-bg': css(scheme.surface),
+    '--cpl-card': css(semantic?.surfaceCard ?? scheme.surfaceContainerLow),
+    '--cpl-fg': css(scheme.onSurface),
+    '--cpl-sec': css(scheme.onSurfaceVariant),
+    '--cpl-line': css(semantic?.hairline ?? scheme.outlineVariant),
+    '--cpl-ok': css(semantic?.success ?? scheme.tertiary),
+    '--cpl-warn': css(semantic?.warning ?? scheme.error),
+    '--cpl-error': css(scheme.error),
+    '--cpl-primary': css(scheme.primary),
+  };
+}
 
 /// One plugin's page, in the engine the app already ships for its browser.
 ///
@@ -203,6 +230,12 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// the pool for it again would hand back a page that answers nothing.
   static void Function(String pluginId)? onPageDropped;
 
+  /// Told when the app's colours changed, with the new values.
+  ///
+  /// The host sits under the app's `MaterialApp`, so it is rebuilt by a theme
+  /// switch; that rebuild is the only place that can notice one.
+  static void Function(Map<String, String> tokens)? onThemeChanged;
+
   /// Pages the platform took away, by id.
   ///
   /// A panel showing one has to ask for a new page: the document is gone, and
@@ -225,6 +258,19 @@ class PluginWebHostState extends State<PluginWebHost> {
     super.initState();
     instance = this;
     widget.buildHost?.call(this);
+  }
+
+  Map<String, String>? _themeTokens;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tokens = pluginThemeTokens(Theme.of(context));
+    if (mapEquals(tokens, _themeTokens)) return;
+    _themeTokens = tokens;
+    // A page that is already loaded hears about it through one `evaluate`;
+    // new pages get the same values inside the document the host composes.
+    onThemeChanged?.call(tokens);
   }
 
   @override

@@ -66,6 +66,10 @@ class PluginProvider extends ChangeNotifier {
   Directory? _directory;
   PluginCatalog? _catalog;
   PluginWebClient? _client;
+
+  /// The colours the app is using right now, as the host read them. Kept so a
+  /// runtime created after a theme switch is composed with the current ones.
+  Map<String, String> _themeTokens = const <String, String>{};
   Future<void>? _preparing;
   bool _disposed = false;
 
@@ -500,6 +504,11 @@ class PluginProvider extends ChangeNotifier {
       if (open) unawaited(_client?.panelOpened(pluginId));
     };
     PluginWebHostState.onPageDropped = (pluginId) => _client?.stop(pluginId);
+    PluginWebHostState.onThemeChanged = (tokens) {
+      _themeTokens = tokens;
+      final client = _client;
+      if (client != null) unawaited(client.updateTheme(tokens));
+    };
     _client = PluginWebClient(
       catalog: catalog,
       storeRoot: (pluginId) =>
@@ -533,6 +542,7 @@ class PluginProvider extends ChangeNotifier {
       // The page writes its own copy; only the host knows which language the
       // app is showing, and it can change while a page is loaded.
       locale: () => localeOf?.call() ?? locale,
+      themeTokens: () => _themeTokens,
     );
   }
 

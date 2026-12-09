@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_sandbox.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -101,6 +102,19 @@ void main() {
     // The shim travels inside the document; evaluating it afterwards used to
     // land in the previous one and vanish with it.
     expect(view.scripts, isEmpty);
+  });
+
+  test('a theme update never reloads the page', () async {
+    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    expect(view.documents, hasLength(1));
+    // The switch is one evaluate on the document that is already there. If it
+    // ever went through `loadDocument`, the page would lose everything the user
+    // built up in it — which is what U-Panel-Surface exists to prevent.
+    await view.evaluate(
+      PluginSandbox.themeScript(const <String, String>{'--cpl-bg': '#ffffff'}),
+    );
+    expect(view.documents, hasLength(1));
+    expect(view.scripts.single, contains('cpl-theme'));
   });
 
   test('a dead page reads as a host error, not a platform one', () async {

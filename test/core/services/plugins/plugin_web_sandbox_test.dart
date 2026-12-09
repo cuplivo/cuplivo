@@ -213,6 +213,40 @@ void main() {
       expect(pluginWebShim, contains('did not answer'));
       expect(pluginWebShim, contains('ready: readyPromise'));
     });
+
+    test('the theme block is one element the host can rewrite', () {
+      final tokens = <String, String>{
+        for (final name in PluginSandbox.themeVariables) name: '#123456',
+      };
+      final html = PluginSandbox.document(
+        page: '<html><head></head><body></body></html>',
+        shimSource: 'shim();',
+        entrySource: 'render();',
+        policy: 'p',
+        themeTokens: tokens,
+      );
+      expect(html, contains('id="cpl-theme"'));
+      for (final name in PluginSandbox.themeVariables) {
+        expect(html, contains('$name:#123456'));
+      }
+      // Rewriting finds the block by id and replaces its text; it must not add
+      // a second one, or a user who switches themes a few times collects a
+      // style element per switch.
+      final script = PluginSandbox.themeScript(tokens);
+      expect(script, contains("getElementById('cpl-theme')"));
+      expect(script, contains('textContent'));
+      expect(script, contains('tagName!=="STYLE"'));
+    });
+
+    test('a document without tokens carries no theme block', () {
+      final html = PluginSandbox.document(
+        page: null,
+        shimSource: 'shim();',
+        entrySource: 'render();',
+        policy: 'p',
+      );
+      expect(html, isNot(contains('cpl-theme')));
+    });
   });
 
   group('the composed plugin document', () {

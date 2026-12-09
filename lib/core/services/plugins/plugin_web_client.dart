@@ -30,6 +30,7 @@ class PluginWebClient implements PluginRenderer {
     this.complete,
     this.openPanel,
     this.locale,
+    this.themeTokens,
     this.log,
   }) {
     _pool = PluginRuntimePool(limit: limit, create: _create);
@@ -56,6 +57,11 @@ class PluginWebClient implements PluginRenderer {
   /// The app's UI language, handed to every page (see `clock`). A function so a
   /// language switch reaches a page without restarting its document.
   final String Function()? locale;
+
+  /// The nine colours a page can read, read per call so a runtime created later
+  /// gets the theme in force when it starts. See `PluginSandbox.themeVariables`
+  /// for where each value comes from.
+  final Map<String, String> Function()? themeTokens;
 
   final void Function(String pluginId, String message)? log;
 
@@ -104,6 +110,22 @@ class PluginWebClient implements PluginRenderer {
       // A page can go away between the check and the call; that is the host's
       // news to log, not the user's to see.
       debugPrint('plugin $pluginId: panel-open notice failed: $error');
+    }
+  }
+
+  /// The app's theme changed: rewrite the block in every live page.
+  ///
+  /// One `evaluate` per page and no `loadDocument` anywhere — the document is
+  /// loaded once for the life of a runtime (U-Panel-Surface), and a theme
+  /// switch is not a reason to lose the page's state.
+  Future<void> updateTheme(Map<String, String> tokens) async {
+    final script = PluginSandbox.themeScript(tokens);
+    for (final entry in _runtimes.entries) {
+      try {
+        await entry.value.view.evaluate(script);
+      } catch (error) {
+        debugPrint('plugin ${entry.key}: theme update failed: $error');
+      }
     }
   }
 
@@ -156,6 +178,7 @@ class PluginWebClient implements PluginRenderer {
     final html = await documentFor(
       pluginId,
       manifest: manifest,
+      themeTokens: themeTokens?.call(),
       readFile: (relative) async {
         final file = File(p.join(catalog.dirOf(pluginId), relative));
         return await file.exists() ? file.readAsString() : null;
@@ -181,6 +204,7 @@ class PluginWebClient implements PluginRenderer {
   static Future<String> documentFor(
     String pluginId, {
     required PluginManifest manifest,
+    Map<String, String>? themeTokens,
     Future<String?> Function(String relativePath)? readFile,
   }) async {
     final read = readFile;
@@ -200,6 +224,7 @@ class PluginWebClient implements PluginRenderer {
       shimSource: pluginWebShim,
       entrySource: entrySource,
       policy: policy,
+      themeTokens: themeTokens,
     );
   }
 

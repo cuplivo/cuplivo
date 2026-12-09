@@ -1,4 +1,5 @@
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_sandbox.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,5 +46,20 @@ void main() {
     // The dead page is dropped, so the next render mounts a fresh one rather
     // than reusing the corpse.
     expect(host!.mountedIds, isNot(contains('cpl-stalled')));
+  });
+
+  test('the nine colours come from the app theme, not from the page', () {
+    final light = pluginThemeTokens(ThemeData.light());
+    final dark = pluginThemeTokens(ThemeData.dark());
+
+    // The same names the sandbox injects: one list, so a tenth value cannot be
+    // added in one place and forgotten in the other.
+    expect(light.keys, PluginSandbox.themeVariables);
+    expect(dark.keys, PluginSandbox.themeVariables);
+    for (final value in [...light.values, ...dark.values]) {
+      expect(RegExp(r'^#[0-9a-f]{6}$').hasMatch(value), isTrue, reason: value);
+    }
+    // A light app and a dark app must not produce the same background.
+    expect(light['--cpl-bg'], isNot(dark['--cpl-bg']));
   });
 }

@@ -14,6 +14,64 @@ import 'plugin_manifest.dart';
 abstract final class PluginSandbox {
   PluginSandbox._();
 
+  /// The nine colours a plugin's own page may read, and where each comes from.
+  ///
+  /// One table, because a tenth value added by guesswork is how a page ends up
+  /// with a colour the app never had:
+  ///
+  /// | variable | source |
+  /// | --- | --- |
+  /// | `--cpl-bg` | `ColorScheme.surface` |
+  /// | `--cpl-card` | `AppSemanticColors.surfaceCard`, else `ColorScheme.surfaceContainerLow` |
+  /// | `--cpl-fg` | `ColorScheme.onSurface` |
+  /// | `--cpl-sec` | `ColorScheme.onSurfaceVariant` |
+  /// | `--cpl-line` | `AppSemanticColors.hairline`, else `ColorScheme.outlineVariant` |
+  /// | `--cpl-ok` | `AppSemanticColors.success`, else `ColorScheme.tertiary` |
+  /// | `--cpl-warn` | `AppSemanticColors.warning`, else `ColorScheme.error` |
+  /// | `--cpl-error` | `ColorScheme.error` |
+  /// | `--cpl-primary` | `ColorScheme.primary` |
+  ///
+  /// The producer is `pluginThemeTokens` in `plugin_web_host.dart`, which is
+  /// the only place that can see the app's theme.
+  static const List<String> themeVariables = <String>[
+    '--cpl-bg',
+    '--cpl-card',
+    '--cpl-fg',
+    '--cpl-sec',
+    '--cpl-line',
+    '--cpl-ok',
+    '--cpl-warn',
+    '--cpl-error',
+    '--cpl-primary',
+  ];
+
+  /// The id of the one style block the host owns. Rewritten by
+  /// [themeScript]; never duplicated.
+  static const String themeStyleId = 'cpl-theme';
+
+  /// The block itself, for a document that is being composed.
+  static String themeStyle(Map<String, String> tokens) =>
+      '<style id="$themeStyleId">:root{${_themeBody(tokens)}}</style>';
+
+  /// The same block, rewritten in a page that is already loaded.
+  ///
+  /// Finds the block by id and replaces its text: a second `<style>` per theme
+  /// switch is how a page collects one per switch, and creating the element
+  /// when it is missing keeps a page composed without tokens repairable.
+  static String themeScript(Map<String, String> tokens) {
+    final body = _themeBody(tokens).replaceAll("'", r"\'");
+    return "(function(){var e=document.getElementById('$themeStyleId');"
+        'if(!e||e.tagName!=="STYLE"){if(e)e.remove();'
+        'e=document.createElement("style");e.id="$themeStyleId";'
+        '(document.head||document.documentElement).appendChild(e);}'
+        "e.textContent=':root{$body}';})();";
+  }
+
+  static String _themeBody(Map<String, String> tokens) => [
+    for (final name in themeVariables)
+      if (tokens[name] != null) '$name:${tokens[name]}',
+  ].join(';');
+
   /// The `connect-src` value for [manifest].
   ///
   /// - no `http` capability → `'none'`: the capability is what makes the consent
@@ -94,9 +152,16 @@ abstract final class PluginSandbox {
     required String shimSource,
     required String entrySource,
     required String policy,
+    Map<String, String>? themeTokens,
   }) {
     final meta =
         '<meta http-equiv="Content-Security-Policy" content="$policy">';
+    // The theme block goes in before the page's own markup: a page that wants
+    // to override one value can still do it with a later rule of the same
+    // specificity, while the default is always the app's own colours.
+    final theme = themeTokens == null || themeTokens.isEmpty
+        ? ''
+        : themeStyle(themeTokens);
     // The shim goes into `<head>`, before whatever scripts the page ships: a
     // page that calls `cuplivo` at the top of its own script otherwise runs
     // before the shim exists and throws `cuplivo is not defined` — which is
@@ -105,7 +170,7 @@ abstract final class PluginSandbox {
     // The entry stays at the end: a plugin's top-level code reads the DOM.
     final entry = '<script>$entrySource</script>';
     if (page == null || page.trim().isEmpty) {
-      return '<!doctype html><html><head><meta charset="utf-8">$meta$shim'
+      return '<!doctype html><html><head><meta charset="utf-8">$meta$theme$shim'
           '<meta name="viewport" content="width=device-width, initial-scale=1">'
           '</head><body>$entry</body></html>';
     }
@@ -120,11 +185,11 @@ abstract final class PluginSandbox {
     if (head == -1) {
       // No head to put the policy in: prepend one. A policy that is not in the
       // document is not a policy.
-      html = '<head>$meta$shim</head>$html';
+      html = '<head>$meta$theme$shim</head>$html';
     } else {
       final close = html.toLowerCase().indexOf('>', head);
       html =
-          '${html.substring(0, close + 1)}$meta$shim${html.substring(close + 1)}';
+          '${html.substring(0, close + 1)}$meta$theme$shim${html.substring(close + 1)}';
     }
     final bodyClose = html.toLowerCase().lastIndexOf('</body>');
     if (bodyClose == -1) return '$html$entry';

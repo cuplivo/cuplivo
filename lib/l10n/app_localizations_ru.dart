@@ -22636,6 +22636,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginCapTheme => 'Переопределять цвета темы';
 
   @override
+  String get pluginCapLlm => 'Использовать модель за вас';
+
+  @override
   String get pluginManageLabel => 'Управление плагином';
 
   @override

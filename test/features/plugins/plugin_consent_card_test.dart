@@ -111,4 +111,19 @@ void main() {
       reason: 'the declared role is listed',
     );
   });
+
+  testWidgets('every capability has a sentence of its own', (tester) async {
+    // Guards the fallback: a capability with no ARB entry renders as its
+    // machine name (`llm`), which is exactly what the install card showed
+    // until this test existed.
+    await tester.pumpWidget(wrap(const Text('anchor')));
+    final l10n = AppLocalizations.of(tester.element(find.text('anchor')))!;
+    for (final capability in PluginCapabilities.all) {
+      expect(
+        pluginCapabilityLabel(l10n, capability),
+        isNot(capability),
+        reason: 'capability $capability fell back to its machine name',
+      );
+    }
+  });
 }

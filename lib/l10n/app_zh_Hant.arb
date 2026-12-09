@@ -6435,6 +6435,7 @@
   "pluginCapNotify": "傳送通知",
   "pluginCapSecrets": "使用儲存的密鑰",
   "pluginCapTheme": "覆寫主題色",
+  "pluginCapLlm": "替你呼叫模型",
   "pluginManageLabel": "管理外掛",
   "pluginConsentFootnote": "外掛安裝後權限可隨時停用，資料可單獨刪除"
 }

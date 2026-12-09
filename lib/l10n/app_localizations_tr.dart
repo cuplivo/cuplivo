@@ -22373,6 +22373,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginCapTheme => 'Tema renklerini geçersiz kıl';
 
   @override
+  String get pluginCapLlm => 'Sizin adınıza model çağır';
+
+  @override
   String get pluginManageLabel => 'Eklentiyi yönet';
 
   @override

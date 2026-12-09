@@ -22260,6 +22260,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginCapTheme => 'Override theme tokens';
 
   @override
+  String get pluginCapLlm => 'Use a model on your behalf';
+
+  @override
   String get pluginManageLabel => 'Manage plugin';
 
   @override

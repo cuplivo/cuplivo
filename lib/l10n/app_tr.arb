@@ -6435,6 +6435,7 @@
   "pluginCapNotify": "Bildirim gönder",
   "pluginCapSecrets": "Kayıtlı gizli anahtarları kullan",
   "pluginCapTheme": "Tema renklerini geçersiz kıl",
+  "pluginCapLlm": "Sizin adınıza model çağır",
   "pluginManageLabel": "Eklentiyi yönet",
   "pluginConsentFootnote": "Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir."
 }

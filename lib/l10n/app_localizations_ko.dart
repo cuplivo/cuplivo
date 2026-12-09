@@ -21581,6 +21581,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCapTheme => '테마 색상 덮어쓰기';
 
   @override
+  String get pluginCapLlm => '대신 모델 호출';
+
+  @override
   String get pluginManageLabel => '플러그인 관리';
 
   @override

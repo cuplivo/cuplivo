@@ -28721,6 +28721,10 @@
   "@pluginCapTheme": {
     "description": "Plugin detail page: pluginCapTheme."
   },
+  "pluginCapLlm": "Use a model on your behalf",
+  "@pluginCapLlm": {
+    "description": "Plugin detail page: pluginCapLlm. The one capability that spends the user's tokens, so it is listed with the others on the install card."
+  },
   "pluginManageLabel": "Manage plugin",
   "@pluginManageLabel": {
     "description": "Tooltip of the settings button on a plugin row that also opens its own page."

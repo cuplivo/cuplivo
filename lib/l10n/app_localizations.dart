@@ -38634,6 +38634,12 @@ abstract class AppLocalizations {
   /// **'Override theme tokens'**
   String get pluginCapTheme;
 
+  /// Plugin detail page: pluginCapLlm. The one capability that spends the user's tokens, so it is listed with the others on the install card.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a model on your behalf'**
+  String get pluginCapLlm;
+
   /// Tooltip of the settings button on a plugin row that also opens its own page.
   ///
   /// In en, this message translates to:

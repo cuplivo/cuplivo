@@ -6435,6 +6435,7 @@
   "pluginCapNotify": "알림 보내기",
   "pluginCapSecrets": "저장된 비밀 사용",
   "pluginCapTheme": "테마 색상 덮어쓰기",
+  "pluginCapLlm": "대신 모델 호출",
   "pluginManageLabel": "플러그인 관리",
   "pluginConsentFootnote": "설치 후 권한은 언제든 끌 수 있고 데이터는 따로 삭제할 수 있습니다."
 }

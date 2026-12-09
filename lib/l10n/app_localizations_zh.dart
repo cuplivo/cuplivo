@@ -20980,6 +20980,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCapTheme => '覆盖主题色';
 
   @override
+  String get pluginCapLlm => '替你调用模型';
+
+  @override
   String get pluginManageLabel => '管理插件';
 
   @override
@@ -41960,6 +41963,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginCapTheme => '覆盖主题色';
+
+  @override
+  String get pluginCapLlm => '替你调用模型';
 
   @override
   String get pluginManageLabel => '管理插件';
@@ -63010,6 +63016,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginCapTheme => '覆寫主題色';
+
+  @override
+  String get pluginCapLlm => '替你呼叫模型';
 
   @override
   String get pluginManageLabel => '管理外掛';

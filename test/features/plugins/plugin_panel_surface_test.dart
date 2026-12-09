@@ -122,6 +122,32 @@ void main() {
     expect(host!.panelFrame, isNull);
   });
 
+  testWidgets('a full-window panel gets a bar with the plugin name', (
+    tester,
+  ) async {
+    PluginWebHostState? host;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PluginWebHost(
+          mountable: false,
+          buildHost: (state) => host = state,
+          child: const Scaffold(body: Text('outside')),
+        ),
+      ),
+    );
+
+    // A page the host shows full screen cannot draw its own way back: it does
+    // not know it is on top of the app. The bar is the host's, and it is the
+    // only thing standing between the user and a page with no exit.
+    await host!.openPanel('cpl-panel', title: '用量与峰谷');
+    await tester.pump();
+    expect(find.text('用量与峰谷'), findsOneWidget);
+
+    host!.closePanel();
+    await tester.pump();
+    expect(find.text('用量与峰谷'), findsNothing);
+  });
+
   testWidgets('a page the platform takes away is mounted again, once', (
     tester,
   ) async {

@@ -166,6 +166,10 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// state the user built up in the panel is still there when it closes.
   String? _panelId;
 
+  /// What the bar above a full-window panel says. The desktop pane draws its
+  /// own app bar, so this is only read where the host draws chrome.
+  String? _panelTitle;
+
   /// Where the panel sits, in this stack's coordinates; null fills the window.
   ///
   /// A desktop settings pane sets it so the plugin's page stays inside the
@@ -216,25 +220,32 @@ class PluginWebHostState extends State<PluginWebHost> {
   }
 
   /// Shows [pluginId]'s page full screen. The page is mounted if needed.
-  Future<void> openPanel(String pluginId) async {
+  Future<void> openPanel(String pluginId, {String? title}) async {
     if (!widget._canMount) {
       // Still a panel state change, so the pool pin and the way back are
       // exercised even where no engine exists.
       setState(() => _panelId = pluginId);
+      setState(() => _panelTitle = title);
       onPanelChanged?.call(pluginId, true);
       return;
     }
     // Mount now so the panel has something to show; a mount that fails shows
     // up in the slot, and the panel still needs a way back out.
     unawaited(viewFor(pluginId).then<void>((_) {}, onError: (Object _) {}));
-    setState(() => _panelId = pluginId);
+    setState(() {
+      _panelId = pluginId;
+      _panelTitle = title;
+    });
     onPanelChanged?.call(pluginId, true);
   }
 
   void closePanel() {
     final id = _panelId;
     if (id == null) return;
-    setState(() => _panelId = null);
+    setState(() {
+      _panelId = null;
+      _panelTitle = null;
+    });
     onPanelChanged?.call(id, false);
   }
 
@@ -338,6 +349,11 @@ class PluginWebHostState extends State<PluginWebHost> {
   @override
   Widget build(BuildContext context) {
     final panel = _panelId;
+    // Chrome only while the panel fills the window: a confined panel sits
+    // inside a page that draws its own app bar and its own way back.
+    final chrome = panel != null && _panelFrame == null;
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final inset = chrome ? safeTop + _chromeHeight : 0.0;
     // The stack is always here, even with no page mounted: returning `child`
     // directly and switching to a `Stack` on the first page would change this
     // widget's shape, and Flutter answers a shape change by rebuilding the
@@ -347,7 +363,13 @@ class PluginWebHostState extends State<PluginWebHost> {
       children: [
         widget.child,
         if (_mounted.isNotEmpty)
-          Positioned.fill(
+          Positioned(
+            // A full-window panel starts under the bar, so its first line is
+            // never under the back button.
+            top: inset,
+            left: 0,
+            right: 0,
+            bottom: 0,
             // Not `IgnorePointer` around the whole stack: the panel is this
             // stack's full-size page and the user is meant to tap and scroll
             // it. Each page decides for itself — a slot page is one invisible
@@ -360,29 +382,47 @@ class PluginWebHostState extends State<PluginWebHost> {
               ],
             ),
           ),
-        // Chrome only while the panel fills the window: a confined panel sits
-        // inside a page that draws its own way back.
-        if (panel != null && _panelFrame == null)
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
-                    onPressed: closePanel,
-                    icon: const Icon(Lucide.ArrowLeft),
-                  ),
+        if (chrome) _panelBar(context, top: safeTop),
+      ],
+    );
+  }
+
+  /// Height of the bar a full-window panel gets above it.
+  static const double _chromeHeight = 52;
+
+  /// The bar above a full-window panel: back and the plugin's name, drawn by
+  /// the host because the page cannot know it is being shown full screen.
+  Widget _panelBar(BuildContext context, {required double top}) {
+    final theme = Theme.of(context);
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: top + _chromeHeight,
+      child: Material(
+        color: theme.colorScheme.surface,
+        child: Padding(
+          padding: EdgeInsets.only(top: top),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: closePanel,
+                icon: const Icon(Lucide.ArrowLeft),
+              ),
+              Expanded(
+                child: Text(
+                  _panelTitle ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 

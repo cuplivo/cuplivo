@@ -178,7 +178,9 @@ class PluginProvider extends ChangeNotifier {
   /// (see `PluginPanelPage`).
   Future<void> openPage(String pluginId) async {
     if (!await preparePage(pluginId)) return;
-    PluginWebHostState.instance?.openPanel(pluginId);
+    // The full-window panel draws its own bar, and the name is the only thing
+    // on it besides the way back.
+    PluginWebHostState.instance?.openPanel(pluginId, title: nameOf(pluginId));
   }
 
   /// Loads the kernel and fills the two lists. Safe to call repeatedly.

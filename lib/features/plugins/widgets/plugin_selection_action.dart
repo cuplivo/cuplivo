@@ -25,7 +25,7 @@ Future<void> showPluginSelectionAction(
   provider.openPanel = (id) {
     // The panel is the plugin's own page made visible, not a route: pushing one
     // would mount a second document (round U-Panel-Surface).
-    PluginWebHostState.instance?.openPanel(id);
+    PluginWebHostState.instance?.openPanel(id, title: provider.nameOf(id));
   };
   final host = await provider.renderer();
   if (!context.mounted) return;

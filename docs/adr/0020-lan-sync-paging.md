@@ -247,8 +247,8 @@ checkpoint 里每个对话的条目 = **「对端已被证明拥有什么」**�
   `jsonEncode` 一次得到的精确长度，逐页累加）。总量事先不可知——不显示百分比。
 - `files` 按字节：`SyncBlobEntry.byteSize` 已有，客户端边收边 sha256。
 - `conversationsOmittedForSize` 整个消失；`deferred` 只剩「生成中 / 对端延后应用」。
-- 被动方发布同一套相位。UI 用一条 3dp 细进度条 + 一行文字（见
-  `docs/mockups/sync-progress-a.html`）。只有一种「发送中」，没有「大对话」特例。
+- 被动方发布同一套相位。UI 用一条细进度条 + 一行文字（见
+  `docs/mockups/sync-sidebar-entry.html`）。只有一种「发送中」，没有「大对话」特例。
 
 ## 工作区上限：同一个原则
 

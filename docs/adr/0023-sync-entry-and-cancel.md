@@ -2,7 +2,7 @@
 
 - 状态：**已接受，已落地**（2026-12，#1142）
 - 决定者：cuplivo
-- 相关：[ADR-0020](0020-lan-sync-paging.md)（按页传输与游标）、[ADR-0021](0021-remote-sync-over-tailcat.md)（tailcat 传输的来历）、[ADR-0022](0022-tailcat-sole-sync-transport.md)（现行唯一传输）。视觉稿：[`docs/mockups/sync-sidebar-entry.html`](../mockups/sync-sidebar-entry.html)。
+- 相关：[ADR-0020](0020-lan-sync-paging.md)（按页传输与游标）、[ADR-0021](0021-remote-sync-over-tailcat.md)（tailcat 传输的来历）、[ADR-0022](0022-tailcat-sole-sync-transport.md)（现行唯一传输）。视觉稿：[`docs/mockups/sync-sidebar-entry.html`](../mockups/sync-sidebar-entry.html)（取代 `sync-progress-a.html`）。
 
 ## 背景
 

@@ -96,10 +96,10 @@
 
 | | |
 |---|---|
-| 状态 | 未开始；**最高杠杆**（一次解锁 3 个样例） |
-| 下一步 | 起一个 `openWorkspace(pluginId)`（复用 `plugin_web_host.dart:203` 的整窗模式）+ 一个入口（`side_drawer.dart:1730` 或列表行） |
-| 验收 | 点开 mini-phone 是一个整窗页面；关掉后文档不重载；不碰 DB |
-| 出处 | `rounds/slot-readiness.md` 一；`plugin_manifest.dart:112`（今天只有名字） |
+| 状态 | 已定形态（2026-12-10，round `clarity-mxhnw2tu-c7fe8f`）：**行就是门**——声明 `workspace` 的插件，点行整窗打开自己的页面；不加按钮。代码未开始 |
+| 下一步 | 清单声明 `workspace` 的插件走整窗（`plugin_web_host.openPanel` + 标题栏已有），只有面板的仍在设置里打开；行点击按"有没有页面"决定去向，齿轮仍是管理页 |
+| 验收 | 点「小手机」整窗打开、标题栏正确、返回后文档不重载；点「深渊」行不进任何页面；桌面与移动各一次 |
+| 出处 | `rounds/decisions.md` U-Workspace-Entry；`rounds/u-workspace-entry-a2.html`；`plugin_web_host.dart:203`；`plugin_summary.dart:107`（`hasPanel`） |
 
 ### A11. 槽位 `chat.webview`（`cpl-chinese-checkers`）
 

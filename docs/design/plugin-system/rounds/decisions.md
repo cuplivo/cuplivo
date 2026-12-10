@@ -32,6 +32,7 @@
 | U-Sync-File-Clock | 逐文件的"谁更新"用什么当钟 | **A｜复用 `peerWorkspaceFileWins`（size+mtime）** | 逐文件 LWW，平局按内容哈希；被替换的文件进 `<plugin>/.superseded/`；时钟随包内 `.sync-stamps.json` 走 |
 | U-Theme | 网页面板的颜色从哪来 | **A｜宿主注入 CSS 变量**（先判 revise，重开后选定） | 九个 `--cpl-*` 由宿主写进文档，取值 `ColorScheme` + `AppSemanticColors`；切主题一次 `evaluate` 重写，**不重载文档**；拉取式（`cuplivo.theme()`）不做 |
 | U-Panel-Page | 面板的形态 | **乙｜插件自带 `ui/index.html`**（判 revise 后选定） | 宿主渲染 `panel.page` 的 GenUI 面板**不做**；没有 `ui` 的插件就没有面板（`hasPanel=false`，行不可点） |
+| U-Workspace-Entry | 工作区的门开在哪儿 | **A｜行就是门**（先判 revise，修订后选定） | 插件行点一下直接进它自己的页面；声明 `workspace` 的整窗打开，只有面板的仍在设置里打开；齿轮＝管理页；不加"打开工作区"按钮 |
 | U-Bubble | 插件能改气泡多深 | **B｜整份样式**（与我的推荐相反，用户选定） | 12 个字段全开、按 用户/助手/思考工具卡 三角色分别设；宿主只守一条底线：文字与背景的对比度不低于阈值，低于即拒绝并给可读原因 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
@@ -499,3 +500,14 @@ Hello from a plugin · drawn 2 times
 - 恢复：不是"存盘再撤销"，而是每帧从**当前启用的插件集合**重算；禁用/卸载即恢复。
 - 现状：`manifest.themeTokens` 只被解析、`theme.tokens` 仍是 `_todo`（`plugin_capability_gate.dart:202`），所以这是"从零接线"，不是改现有行为。
 - 对比稿：`rounds/u-theme-bubble-a.html`（A）与 `-b.html`（B）。
+
+## U-Workspace-Entry — 行就是门（2026-12-10）
+
+**已定**：**A｜行内入口**，且修订为**没有按钮**。用户在第一稿上的批注是"点击后不就自动进入 HTML 吗"——对，按钮只是把已有的手势又说了一遍。
+
+- 行 = 进入：声明了 `workspace` 的插件整窗打开自己的页面；只有面板的（`用量与峰谷`）仍在设置面板里展开。区别只在矩形，文档是同一份（U-Panel-Surface）。
+- 齿轮 = 管理页，与今天一致。没有页面的插件（`cpl-abyss`）行点了不进来，也没有替身按钮。
+- 同一时刻只有一个工作区；退出后再点另一个即换过去，不做多窗、不做 tab。
+- 退出：桌面标题栏返回/关闭；移动端返回键或左缘右滑，都只"关掉"，文档不销毁。
+- 否决 B（左侧导航单开一项）：导航栏刚收到底部是为了精简，B 会把它重新撑起来，且没装工作区插件时是个空列表。
+- 对比稿：`rounds/u-workspace-entry-a.html`（原 A）、`-b.html`（B）、`-a2.html`（修订版，已选）。

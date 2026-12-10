@@ -27,6 +27,15 @@
       ]
     },
     {
+      "id": "cpl-mini-phone",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js",
+        "ui/index.html"
+      ]
+    },
+    {
       "id": "cpl-token-ratio",
       "files": [
         "plugin.json",

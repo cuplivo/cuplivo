@@ -29,6 +29,7 @@ void main() {
   for (final id in <String>[
     'cpl-abyss',
     'cpl-hello',
+    'cpl-mini-phone',
     'cpl-new-words',
     'cpl-token-ratio',
   ]) {
@@ -67,14 +68,15 @@ void main() {
         );
       });
 
-      test('contributes something: slots, or a theme', () {
-        // A theme plugin contributes no slot at all — it only hands the host a
-        // palette. Everything else must name at least one slot, or the sample
-        // would install and do nothing.
-        final themeOnly = manifest.has(PluginCapabilities.theme);
-        if (!themeOnly) {
-          expect(manifest.slots, isNotEmpty);
-        }
+      test('contributes something: slots, a page, or a theme', () {
+        // Three honest shapes: slots on the host's surfaces, a page of its own
+        // (panel or workspace), or a theme. A sample with none of them would
+        // install and do nothing.
+        final contributes =
+            manifest.slots.isNotEmpty ||
+            manifest.ui.isNotEmpty ||
+            manifest.has(PluginCapabilities.theme);
+        expect(contributes, isTrue);
         for (final slot in manifest.slots) {
           expect(slot.slot, isNotEmpty);
         }

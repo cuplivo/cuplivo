@@ -277,6 +277,8 @@ flutter:
     - assets/plugins/builtin/
     - assets/plugins/builtin/cpl-abyss/
     - assets/plugins/builtin/cpl-hello/
+    - assets/plugins/builtin/cpl-mini-phone/
+    - assets/plugins/builtin/cpl-mini-phone/ui/
     - assets/plugins/builtin/cpl-new-words/
     - assets/plugins/builtin/cpl-new-words/ui/
     - assets/plugins/builtin/cpl-token-ratio/

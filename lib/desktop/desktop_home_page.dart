@@ -239,8 +239,13 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         embedded: true,
         active: _activeTab == tab,
       ),
-      DesktopTab.settings => const DesktopSettingsPage(
-        key: ValueKey('settings_page'),
+      DesktopTab.settings => TickerMode(
+        // The settings tab can hold a plugin's page, whose WebView the host
+        // paints at a measured rect. `IndexedStack` keeps this subtree alive
+        // when another tab is chosen, so without this the page would keep
+        // reporting its rect and its WebView would sit on top of the new tab.
+        enabled: _activeTab == tab,
+        child: const DesktopSettingsPage(key: ValueKey('settings_page')),
       ),
       DesktopTab.markdownImage => TickerMode(
         enabled: _activeTab == tab,

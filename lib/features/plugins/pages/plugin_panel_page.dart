@@ -99,8 +99,53 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
       setState(() => _failed = true);
       return;
     }
-    PluginWebHostState.instance?.openPanel(widget.pluginId);
+    if (_visible) {
+      PluginWebHostState.instance?.openPanel(widget.pluginId);
+    }
     if (mounted) setState(() => _ready = true);
+  }
+
+  /// Whether this page is actually on screen.
+  ///
+  /// The host draws the page's WebView at a rect this page reports, and a page
+  /// that is merely *kept* in the tree — an `IndexedStack`, a route pushed on
+  /// top — still builds, so it would keep reporting and keep the WebView on top
+  /// of whatever replaced it. Disposal cannot cover that: the shell keeps the
+  /// subtree alive on purpose. These two inherited values are the app's own
+  /// signals for "this tab is not the one" and "another route covers me"
+  /// (`home_page.dart:624` reads the same `TickerMode` for the same reason).
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final visible =
+        TickerMode.valuesOf(context).enabled && (route?.isCurrent ?? true);
+    if (visible == _visible) return;
+    _visible = visible;
+    final host = PluginWebHostState.instance;
+    if (!visible) {
+      host?.dropPanel(widget.pluginId);
+      return;
+    }
+    if (!_ready) return;
+    // Back on screen with the document still loaded: measure the box again and
+    // show the same page, rather than mounting a second one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reportFrame();
+      PluginWebHostState.instance?.openPanel(widget.pluginId);
+    });
+  }
+
+  void _reportFrame() {
+    final host = PluginWebHostState.instance;
+    final box = _frameKey.currentContext?.findRenderObject() as RenderBox?;
+    final space = host?.frameSpace;
+    if (host == null || box == null || space == null || !box.hasSize) return;
+    final local = space.globalToLocal(box.localToGlobal(Offset.zero));
+    host.setPanelFrame(local & box.size);
   }
 
   @override
@@ -110,13 +155,8 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     // for a frame. Reporting on every build also keeps the frame right when
     // the window is resized or the sidebar is dragged.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final host = PluginWebHostState.instance;
-      final box = _frameKey.currentContext?.findRenderObject() as RenderBox?;
-      final space = host?.frameSpace;
-      if (host == null || box == null || space == null || !box.hasSize) return;
-      final local = space.globalToLocal(box.localToGlobal(Offset.zero));
-      host.setPanelFrame(local & box.size);
+      if (!mounted || !_visible) return;
+      _reportFrame();
       unawaited(_start());
     });
     return Scaffold(

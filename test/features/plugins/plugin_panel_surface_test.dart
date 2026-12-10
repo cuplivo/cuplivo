@@ -200,4 +200,57 @@ void main() {
     )!;
     expect(find.text(l10n.pluginStateBroken), findsOneWidget);
   });
+
+  testWidgets('a hidden page hides its panel without being disposed', (
+    tester,
+  ) async {
+    PluginWebHostState? host;
+    final visible = ValueNotifier<bool>(true);
+    addTearDown(visible.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PluginWebHost(
+          mountable: false,
+          buildHost: (state) => host = state,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: visible,
+            builder: (context, on, child) =>
+                TickerMode(enabled: on, child: child!),
+            child: PluginPanelPage(
+              pluginId: 'cpl-panel',
+              title: 'Panel',
+              onClose: () {},
+              prepare: () async => true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(host!.panelOpen, isTrue);
+    expect(host!.panelFrame, isNotNull);
+
+    // The shell changes area. `IndexedStack` keeps this subtree alive on
+    // purpose, so nothing is disposed and a fix that waits for `dispose` never
+    // runs — the page has to notice that it stopped being on screen.
+    visible.value = false;
+    await tester.pump();
+    expect(
+      find.byType(PluginPanelPage),
+      findsOneWidget,
+      reason: 'hidden, not disposed',
+    );
+    expect(host!.panelOpen, isFalse);
+    expect(host!.panelFrame, isNull);
+
+    // Back: the same page shows again, not a second one.
+    visible.value = true;
+    await tester.pump();
+    await tester.pump();
+    expect(host!.panelOpen, isTrue);
+    expect(host!.panelFrame, isNotNull);
+    expect(find.byType(PluginPanelPage), findsOneWidget);
+  });
 }

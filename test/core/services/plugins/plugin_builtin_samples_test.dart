@@ -142,4 +142,50 @@ void main() {
       }
     },
   );
+
+  /// Two lists decide whether a sample's files reach a user's disk, and both
+  /// are hand-maintained: `pubspec.yaml` (Flutter lists asset *directories*, it
+  /// does not recurse, so a new `ui/` ships nothing without its own line) and
+  /// `builtin/index.json` (the asset bundle cannot be enumerated, so install
+  /// copies exactly the files named there). A page missing from either is a
+  /// manifest pointing at a file that is not there — the failure is silent on
+  /// the first run and looks like a broken plugin.
+  test('every sample file ships and every sample folder is declared', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final declared = <String>{
+      for (final line in pubspec.split('\n'))
+        if (line.trimLeft().startsWith('- '))
+          line.trimLeft().substring(2).trim().replaceAll(RegExp('["\']'), ''),
+    };
+
+    final missingAssets = <String>[];
+    final missingFiles = <String>[];
+    for (final id in index.keys) {
+      final folder = Directory(p.join(root.path, id));
+      for (final entity in folder.listSync(recursive: true, followLinks: false)) {
+        if (entity is! File) continue;
+        final relative = p.posix.joinAll(
+          p.split(p.relative(entity.path, from: folder.path)),
+        );
+        if (!index[id]!.contains(relative)) missingFiles.add('$id/$relative');
+      }
+      for (final child in folder.listSync().whereType<Directory>()) {
+        final asset = 'assets/plugins/builtin/$id/${p.basename(child.path)}/';
+        if (!declared.contains(asset)) missingAssets.add(asset);
+      }
+    }
+
+    expect(
+      missingAssets,
+      isEmpty,
+      reason: 'add these to pubspec.yaml under assets: — Flutter does not '
+          'recurse into a directory',
+    );
+    expect(
+      missingFiles,
+      isEmpty,
+      reason: 'add these to builtin/index.json — install copies only the files '
+          'named there',
+    );
+  });
 }

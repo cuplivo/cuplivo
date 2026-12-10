@@ -14,7 +14,8 @@
       "files": [
         "plugin.json",
         "icon.svg",
-        "main.js"
+        "main.js",
+        "ui/index.html"
       ]
     },
     {

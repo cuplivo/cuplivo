@@ -277,6 +277,7 @@ flutter:
     - assets/plugins/builtin/
     - assets/plugins/builtin/cpl-hello/
     - assets/plugins/builtin/cpl-new-words/
+    - assets/plugins/builtin/cpl-new-words/ui/
     - assets/plugins/builtin/cpl-token-ratio/
     - assets/plugins/builtin/cpl-token-ratio/ui/
   #   - images/a_dot_ham.jpeg

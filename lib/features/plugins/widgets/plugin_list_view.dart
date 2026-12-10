@@ -76,6 +76,19 @@ class _PluginListViewState extends State<PluginListView> {
       );
       if (go != true || !mounted) return;
     }
+    // A version bump is when a plugin could widen what it reaches: any
+    // capability the installed copy did not have is asked for again.
+    final bundled = await provider.bundledManifest(summary.id);
+    if (!mounted) return;
+    if (bundled != null) {
+      final agreed = await confirmPluginUpdate(
+        context,
+        summary: summary,
+        bundled: bundled,
+        granted: summary.capabilities,
+      );
+      if (!agreed || !mounted) return;
+    }
     await _report(provider.update(summary));
   }
 

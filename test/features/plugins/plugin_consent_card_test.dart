@@ -25,6 +25,22 @@ Widget wrap(Widget child) {
   );
 }
 
+PluginManifest manifestWith(List<String> capabilities) =>
+    PluginManifest.fromJson(<String, Object?>{
+      'schema': 1,
+      'id': 'cpl-token-ratio',
+      'name': 'Word book',
+      'description': 'test',
+      'version': '0.2.2',
+      'api': 1,
+      'runtime': 'js',
+      'entry': 'main.js',
+      // A page belongs to a workspace plugin: the manifest refuses the
+      // capability without one.
+      if (capabilities.contains('workspace')) 'ui': 'ui/index.html',
+      'capabilities': capabilities,
+    });
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -110,6 +126,50 @@ void main() {
       findsOneWidget,
       reason: 'the declared role is listed',
     );
+  });
+
+  testWidgets('an update asks again only when it adds a capability', (
+    tester,
+  ) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) {
+            ctx = context;
+            return const Text('anchor');
+          },
+        ),
+      ),
+    );
+
+    // Same set as installed: nothing new to grant, so an update is one tap.
+    expect(
+      await confirmPluginUpdate(
+        ctx,
+        summary: summary,
+        bundled: manifestWith(summary.capabilities),
+        granted: summary.capabilities,
+      ),
+      isTrue,
+    );
+
+    // One capability the installed copy did not have: the card appears, and
+    // cancelling means no update at all.
+    final pending = confirmPluginUpdate(
+      ctx,
+      summary: summary,
+      bundled: manifestWith(<String>[...summary.capabilities, 'notify']),
+      granted: summary.capabilities,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PluginConsentCard), findsOneWidget);
+    final l10n = AppLocalizations.of(ctx)!;
+    expect(find.text(pluginCapabilityLabel(l10n, 'notify')), findsOneWidget);
+
+    Navigator.of(ctx).pop(false);
+    await tester.pumpAndSettle();
+    expect(await pending, isFalse);
   });
 
   testWidgets('every capability has a sentence of its own', (tester) async {

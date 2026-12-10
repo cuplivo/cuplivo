@@ -193,6 +193,26 @@ class PluginProvider extends ChangeNotifier {
     PluginWebHostState.instance?.openPanel(pluginId, title: nameOf(pluginId));
   }
 
+  /// The manifest of the bundled copy of [id], or null when it is not shipped.
+  ///
+  /// Separate from [catalog], which reads what is installed: an update is the
+  /// comparison of the two, and the capabilities it adds are the reason to ask
+  /// again.
+  Future<PluginManifest?> bundledManifest(String id) async {
+    try {
+      final bytes = await _assets(
+        '${PluginCatalog.builtinRoot}$id/${PluginCatalog.manifestName}',
+      );
+      final decoded = jsonDecode(utf8.decode(assetBytes(bytes)));
+      if (decoded is! Map) return null;
+      return PluginManifest.fromJson(decoded.cast<String, dynamic>());
+    } catch (_) {
+      // No sample with that id, or a broken one: the update offer came from the
+      // same assets, so there is nothing to add.
+      return null;
+    }
+  }
+
   /// Loads the kernel and fills the two lists. Safe to call repeatedly.
   void _listenToGenerationEvents() {
     _eventsSub ??= PluginEvents.instance.generated.listen(_recordUsage);

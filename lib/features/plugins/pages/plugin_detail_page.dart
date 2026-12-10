@@ -10,6 +10,7 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
 import '../widgets/plugin_capability_labels.dart';
+import '../widgets/plugin_consent_card.dart';
 import '../widgets/plugin_web_host.dart';
 import '../widgets/plugin_list.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
@@ -104,6 +105,17 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
       if (go != true || !mounted) return;
     }
     final provider = context.read<PluginProvider>();
+    final bundled = await provider.bundledManifest(summary.id);
+    if (!mounted) return;
+    if (bundled != null) {
+      final agreed = await confirmPluginUpdate(
+        context,
+        summary: summary,
+        bundled: bundled,
+        granted: summary.capabilities,
+      );
+      if (!agreed || !mounted) return;
+    }
     await provider.update(summary);
     if (mounted) await _load();
   }

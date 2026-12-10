@@ -164,6 +164,29 @@ class PluginConsentCard extends StatelessWidget {
   }
 }
 
+/// The gate every update goes through.
+///
+/// An update that grants capabilities the installed copy did not have asks
+/// again: the acceptance matrix says new capabilities are re-asked, and a
+/// version bump is exactly when a plugin could widen what it reaches without
+/// anyone reading a manifest. Nothing added means nothing to ask, so a normal
+/// update stays one tap.
+Future<bool> confirmPluginUpdate(
+  BuildContext context, {
+  required PluginSummary summary,
+  required PluginManifest bundled,
+  required Iterable<String> granted,
+}) {
+  final added = bundled.capabilities.toSet().difference(granted.toSet());
+  if (added.isEmpty) return Future<bool>.value(true);
+  return showPluginConsent(
+    context,
+    summary: summary,
+    capabilities: bundled.capabilities.toList(),
+    modelRoles: bundled.modelRoles,
+  );
+}
+
 /// Shows the card as a sheet on mobile and a dialog on desktop — never a bottom
 /// sheet on desktop (repo rule).
 Future<bool> showPluginConsent(

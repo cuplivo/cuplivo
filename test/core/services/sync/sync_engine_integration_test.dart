@@ -207,8 +207,8 @@ class _FailApplyPlane extends SyncDataPlane {
 }
 
 /// A data plane that writes into the conversation being merged, at the moment
-/// the merge is entered: the window between the incoming payload's blob pull
-/// and the apply, where a real user edit lands.
+/// the merge is entered — once per session, which is enough for the window
+/// between the blob pull and the first apply.
 class _MidApplyWritePlane extends SyncDataPlane {
   _MidApplyWritePlane({
     required super.repository,
@@ -235,6 +235,46 @@ class _MidApplyWritePlane extends SyncDataPlane {
   }) async {
     if (!_fired && subtrees.isNotEmpty) {
       _fired = true;
+      await writeBeforeApply(subtrees.first.conversation['id'] as String);
+    }
+    return super.applySubtrees(
+      subtrees,
+      myDeviceId: myDeviceId,
+      peerDeviceId: peerDeviceId,
+      checkpointRowsByConversation: checkpointRowsByConversation,
+      composeDigest: composeDigest,
+      cancelled: cancelled,
+    );
+  }
+}
+
+/// A data plane that calls back before *every* push page's apply. The
+/// once-per-session variant above cannot hold the second page of a transfer,
+/// which is what the cancel test needs: page one must be acknowledged first.
+class _EveryApplyWritePlane extends SyncDataPlane {
+  _EveryApplyWritePlane({
+    required super.repository,
+    required super.chatService,
+    required super.businessRepository,
+    super.businessPreferences,
+    super.skillDirectories,
+    super.workspaceContent,
+    required super.blobPathResolver,
+    required this.writeBeforeApply,
+  });
+
+  final Future<void> Function(String conversationId) writeBeforeApply;
+
+  @override
+  Future<Map<String, SyncSubtreeApplyOutcome>> applySubtrees(
+    List<SyncSubtreePayload> subtrees, {
+    required String myDeviceId,
+    required String peerDeviceId,
+    required Map<String, Map<String, int>> checkpointRowsByConversation,
+    bool composeDigest = true,
+    bool Function()? cancelled,
+  }) async {
+    if (subtrees.isNotEmpty) {
       await writeBeforeApply(subtrees.first.conversation['id'] as String);
     }
     return super.applySubtrees(
@@ -517,6 +557,7 @@ class _Side {
     this.workspaceMaxFiles = kMaxWorkspaceFiles,
     this.workspaceMaxLedgerEntries = kMaxWorkspaceLedgerEntries,
     this.yieldedSessionTtl = SyncEngine.kYieldedSessionTtl,
+    this.sessionBudget,
     this.pageBytes = kSyncPageBytes,
     this.now,
   });
@@ -557,6 +598,11 @@ class _Side {
   /// sweep drops it. The production default everywhere: the tests that drive a
   /// session's clock move *time*, which is what the rule is defined by.
   final Duration sessionIdleTtl = SyncEngine.kSessionIdleTtl;
+
+  /// One whole session's budget — the production value, shrunk by the test that
+  /// proves the backstop without waiting an hour for it. Null means the
+  /// production [kSyncSessionDeadline].
+  final Duration? sessionBudget;
 
   /// This side's page budget — the production value,
   /// shrunk by the budget tests so a conversation of a few kilobytes is "too
@@ -717,6 +763,7 @@ class _Side {
     Directory root, {
     Future<void> Function(String conversationId)? midPushWrite,
     Future<void> Function(String conversationId)? midApplyWrite,
+    Future<void> Function(String conversationId)? midApplyWriteEvery,
     Future<void> Function()? vanishBlob,
     _ApplyCounter? failApply,
     String? failApplyConversation,
@@ -803,6 +850,17 @@ class _Side {
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
+        : midApplyWriteEvery != null
+        ? _EveryApplyWritePlane(
+            repository: repository,
+            chatService: chatService,
+            businessRepository: businessRepository,
+            businessPreferences: businessPreferences,
+            skillDirectories: skillDirectories,
+            workspaceContent: workspaceContent,
+            blobPathResolver: resolveBlob,
+            writeBeforeApply: midApplyWriteEvery,
+          )
         : craftedBlobs != null
         ? _CraftedBlobPlane(
             repository: repository,
@@ -880,6 +938,7 @@ class _Side {
       onResponderSession: (peer, report) => responderReport = report,
       yieldedSessionTtl: yieldedSessionTtl,
       sessionIdleTtl: sessionIdleTtl,
+      sessionBudget: sessionBudget ?? kSyncSessionDeadline,
       pageBytes: pageBytes,
       now: now,
       clockUs: () => DateTime.now().microsecondsSinceEpoch + clockOffsetUs,
@@ -6663,7 +6722,7 @@ void main() {
       dataPlane: a.dataPlane,
       transport: _tunnel,
       onStateChanged: () {
-        final progress = engine.initiatorProgress[b.identity.deviceId];
+        final progress = engine.sessionProgress[b.identity.deviceId];
         if (progress != null) seen.add(progress.phase);
       },
     );
@@ -6683,7 +6742,7 @@ void main() {
       reason: 'the card names the beat instead of showing a bare spinner',
     );
     expect(
-      engine.initiatorProgress,
+      engine.sessionProgress,
       isEmpty,
       reason: 'progress lives exactly as long as the session',
     );
@@ -6743,4 +6802,194 @@ void main() {
       );
     },
   );
+
+  // ---- S1/S2a/S3a: honest beats, a called side that shows them, a way out ----
+
+  test(
+    'a page counts its bytes before the peer acknowledges it, and the called '
+    'side publishes its own beat',
+    () async {
+      final entered = Completer<void>();
+      final gate = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWrite: (conversationId) async {
+          if (!entered.isCompleted) entered.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await entered.future;
+
+      // The responder is inside the apply and has not sent its acknowledgement,
+      // so this is exactly the state the issue reports as "sending 0 B": the
+      // page is on the wire but nothing has come back.
+      final mine = a.engine.sessionProgress[b.identity.deviceId];
+      expect(mine, isNotNull);
+      expect(mine!.phase, SyncSessionPhase.sending);
+      expect(
+        mine.bytes,
+        greaterThan(0),
+        reason:
+            'the page is measured when it is encoded, not when the peer '
+            'answers — waiting for the ack is what printed 0 B for minutes',
+      );
+      expect(
+        mine.done,
+        0,
+        reason: 'the acknowledgement is what marks the conversation complete',
+      );
+      expect(mine.startedAt, isNotNull);
+
+      // The called side has a beat of its own while it applies the push: this
+      // is the desktop that used to sit silent while the phone pushed.
+      final theirs = b.engine.sessionProgress[a.identity.deviceId];
+      expect(theirs, isNotNull);
+      expect(theirs!.phase, SyncSessionPhase.receiving);
+      expect(
+        theirs.total,
+        1,
+        reason: "the caller's plan says how many conversations it will push",
+      );
+
+      gate.complete();
+      final report = await round;
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        a.engine.sessionProgress,
+        isEmpty,
+        reason: 'a beat lives exactly as long as the session',
+      );
+      expect(b.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test(
+    'cancelling keeps the acknowledged page, ends in under a second, and the '
+    'next session finishes the transfer',
+    () async {
+      var applies = 0;
+      final firstPageApplied = Completer<void>();
+      final secondPageEntered = Completer<void>();
+      final holdSecondPage = Completer<void>();
+      final a = _Side('a', pageBytes: 1200);
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWriteEvery: (conversationId) async {
+          applies++;
+          if (applies == 1 && !firstPageApplied.isCompleted) {
+            firstPageApplied.complete();
+          }
+          if (applies == 2) {
+            if (!secondPageEntered.isCompleted) secondPageEntered.complete();
+            await holdSecondPage.future;
+          }
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(
+        a,
+        id: 'conv-a',
+        contents: [for (var i = 0; i < 24; i++) 'message $i ${'x' * 120}'],
+      );
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await firstPageApplied.future;
+      await secondPageEntered.future;
+
+      final watch = Stopwatch()..start();
+      expect(await a.engine.cancelSession(b.identity.deviceId), isTrue);
+      final report = await round.timeout(const Duration(seconds: 5));
+      watch.stop();
+
+      expect(report.cancelled, isTrue);
+      expect(report.success, isFalse);
+      expect(report.failure, isNull, reason: 'a cancel is not a failure');
+      expect(
+        watch.elapsed,
+        lessThan(const Duration(seconds: 2)),
+        reason:
+            'the cancel must break the nearest await, not wait the beat out',
+      );
+      expect(a.engine.sessionProgress, isEmpty);
+      expect(
+        a.engine.sessionProgress[b.identity.deviceId],
+        isNull,
+        reason: 'the busy state is derived from the same entry',
+      );
+
+      // The acknowledged page is in the checkpoint: the next session resumes
+      // from the cursor instead of re-sending from page one.
+      final checkpoint = await a.store.loadCheckpoint(b.identity.deviceId);
+      final entry = checkpoint.conversations['conv-a'];
+      expect(
+        entry,
+        isNotNull,
+        reason: 'the acked page was written on the way out',
+      );
+      expect(entry!.cursor, isNotNull);
+      expect(entry.cursor!.sending, isTrue);
+      expect(entry.cursor!.after, isNotNull);
+      expect(entry.rows, isNotEmpty);
+
+      // The page in flight was never acknowledged, so the next round sends it
+      // again and the transfer completes.
+      holdSecondPage.complete();
+      final resumed = await a.engine.syncWithPeer(await a.peer(b));
+      expect(resumed.success, isTrue, reason: resumed.summary);
+      expect(await _messageIds(b, 'conv-a'), hasLength(24));
+    },
+  );
+
+  test('a session that overruns its whole budget ends as a timeout', () async {
+    final a = _Side('a', sessionBudget: const Duration(milliseconds: 400));
+    final b = _Side('b');
+    await a.start(root);
+    await b.start(root);
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+    // An address that accepts the tunnel and never answers the hello: the one
+    // shape no per-await deadline catches before its own minute, and the shape
+    // a wedged peer leaves behind.
+    final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final silentAddress = fakeTailcatAddress('silent');
+    _tunnel.ports[silentAddress] = silent.port;
+    await a.store.savePeer(_routeTo(await a.peer(b), silentAddress));
+
+    final watch = Stopwatch()..start();
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+    watch.stop();
+    await silent.close();
+
+    expect(report.success, isFalse);
+    expect(report.cancelled, isFalse);
+    expect(report.failure, SyncFailureReason.timeout);
+    expect(
+      watch.elapsed,
+      lessThan(const Duration(seconds: 10)),
+      reason: 'the whole-session timer, not the 60 s hello deadline, ended it',
+    );
+    expect(
+      a.engine.sessionProgress,
+      isEmpty,
+      reason: 'the busy state is cleared by the session\'s own finally',
+    );
+    expect(
+      a.engine.sessionProgress[b.identity.deviceId],
+      isNull,
+      reason: 'a budget expiry must not leave the peer looking busy',
+    );
+  });
 }

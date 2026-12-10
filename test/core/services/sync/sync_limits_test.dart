@@ -83,5 +83,54 @@ void main() {
       expect(kMaxWorkspaceFiles, 2000);
       expect(kMaxWorkspaceLedgerEntries, greaterThan(kMaxWorkspaceFiles));
     });
+
+    test('the workspace ask list is capped by the per-workspace file cap', () {
+      // One admitted workspace is already at most `kMaxWorkspaceFiles` entries,
+      // so an ask longer than that names entries no advertisement could have
+      // produced. Derived, not restated: raising the file cap raises this.
+      expect(kMaxWorkspaceRequestsPerSession, kMaxWorkspaceFiles);
+    });
+
+    test('an ask list merges up to the cap and says what it dropped', () {
+      final into = <String, int>{'kept': 1};
+      final dropped = mergeCappedRequests(into, {
+        'second': 2,
+        'third': 3,
+        'kept': 9,
+      }, 2);
+      expect(into, {'kept': 1, 'second': 2});
+      expect(
+        dropped,
+        1,
+        reason: 'the entry that fell off is counted, not silently lost',
+      );
+    });
+  });
+
+  group('one session', () {
+    test('the whole-session backstop is the sum of the beats it contains', () {
+      // Derived, not restated: raising a beat budget raises the session
+      // backstop, so a session can never be cut shorter than one of its own
+      // requests.
+      expect(
+        kSyncSessionDeadline,
+        kSyncHelloDeadline +
+            kSyncDataDeadline +
+            kSyncBlobDeadline +
+            kSyncServerDataDeadline,
+      );
+      for (final beat in [
+        kSyncHelloDeadline,
+        kSyncDataDeadline,
+        kSyncBlobDeadline,
+        kSyncServerDataDeadline,
+      ]) {
+        expect(
+          kSyncSessionDeadline,
+          greaterThanOrEqualTo(beat),
+          reason: 'a session may not expire before one of its beats can',
+        );
+      }
+    });
   });
 }

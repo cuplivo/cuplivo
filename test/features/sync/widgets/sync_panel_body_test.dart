@@ -461,7 +461,7 @@ void main() {
     expect(find.text(l10n.lanSyncNoDevices), findsOneWidget);
   });
 
-  testWidgets('the this-device block carries the sidebar strip switch, title '
+  testWidgets('the this-device block carries the sidebar entry switch, title '
       'only, on by default', (tester) async {
     final (provider: _, :app) = await _harness(tester);
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
@@ -483,24 +483,24 @@ void main() {
     await tester.pumpAndSettle();
 
     // Title, and only a title: the row is one line of text plus the switch.
-    expect(find.text(l10n.lanSyncSidebarStripToggle), findsOneWidget);
-    expect(settings.showSidebarSyncStatus, isTrue);
+    expect(find.text(l10n.lanSyncSidebarEntryToggle), findsOneWidget);
+    expect(settings.showSidebarSyncEntry, isTrue);
     final toggle = find.byWidgetPredicate(
       (widget) =>
           widget is IosSwitch &&
-          widget.semanticLabel == l10n.lanSyncSidebarStripToggle,
+          widget.semanticLabel == l10n.lanSyncSidebarEntryToggle,
     );
     expect(toggle, findsOneWidget);
 
     await tester.tap(toggle);
     await tester.pump();
     expect(
-      settings.showSidebarSyncStatus,
+      settings.showSidebarSyncEntry,
       isFalse,
       reason: 'the switch is wired to the preference the strip reads',
     );
     expect(
-      find.text(l10n.lanSyncSidebarStripToggle),
+      find.text(l10n.lanSyncSidebarEntryToggle),
       findsOneWidget,
       reason: 'turning it off must not remove the row that turns it back on',
     );

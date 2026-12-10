@@ -67,11 +67,12 @@ import '../utils/model_display_helper.dart';
 import 'assistant_avatar.dart';
 import 'assistant_entry_actions.dart';
 import 'sidebar_selection_bars.dart';
+import '../../settings/pages/sync_settings_page.dart';
 import 'sidebar_user_bar.dart';
 import 'mobile_sidebar_entries.dart';
 import 'mobile_sidebar_layout.dart';
 import 'mobile_sidebar_search.dart';
-import '../../sync/widgets/sync_sidebar_status_strip.dart';
+import '../../sync/widgets/sync_sidebar_entry.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
@@ -1300,6 +1301,19 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     return rows;
   }
 
+  /// Opens the sync panel from the sidebar entry: the desktop settings tab
+  /// selects the sync pane, mobile pushes the sync settings page. One entry on
+  /// both layouts, so the destination is the same panel in both cases.
+  void _openSyncSettings() {
+    if (_isDesktop) {
+      DesktopSettingsNavigationBus.instance.openSync();
+      return;
+    }
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const SyncSettingsPage()));
+  }
+
   void _openBackupSettings() {
     Haptics.light();
     if (_isDesktop) {
@@ -1727,9 +1741,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 // conversations, above the update card and the user bar. Not a
                 // SidebarBlock, so the user's order cannot move it; it renders
                 // nothing when no session runs, which keeps the idle height.
-                SyncSidebarStatusStripSlot(
-                  enabled: settings.showSidebarSyncStatus,
+                SyncSidebarEntrySlot(
+                  enabled: settings.showSidebarSyncEntry,
                   desktop: true,
+                  onOpen: _openSyncSettings,
                 ),
                 if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
                 footer,
@@ -1774,9 +1789,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
               conversations: list,
               // Same seam as the desktop column: the top of the bottom region,
               // before the update card and the user bar.
-              statusStrip: SyncSidebarStatusStripSlot(
-                enabled: settings.showSidebarSyncStatus,
+              statusStrip: SyncSidebarEntrySlot(
+                enabled: settings.showSidebarSyncEntry,
                 desktop: false,
+                onOpen: _openSyncSettings,
               ),
               updateCard: const UpdateCard(desktop: false),
               footer: _selectionMode ? footer : null,

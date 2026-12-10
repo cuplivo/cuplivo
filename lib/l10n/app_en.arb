@@ -26868,9 +26868,79 @@
     },
     "description": "Subtitle of the Settings row that opens the sync page: the relative time of the last successful session and its outcome. Omitted entirely when this device has never completed a sync."
   },
-  "lanSyncSidebarStripToggle": "Show sync status in the sidebar",
-  "@lanSyncSidebarStripToggle": {
-    "description": "Title of the switch in the sync panel's This device block that shows or hides the running-sync strip at the sidebar list's lower seam. It affects that strip only; the panel itself is unchanged."
+  "lanSyncSidebarEntryToggle": "Show sync entry in the sidebar",
+  "@lanSyncSidebarEntryToggle": {
+    "description": "Title of the switch in the sync panel's This device block that shows or hides the resident sync entry at the sidebar list's lower seam. It affects that entry only; the panel itself is unchanged."
+  },
+  "lanSyncEntrySync": "Sync",
+  "@lanSyncEntrySync": {
+    "description": "The one action of the sidebar sync entry when no session runs: start a sync round with the paired devices."
+  },
+  "lanSyncEntryLatency": "{ms} ms",
+  "@lanSyncEntryLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Measured path latency of the device the sidebar sync entry names, shown at rest; ms is milliseconds. The colour carries direct versus relayed; this string carries only the number."
+  },
+  "lanSyncEntryPathDirectSemantics": "Direct connection · {ms} milliseconds",
+  "@lanSyncEntryPathDirectSemantics": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Screen-reader label for a direct path on the sidebar sync entry: the colour alone cannot carry it. ms is milliseconds."
+  },
+  "lanSyncEntryPathRelaySemantics": "Relay {region} · {ms} milliseconds",
+  "@lanSyncEntryPathRelaySemantics": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Screen-reader label for a relayed path on the sidebar sync entry; region is the relay region code and ms is milliseconds."
+  },
+  "lanSyncEntryPathUnknownSemantics": "No current measurement",
+  "@lanSyncEntryPathUnknownSemantics": {
+    "description": "Screen-reader label for the sidebar sync entry when the tunnel path has no current measurement, so the grey dash is not read as a number."
+  },
+  "lanSyncEntryConnecting": "Connecting",
+  "@lanSyncEntryConnecting": {
+    "description": "Compact phase word in the sidebar sync entry while the tunnel is being opened."
+  },
+  "lanSyncEntryExchanging": "Comparing",
+  "@lanSyncEntryExchanging": {
+    "description": "Compact phase word in the sidebar sync entry while both devices compare their manifests."
+  },
+  "lanSyncEntryPreparing": "Preparing",
+  "@lanSyncEntryPreparing": {
+    "description": "Compact phase word in the sidebar sync entry while this device reads its own rows."
+  },
+  "lanSyncEntrySending": "Sending",
+  "@lanSyncEntrySending": {
+    "description": "Compact phase word in the sidebar sync entry while this device pushes its changes."
+  },
+  "lanSyncEntryReceiving": "Receiving",
+  "@lanSyncEntryReceiving": {
+    "description": "Compact phase word in the sidebar sync entry while changes from the other device are fetched."
+  },
+  "lanSyncEntryFiles": "Files",
+  "@lanSyncEntryFiles": {
+    "description": "Compact phase word in the sidebar sync entry while attachment or workspace files transfer."
+  },
+  "lanSyncEntryApplying": "Applying",
+  "@lanSyncEntryApplying": {
+    "description": "Compact phase word in the sidebar sync entry while received changes are written to this device."
+  },
+  "lanSyncCancelling": "Cancelling…",
+  "@lanSyncCancelling": {
+    "description": "Sidebar sync entry and peer card line while a cancelled session is finishing its last beat; the cancel control is disabled at the same time."
   },
   "lanSyncSyncNow": "Sync now",
   "@lanSyncSyncNow": {

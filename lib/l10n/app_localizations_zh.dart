@@ -19536,7 +19536,52 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get lanSyncSidebarStripToggle => '在侧边栏显示同步状态';
+  String get lanSyncSidebarEntryToggle => '在侧边栏显示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接连接 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中继 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '没有当前测量';
+
+  @override
+  String get lanSyncEntryConnecting => '连接中';
+
+  @override
+  String get lanSyncEntryExchanging => '比对中';
+
+  @override
+  String get lanSyncEntryPreparing => '准备中';
+
+  @override
+  String get lanSyncEntrySending => '发送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '文件';
+
+  @override
+  String get lanSyncEntryApplying => '应用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
 
   @override
   String get lanSyncSyncNow => '立即同步';
@@ -40196,7 +40241,52 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncSidebarStripToggle => '在侧边栏显示同步状态';
+  String get lanSyncSidebarEntryToggle => '在侧边栏显示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接连接 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中继 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '没有当前测量';
+
+  @override
+  String get lanSyncEntryConnecting => '连接中';
+
+  @override
+  String get lanSyncEntryExchanging => '比对中';
+
+  @override
+  String get lanSyncEntryPreparing => '准备中';
+
+  @override
+  String get lanSyncEntrySending => '发送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '文件';
+
+  @override
+  String get lanSyncEntryApplying => '应用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
 
   @override
   String get lanSyncSyncNow => '立即同步';
@@ -60925,7 +61015,52 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get lanSyncSidebarStripToggle => '在側邊欄顯示同步狀態';
+  String get lanSyncSidebarEntryToggle => '在側邊欄顯示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接連線 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中繼 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '沒有目前測量';
+
+  @override
+  String get lanSyncEntryConnecting => '連線中';
+
+  @override
+  String get lanSyncEntryExchanging => '比對中';
+
+  @override
+  String get lanSyncEntryPreparing => '準備中';
+
+  @override
+  String get lanSyncEntrySending => '傳送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '檔案';
+
+  @override
+  String get lanSyncEntryApplying => '套用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
 
   @override
   String get lanSyncSyncNow => '立即同步';

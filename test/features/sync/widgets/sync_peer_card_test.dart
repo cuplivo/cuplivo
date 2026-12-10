@@ -483,9 +483,29 @@ void main() {
     expect(provider.cancelled, [testDeviceId(21)]);
   });
 
+  testWidgets('a cancelling session says so and drops the control', (
+    tester,
+  ) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.progress = const SyncSessionProgress(
+      SyncSessionPhase.sending,
+      cancelling: true,
+    );
+
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
+    await tester.pump();
+
+    expect(find.text(l10n.lanSyncCancelling), findsOneWidget);
+    expect(
+      find.byKey(const Key('sync_peer_card_cancel')),
+      findsNothing,
+      reason:
+          'the engine is already stopping it; a second press is meaningless',
+    );
+  });
+
   testWidgets('a cancelled report is a banner, not a failure', (tester) async {
     final (:provider, :app, :l10n) = await _harness(tester);
-
     await tester.pumpWidget(
       app(
         Scaffold(

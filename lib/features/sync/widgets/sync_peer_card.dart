@@ -13,6 +13,7 @@ import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../sync_messages.dart';
+import 'sync_path_reading.dart';
 import 'sync_report_breakdown.dart';
 import 'tailcat_pairing_dialogs.dart' show showTailcatEnterCodeDialog;
 
@@ -99,28 +100,33 @@ class SyncPeerCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: _SessionProgress(
-                label: syncPhaseLabel(
-                  l10n,
-                  progress ??
-                      const SyncSessionProgress(SyncSessionPhase.connecting),
-                ),
+                label: progress?.cancelling == true
+                    ? l10n.lanSyncCancelling
+                    : syncPhaseLabel(
+                        l10n,
+                        progress ??
+                            const SyncSessionProgress(
+                              SyncSessionPhase.connecting,
+                            ),
+                      ),
                 fraction: _progressFraction(progress),
-                startedAt: progress?.startedAt,
+                startedAt: progress?.cancelling == true
+                    ? null
+                    : progress?.startedAt,
                 // Stops this session, in whichever role it runs: an initiating
-                // round keeps what the peer confirmed, an answered one is
-                // dropped and the peer retries.
-                onCancel: () => provider.cancelSync(peer.deviceId),
+                // round keeps what the peer confirmed; an answered one finishes
+                // its in-flight beat and the peer is told it was cancelled.
+                // While cancelling there is nothing left to press.
+                onCancel: progress?.cancelling == true
+                    ? null
+                    : () => provider.cancelSync(peer.deviceId),
               ),
             ),
           if (path != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: _PeerPathChip(
-                isDirect: path.isDirect,
-                relayRegion: path.relayRegion,
-                latencyMs: path.latencyMs,
-              ),
+              child: _PeerPathChip(path: path),
             ),
           ],
           // The first session after pairing moves the whole history at once and
@@ -192,38 +198,32 @@ class SyncPeerCard extends StatelessWidget {
 /// which path, and how fast — and splitting them would give the card a table it
 /// does not need. Nothing is drawn while the probe has no current answer.
 class _PeerPathChip extends StatelessWidget {
-  const _PeerPathChip({
-    required this.isDirect,
-    required this.relayRegion,
-    required this.latencyMs,
-  });
+  const _PeerPathChip({required this.path});
 
-  final bool isDirect;
-  final String? relayRegion;
-  final int latencyMs;
+  final SyncPeerPath path;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final colors = context.appColors;
-    final tint = isDirect ? colors.success : colors.warning;
-    final label = isDirect
-        ? l10n.remoteSyncPathDirect(latencyMs)
-        : l10n.remoteSyncPathRelay(relayRegion ?? '', latencyMs);
+    final reading = SyncPathReading.of(context, l10n, path)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.1),
+        color: reading.tint.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(isDirect ? Lucide.Zap : Lucide.Globe, size: 13, color: tint),
+          Icon(
+            path.isDirect ? Lucide.Zap : Lucide.Globe,
+            size: 13,
+            color: reading.tint,
+          ),
           const SizedBox(width: 5),
           Text(
-            label,
+            reading.label,
             style: TextStyle(
               fontSize: 12,
               fontFeatures: const [FontFeature.tabularFigures()],

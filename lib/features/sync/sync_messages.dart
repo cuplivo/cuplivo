@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/providers/sync_provider.dart';
 import '../../core/services/sync/sync_engine.dart';
 import '../../core/services/sync/sync_models.dart';
+import '../../core/services/sync/sync_store.dart';
 import '../../core/services/sync/tailcat_pair_qr.dart';
 import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
@@ -150,6 +151,64 @@ IconData syncPhaseIcon(SyncSessionPhase phase) {
     case SyncSessionPhase.applying:
       return Lucide.Database;
   }
+}
+
+/// The one device the sidebar entry names.
+///
+/// The rule is fixed and deliberately dull, because a row that changed its mind
+/// by animation would be a row nobody can trust:
+///
+/// 1. the device with a session right now (either role);
+/// 2. otherwise the device whose last session succeeded most recently;
+/// 3. otherwise the first paired device, in the panel's order.
+///
+/// There is no fourth rule: no paired devices means no entry at all, and another
+/// device is reached by opening the panel from the same row.
+SyncPeerRecord? syncEntryPeer(
+  List<SyncPeerRecord> peers, {
+  required bool Function(String deviceId) syncing,
+}) {
+  if (peers.isEmpty) return null;
+  for (final peer in peers) {
+    if (syncing(peer.deviceId)) return peer;
+  }
+  SyncPeerRecord? latest;
+  for (final peer in peers) {
+    final at = peer.lastSyncedAt;
+    if (at == null) continue;
+    if (latest == null || at.isAfter(latest.lastSyncedAt!)) latest = peer;
+  }
+  return latest ?? peers.first;
+}
+
+/// The compact phase line the sidebar entry shows while a session runs:
+/// `Sending · 4/12`, `Files · 3/10`, or just the phase when it has no count.
+///
+/// The card keeps the long form with bytes; this slot is one line beside a
+/// device name and an action, so the words are short by construction rather
+/// than truncated at paint time.
+String syncEntryPhaseLabel(
+  AppLocalizations l10n,
+  SyncSessionProgress progress,
+) {
+  final phase = switch (progress.phase) {
+    SyncSessionPhase.connecting => l10n.lanSyncEntryConnecting,
+    SyncSessionPhase.exchanging => l10n.lanSyncEntryExchanging,
+    SyncSessionPhase.preparing => l10n.lanSyncEntryPreparing,
+    SyncSessionPhase.sending => l10n.lanSyncEntrySending,
+    SyncSessionPhase.receiving => l10n.lanSyncEntryReceiving,
+    SyncSessionPhase.files => l10n.lanSyncEntryFiles,
+    SyncSessionPhase.applying => l10n.lanSyncEntryApplying,
+  };
+  return switch (progress.phase) {
+    SyncSessionPhase.sending ||
+    SyncSessionPhase.receiving ||
+    SyncSessionPhase.files =>
+      progress.total > 0
+          ? '$phase · ${progress.done}/${progress.total}'
+          : phase,
+    _ => phase,
+  };
 }
 
 /// The label for one beat of a running session: what the card says instead of

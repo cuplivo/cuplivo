@@ -20727,7 +20727,52 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lanSyncSidebarStripToggle => 'Show sync status in the sidebar';
+  String get lanSyncSidebarEntryToggle => 'Show sync entry in the sidebar';
+
+  @override
+  String get lanSyncEntrySync => 'Sync';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return 'Direct connection · $ms milliseconds';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return 'Relay $region · $ms milliseconds';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => 'No current measurement';
+
+  @override
+  String get lanSyncEntryConnecting => 'Connecting';
+
+  @override
+  String get lanSyncEntryExchanging => 'Comparing';
+
+  @override
+  String get lanSyncEntryPreparing => 'Preparing';
+
+  @override
+  String get lanSyncEntrySending => 'Sending';
+
+  @override
+  String get lanSyncEntryReceiving => 'Receiving';
+
+  @override
+  String get lanSyncEntryFiles => 'Files';
+
+  @override
+  String get lanSyncEntryApplying => 'Applying';
+
+  @override
+  String get lanSyncCancelling => 'Cancelling…';
 
   @override
   String get lanSyncSyncNow => 'Sync now';

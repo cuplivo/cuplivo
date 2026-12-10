@@ -165,9 +165,9 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
               // beside this device — the one place a user looks when the strip
               // bothers them. Title only: the row's behaviour is one sentence
               // long and the hint explaining it was longer than the setting.
-              _SidebarSyncStatusRow(
-                value: settings.showSidebarSyncStatus,
-                onChanged: settings.setShowSidebarSyncStatus,
+              _SidebarSyncEntryRow(
+                value: settings.showSidebarSyncEntry,
+                onChanged: settings.setShowSidebarSyncEntry,
               ),
             ],
           ],
@@ -335,8 +335,8 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
 /// cards and their cancel stay exactly as they are with it off. The choice is
 /// per device (`sidebar_sync_status_strip_v1`, backupOnly / deviceViewState):
 /// the shape of this screen, not data about the pair.
-class _SidebarSyncStatusRow extends StatelessWidget {
-  const _SidebarSyncStatusRow({required this.value, required this.onChanged});
+class _SidebarSyncEntryRow extends StatelessWidget {
+  const _SidebarSyncEntryRow({required this.value, required this.onChanged});
 
   final bool value;
   final ValueChanged<bool> onChanged;
@@ -357,7 +357,7 @@ class _SidebarSyncStatusRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              l10n.lanSyncSidebarStripToggle,
+              l10n.lanSyncSidebarEntryToggle,
               maxLines: 2,
               style: TextStyle(
                 fontSize: 14,
@@ -369,7 +369,7 @@ class _SidebarSyncStatusRow extends StatelessWidget {
           IosSwitch(
             value: value,
             onChanged: onChanged,
-            semanticLabel: l10n.lanSyncSidebarStripToggle,
+            semanticLabel: l10n.lanSyncSidebarEntryToggle,
           ),
         ],
       ),

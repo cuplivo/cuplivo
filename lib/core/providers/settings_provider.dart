@@ -1296,8 +1296,8 @@ class SettingsProvider extends ChangeNotifier {
           BusinessKeyRegistry.mobileSidebarHideSingleAssistantKey,
         ) ??
         false;
-    _showSidebarSyncStatus =
-        prefs.getBool(BusinessKeyRegistry.sidebarSyncStatusKey) ?? true;
+    _showSidebarSyncEntry =
+        prefs.getBool(BusinessKeyRegistry.sidebarSyncEntryKey) ?? true;
     _keepSidebarOpenOnTopicTap =
         prefs.getBool(_displayKeepSidebarOpenOnTopicTapKey) ?? false;
     _keepAssistantListExpandedOnSidebarClose =
@@ -6894,16 +6894,16 @@ Requirements:
     );
   }
 
-  /// Whether the sidebar draws the running-sync strip at its list's lower seam.
-  /// On by default: the strip only exists while a session runs, and a sync the
-  /// user started is the one moment the drawer has something to say.
-  bool _showSidebarSyncStatus = true;
-  bool get showSidebarSyncStatus => _showSidebarSyncStatus;
-  Future<void> setShowSidebarSyncStatus(bool value) async {
-    if (value == _showSidebarSyncStatus) return;
-    _showSidebarSyncStatus = value;
+  /// Whether the sidebar draws the resident sync entry at its list's lower
+  /// seam. On by default: the entry is the one place outside the panel where a
+  /// sync can be started or stopped without opening settings.
+  bool _showSidebarSyncEntry = true;
+  bool get showSidebarSyncEntry => _showSidebarSyncEntry;
+  Future<void> setShowSidebarSyncEntry(bool value) async {
+    if (value == _showSidebarSyncEntry) return;
+    _showSidebarSyncEntry = value;
     notifyListeners();
-    await _preferences.setBool(BusinessKeyRegistry.sidebarSyncStatusKey, value);
+    await _preferences.setBool(BusinessKeyRegistry.sidebarSyncEntryKey, value);
   }
 
   bool _keepSidebarOpenOnAssistantTap = false;
@@ -7323,7 +7323,7 @@ Requirements:
     copy._mediaEntrySeen = _mediaEntrySeen;
     copy._showSidebarCustomizeInMore = _showSidebarCustomizeInMore;
     copy._hideSidebarSingleAssistant = _hideSidebarSingleAssistant;
-    copy._showSidebarSyncStatus = _showSidebarSyncStatus;
+    copy._showSidebarSyncEntry = _showSidebarSyncEntry;
     copy._keepSidebarOpenOnTopicTap = _keepSidebarOpenOnTopicTap;
     copy._keepAssistantListExpandedOnSidebarClose =
         _keepAssistantListExpandedOnSidebarClose;

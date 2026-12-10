@@ -20103,7 +20103,52 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get lanSyncSidebarStripToggle => '사이드바에 동기화 상태 표시';
+  String get lanSyncSidebarEntryToggle => '사이드바에 동기화 항목 표시';
+
+  @override
+  String get lanSyncEntrySync => '동기화';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '직접 연결 · $ms밀리초';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '릴레이 $region · $ms밀리초';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '현재 측정값 없음';
+
+  @override
+  String get lanSyncEntryConnecting => '연결 중';
+
+  @override
+  String get lanSyncEntryExchanging => '비교 중';
+
+  @override
+  String get lanSyncEntryPreparing => '준비 중';
+
+  @override
+  String get lanSyncEntrySending => '보내는 중';
+
+  @override
+  String get lanSyncEntryReceiving => '받는 중';
+
+  @override
+  String get lanSyncEntryFiles => '파일';
+
+  @override
+  String get lanSyncEntryApplying => '적용 중';
+
+  @override
+  String get lanSyncCancelling => '취소 중…';
 
   @override
   String get lanSyncSyncNow => '지금 동기화';

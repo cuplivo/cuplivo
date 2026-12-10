@@ -36042,11 +36042,89 @@ abstract class AppLocalizations {
   /// **'Last synced {when} · Success'**
   String lanSyncSettingsLastSynced(String when);
 
-  /// Title of the switch in the sync panel's This device block that shows or hides the running-sync strip at the sidebar list's lower seam. It affects that strip only; the panel itself is unchanged.
+  /// Title of the switch in the sync panel's This device block that shows or hides the resident sync entry at the sidebar list's lower seam. It affects that entry only; the panel itself is unchanged.
   ///
   /// In en, this message translates to:
-  /// **'Show sync status in the sidebar'**
-  String get lanSyncSidebarStripToggle;
+  /// **'Show sync entry in the sidebar'**
+  String get lanSyncSidebarEntryToggle;
+
+  /// The one action of the sidebar sync entry when no session runs: start a sync round with the paired devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get lanSyncEntrySync;
+
+  /// Measured path latency of the device the sidebar sync entry names, shown at rest; ms is milliseconds. The colour carries direct versus relayed; this string carries only the number.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String lanSyncEntryLatency(int ms);
+
+  /// Screen-reader label for a direct path on the sidebar sync entry: the colour alone cannot carry it. ms is milliseconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct connection · {ms} milliseconds'**
+  String lanSyncEntryPathDirectSemantics(int ms);
+
+  /// Screen-reader label for a relayed path on the sidebar sync entry; region is the relay region code and ms is milliseconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay {region} · {ms} milliseconds'**
+  String lanSyncEntryPathRelaySemantics(String region, int ms);
+
+  /// Screen-reader label for the sidebar sync entry when the tunnel path has no current measurement, so the grey dash is not read as a number.
+  ///
+  /// In en, this message translates to:
+  /// **'No current measurement'**
+  String get lanSyncEntryPathUnknownSemantics;
+
+  /// Compact phase word in the sidebar sync entry while the tunnel is being opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get lanSyncEntryConnecting;
+
+  /// Compact phase word in the sidebar sync entry while both devices compare their manifests.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparing'**
+  String get lanSyncEntryExchanging;
+
+  /// Compact phase word in the sidebar sync entry while this device reads its own rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get lanSyncEntryPreparing;
+
+  /// Compact phase word in the sidebar sync entry while this device pushes its changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get lanSyncEntrySending;
+
+  /// Compact phase word in the sidebar sync entry while changes from the other device are fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get lanSyncEntryReceiving;
+
+  /// Compact phase word in the sidebar sync entry while attachment or workspace files transfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get lanSyncEntryFiles;
+
+  /// Compact phase word in the sidebar sync entry while received changes are written to this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying'**
+  String get lanSyncEntryApplying;
+
+  /// Sidebar sync entry and peer card line while a cancelled session is finishing its last beat; the cancel control is disabled at the same time.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling…'**
+  String get lanSyncCancelling;
 
   /// Button on a paired device card that starts a sync immediately.
   ///

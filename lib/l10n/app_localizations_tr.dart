@@ -20840,8 +20840,53 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get lanSyncSidebarStripToggle =>
-      'Kenar çubuğunda eşitleme durumunu göster';
+  String get lanSyncSidebarEntryToggle =>
+      'Kenar çubuğunda eşitleme girişini göster';
+
+  @override
+  String get lanSyncEntrySync => 'Eşitle';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return 'Doğrudan bağlantı · $ms milisaniye';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return 'Aktarım $region · $ms milisaniye';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => 'Güncel ölçüm yok';
+
+  @override
+  String get lanSyncEntryConnecting => 'Bağlanıyor';
+
+  @override
+  String get lanSyncEntryExchanging => 'Karşılaştırma';
+
+  @override
+  String get lanSyncEntryPreparing => 'Hazırlanıyor';
+
+  @override
+  String get lanSyncEntrySending => 'Gönderiliyor';
+
+  @override
+  String get lanSyncEntryReceiving => 'Alınıyor';
+
+  @override
+  String get lanSyncEntryFiles => 'Dosyalar';
+
+  @override
+  String get lanSyncEntryApplying => 'Uygulanıyor';
+
+  @override
+  String get lanSyncCancelling => 'İptal ediliyor…';
 
   @override
   String get lanSyncSyncNow => 'Şimdi eşitle';

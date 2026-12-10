@@ -21089,8 +21089,53 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get lanSyncSidebarStripToggle =>
-      'Показывать состояние синхронизации в боковой панели';
+  String get lanSyncSidebarEntryToggle =>
+      'Показывать синхронизацию в боковой панели';
+
+  @override
+  String get lanSyncEntrySync => 'Синхр.';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms мс';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return 'Прямое соединение · $ms мс';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return 'Ретранслятор $region · $ms мс';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => 'Нет текущего измерения';
+
+  @override
+  String get lanSyncEntryConnecting => 'Подключение';
+
+  @override
+  String get lanSyncEntryExchanging => 'Сверка';
+
+  @override
+  String get lanSyncEntryPreparing => 'Подготовка';
+
+  @override
+  String get lanSyncEntrySending => 'Отправка';
+
+  @override
+  String get lanSyncEntryReceiving => 'Получение';
+
+  @override
+  String get lanSyncEntryFiles => 'Файлы';
+
+  @override
+  String get lanSyncEntryApplying => 'Применение';
+
+  @override
+  String get lanSyncCancelling => 'Отмена…';
 
   @override
   String get lanSyncSyncNow => 'Синхронизировать';

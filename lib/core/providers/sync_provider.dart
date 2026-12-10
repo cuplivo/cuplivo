@@ -1272,12 +1272,34 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   ///
   /// The engine owns both halves of the meaning (see `SyncEngine.cancelSession`):
   /// an initiating round stops at its nearest await and keeps what the peer
-  /// acknowledged; an answered session is dropped and the peer's next beat is
-  /// refused, which the peer reports as its own failure. The provider only
-  /// forwards — deciding whether to draw the button is the card's job, and it
-  /// reads that from [busyDeviceIds].
+  /// acknowledged; an answered session is marked cancelling, its in-flight beat
+  /// finishes, and the peer is told `sync_session_cancelled` so it reports a
+  /// cancellation rather than a failure. The provider only forwards — whether to
+  /// draw the control is the card/entry's job, and it reads that from
+  /// [busyDeviceIds] and [progressFor].
   Future<bool> cancelSync(String deviceId) async =>
       await _engine?.cancelSession(deviceId) ?? false;
+
+  /// The sidebar entry's action: one round over every paired peer, now.
+  ///
+  /// Not throttled and not quiet, because the user pressed it. Outcomes are not
+  /// reported here — a failure lands on the peer's card, and the entry itself
+  /// never shows a failure or cancellation (ADR-0023). The reports are returned
+  /// for a caller that wants to raise one summary of its own.
+  Future<List<SyncSessionReport>> syncAllNow() async {
+    final reports = <SyncSessionReport>[];
+    if (_disposed) return reports;
+    for (final peer in List<SyncPeerRecord>.of(peers)) {
+      if (busyDeviceIds.contains(peer.deviceId)) continue;
+      try {
+        final report = await syncNow(peer.deviceId);
+        if (report != null) reports.add(report);
+      } catch (_) {
+        // syncNow records its own outcome; the round moves on to the next peer.
+      }
+    }
+    return reports;
+  }
 
   /// Files what a finished session proved about reaching [deviceId].
   ///

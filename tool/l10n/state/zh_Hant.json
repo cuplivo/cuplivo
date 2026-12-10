@@ -6314,5 +6314,18 @@
   "lanSyncSettingsLastSynced": "de3287e6fc0001957ff6d62d34612a68517a51eae3c07b2615adfa08c2fa249b",
   "lanSyncReportCancelled": "cdf952f046b5618a55a6a99aba08a0cda319c6710dfc809f33325c13dc04d6a2",
   "lanSyncReportPushesFailed": "327f37dc034fb457723596a0a1a8e622fbc422303163ff1993685a754ada04e0",
-  "lanSyncSidebarStripToggle": "1cddde1e6903002db96abc3f61e8aea2a9bc67fe4cd6a67163479a3787e40d3c"
+  "lanSyncSidebarEntryToggle": "1963f21cccf5a70a1f8c018beabbebbe3289b62ce0a926bb6117e3b0565c233e",
+  "lanSyncEntrySync": "aac1eb40e1e57026de99fbd6898e17e3b55d3c858b1d61aa6a66f396befdbddd",
+  "lanSyncEntryLatency": "7a8cdee84596f2539299d976556fd1f0d35f68b45bb6291f31a10c0d15d9ee71",
+  "lanSyncEntryPathDirectSemantics": "383618f2c338f05d715f01673a57cd10a9e7b0604233a5a50a5ccec05b360dbc",
+  "lanSyncEntryPathRelaySemantics": "be253e7d49fcef8fce3ffc8d9fd9508bb3ac50ea36d49a66e504c8973e87613d",
+  "lanSyncEntryPathUnknownSemantics": "b6bcb3c9a4b4ca6d697e140bb56654f7a3c68f013a21128cf1374b458975eead",
+  "lanSyncEntryConnecting": "9b2d392569ba63fb811036c931912188ffd953892d12b9a33e902051eabab0a1",
+  "lanSyncEntryExchanging": "819187802f282599ea90c3398cf8682696fbb8d2cba06b6321294fc90ca3d7e9",
+  "lanSyncEntryPreparing": "afaeac74d34529a116456a9f4af75bb27d455c761734ad9b28e3971785ff6a0a",
+  "lanSyncEntrySending": "ac202eb251865795e55881c2d66400fe06d630aa4e89aa64f3a3de5d7ec24709",
+  "lanSyncEntryReceiving": "a866b9f2182279e430b2f4529a9a274a6cdb35172aa57c49c47d634262739aac",
+  "lanSyncEntryFiles": "e7ea49ac0084ccf82316cd96baf68dd85b54a335679ed4253766564215e61d9d",
+  "lanSyncEntryApplying": "0cc5bec192d2459c24604f9dc9448723f87357fb179d87b0c96192a7abf5193a",
+  "lanSyncCancelling": "6283003a3ca8e972f673093d17d8d7bafbcae31e392f5921bcd9648ce8c85d4d"
 }

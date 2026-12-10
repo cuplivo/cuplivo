@@ -10,6 +10,7 @@ import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
@@ -17,6 +18,8 @@ import 'package:Cuplivo/core/services/sync/sync_engine.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/features/sync/widgets/sync_sidebar_entry.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
+import 'package:Cuplivo/shared/widgets/ios_text_button.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +28,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:provider/provider.dart';
 
 import '../../../core/services/sync/sync_test_support.dart';
+import '../../../support/business_test_harness.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
@@ -91,6 +95,7 @@ Future<_Harness> _harness(WidgetTester tester) async {
   late final ChatService chatService;
   late final ChatDatabaseRepository repository;
   late final _EntryProvider provider;
+  late final SettingsProvider settings;
   late final AppLocalizations l10n;
 
   await tester.runAsync(() async {
@@ -112,9 +117,14 @@ Future<_Harness> _harness(WidgetTester tester) async {
       reloader: BusinessStateReloader(businessPreferences),
       syncDirectory: () async => root,
     );
+    // The row now answers with the app's press feedback, which reads the
+    // haptic preference; the real app always has this provider above it.
+    settings = SettingsProvider(createBusinessTestPreferences());
+    await settings.loaded;
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
   addTearDown(() async {
+    settings.dispose();
     provider.dispose();
     await chatService.close();
     await repository.close();
@@ -125,10 +135,13 @@ Future<_Harness> _harness(WidgetTester tester) async {
 
   Widget app(Widget home) => ChangeNotifierProvider<SyncProvider>.value(
     value: provider,
-    child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: home,
+    child: ChangeNotifierProvider<SettingsProvider>.value(
+      value: settings,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      ),
     ),
   );
   return (provider: provider, app: app, l10n: l10n);
@@ -268,6 +281,33 @@ void main() {
     );
     await tester.pump();
 
+    // The rule this case exists for: the resident entry uses the app's own
+    // widgets. A Material ripple here is the defect, not a style preference.
+    expect(
+      find.descendant(
+        of: find.byType(SyncSidebarEntry),
+        matching: find.byType(IosCardPress),
+      ),
+      findsOneWidget,
+      reason: 'the row answers with the app press feedback',
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SyncSidebarEntry),
+        matching: find.byType(IosTextButton),
+      ),
+      findsOneWidget,
+      reason: 'the action is a color-only button, not a Material TextButton',
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SyncSidebarEntry),
+        matching: find.byType(InkWell),
+      ),
+      findsNothing,
+      reason: 'no Material ink anywhere in the resident entry',
+    );
+
     await tester.tap(find.byKey(const Key('sync_entry_action')));
     await tester.pump();
     expect(provider.syncAllCalls, 1);
@@ -336,7 +376,7 @@ void main() {
     await tester.pump();
 
     expect(find.text(l10n.lanSyncCancelling), findsOneWidget);
-    final button = tester.widget<TextButton>(
+    final button = tester.widget<IosTextButton>(
       find.byKey(const Key('sync_entry_action')),
     );
     expect(

@@ -8,7 +8,9 @@ import '../../../core/services/sync/sync_engine.dart';
 import '../../../core/services/sync/sync_store.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/action_sheet.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
@@ -513,11 +515,46 @@ double? _progressFraction(SyncSessionProgress? progress) {
 /// Rename the device, or unpair it. Both are the rare, deliberate actions, so
 /// they live behind the ellipsis and leave the card's visible width to the
 /// name and the path chip.
-class _PeerMenu extends StatelessWidget {
+///
+/// The menu is the app's own: a desktop context menu anchored to the button, a
+/// mobile action sheet — no Material popup and no ripple on either platform.
+class _PeerMenu extends StatefulWidget {
   const _PeerMenu({required this.peer, required this.provider});
 
   final SyncPeerRecord peer;
   final SyncProvider provider;
+
+  @override
+  State<_PeerMenu> createState() => _PeerMenuState();
+}
+
+class _PeerMenuState extends State<_PeerMenu> {
+  /// The desktop menu anchors to the 32×32 button, not to a pointer position,
+  /// so both platforms open from the same slot.
+  final GlobalKey _anchorKey = GlobalKey();
+
+  void _showMenu() {
+    final l10n = AppLocalizations.of(context)!;
+    unawaited(
+      showAdaptiveActionMenu(
+        context,
+        anchorKey: _anchorKey,
+        items: [
+          ActionSheetItem(
+            icon: Lucide.Pencil,
+            label: l10n.lanSyncRename,
+            onTap: () => unawaited(_rename()),
+          ),
+          ActionSheetItem(
+            icon: Lucide.Unlink,
+            label: l10n.lanSyncUnpair,
+            destructive: true,
+            onTap: () => unawaited(_unpair()),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -526,56 +563,37 @@ class _PeerMenu extends StatelessWidget {
     return SizedBox(
       width: 32,
       height: 32,
-      child: PopupMenuButton<_PeerAction>(
-        tooltip: l10n.lanSyncMoreActions,
+      child: IosIconButton(
+        key: _anchorKey,
+        icon: Lucide.Ellipsis,
+        size: 18,
+        // Fill the 32×32 slot: the menu's anchor and the tap target are the
+        // same box the Material button used to occupy.
+        minSize: 32,
         padding: EdgeInsets.zero,
-        iconSize: 18,
-        icon: Icon(
-          Lucide.Ellipsis,
-          size: 18,
-          color: cs.onSurface.withValues(alpha: 0.6),
-        ),
-        onSelected: (action) {
-          switch (action) {
-            case _PeerAction.rename:
-              _rename(context);
-            case _PeerAction.unpair:
-              _unpair(context);
-          }
-        },
-        itemBuilder: (menuContext) => [
-          PopupMenuItem(
-            value: _PeerAction.rename,
-            child: _MenuRow(icon: Lucide.Pencil, label: l10n.lanSyncRename),
-          ),
-          PopupMenuItem(
-            value: _PeerAction.unpair,
-            child: _MenuRow(
-              icon: Lucide.Unlink,
-              label: l10n.lanSyncUnpair,
-              color: Theme.of(menuContext).colorScheme.error,
-            ),
-          ),
-        ],
+        color: cs.onSurface.withValues(alpha: 0.6),
+        semanticLabel: l10n.lanSyncMoreActions,
+        tooltip: l10n.lanSyncMoreActions,
+        onTap: _showMenu,
       ),
     );
   }
 
-  Future<void> _rename(BuildContext context) async {
+  Future<void> _rename() async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(peer: peer),
+      builder: (_) => _RenameDialog(peer: widget.peer),
     );
     if (name == null) return;
-    await provider.renamePeer(peer.deviceId, name);
+    await widget.provider.renamePeer(widget.peer.deviceId, name);
   }
 
-  Future<void> _unpair(BuildContext context) async {
+  Future<void> _unpair() async {
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.lanSyncUnpairConfirmTitle(peer.displayName)),
+        title: Text(l10n.lanSyncUnpairConfirmTitle(widget.peer.displayName)),
         content: Text(l10n.lanSyncUnpairConfirmBody),
         actions: [
           TextButton(
@@ -593,30 +611,7 @@ class _PeerMenu extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
-    await provider.unpair(peer.deviceId);
-  }
-}
-
-enum _PeerAction { rename, unpair }
-
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({required this.icon, required this.label, this.color});
-
-  final IconData icon;
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tint = color ?? cs.onSurface.withValues(alpha: 0.8);
-    return Row(
-      children: [
-        Icon(icon, size: 15, color: tint),
-        const SizedBox(width: 10),
-        Text(label, style: TextStyle(fontSize: 14, color: tint)),
-      ],
-    );
+    await widget.provider.unpair(widget.peer.deviceId);
   }
 }
 

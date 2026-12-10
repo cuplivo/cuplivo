@@ -7,6 +7,8 @@ import '../../../core/providers/sync_provider.dart';
 import '../../../core/services/sync/sync_engine.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/animated_progress_bar.dart';
+import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/ios_text_button.dart';
 import '../sync_messages.dart';
 import 'sync_path_reading.dart';
 
@@ -166,9 +168,12 @@ class SyncSidebarEntrySlot extends StatelessWidget {
 
 /// The resident entry itself: one row, one action, and the row opens the panel.
 ///
-/// The action is a real button in its own hit area; the row is an [InkWell]
-/// beside it, not around it. That is structural, not a gesture-arena accident:
-/// a tap on "Sync"/"Cancel" can never also open the panel.
+/// The action is a real button in its own hit area; the row is an
+/// [IosCardPress] beside it, not around it. That is structural, not a
+/// gesture-arena accident: a tap on "Sync"/"Cancel" can never also open the
+/// panel. Both use the app's own feedback — no Material ripple — because a row
+/// at the list's lower seam should answer like the rest of the app, not like a
+/// Material surface.
 class SyncSidebarEntry extends StatefulWidget {
   const SyncSidebarEntry({
     super.key,
@@ -240,7 +245,12 @@ class _SyncSidebarEntryState extends State<SyncSidebarEntry> {
         Expanded(
           child: widget.onOpen == null
               ? Padding(padding: _contentPadding(dense), child: content)
-              : InkWell(
+              : IosCardPress(
+                  // A full-width strip at the list's lower seam: no corner to
+                  // round, and its wash has to start from the row's own tint so
+                  // pressing it reads as the row darkening, not a grey overlay.
+                  borderRadius: BorderRadius.zero,
+                  baseColor: cs.primary.withValues(alpha: 0.04),
                   onTap: widget.onOpen,
                   child: Padding(
                     padding: _contentPadding(dense),
@@ -251,22 +261,16 @@ class _SyncSidebarEntryState extends State<SyncSidebarEntry> {
         SizedBox(
           width: 56,
           height: 44,
-          child: TextButton(
+          child: IosTextButton(
             key: const Key('sync_entry_action'),
+            label: status.actionLabel,
             onPressed: status.actionEnabled ? widget.onAction : null,
-            style: TextButton.styleFrom(
-              foregroundColor: cs.primary,
-              disabledForegroundColor: cs.onSurface.withValues(alpha: 0.35),
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(56, 44),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              status.actionLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
+            color: cs.primary,
+            fontSize: 13,
+            // The slot is the hit area (56×44); the button's own horizontal
+            // padding would eat into it and wrap "Cancel" inside a phone-width
+            // sidebar.
+            padding: EdgeInsets.zero,
           ),
         ),
         SizedBox(width: dense ? 8 : 6),

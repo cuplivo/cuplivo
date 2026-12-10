@@ -18,8 +18,10 @@ import '../services/sync/sync_client.dart';
 import '../services/sync/sync_data_plane.dart';
 import '../services/sync/sync_engine.dart';
 import '../services/sync/sync_identity.dart';
+import '../services/sync/sync_limits.dart';
 import '../services/sync/sync_models.dart';
 import '../services/sync/sync_service.dart';
+import '../services/sync/sync_session_log.dart';
 import '../services/sync/sync_store.dart';
 import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
@@ -96,7 +98,8 @@ class SyncPeerPath {
 
 /// Minimum spacing between two automatic sync rounds; a manual "sync now"
 /// is never throttled.
-const autoSyncInterval = Duration(seconds: 60);
+/// The quiet round's cadence (see [kSyncAutoRoundInterval]).
+const autoSyncInterval = kSyncAutoRoundInterval;
 
 /// How often presence is refreshed while the app is visible.
 ///
@@ -763,6 +766,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         workspaceContent: workspaceContent,
       ),
       transport: service.transport,
+      // Session records: the log viewer's sync tab reads what this writes. Every
+      // session contributes a `started` and an `ended` line; a session with only
+      // the first is the trace of a process that died (ADR-0023).
+      sessionLog: SyncSessionFileLogger(),
       onStateChanged: _onEngineStateChanged,
       // A beat can mark a peer online (see [_onEngineProgressChanged]); a beat
       // cannot have changed a peer record, and the blob pull fires one per file.
@@ -1220,7 +1227,17 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     // ([_recordSessionVerdict]).
     _notify();
     try {
-      final report = await engine.syncWithPeer(peer);
+      final measured = peerPath(peer.deviceId);
+      final report = await engine.syncWithPeer(
+        peer,
+        path: measured == null
+            ? null
+            : SyncLoggedPath(
+                direct: measured.isDirect,
+                relayRegion: measured.relayRegion,
+                latencyMs: measured.latencyMs,
+              ),
+      );
       lastReport = report;
       _recordSessionVerdict(deviceId, report);
       // One retry for the two refusals that mean "this pair tried at the same

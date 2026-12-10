@@ -334,6 +334,7 @@ abstract final class StorageUsageService {
 
     final logsSubs = <String, _MutableStats>{
       'context_logs': _MutableStats(),
+      'sync_logs': _MutableStats(),
       'request_logs': _MutableStats(),
       'flutter_logs': _MutableStats(),
       'other_logs': _MutableStats(),
@@ -494,6 +495,8 @@ abstract final class StorageUsageService {
               final name = parts.last.toLowerCase();
               if (name.startsWith('context_logs')) {
                 logsSubs['context_logs']!.add(bytes);
+              } else if (name.startsWith('sync_logs')) {
+                logsSubs['sync_logs']!.add(bytes);
               } else if (name.startsWith('flutter_logs')) {
                 logsSubs['flutter_logs']!.add(bytes);
               } else if (name.startsWith('logs')) {
@@ -742,6 +745,11 @@ abstract final class StorageUsageService {
           StorageUsageSubcategory(
             id: 'context_logs',
             stats: logsSubs['context_logs']!.toStats(),
+            path: logsDir.path,
+          ),
+          StorageUsageSubcategory(
+            id: 'sync_logs',
+            stats: logsSubs['sync_logs']!.toStats(),
             path: logsDir.path,
           ),
           StorageUsageSubcategory(

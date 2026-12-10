@@ -20889,6 +20889,77 @@ class AppLocalizationsTr extends AppLocalizations {
   String get lanSyncCancelling => 'İptal ediliyor…';
 
   @override
+  String get syncLogTabTitle => 'Eşitleme';
+
+  @override
+  String get syncLogResultOk => 'Başarılı';
+
+  @override
+  String get syncLogResultCancelled => 'İptal edildi';
+
+  @override
+  String get syncLogResultUnreachable => 'Ulaşılamıyor';
+
+  @override
+  String get syncLogResultTimeout => 'Zaman aşımı';
+
+  @override
+  String get syncLogResultIdentity => 'Yeniden eşleştirme gerekli';
+
+  @override
+  String get syncLogResultRefused => 'Reddedildi';
+
+  @override
+  String get syncLogResultFailed => 'Başarısız';
+
+  @override
+  String get syncLogResultUnfinished => 'Tamamlanmadı';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes dk $seconds sn';
+  }
+
+  @override
+  String get syncLogFactStopped => 'Durduğu yer';
+
+  @override
+  String get syncLogFactKept => 'Korundu';
+
+  @override
+  String get syncLogFactNext => 'Sonraki tur';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count sohbet';
+  }
+
+  @override
+  String get syncLogKeptNothing => 'Onaylanan içerik yok';
+
+  @override
+  String get syncLogNextRetry => 'Kontrol noktasından yeniden dener';
+
+  @override
+  String get syncLogNextRepair => 'Eşleştirme yenilenmeli';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => 'Eşitleme günlükleri';
+
+  @override
   String get lanSyncSyncNow => 'Şimdi eşitle';
 
   @override

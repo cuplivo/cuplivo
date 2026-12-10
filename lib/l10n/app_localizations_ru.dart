@@ -21138,6 +21138,77 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncCancelling => 'Отмена…';
 
   @override
+  String get syncLogTabTitle => 'Синхр.';
+
+  @override
+  String get syncLogResultOk => 'Успешно';
+
+  @override
+  String get syncLogResultCancelled => 'Отменено';
+
+  @override
+  String get syncLogResultUnreachable => 'Нет связи';
+
+  @override
+  String get syncLogResultTimeout => 'Тайм-аут';
+
+  @override
+  String get syncLogResultIdentity => 'Нужно переподключить';
+
+  @override
+  String get syncLogResultRefused => 'Отклонено';
+
+  @override
+  String get syncLogResultFailed => 'Ошибка';
+
+  @override
+  String get syncLogResultUnfinished => 'Не завершено';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds с';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes мин $seconds с';
+  }
+
+  @override
+  String get syncLogFactStopped => 'Остановлено на';
+
+  @override
+  String get syncLogFactKept => 'Сохранено';
+
+  @override
+  String get syncLogFactNext => 'Следующий раунд';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count чатов';
+  }
+
+  @override
+  String get syncLogKeptNothing => 'Ничего не подтверждено';
+
+  @override
+  String get syncLogNextRetry => 'Повторит с контрольной точки';
+
+  @override
+  String get syncLogNextRepair => 'Переподключите устройство';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => 'Журнал синхронизации';
+
+  @override
   String get lanSyncSyncNow => 'Синхронизировать';
 
   @override

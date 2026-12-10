@@ -20775,6 +20775,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncCancelling => 'Cancelling…';
 
   @override
+  String get syncLogTabTitle => 'Sync';
+
+  @override
+  String get syncLogResultOk => 'Succeeded';
+
+  @override
+  String get syncLogResultCancelled => 'Cancelled';
+
+  @override
+  String get syncLogResultUnreachable => 'Unreachable';
+
+  @override
+  String get syncLogResultTimeout => 'Timed out';
+
+  @override
+  String get syncLogResultIdentity => 'Re-pair needed';
+
+  @override
+  String get syncLogResultRefused => 'Refused';
+
+  @override
+  String get syncLogResultFailed => 'Failed';
+
+  @override
+  String get syncLogResultUnfinished => 'Unfinished';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes m $seconds s';
+  }
+
+  @override
+  String get syncLogFactStopped => 'Stopped at';
+
+  @override
+  String get syncLogFactKept => 'Kept';
+
+  @override
+  String get syncLogFactNext => 'Next round';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count conversations';
+  }
+
+  @override
+  String get syncLogKeptNothing => 'Nothing confirmed';
+
+  @override
+  String get syncLogNextRetry => 'Retries from the checkpoint';
+
+  @override
+  String get syncLogNextRepair => 'Pair again to sync';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => 'Sync logs';
+
+  @override
   String get lanSyncSyncNow => 'Sync now';
 
   @override

@@ -26942,6 +26942,113 @@
   "@lanSyncCancelling": {
     "description": "Sidebar sync entry and peer card line while a cancelled session is finishing its last beat; the cancel control is disabled at the same time."
   },
+  "syncLogTabTitle": "Sync",
+  "@syncLogTabTitle": {
+  "description": "Title of the Sync tab in the log viewer."
+},
+  "syncLogResultOk": "Succeeded",
+  "@syncLogResultOk": {
+  "description": "Session result: every page crossed and the session completed."
+},
+  "syncLogResultCancelled": "Cancelled",
+  "@syncLogResultCancelled": {
+  "description": "Session result: the user stopped it; confirmed work is kept."
+},
+  "syncLogResultUnreachable": "Unreachable",
+  "@syncLogResultUnreachable": {
+  "description": "Session result: the peer could not be reached through the tunnel."
+},
+  "syncLogResultTimeout": "Timed out",
+  "@syncLogResultTimeout": {
+  "description": "Session result: no progress for the stall window."
+},
+  "syncLogResultIdentity": "Re-pair needed",
+  "@syncLogResultIdentity": {
+  "description": "Session result: the peer presented a device id other than the one its pairing authenticates; the only action is to pair again."
+},
+  "syncLogResultRefused": "Refused",
+  "@syncLogResultRefused": {
+  "description": "Session result: the peer refused the session (protocol, schema, or a refusal with no dedicated label)."
+},
+  "syncLogResultFailed": "Failed",
+  "@syncLogResultFailed": {
+  "description": "Session result: an internal failure, or one with no dedicated label."
+},
+  "syncLogResultUnfinished": "Unfinished",
+  "@syncLogResultUnfinished": {
+  "description": "Session row whose start has no end: the process was killed or is still running."
+},
+  "syncLogFoldCount": "× {count}",
+  "@syncLogFoldCount": {
+  "description": "Suffix after a folded failure label, e.g. 'Unreachable × 27'. count is the number of occurrences.",
+  "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogDurationSeconds": "{seconds} s",
+  "@syncLogDurationSeconds": {
+  "description": "Session duration under a minute; seconds is the number of seconds.",
+  "placeholders": {
+    "seconds": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogDurationMinutes": "{minutes} m {seconds} s",
+  "@syncLogDurationMinutes": {
+  "description": "Session duration with minutes and seconds.",
+  "placeholders": {
+    "minutes": {
+      "type": "int"
+    },
+    "seconds": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogFactStopped": "Stopped at",
+  "@syncLogFactStopped": {
+  "description": "Label of the detail card's first short fact: the phase the session ended in."
+},
+  "syncLogFactKept": "Kept",
+  "@syncLogFactKept": {
+  "description": "Label of the detail card's second short fact: what the session kept."
+},
+  "syncLogFactNext": "Next round",
+  "@syncLogFactNext": {
+  "description": "Label of the detail card's third short fact: what the next round will do."
+},
+  "syncLogKeptConversations": "{count} conversations",
+  "@syncLogKeptConversations": {
+  "description": "What a session kept: the number of conversations it confirmed.",
+  "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogKeptNothing": "Nothing confirmed",
+  "@syncLogKeptNothing": {
+  "description": "What a session kept when nothing was confirmed."
+},
+  "syncLogNextRetry": "Retries from the checkpoint",
+  "@syncLogNextRetry": {
+  "description": "What the next round does after a failure: retries from the checkpoint."
+},
+  "syncLogNextRepair": "Pair again to sync",
+  "@syncLogNextRepair": {
+  "description": "What the next round cannot do until the devices are paired again."
+},
+  "syncLogNextNothing": "—",
+  "@syncLogNextNothing": {
+  "description": "Placeholder for the next-round fact when there is nothing to say."
+},
+  "storageSpaceSubLogsSync": "Sync logs",
+  "@storageSpaceSubLogsSync": {
+  "description": "Storage page subcategory for logs/sync_logs*.txt."
+},
   "lanSyncSyncNow": "Sync now",
   "@lanSyncSyncNow": {
     "description": "Button on a paired device card that starts a sync immediately."

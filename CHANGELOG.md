@@ -6,6 +6,7 @@
 
 - **A sidebar sync entry** — one resident row at the conversation list's lower seam, outside the settings panel: it names one paired device, shows that device's measured path latency at rest, and offers sync now or cancel. It is not a second panel — no address, no failure or cancellation reporting — and it can be switched off in the sync panel (on by default).
 - **Either side can cancel a running sync** — the initiating side stops at its next await and keeps the pages the peer confirmed; the called side marks the session cancelling, finishes the beat already in flight and tells the peer, so the other device reports a cancellation rather than a failure.
+- **A sync log** — every session records a start and an end (result, per-phase durations, counts) in `logs/sync_logs.txt`, shown in the log viewer's new Sync tab. A start with no end is the trace of a killed process; repeated failures fold into one row (`Unreachable × 27`), and an identity mismatch is its own row pointing at re-pairing. No address and no exception text is ever written.
 
 ### Changed
 

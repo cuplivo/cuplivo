@@ -20151,6 +20151,77 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncCancelling => '취소 중…';
 
   @override
+  String get syncLogTabTitle => '동기화';
+
+  @override
+  String get syncLogResultOk => '성공';
+
+  @override
+  String get syncLogResultCancelled => '취소됨';
+
+  @override
+  String get syncLogResultUnreachable => '연결 불가';
+
+  @override
+  String get syncLogResultTimeout => '시간 초과';
+
+  @override
+  String get syncLogResultIdentity => '재페어링 필요';
+
+  @override
+  String get syncLogResultRefused => '거부됨';
+
+  @override
+  String get syncLogResultFailed => '실패';
+
+  @override
+  String get syncLogResultUnfinished => '미완료';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes분 $seconds초';
+  }
+
+  @override
+  String get syncLogFactStopped => '중단 지점';
+
+  @override
+  String get syncLogFactKept => '보존됨';
+
+  @override
+  String get syncLogFactNext => '다음 라운드';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count개 대화';
+  }
+
+  @override
+  String get syncLogKeptNothing => '확인된 내용 없음';
+
+  @override
+  String get syncLogNextRetry => '체크포인트에서 재시도';
+
+  @override
+  String get syncLogNextRepair => '다시 페어링해야 동기화됩니다';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '동기화 로그';
+
+  @override
   String get lanSyncSyncNow => '지금 동기화';
 
   @override

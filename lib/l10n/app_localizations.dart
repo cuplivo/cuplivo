@@ -36126,6 +36126,132 @@ abstract class AppLocalizations {
   /// **'Cancelling…'**
   String get lanSyncCancelling;
 
+  /// Title of the Sync tab in the log viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncLogTabTitle;
+
+  /// Session result: every page crossed and the session completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get syncLogResultOk;
+
+  /// Session result: the user stopped it; confirmed work is kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get syncLogResultCancelled;
+
+  /// Session result: the peer could not be reached through the tunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreachable'**
+  String get syncLogResultUnreachable;
+
+  /// Session result: no progress for the stall window.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out'**
+  String get syncLogResultTimeout;
+
+  /// Session result: the peer presented a device id other than the one its pairing authenticates; the only action is to pair again.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-pair needed'**
+  String get syncLogResultIdentity;
+
+  /// Session result: the peer refused the session (protocol, schema, or a refusal with no dedicated label).
+  ///
+  /// In en, this message translates to:
+  /// **'Refused'**
+  String get syncLogResultRefused;
+
+  /// Session result: an internal failure, or one with no dedicated label.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get syncLogResultFailed;
+
+  /// Session row whose start has no end: the process was killed or is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished'**
+  String get syncLogResultUnfinished;
+
+  /// Suffix after a folded failure label, e.g. 'Unreachable × 27'. count is the number of occurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'× {count}'**
+  String syncLogFoldCount(int count);
+
+  /// Session duration under a minute; seconds is the number of seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String syncLogDurationSeconds(int seconds);
+
+  /// Session duration with minutes and seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} m {seconds} s'**
+  String syncLogDurationMinutes(int minutes, int seconds);
+
+  /// Label of the detail card's first short fact: the phase the session ended in.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at'**
+  String get syncLogFactStopped;
+
+  /// Label of the detail card's second short fact: what the session kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept'**
+  String get syncLogFactKept;
+
+  /// Label of the detail card's third short fact: what the next round will do.
+  ///
+  /// In en, this message translates to:
+  /// **'Next round'**
+  String get syncLogFactNext;
+
+  /// What a session kept: the number of conversations it confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conversations'**
+  String syncLogKeptConversations(int count);
+
+  /// What a session kept when nothing was confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing confirmed'**
+  String get syncLogKeptNothing;
+
+  /// What the next round does after a failure: retries from the checkpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Retries from the checkpoint'**
+  String get syncLogNextRetry;
+
+  /// What the next round cannot do until the devices are paired again.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair again to sync'**
+  String get syncLogNextRepair;
+
+  /// Placeholder for the next-round fact when there is nothing to say.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get syncLogNextNothing;
+
+  /// Storage page subcategory for logs/sync_logs*.txt.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync logs'**
+  String get storageSpaceSubLogsSync;
+
   /// Button on a paired device card that starts a sync immediately.
   ///
   /// In en, this message translates to:

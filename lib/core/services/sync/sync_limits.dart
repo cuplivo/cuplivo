@@ -28,6 +28,13 @@ const int kMaxPingsInFlight = 16;
 
 // ---- one request's deadline ----
 
+/// The quiet automatic round's cadence, and the base of every policy phrased in
+/// rounds rather than seconds.
+///
+/// One authority: the provider's trigger and the failure log's folding window
+/// both derive from it, so changing the cadence moves both together.
+const Duration kSyncAutoRoundInterval = Duration(seconds: 60);
+
 /// The control beat's budget: the hello carries a manifest, nothing more.
 const Duration kSyncHelloDeadline = Duration(seconds: 60);
 

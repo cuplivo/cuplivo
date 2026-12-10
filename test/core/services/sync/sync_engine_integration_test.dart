@@ -7309,4 +7309,86 @@ void main() {
       expect(b.engine.sessionProgress, isEmpty);
     },
   );
+
+  test(
+    'the answering side sweeps an idle session, and the pair recovers',
+    () async {
+      var clock = DateTime(2026, 12, 10, 12);
+      final a = _Side('a', now: () => clock);
+      final b = _Side('b', now: () => clock);
+      await a.start(root);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final hello = SyncHello(
+        protocolVersion: kSyncProtocolVersion,
+        schemaVersion: a.dataPlane.schemaVersion,
+        deviceId: a.identity.deviceId,
+        deviceName: a.label,
+        platform: 'test',
+        manifest: await a.dataPlane.buildManifest(),
+      );
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          hello,
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      expect(b.engine.hasResponderSession(a.identity.deviceId), isTrue);
+
+      // Nothing drives the session; the idle window is the only thing that can end
+      // it. Time is moved, not waited out.
+      clock = clock.add(const Duration(minutes: 5));
+      b.engine.sweepSessions();
+      expect(b.engine.hasResponderSession(a.identity.deviceId), isFalse);
+      expect(b.engine.sessionProgress, isEmpty);
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+    },
+  );
+
+  test(
+    'a workspace file that vanished before the ack is counted as a failed push',
+    () async {
+      final inside = Completer<void>();
+      final gate = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWrite: (_) async {
+          inside.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+      await _putWorkspace(a, id: 'w1', kind: 'managed');
+      await a.putWorkspaceFile('w1', 'a.txt', 'aa', mtimeMs: 1000000);
+      // The peer cannot dial back: the push fallback is the only route the file
+      // could take, and the file disappears between the push and the ack that asks
+      // for it.
+      await _repointToDead(await b.peer(a), b);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await inside.future;
+      await a.removeWorkspaceFile('w1', 'a.txt');
+      gate.complete();
+      final report = await round.timeout(const Duration(seconds: 20));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        report.workspacePushFailed,
+        1,
+        reason: 'the ack asked for a file this device could no longer serve',
+      );
+      expect(await b.workspaceFileContent('w1', 'a.txt'), isNull);
+    },
+  );
 }

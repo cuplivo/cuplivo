@@ -19584,6 +19584,77 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncCancelling => '正在取消…';
 
   @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '连不上';
+
+  @override
+  String get syncLogResultTimeout => '超时';
+
+  @override
+  String get syncLogResultIdentity => '需重新配对';
+
+  @override
+  String get syncLogResultRefused => '被拒绝';
+
+  @override
+  String get syncLogResultFailed => '失败';
+
+  @override
+  String get syncLogResultUnfinished => '未结束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一轮';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 个对话';
+  }
+
+  @override
+  String get syncLogKeptNothing => '没有已确认的内容';
+
+  @override
+  String get syncLogNextRetry => '从游标重试';
+
+  @override
+  String get syncLogNextRepair => '重新配对后才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日志';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -40287,6 +40358,77 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '连不上';
+
+  @override
+  String get syncLogResultTimeout => '超时';
+
+  @override
+  String get syncLogResultIdentity => '需重新配对';
+
+  @override
+  String get syncLogResultRefused => '被拒绝';
+
+  @override
+  String get syncLogResultFailed => '失败';
+
+  @override
+  String get syncLogResultUnfinished => '未结束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一轮';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 个对话';
+  }
+
+  @override
+  String get syncLogKeptNothing => '没有已确认的内容';
+
+  @override
+  String get syncLogNextRetry => '从游标重试';
+
+  @override
+  String get syncLogNextRepair => '重新配对后才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日志';
 
   @override
   String get lanSyncSyncNow => '立即同步';
@@ -61061,6 +61203,77 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '連不上';
+
+  @override
+  String get syncLogResultTimeout => '逾時';
+
+  @override
+  String get syncLogResultIdentity => '需重新配對';
+
+  @override
+  String get syncLogResultRefused => '被拒絕';
+
+  @override
+  String get syncLogResultFailed => '失敗';
+
+  @override
+  String get syncLogResultUnfinished => '未結束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一輪';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 個對話';
+  }
+
+  @override
+  String get syncLogKeptNothing => '沒有已確認的內容';
+
+  @override
+  String get syncLogNextRetry => '從游標重試';
+
+  @override
+  String get syncLogNextRepair => '重新配對後才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日誌';
 
   @override
   String get lanSyncSyncNow => '立即同步';

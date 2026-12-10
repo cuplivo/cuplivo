@@ -139,7 +139,12 @@ const String pluginWebShim = r'''
     clock: function () { return call('clock', {}); },
     llm: function (prompt, role) { return call('llm.generate', { prompt: prompt, role: role }); },
     providers: function (op) { return call('providers.list', { op: op }); },
-    usage: function () { return call('usage.summary', {}); }
+    usage: function () { return call('usage.summary', {}); },
+    // Applying a theme is a write, and the op says so: `theme` is the
+    // capability, `applyTheme` the act. The host pushes its own colours into a
+    // page (`--cpl-*`); a page pushing colours into the app is the other
+    // direction and must not share a name with it (round U-Bubble).
+    applyTheme: function (tokens) { return call('theme.apply', { tokens: tokens }); }
   };
 
   window.__cuplivo = {

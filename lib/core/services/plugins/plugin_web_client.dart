@@ -31,6 +31,7 @@ class PluginWebClient implements PluginRenderer {
     this.openPanel,
     this.locale,
     this.themeTokens,
+    this.applyTheme,
     this.log,
   }) {
     _pool = PluginRuntimePool(limit: limit, create: _create);
@@ -62,6 +63,10 @@ class PluginWebClient implements PluginRenderer {
   /// gets the theme in force when it starts. See `PluginSandbox.themeVariables`
   /// for where each value comes from.
   final Map<String, String> Function()? themeTokens;
+
+  /// One plugin's theme submission; returns a refusal, or null.
+  final String? Function(String pluginId, Map<String, Object?> tokens)?
+  applyTheme;
 
   final void Function(String pluginId, String message)? log;
 
@@ -171,6 +176,9 @@ class PluginWebClient implements PluginRenderer {
         complete: complete,
         openPanel: openPanel == null ? null : () => openPanel!(pluginId),
         locale: locale,
+        applyTheme: applyTheme == null
+            ? null
+            : (tokens) => applyTheme!(pluginId, tokens),
       ),
       view: view,
       timeout: timeout,

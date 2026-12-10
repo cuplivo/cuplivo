@@ -33,7 +33,14 @@ class PluginCapabilityGate {
     this.complete,
     this.openPanel,
     this.locale,
+    this.applyTheme,
   }) : _log = log ?? debugPrint;
+
+  /// Takes one theme submission and returns why it was refused, or null.
+  ///
+  /// Injected because the gate must not know how styles are stored — and
+  /// because a test can validate without a widget tree.
+  final String? Function(Map<String, Object?> tokens)? applyTheme;
 
   final String pluginId;
   final PluginManifest manifest;
@@ -199,10 +206,32 @@ class PluginCapabilityGate {
       PluginCapabilities.secrets,
       _todo('secret.set'),
     ),
-    'theme.tokens': PluginOperation(
-      PluginCapabilities.theme,
-      _todo('theme.tokens'),
-    ),
+    'theme.apply': PluginOperation(PluginCapabilities.theme, (payload) async {
+      final tokens = payload['tokens'];
+      if (tokens is! Map) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'tokens must be an object',
+        };
+      }
+      final apply = applyTheme;
+      if (apply == null) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'themes are not wired on this surface',
+        };
+      }
+      final refusal = apply(tokens.cast<String, Object?>());
+      if (refusal != null) {
+        // A refusal names the plugin: otherwise the user reads "theme rejected"
+        // and cannot tell which one to switch off.
+        return <String, Object?>{
+          'ok': false,
+          'error': 'plugin $pluginId: $refusal',
+        };
+      }
+      return <String, Object?>{'ok': true, 'result': true};
+    }),
   };
 
   /// Answers one `cuplivo.host_call`. Never throws for a plugin-side reason.

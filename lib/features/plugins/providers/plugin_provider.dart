@@ -14,6 +14,7 @@ import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_data_store.dart';
 import '../../../core/services/plugins/plugin_events.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
+import '../../../core/services/plugins/plugin_theme.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
@@ -70,6 +71,15 @@ class PluginProvider extends ChangeNotifier {
   /// The colours the app is using right now, as the host read them. Kept so a
   /// runtime created after a theme switch is composed with the current ones.
   Map<String, String> _themeTokens = const <String, String>{};
+
+  /// What enabled plugins have asked the bubbles to look like. Recomputed from
+  /// this store every frame, so disabling a plugin is the whole undo.
+  final PluginThemeStore _themeStore = PluginThemeStore();
+
+  /// Bumped whenever the applied plugin theme changes, so a surface that draws
+  /// bubbles can rebuild without watching the whole provider.
+  int get themeRevision => _themeRevision;
+  int _themeRevision = 0;
   Future<void>? _preparing;
   bool _disposed = false;
 
@@ -378,6 +388,11 @@ class PluginProvider extends ChangeNotifier {
   Future<Directory?> update(PluginSummary summary) async {
     await _prepare();
     await _client?.stop(summary.id);
+    // A new version submits its own theme; the old submission described a
+    // plugin that is no longer installed.
+    _themeStore.remove(summary.id);
+    _themeRevision++;
+    notifyListeners();
     final staged = await catalog.updateBuiltin(summary.id);
     await refresh();
     final refreshed = installed.where((entry) => entry.id == summary.id);
@@ -401,14 +416,23 @@ class PluginProvider extends ChangeNotifier {
   Future<void> setEnabled(PluginSummary summary, bool enabled) async {
     await _prepare();
     await catalog.setEnabled(summary.id, enabled);
-    if (!enabled) await _client?.stop(summary.id);
+    if (!enabled) {
+      await _client?.stop(summary.id);
+      // Its colours go with it: the next frame is the app's own again.
+      _themeStore.remove(summary.id);
+      _themeRevision++;
+      notifyListeners();
+    }
     await refresh();
   }
 
   Future<void> remove(PluginSummary summary, {bool keepData = true}) async {
     await _prepare();
     await _client?.stop(summary.id);
+    _themeStore.remove(summary.id);
+    _themeRevision++;
     await catalog.remove(summary.id, keepData: keepData);
+    notifyListeners();
     await refresh();
     await writeSyncRow?.call(summary.id, null);
   }
@@ -524,6 +548,7 @@ class PluginProvider extends ChangeNotifier {
       if (open) unawaited(_client?.panelOpened(pluginId));
     };
     PluginWebHostState.onPageDropped = (pluginId) => _client?.stop(pluginId);
+    PluginThemeStore.instance = _themeStore;
     PluginWebHostState.onThemeChanged = (tokens) {
       _themeTokens = tokens;
       final client = _client;
@@ -563,6 +588,16 @@ class PluginProvider extends ChangeNotifier {
       // app is showing, and it can change while a page is loaded.
       locale: () => localeOf?.call() ?? locale,
       themeTokens: () => _themeTokens,
+      // One submission per plugin: whatever it last said, or a refusal with
+      // the measured contrast, the field and the bounds.
+      applyTheme: (pluginId, tokens) {
+        final refusal = _themeStore.apply(pluginId, tokens);
+        if (refusal == null) {
+          _themeRevision++;
+          notifyListeners();
+        }
+        return refusal;
+      },
     );
   }
 
@@ -602,6 +637,9 @@ class PluginProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (identical(PluginThemeStore.instance, _themeStore)) {
+      PluginThemeStore.instance = null;
+    }
     _eventsSub?.cancel();
     _client?.dispose();
     super.dispose();

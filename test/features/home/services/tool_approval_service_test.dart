@@ -51,6 +51,40 @@ void main() {
     },
   );
 
+  test('a grant releases only the calls recorded for its owner', () async {
+    final service = ToolApprovalService();
+    addTearDown(service.dispose);
+    final own = service.requestApproval(
+      toolCallId: 'own',
+      toolName: 'echo',
+      arguments: const {},
+      conversationId: 'a',
+      assistantId: 'a1',
+    );
+    final other = service.requestApproval(
+      toolCallId: 'other',
+      toolName: 'echo',
+      arguments: const {},
+      conversationId: 'a',
+      assistantId: 'a2',
+    );
+    // No owner at all is a claim too: it is what a group topic and a global
+    // conversation record, so a 1:1 grant must not reach it.
+    final ownerless = service.requestApproval(
+      toolCallId: 'ownerless',
+      toolName: 'echo',
+      arguments: const {},
+      conversationId: 'a',
+    );
+
+    service.approveConversationTools(conversationId: 'a', assistantId: 'a1');
+
+    expect((await own).approved, isTrue);
+    expect((await other).denyReason, 'context_changed');
+    expect((await ownerless).denyReason, 'context_changed');
+    expect(service.hasPending, isFalse);
+  });
+
   test(
     'two conversations sharing a placeholder id keep both Completers',
     () async {

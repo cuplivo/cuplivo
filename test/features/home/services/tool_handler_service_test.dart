@@ -8,6 +8,7 @@ import 'package:Cuplivo/core/models/image_context.dart';
 import 'package:Cuplivo/core/services/api/request_image_context.dart';
 import 'package:Cuplivo/core/services/api/tool_call_cancellation.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/core/services/conversation_tool_permissions.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcp_client/mcp_client.dart' as mcp;
@@ -768,6 +769,124 @@ void main() {
     }
   });
 
+  group('ToolHandlerService conversation ownership', () {
+    for (final (label, group) in [
+      ('a group topic', true),
+      ('a global conversation', false),
+    ]) {
+      testWidgets('$label owns no assistant, so its MCP call reaches the server', (
+        tester,
+      ) async {
+        final harness = await _pumpOwnershipHarness(
+          tester,
+          group: group,
+          ownerless: !group,
+        );
+        final conversationId = harness.chat.conversation.id;
+
+        final future = harness.handler('echo', const {
+          'city': 'Seattle',
+        }, toolCallId: 'ownerless-call');
+        await tester.pump();
+
+        final pending = harness.approval.pendingFor(
+          toolCallId: 'ownerless-call',
+          conversationId: conversationId,
+        );
+        expect(pending, isNotNull);
+        // The call is scoped to the conversation's owner, which is nobody here.
+        // Recording the assistant speaking this round is what failed every MCP
+        // call in a group as `context_changed`.
+        expect(pending!.assistantId, isNull);
+        expect(harness.mcp.calls, isEmpty);
+
+        harness.approval.approve(
+          'ownerless-call',
+          conversationId: conversationId,
+        );
+        final result = ClientToolResult.fromHandler(await future);
+        expect(result.metadata?['toolPermissionError'], isNull);
+        expect(result.content, 'srv-id:echo');
+        expect(harness.mcp.calls, [(serverId: 'srv-id', toolName: 'echo')]);
+      });
+    }
+
+    testWidgets(
+      'allow-all releases a pending group call instead of marking it stale',
+      (tester) async {
+        final harness = await _pumpOwnershipHarness(tester, group: true);
+
+        final future = harness.handler('echo', const {
+          'city': 'Seattle',
+        }, toolCallId: 'group-grant');
+        await tester.pump();
+        expect(harness.approval.hasPending, isTrue);
+
+        await ConversationToolPermissions.forChat(harness.chat).setMode(
+          'topic-1',
+          ToolPermissionMode.fullAccess,
+          approvals: harness.approval,
+        );
+
+        final result = ClientToolResult.fromHandler(await future);
+        expect(result.metadata?['toolPermissionError'], isNull);
+        expect(result.metadata?['toolPermission'], 'fullAccess');
+        expect(harness.mcp.calls, [(serverId: 'srv-id', toolName: 'echo')]);
+      },
+    );
+
+    testWidgets(
+      'a recovered chat keeps its stored owner while another assistant speaks',
+      (tester) async {
+        final harness = await _pumpOwnershipHarness(
+          tester,
+          group: false,
+          staleOwnerId: 'deleted-assistant',
+        );
+
+        final future = harness.handler('echo', const {
+          'city': 'Seattle',
+        }, toolCallId: 'recovered-call');
+        await tester.pump();
+
+        final pending = harness.approval.pendingFor(
+          toolCallId: 'recovered-call',
+          conversationId: 'conv-1',
+        );
+        expect(pending, isNotNull);
+        // The owner column was never rewritten, so it is still the deleted id;
+        // the fallback assistant only speaks the turn.
+        expect(pending!.assistantId, 'deleted-assistant');
+
+        harness.approval.approve('recovered-call', conversationId: 'conv-1');
+        final result = ClientToolResult.fromHandler(await future);
+        expect(result.metadata?['toolPermissionError'], isNull);
+        expect(result.content, 'srv-id:echo');
+      },
+    );
+
+    testWidgets(
+      'a 1:1 call is context_changed when the owner changes while it waits',
+      (tester) async {
+        final harness = await _pumpOwnershipHarness(tester, group: false);
+
+        final future = harness.handler('echo', const {
+          'city': 'Seattle',
+        }, toolCallId: 'owner-change');
+        await tester.pump();
+        expect(harness.approval.hasPending, isTrue);
+
+        harness.chat.switchOwner('another-owner');
+        await tester.pump();
+
+        final result = ClientToolResult.fromHandler(await future);
+        expect(result.metadata?['toolPermissionError'], 'context_changed');
+        expect(harness.mcp.calls, isEmpty);
+        expect(harness.approval.hasPending, isFalse);
+      },
+    );
+  });
+
   group('ToolHandlerService schema overrides', () {
     testWidgets(
       'applies search_web description override and leaves MCP tools unchanged',
@@ -894,6 +1013,130 @@ class _PermissionChat extends ChatService {
   @override
   Conversation? getConversation(String id) =>
       id == conversation.id ? conversation : null;
+
+  @override
+  Future<void> updateConversationExtras(
+    String id,
+    Map<String, dynamic> Function(Map<String, dynamic>) update, {
+    Conversation? expectedOwner,
+  }) async {
+    final current = getConversation(id);
+    if (current == null) return;
+    conversation = current.copyWith(extras: update(current.extras));
+    notifyListeners();
+  }
+
+  /// Moves the conversation to another owner the way the chat list does, so a
+  /// pending approval sees the change the moment it happens.
+  void switchOwner(String assistantId) {
+    conversation = conversation.copyWith(assistantId: assistantId);
+    notifyListeners();
+  }
+}
+
+/// One conversation, one speaker and one MCP server: the smallest tree in which
+/// a tool call's permission identity can be observed.
+class _OwnershipHarness {
+  _OwnershipHarness({
+    required this.chat,
+    required this.mcp,
+    required this.approval,
+    required this.handler,
+  });
+
+  final _PermissionChat chat;
+  final _RecordingMcpProvider mcp;
+  final ToolApprovalService approval;
+  final Future<Object?> Function(
+    String name,
+    Map<String, dynamic> args, {
+    String? toolCallId,
+  })
+  handler;
+}
+
+Future<_OwnershipHarness> _pumpOwnershipHarness(
+  WidgetTester tester, {
+  required bool group,
+  bool ownerless = false,
+  String? staleOwnerId,
+}) async {
+  final mcpProvider = _RecordingMcpProvider([
+    McpServerConfig(
+      id: 'srv-id',
+      enabled: true,
+      name: 'Test MCP',
+      transport: McpTransportType.http,
+      tools: [McpToolConfig(enabled: true, name: 'echo', needsApproval: true)],
+    ),
+  ]);
+  final assistants = AssistantProvider(
+    preferences: createBusinessTestPreferences(),
+  );
+  final toolSvc = McpToolService();
+  final settings = SettingsProvider(createBusinessTestPreferences());
+  final approval = ToolApprovalService();
+  addTearDown(mcpProvider.dispose);
+  addTearDown(assistants.dispose);
+  addTearDown(toolSvc.dispose);
+  addTearDown(settings.dispose);
+  addTearDown(approval.dispose);
+
+  await assistants.loaded;
+  await settings.loaded;
+  final speakerId = await assistants.addAssistant(name: 'Speaker');
+  await assistants.updateAssistant(
+    assistants.getById(speakerId)!.copyWith(mcpServerIds: const ['srv-id']),
+  );
+
+  final conversationId = group ? 'topic-1' : 'conv-1';
+  final chat = _PermissionChat(
+    Conversation(
+      id: conversationId,
+      title: group ? 'Topic' : 'Chat',
+      // What the conversation row actually holds: a group topic and a chat that
+      // predates any assistant binding both have no owner; a recovered chat keeps
+      // the deleted id it was written with.
+      assistantId: staleOwnerId ?? (group || ownerless ? null : speakerId),
+      extras: {if (group) Conversation.groupChatIdKey: 'g1'},
+    ),
+  );
+  addTearDown(chat.dispose);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ChatService>.value(value: chat),
+        ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+        ChangeNotifierProvider<McpProvider>.value(value: mcpProvider),
+        ChangeNotifierProvider<McpToolService>.value(value: toolSvc),
+      ],
+      child: const SizedBox.shrink(),
+    ),
+  );
+
+  final service = ToolHandlerService(
+    contextProvider: tester.element(find.byType(SizedBox)),
+  );
+  final speaker = assistants.getById(speakerId)!;
+  final snapshot = await service.captureMcpToolRoutes(
+    speaker,
+    conversationId: conversationId,
+  );
+  expect(snapshot.containsExposedName('echo'), isTrue);
+  final handler = service.buildToolCallHandler(
+    settings,
+    speaker,
+    approvalService: approval,
+    conversationId: conversationId,
+    mcpRouteSnapshot: snapshot,
+  );
+  expect(handler, isNotNull);
+  return _OwnershipHarness(
+    chat: chat,
+    mcp: mcpProvider,
+    approval: approval,
+    handler: handler!,
+  );
 }
 
 class _RecallChat extends ChatService {

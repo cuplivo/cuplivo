@@ -312,11 +312,50 @@
 两道都有守卫：`plugin_builtin_samples_test` 的 "every sample file ships and every sample folder is declared"
 遍历每个样例的每个子目录与每个文件，漏一处就红。`2c19d53ce` 就是两道都漏了（清单里还有它的失败输出）。
 
+## E. 插件创作工具链
+
+顺序是「先能装，再能写，最后能验」：没有安装入口，AI 写出来的插件没地方去。
+
+### E1. 安装入口：从文件夹 / zip 导入
+
+| | |
+|---|---|
+| 状态 | 未开始；**死代码**。`PluginCatalog.install(Directory)` 有实现，`lib/` 里**没有任何调用方**——用户今天能装的只有内置样例 |
+| 下一步 | 在 设置→插件 加「从文件夹安装」与「导入 .zip」；两者都只负责选路径，落到 `catalog.install()`；安装前走同一套清单校验与授权卡（新插件用 U2 的卡，升级走 `confirmPluginUpdate`） |
+| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录 |
+| 出处 | `plugin_catalog.dart`（`install(Directory)`）；`plugin_install_record.dart:28` 的 `creator` 来源从未被写过 |
+
+### E2. 内置安装的来源写成 `builtin`
+
+| | |
+|---|---|
+| 状态 | 未开始；小修。`plugin_catalog.dart:238` 装内置样例时记的是 `source: 'zip'` |
+| 下一步 | 改成 `'builtin'`，与 E1 的两种来源一起把 `PluginInstallSource` 的三个值都用上；有测试断言来源可读 |
+| 验收 | 装一个内置样例后，安装记录里写的是 `builtin`；`creator` 与 `folder` 在 E1/E3 里出现 |
+| 出处 | `plugin_catalog.dart:238`；`plugin_install_record.dart:28` |
+
+### E3. creator mode：让 AI 写插件
+
+| | |
+|---|---|
+| 状态 | 未开始；**只有设计，没有实现**。U-Creator 定过「4 个工具 + 提示注入，关掉就不污染上下文」，但仓库里只有 `skill-creator` 与 `visualize` 两个 skill，没有 plugin-creator；`creator-mode.md` 是 Lua 时代写的 |
+| 下一步 | ① 按 WebView 重写 `creator-mode.md`（清单、文档、桥、GenUI 各一份最小示例）；② 4 个工具：列出已装插件、读一个插件的文件、写/改文件、校验清单；③ 一个本地工具开关，关掉时这 4 个工具与提示都不出现 |
+| 验收 | 关着时上下文里没有任何 creator 提示；打开后 AI 能新建一个只含 `plugin.json` + `main.js` 的插件并通过 E1 装上 |
+| 出处 | `rounds/decisions.md` U-Creator；`docs/design/plugin-system/creator-mode.md`（旧版） |
+
+### E4. 验：改完能刷新
+
+| | |
+|---|---|
+| 状态 | 未开始；与 E1/E3 同批 |
+| 下一步 | 插件目录变化后能重新扫描（`catalog.scan`）并让列表与运行时跟上；文件改动不需要重启 app |
+| 验收 | 改 `main.js` → 面板里立刻是新行为；新增一个文件 → 列表里出现 |
+| 出处 | `plugin_provider.dart` 的 `refresh`；`plugin_catalog.dart` 的 `scan` |
+
 ## 下一步做哪一件
 
-**A10（`workspace` 入口形态）。** 理由：它是唯一一处「一个动作解锁三个样例」的地方，复用已经跑通的整窗 WebView，
-不碰数据库，也不改任何已有槽位的语义；做完之后 `cpl-mini-phone` 当天可装可看，`cpl-abyss` 与 `cpl-chinese-checkers`
-则分别等 A8 与 A11 —— 排在它后面的都不具备这个杠杆。
+**E1（安装入口）。** 理由：A10 已经把"打开"这条路打通，但今天能被打开的插件只有内置样例——`install(Directory)`
+写好了却没人调用。没有这一步，E3 让 AI 写出来的插件无处安放；有了它，E3 才有意义，E4 才有东西可验。
 
 ## 流程约定
 

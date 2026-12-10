@@ -1737,10 +1737,11 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   ),
                 ),
                 Expanded(child: list),
-                // The sync strip belongs to the list's lower seam: below the
+                // The sync entry belongs to the list's lower seam: below the
                 // conversations, above the update card and the user bar. Not a
-                // SidebarBlock, so the user's order cannot move it; it renders
-                // nothing when no session runs, which keeps the idle height.
+                // SidebarBlock, so the user's order cannot move it. It is
+                // resident (ADR-0023): it renders nothing only when there is no
+                // paired device or the user switched it off.
                 SyncSidebarEntrySlot(
                   enabled: settings.showSidebarSyncEntry,
                   desktop: true,

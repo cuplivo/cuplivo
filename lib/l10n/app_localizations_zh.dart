@@ -19655,6 +19655,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storageSpaceSubLogsSync => '同步日志';
 
   @override
+  String get syncLogFileChanged => '日志已变化，点此重新加载';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -40429,6 +40432,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get storageSpaceSubLogsSync => '同步日志';
+
+  @override
+  String get syncLogFileChanged => '日志已变化，点此重新加载';
 
   @override
   String get lanSyncSyncNow => '立即同步';
@@ -61274,6 +61280,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get storageSpaceSubLogsSync => '同步日誌';
+
+  @override
+  String get syncLogFileChanged => '日誌已變更，點此重新載入';
 
   @override
   String get lanSyncSyncNow => '立即同步';

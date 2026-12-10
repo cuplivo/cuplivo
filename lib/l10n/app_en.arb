@@ -27049,6 +27049,10 @@
   "@storageSpaceSubLogsSync": {
   "description": "Storage page subcategory for logs/sync_logs*.txt."
 },
+  "syncLogFileChanged": "Log changed. Tap to reload.",
+  "@syncLogFileChanged": {
+  "description": "Shown when a log file rotated while an older page was being loaded; tapping reloads the page."
+},
   "lanSyncSyncNow": "Sync now",
   "@lanSyncSyncNow": {
     "description": "Button on a paired device card that starts a sync immediately."

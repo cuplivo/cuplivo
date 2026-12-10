@@ -235,6 +235,7 @@ class _SessionBuilder {
 
   void mergeEnded(Map<String, dynamic> event) {
     mergeStarted(event);
+    endedAt = _time(event['at']) ?? endedAt;
     result = event['result'] as String?;
     durationMs = (event['ms'] as num?)?.toInt();
     final rawPhases = event['phases'];

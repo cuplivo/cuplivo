@@ -18,6 +18,7 @@ import '../../../utils/avatar_cache.dart';
 import '../logging/flutter_logger.dart';
 import '../media/media_generation_runner.dart';
 import '../network/request_logger.dart';
+import '../sync/sync_session_log.dart';
 import '../sandbox/rootfs_disk_usage.dart';
 import '../workspace/workspace_session_sync.dart';
 import 'storage_attachment_usage.dart';
@@ -930,6 +931,12 @@ abstract final class StorageUsageService {
     } catch (_) {}
     try {
       if (requestOn) await RequestLogger.setEnabled(false);
+    } catch (_) {}
+    // The sync log has no toggle: close its writer so the delete does not
+    // succeed against an unlinked inode the sink still holds. The next session
+    // write reopens the file.
+    try {
+      await SyncSessionFileLogger.closeAll();
     } catch (_) {}
 
     try {

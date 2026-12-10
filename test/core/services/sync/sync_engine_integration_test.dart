@@ -23,6 +23,7 @@ import 'package:Cuplivo/core/services/sync/sync_engine.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
+import 'package:Cuplivo/core/services/sync/sync_session_log.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
@@ -578,6 +579,62 @@ class _LoopbackTransport implements SyncTransport {
       paths[address] ?? const SyncTunnelPath(isDirect: true, latencyMs: 7);
 }
 
+class _EndedRecord {
+  const _EndedRecord({
+    required this.trace,
+    required this.report,
+    required this.phases,
+    required this.stoppedAt,
+  });
+
+  final SyncSessionTrace trace;
+  final SyncSessionReport report;
+  final Map<SyncSessionPhase, Duration> phases;
+  final SyncSessionPhase? stoppedAt;
+}
+
+/// A logger that keeps what the engine handed it, so a test can assert the
+/// record the file would receive without writing one.
+class _RecordingSessionLogger implements SyncSessionLogger {
+  final List<SyncSessionTrace> starts = [];
+  final List<_EndedRecord> ends = [];
+  final List<String> failures = [];
+
+  @override
+  void started(SyncSessionTrace trace) => starts.add(trace);
+
+  @override
+  void ended(
+    SyncSessionTrace trace, {
+    required SyncSessionReport report,
+    required Map<SyncSessionPhase, Duration> phases,
+    required SyncSessionPhase? stoppedAt,
+    required DateTime at,
+  }) {
+    ends.add(
+      _EndedRecord(
+        trace: trace,
+        report: report,
+        phases: phases,
+        stoppedAt: stoppedAt,
+      ),
+    );
+  }
+
+  @override
+  void failed({
+    required String peerId,
+    required String peerName,
+    required String reason,
+    required DateTime at,
+  }) {
+    failures.add(reason);
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
 /// One device: its own sync directory, database, chat and business stores, and
 /// its own listener.
 class _Side {
@@ -592,6 +649,7 @@ class _Side {
     this.sessionStallWindow,
     this.pageBytes = kSyncPageBytes,
     this.now,
+    this.sessionLog,
   });
 
   final String label;
@@ -644,6 +702,11 @@ class _Side {
   /// This side's wall clock, when a test needs to move time instead of waiting
   /// for it. Null means the production `DateTime.now`.
   final DateTime Function()? now;
+
+  /// Where sessions are recorded; null means logging off, which is what most
+  /// tests want (no file on disk), and the tests that assert the record hand in
+  /// a recorder.
+  final SyncSessionLogger? sessionLog;
 
   late final Directory dir;
   late final AppDatabase database;
@@ -990,6 +1053,7 @@ class _Side {
       // *this* device moved while answering the peer's session. Kept so a test
       // can read the card the answering side would show, summary included.
       onResponderSession: (peer, report) => responderReport = report,
+      sessionLog: sessionLog,
       yieldedSessionTtl: yieldedSessionTtl,
       sessionIdleTtl: sessionIdleTtl,
       sessionStallWindow: sessionStallWindow ?? kSyncSessionStallWindow,
@@ -7391,4 +7455,73 @@ void main() {
       expect(await b.workspaceFileContent('w1', 'a.txt'), isNull);
     },
   );
+
+  test('a cancelled session records the phase it stopped in', () async {
+    final recorder = _RecordingSessionLogger();
+    final inside = Completer<void>();
+    final gate = Completer<void>();
+    final a = _Side('a');
+    final b = _Side('b', sessionLog: recorder);
+    await a.start(root);
+    await b.start(
+      root,
+      midFetchRead: (_) async {
+        inside.complete();
+        await gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+    await _seedConversation(b, id: 'conv-b', contents: ['from b']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await inside.future;
+    await b.engine.cancelSession(a.identity.deviceId);
+    gate.complete();
+    await round.timeout(const Duration(seconds: 10));
+    await waitUntil(
+      () async => recorder.ends.isNotEmpty,
+      what: 'the answering session\'s ended record',
+    );
+
+    expect(recorder.starts, hasLength(1));
+    expect(recorder.ends, hasLength(1));
+    final end = recorder.ends.single;
+    expect(end.report.cancelled, isTrue);
+    expect(
+      end.stoppedAt,
+      isNotNull,
+      reason: 'the detail page\'s "stopped at" fact reads this',
+    );
+    final total = end.phases.values.fold(
+      Duration.zero,
+      (sum, phase) => sum + phase,
+    );
+    expect(
+      total,
+      greaterThan(Duration.zero),
+      reason: 'the phase bar needs measured time, not zeros',
+    );
+  });
+
+  test('a refused hello is a folded attempt, not a session', () async {
+    final recorder = _RecordingSessionLogger();
+    final a = _Side('a', sessionLog: recorder);
+    final b = _Side('b', newerSchema: true);
+    await a.start(root);
+    await b.start(root);
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+    expect(report.refusal, SyncRefusalReason.peerSchemaNewer);
+    expect(
+      recorder.starts,
+      isEmpty,
+      reason: 'the trace opens only after the schema gate',
+    );
+    expect(recorder.ends, isEmpty);
+    expect(recorder.failures, [SyncLogResult.refused]);
+  });
 }

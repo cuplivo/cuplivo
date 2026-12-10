@@ -90,6 +90,7 @@ class _SyncLogFilePageState extends State<SyncLogFilePage> {
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = false;
+  bool _stale = false;
   int _loadGen = 0;
   SyncLogTailCursor _cursor = const SyncLogTailCursor();
   final List<SyncLogEntry> _entries = [];
@@ -107,6 +108,7 @@ class _SyncLogFilePageState extends State<SyncLogFilePage> {
       _loading = true;
       _loadingMore = false;
       _hasMore = false;
+      _stale = false;
       _cursor = const SyncLogTailCursor();
       _entries.clear();
       _indexById.clear();
@@ -130,10 +132,6 @@ class _SyncLogFilePageState extends State<SyncLogFilePage> {
       if (!mounted || gen != _loadGen) return;
       setState(() {
         for (final entry in page.entries) {
-          // A superseded round never heard the peer's hello: it is not a
-          // session, and the log keeps it only so its start is not mistaken for
-          // a crash.
-          if (entry.result == 'superseded') continue;
           final id = entry.sessionId;
           if (id != null && _indexById.containsKey(id)) {
             final index = _indexById[id]!;
@@ -156,6 +154,9 @@ class _SyncLogFilePageState extends State<SyncLogFilePage> {
       setState(() {
         _loading = false;
         _loadingMore = false;
+        // Rotation replaced the file under the cursor. Rather than silently
+        // stopping, the page says so and offers the reload.
+        _stale = true;
       });
     }
   }
@@ -196,6 +197,17 @@ class _SyncLogFilePageState extends State<SyncLogFilePage> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _stale
+          ? Center(
+              child: TextButton(
+                onPressed: _load,
+                child: Text(
+                  l10n.syncLogFileChanged,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.62)),
+                ),
+              ),
+            )
           : _entries.isEmpty && !_hasMore
           ? Center(
               child: Text(
@@ -409,10 +421,6 @@ class SyncLogDetailPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final isDark = theme.brightness == Brightness.dark;
     final phases = _phaseOrder(entry.phases.keys);
-    final totalMs = phases.fold<int>(
-      0,
-      (sum, phase) => sum + entry.phases[phase]!,
-    );
     final header = [
       syncLogResultLabel(l10n, entry.result),
       if (entry.durationMs != null) syncLogDuration(l10n, entry.durationMs!),
@@ -571,17 +579,6 @@ class SyncLogDetailPage extends StatelessWidget {
               ),
             ),
           ),
-          if (totalMs > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                '${entry.role} · ${entry.sessionId ?? ''}',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: cs.onSurface.withValues(alpha: 0.32),
-                ),
-              ),
-            ),
         ],
       ),
     );

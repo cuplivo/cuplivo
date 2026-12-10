@@ -20960,6 +20960,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get storageSpaceSubLogsSync => 'Eşitleme günlükleri';
 
   @override
+  String get syncLogFileChanged =>
+      'Günlük değişti. Yeniden yüklemek için dokunun.';
+
+  @override
   String get lanSyncSyncNow => 'Şimdi eşitle';
 
   @override

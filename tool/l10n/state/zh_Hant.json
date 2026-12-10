@@ -6348,5 +6348,6 @@
   "syncLogNextRetry": "1027f51ce847744cbae6f02db6db911600e72fb0a00e9b9ab4e79dfd25a5325b",
   "syncLogNextRepair": "3c26327947c5a6349906387799f664fda43a03707e5c9588f87d020bab9dfa28",
   "syncLogNextNothing": "bd079f6c50cef2a8bf9e99c5a9e6a5f6517145ca11acc8cc18917169cd6f0e6c",
-  "storageSpaceSubLogsSync": "a55b695a4b3f8d968604e2572e78ca2b60533f082c186bb6abb6d4affb194b93"
+  "storageSpaceSubLogsSync": "a55b695a4b3f8d968604e2572e78ca2b60533f082c186bb6abb6d4affb194b93",
+  "syncLogFileChanged": "9476c6f450a3681542effd303b8ff23ff822f3002fb4f20caf22a7fe6f839570"
 }

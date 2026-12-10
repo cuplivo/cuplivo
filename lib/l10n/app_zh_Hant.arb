@@ -6021,6 +6021,7 @@
   "syncLogNextRepair": "重新配對後才能同步",
   "syncLogNextNothing": "—",
   "storageSpaceSubLogsSync": "同步日誌",
+  "syncLogFileChanged": "日誌已變更，點此重新載入",
   "lanSyncSyncNow": "立即同步",
   "lanSyncOnline": "線上",
   "lanSyncOnlineFromSession": "線上——上次同步成功連上",

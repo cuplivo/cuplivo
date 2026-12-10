@@ -6021,6 +6021,7 @@
   "syncLogNextRepair": "Eşleştirme yenilenmeli",
   "syncLogNextNothing": "—",
   "storageSpaceSubLogsSync": "Eşitleme günlükleri",
+  "syncLogFileChanged": "Günlük değişti. Yeniden yüklemek için dokunun.",
   "lanSyncSyncNow": "Şimdi eşitle",
   "lanSyncOnline": "Çevrimiçi",
   "lanSyncOnlineFromSession": "Çevrimiçi — son eşitleme bağlandı",

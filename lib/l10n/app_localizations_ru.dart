@@ -21209,6 +21209,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get storageSpaceSubLogsSync => 'Журнал синхронизации';
 
   @override
+  String get syncLogFileChanged => 'Журнал изменился. Нажмите, чтобы обновить.';
+
+  @override
   String get lanSyncSyncNow => 'Синхронизировать';
 
   @override

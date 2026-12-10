@@ -20222,6 +20222,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get storageSpaceSubLogsSync => '동기화 로그';
 
   @override
+  String get syncLogFileChanged => '로그가 변경되었습니다. 눌러서 새로고침하세요.';
+
+  @override
   String get lanSyncSyncNow => '지금 동기화';
 
   @override

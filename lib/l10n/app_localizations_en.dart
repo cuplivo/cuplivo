@@ -20846,6 +20846,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSpaceSubLogsSync => 'Sync logs';
 
   @override
+  String get syncLogFileChanged => 'Log changed. Tap to reload.';
+
+  @override
   String get lanSyncSyncNow => 'Sync now';
 
   @override

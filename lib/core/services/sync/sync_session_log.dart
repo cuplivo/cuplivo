@@ -92,7 +92,19 @@ class SyncSessionFileLogger implements SyncSessionLogger {
             activeFileName: activeFileName,
             rotatedFilePrefix: rotatedFilePrefix,
           ),
-      repeatWindow = repeatWindow ?? kSyncFailureLogRepeat;
+      repeatWindow = repeatWindow ?? kSyncFailureLogRepeat {
+    _instances.add(this);
+  }
+
+  static final Set<SyncSessionFileLogger> _instances = {};
+
+  /// Closes every open writer, so "clear logs" deletes the file instead of
+  /// leaving a handle on an unlinked inode. The next session write reopens it.
+  static Future<void> closeAll() async {
+    for (final logger in List<SyncSessionFileLogger>.of(_instances)) {
+      await logger.close();
+    }
+  }
 
   static const String activeFileName = 'sync_logs.txt';
   static const String rotatedFilePrefix = 'sync_logs_';
@@ -129,17 +141,10 @@ class SyncSessionFileLogger implements SyncSessionLogger {
     required SyncSessionPhase? stoppedAt,
     required DateTime at,
   }) {
-    final result = resultOf(report);
-    if (_isFoldable(result)) {
-      failed(
-        peerId: trace.peerId,
-        peerName: trace.peerName,
-        reason: result,
-        at: at,
-      );
-    } else {
-      _streaks.removeWhere((key, _) => key.startsWith('${trace.peerId}\u0000'));
-    }
+    // A session writes exactly one `e`, whatever its result: `f` is for
+    // attempts that never became sessions (no hello), and folding a failed
+    // session into one of those would show it twice and count it as an attempt.
+    _streaks.removeWhere((key, _) => key.startsWith('${trace.peerId}\u0000'));
     _enqueue({
       't': 'e',
       'id': trace.id,
@@ -147,7 +152,7 @@ class SyncSessionFileLogger implements SyncSessionLogger {
       'peer': trace.peerId,
       'name': trace.peerName,
       'role': trace.role,
-      'result': result,
+      'result': resultOf(report) ?? SyncLogResult.failed,
       'ms': at.difference(trace.startedAt).inMilliseconds,
       if (phases.isNotEmpty)
         'phases': [
@@ -206,8 +211,13 @@ class SyncSessionFileLogger implements SyncSessionLogger {
     });
   }
 
+  /// Waits for every queued line to reach the file, without closing it. A test
+  /// needs this to observe a write before the sink is closed.
+  Future<void> flush() => _queue;
+
   @override
   Future<void> close() async {
+    _instances.remove(this);
     await _queue;
     await _file.close();
   }
@@ -246,8 +256,6 @@ abstract final class SyncLogResult {
   static const timeout = 'timeout';
   static const identity = 'identity';
   static const refused = 'refused';
-  static const busy = 'busy';
-  static const superseded = 'superseded';
   static const failed = 'failed';
 
   /// Results that describe a failure worth folding into one row. A cancellation,
@@ -258,14 +266,16 @@ abstract final class SyncLogResult {
   };
 }
 
-String resultOf(SyncSessionReport report) {
+/// The log's result for [report], or null when the report is not something the
+/// log records: a busy refusal and a superseded round never became sessions and
+/// are not failures, so they write nothing.
+String? resultOf(SyncSessionReport report) {
   if (report.cancelled) return SyncLogResult.cancelled;
   if (report.success) return SyncLogResult.ok;
   if (report.refusal != null) {
     return switch (report.refusal!) {
       SyncRefusalReason.identityMismatch => SyncLogResult.identity,
-      SyncRefusalReason.busy => SyncLogResult.busy,
-      SyncRefusalReason.superseded => SyncLogResult.superseded,
+      SyncRefusalReason.busy || SyncRefusalReason.superseded => null,
       _ => SyncLogResult.refused,
     };
   }
@@ -276,8 +286,6 @@ String resultOf(SyncSessionReport report) {
     SyncFailureReason.internal || null => SyncLogResult.failed,
   };
 }
-
-bool _isFoldable(String result) => SyncLogResult.isFoldable(result);
 
 /// How often a repeated failure may be appended.
 ///

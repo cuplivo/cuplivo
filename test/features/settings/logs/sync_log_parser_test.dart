@@ -155,6 +155,56 @@ void main() {
     expect(SyncLogResult.isFoldable(SyncLogResult.ok), isFalse);
   });
 
+  test(
+    'a failed session writes one ended line, not a fold plus a session',
+    () async {
+      final t = trace();
+      logger.started(t);
+      logger.ended(
+        t,
+        report: const SyncSessionReport(
+          success: false,
+          summary: 'unreachable',
+          failure: SyncFailureReason.unreachable,
+        ),
+        phases: const {},
+        stoppedAt: SyncSessionPhase.connecting,
+        at: DateTime(2026, 12, 10, 14, 0, 1),
+      );
+      await logger.close();
+
+      final lines = await file.readAsLines();
+      expect(lines, hasLength(2), reason: 'one started, one ended');
+      expect(lines.where((line) => jsonDecode(line)['t'] == 'f'), isEmpty);
+      final page = await SyncLogTailReader.readPage(file: file);
+      expect(page.entries.single.isFolded, isFalse);
+      expect(page.entries.single.result, SyncLogResult.unreachable);
+    },
+  );
+
+  test('busy and superseded reports are not log results', () {
+    expect(
+      resultOf(
+        const SyncSessionReport(
+          success: false,
+          summary: 'refused:busy',
+          refusal: SyncRefusalReason.busy,
+        ),
+      ),
+      isNull,
+    );
+    expect(
+      resultOf(
+        const SyncSessionReport(
+          success: false,
+          summary: 'superseded',
+          refusal: SyncRefusalReason.superseded,
+        ),
+      ),
+      isNull,
+    );
+  });
+
   test('no address and no exception text ever reaches the file', () async {
     // The report's summary is exactly where an exception would arrive, and this
     // one carries a capability-shaped string.

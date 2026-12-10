@@ -6021,6 +6021,7 @@
   "syncLogNextRepair": "다시 페어링해야 동기화됩니다",
   "syncLogNextNothing": "—",
   "storageSpaceSubLogsSync": "동기화 로그",
+  "syncLogFileChanged": "로그가 변경되었습니다. 눌러서 새로고침하세요.",
   "lanSyncSyncNow": "지금 동기화",
   "lanSyncOnline": "온라인",
   "lanSyncOnlineFromSession": "온라인 — 마지막 동기화에서 연결됨",

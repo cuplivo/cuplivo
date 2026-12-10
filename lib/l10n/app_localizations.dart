@@ -36252,6 +36252,12 @@ abstract class AppLocalizations {
   /// **'Sync logs'**
   String get storageSpaceSubLogsSync;
 
+  /// Shown when a log file rotated while an older page was being loaded; tapping reloads the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Log changed. Tap to reload.'**
+  String get syncLogFileChanged;
+
   /// Button on a paired device card that starts a sync immediately.
   ///
   /// In en, this message translates to:

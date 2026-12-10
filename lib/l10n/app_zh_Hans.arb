@@ -7368,6 +7368,7 @@
   "syncLogNextRepair": "重新配对后才能同步",
   "syncLogNextNothing": "—",
   "storageSpaceSubLogsSync": "同步日志",
+  "syncLogFileChanged": "日志已变化，点此重新加载",
   "lanSyncSyncNow": "立即同步",
   "lanSyncOnline": "在线",
   "lanSyncOnlineFromSession": "在线——上次同步成功连上",

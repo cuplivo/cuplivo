@@ -6021,6 +6021,7 @@
   "syncLogNextRepair": "Переподключите устройство",
   "syncLogNextNothing": "—",
   "storageSpaceSubLogsSync": "Журнал синхронизации",
+  "syncLogFileChanged": "Журнал изменился. Нажмите, чтобы обновить.",
   "lanSyncSyncNow": "Синхронизировать",
   "lanSyncOnline": "В сети",
   "lanSyncOnlineFromSession": "В сети — последняя синхронизация подключилась",

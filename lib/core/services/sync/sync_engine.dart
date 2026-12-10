@@ -552,12 +552,12 @@ class SyncEngine implements SyncServerHandler {
     if (log == null || trace == null) return;
     owner.trace = null;
     final at = now();
-    owner.closePhases(at);
+    final stoppedAt = owner.closePhases(at);
     log.ended(
       trace,
       report: report,
       phases: Map<SyncSessionPhase, Duration>.of(owner.phaseDurations),
-      stoppedAt: owner.currentPhase,
+      stoppedAt: stoppedAt,
       at: at,
     );
   }
@@ -648,8 +648,15 @@ class SyncEngine implements SyncServerHandler {
     // on: closing each round is the same stop a user cancel performs, so the
     // initiator's own unwind runs (keeping what it had acknowledged) instead of
     // leaving an await on a socket nobody serves.
+    // A service stop is a cancellation, not a crash: every live session gets its
+    // `ended` line here, with the phase it was in, so the log never reports an
+    // orderly stop as a killed process.
     for (final round in _initiatorRounds.values) {
+      _closeSessionLog(round, _cancelledReport());
       round.cancel();
+    }
+    for (final session in _sessions.values) {
+      _closeSessionLog(session, _cancelledReport());
     }
     _initiatorRounds.clear();
     await server.stop();
@@ -816,7 +823,7 @@ class SyncEngine implements SyncServerHandler {
     Future<SyncSessionReport> finish(SyncSessionReport report) async {
       if (round.trace == null) {
         final reason = resultOf(report);
-        if (SyncLogResult.isFoldable(reason)) {
+        if (reason != null && SyncLogResult.isFoldable(reason)) {
           sessionLog?.failed(
             peerId: peer.deviceId,
             peerName: peer.displayName,
@@ -1133,16 +1140,6 @@ class SyncEngine implements SyncServerHandler {
         );
       }
       final peerHello = hello.hello!;
-      // The peer accepted: a real session begins here, and a process that dies
-      // after this line leaves the `started` with no `ended` — the trace this
-      // log exists to keep.
-      round.trace = _openSessionLog(
-        peerId: peer.deviceId,
-        peerName: peer.displayName,
-        role: 'initiator',
-        startedAt: round.startedAt,
-        path: round.path,
-      );
       // Yellow-flag clock divergence (slice 5): informational only, the
       // session proceeds regardless.
       final clockSkewMs = _clockSkewMs(myClockUs, peerHello.clockUs);
@@ -1158,6 +1155,16 @@ class SyncEngine implements SyncServerHandler {
           peer: peer,
         );
       }
+      // The peer accepted: a real session begins here, and a process that dies
+      // after this line leaves the `started` with no `ended` — the trace this
+      // log exists to keep.
+      round.trace = _openSessionLog(
+        peerId: peer.deviceId,
+        peerName: peer.displayName,
+        role: 'initiator',
+        startedAt: round.startedAt,
+        path: round.path,
+      );
       // Both manifests are in hand and the peer answered: this is the beat the
       // label can honestly call "comparing data". It must not be set any
       // earlier — the hello round trip is where a silent address spends its
@@ -5599,12 +5606,14 @@ abstract class _ProgressOwner {
     _phaseSince = at;
   }
 
-  /// Closes the running phase at [at]; idempotent, so a session that ends twice
-  /// (a finalize racing a sweep) does not double-count.
-  void closePhases(DateTime at) {
+  /// Closes the running phase at [at] and returns it — the phase the session
+  /// stopped in, for the log's "stopped at" fact. Idempotent, so a session that
+  /// ends twice (a finalize racing a sweep) does not double-count and returns
+  /// null the second time.
+  SyncSessionPhase? closePhases(DateTime at) {
     final phase = _phase;
     final since = _phaseSince;
-    if (phase == null || since == null) return;
+    if (phase == null || since == null) return null;
     phaseDurations.update(
       phase,
       (value) => value + at.difference(since),
@@ -5612,6 +5621,7 @@ abstract class _ProgressOwner {
     );
     _phase = null;
     _phaseSince = null;
+    return phase;
   }
 
   /// Whether the user's cancellation is still unwinding this session.

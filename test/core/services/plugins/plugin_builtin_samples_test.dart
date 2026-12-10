@@ -26,7 +26,12 @@ void main() {
     }
   });
 
-  for (final id in <String>['cpl-hello', 'cpl-new-words', 'cpl-token-ratio']) {
+  for (final id in <String>[
+    'cpl-abyss',
+    'cpl-hello',
+    'cpl-new-words',
+    'cpl-token-ratio',
+  ]) {
     group(id, () {
       late PluginManifest manifest;
 
@@ -62,8 +67,14 @@ void main() {
         );
       });
 
-      test('declares the slots it claims to contribute', () {
-        expect(manifest.slots, isNotEmpty);
+      test('contributes something: slots, or a theme', () {
+        // A theme plugin contributes no slot at all — it only hands the host a
+        // palette. Everything else must name at least one slot, or the sample
+        // would install and do nothing.
+        final themeOnly = manifest.has(PluginCapabilities.theme);
+        if (!themeOnly) {
+          expect(manifest.slots, isNotEmpty);
+        }
         for (final slot in manifest.slots) {
           expect(slot.slot, isNotEmpty);
         }
@@ -162,7 +173,10 @@ void main() {
     final missingFiles = <String>[];
     for (final id in index.keys) {
       final folder = Directory(p.join(root.path, id));
-      for (final entity in folder.listSync(recursive: true, followLinks: false)) {
+      for (final entity in folder.listSync(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (entity is! File) continue;
         final relative = p.posix.joinAll(
           p.split(p.relative(entity.path, from: folder.path)),
@@ -178,13 +192,15 @@ void main() {
     expect(
       missingAssets,
       isEmpty,
-      reason: 'add these to pubspec.yaml under assets: — Flutter does not '
+      reason:
+          'add these to pubspec.yaml under assets: — Flutter does not '
           'recurse into a directory',
     );
     expect(
       missingFiles,
       isEmpty,
-      reason: 'add these to builtin/index.json — install copies only the files '
+      reason:
+          'add these to builtin/index.json — install copies only the files '
           'named there',
     );
   });

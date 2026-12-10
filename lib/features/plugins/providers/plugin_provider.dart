@@ -350,6 +350,7 @@ class PluginProvider extends ChangeNotifier {
       ];
       available = availableList;
       await _refreshUsageRecipients();
+      await _warmThemePlugins(installedList);
       _listenToGenerationEvents();
       error = null;
     } catch (failure) {
@@ -498,6 +499,26 @@ class PluginProvider extends ChangeNotifier {
     // Slots read their cadence from `installed`; a session that never opens
     // Settings must still get it, or every footer renders once and freezes.
     await refresh();
+  }
+
+  /// Starts the page of every enabled theme plugin.
+  ///
+  /// A theme plugin contributes no slot and no panel, so nothing would ever ask
+  /// for its document — and a plugin's entry only runs when its document loads.
+  /// Without this its `applyTheme` would never be called and the plugin would
+  /// install to no effect. The pool still bounds how many pages stay alive.
+  Future<void> _warmThemePlugins(List<PluginSummary> list) async {
+    final client = _client;
+    if (client == null) return;
+    for (final summary in list) {
+      if (!summary.enabled || summary.broken) continue;
+      if (!summary.capabilities.contains(PluginCapabilities.theme)) continue;
+      try {
+        await client.prepare(summary.id);
+      } catch (error) {
+        debugPrint('plugin ${summary.id}: theme start failed: $error');
+      }
+    }
   }
 
   /// Recomputes which plugins asked for usage events. Also the moment the

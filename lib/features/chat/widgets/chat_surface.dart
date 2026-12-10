@@ -26,8 +26,18 @@ _chatSurfaceStyleSelection(BuildContext context, ChatBubbleStyleTarget target) {
       ({ChatMessageBackgroundStyle style, ChatBubbleStyleOverrides overrides})
     >((s) {
       final own = s.chatBubbleStyleOverridesFor(target);
+      // A theme needs a surface to paint. If the user never picked one, the
+      // bubble for *this role* draws solid — roles the plugin said nothing
+      // about keep the app's own look, so a plugin that themes only the
+      // assistant never restyles the user's bubbles.
+      final style =
+          s.chatMessageBackgroundStyle ==
+                  ChatMessageBackgroundStyle.defaultStyle &&
+              plugin != null
+          ? ChatMessageBackgroundStyle.solid
+          : s.chatMessageBackgroundStyle;
       return (
-        style: s.chatMessageBackgroundStyle,
+        style: style,
         // The user's explicit choice wins field by field; the plugin fills
         // whatever they left alone.
         overrides: own.withFallback(plugin ?? const ChatBubbleStyleOverrides()),

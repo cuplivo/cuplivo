@@ -244,6 +244,44 @@ void main() {
     expect(() => PluginManifest.fromJson(noCapability), throwsFormatException);
   });
 
+  test('a page opens either in a panel or in a workspace, exactly one', () {
+    Map<String, dynamic> withPage(List<String> capabilities) =>
+        <String, dynamic>{
+          'schema': 1,
+          'id': 'cpl-page',
+          'name': 'Page',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': capabilities,
+          'ui': 'ui/index.html',
+        };
+
+    expect(
+      PluginManifest.fromJson(withPage(<String>['panel', 'storage'])).ui,
+      'ui/index.html',
+    );
+    expect(
+      PluginManifest.fromJson(
+        withPage(<String>['workspace', 'storage']),
+      ).has(PluginCapabilities.workspace),
+      isTrue,
+    );
+    // Both: the same document would be reachable two ways, which is exactly
+    // the shape that made every page full-window by accident.
+    expect(
+      () => PluginManifest.fromJson(withPage(<String>['panel', 'workspace'])),
+      throwsFormatException,
+    );
+    // Neither: the page would ship unreachable.
+    expect(
+      () => PluginManifest.fromJson(withPage(<String>['storage'])),
+      throwsFormatException,
+    );
+  });
+
   test('gates the background interval behind its capability', () {
     final withoutCapability = validJson()..['backgroundIntervalSeconds'] = 60;
     expect(

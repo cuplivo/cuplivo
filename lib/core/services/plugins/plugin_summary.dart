@@ -49,6 +49,11 @@ class PluginSummary {
   /// open it directly and the row grows a ⚙ for management.
   final bool hasPanel;
 
+  /// Where a page opens: full-window on its own route (`workspace`) rather than
+  /// inside the settings pane (`panel`). The manifest allows exactly one, so a
+  /// page with neither flag cannot reach the row.
+  bool get hasWorkspace => capabilities.contains(PluginCapabilities.workspace);
+
   /// The capability set from the manifest; the consent card lists exactly
   /// these, and the detail page later reports the same set as granted.
   final List<String> capabilities;

@@ -6,6 +6,16 @@ import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PluginManifest manifestWith(List<String> capabilities) {
+  // A page opens in exactly one of `panel` / `workspace`, so a list holding
+  // both (the frozen set) drops the panel one: this helper is about the gate,
+  // not about the page rule, which has its own test.
+  final caps = capabilities.contains(PluginCapabilities.workspace) &&
+          capabilities.contains(PluginCapabilities.panel)
+      ? <String>[
+          for (final c in capabilities)
+            if (c != PluginCapabilities.panel) c,
+        ]
+      : capabilities;
   final json = <String, dynamic>{
     'schema': 1,
     'id': 'dev.test.gate',
@@ -15,11 +25,9 @@ PluginManifest manifestWith(List<String> capabilities) {
     'api': 1,
     'runtime': 'js',
     'entry': 'main.js',
-    'capabilities': capabilities,
-    // Two capabilities carry a structural requirement of their own.
-    if (capabilities.contains(PluginCapabilities.workspace))
-      'ui': 'ui/index.html',
-    if (capabilities.contains(PluginCapabilities.background))
+    'capabilities': caps,
+    if (caps.contains(PluginCapabilities.workspace)) 'ui': 'ui/index.html',
+    if (caps.contains(PluginCapabilities.background))
       'backgroundIntervalSeconds': 60,
   };
   return PluginManifest.fromJson(json);

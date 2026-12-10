@@ -75,7 +75,15 @@ class _PluginsListPaneState extends State<_PluginsListPane> {
               ),
               Expanded(
                 child: PluginListView(
-                  onOpen: (summary) => setState(() => _open = summary),
+                  onOpen: (summary) {
+                    if (summary.hasWorkspace) {
+                      // A workspace opens on its own route, even from inside
+                      // the settings pane: it is not a pane body.
+                      openPluginWorkspace(context, summary);
+                      return;
+                    }
+                    setState(() => _open = summary);
+                  },
                 ),
               ),
             ],

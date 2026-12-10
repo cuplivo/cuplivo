@@ -1,9 +1,45 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../l10n/app_localizations.dart';
+import '../providers/plugin_provider.dart';
 import '../widgets/plugin_web_host.dart';
+
+/// A plugin's page as a workspace: its own route, the whole window, and the
+/// host framing the document inside it.
+///
+/// The page widget is the same one a settings pane mounts — the difference is
+/// only the box, which is the whole point of U-Panel-Surface. Leaving the route
+/// closes the box; the document stays loaded for the next visit.
+Route<void> pluginWorkspaceRoute({
+  required String pluginId,
+  required String title,
+  required Future<bool> Function() prepare,
+}) {
+  return MaterialPageRoute<void>(
+    builder: (routeContext) => PluginPanelPage(
+      pluginId: pluginId,
+      title: title,
+      onClose: () => Navigator.of(routeContext).pop(),
+      prepare: prepare,
+    ),
+  );
+}
+
+/// Opens [summary]'s page as a workspace, if it declares one.
+Future<void> openPluginWorkspace(BuildContext context, PluginSummary summary) {
+  final provider = context.read<PluginProvider>();
+  return Navigator.of(context).push<void>(
+    pluginWorkspaceRoute(
+      pluginId: summary.id,
+      title: summary.name,
+      prepare: () => provider.preparePage(summary.id),
+    ),
+  );
+}
 
 /// One plugin's page, hosted by the surface that opened it.
 ///

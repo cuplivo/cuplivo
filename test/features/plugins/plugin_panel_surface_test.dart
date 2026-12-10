@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:Cuplivo/features/plugins/pages/plugin_panel_page.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
@@ -199,6 +201,61 @@ void main() {
       tester.element(find.byType(PluginPanelPage)),
     )!;
     expect(find.text(l10n.pluginStateBroken), findsOneWidget);
+  });
+
+  testWidgets('a workspace opens on its own route and fills the window', (
+    tester,
+  ) async {
+    PluginWebHostState? host;
+    final navigator = GlobalKey<NavigatorState>();
+    var prepares = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: Text('chat')),
+        // The host sits above the navigator, as it does in main.dart: an
+        // overlay inside the route would be covered by the next route.
+        builder: (context, child) => PluginWebHost(
+          mountable: false,
+          buildHost: (state) => host = state,
+          child: child!,
+        ),
+      ),
+    );
+
+    unawaited(
+      navigator.currentState!.push<void>(
+        pluginWorkspaceRoute(
+          pluginId: 'cpl-mini-phone',
+          title: '小手机',
+          prepare: () async {
+            prepares++;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(prepares, 1);
+    expect(find.text('小手机'), findsOneWidget);
+    expect(host!.panelOpen, isTrue);
+    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final frame = host!.panelFrame!;
+    expect(frame.width, closeTo(size.width, 1));
+    // The title bar is the page's own; the plugin draws below it.
+    expect(frame.height, closeTo(size.height - kToolbarHeight, 1));
+
+    // Leaving closes the box. `prepare` is the only thing that could mount the
+    // document, and it ran once: reopening is the same page, not a new one.
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(host!.panelOpen, isFalse);
+    expect(host!.panelFrame, isNull);
+    expect(prepares, 1);
   });
 
   testWidgets('a hidden page hides its panel without being disposed', (

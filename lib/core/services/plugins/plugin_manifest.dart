@@ -520,14 +520,23 @@ class PluginManifest {
       errors.add('capabilities must be an array');
     }
 
-    if (capabilities.contains(PluginCapabilities.workspace)) {
-      if (ui.isEmpty) {
-        errors.add('workspace requires ui');
+    // A page has exactly one home. `panel` draws it inside the settings pane;
+    // `workspace` opens it full-window on its own route. Declaring both would
+    // make the same document appear two different ways, and declaring neither
+    // leaves the page unreachable.
+    final wantsWorkspace = capabilities.contains(PluginCapabilities.workspace);
+    final wantsPanel = capabilities.contains(PluginCapabilities.panel);
+    if (ui.isNotEmpty) {
+      if (wantsWorkspace == wantsPanel) {
+        errors.add(
+          'a page opens either in the panel or in a workspace: declare exactly '
+          'one of "panel" or "workspace"',
+        );
       } else if (!ui.endsWith('.html')) {
         errors.add('ui must point at an .html file');
       }
-    } else if (ui.isNotEmpty) {
-      errors.add('ui requires the "workspace" capability');
+    } else if (wantsWorkspace) {
+      errors.add('workspace requires ui');
     }
 
     if (capabilities.contains(PluginCapabilities.background)) {

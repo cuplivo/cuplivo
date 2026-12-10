@@ -78,10 +78,10 @@
 
 | | |
 |---|---|
-| 状态 | 未开始；**先只做气泡**可零架构接入 |
-| 下一步 | 用清单的静态 `theme` + `ChatBubbleStyleOverrides`（12 字段）改气泡；全局主题需要拆 `main.dart:1431-1622` 的闭包，另开一轮 |
-| 验收 | 装 `cpl-abyss` 后气泡颜色变化；未授权的插件无法改主题 |
-| 出处 | `rounds/decisions.md` U-Versioning 前后与 `follow-ups.md` §6；`chat_bubble_style.dart:11-43` |
+| 状态 | 已定形态（2026-12-10，round `clarity-mxhlkkqw-fffd86`）：**B｜整份样式**，12 个字段全开、按三个角色分别设；代码未开始 |
+| 下一步 | 接 `theme.tokens`：插件提交的 token 映射到 `ChatBubbleStyleOverrides`（每角色一份），只在对比度达标时接受；不达标返回可读原因。多插件按启用顺序后者覆盖。全局主题仍另开一轮（`main.dart` 的闭包未拆） |
+| 验收 | 装 `cpl-abyss` 后气泡按角色变色，浅深各一套；一个低对比度提交被拒且插件读到原因；禁用插件气泡立刻回默认；未授权的插件无法改 |
+| 出处 | `rounds/decisions.md` U-Bubble；`chat_bubble_style.dart:11-43`；`settings_provider.dart:3490-3492`；`plugin_capability_gate.dart:202` |
 
 ### A9. 其余 `_todo` 存根的处置
 

@@ -32,6 +32,7 @@
 | U-Sync-File-Clock | 逐文件的"谁更新"用什么当钟 | **A｜复用 `peerWorkspaceFileWins`（size+mtime）** | 逐文件 LWW，平局按内容哈希；被替换的文件进 `<plugin>/.superseded/`；时钟随包内 `.sync-stamps.json` 走 |
 | U-Theme | 网页面板的颜色从哪来 | **A｜宿主注入 CSS 变量**（先判 revise，重开后选定） | 九个 `--cpl-*` 由宿主写进文档，取值 `ColorScheme` + `AppSemanticColors`；切主题一次 `evaluate` 重写，**不重载文档**；拉取式（`cuplivo.theme()`）不做 |
 | U-Panel-Page | 面板的形态 | **乙｜插件自带 `ui/index.html`**（判 revise 后选定） | 宿主渲染 `panel.page` 的 GenUI 面板**不做**；没有 `ui` 的插件就没有面板（`hasPanel=false`，行不可点） |
+| U-Bubble | 插件能改气泡多深 | **B｜整份样式**（与我的推荐相反，用户选定） | 12 个字段全开、按 用户/助手/思考工具卡 三角色分别设；宿主只守一条底线：文字与背景的对比度不低于阈值，低于即拒绝并给可读原因 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 
@@ -483,7 +484,18 @@ Hello from a plugin · drawn 2 times
 - 落地：`76ce80f20`；两态对比稿 `rounds/u-c2-review-panel-a.html`（甲）与 `-b.html`（乙）。
 
 ## 经验：样例资产要过两道（2026-12-10 追加）
-
 `cpl-new-words` 的 `ui/index.html` 进了文件夹却没进包、也没进安装清单，表现是"更新被拒、面板空白"。
 两道都要过：`pubspec.yaml` 列目录（Flutter 不递归）与 `builtin/index.json` 的 `files`（安装只复制列出的）。
 守卫测试在 `plugin_builtin_samples_test`，两道各有断言；出处 `2c19d53ce`。
+
+## U-Bubble — 插件能改气泡的整份样式（2026-12-10）
+
+**已定**：**B｜整份样式**。用户选 B，推翻了我推荐的 A（只给六个方向）；取向与 U-Panel-Page 同一条——要自由度。
+
+- 事实基础：`ChatBubbleStyleOverrides` 正好 12 个字段（背景/边框/文字 × 深浅 = 6 个颜色；边框宽、边框不透明度、圆角；毛玻璃模糊、毛玻璃不透明度、实心不透明度），
+  宿主已经按 用户 / 助手 / 思考工具卡 三个角色分别存（`settings_provider.dart:3490-3492` 的 `chatBubbleStyleOverridesFor`），所以"按角色分别设"不需要新存储。
+- 唯一的底线：**文字与背景的对比度不低于阈值**，低于就拒绝该次提交并给出可读原因。阈值取多少要在实现里写死并有测试。
+- 多插件：同一字段只能有一个值，按**启用顺序后者覆盖前者**；B 的字段按角色分开后，一屏可能由两个插件拼出来——这是 B 的已知风险，不假装解决。
+- 恢复：不是"存盘再撤销"，而是每帧从**当前启用的插件集合**重算；禁用/卸载即恢复。
+- 现状：`manifest.themeTokens` 只被解析、`theme.tokens` 仍是 `_todo`（`plugin_capability_gate.dart:202`），所以这是"从零接线"，不是改现有行为。
+- 对比稿：`rounds/u-theme-bubble-a.html`（A）与 `-b.html`（B）。

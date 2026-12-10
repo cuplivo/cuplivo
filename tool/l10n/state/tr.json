@@ -6313,5 +6313,6 @@
   "lanSyncCancel": "c5d5597e47ec9bc0182ce951dbac63bb0be613bfa5ad0ea8a6307c6b5bac2cc6",
   "lanSyncSettingsLastSynced": "135de2b465614b23a1d9b38858de988743295cb60192e16c035e92b3e96c3cd0",
   "lanSyncReportCancelled": "0feaf036c378f2b3c9619ee185ba214f8d1a30a246bc9916e6018a56c53d3897",
-  "lanSyncReportPushesFailed": "64d1a0eba70e9d0262d3cf01b0d2f455363b65090279cec4d2e3b0f411bcfb44"
+  "lanSyncReportPushesFailed": "64d1a0eba70e9d0262d3cf01b0d2f455363b65090279cec4d2e3b0f411bcfb44",
+  "lanSyncSidebarStripToggle": "9cfee9bad5cae63cf1aa96faf3a7201b9302c75821b57c8ae000689ca724655d"
 }

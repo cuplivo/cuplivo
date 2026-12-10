@@ -20727,6 +20727,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lanSyncSidebarStripToggle => 'Show sync status in the sidebar';
+
+  @override
   String get lanSyncSyncNow => 'Sync now';
 
   @override

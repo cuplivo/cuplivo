@@ -5985,6 +5985,7 @@
   "lanSyncDaysAgo": "{n} дн. назад",
   "lanSyncCancel": "Отмена",
   "lanSyncSettingsLastSynced": "Последняя синхронизация: {when} · Успешно",
+  "lanSyncSidebarStripToggle": "Показывать состояние синхронизации в боковой панели",
   "lanSyncSyncNow": "Синхронизировать",
   "lanSyncOnline": "В сети",
   "lanSyncOnlineFromSession": "В сети — последняя синхронизация подключилась",

@@ -7332,6 +7332,7 @@
   "lanSyncDaysAgo": "{n} 天前",
   "lanSyncCancel": "取消",
   "lanSyncSettingsLastSynced": "上次 {when} · 成功",
+  "lanSyncSidebarStripToggle": "在侧边栏显示同步状态",
   "lanSyncSyncNow": "立即同步",
   "lanSyncOnline": "在线",
   "lanSyncOnlineFromSession": "在线——上次同步成功连上",

@@ -5985,6 +5985,7 @@
   "lanSyncDaysAgo": "{n}일 전",
   "lanSyncCancel": "취소",
   "lanSyncSettingsLastSynced": "마지막 동기화: {when} · 성공",
+  "lanSyncSidebarStripToggle": "사이드바에 동기화 상태 표시",
   "lanSyncSyncNow": "지금 동기화",
   "lanSyncOnline": "온라인",
   "lanSyncOnlineFromSession": "온라인 — 마지막 동기화에서 연결됨",

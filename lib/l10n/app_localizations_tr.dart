@@ -20840,6 +20840,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get lanSyncSidebarStripToggle =>
+      'Kenar çubuğunda eşitleme durumunu göster';
+
+  @override
   String get lanSyncSyncNow => 'Şimdi eşitle';
 
   @override

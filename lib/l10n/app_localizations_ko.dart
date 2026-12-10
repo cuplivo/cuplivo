@@ -20103,6 +20103,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get lanSyncSidebarStripToggle => '사이드바에 동기화 상태 표시';
+
+  @override
   String get lanSyncSyncNow => '지금 동기화';
 
   @override

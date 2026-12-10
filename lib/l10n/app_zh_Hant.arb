@@ -5985,6 +5985,7 @@
   "lanSyncDaysAgo": "{n} 天前",
   "lanSyncCancel": "取消",
   "lanSyncSettingsLastSynced": "上次 {when} · 成功",
+  "lanSyncSidebarStripToggle": "在側邊欄顯示同步狀態",
   "lanSyncSyncNow": "立即同步",
   "lanSyncOnline": "線上",
   "lanSyncOnlineFromSession": "線上——上次同步成功連上",

@@ -21089,6 +21089,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get lanSyncSidebarStripToggle =>
+      'Показывать состояние синхронизации в боковой панели';
+
+  @override
   String get lanSyncSyncNow => 'Синхронизировать';
 
   @override

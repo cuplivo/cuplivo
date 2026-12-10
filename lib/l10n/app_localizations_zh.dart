@@ -19536,6 +19536,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get lanSyncSidebarStripToggle => '在侧边栏显示同步状态';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -40191,6 +40194,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String lanSyncSettingsLastSynced(String when) {
     return '上次 $when · 成功';
   }
+
+  @override
+  String get lanSyncSidebarStripToggle => '在侧边栏显示同步状态';
 
   @override
   String get lanSyncSyncNow => '立即同步';
@@ -60917,6 +60923,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String lanSyncSettingsLastSynced(String when) {
     return '上次 $when · 成功';
   }
+
+  @override
+  String get lanSyncSidebarStripToggle => '在側邊欄顯示同步狀態';
 
   @override
   String get lanSyncSyncNow => '立即同步';

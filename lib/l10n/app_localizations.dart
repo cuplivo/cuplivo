@@ -36042,6 +36042,12 @@ abstract class AppLocalizations {
   /// **'Last synced {when} · Success'**
   String lanSyncSettingsLastSynced(String when);
 
+  /// Title of the switch in the sync panel's This device block that shows or hides the running-sync strip at the sidebar list's lower seam. It affects that strip only; the panel itself is unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Show sync status in the sidebar'**
+  String get lanSyncSidebarStripToggle;
+
   /// Button on a paired device card that starts a sync immediately.
   ///
   /// In en, this message translates to:

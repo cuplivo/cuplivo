@@ -5985,6 +5985,7 @@
   "lanSyncDaysAgo": "{n} gün önce",
   "lanSyncCancel": "İptal",
   "lanSyncSettingsLastSynced": "Son eşitleme: {when} · Başarılı",
+  "lanSyncSidebarStripToggle": "Kenar çubuğunda eşitleme durumunu göster",
   "lanSyncSyncNow": "Şimdi eşitle",
   "lanSyncOnline": "Çevrimiçi",
   "lanSyncOnlineFromSession": "Çevrimiçi — son eşitleme bağlandı",

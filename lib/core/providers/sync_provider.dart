@@ -390,7 +390,19 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? startError;
 
   List<SyncPeerRecord> peers = const [];
-  final Set<String> busyDeviceIds = {};
+
+  /// Peers this device is in a session with right now, in either role.
+  ///
+  /// Derived from the engine's one progress map rather than tracked here: the
+  /// answering side and the initiating side used to have a set each (the
+  /// provider's, written only by [syncNow], and the engine's internal counters),
+  /// which is how a device that was being *dialled* showed an idle card and a
+  /// "Sync now" button while its own session was running. A peer whose session
+  /// has published no beat yet is not in the map, and that is correct: the
+  /// engine publishes `connecting` synchronously before its first await.
+  Set<String> get busyDeviceIds =>
+      _engine?.sessionProgress.keys.toSet() ?? const <String>{};
+
   SyncSessionReport? lastReport;
 
   /// Peers the current evidence says are online: an authenticated ping that
@@ -1060,7 +1072,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _probeMisses.clear();
     _sessionEvidence.clear();
     _peerPaths.clear();
-    busyDeviceIds.clear();
     lastReport = null;
     peers = await store.listPeers();
   }
@@ -1196,8 +1207,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (engine == null) return null;
     final peer = peers.where((p) => p.deviceId == deviceId).firstOrNull;
     if (peer == null) return null;
-    busyDeviceIds.add(deviceId);
-    // No online mark here: a round that has merely started has proved
+    // No busy mark is written here: the engine publishes the round's first
+    // beat (`connecting`) synchronously inside `syncWithPeer`, and
+    // [busyDeviceIds] reads that map. A round that never reaches the engine has
+    // proved nothing, and a mark this provider wrote would be one more thing to
+    // clear in a `finally`.
+    // No online mark here either: a round that has merely started has proved
     // nothing — trying to reach a peer is not reaching it, and an automatic
     // round against a sleeping peer used to paint the dot green for exactly
     // the seconds its dial spent failing. The dot follows evidence: the beat
@@ -1243,7 +1258,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       return report;
     } finally {
-      busyDeviceIds.remove(deviceId);
+      // The engine removed its progress entry in its own `finally`, which is
+      // what clears [busyDeviceIds]; this provider keeps no second copy.
       await refreshPeers();
       unawaited(refreshPresence());
       // A session is the one thing that changes a workspace's file count
@@ -1251,6 +1267,17 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(refreshWorkspaceContent());
     }
   }
+
+  /// Stops the session this device has with [deviceId], in either role.
+  ///
+  /// The engine owns both halves of the meaning (see `SyncEngine.cancelSession`):
+  /// an initiating round stops at its nearest await and keeps what the peer
+  /// acknowledged; an answered session is dropped and the peer's next beat is
+  /// refused, which the peer reports as its own failure. The provider only
+  /// forwards — deciding whether to draw the button is the card's job, and it
+  /// reads that from [busyDeviceIds].
+  Future<bool> cancelSync(String deviceId) async =>
+      await _engine?.cancelSession(deviceId) ?? false;
 
   /// Files what a finished session proved about reaching [deviceId].
   ///
@@ -1311,6 +1338,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (engine == null) return;
     _presenceRunning = true;
     try {
+      // A session that overran its whole-session budget, or was left behind by
+      // a peer that vanished, is dropped here too: this tick is the only clock
+      // that runs while the user is looking at a card, and a "syncing" line
+      // nobody owns must not outlive the session it describes.
+      engine.sweepSessions();
       // Every paired peer is *known* (its dot and path must not survive
       // unpairing); only the non-busy ones are probed — a busy peer keeps the
       // evidence it already has until its session settles it.
@@ -1447,11 +1479,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _presenceTimer = null;
   }
 
-  /// Live progress of this device's initiator session with [deviceId], or null
-  /// when none is running. Read straight from the engine's map, which lives
-  /// exactly as long as the session.
+  /// Live progress of the session this device has with [deviceId], in either
+  /// role, or null when none is running. Read straight from the engine's map,
+  /// which lives exactly as long as the session.
   SyncSessionProgress? progressFor(String deviceId) =>
-      _engine?.initiatorProgress[deviceId];
+      _engine?.sessionProgress[deviceId];
 
   /// Whether the card should draw the green dot.
   bool isPeerOnline(String deviceId) => onlineDeviceIds.contains(deviceId);
@@ -1750,7 +1782,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// to the dial itself (the seconds an automatic round spends failing against
   /// a sleeping peer). The session's own verdict settles the dot when it ends.
   void _onEngineProgressChanged() {
-    final progress = _engine?.initiatorProgress;
+    final progress = _engine?.sessionProgress;
     if (progress != null) {
       for (final entry in progress.entries) {
         if (entry.value.phase == SyncSessionPhase.connecting) continue;

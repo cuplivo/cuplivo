@@ -1296,6 +1296,8 @@ class SettingsProvider extends ChangeNotifier {
           BusinessKeyRegistry.mobileSidebarHideSingleAssistantKey,
         ) ??
         false;
+    _showSidebarSyncStatus =
+        prefs.getBool(BusinessKeyRegistry.sidebarSyncStatusKey) ?? true;
     _keepSidebarOpenOnTopicTap =
         prefs.getBool(_displayKeepSidebarOpenOnTopicTapKey) ?? false;
     _keepAssistantListExpandedOnSidebarClose =
@@ -6892,6 +6894,18 @@ Requirements:
     );
   }
 
+  /// Whether the sidebar draws the running-sync strip at its list's lower seam.
+  /// On by default: the strip only exists while a session runs, and a sync the
+  /// user started is the one moment the drawer has something to say.
+  bool _showSidebarSyncStatus = true;
+  bool get showSidebarSyncStatus => _showSidebarSyncStatus;
+  Future<void> setShowSidebarSyncStatus(bool value) async {
+    if (value == _showSidebarSyncStatus) return;
+    _showSidebarSyncStatus = value;
+    notifyListeners();
+    await _preferences.setBool(BusinessKeyRegistry.sidebarSyncStatusKey, value);
+  }
+
   bool _keepSidebarOpenOnAssistantTap = false;
   bool get keepSidebarOpenOnAssistantTap => _keepSidebarOpenOnAssistantTap;
   Future<void> setKeepSidebarOpenOnAssistantTap(bool v) async {
@@ -7309,6 +7323,7 @@ Requirements:
     copy._mediaEntrySeen = _mediaEntrySeen;
     copy._showSidebarCustomizeInMore = _showSidebarCustomizeInMore;
     copy._hideSidebarSingleAssistant = _hideSidebarSingleAssistant;
+    copy._showSidebarSyncStatus = _showSidebarSyncStatus;
     copy._keepSidebarOpenOnTopicTap = _keepSidebarOpenOnTopicTap;
     copy._keepAssistantListExpandedOnSidebarClose =
         _keepAssistantListExpandedOnSidebarClose;

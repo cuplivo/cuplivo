@@ -166,14 +166,14 @@
 
 ## B. 审计与调研的结论（我提的）
 
-### B1. 面板外观：浅色主题、字号、控件
+### B1. 面板字号与刷新控件（颜色已由 B9 解决）
 
 | | |
 |---|---|
-| 状态 | 未开始；需要一次 UI 过目（改的是用户看到的） |
-| 下一步 | 一次 round 定三件：浅色主题（`ui/index.html:8-11` 写死深色）、系统字号（宿主把 textScale 传进页面）、标题栏的 ⟳ / ⋯ |
-| 验收 | 浅色 app 下打开面板不是黑块；系统字号放大后面板文字跟着变大 |
-| 出处 | `rounds/audit-token-ratio-panel.md` 第 6、12、8 条 |
+| 状态 | 未开始；只剩两件，都需要一次 UI 过目 |
+| 下一步 | ① 系统字号：宿主把 `MediaQuery.textScaler` 交给页面（`--cpl-scale` 或 `clock().textScale`），页面用它乘字号；② 标题栏要不要 ⟳ / ⋯（今天没有刷新入口，靠 5 分钟定时） |
+| 验收 | 系统字号放大后面板文字跟着变大；刷新入口有明确位置且不重载文档 |
+| 出处 | `rounds/audit-token-ratio-panel.md` 第 12、8 条；页面尺寸全是 px |
 
 ### B2. 面板信息取舍：重复倒计时、空态、点卡片
 
@@ -217,14 +217,14 @@
 
 ### B8. `theme.tokens` 气泡形态 —— 见 A8（此处不重复）
 
-### B9. 网页面板的语义色与深浅色（用户提的，待定）
+### B9. 网页面板的语义色与深浅色 —— 已定 A，已落地
 
 | | |
 |---|---|
-| 状态 | 未开始；**决策缺口**。C2 定了"插件自带网页"，那么 app 的语义色（success / warning / error / primary）与深浅色怎么到网页里，目前没有任何机制；token-ratio 的面板是自己写死了一套深色 |
-| 下一步 | 过一轮：**甲** 宿主把当前主题的几个色值通过桥给页面（`cuplivo.theme()`），页面自己用；**乙** 宿主注入一组 CSS 变量（`--cuplivo-fg` 等）；**丙** 什么都不给，作者自便 |
-| 验收 | 浅色 app 下打开网页面板不再是一块黑；两个样例用同一套变量名 |
-| 出处 | C2 的 round 附注；`ui/index.html:8-11`（写死的深色） |
+| 状态 | 已完成（2026-12-10）：round `clarity-mxgdbrqu-ec671f` 定 **A｜宿主注入 CSS 变量**，落地在 `c1b5f3770`（九个 `--cpl-*`，切主题用一次 `evaluate` 重写，文档不重载）。用户真机验过浅色与深色 |
+| 下一步 | 无。要加第十个值只能改 `PluginSandbox.themeVariables` 那张表（测试钉住键集合） |
+| 验收 | — |
+| 出处 | `rounds/u-theme-bridge-a.html`；`plugin_web_sandbox.dart` 的表；`plugin_web_host.dart` 的 `pluginThemeTokens` |
 
 ## C. 生词本 `cpl-new-words`
 
@@ -232,8 +232,8 @@
 
 | | |
 |---|---|
-| 状态 | 已判定（2026-12-10）：**样例侧**。`llm` 已实现且这个样例已经在调（`main.js:134` 的 `cuplivo.llm(prompt, 'define')`），宿主没有缺任何能力 |
-| 下一步 | 改 `main.js` 一处：① 提示词从「三行编号文本」换成 JSON，解析改成容错（现在 `lines.length < 2` 就整段丢掉，`main.js:142`）；② 失败时把宿主给的原因显示一行（今天 `catch` 后静默返回 `null`，`main.js:135-137`，用户只看到词、看不到为什么没有释义）。**改动量：1 个文件（`main.js`），纯样例，不动 manifest、不加能力**；顺手把版本 0.2.0 → 0.2.1 |
+| 状态 | 已完成（2026-12-10，`fcc59aa33`）：提示词改成 JSON、解析容错、失败时把宿主原话显示一行；版本 0.2.0 → 0.2.1 |
+| 下一步 | 无。验收下一条留着记录它当初坏在哪 |
 | 验收 | 未绑定模型时卡片显示"没有为「释义与词源」绑定模型"，而不是什么都不显示；绑定后释义与词源两行都在；模型多回一行、少回一行都不会整段丢失 |
 | 出处 | `assets/plugins/builtin/cpl-new-words/main.js:121-144`；`plugin_capability_gate.dart:122-158`（`llm.generate` 是真实现） |
 
@@ -241,10 +241,10 @@
 
 | | |
 |---|---|
-| 状态 | 已判定（2026-12-10，round `clarity-mxgctmlr-4e07e3`）：**乙｜插件自带 `ui/index.html`**。理由是"用户要插件就是要自由度"；语义色与深浅色另议（见 B9）。`panelSurface()` 的列表逻辑（`main.js:171-207`）保留，改由网页调用 |
-| 下一步 | 给 `cpl-new-words` 补一个 `ui/index.html`：今天到期 / 之后 两段、每行一个词 + 到期时间 + 「复习」入口；数据仍走 `cuplivo.store`，页面自己排版。**不需要宿主改动** |
-| 验收 | 列表行的面板可点开；打开看到「今天要复习 · N」；点「复习」不重复计次；深浅色由该页自己负责（见 B9） |
-| 出处 | `assets/plugins/builtin/cpl-new-words/main.js:171-207`；`plugin_manifest.dart`（`ui` 为空）；round `u-c2-review-panel-b.html` |
+| 状态 | 已完成（2026-12-10，`76ce80f20`）：`ui/index.html` 已交付，**乙**形态（插件自带网页）；`panelSurface()` 与只服务它的 `dueList`/`daysBetween` 已删除，`main.js` 只回答 `selection.actions`。清单补了 `ui` 与 `workspace` 能力，版本 0.2.2 |
+| 下一步 | 无。用户真机验过（卸载重装路径） |
+| 验收 | 列表行的面板可点开；打开看到「今天要复习 · N」；点「复习」不重复计次；深浅色走 `--cpl-*`（B9） |
+| 出处 | `assets/plugins/builtin/cpl-new-words/ui/index.html`；round `u-c2-review-panel-b.html`；`76ce80f20` |
 
 ### C3. C2 是否依赖 `selection.actions` 的动作粒度：**不依赖**
 
@@ -292,6 +292,25 @@
 | 下一步 | 跑 `integration_test/plugin_web_render_test.dart`、`plugin_web_sandbox_test.dart`、`plugin_web_panel_test.dart` |
 | 验收 | 三个文件全绿，且 `loads=1`（面板不重载）仍成立 |
 | 出处 | `TODO.md` 的闸门表 |
+
+### D5. 真机验证：更新时新增能力会重新询问
+
+| | |
+|---|---|
+| 状态 | **未经真机验证**（2026-12-10）。`6fac27c20` 之后用户是**卸载重装**走的，绕过了更新路径；目前只有 widget 测试覆盖（`plugin_consent_card_test` 的 "an update asks again only when it adds a capability"） |
+| 下一步 | 装 `cpl-new-words` **0.2.1**（没有 `workspace` 能力的版本）→ 点「更新」到 0.2.2 → 应弹同意卡并列出新增能力 |
+| 验收 | 点更新弹卡且列出新能力；取消后版本停在 0.2.1；同意后才变 0.2.2。不弹卡就是回归，按 `confirmPluginUpdate` 查 |
+| 出处 | `6fac27c20`；`rounds/decisions.md` 验收矩阵「升级插件」那行 |
+
+## 经验：加样例要过两道资产清单
+
+新样例的 `ui/`（或任何新文件）漏一道就是"页面一片空白"，而两道都不会报错：
+
+1. **`pubspec.yaml`** —— Flutter 只列**目录**、不递归，所以 `assets/plugins/builtin/<id>/ui/` 要单独一行，否则文件**不进包**；
+2. **`assets/plugins/builtin/index.json`** —— `installBuiltin` 只复制这里 `files` 列出的文件，否则**装不到磁盘**。
+
+两道都有守卫：`plugin_builtin_samples_test` 的 "every sample file ships and every sample folder is declared"
+遍历每个样例的每个子目录与每个文件，漏一处就红。`2c19d53ce` 就是两道都漏了（清单里还有它的失败输出）。
 
 ## 下一步做哪一件
 

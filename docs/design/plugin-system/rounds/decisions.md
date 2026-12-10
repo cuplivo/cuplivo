@@ -30,6 +30,8 @@
 | U-Sync-2 | 合并语义 | **逐文件 LWW + 按路径声明 union** | 账本按整条记录求并集；去重比全部字段；输出规范顺序 |
 | U-Sync-3 | 接线 | **暂不接引擎**，核心独立可测 | 引擎按表行驱动，插件无表行；加表违反底线 1 |
 | U-Sync-File-Clock | 逐文件的"谁更新"用什么当钟 | **A｜复用 `peerWorkspaceFileWins`（size+mtime）** | 逐文件 LWW，平局按内容哈希；被替换的文件进 `<plugin>/.superseded/`；时钟随包内 `.sync-stamps.json` 走 |
+| U-Theme | 网页面板的颜色从哪来 | **A｜宿主注入 CSS 变量**（先判 revise，重开后选定） | 九个 `--cpl-*` 由宿主写进文档，取值 `ColorScheme` + `AppSemanticColors`；切主题一次 `evaluate` 重写，**不重载文档**；拉取式（`cuplivo.theme()`）不做 |
+| U-Panel-Page | 面板的形态 | **乙｜插件自带 `ui/index.html`**（判 revise 后选定） | 宿主渲染 `panel.page` 的 GenUI 面板**不做**；没有 `ui` 的插件就没有面板（`hasPanel=false`，行不可点） |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 
@@ -458,3 +460,30 @@ Hello from a plugin · drawn 2 times
   都显得更旧，LWW 于是永久偏在本地一侧。时钟改为包内 `.sync-stamps.json`。
 - **粒度问题早在 U-Sync-2 定过**（`decisions.md:29`、`:294`），这一轮只该定"用什么当钟"。
   我第一版问了错误的粒度问题，还编了个记录里没有的 `rev` 计数器——翻记录之后才对齐。
+
+## U-Theme — 网页面板的颜色由宿主注入（2026-12-10）
+
+**已定**：**A｜推**。宿主在合成文档时写入 `:root{--cpl-bg/--cpl-card/--cpl-fg/--cpl-sec/--cpl-line/--cpl-ok/--cpl-warn/--cpl-error/--cpl-primary}`，
+值取自 `ColorScheme`，语义色优先取 `AppSemanticColors`（与 GenUI 的 `tone` 同一套色）。用户切主题时宿主用**一次 `evaluate` 重写那个
+`<style id="cpl-theme">` 块**，文档不重载——这是 U-Panel-Surface 的底线，测试钉住"换主题后 `documents` 仍是 1"。
+
+- 为什么不是 B（`cuplivo.theme()` 拉取）：每个作者都要写一段读取与套用，主题切换还得再来一层约定；
+  A 让作者只写 `var()`，深浅色自动跟随。
+- 九个值是一张表（`PluginSandbox.themeVariables`），加第十个只能改那张表，测试钉住键集合。
+- 落地：`c1b5f3770`；两态对比稿 `rounds/u-theme-bridge-a.html`。
+
+## U-Panel-Page — 面板是插件自带的一页（2026-12-10）
+
+**已定**：**乙｜插件自带 `ui/index.html`**。用户原话："一般来说，用户需要插件了，还是自由度更高一点好。"
+
+- 推翻了我推荐的甲（宿主渲染 `panel.page` 的 GenUI）。**GenUI 面板不做**：没有 `ui` 的插件清单一律 `hasPanel=false`，列表行不可点。
+- 代价被接受：配色、字号、深浅色要作者自己写一遍；缓解手段是 U-Theme 的九个变量。
+- 连带约束：**一个插件只能有一种面板**。`cpl-new-words` 因此删掉了 `panelSurface()` 那份 GenUI 复习列表，
+  只留网页——两份真相是"改了一边没改另一边"的源头。
+- 落地：`76ce80f20`；两态对比稿 `rounds/u-c2-review-panel-a.html`（甲）与 `-b.html`（乙）。
+
+## 经验：样例资产要过两道（2026-12-10 追加）
+
+`cpl-new-words` 的 `ui/index.html` 进了文件夹却没进包、也没进安装清单，表现是"更新被拒、面板空白"。
+两道都要过：`pubspec.yaml` 列目录（Flutter 不递归）与 `builtin/index.json` 的 `files`（安装只复制列出的）。
+守卫测试在 `plugin_builtin_samples_test`，两道各有断言；出处 `2c19d53ce`。

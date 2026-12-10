@@ -1360,10 +1360,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (engine == null) return;
     _presenceRunning = true;
     try {
-      // A session that overran its whole-session budget, or was left behind by
-      // a peer that vanished, is dropped here too: this tick is the only clock
-      // that runs while the user is looking at a card, and a "syncing" line
-      // nobody owns must not outlive the session it describes.
+      // A session that published nothing for its stall window, or was left
+      // behind by a peer that vanished, is dropped here too: this tick is the
+      // only clock that runs while the user is looking at a card, and a
+      // "syncing" line nobody owns must not outlive the session it describes.
       engine.sweepSessions();
       // Every paired peer is *known* (its dot and path must not survive
       // unpairing); only the non-busy ones are probed — a busy peer keeps the
@@ -1795,10 +1795,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(refreshPeers());
   }
 
-  /// A beat inside a running initiator session.
+  /// A progress beat of a running session, in either role.
   ///
   /// Any beat past the dial means the peer answered — `exchanging` is published
-  /// only once both hello manifests are in hand — so it is online evidence of
+  /// only once both hello manifests are in hand, and the answering side starts
+  /// at `receiving` with the caller's plan — so it is online evidence of
   /// the strongest kind: bytes are flowing right now. This is what keeps a
   /// minutes-long first sync green while it runs, without extending that green
   /// to the dial itself (the seconds an automatic round spends failing against

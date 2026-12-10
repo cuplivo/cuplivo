@@ -541,8 +541,8 @@ class SyncServer {
   /// A route's total budget. These are backstops against a peer that stops
   /// answering, not performance targets: the data routes are sized for a large
   /// push and the reverse blob pulls the responder performs inside it, and the
-  /// numbers live in `sync_limits.dart` because the whole-session backstop is
-  /// derived from them.
+  /// numbers live in `sync_limits.dart` because the session's stall window is
+  /// derived from the two longest of them.
   static const _pairDeadline = kSyncPairDeadline;
   static const _helloDeadline = kSyncHelloDeadline;
   static const _revokeDeadline = Duration(seconds: 30);

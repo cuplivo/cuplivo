@@ -24,11 +24,13 @@ class MobileSidebarLayout extends StatelessWidget {
   final Widget? footer;
   final Widget? updateCard;
 
-  /// The sync strip, pinned at the very top of the bottom region — above the
+  /// The sync entry, pinned at the very top of the bottom region — above the
   /// update card and the user bar, below the conversation list. It belongs to
   /// the list area rather than to a block, so the user's block order can never
-  /// move it; the widget renders nothing when no session runs, which keeps the
-  /// idle drawer's height exactly as it was.
+  /// move it. It is resident (ADR-0023): with a paired device and the switch on,
+  /// the drawer's list is permanently about 44dp shorter, and the row shows a
+  /// device, its latency and one action even when no session runs. It renders
+  /// nothing only when there is no paired device or the user switched it off.
   final Widget? statusStrip;
 
   final Widget? fade;

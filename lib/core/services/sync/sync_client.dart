@@ -42,9 +42,9 @@ class _TransferBudgetSpent implements Exception {
   const _TransferBudgetSpent();
 }
 
-/// The request budgets live in `sync_limits.dart`: the whole-session backstop
-/// is derived from them, so they are named where that relationship is asserted
-/// rather than beside the client that spends them.
+/// The request budgets live in `sync_limits.dart`: the session's stall window is
+/// derived from the two longest of them, so they are named where that
+/// relationship is asserted rather than beside the client that spends them.
 
 /// The result of a hello: either the peer's hello or its refusal.
 class SyncHelloOutcome {

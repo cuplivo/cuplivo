@@ -329,12 +329,12 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
 }
 
 /// The one switch in the This-device block: whether the sidebar draws the
-/// running-sync strip at the list's lower seam.
+/// resident sync entry at the list's lower seam.
 ///
-/// Title only. It governs that strip and nothing else — the panel, the device
+/// Title only. It governs that entry and nothing else — the panel, the device
 /// cards and their cancel stay exactly as they are with it off. The choice is
-/// per device (`sidebar_sync_status_strip_v1`, backupOnly / deviceViewState):
-/// the shape of this screen, not data about the pair.
+/// per device (`sidebar_sync_entry_v1`, backupOnly / deviceViewState): the
+/// shape of this screen, not data about the pair.
 class _SidebarSyncEntryRow extends StatelessWidget {
   const _SidebarSyncEntryRow({required this.value, required this.onChanged});
 

@@ -291,12 +291,12 @@ class SyncEngine implements SyncServerHandler {
     this.onResponderSession,
     this.sessionIdleTtl = kSessionIdleTtl,
     this.yieldedSessionTtl = kYieldedSessionTtl,
-    Duration? sessionBudget,
+    Duration? sessionStallWindow,
     this.pageBytes = kSyncPageBytes,
     this.maxWorkspaceRequestsPerSession = kMaxWorkspaceRequestsPerSession,
     int Function()? clockUs,
     DateTime Function()? now,
-  }) : sessionBudget = sessionBudget ?? kSyncSessionDeadline,
+  }) : sessionStallWindow = sessionStallWindow ?? kSyncSessionStallWindow,
        clockUs = clockUs ?? (() => DateTime.now().microsecondsSinceEpoch),
        now = now ?? DateTime.now;
 
@@ -327,16 +327,16 @@ class SyncEngine implements SyncServerHandler {
   /// through the production one; production never passes it.
   final Duration yieldedSessionTtl;
 
-  /// How long one whole session may run, in either role (see
-  /// [kSyncSessionDeadline]).
+  /// How long a session may go **without progress** before it is ended (see
+  /// [kSyncSessionStallWindow]).
   ///
-  /// The initiator's round is closed by a timer on this budget: without it a
-  /// session wedged where no single await is the hanging one never returns, and
-  /// the provider's busy set (derived from [sessionProgress]) stays taken for the
-  /// life of the process. The answering side's sweep drops a session older than
-  /// it by the same rule. A parameter so a test can prove both without waiting
-  /// the production budget out; production never passes it.
-  final Duration sessionBudget;
+  /// Not a cap on how long a session may run: a multi-page first sync outlives
+  /// this and is healthy as long as its frames keep moving. The initiator's round
+  /// is closed by a timer comparing its last published frame against this window;
+  /// the answering side's sweep does the same with the session's own stamp. A
+  /// parameter so a test can prove both without waiting the production window
+  /// out; production never passes it.
+  final Duration sessionStallWindow;
 
   /// How many workspace files one session may ask this device to push. A
   /// parameter only so a test can pin the truncation without a fixture of
@@ -425,44 +425,85 @@ class SyncEngine implements SyncServerHandler {
   /// [_forgetSession] when it ends, is cancelled, or is swept.
   final Map<String, SyncSessionProgress> sessionProgress = {};
 
+  /// Which session owns each entry in [sessionProgress].
+  ///
+  /// A progress entry is a fact about *one* session, and a pair can have more
+  /// than one thing claiming the same key for a moment: an initiating round that
+  /// a hello superseded, a session the sweep dropped while its last beat still
+  /// runs. Publishing and removing therefore check this identity first — an
+  /// owner that is no longer the session cannot bring a progress entry back, and
+  /// cannot take one away from its successor. Without it, "remove on the way
+  /// out" and "publish on the next frame" race across two microtasks and leave a
+  /// busy state nobody owns.
+  final Map<String, _ProgressOwner> _progressOwners = {};
+
   /// Publishes one progress beat. A phase change is one line of UI; the file
   /// count is the only sub-beat worth a rebuild.
+  ///
+  /// [owner] is the session the beat belongs to. A frame from a session that is
+  /// no longer the owner — a round a hello superseded, a beat still running for a
+  /// session the sweep dropped — is dropped here, at the one place every beat
+  /// goes through. Otherwise it would recreate an entry that nobody owns and the
+  /// pair would show "syncing" for ever.
   void _setProgress(
+    _ProgressOwner owner,
     String deviceId,
     SyncSessionPhase phase, {
     int done = 0,
     int total = 0,
     int bytes = 0,
-    bool cancelling = false,
   }) {
+    if (!identical(_progressOwners[deviceId], owner)) return;
+    owner.lastProgressAt = now();
     // The session's start is stamped once, by its first beat, and carried by
     // every later one: "elapsed" belongs to the session and not to the phase.
+    // The cancelling flag is read from the owner, never passed in: a beat that
+    // lands after the user stopped the session must not overwrite the
+    // "cancelling" frame with a plain one.
     sessionProgress[deviceId] = SyncSessionProgress(
       phase,
       done: done,
       total: total,
       bytes: bytes,
-      startedAt: sessionProgress[deviceId]?.startedAt ?? now(),
-      cancelling: cancelling,
+      startedAt: sessionProgress[deviceId]?.startedAt ?? owner.startedAt,
+      cancelling: owner.progressCancelling,
     );
     (onProgressChanged ?? onStateChanged)();
+  }
+
+  /// Makes [owner] the one session whose frames count for [deviceId]. Called
+  /// where a session is installed, before its first frame.
+  void _claimProgress(String deviceId, _ProgressOwner owner) {
+    _progressOwners[deviceId] = owner;
+    owner.lastProgressAt = now();
+  }
+
+  /// Removes [deviceId]'s progress entry only if [owner] still holds it.
+  ///
+  /// The condition is the whole point: a superseded initiator's `finally` must
+  /// not take the progress of the answered session that replaced it, and a
+  /// dropped session must not take a newer one's.
+  void _releaseProgress(String deviceId, _ProgressOwner owner) {
+    if (!identical(_progressOwners[deviceId], owner)) return;
+    _progressOwners.remove(deviceId);
+    sessionProgress.remove(deviceId);
   }
 
   /// Publishes "cancelling" over the session's last real beat, keeping its
   /// counters: the surfaces do not lose what they were showing while the
   /// session unwinds.
   void _markCancelling(String deviceId) {
+    final owner = _progressOwners[deviceId];
     final current = sessionProgress[deviceId];
-    if (current == null) return;
-    sessionProgress[deviceId] = SyncSessionProgress(
+    if (owner == null || current == null) return;
+    _setProgress(
+      owner,
+      deviceId,
       current.phase,
       done: current.done,
       total: current.total,
       bytes: current.bytes,
-      startedAt: current.startedAt,
-      cancelling: true,
     );
-    (onProgressChanged ?? onStateChanged)();
   }
 
   /// What this device published for a manifest, by content hash: files are
@@ -559,6 +600,7 @@ class SyncEngine implements SyncServerHandler {
     _sessions.clear();
     _cancelledPeers.clear();
     sessionProgress.clear();
+    _progressOwners.clear();
     _publishedBlobs.clear();
     _publishedSkillIds.clear();
     _pairingPin = null;
@@ -706,16 +748,29 @@ class SyncEngine implements SyncServerHandler {
     // the whole lock, so a hello arriving during the dial either finds this
     // round or finds nothing.
     _initiatorRounds[peer.deviceId] = round;
-    // The whole-session backstop. A timer rather than a `.timeout` on the body:
-    // the body's own unwind has to run (the partial-send checkpoint, the
-    // session close, the provider's derived busy set), and only [round] knows
-    // where the nearest await is. Fires at most once; the `finally` cancels it.
-    final budget = Timer(sessionBudget, round.expire);
+    _claimProgress(peer.deviceId, round);
+    // The stall backstop, not a transfer cap: a timer that asks whether the
+    // round has published anything for [sessionStallWindow]. A timer rather than
+    // a `.timeout` on the body: the body's own unwind has to run (the
+    // partial-send checkpoint, the session close, the provider's derived busy
+    // set), and only [round] knows where the nearest await is. It polls at a
+    // quarter of the window, so a healthy multi-page sync outlives the old
+    // whole-session cap while a wedged one still ends inside the window. The
+    // `finally` cancels it.
+    final stall = Timer.periodic(sessionStallWindow ~/ 4, (_) {
+      if (syncSessionStalled(
+        lastActivityAt: round.lastProgressAt,
+        now: now(),
+        window: sessionStallWindow,
+      )) {
+        round.expire();
+      }
+    });
     try {
       // The dial and the hello in flight are one opaque beat from the outside
       // and it is the one that can hang; the phase is what tells the user a
       // connection is being attempted rather than a comparison.
-      _setProgress(peer.deviceId, SyncSessionPhase.connecting);
+      _setProgress(round, peer.deviceId, SyncSessionPhase.connecting);
       final report = await _syncWithPeerAt(peer, round: round);
       // A report means the session reached its end: the user's stop either
       // arrived before that (the body returned null) or too late to change what
@@ -749,11 +804,14 @@ class SyncEngine implements SyncServerHandler {
         peer: peer,
       );
     } finally {
-      budget.cancel();
+      stall.cancel();
       if (identical(_initiatorRounds[peer.deviceId], round)) {
         _initiatorRounds.remove(peer.deviceId);
       }
-      sessionProgress.remove(peer.deviceId);
+      // Only if this round still owns the entry: a hello that superseded it
+      // handed the same key to the answered session, whose progress must survive
+      // this round's exit.
+      _releaseProgress(peer.deviceId, round);
       onStateChanged();
     }
   }
@@ -816,7 +874,7 @@ class SyncEngine implements SyncServerHandler {
     _ResponderSession session,
   ) async {
     if (!identical(_sessions[deviceId], session)) return;
-    _forgetSession(deviceId);
+    _forgetSession(session);
     _cancelledPeers[deviceId] = now();
     onStateChanged();
     await _finish(
@@ -1008,7 +1066,7 @@ class SyncEngine implements SyncServerHandler {
       // earlier — the hello round trip is where a silent address spends its
       // whole budget, and showing that as "comparing data" is what made a
       // hanging dial look like a hung comparison.
-      _setProgress(peer.deviceId, SyncSessionPhase.exchanging);
+      _setProgress(round, peer.deviceId, SyncSessionPhase.exchanging);
 
       // Conversations the peer says it could not apply: its copy is stale or
       // absent, so re-send rather than read its silence as a deletion. Its
@@ -1057,7 +1115,7 @@ class SyncEngine implements SyncServerHandler {
       // rows and packing pages — so the label says so. It used to stay on
       // "comparing data" for the whole of it, which is the longest stretch of a
       // session over a large library.
-      _setProgress(peer.deviceId, SyncSessionPhase.preparing);
+      _setProgress(round, peer.deviceId, SyncSessionPhase.preparing);
       final sendable = [
         for (final item in plan)
           if (item.action == SyncConvAction.iSend ||
@@ -1152,6 +1210,7 @@ class SyncEngine implements SyncServerHandler {
       var bytesSent = 0;
 
       _setProgress(
+        round,
         peer.deviceId,
         SyncSessionPhase.sending,
         total: sendable.length,
@@ -1257,6 +1316,7 @@ class SyncEngine implements SyncServerHandler {
             final pageWireBytes = conversationWireBytes(payload);
             bytesSent += pageWireBytes;
             _setProgress(
+              round,
               peer.deviceId,
               SyncSessionPhase.sending,
               done: sent.values.where((entry) => entry.complete).length,
@@ -1293,6 +1353,7 @@ class SyncEngine implements SyncServerHandler {
               firstPush = false;
             }
             _setProgress(
+              round,
               peer.deviceId,
               SyncSessionPhase.sending,
               done: sent.values.where((entry) => entry.complete).length,
@@ -1308,6 +1369,7 @@ class SyncEngine implements SyncServerHandler {
         // it. Leaving the last frame at `0/1` is what made a session that had
         // moved on to its file beats look like a stuck send.
         _setProgress(
+          round,
           peer.deviceId,
           SyncSessionPhase.sending,
           done: sendable.length,
@@ -1371,6 +1433,7 @@ class SyncEngine implements SyncServerHandler {
         void publishPushProgress() {
           if (pushTotal == 0) return;
           _setProgress(
+            round,
             peer.deviceId,
             SyncSessionPhase.files,
             done: pushDone,
@@ -1436,6 +1499,7 @@ class SyncEngine implements SyncServerHandler {
         // nothing would leave a conversation this device deleted alive on an
         // unmodified peer, which the dropped checkpoint entry then re-adopts.
         _setProgress(
+          round,
           peer.deviceId,
           SyncSessionPhase.receiving,
           total: requested.length,
@@ -1473,6 +1537,7 @@ class SyncEngine implements SyncServerHandler {
           wanted.values.toList(),
           session,
           onProgress: (done, total) => _setProgress(
+            round,
             peer.deviceId,
             SyncSessionPhase.files,
             done: done,
@@ -1493,6 +1558,7 @@ class SyncEngine implements SyncServerHandler {
           requested.where((id) => !delivered.contains(id)),
         );
         _setProgress(
+          round,
           peer.deviceId,
           SyncSessionPhase.receiving,
           done: incoming.subtrees.length,
@@ -1502,7 +1568,7 @@ class SyncEngine implements SyncServerHandler {
             (sum, subtree) => sum + conversationWireBytes(subtree),
           ),
         );
-        _setProgress(peer.deviceId, SyncSessionPhase.applying);
+        _setProgress(round, peer.deviceId, SyncSessionPhase.applying);
         outcomes.addAll(
           await dataPlane.applySubtrees(
             incoming.subtrees,
@@ -1960,6 +2026,9 @@ class SyncEngine implements SyncServerHandler {
     // plan being promised to the peer.
     admission.check();
     _sessions[initiatorHello.deviceId] = session;
+    // This session now owns the peer's progress entry: the round it superseded
+    // may still be unwinding, and its exit must not take this entry with it.
+    _claimProgress(initiatorHello.deviceId, session);
     _assertSessionInvariants();
     // The called side publishes its own beats too (S2a): the provider reads
     // this map for both roles, so the card that shows "the phone is syncing
@@ -1968,6 +2037,7 @@ class SyncEngine implements SyncServerHandler {
     // instead of a bare spinner. `receiving` and not `exchanging`: the plan is
     // made, and this side is now waiting for the caller's rows.
     _setProgress(
+      session,
       initiatorHello.deviceId,
       SyncSessionPhase.receiving,
       total: session.incomingConversations,
@@ -2097,6 +2167,7 @@ class SyncEngine implements SyncServerHandler {
       (sum, subtree) => sum + conversationWireBytes(subtree),
     );
     _setProgress(
+      session,
       peerDeviceId,
       SyncSessionPhase.receiving,
       done: session.outcomes.length,
@@ -2111,6 +2182,7 @@ class SyncEngine implements SyncServerHandler {
               reverse,
               cancelled: () => !admission.alive,
               onProgress: (done, total) => _setProgress(
+                session,
                 peerDeviceId,
                 SyncSessionPhase.files,
                 done: done,
@@ -2190,6 +2262,7 @@ class SyncEngine implements SyncServerHandler {
       );
       session.outcomes.addAll(outcomes);
       _setProgress(
+        session,
         peerDeviceId,
         SyncSessionPhase.receiving,
         done: session.outcomes.length,
@@ -2428,7 +2501,7 @@ class SyncEngine implements SyncServerHandler {
     // packs them into the response. Published with the same vocabulary as the
     // initiator's push, so the card that shows "Sending 4/12" means the same
     // thing whichever device started the session.
-    _setProgress(peerDeviceId, SyncSessionPhase.preparing);
+    _setProgress(session, peerDeviceId, SyncSessionPhase.preparing);
     final outgoing = <SyncSubtreePayload>[];
     final skipped = <String>{};
     var servedBytes = 0;
@@ -2445,6 +2518,7 @@ class SyncEngine implements SyncServerHandler {
       outgoing.add(subtree);
       servedBytes += conversationWireBytes(subtree);
       _setProgress(
+        session,
         peerDeviceId,
         SyncSessionPhase.sending,
         done: outgoing.length,
@@ -2471,7 +2545,7 @@ class SyncEngine implements SyncServerHandler {
 
     // The last stretch of the session is its own writes: deletions, the
     // checkpoint, the report. The same phase word the initiator uses.
-    _setProgress(peerDeviceId, SyncSessionPhase.applying);
+    _setProgress(session, peerDeviceId, SyncSessionPhase.applying);
     final deleted = <String>{};
     final failedDeletes = <String>{};
     final blockedDeletes = <String>{};
@@ -2619,6 +2693,14 @@ class SyncEngine implements SyncServerHandler {
       skillHashes: responseSkillHashes,
       workspaceFiles: advertised.tables,
     );
+    // The user stopped this session while the beat was in flight. Nothing below
+    // may promise the peer a completed session: no success report and no
+    // last-synced stamp. The refusal ends the beat, [_endBeat] finalizes it as
+    // cancelled and leaves the tombstone, and the initiator reports a
+    // cancellation instead of a failure.
+    if (session.cancelling) {
+      throw const SyncRequestRefusal.sessionCancelled();
+    }
     // The last commit of the session, and the only one that must never happen
     // after the deadline: the checkpoint is what both sides plan their next
     // session from, so a cancelled beat that wrote it would advance state the
@@ -2660,6 +2742,12 @@ class SyncEngine implements SyncServerHandler {
         peerEpoch: session.initiatorHello.epoch,
       ),
     );
+    // A cancellation that arrived while the checkpoint was being written: what
+    // landed stays (the next session plans from it), but the session is not a
+    // success and the peer is told so.
+    if (session.cancelling) {
+      throw const SyncRequestRefusal.sessionCancelled();
+    }
     final report = _report(
       sent: outgoing.length,
       received: session.outcomes.length,
@@ -2697,7 +2785,7 @@ class SyncEngine implements SyncServerHandler {
       current.lastReport = report.toPeerReport();
       return true;
     });
-    _forgetSession(peerDeviceId);
+    _forgetSession(session);
     onStateChanged();
     if (peer != null) {
       onResponderSession?.call(peer, report);
@@ -4800,11 +4888,12 @@ class SyncEngine implements SyncServerHandler {
   ///   every file or blob body the initiator is still uploading: the put routes
   ///   run inside a beat for exactly this reason, because a first sync's upload
   ///   phase can outlast the window with nothing else to show for it.
-  /// * [_dropExpiredSessions] — the session is older than [sessionBudget], the
-  ///   whole-session backstop. Unlike the idle rule this *does* ignore a beat in
-  ///   flight: a beat wedged where no await can time out (a local transaction, a
-  ///   queue behind it) would otherwise hold the pair's only session slot and
-  ///   the provider's busy set for ever.
+  /// * [_dropStalledSessions] — the session has published nothing for
+  ///   [sessionStallWindow], the progress backstop. Unlike the idle rule this
+  ///   *does* ignore a beat in flight: a beat wedged where no await can time out
+  ///   (a local transaction, a queue behind it) publishes no frame, so silence —
+  ///   not age — is what it measures. A long transfer that keeps publishing is
+  ///   never a candidate, which is what the old whole-session budget got wrong.
   /// * [_dropAbandonedYieldedSessions] — a session this device accepted by
   ///   yielding its own dial which the peer never came back to drive, after the
   ///   short [yieldedSessionTtl].
@@ -4818,19 +4907,24 @@ class SyncEngine implements SyncServerHandler {
   /// exposes the same sweep for the presence tick, so a card stops saying
   /// "syncing" on the tick after the session actually ended.
   void _sweepSessions() {
-    final before = _sessions.keys.toSet();
+    final before = Map<String, _ResponderSession>.of(_sessions);
     _dropIdleSessions();
-    _dropExpiredSessions();
+    _dropStalledSessions();
     _dropAbandonedYieldedSessions();
     _assertSessionInvariants();
-    final dropped = before.difference(_sessions.keys.toSet());
+    final dropped = <String, _ResponderSession>{
+      for (final entry in before.entries)
+        if (!identical(_sessions[entry.key], entry.value))
+          entry.key: entry.value,
+    };
     if (dropped.isNotEmpty) {
-      // A swept session's progress must go with it: the card reads that map to
-      // decide "busy", and a checked-out entry is a spinner nobody owns. Only
-      // the sessions this sweep dropped — the map also holds initiator rounds,
-      // which have no responder session by design.
-      for (final deviceId in dropped) {
-        sessionProgress.remove(deviceId);
+      // A swept session's progress must go with it, but only that session's:
+      // release by identity, so a newer session for the same peer — or a round
+      // still owning the key — keeps its entry. The beat still running for the
+      // dropped session will publish more frames; they are dropped at
+      // [_setProgress] because the owner is gone.
+      for (final entry in dropped.entries) {
+        _releaseProgress(entry.key, entry.value);
       }
       onStateChanged();
     }
@@ -4852,10 +4946,14 @@ class SyncEngine implements SyncServerHandler {
     });
   }
 
-  void _dropExpiredSessions() {
+  void _dropStalledSessions() {
     final now = this.now();
     _sessions.removeWhere(
-      (_, session) => now.difference(session.startedAt) > sessionBudget,
+      (_, session) => syncSessionStalled(
+        lastActivityAt: session.lastProgressAt,
+        now: now,
+        window: sessionStallWindow,
+      ),
     );
   }
 
@@ -4911,6 +5009,21 @@ class SyncEngine implements SyncServerHandler {
           session.pushedBlobs == 0 || session.pushSeen,
           'a pushed blob can only land on a session that has taken its push',
         );
+        // One progress entry, one owner. A live session always owns the entry
+        // for its peer — the round it superseded no longer does, even while that
+        // round is still unwinding. This is the cross-dial case stated as an
+        // invariant instead of left to microtask order.
+        assert(
+          identical(_progressOwners[entry.key], session),
+          'a live session owns its peer\'s progress entry',
+        );
+      }
+      for (final entry in _initiatorRounds.entries) {
+        if (_sessions.containsKey(entry.key)) continue;
+        assert(
+          identical(_progressOwners[entry.key], entry.value),
+          'a round without an answered session owns its peer\'s progress entry',
+        );
       }
       return true;
     }());
@@ -4920,10 +5033,14 @@ class SyncEngine implements SyncServerHandler {
   ///
   /// The two are one fact: a session without its progress entry is a card with
   /// no spinner, and a progress entry without its session is a busy state with
-  /// nobody behind it.
-  void _forgetSession(String deviceId) {
-    _sessions.remove(deviceId);
-    sessionProgress.remove(deviceId);
+  /// nobody behind it. Only the session that still owns the entry removes it —
+  /// a newer session for the same peer may already have taken over.
+  void _forgetSession(_ResponderSession session) {
+    final deviceId = session.initiatorHello.deviceId;
+    if (identical(_sessions[deviceId], session)) {
+      _sessions.remove(deviceId);
+    }
+    _releaseProgress(deviceId, session);
   }
 
   /// Opens one beat on [peerDeviceId]'s session: the session is alive, and a
@@ -5065,7 +5182,7 @@ class _TransferProgress {
   static final String _messagePartFamilyName = _messagePartFamily.name;
 }
 
-class _ResponderSession {
+class _ResponderSession extends _ProgressOwner {
   _ResponderSession({
     required this.initiatorHello,
     required this.plan,
@@ -5075,7 +5192,7 @@ class _ResponderSession {
     required this.checkpoint,
     required this.epochAtHello,
     this.businessSkipKeys = const {},
-    required this.startedAt,
+    required super.startedAt,
     this.clockSkewMs,
     this.peerReplaced = false,
     this.yielded = false,
@@ -5102,7 +5219,6 @@ class _ResponderSession {
   /// landed mid-session must not be overwritten by this session's `previous`
   /// (see [SyncStore.saveCheckpointUnlessReplaced]).
   final int epochAtHello;
-  final DateTime startedAt;
 
   /// Clock divergence against the initiator, when it exceeded the warn
   /// threshold — lands in this side's report at the fetch beat.
@@ -5121,6 +5237,9 @@ class _ResponderSession {
   /// The user stopped this session: no new beat is accepted, the one in flight
   /// finishes, and the session is finalized when the last beat ends.
   bool cancelling = false;
+
+  @override
+  bool get progressCancelling => cancelling;
 
   /// How many conversations the caller's plan says it will push here.
   ///
@@ -5308,8 +5427,8 @@ class _SkillAdoptionPlan {
 /// The three stops are not the same event and must not be painted as one:
 /// [superseded] is the peer's own session taking over and is reported nowhere;
 /// [cancelled] is the user stopping this one (kept: what the peer acknowledged);
-/// [expired] is the whole-session budget running out, which is a normal failure
-/// the card must show like any other.
+/// [expired] is the stall window elapsing with no progress, which is a normal
+/// failure the card must show like any other.
 enum _RoundStop { running, superseded, cancelled, expired }
 
 /// One initiator round, and the two facts that decide whether an arriving hello
@@ -5320,12 +5439,29 @@ enum _RoundStop { running, superseded, cancelled, expired }
 /// hello from the peer is refused as busy. Before that the round has proved
 /// nothing — it may be stuck on a tunnel that never establishes — so the peer's
 /// hello, which *has* proved the peer reaches this device, takes over.
-class _InitiatorRound {
-  _InitiatorRound({required this.startedAt});
+/// The facts a session needs to own its sidebar progress entry.
+///
+/// Both roles implement it, which is what lets [_setProgress] and
+/// [_releaseProgress] compare one identity instead of two code paths. The
+/// [progressCancelling] getter is the *state* of the session, read at publish
+/// time: passing "cancelling" as an argument is how a later beat used to
+/// overwrite a cancellation the user had already asked for.
+abstract class _ProgressOwner {
+  _ProgressOwner({required this.startedAt}) : lastProgressAt = startedAt;
 
-  /// When the round began, stamped onto its progress beats as the session's
-  /// start (the strip's "elapsed" is this, not the current phase's age).
+  /// When the session began; the surfaces' "elapsed" reads it.
   final DateTime startedAt;
+
+  /// When this session last published a frame, or began when it has published
+  /// none. The stall rule compares this against [SyncEngine.sessionStallWindow].
+  DateTime lastProgressAt;
+
+  /// Whether the user's cancellation is still unwinding this session.
+  bool get progressCancelling;
+}
+
+class _InitiatorRound extends _ProgressOwner {
+  _InitiatorRound({required super.startedAt});
 
   bool answered = false;
 
@@ -5338,6 +5474,9 @@ class _InitiatorRound {
 
   bool get superseded => stop == _RoundStop.superseded;
 
+  @override
+  bool get progressCancelling => stop == _RoundStop.cancelled;
+
   /// The session's client, published so a stop can break an await that is
   /// waiting on a peer that may never answer.
   SyncClientSession? session;
@@ -5348,7 +5487,7 @@ class _InitiatorRound {
   /// The peer's own hello arrived first: this round yields (see [kYieldedSessionTtl]).
   void supersede() => _stopAt(_RoundStop.superseded);
 
-  /// The whole-session budget ran out.
+  /// No frame for [SyncEngine.sessionStallWindow]: the session is wedged.
   void expire() => _stopAt(_RoundStop.expired);
 
   void _stopAt(_RoundStop reason) {

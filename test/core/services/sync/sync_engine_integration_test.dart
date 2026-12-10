@@ -289,6 +289,37 @@ class _EveryApplyWritePlane extends SyncDataPlane {
   }
 }
 
+/// A data plane that calls back before the first file a fetch beat serves.
+///
+/// The fetch beat publishes its phase frames inside the read loop, so gating
+/// before the first read is what lets a test cancel with the beat *mid-flight*:
+/// the frames that follow the cancel are the ones that used to overwrite the
+/// "cancelling" state.
+class _MidFetchPlane extends SyncDataPlane {
+  _MidFetchPlane({
+    required super.repository,
+    required super.chatService,
+    required super.businessRepository,
+    super.businessPreferences,
+    super.skillDirectories,
+    super.workspaceContent,
+    required super.blobPathResolver,
+    required this.beforeFirstRead,
+  });
+
+  final Future<void> Function(String conversationId) beforeFirstRead;
+  var _fired = false;
+
+  @override
+  Future<bool> isStreaming(String conversationId) async {
+    if (!_fired) {
+      _fired = true;
+      await beforeFirstRead(conversationId);
+    }
+    return super.isStreaming(conversationId);
+  }
+}
+
 /// A data plane that advertises file entries of the test's choosing — what a
 /// hostile (or compromised) paired peer can put on the wire: a path outside
 /// the managed roots, with a hash it picked.
@@ -558,7 +589,7 @@ class _Side {
     this.workspaceMaxFiles = kMaxWorkspaceFiles,
     this.workspaceMaxLedgerEntries = kMaxWorkspaceLedgerEntries,
     this.yieldedSessionTtl = SyncEngine.kYieldedSessionTtl,
-    this.sessionBudget,
+    this.sessionStallWindow,
     this.pageBytes = kSyncPageBytes,
     this.now,
   });
@@ -603,7 +634,7 @@ class _Side {
   /// One whole session's budget — the production value, shrunk by the test that
   /// proves the backstop without waiting an hour for it. Null means the
   /// production [kSyncSessionDeadline].
-  final Duration? sessionBudget;
+  final Duration? sessionStallWindow;
 
   /// This side's page budget — the production value,
   /// shrunk by the budget tests so a conversation of a few kilobytes is "too
@@ -643,6 +674,11 @@ class _Side {
   /// panel from re-reading every peer record per file.
   int stateChanges = 0;
   int progressChanges = 0;
+
+  /// Every progress frame this side published, in order. The map is overwritten
+  /// by design, so a test that needs to know what a *later* beat published (the
+  /// cancelled flag surviving a fetch beat's own frames) reads this history.
+  final List<MapEntry<String, SyncSessionProgress>> progressFrames = [];
 
   /// This side's managed file root: `kelivo-file:///<rel>` resolves under it.
   /// One test process hosts both peers, so the sandbox resolver's single
@@ -765,6 +801,7 @@ class _Side {
     Future<void> Function(String conversationId)? midPushWrite,
     Future<void> Function(String conversationId)? midApplyWrite,
     Future<void> Function(String conversationId)? midApplyWriteEvery,
+    Future<void> Function(String conversationId)? midFetchRead,
     Future<void> Function()? vanishBlob,
     _ApplyCounter? failApply,
     String? failApplyConversation,
@@ -862,6 +899,17 @@ class _Side {
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWriteEvery,
           )
+        : midFetchRead != null
+        ? _MidFetchPlane(
+            repository: repository,
+            chatService: chatService,
+            businessRepository: businessRepository,
+            businessPreferences: businessPreferences,
+            skillDirectories: skillDirectories,
+            workspaceContent: workspaceContent,
+            blobPathResolver: resolveBlob,
+            beforeFirstRead: midFetchRead,
+          )
         : craftedBlobs != null
         ? _CraftedBlobPlane(
             repository: repository,
@@ -932,14 +980,19 @@ class _Side {
       dataPlane: dataPlane,
       transport: _tunnel,
       onStateChanged: () => stateChanges++,
-      onProgressChanged: () => progressChanges++,
+      onProgressChanged: () {
+        progressChanges++;
+        for (final entry in engine.sessionProgress.entries) {
+          progressFrames.add(MapEntry(entry.key, entry.value));
+        }
+      },
       // The responder's counterpart to the report `syncWithPeer` returns: what
       // *this* device moved while answering the peer's session. Kept so a test
       // can read the card the answering side would show, summary included.
       onResponderSession: (peer, report) => responderReport = report,
       yieldedSessionTtl: yieldedSessionTtl,
       sessionIdleTtl: sessionIdleTtl,
-      sessionBudget: sessionBudget ?? kSyncSessionDeadline,
+      sessionStallWindow: sessionStallWindow ?? kSyncSessionStallWindow,
       pageBytes: pageBytes,
       now: now,
       clockUs: () => DateTime.now().microsecondsSinceEpoch + clockOffsetUs,
@@ -2172,6 +2225,15 @@ void main() {
         isA<SyncHello>(),
       );
 
+      // Each answered session owns the progress entry the other side's round
+      // started. One entry, and it is not a cancelled one.
+      for (final side in [a, b]) {
+        final peerId = side == a ? b.identity.deviceId : a.identity.deviceId;
+        final progress = side.engine.sessionProgress[peerId];
+        expect(progress, isNotNull);
+        expect(progress!.cancelling, isFalse);
+      }
+
       // Neither client survives the yield, so both rounds end superseded. The
       // silent listeners are closed first: that settles the two pending
       // requests now instead of leaving them to their own deadline, and it
@@ -2181,6 +2243,16 @@ void main() {
       await silentForB.close(force: true);
       expect((await pendingA).refusal, SyncRefusalReason.superseded);
       expect((await pendingB).refusal, SyncRefusalReason.superseded);
+      // The superseded rounds unwound; their `finally` must not have taken the
+      // answered sessions' progress with them.
+      for (final side in [a, b]) {
+        final peerId = side == a ? b.identity.deviceId : a.identity.deviceId;
+        expect(
+          side.engine.sessionProgress[peerId],
+          isNotNull,
+          reason: 'the answered session still owns the entry',
+        );
+      }
       expect(
         (await a.engine.syncWithPeer(await a.peer(b))).refusal,
         SyncRefusalReason.busy,
@@ -6952,47 +7024,54 @@ void main() {
     },
   );
 
-  test('a session that overruns its whole budget ends as a timeout', () async {
-    final a = _Side('a', sessionBudget: const Duration(milliseconds: 400));
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(root);
-    sides.addAll([a, b]);
-    await pairSides(a, b);
-    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+  test(
+    'a session that goes silent for its stall window ends as a timeout',
+    () async {
+      final a = _Side(
+        'a',
+        sessionStallWindow: const Duration(milliseconds: 400),
+      );
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
 
-    // An address that accepts the tunnel and never answers the hello: the one
-    // shape no per-await deadline catches before its own minute, and the shape
-    // a wedged peer leaves behind.
-    final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final silentAddress = fakeTailcatAddress('silent');
-    _tunnel.ports[silentAddress] = silent.port;
-    await a.store.savePeer(_routeTo(await a.peer(b), silentAddress));
+      // An address that accepts the tunnel and never answers the hello: the one
+      // shape no per-await deadline catches before its own minute, and the shape
+      // a wedged peer leaves behind.
+      final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final silentAddress = fakeTailcatAddress('silent');
+      _tunnel.ports[silentAddress] = silent.port;
+      await a.store.savePeer(_routeTo(await a.peer(b), silentAddress));
 
-    final watch = Stopwatch()..start();
-    final report = await a.engine.syncWithPeer(await a.peer(b));
-    watch.stop();
-    await silent.close();
+      final watch = Stopwatch()..start();
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      watch.stop();
+      await silent.close();
 
-    expect(report.success, isFalse);
-    expect(report.cancelled, isFalse);
-    expect(report.failure, SyncFailureReason.timeout);
-    expect(
-      watch.elapsed,
-      lessThan(const Duration(seconds: 10)),
-      reason: 'the whole-session timer, not the 60 s hello deadline, ended it',
-    );
-    expect(
-      a.engine.sessionProgress,
-      isEmpty,
-      reason: 'the busy state is cleared by the session\'s own finally',
-    );
-    expect(
-      a.engine.sessionProgress[b.identity.deviceId],
-      isNull,
-      reason: 'a budget expiry must not leave the peer looking busy',
-    );
-  });
+      expect(report.success, isFalse);
+      expect(report.cancelled, isFalse);
+      expect(report.failure, SyncFailureReason.timeout);
+      expect(
+        watch.elapsed,
+        lessThan(const Duration(seconds: 10)),
+        reason:
+            'the whole-session timer, not the 60 s hello deadline, ended it',
+      );
+      expect(
+        a.engine.sessionProgress,
+        isEmpty,
+        reason: 'the busy state is cleared by the session\'s own finally',
+      );
+      expect(
+        a.engine.sessionProgress[b.identity.deviceId],
+        isNull,
+        reason: 'a budget expiry must not leave the peer looking busy',
+      );
+    },
+  );
 
   test('the called side can cancel, says "cancelling" while its beat finishes, '
       'and both ends report a cancellation', () async {
@@ -7056,4 +7135,178 @@ void main() {
     expect(report.failure, isNull);
     expect(a.engine.sessionProgress, isEmpty);
   });
+
+  test(
+    'a cancel inside the fetch beat keeps the cancelling frame and records no '
+    'success',
+    () async {
+      final insideFetch = Completer<void>();
+      final gate = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midFetchRead: (_) async {
+          insideFetch.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+      await _seedConversation(a, id: 'conv-b', contents: ['second']);
+      // The initiator only fetches when the peer has something it lacks; one
+      // conversation on the answering side is what makes the fetch beat happen
+      // at all (and therefore what the gate below can hold).
+      await _seedConversation(b, id: 'conv-from-b', contents: ['from b']);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await insideFetch.future;
+      final frameMark = b.progressFrames.length;
+
+      expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+      expect(
+        b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+        isTrue,
+        reason: 'the user stopped it while the fetch beat was in flight',
+      );
+
+      gate.complete();
+      final report = await round.timeout(const Duration(seconds: 10));
+
+      // The fetch beat keeps publishing phase frames after the cancel (one per
+      // conversation, then `applying`). Every one of them must still say
+      // "cancelling": a plain frame here is the button coming back to life.
+      final afterCancel = b.progressFrames
+          .skip(frameMark)
+          .where((entry) => entry.key == a.identity.deviceId)
+          .toList();
+      expect(afterCancel, isNotEmpty);
+      expect(
+        afterCancel.every((entry) => entry.value.cancelling),
+        isTrue,
+        reason: 'a later beat may not overwrite the cancelled state',
+      );
+
+      expect(report.cancelled, isTrue);
+      expect(report.failure, isNull);
+      await waitUntil(
+        () async =>
+            (await b.store.findPeer(
+              a.identity.deviceId,
+            ))?.lastReport?.cancelled ==
+            true,
+        what: "the called side's cancelled report",
+      );
+      final peerAtB = await b.store.findPeer(a.identity.deviceId);
+      expect(
+        peerAtB?.lastSyncedAt,
+        isNull,
+        reason: 'a cancelled fetch must not advance the last-synced stamp',
+      );
+      expect(
+        (await a.store.findPeer(b.identity.deviceId))?.lastSyncedAt,
+        isNull,
+      );
+      expect(b.engine.sessionProgress[a.identity.deviceId], isNull);
+    },
+  );
+
+  test('a swept session is not resurrected by its in-flight beat', () async {
+    final insideApply = Completer<void>();
+    final gate = Completer<void>();
+    var clock = DateTime(2026, 12, 10, 9);
+    final a = _Side('a');
+    final b = _Side(
+      'b',
+      sessionStallWindow: const Duration(minutes: 5),
+      now: () => clock,
+    );
+    await a.start(root);
+    await b.start(
+      root,
+      midApplyWrite: (_) async {
+        insideApply.complete();
+        await gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await insideApply.future;
+    // The session's last frame was the apply beat's start; make it older than
+    // the stall window and sweep while the beat is still running.
+    clock = clock.add(const Duration(minutes: 6));
+    b.engine.sweepSessions();
+    expect(
+      b.engine.sessionProgress[a.identity.deviceId],
+      isNull,
+      reason: 'the sweep took the session and its progress entry together',
+    );
+
+    gate.complete();
+    await round.timeout(const Duration(seconds: 10));
+    // The beat keeps publishing after the sweep (it holds the old session
+    // object). Those frames must not recreate a busy state nobody will clear.
+    await waitUntil(
+      () async => b.engine.sessionProgress.isEmpty,
+      what: 'the swept session\'s in-flight frames to be dropped',
+    );
+    expect(b.engine.sessionProgress, isEmpty);
+
+    // And the pair is free: the peer that was swept can start a round now.
+    final again = await b.engine
+        .syncWithPeer(await b.peer(a))
+        .timeout(const Duration(seconds: 20));
+    expect(again.success, isTrue, reason: again.summary);
+  });
+
+  test(
+    'a session that keeps publishing outlives the old whole-session budget',
+    () async {
+      // The axis under test: staleness, not total length. Every push page
+      // advances the fake clock by four minutes and publishes a frame; the
+      // session's age passes the old 66-minute budget while no gap ever reaches
+      // the five-minute stall window. A sweep keyed on `startedAt` would drop
+      // this session on the second page and fail the sync.
+      var clock = DateTime(2026, 12, 10, 10);
+      final a = _Side('a');
+      final b = _Side(
+        'b',
+        sessionStallWindow: const Duration(minutes: 5),
+        now: () => clock,
+      );
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWriteEvery: (_) async {
+          clock = clock.add(const Duration(minutes: 4));
+          b.engine.sweepSessions();
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      for (var i = 0; i < 20; i++) {
+        await _seedConversation(
+          a,
+          id: 'conv-${i.toString().padLeft(2, '0')}',
+          contents: ['message $i'],
+        );
+      }
+
+      final report = await a.engine
+          .syncWithPeer(await a.peer(b))
+          .timeout(const Duration(seconds: 60));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        clock.difference(DateTime(2026, 12, 10, 10)),
+        greaterThan(const Duration(minutes: 66)),
+        reason: 'the session was longer than the old cap and still completed',
+      );
+      expect(b.engine.sessionProgress, isEmpty);
+    },
+  );
 }

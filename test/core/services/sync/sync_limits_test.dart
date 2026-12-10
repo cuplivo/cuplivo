@@ -108,16 +108,25 @@ void main() {
   });
 
   group('one session', () {
-    test('the whole-session backstop is the sum of the beats it contains', () {
-      // Derived, not restated: raising a beat budget raises the session
-      // backstop, so a session can never be cut shorter than one of its own
-      // requests.
+    test('the stall window is derived from the two longest silent beats', () {
+      // A session is not capped by its total length: it is ended only when it
+      // stops publishing. The silence a legitimate beat can produce is bounded
+      // by the two longest request budgets (the responder's data beat and the
+      // initiator's), so the window is their sum — not the sum of every budget,
+      // which is what the old whole-session cap mistakenly measured.
       expect(
-        kSyncSessionDeadline,
-        kSyncHelloDeadline +
-            kSyncDataDeadline +
-            kSyncBlobDeadline +
-            kSyncServerDataDeadline,
+        kSyncSessionStallWindow,
+        kSyncServerDataDeadline + kSyncDataDeadline,
+      );
+      expect(
+        kSyncSessionStallWindow,
+        isNot(
+          kSyncHelloDeadline +
+              kSyncDataDeadline +
+              kSyncBlobDeadline +
+              kSyncServerDataDeadline,
+        ),
+        reason: 'total transfer time is not what the backstop measures',
       );
       for (final beat in [
         kSyncHelloDeadline,
@@ -126,11 +135,52 @@ void main() {
         kSyncServerDataDeadline,
       ]) {
         expect(
-          kSyncSessionDeadline,
-          greaterThanOrEqualTo(beat),
-          reason: 'a session may not expire before one of its beats can',
+          kSyncSessionStallWindow,
+          greaterThan(beat),
+          reason: 'a silent beat always gets to finish before it is a stall',
         );
       }
     });
+
+    test(
+      'staleness is the window since the last frame, not the session age',
+      () {
+        final t0 = DateTime(2026, 12, 10, 8);
+        const window = Duration(minutes: 50);
+
+        // Silence: exactly at the window is not yet stalled; past it is.
+        expect(
+          syncSessionStalled(
+            lastActivityAt: t0,
+            now: t0.add(window),
+            window: window,
+          ),
+          isFalse,
+        );
+        expect(
+          syncSessionStalled(
+            lastActivityAt: t0,
+            now: t0.add(window).add(const Duration(seconds: 1)),
+            window: window,
+          ),
+          isTrue,
+        );
+
+        // Activity: frames every 49 minutes for three hours. The session is two
+        // whole old budgets old, and it is never stalled, because every gap is
+        // inside the window.
+        var last = t0;
+        var now = t0;
+        for (var i = 0; i < 4; i++) {
+          now = now.add(const Duration(minutes: 49));
+          last = now; // a frame at this instant
+          expect(
+            syncSessionStalled(lastActivityAt: last, now: now, window: window),
+            isFalse,
+          );
+        }
+        expect(now.difference(t0), greaterThan(const Duration(hours: 2)));
+      },
+    );
   });
 }

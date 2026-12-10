@@ -49,30 +49,42 @@ const Duration kSyncPairDeadline = Duration(seconds: 60);
 /// room to land what it asked for.
 const Duration kSyncServerDataDeadline = Duration(minutes: 30);
 
-/// How long one *whole* session may run, in either role: one hello, one data
-/// beat, one blob beat and one answering data beat — the sum of the budgets it
-/// is made of, derived rather than restated so raising one of them raises this.
+/// How long a session may go **without any progress** before it is given up on:
+/// the longest silence a legitimate beat can produce, plus the next-longest so a
+/// beat running at its own limit is not mistaken for a stall.
 ///
-/// This is the backstop the per-await deadlines cannot give: a session wedged
-/// where no single await is the one hanging (a local apply inside a transaction,
-/// a store write behind a stuck queue) has no future to time out, and the pair's
-/// single-flight lock plus the provider's busy set then stay taken for the life
-/// of the process — a peer that shows "syncing" forever, hides its button and is
-/// skipped by every automatic round, with unpairing unable to clear it.
+/// This is a stall window, not a transfer budget. A session is a sequence of
+/// beats, one per page ([kSyncDataDeadline]'s page loop), so its total length has
+/// no useful upper bound: a first sync of a large history is hundreds of pages,
+/// each comfortably inside its own budget, and any "whole session" cap derived
+/// from the beat budgets would cut a healthy transfer. What *is* bounded is how
+/// long the session can be silent: the responder's data beat may spend up to
+/// [kSyncServerDataDeadline] inside one request, the initiator's up to
+/// [kSyncDataDeadline]. Past the sum of those two with no frame published, no
+/// legitimate beat can still be making progress.
 ///
-/// A session past it ends down the normal failure path (the pair retries, and
-/// what was acknowledged is checkpointed before it unwinds), or, for a session
-/// this device *answers*, is dropped by its sweep. Deliberately generous: it is
-/// not a performance target, and a large first sync that is making progress
-/// should not be cut. The individual beats keep their smaller budgets.
+/// The backstop still does its job — a session wedged where no single await is
+/// the one hanging (a local apply inside a transaction, a store write behind a
+/// stuck queue) publishes nothing, so the window closes it and the pair's
+/// single-flight lock and the provider's busy set are released. It is checked by
+/// the initiator's round timer and by the answering side's sweep.
 ///
-/// `final`, not `const`: `Duration.+` is not a constant expression, and the sum
-/// is what keeps this derived instead of restated.
-final Duration kSyncSessionDeadline =
-    kSyncHelloDeadline +
-    kSyncDataDeadline +
-    kSyncBlobDeadline +
-    kSyncServerDataDeadline;
+/// `syncSessionStalled` is the one predicate both reads share, so "no progress
+/// for the window" cannot be implemented twice.
+final Duration kSyncSessionStallWindow =
+    kSyncServerDataDeadline + kSyncDataDeadline;
+
+/// Whether a session that last made progress at [lastActivityAt] is stalled at
+/// [now]: the stall window elapsed with no beat of any kind.
+///
+/// Pure and separate from both callers on purpose: this is the rule the old
+/// whole-session budget got wrong (it measured age, not silence), and a rule
+/// with two implementations would drift back.
+bool syncSessionStalled({
+  required DateTime lastActivityAt,
+  required DateTime now,
+  required Duration window,
+}) => now.difference(lastActivityAt) > window;
 
 /// How many blobs one push acknowledgement may ask the initiator to push
 /// (slice 24).

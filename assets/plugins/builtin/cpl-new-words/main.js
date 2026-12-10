@@ -34,33 +34,8 @@ function findWord(records, text) {
   return -1;
 }
 
-function daysBetween(fromIso, toIso) {
-  if (typeof fromIso !== 'string' || typeof toIso !== 'string') return null;
-  var a = /^(\d+)-(\d+)-(\d+)$/.exec(fromIso);
-  var b = /^(\d+)-(\d+)-(\d+)$/.exec(toIso);
-  if (!a || !b) return null;
-  // Date only: selecting the same word twice in one day is not a new day.
-  return (b[1] - a[1]) * 365 + (b[2] - a[2]) * 30 + (b[3] - a[3]);
-}
-
-function dueList(records, today) {
-  var due = [];
-  var later = [];
-  records.forEach(function (record) {
-    var reviews = Number(record.reviews) || 0;
-    var gap = nextGap(reviews);
-    if (gap === undefined) {
-      later.push({ record: record, label: '已掌握' });
-      return;
-    }
-    var elapsed = daysBetween(record.lastAt || record.at, today);
-    if (elapsed === null || elapsed >= gap) {
-      due.push(record);
-    } else {
-      later.push({ record: record, label: (gap - elapsed) + ' 天后' });
-    }
-  });
-  return { due: due, later: later };
+function quote(text) {
+  return String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 // The first word-looking run in the selection: split on word boundaries for
@@ -198,42 +173,24 @@ function confirmSurface(word, reviews, hint) {
   return lines.join('\n');
 }
 
-function panelSurface(records, today) {
-  if (!records.length) {
-    return 'root = Text(text="还没有生词。选中一个词，点工具条上的「生词本」。", ' +
-      'variant="caption", tone="neutral")';
+async function render(slot, inputs) {
+  var clock = await cuplivo.clock();
+  var today = clock.localDate || '';
+  inputs = inputs || {};
+
+  if (slot === 'selection.actions') {
+    var stored = await remember(inputs.text, today, clock.epochMs);
+    if (stored === null) {
+      return 'root = Text(text="没有可保存的文字", variant="caption", tone="warning")';
+    }
+    var hint = await defineWithModel(stored.word, inputs.text || '');
+    return confirmSurface(stored.word, stored.reviews, hint);
   }
-  var lists = dueList(records, today);
-  var due = lists.due;
-  var later = lists.later;
-  var lines = [];
-  var names = [];
-  function add(source) {
-    var name = 'n' + names.length;
-    names.push(name);
-    lines.push(name + ' = ' + source);
-    return name;
-  }
-  add('Text(text="今天要复习 · ' + due.length + '", variant="caption", tone="' +
-    (due.length > 0 ? 'warning' : 'neutral') + '")');
-  if (!due.length) add('Text(text="都复习过了。", variant="caption", tone="success")');
-  due.forEach(function (record) {
-    var word = add('Text(text="' + quote(record.text) + '", variant="body")');
-    var sentence = add('Text(text="' + quote(record.sentence || '') +
-      '", variant="caption", tone="neutral")');
-    add('Column(gap="none", children=[' + word + ',' + sentence + '])');
-  });
-  if (later.length) {
-    add('Text(text="之后 · ' + later.length + '", variant="caption", tone="neutral")');
-    later.forEach(function (entry) {
-      var word = add('Text(text="' + quote(entry.record.text) + '", variant="body")');
-      var label = add('Text(text="' + quote(entry.label) +
-        '", variant="caption", tone="neutral")');
-      add('Row(gap="small", children=[' + word + ',' + label + '])');
-    });
-  }
-  lines.push('root = Column(gap="small", children=[' + names.join(',') + '])');
-  return lines.join('\n');
+
+  // The review list is a page of its own (`ui/index.html`). Keeping a second
+  // copy here — as GenUI — is how the two drift apart, so this entry answers
+  // only the one slot it still declares.
+  return 'root = Text(text="", variant="caption")';
 }
 
 async function render(slot, inputs) {

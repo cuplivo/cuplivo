@@ -56,6 +56,7 @@ class SyncSessionProgress {
     this.total = 0,
     this.bytes = 0,
     this.startedAt,
+    this.cancelling = false,
   });
 
   final SyncSessionPhase phase;
@@ -76,10 +77,16 @@ class SyncSessionProgress {
   final int bytes;
 
   /// When the session this beat belongs to started, stamped once and carried
-  /// by every later beat of the same session. The card and the sidebar strip
+  /// by every later beat of the same session. The card and the sidebar entry
   /// read it for "elapsed", which is the honest signal while a phase has no
   /// denominator. Null only for a progress object a caller built itself.
   final DateTime? startedAt;
+
+  /// Whether the session is on its way out: the user stopped it and the last
+  /// beat is still finishing. The phase fields keep the last real beat, so a
+  /// surface can still say what was happening; the cancel control goes away and
+  /// the line says "cancelling" until this entry disappears.
+  final bool cancelling;
 }
 
 /// Outcome of one session, for the peer card and the sync report.
@@ -387,6 +394,14 @@ class SyncEngine implements SyncServerHandler {
   final Random _random = Random.secure();
   final Map<String, _ResponderSession> _sessions = {};
 
+  /// Peers whose answering session this device cancelled, with when. The
+  /// session is gone, but the peer has not heard yet: its next beat is answered
+  /// `sync_session_cancelled` (instead of `sync_session_missing`) so it can
+  /// report "cancelled by the other device" rather than a generic failure. A
+  /// new hello from that peer clears the entry; [_sweepSessions] drops one that
+  /// nobody came back for.
+  final Map<String, DateTime> _cancelledPeers = {};
+
   /// Peers this device is currently initiating *to*. Together with [_sessions]
   /// it is the single-flight lock for a pair: both roles write the same
   /// checkpoint file, so they must never run at once (see [syncWithPeer]).
@@ -418,6 +433,7 @@ class SyncEngine implements SyncServerHandler {
     int done = 0,
     int total = 0,
     int bytes = 0,
+    bool cancelling = false,
   }) {
     // The session's start is stamped once, by its first beat, and carried by
     // every later one: "elapsed" belongs to the session and not to the phase.
@@ -427,6 +443,24 @@ class SyncEngine implements SyncServerHandler {
       total: total,
       bytes: bytes,
       startedAt: sessionProgress[deviceId]?.startedAt ?? now(),
+      cancelling: cancelling,
+    );
+    (onProgressChanged ?? onStateChanged)();
+  }
+
+  /// Publishes "cancelling" over the session's last real beat, keeping its
+  /// counters: the surfaces do not lose what they were showing while the
+  /// session unwinds.
+  void _markCancelling(String deviceId) {
+    final current = sessionProgress[deviceId];
+    if (current == null) return;
+    sessionProgress[deviceId] = SyncSessionProgress(
+      current.phase,
+      done: current.done,
+      total: current.total,
+      bytes: current.bytes,
+      startedAt: current.startedAt,
+      cancelling: true,
     );
     (onProgressChanged ?? onStateChanged)();
   }
@@ -523,6 +557,7 @@ class SyncEngine implements SyncServerHandler {
     _initiatorRounds.clear();
     await server.stop();
     _sessions.clear();
+    _cancelledPeers.clear();
     sessionProgress.clear();
     _publishedBlobs.clear();
     _publishedSkillIds.clear();
@@ -734,28 +769,55 @@ class SyncEngine implements SyncServerHandler {
   );
 
   /// Stops the session this device has with [deviceId], in whichever role it
-  /// runs. Returns whether there was one — the cancel button disappears with the
-  /// progress entry, so a second press races a session that already ended.
+  /// runs. Returns whether there was one — the cancel control disappears with
+  /// the progress entry, so a second press races a session that already ended.
   ///
   /// The initiator half flags its round: the flag is read at the nearest await
   /// (and the session's socket is closed, so an await that never returns still
   /// unwinds), the acknowledged pages are written to the checkpoint on the way
-  /// out, and the report says "cancelled" rather than painting a failure.
+  /// out, and the report says "cancelled" rather than painting a failure. Its
+  /// progress beat is marked [SyncSessionProgress.cancelling] so the surfaces
+  /// say "cancelling" during the short unwind.
   ///
-  /// The answering half has no round to flag — the peer drives the beats — so
-  /// its session is dropped: the next beat is refused with `session_missing`,
-  /// which is the peer's own failure to report. A beat already running finishes
-  /// (an apply inside a transaction is not interruptible), and everything it
-  /// lands is idempotent, so a retry is safe.
+  /// The answering half has no round to flag — the peer drives the beats — so it
+  /// is marked instead: no new beat is accepted, the beat already in flight
+  /// finishes (an apply inside a transaction is not interruptible), and the
+  /// session is finalized the moment the last beat ends. The peer's next beat
+  /// is answered `sync_session_cancelled`, which it reports as cancelled rather
+  /// than as a failure — the whole reason this side keeps a short-lived
+  /// tombstone after the session is gone.
   Future<bool> cancelSession(String deviceId) async {
     final round = _initiatorRounds[deviceId];
     if (round != null) {
       round.cancel();
+      _markCancelling(deviceId);
       return true;
     }
     final session = _sessions[deviceId];
     if (session == null) return false;
+    if (session.cancelling) return true;
+    session.cancelling = true;
+    _markCancelling(deviceId);
+    if (session.beatsInFlight == 0) {
+      await _finalizeCancelledSession(deviceId, session);
+    }
+    return true;
+  }
+
+  /// Ends an answering session the user cancelled and records it.
+  ///
+  /// Called either immediately (nothing is running) or from [_endBeat] when the
+  /// last beat unwinds. The report has the same shape a finished session writes,
+  /// with `cancelled` set: the card says what the user did, not that the peer
+  /// failed. The tombstone stays for a short window so the peer's next beat is
+  /// told *why* it is refused.
+  Future<void> _finalizeCancelledSession(
+    String deviceId,
+    _ResponderSession session,
+  ) async {
+    if (!identical(_sessions[deviceId], session)) return;
     _forgetSession(deviceId);
+    _cancelledPeers[deviceId] = now();
     onStateChanged();
     await _finish(
       _report(
@@ -778,7 +840,26 @@ class SyncEngine implements SyncServerHandler {
       ),
       peer: await store.findPeer(deviceId),
     );
-    return true;
+  }
+
+  /// The session a beat belongs to, or the refusal that says why it has none.
+  ///
+  /// The tombstone is checked before the generic miss: a peer whose session this
+  /// side cancelled is told *that*, so its report says "cancelled by the other
+  /// device" instead of a generic failure. A session already marked cancelling
+  /// takes no new beat either.
+  _ResponderSession _liveSession(String peerDeviceId) {
+    final session = _sessions[peerDeviceId];
+    if (session != null) {
+      if (session.cancelling) {
+        throw const SyncRequestRefusal.sessionCancelled();
+      }
+      return session;
+    }
+    if (_cancelledPeers.remove(peerDeviceId) != null) {
+      throw const SyncRequestRefusal.sessionCancelled();
+    }
+    throw const SyncRequestRefusal.sessionMissing();
   }
 
   /// The report of a round that yielded to the peer's own session. It is not a
@@ -1693,6 +1774,13 @@ class SyncEngine implements SyncServerHandler {
       // A cancelled or expired round is classified by [syncWithPeer] from the
       // round's own stop reason, not from whatever the closed socket threw.
       if (round.cancelled) return null;
+      // The other side stopped *its* session: that is a cancellation, not a
+      // failure, and it is reported as one. Everything the peer acknowledged
+      // before stopping stays; the rest retries next round.
+      if (error is SyncClientException &&
+          error.message == 'sync_session_cancelled') {
+        return await _finish(_cancelledReport(), peer: peer);
+      }
       // The machine summary stays for the logs; the card and the persisted
       // record get the classified reason instead, so no exception text (with
       // the peer's address) is ever rendered.
@@ -1730,6 +1818,9 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     _sweepSessions();
+    // The peer is starting a new session: whatever it was told about the last
+    // one being cancelled is history, and the next beat must belong to this one.
+    _cancelledPeers.remove(peerDeviceId);
     // A new session replaces the previous session's advertisement: it was
     // published *inside* that session and is not this one's promise. Cleared at
     // the hello rather than at the beat that published it, because the initiator
@@ -1908,8 +1999,7 @@ class SyncEngine implements SyncServerHandler {
     SyncDeltaBatch batch, {
     required SyncAdmission admission,
   }) async {
-    final session = _sessions[peerDeviceId];
-    if (session == null) throw const SyncRequestRefusal.sessionMissing();
+    final session = _liveSession(peerDeviceId);
     // A push arrives once per page, so this beat is not exclusive: the rule the
     // fetch beat enforces is "a push came first", not "one push only". A page is
     // idempotent (its rows apply by clock), and the session's counters
@@ -2305,8 +2395,7 @@ class SyncEngine implements SyncServerHandler {
     SyncFetchRequest request, {
     required SyncAdmission admission,
   }) async {
-    final session = _sessions[peerDeviceId];
-    if (session == null) throw const SyncRequestRefusal.sessionMissing();
+    final session = _liveSession(peerDeviceId);
     // The fetch beat is the second half of one push: the initiator pushes, then
     // asks for what it lacks. A fetch that arrives first is not a session, and
     // answering it would persist a checkpoint built on nothing — the responder's
@@ -4061,7 +4150,9 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     final session = _sessions[peerDeviceId];
-    if (session == null) {
+    // A session on its way out takes no more bodies: the upload would land on a
+    // session already written off, and the peer is told why by its own next beat.
+    if (session == null || session.cancelling) {
       await _discard(body, size);
       return false;
     }
@@ -4243,7 +4334,7 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     final session = _sessions[peerDeviceId];
-    if (session == null) {
+    if (session == null || session.cancelling) {
       await _discard(body, size);
       return false;
     }
@@ -4743,6 +4834,10 @@ class SyncEngine implements SyncServerHandler {
       }
       onStateChanged();
     }
+    // A cancelled-session tombstone nobody came back for is just stale state:
+    // the peer either started a new session (which clears it) or is gone.
+    final cutoff = now().subtract(sessionIdleTtl);
+    _cancelledPeers.removeWhere((_, at) => at.isBefore(cutoff));
   }
 
   /// Runs the session sweep. Called by the provider's presence tick.
@@ -4846,6 +4941,13 @@ class SyncEngine implements SyncServerHandler {
     session.beatsInFlight--;
     session.lastBeatAt = now();
     _assertSessionInvariants();
+    // The cancel waits for the beat it cannot interrupt. This is where that
+    // wait ends: the session is written off now, not by a timer somewhere else.
+    if (session.cancelling && session.beatsInFlight == 0) {
+      unawaited(
+        _finalizeCancelledSession(session.initiatorHello.deviceId, session),
+      );
+    }
   }
 
   static String platformTag() {
@@ -5015,6 +5117,10 @@ class _ResponderSession {
   /// unanswered dial. Such a session is a bet on the peer's client still being
   /// alive to drive it — see [SyncEngine.kYieldedSessionTtl].
   final bool yielded;
+
+  /// The user stopped this session: no new beat is accepted, the one in flight
+  /// finishes, and the session is finalized when the last beat ends.
+  bool cancelling = false;
 
   /// How many conversations the caller's plan says it will push here.
   ///

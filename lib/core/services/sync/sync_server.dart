@@ -1211,6 +1211,13 @@ class SyncRequestRefusal implements Exception {
     : statusCode = HttpStatus.conflict,
       error = 'sync_session_missing';
 
+  /// The session this beat belongs to was cancelled here by the user. The peer
+  /// must report a cancellation, not a failure: the code is how it can tell the
+  /// two apart when the session it was driving is gone.
+  const SyncRequestRefusal.sessionCancelled()
+    : statusCode = HttpStatus.conflict,
+      error = 'sync_session_cancelled';
+
   final int statusCode;
   final String error;
 

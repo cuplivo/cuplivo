@@ -35,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../../support/sync_payload.dart';
+import 'sync_test_support.dart' show waitUntil;
 
 /// End-to-end sync over the tailcat transport seam: two independent databases,
 /// two device identities, one fake tailcat address each, plain HTTP inside a
@@ -6991,5 +6992,68 @@ void main() {
       isNull,
       reason: 'a budget expiry must not leave the peer looking busy',
     );
+  });
+
+  test('the called side can cancel, says "cancelling" while its beat finishes, '
+      'and both ends report a cancellation', () async {
+    final gate = Completer<void>();
+    final insideBeat = Completer<void>();
+    final a = _Side('a');
+    final b = _Side('b');
+    await a.start(root);
+    await b.start(
+      root,
+      midApplyWrite: (conversationId) {
+        if (!insideBeat.isCompleted) insideBeat.complete();
+        return gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await insideBeat.future;
+    expect(
+      b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+      isFalse,
+      reason: 'the beat is running normally before the user stops it',
+    );
+
+    expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+    final cancelling = b.engine.sessionProgress[a.identity.deviceId];
+    expect(cancelling, isNotNull);
+    expect(
+      cancelling!.cancelling,
+      isTrue,
+      reason: 'the engine state drives the "cancelling" line, not a timer',
+    );
+
+    // The in-flight apply is not interruptible; releasing it lets the beat
+    // end, which is the moment the called side finalizes the session.
+    gate.complete();
+    await waitUntil(
+      () async => b.engine.sessionProgress[a.identity.deviceId] == null,
+      what: 'the cancelled answering session to be finalized',
+    );
+    await waitUntil(
+      () async =>
+          (await b.store.findPeer(
+            a.identity.deviceId,
+          ))?.lastReport?.cancelled ==
+          true,
+      what: "the called side's cancelled report to be written",
+    );
+
+    final report = await round.timeout(const Duration(seconds: 10));
+    expect(
+      report.cancelled,
+      isTrue,
+      reason:
+          'the initiator is told sync_session_cancelled, so it reports a '
+          'cancellation instead of a failure',
+    );
+    expect(report.failure, isNull);
+    expect(a.engine.sessionProgress, isEmpty);
   });
 }

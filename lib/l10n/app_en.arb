@@ -26855,6 +26855,19 @@
   "@lanSyncDaysAgo": {
     "description": "Relative freshness label in days; n is the number of days since the last sync."
   },
+  "lanSyncCancel": "Cancel",
+  "@lanSyncCancel": {
+    "description": "Button that stops the sync session this device is running, in either direction; shown on a peer card and on the sidebar's sync strip."
+  },
+  "lanSyncSettingsLastSynced": "Last synced {when} · Success",
+  "@lanSyncSettingsLastSynced": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    },
+    "description": "Subtitle of the Settings row that opens the sync page: the relative time of the last successful session and its outcome. Omitted entirely when this device has never completed a sync."
+  },
   "lanSyncSyncNow": "Sync now",
   "@lanSyncSyncNow": {
     "description": "Button on a paired device card that starts a sync immediately."
@@ -26891,13 +26904,13 @@
   "@lanSyncPhaseReceiving": {
     "description": "Progress line during a sync while changes from the other device are arriving."
   },
-  "lanSyncPhaseFiles": "Downloading files… ({done}/{total})",
+  "lanSyncPhaseFiles": "Transferring files… ({done}/{total})",
   "@lanSyncPhaseFiles": {
-    "description": "Progress line while attachment files download; done and total are the file counts so far and overall."
+    "description": "Progress line while attachment or workspace files transfer in either direction; done and total are the file counts so far and overall."
   },
-  "lanSyncPhaseFilesNoTotal": "Downloading files…",
+  "lanSyncPhaseFilesNoTotal": "Transferring files…",
   "@lanSyncPhaseFilesNoTotal": {
-    "description": "Progress line while attachment files download, used when the total number is not known yet."
+    "description": "Progress line while attachment or workspace files transfer and the total number is not known yet."
   },
   "lanSyncPhaseApplying": "Applying changes…",
   "@lanSyncPhaseApplying": {
@@ -26982,6 +26995,19 @@
   "lanSyncReportBlobsMissing": "{n} files missing on the other device",
   "@lanSyncReportBlobsMissing": {
     "description": "Sync report count of attachment files the other device refers to but does not have; n is that count."
+  },
+  "lanSyncReportCancelled": "Sync cancelled. Confirmed progress is kept; unfinished items retry next time.",
+  "@lanSyncReportCancelled": {
+    "description": "Banner on a peer card after the user stopped the session. Not a failure: what the peer confirmed is checkpointed and the rest is retried."
+  },
+  "lanSyncReportPushesFailed": "{count, plural, =1{1 file could not be sent} other{{count} files could not be sent}}",
+  "@lanSyncReportPushesFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Warning row on a peer card when the other device asked for files this device could not deliver this session; they stay owed and are retried next time."
   },
   "lanSyncReportWorkspaceFiles": "{count} workspace files",
   "@lanSyncReportWorkspaceFiles": {

@@ -71,6 +71,7 @@ import 'sidebar_user_bar.dart';
 import 'mobile_sidebar_entries.dart';
 import 'mobile_sidebar_layout.dart';
 import 'mobile_sidebar_search.dart';
+import '../../sync/widgets/sync_sidebar_status_strip.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
@@ -1722,6 +1723,14 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   ),
                 ),
                 Expanded(child: list),
+                // The sync strip belongs to the list's lower seam: below the
+                // conversations, above the update card and the user bar. Not a
+                // SidebarBlock, so the user's order cannot move it; it renders
+                // nothing when no session runs, which keeps the idle height.
+                SyncSidebarStatusStripSlot(
+                  enabled: settings.showSidebarSyncStatus,
+                  desktop: true,
+                ),
                 if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
                 footer,
               ],
@@ -1763,6 +1772,12 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 if (userBar != null) SidebarBlock.user: userBar,
               },
               conversations: list,
+              // Same seam as the desktop column: the top of the bottom region,
+              // before the update card and the user bar.
+              statusStrip: SyncSidebarStatusStripSlot(
+                enabled: settings.showSidebarSyncStatus,
+                desktop: false,
+              ),
               updateCard: const UpdateCard(desktop: false),
               footer: _selectionMode ? footer : null,
               fade: !_selectionMode && !widget.embedded

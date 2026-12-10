@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -103,6 +105,11 @@ class SyncPeerCard extends StatelessWidget {
                       const SyncSessionProgress(SyncSessionPhase.connecting),
                 ),
                 fraction: _progressFraction(progress),
+                startedAt: progress?.startedAt,
+                // Stops this session, in whichever role it runs: an initiating
+                // round keeps what the peer confirmed, an answered one is
+                // dropped and the peer retries.
+                onCancel: () => provider.cancelSync(peer.deviceId),
               ),
             ),
           if (path != null) ...[
@@ -363,8 +370,13 @@ class _PlatformBadge extends StatelessWidget {
 /// header row carries only the spinner — 14dp, bounded whatever the beat says —
 /// and the row below carries the label at the card's full width. A label in the
 /// header row would fight the peer's name for the line, and win.
-class _SessionProgress extends StatelessWidget {
-  const _SessionProgress({this.label, this.fraction});
+class _SessionProgress extends StatefulWidget {
+  const _SessionProgress({
+    this.label,
+    this.fraction,
+    this.startedAt,
+    this.onCancel,
+  });
 
   /// The beat to name, or null for the bare spinner.
   final String? label;
@@ -374,10 +386,64 @@ class _SessionProgress extends StatelessWidget {
   /// inventing a denominator.
   final double? fraction;
 
+  /// When the session began, appended as elapsed time. It is the one signal
+  /// that keeps moving through a phase with no denominator — the backup
+  /// dialog's answer to the same problem.
+  final DateTime? startedAt;
+
+  /// Stops the session. Present whenever a session runs, because the card is
+  /// the one surface that keeps naming it.
+  final VoidCallback? onCancel;
+
+  @override
+  State<_SessionProgress> createState() => _SessionProgressState();
+}
+
+class _SessionProgressState extends State<_SessionProgress> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SessionProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.startedAt != widget.startedAt) _syncTicker();
+  }
+
+  void _syncTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+    if (widget.label == null || widget.startedAt == null) return;
+    _ticker = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  String _line() {
+    final label = widget.label!;
+    final startedAt = widget.startedAt;
+    if (startedAt == null) return label;
+    final elapsed = DateTime.now().difference(startedAt);
+    final total = elapsed.isNegative ? Duration.zero : elapsed;
+    final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
+    return '$label · ${total.inMinutes}:$seconds';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    if (label == null) {
+    if (widget.label == null) {
       return SizedBox(
         width: 14,
         height: 14,
@@ -394,21 +460,42 @@ class _SessionProgress extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(
-            value: fraction,
+            value: widget.fraction,
             minHeight: 3,
             backgroundColor: cs.onSurface.withValues(alpha: 0.08),
           ),
         ),
         const SizedBox(height: 7),
-        Text(
-          label!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            color: cs.onSurface.withValues(alpha: 0.7),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _line(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: cs.onSurface.withValues(alpha: 0.7),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (widget.onCancel != null)
+              TextButton(
+                key: const Key('sync_peer_card_cancel'),
+                onPressed: widget.onCancel,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(44, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  AppLocalizations.of(context)!.lanSyncCancel,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+          ],
         ),
       ],
     );

@@ -20095,6 +20095,14 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => '취소';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '마지막 동기화: $when · 성공';
+  }
+
+  @override
   String get lanSyncSyncNow => '지금 동기화';
 
   @override
@@ -20123,11 +20131,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '파일 다운로드 중… ($done/$total)';
+    return '파일 전송 중… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '파일 다운로드 중…';
+  String get lanSyncPhaseFilesNoTotal => '파일 전송 중…';
 
   @override
   String get lanSyncPhaseApplying => '변경 사항 적용 중…';
@@ -20220,6 +20228,20 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '상대 기기에 $n개 파일이 없음';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      '동기화가 취소되었습니다. 확인된 진행 상황은 유지되며, 끝나지 않은 항목은 다음에 다시 시도합니다.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 파일을 보내지 못했습니다',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -21081,6 +21081,14 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => 'Отмена';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return 'Последняя синхронизация: $when · Успешно';
+  }
+
+  @override
   String get lanSyncSyncNow => 'Синхронизировать';
 
   @override
@@ -21111,11 +21119,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return 'Загрузка файлов… ($done/$total)';
+    return 'Передача файлов… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => 'Загрузка файлов…';
+  String get lanSyncPhaseFilesNoTotal => 'Передача файлов…';
 
   @override
   String get lanSyncPhaseApplying => 'Применение изменений…';
@@ -21208,6 +21216,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return 'Файлов нет на другом устройстве: $n';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      'Синхронизация отменена. Подтверждённый прогресс сохранён; незавершённое повторится в следующий раз.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не удалось отправить $count файла',
+      many: 'Не удалось отправить $count файлов',
+      few: 'Не удалось отправить $count файла',
+      one: 'Не удалось отправить $count файл',
+    );
+    return '$_temp0';
   }
 
   @override

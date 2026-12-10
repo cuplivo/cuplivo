@@ -13,6 +13,7 @@ class MobileSidebarLayout extends StatelessWidget {
     this.header,
     this.footer,
     this.updateCard,
+    this.statusStrip,
     this.fade,
   });
 
@@ -22,6 +23,14 @@ class MobileSidebarLayout extends StatelessWidget {
   final Widget? header;
   final Widget? footer;
   final Widget? updateCard;
+
+  /// The sync strip, pinned at the very top of the bottom region — above the
+  /// update card and the user bar, below the conversation list. It belongs to
+  /// the list area rather than to a block, so the user's block order can never
+  /// move it; the widget renders nothing when no session runs, which keeps the
+  /// idle drawer's height exactly as it was.
+  final Widget? statusStrip;
+
   final Widget? fade;
 
   @override
@@ -42,6 +51,7 @@ class MobileSidebarLayout extends StatelessWidget {
     if (footer != null) bottom.add(footer!);
     final fadeBottom = bottom.isNotEmpty;
     if (updateCard != null) bottom.insert(0, updateCard!);
+    if (statusStrip != null) bottom.insert(0, statusStrip!);
 
     return CustomMultiChildLayout(
       delegate: _SidebarRegions(hasTopBlocks),

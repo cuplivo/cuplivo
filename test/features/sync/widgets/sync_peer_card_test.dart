@@ -64,11 +64,26 @@ class _CardProvider extends SyncProvider {
   final Map<String, SyncPeerPath> paths = {};
   PresenceSource presence = PresenceSource.unknown;
   final List<String> syncNowRequests = [];
+  final List<String> cancelled = [];
   String? renamedTo;
   String? unpairedId;
 
+  /// The base class derives this from the engine's progress map; this fake has
+  /// no engine, so it derives it from [progress] instead — the same one fact,
+  /// which is what keeps the card's spinner and the provider's busy state from
+  /// disagreeing.
+  @override
+  Set<String> get busyDeviceIds =>
+      progress == null ? const <String>{} : {testDeviceId(21)};
+
   @override
   SyncSessionProgress? progressFor(String deviceId) => progress;
+
+  @override
+  Future<bool> cancelSync(String deviceId) async {
+    cancelled.add(deviceId);
+    return true;
+  }
 
   @override
   SyncPeerPath? peerPath(String deviceId) => paths[deviceId];
@@ -168,7 +183,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    provider.busyDeviceIds.add(testDeviceId(21));
     provider.onlineDeviceIds.add(testDeviceId(21));
     provider.progress = const SyncSessionProgress(SyncSessionPhase.connecting);
     final label = syncPhaseLabel(l10n, provider.progress!);
@@ -408,7 +422,7 @@ void main() {
     tester,
   ) async {
     final (:provider, :app, :l10n) = await _harness(tester);
-    provider.busyDeviceIds.add(testDeviceId(21));
+    provider.progress = const SyncSessionProgress(SyncSessionPhase.connecting);
 
     await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
     await tester.pump();
@@ -439,5 +453,53 @@ void main() {
     await tester.pump();
 
     expect(provider.syncNowRequests, [testDeviceId(21)]);
+  });
+
+  testWidgets('a running session offers cancel, and it names this peer', (
+    tester,
+  ) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.progress = SyncSessionProgress(
+      SyncSessionPhase.sending,
+      done: 2,
+      total: 5,
+      bytes: 2048,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 12)),
+    );
+
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
+    await tester.pump();
+
+    // The line reads the measured bytes and the session's own elapsed time: a
+    // count with no clock is what left a stuck session looking alive.
+    expect(
+      find.textContaining(syncPhaseLabel(l10n, provider.progress!)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0:12'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sync_peer_card_cancel')));
+    await tester.pump();
+    expect(provider.cancelled, [testDeviceId(21)]);
+  });
+
+  testWidgets('a cancelled report is a banner, not a failure', (tester) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          body: SyncPeerCard(
+            peer: _peer(
+              lastReport: const SyncPeerReport(success: false, cancelled: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(l10n.lanSyncReportCancelled), findsOneWidget);
+    expect(find.text(l10n.lanSyncReportInternal), findsNothing);
   });
 }

@@ -36030,6 +36030,18 @@ abstract class AppLocalizations {
   /// **'{n} d ago'**
   String lanSyncDaysAgo(Object n);
 
+  /// Button that stops the sync session this device is running, in either direction; shown on a peer card and on the sidebar's sync strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get lanSyncCancel;
+
+  /// Subtitle of the Settings row that opens the sync page: the relative time of the last successful session and its outcome. Omitted entirely when this device has never completed a sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced {when} · Success'**
+  String lanSyncSettingsLastSynced(String when);
+
   /// Button on a paired device card that starts a sync immediately.
   ///
   /// In en, this message translates to:
@@ -36084,16 +36096,16 @@ abstract class AppLocalizations {
   /// **'Receiving changes…'**
   String get lanSyncPhaseReceiving;
 
-  /// Progress line while attachment files download; done and total are the file counts so far and overall.
+  /// Progress line while attachment or workspace files transfer in either direction; done and total are the file counts so far and overall.
   ///
   /// In en, this message translates to:
-  /// **'Downloading files… ({done}/{total})'**
+  /// **'Transferring files… ({done}/{total})'**
   String lanSyncPhaseFiles(Object done, Object total);
 
-  /// Progress line while attachment files download, used when the total number is not known yet.
+  /// Progress line while attachment or workspace files transfer and the total number is not known yet.
   ///
   /// In en, this message translates to:
-  /// **'Downloading files…'**
+  /// **'Transferring files…'**
   String get lanSyncPhaseFilesNoTotal;
 
   /// Progress line during a sync while received changes are being written to this device.
@@ -36221,6 +36233,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} files missing on the other device'**
   String lanSyncReportBlobsMissing(Object n);
+
+  /// Banner on a peer card after the user stopped the session. Not a failure: what the peer confirmed is checkpointed and the rest is retried.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync cancelled. Confirmed progress is kept; unfinished items retry next time.'**
+  String get lanSyncReportCancelled;
+
+  /// Warning row on a peer card when the other device asked for files this device could not deliver this session; they stay owed and are retried next time.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file could not be sent} other{{count} files could not be sent}}'**
+  String lanSyncReportPushesFailed(int count);
 
   /// Sync report count of workspace files exchanged; count is that number.
   ///

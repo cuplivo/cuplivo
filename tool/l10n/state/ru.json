@@ -5992,8 +5992,8 @@
   "lanSyncPhaseExchanging": "4138faca2123b1b2011e0828e0c315d6b7438aea699fd30af270e04d0c9cd638",
   "lanSyncPhaseSending": "13d3e5b4315f984d3f3b966a69bb5fd34751a3e4d27c04b587b4bd76c9e37269",
   "lanSyncPhaseReceiving": "83c0050533c7dcd965944e5fbc4e5bcc56495d28266157c1f3ba9fc799186130",
-  "lanSyncPhaseFiles": "b4529f6e33aa6c25c79e9b0a8e76b42d896a80015fa9642080aaf091bd56966c",
-  "lanSyncPhaseFilesNoTotal": "0fe147d600349405b1d3fb5be8ad50f317cc620378b7e458b6dd599ac27c72a1",
+  "lanSyncPhaseFiles": "5d7f27cb70c17ed238aca5bb9a52fc567582278e58c7655c91aff4154fcddc5b",
+  "lanSyncPhaseFilesNoTotal": "3dd81b682f21cf36de0c80ac87f921a62d74d09d4d6ab4659c35aabebac3b08b",
   "lanSyncPhaseApplying": "f7a5b3f9611b3f6153e820fc21ca0c1d032dafd3fa2955ca3fe788ad41e2818b",
   "lanSyncFirstSyncHint": "f1734c9ada11638170326be303b449f5c8fa2999355e825a945fd9d5478802de",
   "lanSyncRename": "c97ebaba3e0e34ffe2328cec97f836d451bb0847f3c02c62d000aa4c2c5aa991",
@@ -6309,5 +6309,9 @@
   "assistantHarnessWebUiUrlHint": "299c841b3e173eb9595acfd873785c1886e6d58e45f956890122e0e8a1533979",
   "assistantHarnessWebUiUrlLabel": "69239a5e54920845f4d967a2fef1f757146391b6a94632aab271fad9527aed88",
   "remoteSyncPathDirect": "d3de7802c3c974fc7f86d17e043a19d3ba6a28f8e4f4d55781592c75b324c3d8",
-  "remoteSyncPathRelay": "3d68c8a5077e91578a49f2fd4f0c18f5b71494072ea8dfbb9dd689d8bcaa7de1"
+  "remoteSyncPathRelay": "3d68c8a5077e91578a49f2fd4f0c18f5b71494072ea8dfbb9dd689d8bcaa7de1",
+  "lanSyncCancel": "df6cc41aec170cf761b02db6b37d018fc40c7e0b938f4ea95d778252b16415ce",
+  "lanSyncSettingsLastSynced": "f0f969bbb3a0b64007ea28be766ceea3e9984c72a0848ce1258bc7beba454127",
+  "lanSyncReportCancelled": "a3581728314e51090004280d6459781cf124c925b3064f9ea821f3c2aa289039",
+  "lanSyncReportPushesFailed": "d8c5f644d882bc95e74e5e6ad4cd4deafc2e41686af7b0075e899a0090622708"
 }

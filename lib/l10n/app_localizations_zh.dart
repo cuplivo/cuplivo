@@ -19528,6 +19528,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -19556,11 +19564,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下载文件…（$done/$total）';
+    return '正在传输文件…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+  String get lanSyncPhaseFilesNoTotal => '正在传输文件…';
 
   @override
   String get lanSyncPhaseApplying => '正在应用变更…';
@@ -19652,6 +19660,19 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已确认的进度会保留，未完成的部分下次继续。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件未能发送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -40164,6 +40185,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -40192,11 +40221,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下载文件…（$done/$total）';
+    return '正在传输文件…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+  String get lanSyncPhaseFilesNoTotal => '正在传输文件…';
 
   @override
   String get lanSyncPhaseApplying => '正在应用变更…';
@@ -40288,6 +40317,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已确认的进度会保留，未完成的部分下次继续。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件未能发送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -60869,6 +60911,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -60897,11 +60947,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下載檔案…（$done/$total）';
+    return '正在傳輸檔案…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下載檔案…';
+  String get lanSyncPhaseFilesNoTotal => '正在傳輸檔案…';
 
   @override
   String get lanSyncPhaseApplying => '正在套用變更…';
@@ -60993,6 +61043,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 個檔案在對方裝置上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已確認的進度會保留，未完成的部分下次繼續。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個檔案未能傳送',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -20832,6 +20832,14 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => 'İptal';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return 'Son eşitleme: $when · Başarılı';
+  }
+
+  @override
   String get lanSyncSyncNow => 'Şimdi eşitle';
 
   @override
@@ -20861,11 +20869,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return 'Dosyalar indiriliyor… ($done/$total)';
+    return 'Dosyalar aktarılıyor… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => 'Dosyalar indiriliyor…';
+  String get lanSyncPhaseFilesNoTotal => 'Dosyalar aktarılıyor…';
 
   @override
   String get lanSyncPhaseApplying => 'Değişiklikler uygulanıyor…';
@@ -20958,6 +20966,20 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return 'Diğer cihazda $n dosya eksik';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      'Eşitleme iptal edildi. Onaylanan ilerleme korunur; bitmeyen öğeler bir sonraki sefer yeniden denenir.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dosya gönderilemedi',
+    );
+    return '$_temp0';
   }
 
   @override

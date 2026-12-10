@@ -129,6 +129,29 @@ String syncFailureMessage(AppLocalizations l10n, SyncFailureReason? reason) {
   }
 }
 
+/// The icon a running session's phase is drawn with — the same position the
+/// backup dialog gives `backupPhaseIcon`, so the two progress surfaces read as
+/// one design language. Icons describe the *direction of the work*, not the
+/// device: a push is an up arrow whichever side started the session.
+IconData syncPhaseIcon(SyncSessionPhase phase) {
+  switch (phase) {
+    case SyncSessionPhase.connecting:
+      return Lucide.Cable;
+    case SyncSessionPhase.exchanging:
+      return Lucide.RefreshCw;
+    case SyncSessionPhase.preparing:
+      return Lucide.Loader;
+    case SyncSessionPhase.sending:
+      return Lucide.ArrowUp;
+    case SyncSessionPhase.receiving:
+      return Lucide.ArrowDown;
+    case SyncSessionPhase.files:
+      return Lucide.FileUp;
+    case SyncSessionPhase.applying:
+      return Lucide.Database;
+  }
+}
+
 /// The label for one beat of a running session: what the card says instead of
 /// a bare spinner while a first sync moves a whole history.
 ///
@@ -184,6 +207,7 @@ String syncPhaseLabel(AppLocalizations l10n, SyncSessionProgress progress) {
 /// same fact is written.
 bool syncReportHasRow(SyncPeerReport report) =>
     report.success ||
+    report.cancelled ||
     report.refusal != null ||
     report.failure != SyncFailureReason.unreachable;
 
@@ -191,6 +215,7 @@ bool syncReportHasRow(SyncPeerReport report) =>
 /// when a card has scrolled out of view. The card itself renders the structured
 /// breakdown instead; this is the line for a toast that has room for one.
 String syncReportMessage(AppLocalizations l10n, SyncSessionReport report) {
+  if (report.cancelled) return l10n.lanSyncReportCancelled;
   if (report.refusal != null) return syncRefusalMessage(l10n, report.refusal!);
   if (!report.success) {
     return syncFailureMessage(l10n, report.failure);

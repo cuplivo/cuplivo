@@ -20719,6 +20719,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => 'Cancel';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return 'Last synced $when · Success';
+  }
+
+  @override
   String get lanSyncSyncNow => 'Sync now';
 
   @override
@@ -20748,11 +20756,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return 'Downloading files… ($done/$total)';
+    return 'Transferring files… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => 'Downloading files…';
+  String get lanSyncPhaseFilesNoTotal => 'Transferring files…';
 
   @override
   String get lanSyncPhaseApplying => 'Applying changes…';
@@ -20845,6 +20853,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n files missing on the other device';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      'Sync cancelled. Confirmed progress is kept; unfinished items retry next time.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files could not be sent',
+      one: '1 file could not be sent',
+    );
+    return '$_temp0';
   }
 
   @override

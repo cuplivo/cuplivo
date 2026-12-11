@@ -49,9 +49,14 @@ void main() {
     });
 
     test('connects, exchanges text + binary, closes with our code', () async {
-      final transport = await DirectWebSocketTransport.connect(
-        'ws://127.0.0.1:${server.port}/ws',
-      );
+      final transport =
+          await DirectWebSocketTransport.connect(
+            'ws://127.0.0.1:${server.port}/ws',
+          ).timeout(
+            const Duration(seconds: 10),
+            onTimeout: () =>
+                throw StateError('direct loopback connect never completed'),
+          );
       addTearDown(() => transport.close());
 
       expect(transport.isClosed, isFalse);
@@ -76,9 +81,14 @@ void main() {
     });
 
     test('send after close throws StateError', () async {
-      final transport = await DirectWebSocketTransport.connect(
-        'ws://127.0.0.1:${server.port}/ws',
-      );
+      final transport =
+          await DirectWebSocketTransport.connect(
+            'ws://127.0.0.1:${server.port}/ws',
+          ).timeout(
+            const Duration(seconds: 10),
+            onTimeout: () =>
+                throw StateError('direct loopback connect never completed'),
+          );
       await transport.close();
       await expectLater(transport.sendText('late'), throwsStateError);
     });

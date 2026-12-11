@@ -252,21 +252,21 @@ void main() {
 
     test('non-adjacent (stale pre-replacement) before page discarded', () {
       final r = TimelineReplica();
-      r.applyPage(page(entries: [entry(1, 1), entry(2, 2)]));
-      // A before page ending far below the retained start is stale.
+      // Retained history starts at seq 5 (a tail installed after a reset).
+      r.applyPage(page(minSeq: 5, entries: [entry(5, 5), entry(6, 6)]));
+      // A before page ending at seq 2 leaves a gap (3..4) before the
+      // retained start: it was requested from a pre-replacement range and
+      // must be discarded without touching the replica.
       final out = r.applyPage(
-        page(direction: 'before', minSeq: 0, entries: [entry(0, 0)]),
-      );
-      // window.minSeq(0) < startSeq(1) but page end (0) < startSeq: our
-      // guard discards pages whose end is below the start without touching it.
-      expect(
-        out.kind,
-        anyOf(
-          TimelineApplyKind.beforeApplied,
-          TimelineApplyKind.staleDiscarded,
+        page(
+          direction: 'before',
+          minSeq: 1,
+          entries: [entry(1, 1), entry(2, 2)],
         ),
       );
-      expect(r.rows.map((e) => e.seqStart), isNot(contains(0)));
+      expect(out.kind, TimelineApplyKind.staleDiscarded);
+      expect(r.rows.map((e) => e.seqStart), [5, 6]);
+      expect(r.startSeq, 5);
     });
   });
 

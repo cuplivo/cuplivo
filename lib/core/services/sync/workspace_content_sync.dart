@@ -350,6 +350,13 @@ class WorkspaceContentSync {
   /// the last session (a restore): its absences then prove nothing, so a file
   /// that is missing there is re-offered rather than deleted here — the file
   /// face of the same rule the row plan already applies.
+  ///
+  /// [onProgress] is the walk's per-file frame: called before each planned file
+  /// is attempted and again once it is settled, with how many of the walk's
+  /// files are done and how many bytes have landed here. A first sync of a
+  /// media-heavy workspace is thousands of files and can outlast the session's
+  /// stall window; without a frame per file, that stretch is indistinguishable
+  /// from a wedged beat and a sweep kills the session mid-landing.
   Future<WorkspaceContentOutcome> applyIncoming({
     required String myDeviceId,
     required String peerDeviceId,
@@ -359,6 +366,7 @@ class WorkspaceContentSync {
     required bool allowDeletes,
     WorkspaceFileFetcher? fetch,
     bool Function()? cancelled,
+    void Function(int done, int total, int bytes)? onProgress,
   }) async {
     final processed = <String, Map<String, SyncAgreedFile>>{};
     var filesLanded = 0;
@@ -370,6 +378,11 @@ class WorkspaceContentSync {
     final unlanded = <String, Map<String, WorkspaceFileStamp>>{};
     final replacedUnlanded = <String>{};
 
+    // The plans first, all of them. A frame's denominator has to be the work
+    // this walk will attempt; discovered per workspace, it would grow under the
+    // user as the walk moved on. Planning reads the snapshot, the peer's table
+    // and the ledger — nothing it writes — so the split changes no decision.
+    final walks = <_WorkspaceWalk>[];
     for (final snapshot in mine) {
       // One file is one commit (stage, then a rename), so this is the boundary a
       // cancelled beat may stop on. What is left unplanned stays in the ledger
@@ -382,12 +395,15 @@ class WorkspaceContentSync {
       // a workspace this device is not sharing is one whose files must not
       // move in either direction.
       if (peerTable == null || !snapshot.shared) continue;
-      // The switch is read again at this workspace's turn. `shared` is the
-      // walk's photograph of it, and the switch is the one part of that state a
-      // user can move while the session is open — so a workspace turned off now
-      // moves nothing, in either direction, and its ledger entry is left where
-      // it was (the `live` carry below keeps it) so turning it back on resumes
-      // from the same place instead of re-downloading the lot.
+      // The switch is read here because the frame's denominator must not count
+      // a workspace this walk will not touch, and read *again* at the
+      // workspace's turn below for a flip that lands while an earlier
+      // workspace's files are moving. `shared` is the walk's photograph of the
+      // switch, and the switch is the one part of that state a user can move
+      // while the session is open — so a workspace turned off moves nothing, in
+      // either direction, and its ledger entry is left where it was (the `live`
+      // carry below keeps it) so turning it back on resumes from the same place
+      // instead of re-downloading the lot.
       //
       // One read per workspace is the choke point, not one per file:
       // [acceptPushed] re-reads it for a file arriving over the other direction,
@@ -399,13 +415,56 @@ class WorkspaceContentSync {
         continue;
       }
       final baseline = ledger[snapshot.id] ?? const <String, SyncAgreedFile>{};
-      final plan = planWorkspaceContent(
-        mine: snapshot.index.files,
-        peers: peerTable,
-        baseline: baseline,
-        myDeviceId: myDeviceId,
-        peerDeviceId: peerDeviceId,
+      walks.add(
+        _WorkspaceWalk(
+          snapshot: snapshot,
+          peerTable: peerTable,
+          baseline: baseline,
+          plan: planWorkspaceContent(
+            mine: snapshot.index.files,
+            peers: peerTable,
+            baseline: baseline,
+            myDeviceId: myDeviceId,
+            peerDeviceId: peerDeviceId,
+          ),
+        ),
       );
+    }
+
+    // One step is one transfer this device owes: a landing the peer's version
+    // earns, or a deletion it authorised. The planner's other verdicts are
+    // this device's business already and move no bytes, so they are not steps
+    // and the frame never counts them as done.
+    bool isStep(WorkspaceFilePlan item) => switch (item.action) {
+      WorkspaceFileAction.peerSends || WorkspaceFileAction.peerWins => true,
+      WorkspaceFileAction.iDelete => allowDeletes,
+      _ => false,
+    };
+    var total = 0;
+    for (final walk in walks) {
+      for (final item in walk.plan) {
+        if (isStep(item)) total++;
+      }
+    }
+    var done = 0;
+    var movedBytes = 0;
+    void publishProgress() {
+      if (total == 0) return;
+      onProgress?.call(done, total, movedBytes);
+    }
+
+    for (final walk in walks) {
+      final snapshot = walk.snapshot;
+      // A workspace turned off while an earlier one's files were moving must
+      // still move nothing: the plan was fixed before the walk started, so the
+      // switch is asked again here, at the workspace's own turn.
+      if ((await disabledWorkspaceIds()).contains(snapshot.id)) {
+        switchedOff++;
+        continue;
+      }
+      final peerTable = walk.peerTable;
+      final baseline = walk.baseline;
+      final plan = walk.plan;
       final landed = <String, WorkspaceFileStamp>{};
       final deleted = <String>{};
       for (final item in plan) {
@@ -414,7 +473,18 @@ class WorkspaceContentSync {
           case WorkspaceFileAction.peerSends:
           case WorkspaceFileAction.peerWins:
             final advertised = peerTable[item.path];
-            if (advertised == null) continue;
+            if (advertised == null) {
+              // The planner named a path its own table does not hold: there is
+              // nothing to fetch, but the step was planned and the frame's
+              // denominator already counted it.
+              done++;
+              publishProgress();
+              continue;
+            }
+            // The attempt frame, published *before* the transfer: this is the
+            // stretch that can take minutes, and a frame only after the landing
+            // is too late for a sweep that polls while the bytes cross.
+            publishProgress();
             final landedFile = await _fetchOne(
               snapshot: snapshot,
               relPath: item.path,
@@ -437,20 +507,26 @@ class WorkspaceContentSync {
               if (item.action == WorkspaceFileAction.peerWins) {
                 replacedUnlanded.add(serveKey(snapshot.id, item.path));
               }
-              continue;
+            } else {
+              landed[item.path] = landedFile.stamp;
+              filesLanded++;
+              bytesLanded += landedFile.stamp.size;
+              movedBytes += landedFile.stamp.size;
+              // The replacement is counted from what the write did, not from what
+              // the walk planned: a file edited while the session ran is a conflict
+              // the re-read discovered (`peerSends` became `peerWins`), it was
+              // staged into the bin, and `peerWins` promises it is counted.
+              if (landedFile.decided == WorkspaceFileAction.peerWins) {
+                filesReplaced++;
+              }
             }
-            landed[item.path] = landedFile.stamp;
-            filesLanded++;
-            bytesLanded += landedFile.stamp.size;
-            // The replacement is counted from what the write did, not from what
-            // the walk planned: a file edited while the session ran is a conflict
-            // the re-read discovered (`peerSends` became `peerWins`), it was
-            // staged into the bin, and `peerWins` promises it is counted.
-            if (landedFile.decided == WorkspaceFileAction.peerWins) {
-              filesReplaced++;
-            }
+            // The settled frame: a failure counts too — the walk moved past
+            // this file, and the next one is where the transfer continues.
+            done++;
+            publishProgress();
           case WorkspaceFileAction.iDelete:
             if (!allowDeletes) continue;
+            publishProgress();
             if (await _deleteOne(
               snapshot,
               item.path,
@@ -463,6 +539,8 @@ class WorkspaceContentSync {
             } else {
               filesMissing++;
             }
+            done++;
+            publishProgress();
           case WorkspaceFileAction.none:
           case WorkspaceFileAction.iSend:
           case WorkspaceFileAction.iWin:
@@ -1075,6 +1153,25 @@ class WorkspaceContentSync {
       return fallback;
     }
   }
+}
+
+/// One workspace's planned work, fixed before the walk starts.
+///
+/// The plan is what the progress denominator counts, so it is computed for
+/// every workspace first and executed second: a plan discovered per workspace
+/// would make the frame's total grow while the walk is already moving bytes.
+class _WorkspaceWalk {
+  const _WorkspaceWalk({
+    required this.snapshot,
+    required this.peerTable,
+    required this.baseline,
+    required this.plan,
+  });
+
+  final WorkspaceContentSnapshot snapshot;
+  final Map<String, WorkspaceFileStamp> peerTable;
+  final Map<String, SyncAgreedFile> baseline;
+  final List<WorkspaceFilePlan> plan;
 }
 
 /// One file this device advertised to one peer, with the stamp it advertised.

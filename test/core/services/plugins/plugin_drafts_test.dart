@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_drafts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -279,6 +280,31 @@ void main() {
           ),
         ),
       );
+    },
+  );
+
+  test(
+    'a draft under plugins/.drafts is invisible to the installed scan',
+    () async {
+      final plugins = await Directory.systemTemp.createTemp('plugin_scan_test');
+      addTearDown(() async {
+        if (await plugins.exists()) await plugins.delete(recursive: true);
+      });
+      final store = PluginDrafts(
+        root: Directory(p.join(plugins.path, PluginDrafts.draftsDirName)),
+        clock: () => now,
+      );
+      final draft = await store.create(
+        conversationId: 'c1',
+        template: 'footer',
+        id: 'daily-tokens',
+        name: 'Daily tokens',
+      );
+      expect(
+        p.split(p.relative(draft.directory.path, from: plugins.path)).first,
+        PluginDrafts.draftsDirName,
+      );
+      expect(await PluginCatalog(directory: plugins).scan(), isEmpty);
     },
   );
 }

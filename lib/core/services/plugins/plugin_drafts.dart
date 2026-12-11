@@ -8,10 +8,11 @@ import 'plugin_manifest.dart';
 
 /// One plugin being written by the creator tools, before it is installed.
 ///
-/// A draft is a real folder, but it lives beside `<appData>/plugins` rather than
-/// inside it: the catalog, `PluginProvider.refresh()` and the sync plane all
-/// start from that root, so a draft cannot appear in the plugin list no matter
-/// what those readers do.
+/// A draft is a real folder under `<appData>/plugins/.drafts`. The catalog's
+/// `scan()`, the provider's refresh and the sync plane all start from
+/// `<appData>/plugins` but skip dot directories or walk one plugin id at a
+/// time, so a draft cannot appear as an installed plugin or as a plugin-dir
+/// blob.
 class PluginDraft {
   const PluginDraft({
     required this.id,
@@ -85,6 +86,9 @@ class PluginDrafts {
 
   final Directory root;
   final DateTime Function() _clock;
+
+  /// The dot directory under `<appData>/plugins` that holds every draft.
+  static const String draftsDirName = '.drafts';
 
   static const String metaName = '.draft.json';
 

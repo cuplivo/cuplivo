@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'desktop_shell.dart';
 
 /// Classification of a resolved path relative to the workspace zones.
-enum WorkspaceZone { workspace, chat, skills, tmp, external, outside }
+enum WorkspaceZone { workspace, chat, skills, plugins, tmp, external, outside }
 
 /// Which pipe a [CommandOutput] chunk came from.
 enum OutputStreamKind { stdout, stderr }

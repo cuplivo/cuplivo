@@ -653,6 +653,10 @@ class WorkspaceToolsService {
         );
         if (rel == null) return null;
         return 'kelivo://skills/${KelivoLink.encodePath(rel)}';
+      case WorkspaceZone.plugins:
+        // No link scheme for app code: a plugin path is not user content, and
+        // the transcript should not offer to open one.
+        return null;
       case WorkspaceZone.tmp:
         final rel = WorkspacePaths.relativeToHostRoot(
           paths.tmpHostRoot,
@@ -1586,6 +1590,7 @@ class WorkspaceToolsService {
         WorkspacePaths.guestWorkspace,
         WorkspacePaths.guestChat,
         WorkspacePaths.guestSkills,
+        if (paths.modelPluginsDir != null) WorkspacePaths.guestPlugins,
         WorkspacePaths.guestTmp,
         ExternalMount.root,
       ];
@@ -1594,6 +1599,7 @@ class WorkspaceToolsService {
       paths.workspaceHostRoot,
       paths.sessionHostDir,
       paths.skillsHostDir,
+      if (paths.modelPluginsDir != null) paths.modelPluginsDir!,
       paths.tmpHostRoot,
     ];
   }

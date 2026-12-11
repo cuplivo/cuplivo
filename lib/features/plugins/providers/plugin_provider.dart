@@ -173,13 +173,16 @@ class PluginProvider extends ChangeNotifier {
 
   /// The creator-tool draft store.
   ///
-  /// Drafts live beside `<appData>/plugins` and never inside it, so the
-  /// catalog's scan, the list refresh and the sync plane cannot treat a draft
-  /// as an installed plugin by accident.
+  /// Drafts live under `<appData>/plugins/.drafts`, so the path vocabulary the
+  /// model sees is the same one installed plugins use. The catalog's scan, the
+  /// list refresh, the plugin sync plane and the backup roots all start from
+  /// `plugins/` and either skip dot directories or walk one plugin id at a
+  /// time, so `.drafts` is never mistaken for an installed plugin.
   Future<PluginDrafts> drafts() async {
     final existing = _draftsStore;
     if (existing != null) return existing;
-    final root = await AppDirectories.getPluginDraftsDirectory();
+    final plugins = await AppDirectories.getPluginsDirectory();
+    final root = Directory(p.join(plugins.path, PluginDrafts.draftsDirName));
     return _draftsStore = PluginDrafts(root: root);
   }
 

@@ -232,8 +232,9 @@ SocketHostTarget _websocketTarget(String input) {
     ..remove('password');
   final cleaned = url.replace(
     path: url.path == '/' || url.path.isEmpty ? '/ws' : url.path,
-    // Empty map (not null): null would keep the original ?password=… query.
-    queryParameters: query,
+    // Empty map would render a trailing '?'; an empty query string omits
+    // it, and null would keep the original ?password=… query.
+    query: Uri(queryParameters: query).query,
   );
   return SocketHostTarget(
     url: cleaned.toString(),
@@ -253,8 +254,8 @@ SshHostTarget _sshTarget(String input) {
     ..remove('password');
   final ssh = _parseSshTransportUri(
     // NOTE: Uri.replace(queryParameters: null) keeps the old query, so an
-    // empty remainder must pass an explicit empty map to drop it.
-    uri.replace(queryParameters: query).toString(),
+    // empty remainder must pass an explicit empty query to drop it.
+    uri.replace(query: Uri(queryParameters: query).query).toString(),
   );
   return SshHostTarget(
     ssh: ssh,

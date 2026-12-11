@@ -25,9 +25,12 @@ void main() {
     late HttpServer server;
     WebSocket? peer;
 
-    setUp(() async {
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((request) async {
+    // Bound inside each test body (not setUp): async setUp registration of
+    // real socket listeners interacts badly with the test binding's zone.
+    // network_tts_test.dart binds the same way.
+    Future<HttpServer> bindEchoServer() async {
+      final bound = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      bound.listen((request) async {
         if (!WebSocketTransformer.isUpgradeRequest(request)) {
           request.response.statusCode = HttpStatus.badRequest;
           await request.response.close();
@@ -40,7 +43,8 @@ void main() {
           if (data is List<int>) socket.add(data);
         });
       });
-    });
+      return bound;
+    }
 
     tearDown(() async {
       await peer?.close();
@@ -49,6 +53,7 @@ void main() {
     });
 
     test('connects, exchanges text + binary, closes with our code', () async {
+      server = await bindEchoServer();
       final transport =
           await DirectWebSocketTransport.connect(
             'ws://127.0.0.1:${server.port}/ws',
@@ -81,6 +86,7 @@ void main() {
     });
 
     test('send after close throws StateError', () async {
+      server = await bindEchoServer();
       final transport =
           await DirectWebSocketTransport.connect(
             'ws://127.0.0.1:${server.port}/ws',

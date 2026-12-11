@@ -76,6 +76,26 @@ class _Harness {
     await pump();
   }
 
+  /// Answers every `subscription.release.request` the client has sent
+  /// so far with its correlated response. `handle.release()` awaits
+  /// that response (the connection layer's host.release is a real
+  /// RPC), so a fake daemon that never answers leaves the test
+  /// hanging until the 30s test timeout — the failure mode of runs
+  /// 48836568448 / 48857546409.
+  void answerReleaseRequests() {
+    for (final request in transport.sentOfType(
+      'subscription.release.request',
+    )) {
+      transport.injectSession(<String, dynamic>{
+        'type': 'subscription.release.response',
+        'payload': <String, dynamic>{
+          'requestId': request['requestId'],
+          'subscriptionId': request['subscriptionId'],
+        },
+      });
+    }
+  }
+
   /// Registers an owned subscription whose snapshot lands immediately.
   Future<OwnedSubscription> observeSubscription(String subscriptionId) async {
     final handle = connection.owned.observe((accept) async {
@@ -112,7 +132,10 @@ void main() {
       expect(harness.host.failures, isEmpty);
 
       unsubscribe();
-      await handle.release();
+      final releasing = handle.release();
+      await pump();
+      harness.answerReleaseRequests();
+      await releasing;
       await harness.connection.close();
     });
 
@@ -143,7 +166,10 @@ void main() {
       expect(harness.host.failures, isEmpty);
 
       unsubscribe();
-      await handle.release();
+      final releasing = handle.release();
+      await pump();
+      harness.answerReleaseRequests();
+      await releasing;
       await harness.connection.close();
     });
 

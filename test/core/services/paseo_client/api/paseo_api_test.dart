@@ -445,8 +445,13 @@ void main() {
         final row = result.subscription.replica.displayRows.single;
         expect(row.seqStart, 1);
 
-        // Close releases the subscription.
-        await result.subscription.close();
+        // Close releases the subscription. The release is a real
+        // correlated RPC on the wire, so the fake daemon must answer
+        // it (unanswered, close() hangs until the test timeout).
+        final closing = result.subscription.close();
+        await pump();
+        h.transport.answerReleaseRequests();
+        await closing;
         expect(result.subscription.isClosed, isTrue);
         await h.close();
       },
@@ -467,6 +472,7 @@ void main() {
       );
       final result = await future;
       expect(result.freshness, TimelineFreshness.behind);
+      // No subscriptionId in this response: close() is local-only.
       await result.subscription.close();
       await h.close();
     });
@@ -483,10 +489,22 @@ void main() {
         pollInterval: const Duration(milliseconds: 1),
       );
       for (var i = 0; i < 10; i++) {
-        await pump();
+        // Wait until poll #i has actually been sent, then answer it
+        // by position. A fixed number of pump() rounds races the
+        // 1ms poll timer: answering "the last request" can re-answer
+        // an already-settled requestId, and breaking out on 'idle'
+        // leaves the next poll unanswered (60s RPC timeout).
+        var guard = 0;
+        while (h.transport.sentOfType('fetch_agents_request').length <= i) {
+          await pump();
+          if (++guard > 10000) {
+            fail('poll request #$i never sent');
+          }
+        }
         calls++;
         final status = calls >= 3 ? 'idle' : 'running';
-        h.respondPayload(
+        h.transport.respondToRequestAt(
+          i,
           'fetch_agents_request',
           'fetch_agents_response',
           (id) => <String, dynamic>{

@@ -121,6 +121,47 @@ class FakePaseoTransport implements PaseoTransport {
   /// Finds sent inner session messages of [type].
   List<Map<String, dynamic>> sentOfType(String type) =>
       sentSessionMessages.where((m) => m['type'] == type).toList();
+
+  /// Answers the [index]-th (0-based) sent inner message of
+  /// [requestType] with a session-wrapped [responseType] frame whose
+  /// payload carries that request's `requestId` merged with
+  /// [payloadFor]. Indexing by position (not "last") matters for
+  /// polling loops: each poll issues a fresh requestId, and answering
+  /// the same one twice leaves the later polls hanging until the
+  /// test timeout.
+  void respondToRequestAt(
+    int index,
+    String requestType,
+    String responseType,
+    Map<String, dynamic> Function(String requestId) payloadFor,
+  ) {
+    final request = sentOfType(requestType)[index];
+    final requestId = request['requestId'] as String;
+    injectSession(<String, dynamic>{
+      'type': responseType,
+      'payload': <String, dynamic>{
+        'requestId': requestId,
+        ...payloadFor(requestId),
+      },
+    });
+  }
+
+  /// Answers every `subscription.release.request` sent so far with
+  /// its correlated `subscription.release.response`.
+  /// `PaseoConnection.release` awaits that response, so tests that
+  /// release a subscription on a live connection must answer it or
+  /// hang until the test timeout.
+  void answerReleaseRequests() {
+    for (final request in sentOfType('subscription.release.request')) {
+      injectSession(<String, dynamic>{
+        'type': 'subscription.release.response',
+        'payload': <String, dynamic>{
+          'requestId': request['requestId'],
+          'subscriptionId': request['subscriptionId'],
+        },
+      });
+    }
+  }
 }
 
 /// Deterministic timer factory + clock for liveness/backoff tests.

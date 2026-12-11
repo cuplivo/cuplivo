@@ -102,8 +102,8 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     void Function(Uint8List payload)? onBinaryFrame,
     Timer Function(Duration, void Function())? timerFactory,
     DateTime Function()? now,
-  }) : _transportFactory =
-           transportFactory, // ignore: prefer_initializing_formals
+  }) : // ignore: prefer_initializing_formals
+       _transportFactory = transportFactory,
        // ignore: prefer_initializing_formals
        _clientId = clientId,
        // ignore: prefer_initializing_formals

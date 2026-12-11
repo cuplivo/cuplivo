@@ -321,14 +321,17 @@ void main() {
         requestId: 'echo-2',
       );
       await pump();
-      await harness.transport.peerClose(1006);
-      await pump();
-      await expectLater(
+      // Attach the expectation BEFORE the rejection lands: a completer
+      // error with no listener yet is reported as unhandled async error.
+      final assertion = expectLater(
         future,
         throwsA(
           predicate((Object e) => e.toString().contains('Connection lost')),
         ),
       );
+      await harness.transport.peerClose(1006);
+      await pump();
+      await assertion;
       await harness.connection.close();
     });
   });

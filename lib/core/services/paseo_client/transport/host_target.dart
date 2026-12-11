@@ -109,7 +109,8 @@ String? localListenOfHostTarget(HostTarget target) {
   }
   final url = Uri.parse(target.url);
   final port = url.hasPort ? url.port : (url.scheme == 'wss' ? 443 : 80);
-  return '${url.host}:$port';
+  final hostPart = url.host.contains(':') ? '[${url.host}]' : url.host;
+  return '$hostPart:$port';
 }
 
 /// Parses any saved-host / CLI connection string into a [HostTarget].
@@ -236,7 +237,7 @@ SocketHostTarget _websocketTarget(String input) {
   return SocketHostTarget(
     url: cleaned.toString(),
     daemonPassword: (password == null || password.isEmpty) ? null : password,
-    description: url.origin,
+    description: _websocketOriginOf(url),
   );
 }
 
@@ -392,4 +393,13 @@ ConnectionOffer _parseConnectionOffer(Object? payload) {
         ? minimumSecurityMode
         : null,
   );
+}
+
+/// Credential-free `scheme://host[:port]` for ws(s) URLs. `Uri.origin`
+/// throws StateError for non-http(s) schemes, so this is built by hand;
+/// IPv6 hosts keep their brackets.
+String _websocketOriginOf(Uri url) {
+  final hostPart = url.host.contains(':') ? '[${url.host}]' : url.host;
+  final portPart = url.hasPort ? ':${url.port}' : '';
+  return '${url.scheme}://$hostPart$portPart';
 }

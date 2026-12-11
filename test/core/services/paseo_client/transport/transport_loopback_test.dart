@@ -13,23 +13,11 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// No fixed sleeps: every wait polls a condition with a named timeout.
 
-Future<T> _until<T>(Future<T> Function() probe) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 10));
-  while (true) {
-    try {
-      return await probe();
-    } catch (_) {
-      if (DateTime.now().isAfter(deadline)) rethrow;
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  }
-}
-
-Future<PaseoFrame> _next(StreamIterator<PaseoFrame> frames) {
-  return _until(() async {
-    if (!await frames.moveNext()) throw StateError('frame stream closed early');
-    return frames.current;
-  });
+Future<PaseoFrame> _next(StreamIterator<PaseoFrame> frames) async {
+  // One in-flight moveNext at a time: re-entering moveNext while a previous
+  // call is pending is legal but pointless; simply await the next frame.
+  if (!await frames.moveNext()) throw StateError('frame stream closed early');
+  return frames.current;
 }
 
 void main() {
@@ -137,7 +125,11 @@ void main() {
         addTearDown(serverSocket.close);
 
         final transportFuture = UnixSocketTransport.connect(path);
-        final accepted = await serverSocket.first;
+        final accepted = await serverSocket.first.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () =>
+              throw StateError('unix transport never connected to $path'),
+        );
         addTearDown(accepted.destroy);
         _serveUnixPeer(accepted);
 
@@ -186,6 +178,7 @@ void _serveUnixPeer(Socket socket) {
         'Connection: Upgrade\r\n'
         '\r\n',
       );
+      unawaited(socket.flush());
     }
     _drainEcho(socket, pending);
   });

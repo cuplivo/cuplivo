@@ -235,17 +235,17 @@ class TimelineReplica {
 
   TimelineApplyOutcome _applyBefore(FetchTimelinePage page) {
     final pageEnd = page.endCursor?.seq ?? page.window.maxSeq;
-    // Accepted only when adjacent to the current history start. A page
-    // requested from a pre-replacement range is stale and discarded.
-    if (pageEnd != startSeq &&
-        pageEnd + 1 != startSeq &&
-        page.window.minSeq > startSeq) {
-      // Not adjacent: check overlap toward the start instead.
-      if (pageEnd < startSeq) {
-        return const TimelineApplyOutcome(
-          kind: TimelineApplyKind.staleDiscarded,
-        );
-      }
+    // Accepted only when adjacent to the current history start: the page
+    // must reach the retained start (pageEnd == startSeq, adjacent overlap)
+    // or end exactly one seq before it (pageEnd == startSeq - 1) while
+    // still beginning below the start. Anything else — a page ending far
+    // below the start (requested from a pre-replacement range) or starting
+    // at/after it without reaching it — is stale and discarded untouched.
+    final adjacent =
+        (pageEnd == startSeq || pageEnd == startSeq - 1) &&
+        page.window.minSeq < startSeq;
+    if (!adjacent) {
+      return const TimelineApplyOutcome(kind: TimelineApplyKind.staleDiscarded);
     }
     var applied = 0;
     for (final e in page.entries) {

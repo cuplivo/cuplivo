@@ -5,9 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../connection/fake_transport.dart';
 
-Map<String, dynamic> _response(String requestId, Map<String, dynamic> payload) {
+Map<String, dynamic> _response(
+  String requestId,
+  Map<String, dynamic> payload, {
+  String type = 'test.response',
+}) {
   return <String, dynamic>{
-    'type': 'test.response',
+    'type': type,
     'payload': <String, dynamic>{'requestId': requestId, ...payload},
   };
 }
@@ -231,7 +235,9 @@ void main() {
       );
       await pump();
       correlator.handleMessage(
-        _response('req-count', const <String, dynamic>{'n': 7}),
+        _response('req-count', const <String, dynamic>{
+          'n': 7,
+        }, type: 'count.response'),
       );
       expect(await future, 'count:7');
     });

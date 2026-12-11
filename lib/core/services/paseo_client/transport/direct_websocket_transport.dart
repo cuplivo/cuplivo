@@ -160,8 +160,15 @@ class DirectWebSocketTransport implements PaseoTransport {
   }
 
   static String _originOf(String url) {
+    // Uri.origin only applies to http/https and throws StateError for ws(s)://;
+    // build the credential-free origin by hand instead (scheme://host:port).
     try {
-      return Uri.parse(url).origin;
+      final uri = Uri.parse(url);
+      final host = uri.host;
+      if (host.isEmpty) return 'websocket endpoint';
+      final hostPart = host.contains(':') ? '[$host]' : host;
+      final portPart = uri.hasPort ? ':${uri.port}' : '';
+      return '${uri.scheme}://$hostPart$portPart';
     } on FormatException {
       return 'websocket endpoint';
     }

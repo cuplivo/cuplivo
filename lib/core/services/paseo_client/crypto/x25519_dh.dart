@@ -64,14 +64,14 @@ class CryptographyX25519 {
   /// X25519(secret, basepoint 9); routing through the shared-secret path
   /// keeps one derivation site in this file.
   Uint8List publicKeyForSecret(Uint8List secretKey) =>
-      publicKeyForSecretBytes(secretKey);
+      Uint8List.fromList(publicKeyForSecretBytes(secretKey));
 
   /// Byte-list form used to build the [SimpleKeyPairData] the DH path needs
   /// its local public key for. Same derivation as [publicKeyForSecret].
   List<int> publicKeyForSecretBytes(List<int> secretKey) {
     final pair = SimpleKeyPairData(
       secretKey,
-      publicKey: const SimplePublicKey([], type: KeyPairType.x25519),
+      publicKey: SimplePublicKey(<int>[], type: KeyPairType.x25519),
       type: KeyPairType.x25519,
     );
     final shared = _algorithm.sharedSecretSync(

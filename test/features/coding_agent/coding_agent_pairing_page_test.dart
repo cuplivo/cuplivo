@@ -191,6 +191,24 @@ final class _FakeDetector extends LocalCodingAgentDaemonDetector {
   }
 }
 
+/// Reads the text in the field registered under [key]. The pairing page
+/// wraps each field in its private `_FilledTextField`, so the inner
+/// `TextField` does not carry the key; the `EditableText` below it does
+/// via the same controller.
+String _textInField(WidgetTester tester, Key key) {
+  final editable = tester.widget<EditableText>(
+    find.descendant(of: find.byKey(key), matching: find.byType(EditableText)),
+  );
+  return editable.controller.text;
+}
+
+bool _isObscured(WidgetTester tester, Key key) {
+  final editable = tester.widget<EditableText>(
+    find.descendant(of: find.byKey(key), matching: find.byType(EditableText)),
+  );
+  return editable.obscureText;
+}
+
 Future<
   ({
     _InMemoryAssistantProvider assistants,
@@ -301,11 +319,14 @@ void main() {
         find.byKey(const Key('coding-agent-password-field')),
         findsOneWidget,
       );
-      final password = tester.widget<TextField>(
-        find.byKey(const Key('coding-agent-password-field')),
+      expect(
+        _isObscured(tester, const Key('coding-agent-password-field')),
+        isTrue,
       );
-      expect(password.obscureText, isTrue);
-      expect(password.controller!.text, isEmpty);
+      expect(
+        _textInField(tester, const Key('coding-agent-password-field')),
+        isEmpty,
+      );
       // Nothing to re-prove on open for an unpaired shell.
       expect(seeded.connections.probedNow, isEmpty);
     },
@@ -345,14 +366,14 @@ void main() {
     expect(find.text(l10n.codingAgentHostIncorrectPassword), findsOneWidget);
 
     // Prove-before-save: nothing was cleared, nothing became paired.
-    final link = tester.widget<TextField>(
-      find.byKey(const Key('coding-agent-link-field')),
+    expect(
+      _textInField(tester, const Key('coding-agent-link-field')),
+      _offerUrl(_offer),
     );
-    expect(link.controller!.text, _offerUrl(_offer));
-    final password = tester.widget<TextField>(
-      find.byKey(const Key('coding-agent-password-field')),
+    expect(
+      _textInField(tester, const Key('coding-agent-password-field')),
+      's3cret',
     );
-    expect(password.controller!.text, 's3cret');
     expect(seeded.assistants.getById(seeded.id)!.codingAgentHost, isNull);
   });
 
@@ -382,14 +403,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(seeded.connections.proved, hasLength(1));
-    final link = tester.widget<TextField>(
-      find.byKey(const Key('coding-agent-link-field')),
+    expect(_textInField(tester, const Key('coding-agent-link-field')), isEmpty);
+    expect(
+      _textInField(tester, const Key('coding-agent-password-field')),
+      isEmpty,
     );
-    expect(link.controller!.text, isEmpty);
-    final password = tester.widget<TextField>(
-      find.byKey(const Key('coding-agent-password-field')),
-    );
-    expect(password.controller!.text, isEmpty);
     expect(seeded.connections.phaseOf(seeded.id), HostPhase.connected);
     expect(find.text('s3cret'), findsNothing);
   });
@@ -480,9 +498,6 @@ void main() {
     // button's absence here so a platform-gate regression is visible, and
     // assert the pasted-link path the scan feeds is empty at open.
     expect(find.byKey(const Key('coding-agent-scan')), findsNothing);
-    final link = tester.widget<TextField>(
-      find.byKey(const Key('coding-agent-link-field')),
-    );
-    expect(link.controller!.text, isEmpty);
+    expect(_textInField(tester, const Key('coding-agent-link-field')), isEmpty);
   });
 }

@@ -34,24 +34,25 @@ class AssistantProvider extends ChangeNotifier {
 
   List<Assistant> get assistants => List.unmodifiable(_assistants);
 
-  /// Assistants that can own a conversation: everything except a remote
-  /// DeepSeek Harness, which the app opens as a WebUI instead of chatting with.
+  /// Assistants that can own a conversation: everything except the remote
+  /// host pointers (a DeepSeek Harness, a coding-agent host), which the app
+  /// opens as their own surface instead of chatting with.
   List<Assistant> get chatAssistants =>
-      List.unmodifiable(_assistants.where((a) => !a.isDeepSeekHarness));
+      List.unmodifiable(_assistants.where((a) => !a.isRemoteAgentHost));
 
   Assistant? get _firstChatAssistant =>
-      _assistants.where((a) => !a.isDeepSeekHarness).firstOrNull;
+      _assistants.where((a) => !a.isRemoteAgentHost).firstOrNull;
 
   String? get currentAssistantId => currentAssistant?.id;
   Assistant? get currentAssistant {
     final idx = _assistants.indexWhere((a) => a.id == _currentAssistantId);
-    if (idx != -1 && !_assistants[idx].isDeepSeekHarness) {
+    if (idx != -1 && !_assistants[idx].isRemoteAgentHost) {
       return _assistants[idx];
     }
-    // A harness assistant is never the "current" chat assistant. Falling back
-    // to the first local one keeps every chat surface with a usable owner; the
-    // list is only fully harness-free in deliberate arrangements, and then the
-    // first harness still has a name and avatar to show.
+    // A remote host pointer is never the "current" chat assistant. Falling
+    // back to the first local one keeps every chat surface with a usable
+    // owner; the list is only fully pointer-free in deliberate arrangements,
+    // and then the first pointer still has a name and avatar to show.
     return _firstChatAssistant ?? _assistants.firstOrNull;
   }
 
@@ -135,7 +136,7 @@ class AssistantProvider extends ChangeNotifier {
     final savedValue = preferences.get(_currentAssistantKey);
     final savedId = savedValue is String ? savedValue : null;
     final savedAssistant = savedId == null ? null : getById(savedId);
-    if (savedAssistant != null && !savedAssistant.isDeepSeekHarness) {
+    if (savedAssistant != null && !savedAssistant.isRemoteAgentHost) {
       _currentAssistantId = savedId;
     } else {
       _currentAssistantId =
@@ -152,8 +153,12 @@ class AssistantProvider extends ChangeNotifier {
   Future<void> _ensureOrphanedAssistant() async {
     final savedValue = preferences.get(_orphanedAssistantKey);
     final savedId = savedValue is String ? savedValue : null;
+    // Symmetric with the current-assistant restore above: a saved orphaned
+    // id that names a remote host pointer is not adopted (it could never
+    // own a conversation), so resolution falls to the first chat assistant.
+    final saved = savedId == null ? null : getById(savedId);
     _orphanedAssistantId =
-        (savedId == null ? null : getById(savedId))?.id ??
+        (saved != null && !saved.isRemoteAgentHost ? saved.id : null) ??
         _firstChatAssistant?.id ??
         _assistants.firstOrNull?.id;
     if (_orphanedAssistantId != null && savedValue != _orphanedAssistantId) {
@@ -354,9 +359,9 @@ class AssistantProvider extends ChangeNotifier {
     await loaded;
     final assistant = getById(id);
     if (assistant == null) return;
-    // Selecting the harness in the sidebar opens its WebUI; it does not change
-    // which assistant the chat belongs to.
-    if (assistant.isDeepSeekHarness) return;
+    // Selecting a remote host pointer in the sidebar opens its own surface;
+    // it does not change which assistant the chat belongs to.
+    if (assistant.isRemoteAgentHost) return;
     if (_currentAssistantId == id) return;
     _currentAssistantId = id;
     notifyListeners();
@@ -377,12 +382,12 @@ class AssistantProvider extends ChangeNotifier {
   Assistant? resolveConversationAssistant(String? assistantId) {
     if (assistantId == null) return currentAssistant;
     final direct = getById(assistantId);
-    // A conversation never chats with a harness; fall through to a local owner
-    // if one is somehow named (an old export, a sync from a device that had a
-    // different arrangement).
-    if (direct != null && !direct.isDeepSeekHarness) return direct;
+    // A conversation never chats with a remote host pointer; fall through to
+    // a local owner if one is somehow named (an old export, a sync from a
+    // device that had a different arrangement).
+    if (direct != null && !direct.isRemoteAgentHost) return direct;
     final orphaned = getById(_orphanedAssistantId ?? '');
-    if (orphaned != null && !orphaned.isDeepSeekHarness) return orphaned;
+    if (orphaned != null && !orphaned.isRemoteAgentHost) return orphaned;
     return _firstChatAssistant ?? _assistants.firstOrNull;
   }
 
@@ -423,6 +428,20 @@ class AssistantProvider extends ChangeNotifier {
   /// its settings page sets [Assistant.harnessUrl] and proves the connection.
   Future<String> addHarnessAssistant({required String name}) async {
     final a = Assistant.harness(id: const Uuid().v4(), name: name.trim());
+    _assistants.add(a);
+    await _persist();
+    notifyListeners();
+    return a.id;
+  }
+
+  /// Creates the pointer to a Paseo daemon under [name]. It is not paired
+  /// yet; its pairing page proves a connection before anything is stored
+  /// (plan §6.1, symmetric with [addHarnessAssistant]).
+  Future<String> addCodingAgentHostAssistant({required String name}) async {
+    final a = Assistant.codingAgentHostAssistant(
+      id: const Uuid().v4(),
+      name: name.trim(),
+    );
     _assistants.add(a);
     await _persist();
     notifyListeners();
@@ -744,11 +763,12 @@ class AssistantProvider extends ChangeNotifier {
     if (!_isLoaded) await loaded;
     final idx = _assistants.indexWhere((a) => a.id == id);
     if (idx == -1) return false;
-    // Never leave the app without a local chat assistant: a harness is a remote
-    // pointer, not a fallback owner for the conversations a local one takes.
-    // Deleting a harness is always safe because this guardian keeps a local one.
-    if (!_assistants[idx].isDeepSeekHarness &&
-        _assistants.where((a) => !a.isDeepSeekHarness).length <= 1) {
+    // Never leave the app without a local chat assistant: a remote host
+    // pointer is not a fallback owner for the conversations a local one
+    // takes. Deleting a pointer is always safe because this guardian keeps
+    // a local one.
+    if (!_assistants[idx].isRemoteAgentHost &&
+        _assistants.where((a) => !a.isRemoteAgentHost).length <= 1) {
       return false;
     }
 

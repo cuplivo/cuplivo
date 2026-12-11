@@ -34,6 +34,10 @@
 
 library;
 
+// Injection parameter names intentionally omit the private-field prefix
+// (same convention as HarnessConnectionProvider / SyncProvider).
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -102,19 +106,13 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     void Function(Uint8List payload)? onBinaryFrame,
     Timer Function(Duration, void Function())? timerFactory,
     DateTime Function()? now,
-  }) : // ignore: prefer_initializing_formals
-       _transportFactory = transportFactory,
-       // ignore: prefer_initializing_formals
+  }) : _transportFactory = transportFactory,
        _clientId = clientId,
-       // ignore: prefer_initializing_formals
        _host = host,
        _requestIds = requestIdGenerator ?? RequestIdGenerator(),
        _livenessConfig = liveness,
-       // ignore: prefer_initializing_formals
        _connectTimeout = connectTimeout,
-       // ignore: prefer_initializing_formals
        _onPushMessage = onPushMessage,
-       // ignore: prefer_initializing_formals
        _onBinaryFrame = onBinaryFrame,
        _timerFactory = timerFactory ?? _defaultTimer,
        _now = now ?? DateTime.now {

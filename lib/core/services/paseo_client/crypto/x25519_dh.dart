@@ -1,0 +1,79 @@
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/dart.dart';
+
+import 'noise_nk.dart';
+
+/// Production X25519 backing for [NoiseDhFn], built on the `cryptography`
+/// package's pure-Dart backend ([DartX25519]).
+///
+/// pointycastle 4.0.0 ships Weierstrass ECC curves only — there is no X25519
+/// in the locked dependency set before this change — so the curve operation
+/// must come from elsewhere (see docs/design/cupaseo/p0-spike.md). The
+/// `cryptography` package supplies X25519 on all five Cuplivo targets with no
+/// platform channel, and its `sharedSecretSync` keeps the Noise handshake
+/// synchronous exactly like the TypeScript reference implementation.
+///
+/// This file is the single place that knows that mapping; the Noise state
+/// machine in `noise_nk.dart` only sees the [NoiseDhFn] signature.
+class CryptographyX25519 {
+  CryptographyX25519();
+
+  final DartX25519 _algorithm = const DartX25519();
+
+  /// The synchronous [NoiseDhFn] used by the handshake.
+  ///
+  /// Throws [NoiseProtocolError] for malformed or low-order peer keys (the
+  /// backend returns the all-zero secret for a low-order point; Noise
+  /// requires rejecting it rather than mixing a guessable key).
+  ///
+  /// The seed is clamped inside [DartX25519.sharedSecretSync] via
+  /// `modifiedPrivateKeyBytes`, matching RFC 7748 scalar clamping, so a raw
+  /// 32-byte seed may be passed directly.
+  NoiseDhFn get dh => (secretKey, publicKey) {
+    final pair = SimpleKeyPairData(
+      List<int>.from(secretKey),
+      type: KeyPairType.x25519,
+    );
+    final remote = SimplePublicKey(
+      List<int>.from(publicKey),
+      type: KeyPairType.x25519,
+    );
+    final SecretKey shared;
+    try {
+      shared = _algorithm.sharedSecretSync(
+        keyPairData: pair,
+        remotePublicKey: remote,
+      );
+    } on ArgumentError catch (e) {
+      throw NoiseProtocolError('invalid DH public key: $e');
+    }
+    final bytes = Uint8List.fromList(shared.bytes);
+    if (bytes.length != dhBytes || bytes.every((b) => b == 0)) {
+      throw NoiseProtocolError('invalid DH public key');
+    }
+    return bytes;
+  };
+
+  /// Derives the public key for a raw 32-byte secret. The public key is
+  /// X25519(secret, basepoint 9); routing through the shared-secret path
+  /// keeps one derivation site in this file.
+  Uint8List publicKeyForSecret(Uint8List secretKey) =>
+      dh(secretKey, Uint8List(32)..[0] = 9);
+
+  /// Builds a key pair from a raw secret, deriving the public key.
+  NoiseKeyPair keyPairFromSecret(Uint8List secretKey) =>
+      (publicKey: publicKeyForSecret(secretKey), secretKey: secretKey);
+
+  /// Generates a fresh ephemeral key pair (secure-random seed).
+  Future<NoiseKeyPair> generateKeyPair() async {
+    final pair = await _algorithm.newKeyPair();
+    final publicKey = await pair.extractPublicKey();
+    final secret = await pair.extract();
+    return (
+      publicKey: Uint8List.fromList(publicKey.bytes),
+      secretKey: Uint8List.fromList(secret.bytes),
+    );
+  }
+}

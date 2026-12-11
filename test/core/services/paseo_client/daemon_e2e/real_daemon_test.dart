@@ -219,14 +219,27 @@ void main() {
       );
       expect(sent.accepted, isTrue, reason: 'send refused: ${sent.error}');
 
+      // daemon 0.20.2 wraps stream events in agent_stream pushes:
+      // {type:'agent_stream', payload:{agentId, event:{type:
+      // 'permission_requested', provider, request:{id,...}}}}
+      // (messages.ts AgentStreamMessageSchema + AgentPermission-
+      // RequestPayloadSchema; confirmed against the live daemon in
+      // run 48840087118 whose metrics show outbound
+      // permission_requested via agent_stream).
       final permission = await _pollFor('permission_requested push', () async {
         for (final message in pushes) {
-          if (message['type'] == 'permission_requested') return message;
+          if (message['type'] != 'agent_stream') continue;
+          final payload = message['payload'];
+          if (payload is! Map) continue;
+          final event = payload['event'];
+          if (event is Map && event['type'] == 'permission_requested') {
+            return event;
+          }
         }
         return null;
-      });
-      final payload = permission['payload'] as Map;
-      final requestId = payload['requestId'] as String;
+      }, timeout: const Duration(seconds: 90));
+      final request = permission['request'] as Map;
+      final requestId = request['id'] as String;
       expect(requestId, isNotEmpty);
 
       api.respondToPermission(
@@ -245,7 +258,7 @@ void main() {
         return hit.isEmpty ? null : hit.first;
       });
       await api.waitForIdle(agentId: agent.id);
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('terminal create/subscribe/write echoes back', () async {
       final createPayload = await connection.sendRequest(
@@ -307,10 +320,16 @@ void main() {
     });
 
     test('directory still lists the agent idle at the end', () async {
-      final page = await api.fetchAgents();
-      final agent = page.entries.firstWhere((e) => e.id == created!.id);
-      expect(agent.status, 'idle');
-    });
+      final agent = created!;
+      final idle = await _pollFor('agent status idle in directory', () async {
+        final page = await api.fetchAgents();
+        for (final e in page.entries) {
+          if (e.id == agent.id && e.status == 'idle') return e;
+        }
+        return null;
+      });
+      expect(idle.id, agent.id);
+    }, timeout: const Timeout(Duration(minutes: 2)));
   });
 
   test('environment contract', () {

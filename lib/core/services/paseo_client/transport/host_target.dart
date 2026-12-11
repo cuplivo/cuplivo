@@ -230,11 +230,15 @@ SocketHostTarget _websocketTarget(String input) {
   // shows only the origin, and the password (lifted out below) rides auth.
   final query = Map<String, String>.from(url.queryParameters)
     ..remove('password');
-  final cleaned = url.replace(
+  // Fresh construction (not replace): Uri.replace(query: '') still marks
+  // hasQuery and renders a trailing '?', and queryParameters:{} does too.
+  // The constructor omits '?' for an empty query map.
+  final cleaned = Uri(
+    scheme: url.scheme,
+    host: url.host,
+    port: url.hasPort ? url.port : null,
     path: url.path == '/' || url.path.isEmpty ? '/ws' : url.path,
-    // Empty map would render a trailing '?'; an empty query string omits
-    // it, and null would keep the original ?password=… query.
-    query: Uri(queryParameters: query).query,
+    queryParameters: query.isEmpty ? null : query,
   );
   return SocketHostTarget(
     url: cleaned.toString(),
@@ -253,9 +257,16 @@ SshHostTarget _sshTarget(String input) {
   final query = Map<String, String>.from(uri.queryParameters)
     ..remove('password');
   final ssh = _parseSshTransportUri(
-    // NOTE: Uri.replace(queryParameters: null) keeps the old query, so an
-    // empty remainder must pass an explicit empty query to drop it.
-    uri.replace(query: Uri(queryParameters: query).query).toString(),
+    // NOTE: Uri.replace(queryParameters: null) keeps the old query, so the
+    // password-stripped URI is rebuilt from parts instead.
+    Uri(
+      scheme: uri.scheme,
+      userInfo: uri.userInfo,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+      queryParameters: query.isEmpty ? null : query,
+    ).toString(),
   );
   return SshHostTarget(
     ssh: ssh,

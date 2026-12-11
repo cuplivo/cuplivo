@@ -24,11 +24,15 @@ void main() {
   group('DirectWebSocketTransport (loopback)', () {
     late HttpServer server;
     WebSocket? peer;
+    // Stage markers: every real-IO wait names the stage it timed out at,
+    // so a CI timeout points at the exact handshake step.
+    final stages = <String>[];
 
     // Bound inside each test body (not setUp): async setUp registration of
     // real socket listeners interacts badly with the test binding's zone.
     // network_tts_test.dart binds the same way.
     Future<HttpServer> bindEchoServer() async {
+      stages.add('binding');
       final bound = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       bound.listen((request) async {
         if (!WebSocketTransformer.isUpgradeRequest(request)) {
@@ -37,6 +41,7 @@ void main() {
           return;
         }
         final socket = await WebSocketTransformer.upgrade(request);
+        stages.add('upgraded');
         peer = socket;
         socket.listen((dynamic data) {
           if (data is String) socket.add('echo:$data');
@@ -59,8 +64,9 @@ void main() {
             'ws://127.0.0.1:${server.port}/ws',
           ).timeout(
             const Duration(seconds: 10),
-            onTimeout: () =>
-                throw StateError('direct loopback connect never completed'),
+            onTimeout: () => throw StateError(
+              'direct loopback connect never completed; stages=$stages',
+            ),
           );
       addTearDown(() => transport.close());
 
@@ -68,8 +74,14 @@ void main() {
       expect(transport.closeCode, isNull);
 
       final frames = StreamIterator<PaseoFrame>(transport.messages);
+      stages.add('echo-requested');
       await transport.sendText('hello');
-      final echo = await _next(frames);
+      final echo = await _next(frames).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () =>
+            throw StateError('first echo never arrived; stages=$stages'),
+      );
+      stages.add('echo-received');
       expect(echo.isText, isTrue);
       expect(echo.text, 'echo:hello');
 
@@ -92,8 +104,9 @@ void main() {
             'ws://127.0.0.1:${server.port}/ws',
           ).timeout(
             const Duration(seconds: 10),
-            onTimeout: () =>
-                throw StateError('direct loopback connect never completed'),
+            onTimeout: () => throw StateError(
+              'direct loopback connect never completed; stages=$stages',
+            ),
           );
       await transport.close();
       await expectLater(transport.sendText('late'), throwsStateError);

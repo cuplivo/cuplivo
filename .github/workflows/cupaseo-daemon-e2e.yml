@@ -131,8 +131,16 @@ jobs:
           echo "daemon listen: $LISTEN"
           echo "CUPASEO_TEST_WS_URL=ws://$LISTEN/ws" >> "$GITHUB_ENV"
 
+      - name: List flutter devices (diagnostic)
+        run: flutter devices
+
       - name: Dart integration test
-        run: flutter test integration_test/cupaseo/paseo_daemon_e2e_test.dart -d linux
+        # Plain `flutter test <file>` (same invocation family as
+          # pr-check.yml): the suite is pure Dart protocol code, no
+          # widgets, so it runs on the host test device. Pinning -d
+          # linux would build the desktop app (needs gtk+-3.0, absent
+          # on the runner) — run 48838984169 proved that.
+        run: flutter test integration_test/cupaseo/paseo_daemon_e2e_test.dart
 
       - if: always()
         name: Stop daemon

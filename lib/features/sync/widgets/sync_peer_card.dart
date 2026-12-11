@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,11 +8,14 @@ import '../../../core/services/sync/sync_engine.dart';
 import '../../../core/services/sync/sync_store.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/action_sheet.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../sync_messages.dart';
+import 'sync_path_reading.dart';
 import 'sync_report_breakdown.dart';
 import 'tailcat_pairing_dialogs.dart' show showTailcatEnterCodeDialog;
 
@@ -97,23 +102,33 @@ class SyncPeerCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: _SessionProgress(
-                label: syncPhaseLabel(
-                  l10n,
-                  progress ??
-                      const SyncSessionProgress(SyncSessionPhase.connecting),
-                ),
+                label: progress?.cancelling == true
+                    ? l10n.lanSyncCancelling
+                    : syncPhaseLabel(
+                        l10n,
+                        progress ??
+                            const SyncSessionProgress(
+                              SyncSessionPhase.connecting,
+                            ),
+                      ),
                 fraction: _progressFraction(progress),
+                startedAt: progress?.cancelling == true
+                    ? null
+                    : progress?.startedAt,
+                // Stops this session, in whichever role it runs: an initiating
+                // round keeps what the peer confirmed; an answered one finishes
+                // its in-flight beat and the peer is told it was cancelled.
+                // While cancelling there is nothing left to press.
+                onCancel: progress?.cancelling == true
+                    ? null
+                    : () => provider.cancelSync(peer.deviceId),
               ),
             ),
           if (path != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: _PeerPathChip(
-                isDirect: path.isDirect,
-                relayRegion: path.relayRegion,
-                latencyMs: path.latencyMs,
-              ),
+              child: _PeerPathChip(path: path),
             ),
           ],
           // The first session after pairing moves the whole history at once and
@@ -185,38 +200,32 @@ class SyncPeerCard extends StatelessWidget {
 /// which path, and how fast — and splitting them would give the card a table it
 /// does not need. Nothing is drawn while the probe has no current answer.
 class _PeerPathChip extends StatelessWidget {
-  const _PeerPathChip({
-    required this.isDirect,
-    required this.relayRegion,
-    required this.latencyMs,
-  });
+  const _PeerPathChip({required this.path});
 
-  final bool isDirect;
-  final String? relayRegion;
-  final int latencyMs;
+  final SyncPeerPath path;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final colors = context.appColors;
-    final tint = isDirect ? colors.success : colors.warning;
-    final label = isDirect
-        ? l10n.remoteSyncPathDirect(latencyMs)
-        : l10n.remoteSyncPathRelay(relayRegion ?? '', latencyMs);
+    final reading = SyncPathReading.of(context, l10n, path)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.1),
+        color: reading.tint.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(isDirect ? Lucide.Zap : Lucide.Globe, size: 13, color: tint),
+          Icon(
+            path.isDirect ? Lucide.Zap : Lucide.Globe,
+            size: 13,
+            color: reading.tint,
+          ),
           const SizedBox(width: 5),
           Text(
-            label,
+            reading.label,
             style: TextStyle(
               fontSize: 12,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -363,8 +372,13 @@ class _PlatformBadge extends StatelessWidget {
 /// header row carries only the spinner — 14dp, bounded whatever the beat says —
 /// and the row below carries the label at the card's full width. A label in the
 /// header row would fight the peer's name for the line, and win.
-class _SessionProgress extends StatelessWidget {
-  const _SessionProgress({this.label, this.fraction});
+class _SessionProgress extends StatefulWidget {
+  const _SessionProgress({
+    this.label,
+    this.fraction,
+    this.startedAt,
+    this.onCancel,
+  });
 
   /// The beat to name, or null for the bare spinner.
   final String? label;
@@ -374,10 +388,64 @@ class _SessionProgress extends StatelessWidget {
   /// inventing a denominator.
   final double? fraction;
 
+  /// When the session began, appended as elapsed time. It is the one signal
+  /// that keeps moving through a phase with no denominator — the backup
+  /// dialog's answer to the same problem.
+  final DateTime? startedAt;
+
+  /// Stops the session. Present whenever a session runs, because the card is
+  /// the one surface that keeps naming it.
+  final VoidCallback? onCancel;
+
+  @override
+  State<_SessionProgress> createState() => _SessionProgressState();
+}
+
+class _SessionProgressState extends State<_SessionProgress> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SessionProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.startedAt != widget.startedAt) _syncTicker();
+  }
+
+  void _syncTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+    if (widget.label == null || widget.startedAt == null) return;
+    _ticker = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  String _line() {
+    final label = widget.label!;
+    final startedAt = widget.startedAt;
+    if (startedAt == null) return label;
+    final elapsed = DateTime.now().difference(startedAt);
+    final total = elapsed.isNegative ? Duration.zero : elapsed;
+    final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
+    return '$label · ${total.inMinutes}:$seconds';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    if (label == null) {
+    if (widget.label == null) {
       return SizedBox(
         width: 14,
         height: 14,
@@ -394,21 +462,42 @@ class _SessionProgress extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(
-            value: fraction,
+            value: widget.fraction,
             minHeight: 3,
             backgroundColor: cs.onSurface.withValues(alpha: 0.08),
           ),
         ),
         const SizedBox(height: 7),
-        Text(
-          label!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            color: cs.onSurface.withValues(alpha: 0.7),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _line(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: cs.onSurface.withValues(alpha: 0.7),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (widget.onCancel != null)
+              TextButton(
+                key: const Key('sync_peer_card_cancel'),
+                onPressed: widget.onCancel,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(44, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  AppLocalizations.of(context)!.lanSyncCancel,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+          ],
         ),
       ],
     );
@@ -426,11 +515,46 @@ double? _progressFraction(SyncSessionProgress? progress) {
 /// Rename the device, or unpair it. Both are the rare, deliberate actions, so
 /// they live behind the ellipsis and leave the card's visible width to the
 /// name and the path chip.
-class _PeerMenu extends StatelessWidget {
+///
+/// The menu is the app's own: a desktop context menu anchored to the button, a
+/// mobile action sheet — no Material popup and no ripple on either platform.
+class _PeerMenu extends StatefulWidget {
   const _PeerMenu({required this.peer, required this.provider});
 
   final SyncPeerRecord peer;
   final SyncProvider provider;
+
+  @override
+  State<_PeerMenu> createState() => _PeerMenuState();
+}
+
+class _PeerMenuState extends State<_PeerMenu> {
+  /// The desktop menu anchors to the 32×32 button, not to a pointer position,
+  /// so both platforms open from the same slot.
+  final GlobalKey _anchorKey = GlobalKey();
+
+  void _showMenu() {
+    final l10n = AppLocalizations.of(context)!;
+    unawaited(
+      showAdaptiveActionMenu(
+        context,
+        anchorKey: _anchorKey,
+        items: [
+          ActionSheetItem(
+            icon: Lucide.Pencil,
+            label: l10n.lanSyncRename,
+            onTap: () => unawaited(_rename()),
+          ),
+          ActionSheetItem(
+            icon: Lucide.Unlink,
+            label: l10n.lanSyncUnpair,
+            destructive: true,
+            onTap: () => unawaited(_unpair()),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -439,56 +563,37 @@ class _PeerMenu extends StatelessWidget {
     return SizedBox(
       width: 32,
       height: 32,
-      child: PopupMenuButton<_PeerAction>(
-        tooltip: l10n.lanSyncMoreActions,
+      child: IosIconButton(
+        key: _anchorKey,
+        icon: Lucide.Ellipsis,
+        size: 18,
+        // Fill the 32×32 slot: the menu's anchor and the tap target are the
+        // same box the Material button used to occupy.
+        minSize: 32,
         padding: EdgeInsets.zero,
-        iconSize: 18,
-        icon: Icon(
-          Lucide.Ellipsis,
-          size: 18,
-          color: cs.onSurface.withValues(alpha: 0.6),
-        ),
-        onSelected: (action) {
-          switch (action) {
-            case _PeerAction.rename:
-              _rename(context);
-            case _PeerAction.unpair:
-              _unpair(context);
-          }
-        },
-        itemBuilder: (menuContext) => [
-          PopupMenuItem(
-            value: _PeerAction.rename,
-            child: _MenuRow(icon: Lucide.Pencil, label: l10n.lanSyncRename),
-          ),
-          PopupMenuItem(
-            value: _PeerAction.unpair,
-            child: _MenuRow(
-              icon: Lucide.Unlink,
-              label: l10n.lanSyncUnpair,
-              color: Theme.of(menuContext).colorScheme.error,
-            ),
-          ),
-        ],
+        color: cs.onSurface.withValues(alpha: 0.6),
+        semanticLabel: l10n.lanSyncMoreActions,
+        tooltip: l10n.lanSyncMoreActions,
+        onTap: _showMenu,
       ),
     );
   }
 
-  Future<void> _rename(BuildContext context) async {
+  Future<void> _rename() async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(peer: peer),
+      builder: (_) => _RenameDialog(peer: widget.peer),
     );
     if (name == null) return;
-    await provider.renamePeer(peer.deviceId, name);
+    await widget.provider.renamePeer(widget.peer.deviceId, name);
   }
 
-  Future<void> _unpair(BuildContext context) async {
+  Future<void> _unpair() async {
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.lanSyncUnpairConfirmTitle(peer.displayName)),
+        title: Text(l10n.lanSyncUnpairConfirmTitle(widget.peer.displayName)),
         content: Text(l10n.lanSyncUnpairConfirmBody),
         actions: [
           TextButton(
@@ -506,30 +611,7 @@ class _PeerMenu extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
-    await provider.unpair(peer.deviceId);
-  }
-}
-
-enum _PeerAction { rename, unpair }
-
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({required this.icon, required this.label, this.color});
-
-  final IconData icon;
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tint = color ?? cs.onSurface.withValues(alpha: 0.8);
-    return Row(
-      children: [
-        Icon(icon, size: 15, color: tint),
-        const SizedBox(width: 10),
-        Text(label, style: TextStyle(fontSize: 14, color: tint)),
-      ],
-    );
+    await widget.provider.unpair(widget.peer.deviceId);
   }
 }
 

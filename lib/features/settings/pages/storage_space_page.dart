@@ -291,6 +291,8 @@ class _StorageSpacePageState extends State<StorageSpacePage> {
         return l10n.storageSpaceSubCacheSystem;
       case 'context_logs':
         return l10n.storageSpaceSubLogsContext;
+      case 'sync_logs':
+        return l10n.storageSpaceSubLogsSync;
       case 'flutter_logs':
         return l10n.storageSpaceSubLogsFlutter;
       case 'request_logs':

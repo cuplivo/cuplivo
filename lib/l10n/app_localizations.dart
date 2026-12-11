@@ -36030,6 +36030,234 @@ abstract class AppLocalizations {
   /// **'{n} d ago'**
   String lanSyncDaysAgo(Object n);
 
+  /// Button that stops the sync session this device is running, in either direction; shown on a peer card and on the sidebar's sync strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get lanSyncCancel;
+
+  /// Subtitle of the Settings row that opens the sync page: the relative time of the last successful session and its outcome. Omitted entirely when this device has never completed a sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced {when} · Success'**
+  String lanSyncSettingsLastSynced(String when);
+
+  /// Title of the switch in the sync panel's This device block that shows or hides the resident sync entry at the sidebar list's lower seam. It affects that entry only; the panel itself is unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Show sync entry in the sidebar'**
+  String get lanSyncSidebarEntryToggle;
+
+  /// The one action of the sidebar sync entry when no session runs: start a sync round with the paired devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get lanSyncEntrySync;
+
+  /// Measured path latency of the device the sidebar sync entry names, shown at rest; ms is milliseconds. The colour carries direct versus relayed; this string carries only the number.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String lanSyncEntryLatency(int ms);
+
+  /// Screen-reader label for a direct path on the sidebar sync entry: the colour alone cannot carry it. ms is milliseconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct connection · {ms} milliseconds'**
+  String lanSyncEntryPathDirectSemantics(int ms);
+
+  /// Screen-reader label for a relayed path on the sidebar sync entry; region is the relay region code and ms is milliseconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay {region} · {ms} milliseconds'**
+  String lanSyncEntryPathRelaySemantics(String region, int ms);
+
+  /// Screen-reader label for the sidebar sync entry when the tunnel path has no current measurement, so the grey dash is not read as a number.
+  ///
+  /// In en, this message translates to:
+  /// **'No current measurement'**
+  String get lanSyncEntryPathUnknownSemantics;
+
+  /// Compact phase word in the sidebar sync entry while the tunnel is being opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get lanSyncEntryConnecting;
+
+  /// Compact phase word in the sidebar sync entry while both devices compare their manifests.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparing'**
+  String get lanSyncEntryExchanging;
+
+  /// Compact phase word in the sidebar sync entry while this device reads its own rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get lanSyncEntryPreparing;
+
+  /// Compact phase word in the sidebar sync entry while this device pushes its changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get lanSyncEntrySending;
+
+  /// Compact phase word in the sidebar sync entry while changes from the other device are fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving'**
+  String get lanSyncEntryReceiving;
+
+  /// Compact phase word in the sidebar sync entry while attachment or workspace files transfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get lanSyncEntryFiles;
+
+  /// Compact phase word in the sidebar sync entry while received changes are written to this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying'**
+  String get lanSyncEntryApplying;
+
+  /// Sidebar sync entry and peer card line while a cancelled session is finishing its last beat; the cancel control is disabled at the same time.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling…'**
+  String get lanSyncCancelling;
+
+  /// Title of the Sync tab in the log viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncLogTabTitle;
+
+  /// Session result: every page crossed and the session completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get syncLogResultOk;
+
+  /// Session result: the user stopped it; confirmed work is kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get syncLogResultCancelled;
+
+  /// Session result: the peer could not be reached through the tunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreachable'**
+  String get syncLogResultUnreachable;
+
+  /// Session result: no progress for the stall window.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out'**
+  String get syncLogResultTimeout;
+
+  /// Session result: the peer presented a device id other than the one its pairing authenticates; the only action is to pair again.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-pair needed'**
+  String get syncLogResultIdentity;
+
+  /// Session result: the peer refused the session (protocol, schema, or a refusal with no dedicated label).
+  ///
+  /// In en, this message translates to:
+  /// **'Refused'**
+  String get syncLogResultRefused;
+
+  /// Session result: an internal failure, or one with no dedicated label.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get syncLogResultFailed;
+
+  /// Session row whose start has no end: the process was killed or is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished'**
+  String get syncLogResultUnfinished;
+
+  /// Suffix after a folded failure label, e.g. 'Unreachable × 27'. count is the number of occurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'× {count}'**
+  String syncLogFoldCount(int count);
+
+  /// Session duration under a minute; seconds is the number of seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String syncLogDurationSeconds(int seconds);
+
+  /// Session duration with minutes and seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} m {seconds} s'**
+  String syncLogDurationMinutes(int minutes, int seconds);
+
+  /// Label of the detail card's first short fact: the phase the session ended in.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at'**
+  String get syncLogFactStopped;
+
+  /// Label of the detail card's second short fact: what the session kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept'**
+  String get syncLogFactKept;
+
+  /// Label of the detail card's third short fact: what the next round will do.
+  ///
+  /// In en, this message translates to:
+  /// **'Next round'**
+  String get syncLogFactNext;
+
+  /// What a session kept: the number of conversations it confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conversations'**
+  String syncLogKeptConversations(int count);
+
+  /// What a session kept when nothing was confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing confirmed'**
+  String get syncLogKeptNothing;
+
+  /// What the next round does after a failure: retries from the checkpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Retries from the checkpoint'**
+  String get syncLogNextRetry;
+
+  /// What the next round cannot do until the devices are paired again.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair again to sync'**
+  String get syncLogNextRepair;
+
+  /// Placeholder for the next-round fact when there is nothing to say.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get syncLogNextNothing;
+
+  /// Storage page subcategory for logs/sync_logs*.txt.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync logs'**
+  String get storageSpaceSubLogsSync;
+
+  /// Shown when a log file rotated while an older page was being loaded; tapping reloads the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Log changed. Tap to reload.'**
+  String get syncLogFileChanged;
+
   /// Button on a paired device card that starts a sync immediately.
   ///
   /// In en, this message translates to:
@@ -36084,16 +36312,16 @@ abstract class AppLocalizations {
   /// **'Receiving changes…'**
   String get lanSyncPhaseReceiving;
 
-  /// Progress line while attachment files download; done and total are the file counts so far and overall.
+  /// Progress line while attachment or workspace files transfer in either direction; done and total are the file counts so far and overall.
   ///
   /// In en, this message translates to:
-  /// **'Downloading files… ({done}/{total})'**
+  /// **'Transferring files… ({done}/{total})'**
   String lanSyncPhaseFiles(Object done, Object total);
 
-  /// Progress line while attachment files download, used when the total number is not known yet.
+  /// Progress line while attachment or workspace files transfer and the total number is not known yet.
   ///
   /// In en, this message translates to:
-  /// **'Downloading files…'**
+  /// **'Transferring files…'**
   String get lanSyncPhaseFilesNoTotal;
 
   /// Progress line during a sync while received changes are being written to this device.
@@ -36221,6 +36449,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} files missing on the other device'**
   String lanSyncReportBlobsMissing(Object n);
+
+  /// Banner on a peer card after the user stopped the session. Not a failure: what the peer confirmed is checkpointed and the rest is retried.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync cancelled. Confirmed progress is kept; unfinished items retry next time.'**
+  String get lanSyncReportCancelled;
+
+  /// Warning row on a peer card when the other device asked for files this device could not deliver this session; they stay owed and are retried next time.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file could not be sent} other{{count} files could not be sent}}'**
+  String lanSyncReportPushesFailed(int count);
 
   /// Sync report count of workspace files exchanged; count is that number.
   ///

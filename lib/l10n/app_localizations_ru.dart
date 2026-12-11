@@ -21081,6 +21081,137 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => 'Отмена';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return 'Последняя синхронизация: $when · Успешно';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle =>
+      'Показывать синхронизацию в боковой панели';
+
+  @override
+  String get lanSyncEntrySync => 'Синхр.';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms мс';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return 'Прямое соединение · $ms мс';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return 'Ретранслятор $region · $ms мс';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => 'Нет текущего измерения';
+
+  @override
+  String get lanSyncEntryConnecting => 'Подключение';
+
+  @override
+  String get lanSyncEntryExchanging => 'Сверка';
+
+  @override
+  String get lanSyncEntryPreparing => 'Подготовка';
+
+  @override
+  String get lanSyncEntrySending => 'Отправка';
+
+  @override
+  String get lanSyncEntryReceiving => 'Получение';
+
+  @override
+  String get lanSyncEntryFiles => 'Файлы';
+
+  @override
+  String get lanSyncEntryApplying => 'Применение';
+
+  @override
+  String get lanSyncCancelling => 'Отмена…';
+
+  @override
+  String get syncLogTabTitle => 'Синхр.';
+
+  @override
+  String get syncLogResultOk => 'Успешно';
+
+  @override
+  String get syncLogResultCancelled => 'Отменено';
+
+  @override
+  String get syncLogResultUnreachable => 'Нет связи';
+
+  @override
+  String get syncLogResultTimeout => 'Тайм-аут';
+
+  @override
+  String get syncLogResultIdentity => 'Нужно переподключить';
+
+  @override
+  String get syncLogResultRefused => 'Отклонено';
+
+  @override
+  String get syncLogResultFailed => 'Ошибка';
+
+  @override
+  String get syncLogResultUnfinished => 'Не завершено';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds с';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes мин $seconds с';
+  }
+
+  @override
+  String get syncLogFactStopped => 'Остановлено на';
+
+  @override
+  String get syncLogFactKept => 'Сохранено';
+
+  @override
+  String get syncLogFactNext => 'Следующий раунд';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count чатов';
+  }
+
+  @override
+  String get syncLogKeptNothing => 'Ничего не подтверждено';
+
+  @override
+  String get syncLogNextRetry => 'Повторит с контрольной точки';
+
+  @override
+  String get syncLogNextRepair => 'Переподключите устройство';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => 'Журнал синхронизации';
+
+  @override
+  String get syncLogFileChanged => 'Журнал изменился. Нажмите, чтобы обновить.';
+
+  @override
   String get lanSyncSyncNow => 'Синхронизировать';
 
   @override
@@ -21111,11 +21242,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return 'Загрузка файлов… ($done/$total)';
+    return 'Передача файлов… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => 'Загрузка файлов…';
+  String get lanSyncPhaseFilesNoTotal => 'Передача файлов…';
 
   @override
   String get lanSyncPhaseApplying => 'Применение изменений…';
@@ -21208,6 +21339,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return 'Файлов нет на другом устройстве: $n';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      'Синхронизация отменена. Подтверждённый прогресс сохранён; незавершённое повторится в следующий раз.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не удалось отправить $count файла',
+      many: 'Не удалось отправить $count файлов',
+      few: 'Не удалось отправить $count файла',
+      one: 'Не удалось отправить $count файл',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -800,6 +800,12 @@ contradicts one of them is a bug, not a preference.
   a checkpoint or landing a file after its peer was told the request was over — one that had already
   begun can still finish, which is why those writes are idempotent and re-planned by the next session.
   The lane orders answers; the gate orders commits.
+- **A session is bounded by staleness, not by length (会话按停滞兜底，不按总时长)**: the beat budgets above
+  bound each request, and a session is a sequence of pages, so its total length has no useful cap — a
+  multi-page first sync outlives any sum of them while every page stays inside its own budget. What is
+  capped is silence: no progress frame for [kSyncSessionStallWindow] (the two longest beat budgets,
+  derived) ends the session, in either role. A wedged handler publishes nothing and is still closed;
+  a healthy transfer that keeps reporting is never cut for being old.
 - **A route runs on a lane chosen by its effect (按效果分道)**: reads run beside everything (a blob pull
   is what a three-device ring would otherwise deadlock on), writes run one at a time device-wide,
   probes and pairing have lanes of their own — pairing capped, and answered 503 `pair_busy` past the
@@ -821,8 +827,13 @@ contradicts one of them is a bug, not a preference.
   pairing entry ("add device" — show a pairing QR on this device, scan or type the code from
   another), and one card per paired device (name, platform, how long ago, a path chip, sync now, and
   a ⋯ menu for renaming the device or unpairing it). The rules that need prose live behind an ⓘ on
-  each section header rather than in footnotes. **Pairing is the opt-in** — there is no master switch,
-  and no global chrome (no sync icon outside the panel).
+  each section header rather than in footnotes. **The one exception is the sidebar entry** (ADR-0023):
+  one resident row at the conversation list's bottom seam, naming one paired device, showing that
+  device's measured path latency at rest, and offering exactly two actions — sync now, or cancel the
+  running session. It is not a second control panel: it shows no address, it reports no failure or
+  cancellation (those belong to the peer card and the log), it can be switched off (on by default),
+  and it is not a sidebar block, so the user's block order never moves it. **Pairing is the opt-in** —
+  no paired device, no entry; there is no master switch, and no other chrome outside the panel.
 - **The online dot reports answers, never attempts (在线点只报答案)**: a green dot means something
   answered, and there are three kinds of answer — the `/sync/ping` over the tunnel answered (204
   accepted, or 401 `not_paired`, which still proves the peer is there), a finished session got a

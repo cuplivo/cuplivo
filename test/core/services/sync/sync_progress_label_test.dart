@@ -27,4 +27,51 @@ void main() {
     print('PROBE label: $label');
     expect(label, 'Sending 3/12 · 1.20 MB');
   });
+
+  testWidgets('every phase has a label of its own, and there are seven', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(
+      SyncSessionPhase.values,
+      hasLength(7),
+      reason: 'the card and the strip both promise exactly these seven words',
+    );
+    final labels = <String, String>{};
+    for (final phase in SyncSessionPhase.values) {
+      labels[phase.name] = syncPhaseLabel(
+        l10n,
+        SyncSessionProgress(phase, done: 1, total: 2, bytes: 1024),
+      );
+    }
+    expect(
+      labels.values.every((label) => label.trim().isNotEmpty),
+      isTrue,
+      reason: 'a phase without a label would fall through to a blank line',
+    );
+    expect(
+      labels.values.toSet(),
+      hasLength(SyncSessionPhase.values.length),
+      reason: 'two phases sharing one label makes the beat unreadable',
+    );
+    expect(labels['files'], 'Transferring files… (1/2)');
+  });
+
+  testWidgets('the receiving label keeps the same placeholder order', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final label = syncPhaseLabel(
+      l10n,
+      const SyncSessionProgress(
+        SyncSessionPhase.receiving,
+        done: 7,
+        total: 9,
+        bytes: 2048,
+      ),
+    );
+    // gen-l10n orders placeholders alphabetically here too: (bytes, done,
+    // total).
+    expect(label, 'Receiving 7/9 · 2.0 KB');
+  });
 }

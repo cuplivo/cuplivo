@@ -1,6 +1,7 @@
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/sync_engine.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
+import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/tailcat_pair_qr.dart';
 import 'package:Cuplivo/features/sync/sync_messages.dart';
 import 'package:Cuplivo/l10n/app_localizations_en.dart';
@@ -15,6 +16,70 @@ import 'package:intl/intl.dart';
 /// generic sentence.
 void main() {
   final l10n = AppLocalizationsEn();
+
+  group('the sidebar entry names one device', () {
+    SyncPeerRecord peer(String id, {DateTime? lastSyncedAt}) => SyncPeerRecord(
+      deviceId: id,
+      secret: 'secret',
+      address: 'tcat-test-$id',
+      name: id,
+      platform: 'test',
+      lastSyncedAt: lastSyncedAt,
+    );
+
+    test('a session running right now wins over recency', () {
+      final older = peer('older', lastSyncedAt: DateTime(2026, 1));
+      final running = peer('running', lastSyncedAt: DateTime(2025, 1));
+      final entry = syncEntryPeer([
+        older,
+        running,
+      ], syncing: (id) => id == 'running');
+      expect(entry?.deviceId, 'running');
+    });
+
+    test('otherwise the device whose last sync succeeded most recently', () {
+      final older = peer('older', lastSyncedAt: DateTime(2025, 1));
+      final newer = peer('newer', lastSyncedAt: DateTime(2026, 1));
+      final never = peer('never');
+      expect(
+        syncEntryPeer([older, never, newer], syncing: (_) => false)?.deviceId,
+        'newer',
+      );
+    });
+
+    test('with no successful sync yet, the first paired device', () {
+      final first = peer('first');
+      final second = peer('second');
+      expect(
+        syncEntryPeer([first, second], syncing: (_) => false)?.deviceId,
+        'first',
+      );
+      expect(syncEntryPeer(const [], syncing: (_) => false), isNull);
+    });
+  });
+
+  group('the sidebar entry phase line', () {
+    test('a counted phase carries its count, a clock-less one does not', () {
+      expect(
+        syncEntryPhaseLabel(
+          l10n,
+          const SyncSessionProgress(
+            SyncSessionPhase.sending,
+            done: 4,
+            total: 12,
+          ),
+        ),
+        '${l10n.lanSyncEntrySending} · 4/12',
+      );
+      expect(
+        syncEntryPhaseLabel(
+          l10n,
+          const SyncSessionProgress(SyncSessionPhase.connecting),
+        ),
+        l10n.lanSyncEntryConnecting,
+      );
+    });
+  });
 
   group('session failure', () {
     test('every failure reason has its own localized line', () {

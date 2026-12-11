@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 
 import 'sync_identity.dart';
+import 'sync_limits.dart';
 import 'sync_models.dart';
 import 'sync_server.dart';
 import 'sync_store.dart';
@@ -41,21 +42,9 @@ class _TransferBudgetSpent implements Exception {
   const _TransferBudgetSpent();
 }
 
-/// Default request budgets. The control beats are cheap over a warm tunnel; the
-/// data beats are sized for a large push.
-const Duration kSyncHelloDeadline = Duration(seconds: 60);
-const Duration kSyncDataDeadline = Duration(minutes: 20);
-const Duration kSyncBlobDeadline = Duration(minutes: 15);
-
-/// Budget for one liveness probe over the tunnel. A relayed path is slow, not
-/// gone, so this is not the old LAN ping budget: a probe that falsely answers
-/// "offline" paints the card wrong.
-const Duration kSyncPingDeadline = Duration(seconds: 30);
-
-/// Budget for the pairing round: one control request against a device the user
-/// is standing in front of, so the provider's `unreachable` wording stays
-/// reachable instead of an `await` that never settles.
-const Duration kSyncPairDeadline = Duration(seconds: 60);
+/// The request budgets live in `sync_limits.dart`: the session's stall window is
+/// derived from the two longest of them, so they are named where that
+/// relationship is asserted rather than beside the client that spends them.
 
 /// The result of a hello: either the peer's hello or its refusal.
 class SyncHelloOutcome {

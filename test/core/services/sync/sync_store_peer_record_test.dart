@@ -253,6 +253,47 @@ void main() {
       expect(await store.readPeer('nobody-in-the-peer-store'), isNull);
     });
 
+    test(
+      'listPeers is empty before this device has a peers directory',
+      () async {
+        // A store that has never been set up (or whose data directory was
+        // cleared): there is nothing to list, and the listing says so through a
+        // FileSystemException rather than an empty stream. The store owns that
+        // translation — see the next test for why it must not escape.
+        expect(await store.listPeers(), isEmpty);
+      },
+    );
+
+    test(
+      'a peers directory that disappeared is not a failed refresh',
+      () async {
+        // The CI failure this covers: the engine's state callback refreshes the
+        // panel's peers while the directory goes away under it (a test's
+        // teardown, a user clearing the data directory, a cleanup job). The
+        // records read before that are still records; the listing that finds
+        // nothing must answer the empty list, not throw — the refresh that
+        // called it is fire-and-forget, and a throw there becomes an unhandled
+        // async error against whatever test happens to be running.
+        final first = testPeerRecord(deviceId: testDeviceId(8), name: 'first');
+        final second = testPeerRecord(
+          deviceId: testDeviceId(9),
+          name: 'second',
+        );
+        await store.savePeer(first);
+        await store.savePeer(second);
+        expect(
+          (await store.listPeers()).map((peer) => peer.deviceId),
+          containsAll([first.deviceId, second.deviceId]),
+        );
+
+        await Directory(
+          '${root.path}${Platform.pathSeparator}peers',
+        ).delete(recursive: true);
+
+        expect(await store.listPeers(), isEmpty);
+      },
+    );
+
     test('listPeers skips a legacy record instead of listing it', () async {
       // A LAN-era file on disk plus one current pairing: the panel shows one
       // peer, and the old one needs pairing again.
@@ -329,5 +370,147 @@ void main() {
       expect(await store.readPeer(id), isNull);
       expect(await store.listPeers(), isEmpty);
     });
+
+    test(
+      'a peer write whose temporary file vanished is dropped, not thrown',
+      () async {
+        // The CI failure this covers: a cancelled session's report is written
+        // from a fire-and-forget tail (`SyncEngine._endBeat`), the test's
+        // teardown deletes its temporary store while that write is in flight,
+        // and the rename answers PathNotFoundException. Nothing awaits the
+        // chain, so a throw becomes an unhandled async error against whatever
+        // test happens to run next. `_writeAtomic` is the store's one write
+        // primitive; every writer inherits this rule from it.
+        await store.savePeer(testPeerRecord(deviceId: deviceId));
+
+        // The temporary file is really written and the tree really goes away
+        // between that write and the rename, so this is the window the CI run
+        // found, not a fabricated exception.
+        final override = _VanishingTempFileOverride(root);
+        final landed = await IOOverrides.runWithIOOverrides(
+          () => store.mutatePeer(deviceId, (peer) {
+            peer.lastSyncedAt = DateTime.now();
+            return true;
+          }),
+          override,
+        );
+
+        expect(landed, isNotNull, reason: 'the mutation reached its write');
+        expect(
+          override.tempWrites,
+          1,
+          reason: 'the temporary file was written',
+        );
+        expect(
+          await store.listPeers(),
+          isEmpty,
+          reason:
+              'the write had nowhere to land, and said so instead of throwing',
+        );
+      },
+    );
+
+    test(
+      'a peer write into a directory that is already gone is dropped',
+      () async {
+        // `Directory.create` can lose the race with whatever removed the tree
+        // and return without recreating it; the write then finds no directory
+        // for its temporary file. The store answers "dropped", the same way the
+        // listing answers "empty" for a directory that disappeared.
+        await store.savePeer(testPeerRecord(deviceId: deviceId));
+        final peersDir = Directory(
+          '${root.path}${Platform.pathSeparator}peers',
+        );
+        await peersDir.delete(recursive: true);
+
+        final override = _NoRecreateDirectoryOverride(peersDir.path);
+        await IOOverrides.runWithIOOverrides(
+          () => store.savePeer(testPeerRecord(deviceId: testDeviceId(2))),
+          override,
+        );
+
+        expect(override.createCalls, greaterThan(0), reason: 'the write ran');
+        expect(
+          await peersDir.exists(),
+          isFalse,
+          reason: 'nothing recreated a directory the store no longer has',
+        );
+      },
+    );
   });
+}
+
+/// Makes the write's temporary file delete the store's tree at the moment the
+/// bytes are written, so the rename that follows has no path left.
+final class _VanishingTempFileOverride extends IOOverrides {
+  _VanishingTempFileOverride(this.root);
+
+  final Directory root;
+  int tempWrites = 0;
+
+  @override
+  File createFile(String path) {
+    if (!path.endsWith('.tmp')) return super.createFile(path);
+    return _VanishingTempFile(this, super.createFile(path));
+  }
+}
+
+final class _VanishingTempFile extends Fake implements File {
+  _VanishingTempFile(this._override, this._real);
+
+  final _VanishingTempFileOverride _override;
+  final File _real;
+
+  @override
+  String get path => _real.path;
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) async {
+    _override.tempWrites++;
+    if (await _override.root.exists()) {
+      await _override.root.delete(recursive: true);
+    }
+    return this;
+  }
+
+  @override
+  Future<File> rename(String newPath) => _real.rename(newPath);
+
+  @override
+  Future<bool> exists() => _real.exists();
+}
+
+/// Keeps one directory absent even though `create` was called on it: the state
+/// a create that loses the race with a delete leaves behind.
+final class _NoRecreateDirectoryOverride extends IOOverrides {
+  _NoRecreateDirectoryOverride(this.goneDirectory);
+
+  final String goneDirectory;
+  int createCalls = 0;
+
+  @override
+  Directory createDirectory(String path) {
+    if (path != goneDirectory) return super.createDirectory(path);
+    return _AbsentDirectory(this, super.createDirectory(path));
+  }
+}
+
+final class _AbsentDirectory extends Fake implements Directory {
+  _AbsentDirectory(this._override, this._real);
+
+  final _NoRecreateDirectoryOverride _override;
+  final Directory _real;
+
+  @override
+  String get path => _real.path;
+
+  @override
+  Future<Directory> create({bool recursive = false}) async {
+    _override.createCalls++;
+    return this;
+  }
 }

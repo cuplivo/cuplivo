@@ -1,6 +1,13 @@
 import 'dart:async';
 
-enum DesktopSettingsPane { backup, mcp, topicPosition, providers, defaultModel }
+enum DesktopSettingsPane {
+  backup,
+  mcp,
+  topicPosition,
+  providers,
+  defaultModel,
+  sync,
+}
 
 typedef DesktopSettingsNavigationTarget = ({
   DesktopSettingsPane pane,
@@ -46,4 +53,7 @@ class DesktopSettingsNavigationBus {
   void openProviders({String? providerKey}) =>
       _open(DesktopSettingsPane.providers, providerKey: providerKey);
   void openDefaultModel() => _open(DesktopSettingsPane.defaultModel);
+
+  /// The sidebar sync entry's row tap: the settings tab selects the sync pane.
+  void openSync() => _open(DesktopSettingsPane.sync);
 }

@@ -83,5 +83,104 @@ void main() {
       expect(kMaxWorkspaceFiles, 2000);
       expect(kMaxWorkspaceLedgerEntries, greaterThan(kMaxWorkspaceFiles));
     });
+
+    test('the workspace ask list is capped by the per-workspace file cap', () {
+      // One admitted workspace is already at most `kMaxWorkspaceFiles` entries,
+      // so an ask longer than that names entries no advertisement could have
+      // produced. Derived, not restated: raising the file cap raises this.
+      expect(kMaxWorkspaceRequestsPerSession, kMaxWorkspaceFiles);
+    });
+
+    test('an ask list merges up to the cap and says what it dropped', () {
+      final into = <String, int>{'kept': 1};
+      final dropped = mergeCappedRequests(into, {
+        'second': 2,
+        'third': 3,
+        'kept': 9,
+      }, 2);
+      expect(into, {'kept': 1, 'second': 2});
+      expect(
+        dropped,
+        1,
+        reason: 'the entry that fell off is counted, not silently lost',
+      );
+    });
+  });
+
+  group('one session', () {
+    test('the stall window is derived from the two longest silent beats', () {
+      // A session is not capped by its total length: it is ended only when it
+      // stops publishing. The silence a legitimate beat can produce is bounded
+      // by the two longest request budgets (the responder's data beat and the
+      // initiator's), so the window is their sum — not the sum of every budget,
+      // which is what the old whole-session cap mistakenly measured.
+      expect(
+        kSyncSessionStallWindow,
+        kSyncServerDataDeadline + kSyncDataDeadline,
+      );
+      expect(
+        kSyncSessionStallWindow,
+        isNot(
+          kSyncHelloDeadline +
+              kSyncDataDeadline +
+              kSyncBlobDeadline +
+              kSyncServerDataDeadline,
+        ),
+        reason: 'total transfer time is not what the backstop measures',
+      );
+      for (final beat in [
+        kSyncHelloDeadline,
+        kSyncDataDeadline,
+        kSyncBlobDeadline,
+        kSyncServerDataDeadline,
+      ]) {
+        expect(
+          kSyncSessionStallWindow,
+          greaterThan(beat),
+          reason: 'a silent beat always gets to finish before it is a stall',
+        );
+      }
+    });
+
+    test(
+      'staleness is the window since the last frame, not the session age',
+      () {
+        final t0 = DateTime(2026, 12, 10, 8);
+        const window = Duration(minutes: 50);
+
+        // Silence: exactly at the window is not yet stalled; past it is.
+        expect(
+          syncSessionStalled(
+            lastActivityAt: t0,
+            now: t0.add(window),
+            window: window,
+          ),
+          isFalse,
+        );
+        expect(
+          syncSessionStalled(
+            lastActivityAt: t0,
+            now: t0.add(window).add(const Duration(seconds: 1)),
+            window: window,
+          ),
+          isTrue,
+        );
+
+        // Activity: frames every 49 minutes for three hours. The session is two
+        // whole old budgets old, and it is never stalled, because every gap is
+        // inside the window.
+        var last = t0;
+        var now = t0;
+        for (var i = 0; i < 4; i++) {
+          now = now.add(const Duration(minutes: 49));
+          last = now; // a frame at this instant
+          expect(
+            syncSessionStalled(lastActivityAt: last, now: now, window: window),
+            isFalse,
+          );
+        }
+        expect(now.difference(t0), greaterThan(const Duration(hours: 2)));
+      },
+    );
   });
 }

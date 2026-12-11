@@ -2,14 +2,28 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A sidebar sync entry** — one resident row at the conversation list's lower seam, outside the settings panel: it names one paired device, shows that device's measured path latency at rest, and offers sync now or cancel. It is not a second panel — no address, no failure or cancellation reporting — and it can be switched off in the sync panel (on by default).
+- **Either side can cancel a running sync** — the initiating side stops at its next await and keeps the pages the peer confirmed; the called side marks the session cancelling, finishes the beat already in flight and tells the peer, so the other device reports a cancellation rather than a failure.
+- **A sync log** — every session records a start and an end (result, per-phase durations, counts) in `logs/sync_logs.txt`, shown in the log viewer's new Sync tab. A start with no end is the trace of a killed process; repeated failures fold into one row (`Unreachable × 27`), and an identity mismatch is its own row pointing at re-pairing. No address and no exception text is ever written.
+
 ### Changed
 
+- **A pushed page counts its bytes when it is sent, not when it is acknowledged** — "Sending 0 B (0/1)" used to sit there for as long as the peer's apply, blob pull and workspace walk took. The two file-push loops also publish their own `files` beat now.
+- **The called side publishes progress too** — the desktop no longer sits silent while a phone pushes: both ends show the phase, count and elapsed time on the card and the sidebar entry.
 - **Sync has one transport now: tailcat** — every device syncs through the embedded tailcat WireGuard tunnel, on the same network or not: direct peer-to-peer when NAT traversal succeeds, Tailscale's public DERP relays otherwise, with no account and no port forwarding. There is no LAN Sync / Remote Sync split any more: the mode selector, the experimental label and the second transport are gone.
 - **Upgrading is breaking: protocol 12, and every device pairs again** — both ends must be on this build before syncing, and existing pairings do not carry over, because the old LAN transport never stored a tailcat address. Pair again from either device; a device's tailcat address is shown only in the pairing dialog.
 - **The peer card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself. The online dot still comes from the authenticated ping: an answer means the peer is reachable, a `204` also proves the pairing is still there, and a `401` still proves the device is there.
 - **Reset key now unpairs all devices** — it mints a new tailcat address, so every pairing has to be made again.
 - **The tunnel's native library is bundled on every platform** — about 6 MB compressed (14–17 MB uncompressed) per shipped architecture, including for users who never pair.
 - **The bundled tailcat native library is Tailcat v0.8.0** — `libtailcat` 0.8.0 wraps the v0.8.0 release, with the C ABI unchanged. The tunnel's post-quantum confidentiality comes from the 256-bit WireGuard pre-shared key embedded in each device's tailcat address, and that protection depends on the address staying secret. The experimental hybrid ML-KEM-768 handshake in Tailcat v0.8.0 is not exposed by the C ABI `libtailcat` wraps, so sync does not negotiate it.
+
+### Fixed
+
+- **A session no longer gets stuck on "Sending 0 B (0/1)"** — the sending phase converges when its loop ends, so a skipped or deferred conversation cannot leave a false in-progress frame behind.
+- **A wedged session no longer pins "syncing" forever** — one whole-session budget (the sum of the per-beat deadlines) closes a session that no single await can time out, and the called side's sweep drops one past the same budget, clearing the busy state.
+- **Files a session could not push are counted on the report** — they stay owed and are retried, instead of disappearing into a debug log while the card said the sync succeeded.
 
 ### Removed
 

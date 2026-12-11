@@ -18,8 +18,10 @@ import '../services/sync/sync_client.dart';
 import '../services/sync/sync_data_plane.dart';
 import '../services/sync/sync_engine.dart';
 import '../services/sync/sync_identity.dart';
+import '../services/sync/sync_limits.dart';
 import '../services/sync/sync_models.dart';
 import '../services/sync/sync_service.dart';
+import '../services/sync/sync_session_log.dart';
 import '../services/sync/sync_store.dart';
 import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
@@ -96,7 +98,8 @@ class SyncPeerPath {
 
 /// Minimum spacing between two automatic sync rounds; a manual "sync now"
 /// is never throttled.
-const autoSyncInterval = Duration(seconds: 60);
+/// The quiet round's cadence (see [kSyncAutoRoundInterval]).
+const autoSyncInterval = kSyncAutoRoundInterval;
 
 /// How often presence is refreshed while the app is visible.
 ///
@@ -249,6 +252,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     RecycleService? recycle,
     required Future<Directory> Function() syncDirectory,
     SyncListenerService Function(Directory directory)? serviceFactory,
+    SyncStore Function(Directory directory)? storeFactory,
   }) : // Public injection names intentionally omit the private-field prefix
        // (same convention as ChatService's own dependencies).
        // ignore: prefer_initializing_formals
@@ -265,6 +269,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
        _recycle = recycle,
        // ignore: prefer_initializing_formals
        _syncDirectory = syncDirectory,
+       _storeFactory = storeFactory ?? SyncStore.new,
        _serviceFactory = serviceFactory ?? _createTailcatSyncService;
 
   final ChatService _chatService;
@@ -283,6 +288,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// hand in a fake without the native library; production is
   /// [_createTailcatSyncService].
   final SyncListenerService Function(Directory) _serviceFactory;
+
+  /// Builds the store over the resolved sync directory. Injected for the same
+  /// reason as [_serviceFactory]: the panel's peer refresh is fire-and-forget,
+  /// and a test needs a store whose reads fail to prove that failure stays off
+  /// the unhandled-error path ([refreshPeers]). Production is [SyncStore.new].
+  final SyncStore Function(Directory) _storeFactory;
 
   /// The listener lifecycle the engine serves on. Null before [start] and after
   /// [stop]: the transport lives exactly as long as the service, and the engine
@@ -326,7 +337,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// [directory] is the root `start` already resolved for the identity: the
   /// store and the identity must name one directory, not two resolutions of it.
   Future<SyncStore> _openStore(Directory? directory) async {
-    final store = SyncStore(directory ?? await _syncDirectory());
+    final store = _storeFactory(directory ?? await _syncDirectory());
     _store = store;
     return store;
   }
@@ -390,7 +401,19 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? startError;
 
   List<SyncPeerRecord> peers = const [];
-  final Set<String> busyDeviceIds = {};
+
+  /// Peers this device is in a session with right now, in either role.
+  ///
+  /// Derived from the engine's one progress map rather than tracked here: the
+  /// answering side and the initiating side used to have a set each (the
+  /// provider's, written only by [syncNow], and the engine's internal counters),
+  /// which is how a device that was being *dialled* showed an idle card and a
+  /// "Sync now" button while its own session was running. A peer whose session
+  /// has published no beat yet is not in the map, and that is correct: the
+  /// engine publishes `connecting` synchronously before its first await.
+  Set<String> get busyDeviceIds =>
+      _engine?.sessionProgress.keys.toSet() ?? const <String>{};
+
   SyncSessionReport? lastReport;
 
   /// Peers the current evidence says are online: an authenticated ping that
@@ -751,6 +774,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         workspaceContent: workspaceContent,
       ),
       transport: service.transport,
+      // Session records: the log viewer's sync tab reads what this writes. Every
+      // session contributes a `started` and an `ended` line; a session with only
+      // the first is the trace of a process that died (ADR-0023).
+      sessionLog: SyncSessionFileLogger(),
       onStateChanged: _onEngineStateChanged,
       // A beat can mark a peer online (see [_onEngineProgressChanged]); a beat
       // cannot have changed a peer record, and the blob pull fires one per file.
@@ -867,10 +894,30 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _listenNow();
   }
 
+  /// Re-reads the peer records the panels draw their cards from.
+  ///
+  /// This is a refresh, not a job: the engine's state callback fires it on
+  /// session progress beats (in either role), a finished round refreshes it in
+  /// passing, and the pairing and unpair paths call it too. A store that cannot
+  /// be read at this moment — the directory was replaced, a volume is gone, a
+  /// test tore its tree down — therefore must keep the cards showing the list
+  /// they already have: an empty list is the *claim* that this device has no
+  /// peers, which is a different answer from "I could not read them". It must
+  /// also still notify, and end there: an unawaited refresh that throws is an
+  /// unhandled async error, reported against whatever test happens to be
+  /// running when it lands.
+  ///
+  /// One choke point on purpose: every refresh goes through here, so the
+  /// engine callback, the panel and the pairing dialogs all get the same
+  /// treatment rather than each carrying its own catch.
   Future<void> refreshPeers() async {
     final store = _store;
     if (store == null) return;
-    peers = await store.listPeers();
+    try {
+      peers = await store.listPeers();
+    } on IOException catch (error) {
+      debugPrint('sync: reading the peer list failed: $error');
+    }
     _notify();
   }
 
@@ -1060,7 +1107,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _probeMisses.clear();
     _sessionEvidence.clear();
     _peerPaths.clear();
-    busyDeviceIds.clear();
     lastReport = null;
     peers = await store.listPeers();
   }
@@ -1196,8 +1242,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (engine == null) return null;
     final peer = peers.where((p) => p.deviceId == deviceId).firstOrNull;
     if (peer == null) return null;
-    busyDeviceIds.add(deviceId);
-    // No online mark here: a round that has merely started has proved
+    // No busy mark is written here: the engine publishes the round's first
+    // beat (`connecting`) synchronously inside `syncWithPeer`, and
+    // [busyDeviceIds] reads that map. A round that never reaches the engine has
+    // proved nothing, and a mark this provider wrote would be one more thing to
+    // clear in a `finally`.
+    // No online mark here either: a round that has merely started has proved
     // nothing — trying to reach a peer is not reaching it, and an automatic
     // round against a sleeping peer used to paint the dot green for exactly
     // the seconds its dial spent failing. The dot follows evidence: the beat
@@ -1205,7 +1255,17 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     // ([_recordSessionVerdict]).
     _notify();
     try {
-      final report = await engine.syncWithPeer(peer);
+      final measured = peerPath(peer.deviceId);
+      final report = await engine.syncWithPeer(
+        peer,
+        path: measured == null
+            ? null
+            : SyncLoggedPath(
+                direct: measured.isDirect,
+                relayRegion: measured.relayRegion,
+                latencyMs: measured.latencyMs,
+              ),
+      );
       lastReport = report;
       _recordSessionVerdict(deviceId, report);
       // One retry for the two refusals that mean "this pair tried at the same
@@ -1243,13 +1303,47 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       return report;
     } finally {
-      busyDeviceIds.remove(deviceId);
+      // The engine removed its progress entry in its own `finally`, which is
+      // what clears [busyDeviceIds]; this provider keeps no second copy.
       await refreshPeers();
       unawaited(refreshPresence());
       // A session is the one thing that changes a workspace's file count
       // without the file manager being involved.
       unawaited(refreshWorkspaceContent());
     }
+  }
+
+  /// Stops the session this device has with [deviceId], in either role.
+  ///
+  /// The engine owns both halves of the meaning (see `SyncEngine.cancelSession`):
+  /// an initiating round stops at its nearest await and keeps what the peer
+  /// acknowledged; an answered session is marked cancelling, its in-flight beat
+  /// finishes, and the peer is told `sync_session_cancelled` so it reports a
+  /// cancellation rather than a failure. The provider only forwards — whether to
+  /// draw the control is the card/entry's job, and it reads that from
+  /// [busyDeviceIds] and [progressFor].
+  Future<bool> cancelSync(String deviceId) async =>
+      await _engine?.cancelSession(deviceId) ?? false;
+
+  /// The sidebar entry's action: one round over every paired peer, now.
+  ///
+  /// Not throttled and not quiet, because the user pressed it. Outcomes are not
+  /// reported here — a failure lands on the peer's card, and the entry itself
+  /// never shows a failure or cancellation (ADR-0023). The reports are returned
+  /// for a caller that wants to raise one summary of its own.
+  Future<List<SyncSessionReport>> syncAllNow() async {
+    final reports = <SyncSessionReport>[];
+    if (_disposed) return reports;
+    for (final peer in List<SyncPeerRecord>.of(peers)) {
+      if (busyDeviceIds.contains(peer.deviceId)) continue;
+      try {
+        final report = await syncNow(peer.deviceId);
+        if (report != null) reports.add(report);
+      } catch (_) {
+        // syncNow records its own outcome; the round moves on to the next peer.
+      }
+    }
+    return reports;
   }
 
   /// Files what a finished session proved about reaching [deviceId].
@@ -1311,6 +1405,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (engine == null) return;
     _presenceRunning = true;
     try {
+      // A session that published nothing for its stall window, or was left
+      // behind by a peer that vanished, is dropped here too: this tick is the
+      // only clock that runs while the user is looking at a card, and a
+      // "syncing" line nobody owns must not outlive the session it describes.
+      engine.sweepSessions();
       // Every paired peer is *known* (its dot and path must not survive
       // unpairing); only the non-busy ones are probed — a busy peer keeps the
       // evidence it already has until its session settles it.
@@ -1447,11 +1546,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _presenceTimer = null;
   }
 
-  /// Live progress of this device's initiator session with [deviceId], or null
-  /// when none is running. Read straight from the engine's map, which lives
-  /// exactly as long as the session.
+  /// Live progress of the session this device has with [deviceId], in either
+  /// role, or null when none is running. Read straight from the engine's map,
+  /// which lives exactly as long as the session.
   SyncSessionProgress? progressFor(String deviceId) =>
-      _engine?.initiatorProgress[deviceId];
+      _engine?.sessionProgress[deviceId];
 
   /// Whether the card should draw the green dot.
   bool isPeerOnline(String deviceId) => onlineDeviceIds.contains(deviceId);
@@ -1741,16 +1840,17 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(refreshPeers());
   }
 
-  /// A beat inside a running initiator session.
+  /// A progress beat of a running session, in either role.
   ///
   /// Any beat past the dial means the peer answered — `exchanging` is published
-  /// only once both hello manifests are in hand — so it is online evidence of
+  /// only once both hello manifests are in hand, and the answering side starts
+  /// at `receiving` with the caller's plan — so it is online evidence of
   /// the strongest kind: bytes are flowing right now. This is what keeps a
   /// minutes-long first sync green while it runs, without extending that green
   /// to the dial itself (the seconds an automatic round spends failing against
   /// a sleeping peer). The session's own verdict settles the dot when it ends.
   void _onEngineProgressChanged() {
-    final progress = _engine?.initiatorProgress;
+    final progress = _engine?.sessionProgress;
     if (progress != null) {
       for (final entry in progress.entries) {
         if (entry.value.phase == SyncSessionPhase.connecting) continue;

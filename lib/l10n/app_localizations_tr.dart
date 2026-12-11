@@ -20832,6 +20832,138 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => 'İptal';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return 'Son eşitleme: $when · Başarılı';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle =>
+      'Kenar çubuğunda eşitleme girişini göster';
+
+  @override
+  String get lanSyncEntrySync => 'Eşitle';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return 'Doğrudan bağlantı · $ms milisaniye';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return 'Aktarım $region · $ms milisaniye';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => 'Güncel ölçüm yok';
+
+  @override
+  String get lanSyncEntryConnecting => 'Bağlanıyor';
+
+  @override
+  String get lanSyncEntryExchanging => 'Karşılaştırma';
+
+  @override
+  String get lanSyncEntryPreparing => 'Hazırlanıyor';
+
+  @override
+  String get lanSyncEntrySending => 'Gönderiliyor';
+
+  @override
+  String get lanSyncEntryReceiving => 'Alınıyor';
+
+  @override
+  String get lanSyncEntryFiles => 'Dosyalar';
+
+  @override
+  String get lanSyncEntryApplying => 'Uygulanıyor';
+
+  @override
+  String get lanSyncCancelling => 'İptal ediliyor…';
+
+  @override
+  String get syncLogTabTitle => 'Eşitleme';
+
+  @override
+  String get syncLogResultOk => 'Başarılı';
+
+  @override
+  String get syncLogResultCancelled => 'İptal edildi';
+
+  @override
+  String get syncLogResultUnreachable => 'Ulaşılamıyor';
+
+  @override
+  String get syncLogResultTimeout => 'Zaman aşımı';
+
+  @override
+  String get syncLogResultIdentity => 'Yeniden eşleştirme gerekli';
+
+  @override
+  String get syncLogResultRefused => 'Reddedildi';
+
+  @override
+  String get syncLogResultFailed => 'Başarısız';
+
+  @override
+  String get syncLogResultUnfinished => 'Tamamlanmadı';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes dk $seconds sn';
+  }
+
+  @override
+  String get syncLogFactStopped => 'Durduğu yer';
+
+  @override
+  String get syncLogFactKept => 'Korundu';
+
+  @override
+  String get syncLogFactNext => 'Sonraki tur';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count sohbet';
+  }
+
+  @override
+  String get syncLogKeptNothing => 'Onaylanan içerik yok';
+
+  @override
+  String get syncLogNextRetry => 'Kontrol noktasından yeniden dener';
+
+  @override
+  String get syncLogNextRepair => 'Eşleştirme yenilenmeli';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => 'Eşitleme günlükleri';
+
+  @override
+  String get syncLogFileChanged =>
+      'Günlük değişti. Yeniden yüklemek için dokunun.';
+
+  @override
   String get lanSyncSyncNow => 'Şimdi eşitle';
 
   @override
@@ -20861,11 +20993,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return 'Dosyalar indiriliyor… ($done/$total)';
+    return 'Dosyalar aktarılıyor… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => 'Dosyalar indiriliyor…';
+  String get lanSyncPhaseFilesNoTotal => 'Dosyalar aktarılıyor…';
 
   @override
   String get lanSyncPhaseApplying => 'Değişiklikler uygulanıyor…';
@@ -20958,6 +21090,20 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return 'Diğer cihazda $n dosya eksik';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      'Eşitleme iptal edildi. Onaylanan ilerleme korunur; bitmeyen öğeler bir sonraki sefer yeniden denenir.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dosya gönderilemedi',
+    );
+    return '$_temp0';
   }
 
   @override

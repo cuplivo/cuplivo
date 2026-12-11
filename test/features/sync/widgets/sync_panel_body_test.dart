@@ -9,6 +9,7 @@ import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
@@ -23,6 +24,8 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
+
+import '../../../support/business_test_harness.dart';
 
 /// `ChatService.init` asks the platform for the app documents directory, and the
 /// test host has no plugin to answer with.
@@ -456,5 +459,50 @@ void main() {
 
     expect(find.text(l10n.lanSyncPairedDevices), findsOneWidget);
     expect(find.text(l10n.lanSyncNoDevices), findsOneWidget);
+  });
+
+  testWidgets('the this-device block carries the sidebar entry switch, title '
+      'only, on by default', (tester) async {
+    final (provider: _, :app) = await _harness(tester);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    late final SettingsProvider settings;
+    await tester.runAsync(() async {
+      settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+    });
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<SettingsProvider>.value(
+        value: settings,
+        child: app(
+          const Scaffold(body: SingleChildScrollView(child: SyncPanelBody())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Title, and only a title: the row is one line of text plus the switch.
+    expect(find.text(l10n.lanSyncSidebarEntryToggle), findsOneWidget);
+    expect(settings.showSidebarSyncEntry, isTrue);
+    final toggle = find.byWidgetPredicate(
+      (widget) =>
+          widget is IosSwitch &&
+          widget.semanticLabel == l10n.lanSyncSidebarEntryToggle,
+    );
+    expect(toggle, findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(
+      settings.showSidebarSyncEntry,
+      isFalse,
+      reason: 'the switch is wired to the preference the strip reads',
+    );
+    expect(
+      find.text(l10n.lanSyncSidebarEntryToggle),
+      findsOneWidget,
+      reason: 'turning it off must not remove the row that turns it back on',
+    );
   });
 }

@@ -19528,6 +19528,136 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '在侧边栏显示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接连接 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中继 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '没有当前测量';
+
+  @override
+  String get lanSyncEntryConnecting => '连接中';
+
+  @override
+  String get lanSyncEntryExchanging => '比对中';
+
+  @override
+  String get lanSyncEntryPreparing => '准备中';
+
+  @override
+  String get lanSyncEntrySending => '发送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '文件';
+
+  @override
+  String get lanSyncEntryApplying => '应用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '连不上';
+
+  @override
+  String get syncLogResultTimeout => '超时';
+
+  @override
+  String get syncLogResultIdentity => '需重新配对';
+
+  @override
+  String get syncLogResultRefused => '被拒绝';
+
+  @override
+  String get syncLogResultFailed => '失败';
+
+  @override
+  String get syncLogResultUnfinished => '未结束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一轮';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 个对话';
+  }
+
+  @override
+  String get syncLogKeptNothing => '没有已确认的内容';
+
+  @override
+  String get syncLogNextRetry => '从游标重试';
+
+  @override
+  String get syncLogNextRepair => '重新配对后才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日志';
+
+  @override
+  String get syncLogFileChanged => '日志已变化，点此重新加载';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -19556,11 +19686,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下载文件…（$done/$total）';
+    return '正在传输文件…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+  String get lanSyncPhaseFilesNoTotal => '正在传输文件…';
 
   @override
   String get lanSyncPhaseApplying => '正在应用变更…';
@@ -19652,6 +19782,19 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已确认的进度会保留，未完成的部分下次继续。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件未能发送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -40164,6 +40307,136 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '在侧边栏显示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接连接 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中继 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '没有当前测量';
+
+  @override
+  String get lanSyncEntryConnecting => '连接中';
+
+  @override
+  String get lanSyncEntryExchanging => '比对中';
+
+  @override
+  String get lanSyncEntryPreparing => '准备中';
+
+  @override
+  String get lanSyncEntrySending => '发送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '文件';
+
+  @override
+  String get lanSyncEntryApplying => '应用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '连不上';
+
+  @override
+  String get syncLogResultTimeout => '超时';
+
+  @override
+  String get syncLogResultIdentity => '需重新配对';
+
+  @override
+  String get syncLogResultRefused => '被拒绝';
+
+  @override
+  String get syncLogResultFailed => '失败';
+
+  @override
+  String get syncLogResultUnfinished => '未结束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一轮';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 个对话';
+  }
+
+  @override
+  String get syncLogKeptNothing => '没有已确认的内容';
+
+  @override
+  String get syncLogNextRetry => '从游标重试';
+
+  @override
+  String get syncLogNextRepair => '重新配对后才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日志';
+
+  @override
+  String get syncLogFileChanged => '日志已变化，点此重新加载';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -40192,11 +40465,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下载文件…（$done/$total）';
+    return '正在传输文件…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+  String get lanSyncPhaseFilesNoTotal => '正在传输文件…';
 
   @override
   String get lanSyncPhaseApplying => '正在应用变更…';
@@ -40288,6 +40561,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已确认的进度会保留，未完成的部分下次继续。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件未能发送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -60869,6 +61155,136 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '在側邊欄顯示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接連線 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中繼 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '沒有目前測量';
+
+  @override
+  String get lanSyncEntryConnecting => '連線中';
+
+  @override
+  String get lanSyncEntryExchanging => '比對中';
+
+  @override
+  String get lanSyncEntryPreparing => '準備中';
+
+  @override
+  String get lanSyncEntrySending => '傳送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '檔案';
+
+  @override
+  String get lanSyncEntryApplying => '套用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '連不上';
+
+  @override
+  String get syncLogResultTimeout => '逾時';
+
+  @override
+  String get syncLogResultIdentity => '需重新配對';
+
+  @override
+  String get syncLogResultRefused => '被拒絕';
+
+  @override
+  String get syncLogResultFailed => '失敗';
+
+  @override
+  String get syncLogResultUnfinished => '未結束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一輪';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 個對話';
+  }
+
+  @override
+  String get syncLogKeptNothing => '沒有已確認的內容';
+
+  @override
+  String get syncLogNextRetry => '從游標重試';
+
+  @override
+  String get syncLogNextRepair => '重新配對後才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日誌';
+
+  @override
+  String get syncLogFileChanged => '日誌已變更，點此重新載入';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -60897,11 +61313,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下載檔案…（$done/$total）';
+    return '正在傳輸檔案…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下載檔案…';
+  String get lanSyncPhaseFilesNoTotal => '正在傳輸檔案…';
 
   @override
   String get lanSyncPhaseApplying => '正在套用變更…';
@@ -60993,6 +61409,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 個檔案在對方裝置上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已確認的進度會保留，未完成的部分下次繼續。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個檔案未能傳送',
+    );
+    return '$_temp0';
   }
 
   @override

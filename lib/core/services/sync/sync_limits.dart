@@ -26,19 +26,105 @@ library;
 /// relationship with another constant.
 const int kMaxPingsInFlight = 16;
 
+// ---- one request's deadline ----
+
+/// The quiet automatic round's cadence, and the base of every policy phrased in
+/// rounds rather than seconds.
+///
+/// One authority: the provider's trigger and the failure log's folding window
+/// both derive from it, so changing the cadence moves both together.
+const Duration kSyncAutoRoundInterval = Duration(seconds: 60);
+
+/// The control beat's budget: the hello carries a manifest, nothing more.
+const Duration kSyncHelloDeadline = Duration(seconds: 60);
+
+/// The budget for one push or fetch: rows for every conversation in play.
+const Duration kSyncDataDeadline = Duration(minutes: 20);
+
+/// The budget for one blob: a file up to the import cap, or a skill's zip.
+const Duration kSyncBlobDeadline = Duration(minutes: 15);
+
+/// The budget for one liveness probe over the tunnel.
+const Duration kSyncPingDeadline = Duration(seconds: 30);
+
+/// The budget for the pairing round.
+const Duration kSyncPairDeadline = Duration(seconds: 60);
+
+/// The answering side's budget for one data route. Larger than the caller's
+/// [kSyncDataDeadline] on purpose: the responder performs the initiator's
+/// reverse blob pulls *inside* that beat, so it needs the caller's budget plus
+/// room to land what it asked for.
+const Duration kSyncServerDataDeadline = Duration(minutes: 30);
+
+/// How long a session may go **without any progress** before it is given up on:
+/// the longest silence a legitimate beat can produce, plus the next-longest so a
+/// beat running at its own limit is not mistaken for a stall.
+///
+/// This is a stall window, not a transfer budget. A session is a sequence of
+/// beats, one per page ([kSyncDataDeadline]'s page loop), so its total length has
+/// no useful upper bound: a first sync of a large history is hundreds of pages,
+/// each comfortably inside its own budget, and any "whole session" cap derived
+/// from the beat budgets would cut a healthy transfer. What *is* bounded is how
+/// long the session can be silent: the responder's data beat may spend up to
+/// [kSyncServerDataDeadline] inside one request, the initiator's up to
+/// [kSyncDataDeadline]. Past the sum of those two with no frame published, no
+/// legitimate beat can still be making progress.
+///
+/// The backstop still has a job: a session that went quiet *between* beats — a
+/// peer that vanished after its hello, a reply that was never sent — publishes
+/// nothing, and the window releases the pair's single-flight lock and the
+/// provider's busy set. It is checked by the initiator's round timer and by the
+/// answering side's sweep. The answering sweep spares a beat in flight: that
+/// beat carries its own admission, and a handler inside a transaction is the one
+/// state a rule phrased as silence cannot judge. A transfer that runs long
+/// publishes a frame per file (the blob pull and the workspace walk both do), so
+/// it is never silent in the first place.
+///
+/// `syncSessionStalled` is the one predicate both reads share, so "no progress
+/// for the window" cannot be implemented twice.
+final Duration kSyncSessionStallWindow =
+    kSyncServerDataDeadline + kSyncDataDeadline;
+
+/// Whether a session that last made progress at [lastActivityAt] is stalled at
+/// [now]: the stall window elapsed with no beat of any kind.
+///
+/// Pure and separate from both callers on purpose: this is the rule the old
+/// whole-session budget got wrong (it measured age, not silence), and a rule
+/// with two implementations would drift back.
+bool syncSessionStalled({
+  required DateTime lastActivityAt,
+  required DateTime now,
+  required Duration window,
+}) => now.difference(lastActivityAt) > window;
+
 /// How many blobs one push acknowledgement may ask the initiator to push
 /// (slice 24).
 ///
 /// The list is peer input, and every entry costs the initiator more than a map
 /// lookup: a hash it did not publish this session falls through to the asset
-/// registry (a query) and to a full scan of the local skill directories. The
-/// *workspace* request list needs no such bound — a pair is a lookup in the
-/// table the peer itself advertised, which its own walk already caps.
+/// registry (a query) and to a full scan of the local skill directories. Its
+/// workspace counterpart is bounded separately, by
+/// [kMaxWorkspaceRequestsPerSession] below.
 ///
 /// A list past this is **truncated, not refused**: the entries that fall off
 /// stay in the receiver's pending set and are asked for again next session, so
 /// the failure mode is a slower convergence rather than a lost blob.
 const int kMaxBlobRequestsPerSession = 2048;
+
+/// How many workspace files one push acknowledgement may ask the initiator to
+/// push in one session.
+///
+/// Derived from [kMaxWorkspaceFiles], not written as a round number: the
+/// answering side builds its asks from the table the initiator advertised, and
+/// one advertised workspace is already capped at that many files, so a longer
+/// ask names entries no advertisement could have produced. Unlike the blob
+/// list, the cap is a *safety* bound on peer input rather than a cost bound —
+/// each entry is one file push, which the initiator bounds per transfer.
+///
+/// Truncated, not refused, for the same reason as the blob list: the files that
+/// fall off keep their unadvanced ledger entries and are asked for again next
+/// session.
+const int kMaxWorkspaceRequestsPerSession = kMaxWorkspaceFiles;
 
 /// How many pairing requests one listener answers at once.
 ///
@@ -123,3 +209,34 @@ const int kSyncPageBudgetPercent = 5;
 /// because a conversation's size no longer bounds what one body carries — it
 /// bounds how many pages it takes.
 const int kSyncPageBytes = kSyncMaxBodyBytes * kSyncPageBudgetPercent ~/ 100;
+
+/// Merges one peer's ask list into [into], stopping at [limit] entries.
+///
+/// Truncation rather than refusal, and the same choke point for both ask lists
+/// (blobs and workspace files): an entry that falls off is never recorded as
+/// landed, so the ledger keeps it owed and the next session asks again. The
+/// return value is how many entries were dropped, so a caller that wants to say
+/// so can — silence here would be the one failure this face must not have.
+///
+/// The list is peer input on both sides of a session: the answering side builds
+/// it from its own plan, and the initiating side reads it off the wire and then
+/// pays for each entry. Bounding it where it is built leaves the sender honest
+/// even if a peer of another build never bounds its own.
+int mergeCappedRequests<T>(
+  Map<String, T> into,
+  Map<String, T> requests,
+  int limit,
+) {
+  var dropped = 0;
+  for (final entry in requests.entries) {
+    // A pair already asked for this session is the same ask, not a second one:
+    // the initiator would push the file twice. It is also not "dropped".
+    if (into.containsKey(entry.key)) continue;
+    if (into.length >= limit) {
+      dropped++;
+      continue;
+    }
+    into[entry.key] = entry.value;
+  }
+  return dropped;
+}

@@ -256,7 +256,12 @@ void main() {
       // nested and flat forms so this poll names the option the
       // daemon actually selected, not a fixture-side guess.
       await _pollFor('an assistant reply after the permission', () async {
-        final texts = replica.rows
+        // displayRows (canonical + live-head buffered): a fresh
+        // subscription's replica has no epoch anchor, so the echo
+        // row lands in the live head until a page covers it. Polling
+        // canonical rows only timed out while the reply sat buffered
+        // (run 48841439135; daemon metrics showed the reply, idle).
+        final texts = replica.displayRows
             .map((e) => _entryText(e.item))
             .whereType<String>()
             .where((t) => t.startsWith('permission-result:'))

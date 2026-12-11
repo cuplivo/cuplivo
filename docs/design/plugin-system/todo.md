@@ -320,9 +320,9 @@
 
 | | |
 |---|---|
-| 状态 | **进行中**（2026-12-11，round `clarity-mxihq5dp-ed76f8` 定 **A2**）；**E1a 从文件夹已完成**（2026-12-11，桌面「＋」→ 目录 → 授权 → `install(source: 'folder')`）；E1b（.zip）与 E1c（GitHub）未开始 |
-| 下一步 | **E1b .zip**：`＋` 菜单加「导入 .zip…」，暂存 → 解压（复用 `safeZipEntryName` 与 64 MB 上限）→ 同一落地，source `'zip'`；移动端入口与桌面菜单一起加。**E1c GitHub**：复用抽出的下载函数（只抽下载，不抽安装），source `'github'` |
-| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github` |
+| 状态 | **进行中**（2026-12-11，round `clarity-mxihq5dp-ed76f8` 定 **A2**）。**E1a 从文件夹已完成**（`ed9bfe1b6`）；**E1b .zip 已完成**（2026-12-11：移动端入口 + 三项/两项菜单骨架，GitHub 占位；解压走 zip-slip / 64 MB / 128 MB / 单根剥离，source `'zip'`）；E1c（GitHub）未开始 |
+| 下一步 | **E1c GitHub**：先抽公共下载函数（解析 / codeload / main→master / 可中断 / 进度，只抽下载不抽安装），技能导入改调它并跑技能既有测试；再接 `＋` 菜单的第三项，source `'github'`，插件上限 64 MB |
+| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；**缺 `plugin.json` 与多层目录两种坏包各有原话**；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github` |
 | 出处 | `plugin_catalog.dart`（`install(Directory)`）；`rounds/decisions.md` U-Install-Entry；`rounds/u-install-entry-a2.html`；`plugin_install_record.dart:28` |
 
 ### E2. 内置安装的来源写成 `builtin`

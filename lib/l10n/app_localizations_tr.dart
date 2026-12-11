@@ -22393,7 +22393,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return 'Klasörde $entry dosyası yok';
+    return '$entry giriş dosyası bulunamadı';
   }
 
   @override
@@ -22405,4 +22405,38 @@ class AppLocalizationsTr extends AppLocalizations {
   String pluginImportFailed(String detail) {
     return 'Eklenti yüklenemedi: $detail';
   }
+
+  @override
+  String get pluginImportFolder => 'Klasörden yükle…';
+
+  @override
+  String get pluginImportZip => '.zip içe aktar…';
+
+  @override
+  String get pluginImportGitHub => 'GitHub\'dan içe aktar…';
+
+  @override
+  String get pluginImportPickZip => 'Eklenti .zip dosyasını seçin';
+
+  @override
+  String get pluginImportGitHubSoon =>
+      'GitHub\'dan içe aktarma sonraki adımda gelecek';
+
+  @override
+  String get pluginImportZipNoManifest => 'Arşivde plugin.json yok';
+
+  @override
+  String get pluginImportZipNested =>
+      '.zip içindeki klasörler çok derin; eklenti dosyalarını kök dizine koyun';
+
+  @override
+  String get pluginImportZipTooLarge =>
+      'Arşiv çok büyük (sıkıştırılmış 64 MB, açılmış 128 MB)';
+
+  @override
+  String get pluginImportZipUnsafePath =>
+      'Arşivde eklenti klasörünün dışına çıkan bir yol var';
+
+  @override
+  String get pluginImportZipUnreadable => 'Bu arşiv okunamıyor';
 }

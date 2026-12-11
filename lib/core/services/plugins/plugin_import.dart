@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
+import '../skills/skill_archive.dart' show safeZipEntryName;
 import 'plugin_catalog.dart';
+import 'plugin_directory_sync.dart';
 import 'plugin_manifest.dart';
 
-/// Why a folder the user picked cannot be installed.
+/// Why a folder or archive the user picked cannot be installed.
 enum PluginImportFailure {
   /// There is no `plugin.json` at the folder's root.
   noManifest,
@@ -16,9 +19,27 @@ enum PluginImportFailure {
 
   /// The manifest names an entry file the folder does not contain.
   noEntry,
+
+  /// The archive has no `plugin.json` at its root, once a single enclosing
+  /// folder is stripped.
+  archiveNoManifest,
+
+  /// The archive wraps the plugin in more than one folder. Authors who zip a
+  /// project folder produce this constantly, so it gets its own sentence
+  /// instead of the generic "no manifest".
+  archiveNested,
+
+  /// Compressed or extracted size is over the plugin import cap.
+  archiveTooLarge,
+
+  /// An entry would land outside the staging folder (zip-slip).
+  archiveUnsafePath,
+
+  /// The bytes are not a readable zip.
+  archiveUnreadable,
 }
 
-/// A picked folder that is not an installable plugin.
+/// A picked folder or archive that is not an installable plugin.
 ///
 /// Raised before anything is written: the UI turns [reason] into a sentence in
 /// the user's language, and keeps [detail] for the second line rather than
@@ -77,4 +98,101 @@ Future<PluginManifest> readPluginImport(Directory folder) async {
     );
   }
   return manifest;
+}
+
+/// Unpacks [archive] into [staging] and reads the plugin it contains.
+///
+/// This is the import side of the zip rules, not the sync plane's extractor:
+/// sync already knows the plugin id and its scratch folder, while an import has
+/// to discover both from the archive. What is shared is what matters — the same
+/// [safeZipEntryName] (zip-slip), the same [PluginDirectorySync.maxZipBytes]
+/// and [PluginDirectorySync.maxExtractedBytes] caps, and the same canonical
+/// path check before anything is written.
+///
+/// A zip built by "compress this folder" puts the plugin one directory down, so
+/// one enclosing folder is stripped. Deeper nesting is refused with its own
+/// failure rather than "no plugin.json": the author asked where the manifest
+/// goes, and that is the question to answer.
+Future<PluginManifest> readPluginImportZip(
+  File archive,
+  Directory staging,
+) async {
+  if (await archive.length() > PluginDirectorySync.maxZipBytes) {
+    throw const PluginImportException(PluginImportFailure.archiveTooLarge);
+  }
+  final bytes = await archive.readAsBytes();
+  // `ZipDecoder` accepts bytes that are not a zip and hands back an empty
+  // archive, which would read as "no plugin.json" for any renamed text file.
+  // Every zip starts with "PK"; anything else is a file that cannot be read.
+  if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
+    throw const PluginImportException(PluginImportFailure.archiveUnreadable);
+  }
+  final Archive decoded;
+  try {
+    decoded = ZipDecoder().decodeBytes(bytes);
+  } catch (error) {
+    throw PluginImportException(
+      PluginImportFailure.archiveUnreadable,
+      detail: '$error',
+    );
+  }
+
+  final entries = <String, ArchiveFile>{};
+  for (final file in decoded) {
+    if (!file.isFile || file.isSymbolicLink) continue;
+    final String? name;
+    try {
+      name = safeZipEntryName(file.name);
+    } on FormatException {
+      throw const PluginImportException(PluginImportFailure.archiveUnsafePath);
+    }
+    if (name == null) continue;
+    entries[name] = file;
+  }
+  if (entries.isEmpty) {
+    throw const PluginImportException(PluginImportFailure.archiveNoManifest);
+  }
+  // Checked before decompressing: `content` expands the entry into memory, so
+  // the declared sizes are the bound that keeps a zip bomb from doing it first.
+  final declared = entries.values.fold<int>(0, (sum, file) => sum + file.size);
+  if (declared > PluginDirectorySync.maxExtractedBytes) {
+    throw const PluginImportException(PluginImportFailure.archiveTooLarge);
+  }
+
+  final roots = {for (final name in entries.keys) name.split('/').first};
+  final everyEntryIsNested = entries.keys.every((name) => name.contains('/'));
+  if (roots.length == 1 && everyEntryIsNested) {
+    final prefix = '${roots.single}/';
+    final stripped = <String, ArchiveFile>{
+      for (final entry in entries.entries)
+        entry.key.substring(prefix.length): entry.value,
+    };
+    entries
+      ..clear()
+      ..addAll(stripped);
+  }
+  if (!entries.containsKey(PluginCatalog.manifestName)) {
+    final hasDeeperManifest = entries.keys.any(
+      (name) => name.endsWith('/${PluginCatalog.manifestName}'),
+    );
+    throw PluginImportException(
+      hasDeeperManifest
+          ? PluginImportFailure.archiveNested
+          : PluginImportFailure.archiveNoManifest,
+    );
+  }
+
+  await staging.create(recursive: true);
+  final root = p.canonicalize(staging.path);
+  for (final entry in entries.entries) {
+    final destination = File(p.join(staging.path, entry.key));
+    // `safeZipEntryName` rejects `..` and leading `/`, but `C:/x` is an
+    // absolute path on Windows: joining it would leave the staging folder.
+    if (!p.isWithin(root, p.canonicalize(destination.path))) {
+      throw const PluginImportException(PluginImportFailure.archiveUnsafePath);
+    }
+    await destination.parent.create(recursive: true);
+    await destination.writeAsBytes(entry.value.content as List<int>);
+  }
+  return readPluginImport(staging);
 }

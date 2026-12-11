@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -86,5 +87,105 @@ void main() {
     final parsed = await readPluginImport(folder);
     expect(parsed.id, 'flashcards');
     expect(parsed.version, '0.1.0');
+  });
+
+  Future<File> zipWith(Map<String, String> files) async {
+    final archive = Archive();
+    for (final entry in files.entries) {
+      archive.addFile(ArchiveFile.bytes(entry.key, utf8.encode(entry.value)));
+    }
+    final file = File(p.join(temp.path, 'plugin.zip'));
+    await file.writeAsBytes(ZipEncoder().encodeBytes(archive));
+    return file;
+  }
+
+  Future<Directory> staging() async {
+    final dir = Directory(p.join(temp.path, 'plugins', '.import-test'));
+    await dir.create(recursive: true);
+    return dir;
+  }
+
+  test('a zip with the plugin at its root is read', () async {
+    final zip = await zipWith({
+      'plugin.json': jsonEncode(manifest()),
+      'main.js': '// entry',
+    });
+    final parsed = await readPluginImportZip(zip, await staging());
+    expect(parsed.id, 'flashcards');
+  });
+
+  test('one enclosing folder is stripped', () async {
+    final zip = await zipWith({
+      'flashcards/plugin.json': jsonEncode(manifest()),
+      'flashcards/main.js': '// entry',
+      'flashcards/ui/index.html': '<html></html>',
+    });
+    final folder = await staging();
+    final parsed = await readPluginImportZip(zip, folder);
+
+    expect(parsed.id, 'flashcards');
+    expect(await File(p.join(folder.path, 'main.js')).exists(), isTrue);
+    expect(
+      await File(p.join(folder.path, 'ui', 'index.html')).exists(),
+      isTrue,
+    );
+  });
+
+  test('a zip without a manifest says exactly that', () async {
+    final zip = await zipWith({'README.md': 'no plugin here'});
+    try {
+      await readPluginImportZip(zip, await staging());
+      fail('a zip without plugin.json must not read as a plugin');
+    } on PluginImportException catch (failure) {
+      expect(failure.reason, PluginImportFailure.archiveNoManifest);
+    }
+  });
+
+  test('a nested plugin names the placement problem', () async {
+    // One root is stripped; the manifest is still a folder deeper, which is the
+    // case "put the plugin's files at the root" answers.
+    final zip = await zipWith({
+      'outer/inner/plugin.json': jsonEncode(manifest()),
+      'outer/inner/main.js': '// entry',
+    });
+    try {
+      await readPluginImportZip(zip, await staging());
+      fail('a nested plugin must not read as a plugin');
+    } on PluginImportException catch (failure) {
+      expect(failure.reason, PluginImportFailure.archiveNested);
+    }
+  });
+
+  test('a zip-slip entry is refused before anything is written', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile.bytes('../escape.txt', const [1, 2, 3]))
+      ..addFile(
+        ArchiveFile.bytes('plugin.json', utf8.encode(jsonEncode(manifest()))),
+      );
+    final zip = File(p.join(temp.path, 'slip.zip'));
+    await zip.writeAsBytes(ZipEncoder().encodeBytes(archive));
+
+    await expectLater(
+      readPluginImportZip(zip, await staging()),
+      throwsA(
+        isA<PluginImportException>().having(
+          (failure) => failure.reason,
+          'reason',
+          PluginImportFailure.archiveUnsafePath,
+        ),
+      ),
+    );
+    expect(await File(p.join(temp.path, 'escape.txt')).exists(), isFalse);
+  });
+
+  test('a file that is not a zip cannot be read', () async {
+    final file = File(p.join(temp.path, 'not-a-zip.zip'));
+    await file.writeAsString('this is not an archive');
+    try {
+      await readPluginImportZip(file, await staging());
+      fail('a text file must not read as a plugin archive');
+    } on PluginImportException catch (failure) {
+      expect(failure.reason, PluginImportFailure.archiveUnreadable);
+    }
   });
 }

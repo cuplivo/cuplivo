@@ -22656,7 +22656,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return 'В папке нет файла $entry';
+    return 'Не найден файл входа $entry';
   }
 
   @override
@@ -22668,4 +22668,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String pluginImportFailed(String detail) {
     return 'Не удалось установить плагин: $detail';
   }
+
+  @override
+  String get pluginImportFolder => 'Установить из папки…';
+
+  @override
+  String get pluginImportZip => 'Импорт .zip…';
+
+  @override
+  String get pluginImportGitHub => 'Импорт из GitHub…';
+
+  @override
+  String get pluginImportPickZip => 'Выберите .zip плагина';
+
+  @override
+  String get pluginImportGitHubSoon => 'Импорт из GitHub появится позже';
+
+  @override
+  String get pluginImportZipNoManifest => 'В архиве нет plugin.json';
+
+  @override
+  String get pluginImportZipNested =>
+      'В .zip слишком глубокая вложенность; положите файлы плагина в корень';
+
+  @override
+  String get pluginImportZipTooLarge =>
+      'Архив слишком большой (64 МБ в архиве, 128 МБ после распаковки)';
+
+  @override
+  String get pluginImportZipUnsafePath =>
+      'В архиве есть путь за пределами папки плагина';
+
+  @override
+  String get pluginImportZipUnreadable => 'Этот архив не читается';
 }

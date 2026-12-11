@@ -28745,7 +28745,7 @@
   "@pluginImportNoManifest": {
     "description": "Error shown when the picked plugin folder has no plugin.json at its root; nothing was installed."
   },
-  "pluginImportNoEntry": "The folder has no {entry}",
+  "pluginImportNoEntry": "No entry file {entry} was found",
   "@pluginImportNoEntry": {
     "description": "Error shown when the plugin manifest names an entry file that is missing from the picked folder. {entry} is the file name from the manifest.",
     "placeholders": {
@@ -28771,5 +28771,45 @@
         "type": "String"
       }
     }
+  },
+  "pluginImportFolder": "Install from folder…",
+  "@pluginImportFolder": {
+    "description": "Menu item in Settings -> Plugins that installs a plugin from a folder on disk. Only offered on desktop platforms, which have a folder picker."
+  },
+  "pluginImportZip": "Import .zip…",
+  "@pluginImportZip": {
+    "description": "Menu item in Settings -> Plugins that installs a plugin from a .zip archive the user picks."
+  },
+  "pluginImportGitHub": "Import from GitHub…",
+  "@pluginImportGitHub": {
+    "description": "Menu item in Settings -> Plugins that will install a plugin from a GitHub repository. A placeholder until that import ships."
+  },
+  "pluginImportPickZip": "Choose a plugin .zip",
+  "@pluginImportPickZip": {
+    "description": "Title of the file picker used to choose a plugin .zip archive."
+  },
+  "pluginImportGitHubSoon": "GitHub import is coming next",
+  "@pluginImportGitHubSoon": {
+    "description": "Message shown when the user picks the GitHub import item before it is implemented; explains that it is the next step."
+  },
+  "pluginImportZipNoManifest": "The archive has no plugin.json",
+  "@pluginImportZipNoManifest": {
+    "description": "Error when a picked .zip has no plugin.json at its root after one enclosing folder is stripped; nothing was installed."
+  },
+  "pluginImportZipNested": "The .zip nests the plugin too deep; put its files at the root",
+  "@pluginImportZipNested": {
+    "description": "Error when a picked .zip wraps the plugin in more than one folder. Tells the author to put the plugin's files at the archive root."
+  },
+  "pluginImportZipTooLarge": "The archive is too large (64 MB zipped, 128 MB extracted)",
+  "@pluginImportZipTooLarge": {
+    "description": "Error when a picked .zip is over the plugin import cap: 64 MB compressed, 128 MB extracted."
+  },
+  "pluginImportZipUnsafePath": "The archive has a path outside the plugin folder",
+  "@pluginImportZipUnsafePath": {
+    "description": "Error when an archive entry would land outside the staging folder (zip-slip); nothing was installed."
+  },
+  "pluginImportZipUnreadable": "This archive cannot be read",
+  "@pluginImportZipUnreadable": {
+    "description": "Error when the picked file is not a readable zip archive."
   }
 }

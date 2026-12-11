@@ -6423,7 +6423,17 @@
   "pluginImport": "e4b22b2f453fade5dfd6a193cf9d41cdb695d38d66cf5ad34b25b7e18957d53c",
   "pluginImportPickFolder": "265e0d56714dd39b65a3c4031777327c0f27eb2f7789f526e4633a5131ab103e",
   "pluginImportNoManifest": "b124e6beb19c2739fca1f48cea3b63268a958d1de2325f0d79e55a275bc39d52",
-  "pluginImportNoEntry": "43ec8d00ec08b403dce94253df86fe0b8ba891067746ecb2e707732dd31f800c",
+  "pluginImportNoEntry": "53415df2264ae46c0e3653ad746bc733de0e2030082741d07bd6c785d9639ec4",
   "pluginImportInvalidManifest": "e5ed8bd6aa4fef5de729e131e07aaeead815ff39d87953c96004a0135fe46c4e",
-  "pluginImportFailed": "93bbe11837624a851f31f48c710aa013144ea58d043a616808c69a3d94c099c8"
+  "pluginImportFailed": "93bbe11837624a851f31f48c710aa013144ea58d043a616808c69a3d94c099c8",
+  "pluginImportFolder": "dc7c19915eabf3c6767b59c6401a70cc6b04c72364deb45ae79943f6a1536711",
+  "pluginImportZip": "fe4d883babb8c5d45ff4f97c1ef779159290c6d2b17187c4f2013187c3ff356c",
+  "pluginImportGitHub": "d4cd529613df57cdee62f15ba0d147fe78242a57a248e7ffd39650178bedfbbd",
+  "pluginImportPickZip": "320d2591193669e9be6421bbb3fdf2528d14e63f2d8af49ddd283f799cc2cf94",
+  "pluginImportGitHubSoon": "84dd2270ad1ba104ca28da58f7f3cff325b636b964bad1f8ceff028a86351028",
+  "pluginImportZipNoManifest": "42959802459e8b17119aa2f5b600c5c92742c46766faef6391a5efec06934716",
+  "pluginImportZipNested": "05b6f86fe52ef29ed8cbed810cb227fd5d493d954ce88ce2df079fd6881b2d80",
+  "pluginImportZipTooLarge": "2d883446d9d66ae34f8a619d61939258d135ded28f6bf08ecad2c8e33f62eb02",
+  "pluginImportZipUnsafePath": "aacbff7fed68cf94035158824345579432e974b04285d2220a5126a8aaab2dae",
+  "pluginImportZipUnreadable": "87b63fe29165c07c1fcc7c6abd5acc06ce6fbf6b619ba00388a7a3f349e51317"
 }

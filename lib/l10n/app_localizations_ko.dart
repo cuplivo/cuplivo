@@ -21600,7 +21600,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return '폴더에 $entry 파일이 없습니다';
+    return '$entry 진입 파일을 찾지 못했습니다';
   }
 
   @override
@@ -21612,4 +21612,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String pluginImportFailed(String detail) {
     return '플러그인을 설치하지 못했습니다: $detail';
   }
+
+  @override
+  String get pluginImportFolder => '폴더에서 설치…';
+
+  @override
+  String get pluginImportZip => '.zip 가져오기…';
+
+  @override
+  String get pluginImportGitHub => 'GitHub에서 가져오기…';
+
+  @override
+  String get pluginImportPickZip => '플러그인 .zip 선택';
+
+  @override
+  String get pluginImportGitHubSoon => 'GitHub 가져오기는 다음 단계에서 제공됩니다';
+
+  @override
+  String get pluginImportZipNoManifest => '압축 파일에 plugin.json이 없습니다';
+
+  @override
+  String get pluginImportZipNested => '.zip 안의 폴더가 너무 깊습니다. 플러그인 파일을 루트에 넣으세요';
+
+  @override
+  String get pluginImportZipTooLarge => '압축 파일이 너무 큽니다(압축 64MB, 해제 128MB까지)';
+
+  @override
+  String get pluginImportZipUnsafePath => '압축 파일에 플러그인 폴더 밖으로 나가는 경로가 있습니다';
+
+  @override
+  String get pluginImportZipUnreadable => '이 압축 파일을 읽을 수 없습니다';
 }

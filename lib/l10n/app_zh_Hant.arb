@@ -6441,7 +6441,17 @@
   "pluginImport": "匯入外掛",
   "pluginImportPickFolder": "選擇外掛資料夾",
   "pluginImportNoManifest": "這個資料夾裡沒有 plugin.json",
-  "pluginImportNoEntry": "資料夾裡沒有入口檔案 {entry}",
+  "pluginImportNoEntry": "沒有找到入口檔案 {entry}",
   "pluginImportInvalidManifest": "外掛清單有問題：{detail}",
-  "pluginImportFailed": "裝不上這個外掛：{detail}"
+  "pluginImportFailed": "裝不上這個外掛：{detail}",
+  "pluginImportFolder": "從資料夾安裝…",
+  "pluginImportZip": "匯入 .zip…",
+  "pluginImportGitHub": "從 GitHub 匯入…",
+  "pluginImportPickZip": "選擇外掛壓縮檔",
+  "pluginImportGitHubSoon": "GitHub 匯入下一步才做",
+  "pluginImportZipNoManifest": "壓縮檔裡沒有 plugin.json",
+  "pluginImportZipNested": "壓縮檔裡有多層目錄，請把外掛內容放在根目錄",
+  "pluginImportZipTooLarge": "壓縮檔太大（上限 64 MB，解壓後 128 MB）",
+  "pluginImportZipUnsafePath": "壓縮檔裡的路徑越出了外掛目錄",
+  "pluginImportZipUnreadable": "這個壓縮檔讀不出來"
 }

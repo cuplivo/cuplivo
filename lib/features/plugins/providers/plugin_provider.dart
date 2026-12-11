@@ -412,15 +412,47 @@ class PluginProvider extends ChangeNotifier {
     await _afterInstall(summary.id);
   }
 
-  /// Installs a plugin folder the user picked.
+  /// Installs a plugin folder that is ready to be copied in: the user's picked
+  /// directory, or an unpacked archive in import staging.
   ///
   /// The catalog replaces any copy of the same id all-or-nothing: `data/` stays
   /// where it is and an edited copy moves to `.trash` (U-Versioning B). The
-  /// caller has already validated the folder and asked for consent.
-  Future<void> installFolder(Directory folder) async {
+  /// caller has already validated the folder and asked for consent; [source] is
+  /// what the install record keeps (`folder`, `zip`).
+  Future<void> installFromDirectory(
+    Directory folder, {
+    required String source,
+  }) async {
     await _prepare();
-    final manifest = await catalog.install(folder, source: 'folder');
+    final manifest = await catalog.install(folder, source: source);
     await _afterInstall(manifest.id);
+  }
+
+  /// A scratch folder beside the plugins, invisible to `scan()` because of its
+  /// dot prefix. The caller deletes it when the import ends, whatever the
+  /// outcome.
+  ///
+  /// Stale staging from a killed import is swept here: a crash must not leave an
+  /// extracted tree (up to 128 MB) behind forever, and an hour is old enough
+  /// that no live import can own it.
+  Future<Directory> createImportStaging() async {
+    await _prepare();
+    final root = catalog.directory;
+    await root.create(recursive: true);
+    await for (final entity in root.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      if (!p.basename(entity.path).startsWith('.import-')) continue;
+      final modified = (await entity.stat()).modified;
+      if (DateTime.now().difference(modified) < const Duration(hours: 1)) {
+        continue;
+      }
+      try {
+        await entity.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin import: stale staging kept: $error');
+      }
+    }
+    return root.createTemp('.import-');
   }
 
   /// What an import needs to know about an id that may already be installed:

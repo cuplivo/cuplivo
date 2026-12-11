@@ -7927,7 +7927,17 @@
   "pluginImport": "导入插件",
   "pluginImportPickFolder": "选择插件文件夹",
   "pluginImportNoManifest": "这个文件夹里没有 plugin.json",
-  "pluginImportNoEntry": "文件夹里没有入口文件 {entry}",
+  "pluginImportNoEntry": "没有找到入口文件 {entry}",
   "pluginImportInvalidManifest": "插件清单有问题：{detail}",
-  "pluginImportFailed": "装不上这个插件：{detail}"
+  "pluginImportFailed": "装不上这个插件：{detail}",
+  "pluginImportFolder": "从文件夹安装…",
+  "pluginImportZip": "导入 .zip…",
+  "pluginImportGitHub": "从 GitHub 导入…",
+  "pluginImportPickZip": "选择插件压缩包",
+  "pluginImportGitHubSoon": "GitHub 导入下一步才做",
+  "pluginImportZipNoManifest": "压缩包里没有 plugin.json",
+  "pluginImportZipNested": "压缩包里有多层目录，请把插件内容放在根目录",
+  "pluginImportZipTooLarge": "压缩包太大（上限 64 MB，解压后 128 MB）",
+  "pluginImportZipUnsafePath": "压缩包里的路径越出了插件目录",
+  "pluginImportZipUnreadable": "这个压缩包读不出来"
 }

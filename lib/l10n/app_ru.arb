@@ -6441,7 +6441,17 @@
   "pluginImport": "Импорт плагина",
   "pluginImportPickFolder": "Выберите папку плагина",
   "pluginImportNoManifest": "В этой папке нет plugin.json",
-  "pluginImportNoEntry": "В папке нет файла {entry}",
+  "pluginImportNoEntry": "Не найден файл входа {entry}",
   "pluginImportInvalidManifest": "Проблема в манифесте плагина: {detail}",
-  "pluginImportFailed": "Не удалось установить плагин: {detail}"
+  "pluginImportFailed": "Не удалось установить плагин: {detail}",
+  "pluginImportFolder": "Установить из папки…",
+  "pluginImportZip": "Импорт .zip…",
+  "pluginImportGitHub": "Импорт из GitHub…",
+  "pluginImportPickZip": "Выберите .zip плагина",
+  "pluginImportGitHubSoon": "Импорт из GitHub появится позже",
+  "pluginImportZipNoManifest": "В архиве нет plugin.json",
+  "pluginImportZipNested": "В .zip слишком глубокая вложенность; положите файлы плагина в корень",
+  "pluginImportZipTooLarge": "Архив слишком большой (64 МБ в архиве, 128 МБ после распаковки)",
+  "pluginImportZipUnsafePath": "В архиве есть путь за пределами папки плагина",
+  "pluginImportZipUnreadable": "Этот архив не читается"
 }

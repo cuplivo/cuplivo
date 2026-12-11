@@ -6441,7 +6441,17 @@
   "pluginImport": "플러그인 가져오기",
   "pluginImportPickFolder": "플러그인 폴더 선택",
   "pluginImportNoManifest": "이 폴더에 plugin.json이 없습니다",
-  "pluginImportNoEntry": "폴더에 {entry} 파일이 없습니다",
+  "pluginImportNoEntry": "{entry} 진입 파일을 찾지 못했습니다",
   "pluginImportInvalidManifest": "플러그인 매니페스트에 문제가 있습니다: {detail}",
-  "pluginImportFailed": "플러그인을 설치하지 못했습니다: {detail}"
+  "pluginImportFailed": "플러그인을 설치하지 못했습니다: {detail}",
+  "pluginImportFolder": "폴더에서 설치…",
+  "pluginImportZip": ".zip 가져오기…",
+  "pluginImportGitHub": "GitHub에서 가져오기…",
+  "pluginImportPickZip": "플러그인 .zip 선택",
+  "pluginImportGitHubSoon": "GitHub 가져오기는 다음 단계에서 제공됩니다",
+  "pluginImportZipNoManifest": "압축 파일에 plugin.json이 없습니다",
+  "pluginImportZipNested": ".zip 안의 폴더가 너무 깊습니다. 플러그인 파일을 루트에 넣으세요",
+  "pluginImportZipTooLarge": "압축 파일이 너무 큽니다(압축 64MB, 해제 128MB까지)",
+  "pluginImportZipUnsafePath": "압축 파일에 플러그인 폴더 밖으로 나가는 경로가 있습니다",
+  "pluginImportZipUnreadable": "이 압축 파일을 읽을 수 없습니다"
 }

@@ -20999,7 +20999,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return '文件夹里没有入口文件 $entry';
+    return '没有找到入口文件 $entry';
   }
 
   @override
@@ -21011,6 +21011,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String pluginImportFailed(String detail) {
     return '装不上这个插件：$detail';
   }
+
+  @override
+  String get pluginImportFolder => '从文件夹安装…';
+
+  @override
+  String get pluginImportZip => '导入 .zip…';
+
+  @override
+  String get pluginImportGitHub => '从 GitHub 导入…';
+
+  @override
+  String get pluginImportPickZip => '选择插件压缩包';
+
+  @override
+  String get pluginImportGitHubSoon => 'GitHub 导入下一步才做';
+
+  @override
+  String get pluginImportZipNoManifest => '压缩包里没有 plugin.json';
+
+  @override
+  String get pluginImportZipNested => '压缩包里有多层目录，请把插件内容放在根目录';
+
+  @override
+  String get pluginImportZipTooLarge => '压缩包太大（上限 64 MB，解压后 128 MB）';
+
+  @override
+  String get pluginImportZipUnsafePath => '压缩包里的路径越出了插件目录';
+
+  @override
+  String get pluginImportZipUnreadable => '这个压缩包读不出来';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -42008,7 +42038,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return '文件夹里没有入口文件 $entry';
+    return '没有找到入口文件 $entry';
   }
 
   @override
@@ -42020,6 +42050,36 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String pluginImportFailed(String detail) {
     return '装不上这个插件：$detail';
   }
+
+  @override
+  String get pluginImportFolder => '从文件夹安装…';
+
+  @override
+  String get pluginImportZip => '导入 .zip…';
+
+  @override
+  String get pluginImportGitHub => '从 GitHub 导入…';
+
+  @override
+  String get pluginImportPickZip => '选择插件压缩包';
+
+  @override
+  String get pluginImportGitHubSoon => 'GitHub 导入下一步才做';
+
+  @override
+  String get pluginImportZipNoManifest => '压缩包里没有 plugin.json';
+
+  @override
+  String get pluginImportZipNested => '压缩包里有多层目录，请把插件内容放在根目录';
+
+  @override
+  String get pluginImportZipTooLarge => '压缩包太大（上限 64 MB，解压后 128 MB）';
+
+  @override
+  String get pluginImportZipUnsafePath => '压缩包里的路径越出了插件目录';
+
+  @override
+  String get pluginImportZipUnreadable => '这个压缩包读不出来';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63085,7 +63145,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return '資料夾裡沒有入口檔案 $entry';
+    return '沒有找到入口檔案 $entry';
   }
 
   @override
@@ -63097,4 +63157,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String pluginImportFailed(String detail) {
     return '裝不上這個外掛：$detail';
   }
+
+  @override
+  String get pluginImportFolder => '從資料夾安裝…';
+
+  @override
+  String get pluginImportZip => '匯入 .zip…';
+
+  @override
+  String get pluginImportGitHub => '從 GitHub 匯入…';
+
+  @override
+  String get pluginImportPickZip => '選擇外掛壓縮檔';
+
+  @override
+  String get pluginImportGitHubSoon => 'GitHub 匯入下一步才做';
+
+  @override
+  String get pluginImportZipNoManifest => '壓縮檔裡沒有 plugin.json';
+
+  @override
+  String get pluginImportZipNested => '壓縮檔裡有多層目錄，請把外掛內容放在根目錄';
+
+  @override
+  String get pluginImportZipTooLarge => '壓縮檔太大（上限 64 MB，解壓後 128 MB）';
+
+  @override
+  String get pluginImportZipUnsafePath => '壓縮檔裡的路徑越出了外掛目錄';
+
+  @override
+  String get pluginImportZipUnreadable => '這個壓縮檔讀不出來';
 }

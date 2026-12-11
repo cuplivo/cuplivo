@@ -6441,7 +6441,17 @@
   "pluginImport": "Eklenti içe aktar",
   "pluginImportPickFolder": "Bir eklenti klasörü seçin",
   "pluginImportNoManifest": "Bu klasörde plugin.json yok",
-  "pluginImportNoEntry": "Klasörde {entry} dosyası yok",
+  "pluginImportNoEntry": "{entry} giriş dosyası bulunamadı",
   "pluginImportInvalidManifest": "Eklenti bildiriminde bir sorun var: {detail}",
-  "pluginImportFailed": "Eklenti yüklenemedi: {detail}"
+  "pluginImportFailed": "Eklenti yüklenemedi: {detail}",
+  "pluginImportFolder": "Klasörden yükle…",
+  "pluginImportZip": ".zip içe aktar…",
+  "pluginImportGitHub": "GitHub'dan içe aktar…",
+  "pluginImportPickZip": "Eklenti .zip dosyasını seçin",
+  "pluginImportGitHubSoon": "GitHub'dan içe aktarma sonraki adımda gelecek",
+  "pluginImportZipNoManifest": "Arşivde plugin.json yok",
+  "pluginImportZipNested": ".zip içindeki klasörler çok derin; eklenti dosyalarını kök dizine koyun",
+  "pluginImportZipTooLarge": "Arşiv çok büyük (sıkıştırılmış 64 MB, açılmış 128 MB)",
+  "pluginImportZipUnsafePath": "Arşivde eklenti klasörünün dışına çıkan bir yol var",
+  "pluginImportZipUnreadable": "Bu arşiv okunamıyor"
 }

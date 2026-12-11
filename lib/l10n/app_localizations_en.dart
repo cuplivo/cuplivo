@@ -22280,7 +22280,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pluginImportNoEntry(String entry) {
-    return 'The folder has no $entry';
+    return 'No entry file $entry was found';
   }
 
   @override
@@ -22292,4 +22292,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String pluginImportFailed(String detail) {
     return 'Could not install the plugin: $detail';
   }
+
+  @override
+  String get pluginImportFolder => 'Install from folder…';
+
+  @override
+  String get pluginImportZip => 'Import .zip…';
+
+  @override
+  String get pluginImportGitHub => 'Import from GitHub…';
+
+  @override
+  String get pluginImportPickZip => 'Choose a plugin .zip';
+
+  @override
+  String get pluginImportGitHubSoon => 'GitHub import is coming next';
+
+  @override
+  String get pluginImportZipNoManifest => 'The archive has no plugin.json';
+
+  @override
+  String get pluginImportZipNested =>
+      'The .zip nests the plugin too deep; put its files at the root';
+
+  @override
+  String get pluginImportZipTooLarge =>
+      'The archive is too large (64 MB zipped, 128 MB extracted)';
+
+  @override
+  String get pluginImportZipUnsafePath =>
+      'The archive has a path outside the plugin folder';
+
+  @override
+  String get pluginImportZipUnreadable => 'This archive cannot be read';
 }

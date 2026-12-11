@@ -38673,7 +38673,7 @@ abstract class AppLocalizations {
   /// Error shown when the plugin manifest names an entry file that is missing from the picked folder. {entry} is the file name from the manifest.
   ///
   /// In en, this message translates to:
-  /// **'The folder has no {entry}'**
+  /// **'No entry file {entry} was found'**
   String pluginImportNoEntry(String entry);
 
   /// Error shown when plugin.json fails validation; {detail} is the validator's own message. Nothing was installed.
@@ -38687,6 +38687,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not install the plugin: {detail}'**
   String pluginImportFailed(String detail);
+
+  /// Menu item in Settings -> Plugins that installs a plugin from a folder on disk. Only offered on desktop platforms, which have a folder picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Install from folder…'**
+  String get pluginImportFolder;
+
+  /// Menu item in Settings -> Plugins that installs a plugin from a .zip archive the user picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Import .zip…'**
+  String get pluginImportZip;
+
+  /// Menu item in Settings -> Plugins that will install a plugin from a GitHub repository. A placeholder until that import ships.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from GitHub…'**
+  String get pluginImportGitHub;
+
+  /// Title of the file picker used to choose a plugin .zip archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a plugin .zip'**
+  String get pluginImportPickZip;
+
+  /// Message shown when the user picks the GitHub import item before it is implemented; explains that it is the next step.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub import is coming next'**
+  String get pluginImportGitHubSoon;
+
+  /// Error when a picked .zip has no plugin.json at its root after one enclosing folder is stripped; nothing was installed.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive has no plugin.json'**
+  String get pluginImportZipNoManifest;
+
+  /// Error when a picked .zip wraps the plugin in more than one folder. Tells the author to put the plugin's files at the archive root.
+  ///
+  /// In en, this message translates to:
+  /// **'The .zip nests the plugin too deep; put its files at the root'**
+  String get pluginImportZipNested;
+
+  /// Error when a picked .zip is over the plugin import cap: 64 MB compressed, 128 MB extracted.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive is too large (64 MB zipped, 128 MB extracted)'**
+  String get pluginImportZipTooLarge;
+
+  /// Error when an archive entry would land outside the staging folder (zip-slip); nothing was installed.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive has a path outside the plugin folder'**
+  String get pluginImportZipUnsafePath;
+
+  /// Error when the picked file is not a readable zip archive.
+  ///
+  /// In en, this message translates to:
+  /// **'This archive cannot be read'**
+  String get pluginImportZipUnreadable;
 }
 
 class _AppLocalizationsDelegate

@@ -74,35 +74,39 @@ jobs:
           mkdir -p "$PASEO_HOME" "$RUNNER_TEMP/ws"
           echo "PASEO_HOME=$PASEO_HOME" >> "$GITHUB_ENV"
           echo "CUPASEO_TEST_WORKSPACE=$RUNNER_TEMP/ws" >> "$GITHUB_ENV"
-          # Five daemon config items first (official lifecycle e2e set);
-          # providers config written after, so a config-set rewrite can
-          # never clobber the fake provider registration.
+          # Five daemon config items first (official lifecycle e2e set), then
+          # merged into the config.json they saved (never overwritten).
           paseo daemon config set daemon.listen "127.0.0.1:0" --home "$PASEO_HOME"
           paseo daemon config set daemon.relay.enabled "false" --home "$PASEO_HOME"
           paseo daemon config set features.webUi.enabled "false" --home "$PASEO_HOME"
           paseo daemon config set features.dictation.enabled "false" --home "$PASEO_HOME"
           paseo daemon config set features.voiceMode.enabled "false" --home "$PASEO_HOME"
-          cat > "$PASEO_HOME/config.json" <<JSON
-          {
-            "version": 1,
-            "agents": {
-              "providers": {
-                "fake-acp": {
-                  "extends": "acp",
-                  "label": "Fake ACP (CI)",
-                  "command": ["node", "$FIXTURE"],
-                  "options": { "supportsMcpServers": false },
-                  "models": [{ "id": "fake-model", "label": "Fake Model", "isDefault": true }]
-                },
-                "claude":   { "enabled": false },
-                "codex":    { "enabled": false },
-                "copilot":  { "enabled": false },
-                "opencode": { "enabled": false },
-                "pi":       { "enabled": false }
-              }
-            }
-          }
-          JSON
+          # Merge providers into the config.json that config set just
+          # wrote (daemon.* / features.* already saved there).
+          python3 - "$PASEO_HOME" "$FIXTURE" <<'PY'
+          import json, os, sys
+          home, fixture = sys.argv[1], sys.argv[2]
+          path = os.path.join(home, "config.json")
+          cfg = json.load(open(path)) if os.path.exists(path) else {}
+          cfg.setdefault("version", 1)
+          providers = cfg.setdefault("agents", {}).setdefault("providers", {})
+          providers.update({
+            "fake-acp": {
+              "extends": "acp",
+              "label": "Fake ACP (CI)",
+              "command": ["node", fixture],
+              "options": {"supportsMcpServers": False},
+              "models": [{"id": "fake-model", "label": "Fake Model", "isDefault": True}],
+            },
+            "claude": {"enabled": False},
+            "codex": {"enabled": False},
+            "copilot": {"enabled": False},
+            "opencode": {"enabled": False},
+            "pi": {"enabled": False},
+          })
+          json.dump(cfg, open(path, "w"), indent=2)
+          print("config.json merged:", json.dumps(cfg, indent=2))
+          PY
 
       - name: Start daemon
         run: paseo daemon start --home "$PASEO_HOME" --timeout 30
@@ -128,7 +132,7 @@ jobs:
           echo "CUPASEO_TEST_WS_URL=ws://$LISTEN/ws" >> "$GITHUB_ENV"
 
       - name: Dart integration test
-        run: flutter test integration_test/cupaseo/paseo_daemon_e2e_test.dart
+        run: flutter test integration_test/cupaseo/paseo_daemon_e2e_test.dart -d linux
 
       - if: always()
         name: Stop daemon

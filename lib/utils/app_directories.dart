@@ -157,6 +157,14 @@ class AppDirectories {
   /// code and data never appear in a Kelivo-compatible export (bottom line 1).
   static Future<Directory> getPluginsDirectory() => _ensureSubdir('plugins');
 
+  /// Plugin drafts being written by the creator tools: `<appData>/plugin-drafts`.
+  ///
+  /// Deliberately beside `plugins`, never inside it: the catalog, the list
+  /// refresh and the sync plane all start from that root, so a draft kept
+  /// elsewhere cannot be mistaken for an installed plugin by any of them.
+  static Future<Directory> getPluginDraftsDirectory() =>
+      _ensureSubdir('plugin-drafts');
+
   /// Sandbox environment install root: `<appData>/environment`.
   static Future<Directory> getEnvironmentDirectory() =>
       _ensureSubdir('environment');

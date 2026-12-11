@@ -205,6 +205,69 @@ void main() {
     );
   });
 
+  test(
+    'a page that begins at the end line does not call its time the start',
+    () async {
+      final t = trace();
+      logger.started(t);
+      logger.ended(
+        t,
+        report: okReport(),
+        phases: const {},
+        stoppedAt: null,
+        at: DateTime(2026, 12, 10, 14, 0, 2),
+      );
+      await logger.close();
+
+      // Two lines' worth of page: the reader consumes the file's trailing
+      // newline as an empty first line, so the ended line is the one real line
+      // this page parses — and the started line stays on the next page.
+      final endOnly = await SyncLogTailReader.readPage(file: file, limit: 2);
+      expect(endOnly.entries, hasLength(1));
+      expect(endOnly.entries.single.startedAt, isNull);
+      expect(endOnly.entries.single.at, DateTime(2026, 12, 10, 14, 0, 2));
+
+      // The whole file still merges both lines and recovers the real start.
+      final merged = await SyncLogTailReader.readPage(file: file);
+      expect(merged.entries.single.startedAt, DateTime(2026, 12, 10, 14, 0));
+    },
+  );
+
+  test('a folded run split by a page boundary stays one row', () async {
+    final t0 = DateTime(2026, 12, 10, 15, 0);
+    // Three writes of one streak, each ten-plus minutes apart (the repeat
+    // window), so all three reach the file with counts 1, 2, 3.
+    for (var i = 0; i < 3; i++) {
+      logger.failed(
+        peerId: 'peer-1',
+        peerName: 'Living room Mac',
+        reason: SyncLogResult.unreachable,
+        at: t0.add(Duration(minutes: 11 * i)),
+      );
+    }
+    await logger.close();
+    expect(await file.readAsLines(), hasLength(3));
+
+    final newest = await SyncLogTailReader.readPage(file: file, limit: 2);
+    expect(newest.entries, hasLength(1));
+    expect(newest.entries.single.foldCount, 3);
+
+    // The older page continues the same streak. Its count is the *oldest*
+    // line's, so emitting it would show the same run twice as "×1".
+    final older = await SyncLogTailReader.readPage(
+      file: file,
+      cursor: newest.cursor,
+      limit: 2,
+    );
+    expect(older.entries, isEmpty);
+    expect(
+      newest.cursor.pendingRun,
+      isNotNull,
+      reason: 'the unclosed run travels with the cursor',
+    );
+    expect(older.cursor.isExhausted, isTrue);
+  });
+
   test('no address and no exception text ever reaches the file', () async {
     // The report's summary is exactly where an exception would arrive, and this
     // one carries a capability-shaped string.

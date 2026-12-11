@@ -67,15 +67,38 @@ void main() {
 
         logger.started(trace('s2'));
         await logger.flush();
-        await logger.close();
         expect(
           await file.exists(),
           isTrue,
           reason: 'the next write reopens it',
         );
+
+        // The second clear is the regression: the sink that the write just
+        // reopened has to be closed again, or the delete lands on a file a
+        // writer still holds (Windows leaves a truncated file, Unix an
+        // unlinked inode whose next line nobody can read).
+        await StorageUsageService.clearLogs();
+        expect(
+          await file.exists(),
+          isFalse,
+          reason: 'the second clear closed the reopened writer',
+        );
+
+        logger.started(trace('s3'));
+        await logger.flush();
+        await logger.close();
+        final bytes = await file.readAsBytes();
+        expect(bytes, isNotEmpty);
+        expect(
+          bytes.first,
+          isNot(0),
+          reason:
+              'a truncation instead of a delete puts a NUL where the next '
+              'JSON line begins, and the tail reader drops the line',
+        );
         final lines = await file.readAsLines();
         expect(lines, hasLength(1));
-        expect(jsonDecode(lines.single)['id'], 's2');
+        expect(jsonDecode(lines.single)['id'], 's3');
       });
     } finally {
       debugDefaultTargetPlatformOverride = previousPlatform;

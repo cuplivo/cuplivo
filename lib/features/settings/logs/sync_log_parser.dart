@@ -67,10 +67,41 @@ class SyncLogPath {
 }
 
 class SyncLogTailCursor {
-  const SyncLogTailCursor({this.position, this.snapshot});
+  const SyncLogTailCursor({this.position, this.snapshot, this.pendingRun});
   final LogFileSnapshot? snapshot;
   final int? position;
+
+  /// A folded-failure run whose newest lines the previous page already showed.
+  ///
+  /// Reading backwards, a streak continues into *older* lines on the next page.
+  /// Carrying it here lets those lines stay part of the row that was already
+  /// emitted, instead of becoming a second row with a smaller running count.
+  final SyncLogTailRun? pendingRun;
+
   bool get isExhausted => position != null && position! <= 0;
+}
+
+/// The part of a folded-failure run a page boundary interrupted.
+class SyncLogTailRun {
+  const SyncLogTailRun({
+    required this.key,
+    required this.peerId,
+    required this.peerName,
+    required this.reason,
+    required this.newestAt,
+    required this.oldestAt,
+    required this.count,
+  });
+
+  final String key;
+  final String peerId;
+  final String peerName;
+  final String reason;
+  final DateTime? newestAt;
+  final DateTime? oldestAt;
+
+  /// The streak's running count as the newest line of the run stated it.
+  final int count;
 }
 
 class SyncLogTailPage {
@@ -85,7 +116,8 @@ class SyncLogTailPage {
 /// The file is append-only JSONL: `s` starts a session, `e` ends it, `f` is a
 /// repeated failure. Reading backwards means an `e` is met before its `s`, so
 /// the two merge within a page; when a page boundary splits them the viewer
-/// merges the two halves by session id (the ended half already has everything).
+/// merges the two halves by session id (the ended half has everything except the
+/// start time, which only the `s` line states).
 class SyncLogTailReader {
   static const int defaultPageSize = 30;
   static const int defaultChunkSize = 128 * 1024;
@@ -115,13 +147,21 @@ class SyncLogTailReader {
       final entries = <SyncLogEntry>[];
       final indexById = <String, int>{};
       final sessions = <String, _SessionBuilder>{};
-      _FailureRun? run;
+      // The run the previous page ended inside: its row was already emitted
+      // there, so the older lines this page reads are folded into it rather than
+      // reported as a second, smaller streak.
+      var run = cursor.pendingRun == null
+          ? null
+          : _FailureRun.carried(cursor.pendingRun!);
       var lines = 0;
 
       void flushRun() {
         final current = run;
         run = null;
         if (current == null) return;
+        // A carried run is not emitted again: its row exists, and emitting this
+        // half would show the same streak twice with a count that looks smaller.
+        if (current.carried) return;
         entries.add(
           SyncLogEntry(
             peerId: current.peerId,
@@ -196,12 +236,20 @@ class SyncLogTailReader {
           }
         }
       }
+      final carried = run;
       flushRun();
       return SyncLogTailPage(
         entries: entries,
         cursor: SyncLogTailCursor(
           position: reader.position,
           snapshot: reader.snapshot,
+          // A page boundary is the only thing that can split a streak: the page
+          // ended on a running `f` line, so the older half is on the next page.
+          // Nothing is carried past the oldest line — there is no next page to
+          // fold it into.
+          pendingRun: carried != null && reader.position > 0
+              ? carried.toCursorRun()
+              : null,
         ),
       );
     } finally {
@@ -224,17 +272,26 @@ class _SessionBuilder {
   Map<String, int> counts = const {};
   SyncLogPath? path;
 
-  void mergeStarted(Map<String, dynamic> event) {
+  /// The fields both lines carry. An `e` is read before its `s` in a tail page,
+  /// and the two must merge into one row from either half.
+  void _mergeMeta(Map<String, dynamic> event) {
     id ??= event['id'] as String?;
     peerId = peerId.isEmpty ? (event['peer'] as String? ?? '') : peerId;
     peerName = peerName.isEmpty ? (event['name'] as String? ?? '') : peerName;
     role = role.isEmpty ? (event['role'] as String? ?? '') : role;
-    startedAt ??= _time(event['at']);
     path ??= _path(event['path']);
   }
 
+  void mergeStarted(Map<String, dynamic> event) {
+    _mergeMeta(event);
+    // Only the `s` line states when the session started. Taking the `e` line's
+    // time instead made a row read from the tail claim the session began when
+    // it stopped, which is the opposite of what the field means.
+    startedAt ??= _time(event['at']);
+  }
+
   void mergeEnded(Map<String, dynamic> event) {
-    mergeStarted(event);
+    _mergeMeta(event);
     endedAt = _time(event['at']) ?? endedAt;
     result = event['result'] as String?;
     durationMs = (event['ms'] as num?)?.toInt();
@@ -257,7 +314,6 @@ class _SessionBuilder {
             entry.key as String: (entry.value as num).toInt(),
       };
     }
-    path ??= _path(event['path']);
   }
 
   SyncLogEntry build() => SyncLogEntry(
@@ -285,7 +341,19 @@ class _FailureRun {
     required this.newestAt,
     required this.oldestAt,
     required this.count,
-  });
+  }) : carried = false;
+
+  /// A run the previous page ended inside. Its row was emitted there, so this
+  /// page only extends its span; it must never be emitted again.
+  _FailureRun.carried(SyncLogTailRun run)
+    : key = run.key,
+      peerId = run.peerId,
+      peerName = run.peerName,
+      reason = run.reason,
+      newestAt = run.newestAt,
+      oldestAt = run.oldestAt,
+      count = run.count,
+      carried = true;
 
   final String key;
   final String peerId;
@@ -294,6 +362,17 @@ class _FailureRun {
   final DateTime? newestAt;
   DateTime? oldestAt;
   int count;
+  final bool carried;
+
+  SyncLogTailRun toCursorRun() => SyncLogTailRun(
+    key: key,
+    peerId: peerId,
+    peerName: peerName,
+    reason: reason,
+    newestAt: newestAt,
+    oldestAt: oldestAt,
+    count: count,
+  );
 }
 
 DateTime? _time(Object? value) {

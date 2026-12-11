@@ -99,7 +99,13 @@ class SyncSessionFileLogger implements SyncSessionLogger {
   static final Set<SyncSessionFileLogger> _instances = {};
 
   /// Closes every open writer, so "clear logs" deletes the file instead of
-  /// leaving a handle on an unlinked inode. The next session write reopens it.
+  /// leaving a handle on an unlinked inode (Windows: a locked file that cannot
+  /// be removed at all).
+  ///
+  /// A closed logger is not retired: the next write reopens its sink (see
+  /// [_enqueue]), and that reopen registers it again. "Clear logs" can run more
+  /// than once in a process, so the set has to describe the writers that are
+  /// *open now*, not the ones that were constructed at some point.
   static Future<void> closeAll() async {
     for (final logger in List<SyncSessionFileLogger>.of(_instances)) {
       await logger.close();
@@ -223,6 +229,12 @@ class SyncSessionFileLogger implements SyncSessionLogger {
   }
 
   void _enqueue(Map<String, dynamic> line) {
+    // The sink may have been closed by "clear logs" and is reopened by the
+    // write this queues. Registering here — not only in the constructor — is
+    // what lets the *next* clear close that reopened sink: the instance set is
+    // the set of live writers, so one that was closed and wrote again belongs
+    // in it.
+    _instances.add(this);
     final bytes = JsonUtf8Encoder().convert(line);
     _queue = _queue.then((_) async {
       try {

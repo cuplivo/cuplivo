@@ -625,6 +625,23 @@ class _HomePageState extends State<HomePage>
     _controller.onHomeVisibilityChanged(TickerMode.valuesOf(context).enabled);
   }
 
+  // `BuildContext.mounted` is still true while this element is deactivated, so
+  // the controller cannot read the element's liveness from it. These two
+  // transitions are the only place Flutter reports it; callbacks that outlive
+  // the page (view-model errors, OCR failures, stream ticks) check the flag the
+  // controller keeps.
+  @override
+  void activate() {
+    _controller.attachToTree();
+    super.activate();
+  }
+
+  @override
+  void deactivate() {
+    _controller.detachFromTree();
+    super.deactivate();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _controller.onAppLifecycleStateChanged(state);

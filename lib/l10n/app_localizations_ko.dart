@@ -20095,6 +20095,136 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => '취소';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '마지막 동기화: $when · 성공';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '사이드바에 동기화 항목 표시';
+
+  @override
+  String get lanSyncEntrySync => '동기화';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '직접 연결 · $ms밀리초';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '릴레이 $region · $ms밀리초';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '현재 측정값 없음';
+
+  @override
+  String get lanSyncEntryConnecting => '연결 중';
+
+  @override
+  String get lanSyncEntryExchanging => '비교 중';
+
+  @override
+  String get lanSyncEntryPreparing => '준비 중';
+
+  @override
+  String get lanSyncEntrySending => '보내는 중';
+
+  @override
+  String get lanSyncEntryReceiving => '받는 중';
+
+  @override
+  String get lanSyncEntryFiles => '파일';
+
+  @override
+  String get lanSyncEntryApplying => '적용 중';
+
+  @override
+  String get lanSyncCancelling => '취소 중…';
+
+  @override
+  String get syncLogTabTitle => '동기화';
+
+  @override
+  String get syncLogResultOk => '성공';
+
+  @override
+  String get syncLogResultCancelled => '취소됨';
+
+  @override
+  String get syncLogResultUnreachable => '연결 불가';
+
+  @override
+  String get syncLogResultTimeout => '시간 초과';
+
+  @override
+  String get syncLogResultIdentity => '재페어링 필요';
+
+  @override
+  String get syncLogResultRefused => '거부됨';
+
+  @override
+  String get syncLogResultFailed => '실패';
+
+  @override
+  String get syncLogResultUnfinished => '미완료';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes분 $seconds초';
+  }
+
+  @override
+  String get syncLogFactStopped => '중단 지점';
+
+  @override
+  String get syncLogFactKept => '보존됨';
+
+  @override
+  String get syncLogFactNext => '다음 라운드';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count개 대화';
+  }
+
+  @override
+  String get syncLogKeptNothing => '확인된 내용 없음';
+
+  @override
+  String get syncLogNextRetry => '체크포인트에서 재시도';
+
+  @override
+  String get syncLogNextRepair => '다시 페어링해야 동기화됩니다';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '동기화 로그';
+
+  @override
+  String get syncLogFileChanged => '로그가 변경되었습니다. 눌러서 새로고침하세요.';
+
+  @override
   String get lanSyncSyncNow => '지금 동기화';
 
   @override
@@ -20123,11 +20253,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '파일 다운로드 중… ($done/$total)';
+    return '파일 전송 중… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '파일 다운로드 중…';
+  String get lanSyncPhaseFilesNoTotal => '파일 전송 중…';
 
   @override
   String get lanSyncPhaseApplying => '변경 사항 적용 중…';
@@ -20220,6 +20350,20 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '상대 기기에 $n개 파일이 없음';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      '동기화가 취소되었습니다. 확인된 진행 상황은 유지되며, 끝나지 않은 항목은 다음에 다시 시도합니다.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 파일을 보내지 못했습니다',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -20705,7 +20849,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get groupChatInvite => '어시스턴트 초대';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '한 메시지에 최대 몇 명의 멤버가 답변할 수 있는지';
+  String get groupChatMaxTurnsSubtitle => '한 라운드에서 생성할 수 있는 최대 답변 수';
 
   @override
   String get groupChatMaxTurnsTitle => '라운드당 최대 답변 수';
@@ -21313,6 +21457,36 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '플러그인을 통한 원격 접속입니다. DeepSeek Harness에 @ds-hu/dsh-tailcat-remote를 설치하면 포트를 열지 않고도 Cuplivo에서 WebUI를 열 수 있습니다.';
+
+  @override
+  String get assistantHarnessOpen => 'DeepSeek Harness 열기';
+
+  @override
+  String get assistantHarnessCheckConnection => '연결 확인';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '직접 연결';
+
+  @override
+  String get assistantHarnessPathRelayed => '중계 경유';
+
+  @override
+  String get assistantHarnessOffline => '연결할 수 없음';
+
+  @override
+  String get assistantHarnessAutoOpen => 'Cuplivo 시작 시 열기';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      'Cuplivo를 시작할 때 채팅 목록 대신 이 DeepSeek Harness를 엽니다. 이렇게 열 수 있는 어시스턴트는 하나뿐입니다.';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '연결 상태';
 
   @override
   String get assistantHarnessTailcatScanButton => 'QR 코드 스캔';

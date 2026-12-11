@@ -121,6 +121,13 @@ final class BusinessKeyRegistry {
       'mobile_sidebar_show_customize_in_more_v1';
   static const mobileSidebarHideSingleAssistantKey =
       'mobile_sidebar_hide_assistant_when_single_v1';
+
+  /// Whether the sidebar draws the resident sync entry at the list's lower
+  /// seam. One key for both layouts: the entry is the same object on a phone and
+  /// a desktop drawer, and a phone-shaped name (the `mobile_*` family above)
+  /// would wrongly make it a mobile-only preference.
+  static const sidebarSyncEntryKey = 'sidebar_sync_entry_v1';
+
   static const desktopRailEntriesKey = 'desktop_rail_entries_v1';
   static const mediaEntrySeenKey = 'media_entry_seen_v1';
   static const creationComposerKey = 'creation_composer_v1';
@@ -1018,6 +1025,13 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.sessionPosition,
     ),
+    // Where this device opens at launch. A device may pick a different remote
+    // Harness, so the choice is backup-only rather than synced; the load path
+    // drops it when the assistant it names is no longer there.
+    'harness_auto_open_assistant_id_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.sessionPosition,
+    ),
     'selected_model_v1': KeyRule(
       KeyPolicy.backupOnly,
       PolicyReason.sessionPosition,
@@ -1526,6 +1540,11 @@ final class BusinessKeyRegistry {
       KeyPolicy.backupOnly,
       PolicyReason.deviceViewState,
       'Whether this device collapses a one-assistant sidebar: the shape of the screen, not of the data.',
+    ),
+    'sidebar_sync_entry_v1': KeyRule(
+      KeyPolicy.backupOnly,
+      PolicyReason.deviceViewState,
+      'Whether the sidebar draws the resident sync entry at its list\'s lower seam. Which entry this screen shows is presentation, so it stays with the screen that draws it — the sessions themselves are engine state and are never synced or backed up as data.',
     ),
     'desktop_rail_entries_v1': KeyRule(
       KeyPolicy.backupOnly,

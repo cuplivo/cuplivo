@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/sync_provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
@@ -146,6 +147,9 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final provider = context.watch<SyncProvider>();
+    // Nullable so the panel's own harnesses mount without a settings provider;
+    // the switch is a form row, never a reason to take the panel down.
+    final settings = context.watch<SettingsProvider?>();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,7 +157,20 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
         _SectionHeader(text: l10n.remoteSyncThisDevice),
         SectionCard(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [_ThisDeviceCard(provider: provider)],
+          children: [
+            _ThisDeviceCard(provider: provider),
+            if (settings != null) ...[
+              _divider(),
+              // The strip is the list's shape, not data, so its switch lives
+              // beside this device — the one place a user looks when the strip
+              // bothers them. Title only: the row's behaviour is one sentence
+              // long and the hint explaining it was longer than the setting.
+              _SidebarSyncEntryRow(
+                value: settings.showSidebarSyncEntry,
+                onChanged: settings.setShowSidebarSyncEntry,
+              ),
+            ],
+          ],
         ),
 
         // Workspaces: which folders sync their files, how big they are, and the
@@ -307,6 +324,55 @@ class _SyncPanelBodyState extends State<SyncPanelBody> {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+/// The one switch in the This-device block: whether the sidebar draws the
+/// resident sync entry at the list's lower seam.
+///
+/// Title only. It governs that entry and nothing else — the panel, the device
+/// cards and their cancel stay exactly as they are with it off. The choice is
+/// per device (`sidebar_sync_entry_v1`, backupOnly / deviceViewState): the
+/// shape of this screen, not data about the pair.
+class _SidebarSyncEntryRow extends StatelessWidget {
+  const _SidebarSyncEntryRow({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+      child: Row(
+        children: [
+          Icon(
+            Lucide.PanelLeftClose,
+            size: 18,
+            color: cs.onSurface.withValues(alpha: 0.45),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l10n.lanSyncSidebarEntryToggle,
+              maxLines: 2,
+              style: TextStyle(
+                fontSize: 14,
+                color: cs.onSurface.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IosSwitch(
+            value: value,
+            onChanged: onChanged,
+            semanticLabel: l10n.lanSyncSidebarEntryToggle,
+          ),
+        ],
+      ),
     );
   }
 }

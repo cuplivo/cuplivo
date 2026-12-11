@@ -1296,6 +1296,8 @@ class SettingsProvider extends ChangeNotifier {
           BusinessKeyRegistry.mobileSidebarHideSingleAssistantKey,
         ) ??
         false;
+    _showSidebarSyncEntry =
+        prefs.getBool(BusinessKeyRegistry.sidebarSyncEntryKey) ?? true;
     _keepSidebarOpenOnTopicTap =
         prefs.getBool(_displayKeepSidebarOpenOnTopicTapKey) ?? false;
     _keepAssistantListExpandedOnSidebarClose =
@@ -6892,6 +6894,18 @@ Requirements:
     );
   }
 
+  /// Whether the sidebar draws the resident sync entry at its list's lower
+  /// seam. On by default: the entry is the one place outside the panel where a
+  /// sync can be started or stopped without opening settings.
+  bool _showSidebarSyncEntry = true;
+  bool get showSidebarSyncEntry => _showSidebarSyncEntry;
+  Future<void> setShowSidebarSyncEntry(bool value) async {
+    if (value == _showSidebarSyncEntry) return;
+    _showSidebarSyncEntry = value;
+    notifyListeners();
+    await _preferences.setBool(BusinessKeyRegistry.sidebarSyncEntryKey, value);
+  }
+
   bool _keepSidebarOpenOnAssistantTap = false;
   bool get keepSidebarOpenOnAssistantTap => _keepSidebarOpenOnAssistantTap;
   Future<void> setKeepSidebarOpenOnAssistantTap(bool v) async {
@@ -7309,6 +7323,7 @@ Requirements:
     copy._mediaEntrySeen = _mediaEntrySeen;
     copy._showSidebarCustomizeInMore = _showSidebarCustomizeInMore;
     copy._hideSidebarSingleAssistant = _hideSidebarSingleAssistant;
+    copy._showSidebarSyncEntry = _showSidebarSyncEntry;
     copy._keepSidebarOpenOnTopicTap = _keepSidebarOpenOnTopicTap;
     copy._keepAssistantListExpandedOnSidebarClose =
         _keepAssistantListExpandedOnSidebarClose;

@@ -11,6 +11,7 @@ import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
@@ -21,7 +22,9 @@ import 'package:Cuplivo/features/sync/sync_messages.dart';
 import 'package:Cuplivo/features/sync/widgets/sync_peer_card.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -29,6 +32,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:provider/provider.dart';
 
 import '../../../core/services/sync/sync_test_support.dart';
+import '../../../support/business_test_harness.dart';
 
 /// `ChatService.init` asks the platform for the app documents directory, and the
 /// test host has no plugin to answer with.
@@ -64,11 +68,26 @@ class _CardProvider extends SyncProvider {
   final Map<String, SyncPeerPath> paths = {};
   PresenceSource presence = PresenceSource.unknown;
   final List<String> syncNowRequests = [];
+  final List<String> cancelled = [];
   String? renamedTo;
   String? unpairedId;
 
+  /// The base class derives this from the engine's progress map; this fake has
+  /// no engine, so it derives it from [progress] instead — the same one fact,
+  /// which is what keeps the card's spinner and the provider's busy state from
+  /// disagreeing.
+  @override
+  Set<String> get busyDeviceIds =>
+      progress == null ? const <String>{} : {testDeviceId(21)};
+
   @override
   SyncSessionProgress? progressFor(String deviceId) => progress;
+
+  @override
+  Future<bool> cancelSync(String deviceId) async {
+    cancelled.add(deviceId);
+    return true;
+  }
 
   @override
   SyncPeerPath? peerPath(String deviceId) => paths[deviceId];
@@ -108,6 +127,7 @@ Future<_Harness> _harness(WidgetTester tester) async {
   late final ChatService chatService;
   late final ChatDatabaseRepository repository;
   late final _CardProvider provider;
+  late final SettingsProvider settings;
   late final AppLocalizations l10n;
 
   await tester.runAsync(() async {
@@ -129,9 +149,14 @@ Future<_Harness> _harness(WidgetTester tester) async {
       reloader: BusinessStateReloader(businessPreferences),
       syncDirectory: () async => root,
     );
+    // The action sheet's tiles use the app press feedback, which reads the
+    // haptic preference; the real app always has this provider above it.
+    settings = SettingsProvider(createBusinessTestPreferences());
+    await settings.loaded;
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
   addTearDown(() async {
+    settings.dispose();
     provider.dispose();
     await chatService.close();
     await repository.close();
@@ -140,10 +165,13 @@ Future<_Harness> _harness(WidgetTester tester) async {
 
   Widget app(Widget home) => ChangeNotifierProvider<SyncProvider>.value(
     value: provider,
-    child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: home,
+    child: ChangeNotifierProvider<SettingsProvider>.value(
+      value: settings,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      ),
     ),
   );
   return (provider: provider, app: app, l10n: l10n);
@@ -168,7 +196,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    provider.busyDeviceIds.add(testDeviceId(21));
     provider.onlineDeviceIds.add(testDeviceId(21));
     provider.progress = const SyncSessionProgress(SyncSessionPhase.connecting);
     final label = syncPhaseLabel(l10n, provider.progress!);
@@ -300,6 +327,17 @@ void main() {
 
     expect(find.text(l10n.lanSyncRename), findsOneWidget);
     expect(find.text(l10n.lanSyncUnpair), findsOneWidget);
+    // The menu is the app's own — a context menu on desktop, an action sheet on
+    // mobile — never a Material popup menu with a ripple on its rows.
+    expect(find.byType(PopupMenuItem), findsNothing);
+    expect(
+      find.ancestor(
+        of: find.text(l10n.lanSyncRename),
+        matching: find.byType(IosCardPress),
+      ),
+      findsOneWidget,
+      reason: 'the menu rows answer with the app press feedback',
+    );
 
     await tester.tap(find.text(l10n.lanSyncRename));
     await tester.pumpAndSettle();
@@ -330,6 +368,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.unpairedId, peer.deviceId);
+  });
+
+  testWidgets('on desktop the ⋯ anchors a context menu to its own button', (
+    tester,
+  ) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    // The suite defaults to the mobile target; this case is the desktop host.
+    // Reset inside the body: the binding checks its debug variables before any
+    // `addTearDown` callback runs.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip(l10n.lanSyncMoreActions));
+      await tester.pumpAndSettle();
+
+      // Both rows are present, and the menu is a desktop context menu rather
+      // than a bottom sheet. Its existence is the anchor check: an unresolved
+      // `anchorKey` makes showDesktopAnchoredMenu return without drawing
+      // anything.
+      expect(find.text(l10n.lanSyncRename), findsOneWidget);
+      expect(find.text(l10n.lanSyncUnpair), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+
+      await tester.tap(find.text(l10n.lanSyncUnpair));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.lanSyncUnpairConfirmTitle('Studio desktop')),
+        findsOneWidget,
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('a grey dot does not hide a fresh path chip', (tester) async {
@@ -408,7 +481,7 @@ void main() {
     tester,
   ) async {
     final (:provider, :app, :l10n) = await _harness(tester);
-    provider.busyDeviceIds.add(testDeviceId(21));
+    provider.progress = const SyncSessionProgress(SyncSessionPhase.connecting);
 
     await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
     await tester.pump();
@@ -439,5 +512,73 @@ void main() {
     await tester.pump();
 
     expect(provider.syncNowRequests, [testDeviceId(21)]);
+  });
+
+  testWidgets('a running session offers cancel, and it names this peer', (
+    tester,
+  ) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.progress = SyncSessionProgress(
+      SyncSessionPhase.sending,
+      done: 2,
+      total: 5,
+      bytes: 2048,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 12)),
+    );
+
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
+    await tester.pump();
+
+    // The line reads the measured bytes and the session's own elapsed time: a
+    // count with no clock is what left a stuck session looking alive.
+    expect(
+      find.textContaining(syncPhaseLabel(l10n, provider.progress!)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0:12'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sync_peer_card_cancel')));
+    await tester.pump();
+    expect(provider.cancelled, [testDeviceId(21)]);
+  });
+
+  testWidgets('a cancelling session says so and drops the control', (
+    tester,
+  ) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.progress = const SyncSessionProgress(
+      SyncSessionPhase.sending,
+      cancelling: true,
+    );
+
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
+    await tester.pump();
+
+    expect(find.text(l10n.lanSyncCancelling), findsOneWidget);
+    expect(
+      find.byKey(const Key('sync_peer_card_cancel')),
+      findsNothing,
+      reason:
+          'the engine is already stopping it; a second press is meaningless',
+    );
+  });
+
+  testWidgets('a cancelled report is a banner, not a failure', (tester) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          body: SyncPeerCard(
+            peer: _peer(
+              lastReport: const SyncPeerReport(success: false, cancelled: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(l10n.lanSyncReportCancelled), findsOneWidget);
+    expect(find.text(l10n.lanSyncReportInternal), findsNothing);
   });
 }

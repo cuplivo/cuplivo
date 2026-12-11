@@ -16,6 +16,8 @@
 import 'dart:io';
 
 import 'package:Cuplivo/core/providers/sync_provider.dart';
+import 'package:Cuplivo/core/services/sync/sync_admission.dart';
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,7 +166,24 @@ void main() {
 
   test('a peer mid-session is not probed', () async {
     final before = harness.service.transport.probeCount;
-    harness.provider.busyDeviceIds.add(peer.deviceId);
+    final engine = harness.provider.engine!;
+    // A session this device *answers* is exactly the half the provider used to
+    // know nothing about: install one through the production hello handler and
+    // assert the derived busy state, not a set the test wrote itself.
+    await engine.handleHello(
+      peer.deviceId,
+      SyncHello(
+        protocolVersion: kSyncProtocolVersion,
+        schemaVersion: engine.dataPlane.schemaVersion,
+        deviceId: peer.deviceId,
+        deviceName: peer.name,
+        platform: peer.platform,
+        manifest: const SyncManifest(<String, SyncManifestEntry>{}),
+      ),
+      admission: SyncAdmission(budget: const Duration(minutes: 1)),
+    );
+    expect(harness.provider.progressFor(peer.deviceId), isNotNull);
+    expect(harness.provider.busyDeviceIds, contains(peer.deviceId));
 
     await harness.provider.refreshPresence();
 
@@ -174,6 +193,11 @@ void main() {
       reason: 'a session in flight files the verdict; the probe would race it',
     );
     expect(harness.provider.peerPath(peer.deviceId), isNull);
+
+    // Ending it clears both the progress entry and the derived busy state.
+    await engine.cancelSession(peer.deviceId);
+    expect(harness.provider.progressFor(peer.deviceId), isNull);
+    expect(harness.provider.busyDeviceIds, isNot(contains(peer.deviceId)));
   });
 
   test('a stopped provider does not measure anything', () async {

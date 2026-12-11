@@ -20719,6 +20719,136 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => 'Cancel';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return 'Last synced $when · Success';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => 'Show sync entry in the sidebar';
+
+  @override
+  String get lanSyncEntrySync => 'Sync';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return 'Direct connection · $ms milliseconds';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return 'Relay $region · $ms milliseconds';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => 'No current measurement';
+
+  @override
+  String get lanSyncEntryConnecting => 'Connecting';
+
+  @override
+  String get lanSyncEntryExchanging => 'Comparing';
+
+  @override
+  String get lanSyncEntryPreparing => 'Preparing';
+
+  @override
+  String get lanSyncEntrySending => 'Sending';
+
+  @override
+  String get lanSyncEntryReceiving => 'Receiving';
+
+  @override
+  String get lanSyncEntryFiles => 'Files';
+
+  @override
+  String get lanSyncEntryApplying => 'Applying';
+
+  @override
+  String get lanSyncCancelling => 'Cancelling…';
+
+  @override
+  String get syncLogTabTitle => 'Sync';
+
+  @override
+  String get syncLogResultOk => 'Succeeded';
+
+  @override
+  String get syncLogResultCancelled => 'Cancelled';
+
+  @override
+  String get syncLogResultUnreachable => 'Unreachable';
+
+  @override
+  String get syncLogResultTimeout => 'Timed out';
+
+  @override
+  String get syncLogResultIdentity => 'Re-pair needed';
+
+  @override
+  String get syncLogResultRefused => 'Refused';
+
+  @override
+  String get syncLogResultFailed => 'Failed';
+
+  @override
+  String get syncLogResultUnfinished => 'Unfinished';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes m $seconds s';
+  }
+
+  @override
+  String get syncLogFactStopped => 'Stopped at';
+
+  @override
+  String get syncLogFactKept => 'Kept';
+
+  @override
+  String get syncLogFactNext => 'Next round';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count conversations';
+  }
+
+  @override
+  String get syncLogKeptNothing => 'Nothing confirmed';
+
+  @override
+  String get syncLogNextRetry => 'Retries from the checkpoint';
+
+  @override
+  String get syncLogNextRepair => 'Pair again to sync';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => 'Sync logs';
+
+  @override
+  String get syncLogFileChanged => 'Log changed. Tap to reload.';
+
+  @override
   String get lanSyncSyncNow => 'Sync now';
 
   @override
@@ -20748,11 +20878,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return 'Downloading files… ($done/$total)';
+    return 'Transferring files… ($done/$total)';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => 'Downloading files…';
+  String get lanSyncPhaseFilesNoTotal => 'Transferring files…';
 
   @override
   String get lanSyncPhaseApplying => 'Applying changes…';
@@ -20845,6 +20975,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n files missing on the other device';
+  }
+
+  @override
+  String get lanSyncReportCancelled =>
+      'Sync cancelled. Confirmed progress is kept; unfinished items retry next time.';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files could not be sent',
+      one: '1 file could not be sent',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -21353,7 +21498,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupChatMaxTurnsSubtitle =>
-      'How many members may reply to one message';
+      'How many replies one round may produce';
 
   @override
   String get groupChatMaxTurnsTitle => 'Replies per round';
@@ -21982,6 +22127,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       'Remote access through the plugin. Install @ds-hu/dsh-tailcat-remote on the DeepSeek Harness and Cuplivo can open its WebUI without exposing a port.';
+
+  @override
+  String get assistantHarnessOpen => 'Open DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => 'Check connection';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => 'Direct';
+
+  @override
+  String get assistantHarnessPathRelayed => 'Relayed';
+
+  @override
+  String get assistantHarnessOffline => 'Unreachable';
+
+  @override
+  String get assistantHarnessAutoOpen => 'Open when Cuplivo starts';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      'Cuplivo opens this DeepSeek Harness at launch instead of the chat list. Only one assistant can be opened this way.';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => 'Connection status';
 
   @override
   String get assistantHarnessTailcatScanButton => 'Scan QR code';

@@ -54,6 +54,15 @@ class SyncReportBreakdown extends StatelessWidget {
             : null,
       );
     }
+    if (report.cancelled) {
+      // The user stopped it: not a failure, and not the success breakdown
+      // either — the counters would claim a session that ran to its end.
+      return _OutcomeBanner(
+        icon: Lucide.X,
+        text: l10n.lanSyncReportCancelled,
+        color: context.appColors.warning,
+      );
+    }
     if (!report.success) {
       // A peer that did not answer is the common case — asleep, off the network
       // — and this card draws nothing for it: the subtitle already carries the
@@ -244,6 +253,16 @@ class _SuccessBreakdown extends StatelessWidget {
         (
           Lucide.Folder,
           l10n.lanSyncReportWorkspacesOmitted(report.workspacesOmitted),
+        ),
+      // A file the peer asked for and this session could not deliver is owed,
+      // not lost — but it is the one thing a "sync succeeded" line must not
+      // swallow: the peer still does not have it.
+      if (report.workspacePushFailed + report.blobsPushFailed > 0)
+        (
+          Lucide.FileQuestion,
+          l10n.lanSyncReportPushesFailed(
+            report.workspacePushFailed + report.blobsPushFailed,
+          ),
         ),
       // A folder something protected from a peer-driven deletion is a fact the
       // user has to be told: the workspace is gone from the app, and its files

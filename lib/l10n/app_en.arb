@@ -26855,6 +26855,204 @@
   "@lanSyncDaysAgo": {
     "description": "Relative freshness label in days; n is the number of days since the last sync."
   },
+  "lanSyncCancel": "Cancel",
+  "@lanSyncCancel": {
+    "description": "Button that stops the sync session this device is running, in either direction; shown on a peer card and on the sidebar's sync strip."
+  },
+  "lanSyncSettingsLastSynced": "Last synced {when} · Success",
+  "@lanSyncSettingsLastSynced": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    },
+    "description": "Subtitle of the Settings row that opens the sync page: the relative time of the last successful session and its outcome. Omitted entirely when this device has never completed a sync."
+  },
+  "lanSyncSidebarEntryToggle": "Show sync entry in the sidebar",
+  "@lanSyncSidebarEntryToggle": {
+    "description": "Title of the switch in the sync panel's This device block that shows or hides the resident sync entry at the sidebar list's lower seam. It affects that entry only; the panel itself is unchanged."
+  },
+  "lanSyncEntrySync": "Sync",
+  "@lanSyncEntrySync": {
+    "description": "The one action of the sidebar sync entry when no session runs: start a sync round with the paired devices."
+  },
+  "lanSyncEntryLatency": "{ms} ms",
+  "@lanSyncEntryLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Measured path latency of the device the sidebar sync entry names, shown at rest; ms is milliseconds. The colour carries direct versus relayed; this string carries only the number."
+  },
+  "lanSyncEntryPathDirectSemantics": "Direct connection · {ms} milliseconds",
+  "@lanSyncEntryPathDirectSemantics": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Screen-reader label for a direct path on the sidebar sync entry: the colour alone cannot carry it. ms is milliseconds."
+  },
+  "lanSyncEntryPathRelaySemantics": "Relay {region} · {ms} milliseconds",
+  "@lanSyncEntryPathRelaySemantics": {
+    "placeholders": {
+      "region": {
+        "type": "String"
+      },
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Screen-reader label for a relayed path on the sidebar sync entry; region is the relay region code and ms is milliseconds."
+  },
+  "lanSyncEntryPathUnknownSemantics": "No current measurement",
+  "@lanSyncEntryPathUnknownSemantics": {
+    "description": "Screen-reader label for the sidebar sync entry when the tunnel path has no current measurement, so the grey dash is not read as a number."
+  },
+  "lanSyncEntryConnecting": "Connecting",
+  "@lanSyncEntryConnecting": {
+    "description": "Compact phase word in the sidebar sync entry while the tunnel is being opened."
+  },
+  "lanSyncEntryExchanging": "Comparing",
+  "@lanSyncEntryExchanging": {
+    "description": "Compact phase word in the sidebar sync entry while both devices compare their manifests."
+  },
+  "lanSyncEntryPreparing": "Preparing",
+  "@lanSyncEntryPreparing": {
+    "description": "Compact phase word in the sidebar sync entry while this device reads its own rows."
+  },
+  "lanSyncEntrySending": "Sending",
+  "@lanSyncEntrySending": {
+    "description": "Compact phase word in the sidebar sync entry while this device pushes its changes."
+  },
+  "lanSyncEntryReceiving": "Receiving",
+  "@lanSyncEntryReceiving": {
+    "description": "Compact phase word in the sidebar sync entry while changes from the other device are fetched."
+  },
+  "lanSyncEntryFiles": "Files",
+  "@lanSyncEntryFiles": {
+    "description": "Compact phase word in the sidebar sync entry while attachment or workspace files transfer."
+  },
+  "lanSyncEntryApplying": "Applying",
+  "@lanSyncEntryApplying": {
+    "description": "Compact phase word in the sidebar sync entry while received changes are written to this device."
+  },
+  "lanSyncCancelling": "Cancelling…",
+  "@lanSyncCancelling": {
+    "description": "Sidebar sync entry and peer card line while a cancelled session is finishing its last beat; the cancel control is disabled at the same time."
+  },
+  "syncLogTabTitle": "Sync",
+  "@syncLogTabTitle": {
+  "description": "Title of the Sync tab in the log viewer."
+},
+  "syncLogResultOk": "Succeeded",
+  "@syncLogResultOk": {
+  "description": "Session result: every page crossed and the session completed."
+},
+  "syncLogResultCancelled": "Cancelled",
+  "@syncLogResultCancelled": {
+  "description": "Session result: the user stopped it; confirmed work is kept."
+},
+  "syncLogResultUnreachable": "Unreachable",
+  "@syncLogResultUnreachable": {
+  "description": "Session result: the peer could not be reached through the tunnel."
+},
+  "syncLogResultTimeout": "Timed out",
+  "@syncLogResultTimeout": {
+  "description": "Session result: no progress for the stall window."
+},
+  "syncLogResultIdentity": "Re-pair needed",
+  "@syncLogResultIdentity": {
+  "description": "Session result: the peer presented a device id other than the one its pairing authenticates; the only action is to pair again."
+},
+  "syncLogResultRefused": "Refused",
+  "@syncLogResultRefused": {
+  "description": "Session result: the peer refused the session (protocol, schema, or a refusal with no dedicated label)."
+},
+  "syncLogResultFailed": "Failed",
+  "@syncLogResultFailed": {
+  "description": "Session result: an internal failure, or one with no dedicated label."
+},
+  "syncLogResultUnfinished": "Unfinished",
+  "@syncLogResultUnfinished": {
+  "description": "Session row whose start has no end: the process was killed or is still running."
+},
+  "syncLogFoldCount": "× {count}",
+  "@syncLogFoldCount": {
+  "description": "Suffix after a folded failure label, e.g. 'Unreachable × 27'. count is the number of occurrences.",
+  "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogDurationSeconds": "{seconds} s",
+  "@syncLogDurationSeconds": {
+  "description": "Session duration under a minute; seconds is the number of seconds.",
+  "placeholders": {
+    "seconds": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogDurationMinutes": "{minutes} m {seconds} s",
+  "@syncLogDurationMinutes": {
+  "description": "Session duration with minutes and seconds.",
+  "placeholders": {
+    "minutes": {
+      "type": "int"
+    },
+    "seconds": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogFactStopped": "Stopped at",
+  "@syncLogFactStopped": {
+  "description": "Label of the detail card's first short fact: the phase the session ended in."
+},
+  "syncLogFactKept": "Kept",
+  "@syncLogFactKept": {
+  "description": "Label of the detail card's second short fact: what the session kept."
+},
+  "syncLogFactNext": "Next round",
+  "@syncLogFactNext": {
+  "description": "Label of the detail card's third short fact: what the next round will do."
+},
+  "syncLogKeptConversations": "{count} conversations",
+  "@syncLogKeptConversations": {
+  "description": "What a session kept: the number of conversations it confirmed.",
+  "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "syncLogKeptNothing": "Nothing confirmed",
+  "@syncLogKeptNothing": {
+  "description": "What a session kept when nothing was confirmed."
+},
+  "syncLogNextRetry": "Retries from the checkpoint",
+  "@syncLogNextRetry": {
+  "description": "What the next round does after a failure: retries from the checkpoint."
+},
+  "syncLogNextRepair": "Pair again to sync",
+  "@syncLogNextRepair": {
+  "description": "What the next round cannot do until the devices are paired again."
+},
+  "syncLogNextNothing": "—",
+  "@syncLogNextNothing": {
+  "description": "Placeholder for the next-round fact when there is nothing to say."
+},
+  "storageSpaceSubLogsSync": "Sync logs",
+  "@storageSpaceSubLogsSync": {
+  "description": "Storage page subcategory for logs/sync_logs*.txt."
+},
+  "syncLogFileChanged": "Log changed. Tap to reload.",
+  "@syncLogFileChanged": {
+  "description": "Shown when a log file rotated while an older page was being loaded; tapping reloads the page."
+},
   "lanSyncSyncNow": "Sync now",
   "@lanSyncSyncNow": {
     "description": "Button on a paired device card that starts a sync immediately."
@@ -26891,13 +27089,13 @@
   "@lanSyncPhaseReceiving": {
     "description": "Progress line during a sync while changes from the other device are arriving."
   },
-  "lanSyncPhaseFiles": "Downloading files… ({done}/{total})",
+  "lanSyncPhaseFiles": "Transferring files… ({done}/{total})",
   "@lanSyncPhaseFiles": {
-    "description": "Progress line while attachment files download; done and total are the file counts so far and overall."
+    "description": "Progress line while attachment or workspace files transfer in either direction; done and total are the file counts so far and overall."
   },
-  "lanSyncPhaseFilesNoTotal": "Downloading files…",
+  "lanSyncPhaseFilesNoTotal": "Transferring files…",
   "@lanSyncPhaseFilesNoTotal": {
-    "description": "Progress line while attachment files download, used when the total number is not known yet."
+    "description": "Progress line while attachment or workspace files transfer and the total number is not known yet."
   },
   "lanSyncPhaseApplying": "Applying changes…",
   "@lanSyncPhaseApplying": {
@@ -26982,6 +27180,19 @@
   "lanSyncReportBlobsMissing": "{n} files missing on the other device",
   "@lanSyncReportBlobsMissing": {
     "description": "Sync report count of attachment files the other device refers to but does not have; n is that count."
+  },
+  "lanSyncReportCancelled": "Sync cancelled. Confirmed progress is kept; unfinished items retry next time.",
+  "@lanSyncReportCancelled": {
+    "description": "Banner on a peer card after the user stopped the session. Not a failure: what the peer confirmed is checkpointed and the rest is retried."
+  },
+  "lanSyncReportPushesFailed": "{count, plural, =1{1 file could not be sent} other{{count} files could not be sent}}",
+  "@lanSyncReportPushesFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Warning row on a peer card when the other device asked for files this device could not deliver this session; they stay owed and are retried next time."
   },
   "lanSyncReportWorkspaceFiles": "{count} workspace files",
   "@lanSyncReportWorkspaceFiles": {
@@ -27547,9 +27758,9 @@
   "@groupChatInvite": {
     "description": "Action that opens the roster picker to add assistants to the group."
   },
-  "groupChatMaxTurnsSubtitle": "How many members may reply to one message",
+  "groupChatMaxTurnsSubtitle": "How many replies one round may produce",
   "@groupChatMaxTurnsSubtitle": {
-    "description": "Explanation under the replies-per-round setting."
+    "description": "Explanation under the replies-per-round setting. The number counts replies, not members: the same member may reply more than once."
   },
   "groupChatMaxTurnsTitle": "Replies per round",
   "@groupChatMaxTurnsTitle": {
@@ -28367,6 +28578,24 @@
   "@assistantHarnessTailcatPluginNote": {
     "description": "Note under the method selector explaining that the ds-hu plugin provides remote access to the DeepSeek Harness WebUI and only has to be installed on the Harness host."
   },
+  "assistantHarnessOpen": "Open DeepSeek Harness",
+  "@assistantHarnessOpen": {"description": "Primary action on a connected DeepSeek Harness assistant that opens its embedded WebUI."},
+  "assistantHarnessCheckConnection": "Check connection",
+  "@assistantHarnessCheckConnection": {"description": "Action that proves the saved DeepSeek Harness link again and refreshes the connection status."},
+  "assistantHarnessLatencyMs": "{ms} ms",
+  "@assistantHarnessLatencyMs": {"placeholders": {"ms": {"type": "int"}}, "description": "Measured round trip to the DeepSeek Harness, in milliseconds; {ms} is an integer."},
+  "assistantHarnessPathDirect": "Direct",
+  "@assistantHarnessPathDirect": {"description": "Path label shown when the DeepSeek Harness link connects straight to the server without a relay."},
+  "assistantHarnessPathRelayed": "Relayed",
+  "@assistantHarnessPathRelayed": {"description": "Path label shown when the DeepSeek Harness connection runs through a relay instead of peer to peer. The label is followed by the relay region code."},
+  "assistantHarnessOffline": "Unreachable",
+  "@assistantHarnessOffline": {"description": "Short connection status shown on a DeepSeek Harness assistant row when the last check could not reach it."},
+  "assistantHarnessAutoOpen": "Open when Cuplivo starts",
+  "@assistantHarnessAutoOpen": {"description": "Switch label that makes Cuplivo open this DeepSeek Harness at launch instead of the chat list. Only one assistant can be chosen."},
+  "assistantHarnessAutoOpenHelp": "Cuplivo opens this DeepSeek Harness at launch instead of the chat list. Only one assistant can be opened this way.",
+  "@assistantHarnessAutoOpenHelp": {"description": "Explanation under the switch that makes Cuplivo open this DeepSeek Harness at launch; says the choice is exclusive."},
+  "assistantHarnessConnectionStatusTitle": "Connection status",
+  "@assistantHarnessConnectionStatusTitle": {"description": "Heading of the card that shows whether the saved DeepSeek Harness link is reachable and its measured latency."},
   "assistantHarnessTailcatScanButton": "Scan QR code",
   "@assistantHarnessTailcatScanButton": {
     "description": "Label of the button that opens the camera to scan the ds-hu plugin pairing QR code; the scan fills the tailcat address field and confirms it."

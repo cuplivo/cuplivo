@@ -176,6 +176,7 @@ class RequestLogger {
     'logs.txt',
     'flutter_logs.txt',
     'context_logs.txt',
+    'sync_logs.txt',
   };
 
   static String _logFileName(String path) {

@@ -133,6 +133,7 @@ import '../core/providers/coding_agent_host_provider.dart';
 import '../features/coding_agent/coding_agent_navigation.dart';
 import '../features/harness/harness_navigation.dart';
 import '../features/harness/widgets/deepseek_harness_icon.dart';
+import '../features/harness/widgets/harness_connection_copy.dart';
 import '../features/home/widgets/assistant_avatar.dart';
 
 part 'setting/assistants_pane.dart';
@@ -268,6 +269,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
           DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
           DesktopSettingsPane.providers => _SettingsMenuItem.providers,
           DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
+          DesktopSettingsPane.sync => _SettingsMenuItem.lanSync,
         };
         _selectMenuItem(menu, providerKey: providerKey);
         if (menu == _SettingsMenuItem.providers) _providerNavigation++;

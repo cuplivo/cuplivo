@@ -13,6 +13,7 @@ class MobileSidebarLayout extends StatelessWidget {
     this.header,
     this.footer,
     this.updateCard,
+    this.statusStrip,
     this.fade,
   });
 
@@ -22,6 +23,16 @@ class MobileSidebarLayout extends StatelessWidget {
   final Widget? header;
   final Widget? footer;
   final Widget? updateCard;
+
+  /// The sync entry, pinned at the very top of the bottom region — above the
+  /// update card and the user bar, below the conversation list. It belongs to
+  /// the list area rather than to a block, so the user's block order can never
+  /// move it. It is resident (ADR-0023): with a paired device and the switch on,
+  /// the drawer's list is permanently about 44dp shorter, and the row shows a
+  /// device, its latency and one action even when no session runs. It renders
+  /// nothing only when there is no paired device or the user switched it off.
+  final Widget? statusStrip;
+
   final Widget? fade;
 
   @override
@@ -42,6 +53,7 @@ class MobileSidebarLayout extends StatelessWidget {
     if (footer != null) bottom.add(footer!);
     final fadeBottom = bottom.isNotEmpty;
     if (updateCard != null) bottom.insert(0, updateCard!);
+    if (statusStrip != null) bottom.insert(0, statusStrip!);
 
     return CustomMultiChildLayout(
       delegate: _SidebarRegions(hasTopBlocks),

@@ -2,6 +2,8 @@
 
 > 状态：**已实现**。本文记录最终落地形态、与设计稿的差异，以及验证证据。
 > 分支：`feat/group-chat`，基线 `f0c68d4f5`（master，schema 5）。
+>
+> 后续变更（2026-12）：一轮内同一成员可以再次发言，回复上限不再按成员数夹紧；排队消息在回复边界插话、并在导演决策进行中作废该决策。规范以 `architecture.md` §2/§3 为准；本文中与这两点冲突的旧规则已被取代。
 
 ## 1. 目标（用户原话的七条）
 
@@ -124,12 +126,12 @@
 | 群里只能整轮重来，一条答坏的回复没法单独重问 | 改口 | 助手回复的 ↻ 回来了，点下去只重问这一位：作者（`senderId`，只有写这条的模型就是它的作者时才写，否则宁可留空也不改名）、它自己的模型、发言人视角的转写（`GroupTranscript.forSpeaker` + 花名册），新答案作为该条的新版本挂在原处；整轮仍由用户消息的 ↻ 重跑。它后面的回复基于旧版文字、且不提示——与单人聊天里重生成一条早期回复完全一致，这是明确接受的代价，不再另加「已过期」标记 |
 | 群的第一条话题永远叫「新话题」，标题模型从不接手 | 修 | 占位标题收口到 `ChatService.isPlaceholderTitle`（会话占位 + 话题占位），启动时 `setPlaceholderTitles` 一次注入；侧栏与 composer 两条新建路径都用 `groupTopicTitle`；`_maybeGenerateTitleFor` 只问这一个谓词 |
 | 未分组段拖拽跨过一个打了标签的行会丢 | 修 | 两段合成一个 `buildReorderableSection`：索引一律是本段索引，全部走 `reorderWithin`；旧的「全局 index + 段内 delta」算法删除 |
-| 提示词邀请导演重复选人，runner 又拒绝 | 修 | 提示词改为「每位成员每轮最多一次，全员发过言就 `end_turn`」；轮次上限按 `min(maxSpeakerTurns, 成员数)` 夹紧；`_decode` 的拒绝留作兜底 |
+| 提示词邀请导演重复选人，runner 又拒绝 | 修（2026-12 取消） | 当时的处置是「每位成员每轮最多一次，全员发过言就 `end_turn`」，轮次上限按 `min(maxSpeakerTurns, 成员数)` 夹紧。2026-12 改为：任何成员可再次发言，提示词只要求「如无特殊需要，应当换人」，上限只由 `maxSpeakerTurns` 决定；`_decode` 不再拒绝已发言者 |
 | 选人列表不再跟随用户的拖拽顺序 | 修 | `ChatOwnersProvider.inOwnerOrder`，共享「移动到」sheet 与定时任务编辑器 |
 | 被删掉的成员回复显示成当前助手的头像与名字 | 修 | 只有消息**没有**作者时才回退到会话助手；有作者但解析不到 → `groupChatRemovedMember` |
 | 群话题参与记忆整理 / 会话摘要 / follow-up suggestions | 修 | 四处入口按 `convo.isGroupConversation` 直接返回（proactive care 本来就已排除） |
 | 群话题的「移动到」把 `assistantId` 写到群话题上 | 修 | 菜单项对群话题隐藏；`_moveConversationToAssistantInternal` 加不变量守卫：群话题永远不写 owner |
-| 导演没有测试 | 修 | `test/features/group_chat/group_director_test.dart`（8 条）：选中、已发言者标记与剩余轮数、未知 id、重复选人（重试一次后放弃）、`end_turn`、`turn_limit`、无工具模型、无模型；用本地 HTTP 服务回 `tool_calls`，与标题测试同一套骨架 |
+| 导演没有测试 | 修 | `test/features/group_chat/group_director_test.dart`：选中、未知 id、`end_turn`、`turn_limit`、无工具模型、无模型等（「已发言者标记 / 剩余轮数 / 重复选人被拒」随 2026-12 变更删除）；用本地 HTTP 服务回 `tool_calls`，与标题测试同一套骨架 |
 | 「默认模型」Proactive care 卡片上方双倍间距 | 修 | 删掉重复的 `SizedBox(height: 16)` |
 
 另有一条复核列在「待确认」、但按结构应当先修的：`runAssistantTurn` 的 waiter 原本注册在

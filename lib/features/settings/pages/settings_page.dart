@@ -32,6 +32,9 @@ import 'phone_control_settings_page.dart';
 import '../../home/services/local_tools_service.dart';
 import 'storage_space_page.dart';
 import 'sync_settings_page.dart';
+import '../../../core/providers/sync_provider.dart';
+import '../../../core/services/sync/sync_store.dart';
+import '../../sync/sync_messages.dart';
 import '../../stats/pages/stats_page.dart';
 import '../../../core/services/storage/storage_usage_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -407,6 +410,7 @@ class SettingsPage extends StatelessWidget {
                 context,
                 icon: Lucide.RefreshCw,
                 label: l10n.settingsPageSync,
+                detailBuilder: (_) => const _SyncSettingsSummary(),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const SyncSettingsPage()),
@@ -563,6 +567,55 @@ class _AnimatedPressColor extends StatelessWidget {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       builder: (context, color, _) => builder(color ?? base),
+    );
+  }
+}
+
+class _SyncSettingsSummary extends StatelessWidget {
+  const _SyncSettingsSummary();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    // Nullable: this row is rendered in settings harnesses that have no sync
+    // provider, and a subtitle is never a reason to take the page down.
+    final provider = context.watch<SyncProvider?>();
+    if (provider == null) return const SizedBox.shrink();
+    // A running session is the most useful thing the row can say: the user
+    // opening Settings while a first sync is moving files needs the phase, not
+    // the freshness of the last one.
+    for (final peer in provider.peers) {
+      final progress = provider.progressFor(peer.deviceId);
+      if (progress == null) continue;
+      return Text(
+        syncPhaseLabel(l10n, progress),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    // Never synced: no subtitle at all rather than "Never synced" — the row is
+    // an entry point, and a zero-state sentence would be the third place the
+    // panel already says that.
+    SyncPeerRecord? latest;
+    for (final peer in provider.peers) {
+      final at = peer.lastSyncedAt;
+      if (at == null) continue;
+      if (latest == null || at.isAfter(latest.lastSyncedAt!)) latest = peer;
+    }
+    if (latest == null) return const SizedBox.shrink();
+    // `lastSyncedAt` is only ever written by a successful session, so pairing
+    // it with "Success" is what the stamp means rather than an extra claim.
+    // Bounded because `_iosNavRow` measures its detail at intrinsic width and a
+    // sentence-length locale would otherwise push the row past the screen.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 180),
+      child: Text(
+        l10n.lanSyncSettingsLastSynced(
+          syncLastSyncedLabel(l10n, latest.lastSyncedAt),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }

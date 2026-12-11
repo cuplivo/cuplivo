@@ -967,6 +967,10 @@ class SyncDataPlane {
   /// the last session (a restore): its absences then prove nothing, so a file
   /// it lacks is re-offered rather than deleted here — the file face of the
   /// same rule the row plan applies.
+  ///
+  /// [onProgress] is the walk's per-file frame, forwarded to the content plane:
+  /// a long walk that publishes nothing is indistinguishable from a wedged
+  /// session, and the sweep would drop it mid-landing.
   Future<WorkspaceContentOutcome> applyWorkspaceContent({
     required String myDeviceId,
     required String peerDeviceId,
@@ -976,6 +980,7 @@ class SyncDataPlane {
     required bool allowDeletes,
     WorkspaceFileFetcher? fetch,
     bool Function()? cancelled,
+    void Function(int done, int total, int bytes)? onProgress,
   }) async {
     final content = workspaceContent;
     // No content support (conversation-only tests): the ledger is carried
@@ -991,6 +996,7 @@ class SyncDataPlane {
       allowDeletes: allowDeletes,
       fetch: fetch,
       cancelled: cancelled,
+      onProgress: onProgress,
     );
   }
 

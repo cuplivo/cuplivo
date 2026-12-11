@@ -36,6 +36,8 @@ import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/providers/group_chat_provider.dart';
+import 'package:Cuplivo/core/models/group_chat.dart';
+import 'package:Cuplivo/features/group_chat/services/group_director.dart';
 import 'package:Cuplivo/core/models/chat_input_data.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/composer_draft.dart';
@@ -7061,6 +7063,506 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
         reason: 'another model wrote it; it is not the member\'s reply',
       );
     });
+  });
+
+  /// A two-member group topic with a tool-capable director, ready for a round.
+  Future<
+    ({
+      HomePageController controller,
+      GroupChat group,
+      Conversation conversation,
+      String first,
+      String second,
+    })
+  >
+  openGroupRound(WidgetTester tester) async {
+    final controller = await pumpHarness(tester, withGroups: true);
+    late GroupChat group;
+    late Conversation conversation;
+    late String first;
+    late String second;
+    await tester.runAsync(() async {
+      await settings.disableTitleGeneration();
+      await settings.disableSuggestionGeneration();
+      await settings.setNewChatOnLaunch(false);
+      await settings.setProviderConfig(
+        'SiliconFlow',
+        settings
+            .getProviderConfig('SiliconFlow')
+            .copyWith(
+              modelOverrides: const {
+                'director': {
+                  'abilities': ['tool'],
+                },
+              },
+            ),
+      );
+      await settings.setDirectorModel('SiliconFlow', 'director');
+      first = await assistantProvider.addAssistant(name: 'First');
+      second = await assistantProvider.addAssistant(name: 'Second');
+      for (final (id, model) in [
+        (first, 'first-model'),
+        (second, 'second-model'),
+      ]) {
+        await assistantProvider.updateAssistant(
+          assistantProvider
+              .getById(id)!
+              .copyWith(chatModelProvider: 'SiliconFlow', chatModelId: model),
+        );
+      }
+      group = await groupChats!.create(
+        name: 'Reading club',
+        memberIds: [first, second],
+        maxSpeakerTurns: 3,
+      );
+      conversation = await service.createConversation(
+        title: 'Topic',
+        groupChatId: group.id,
+      );
+      await controller.chatController.setCurrentConversationAndLoad(
+        conversation,
+      );
+    });
+    return (
+      controller: controller,
+      group: group,
+      conversation: conversation,
+      first: first,
+      second: second,
+    );
+  }
+
+  bool isDirectorRequest(Map<String, dynamic> body) {
+    final tools = body['tools'];
+    return tools is List &&
+        jsonEncode(tools).contains(GroupDirector.selectSpeakerTool);
+  }
+
+  /// A director tool call: a pick, or `end_turn` when [assistantId] is null.
+  Future<void> writeDirectorDecision(
+    HttpRequest request,
+    String? assistantId,
+  ) async {
+    final endTurn = assistantId == null;
+    request.response.statusCode = HttpStatus.ok;
+    request.response.headers.contentType = ContentType.json;
+    request.response.write(
+      jsonEncode({
+        'id': 'cmpl-director',
+        'object': 'chat.completion',
+        'created': 0,
+        'model': 'director',
+        'choices': [
+          {
+            'index': 0,
+            'message': {
+              'role': 'assistant',
+              'content': null,
+              'tool_calls': [
+                {
+                  'id': 'call-director',
+                  'type': 'function',
+                  'function': {
+                    'name': endTurn
+                        ? GroupDirector.endTurnTool
+                        : GroupDirector.selectSpeakerTool,
+                    'arguments': endTurn
+                        ? '{}'
+                        : jsonEncode({'assistant_id': assistantId}),
+                  },
+                },
+              ],
+            },
+            'finish_reason': 'tool_calls',
+          },
+        ],
+        'usage': {
+          'prompt_tokens': 10,
+          'completion_tokens': 5,
+          'total_tokens': 15,
+        },
+      }),
+    );
+    await request.response.close();
+  }
+
+  /// One speaker reply as an SSE completion, held until [hold] completes.
+  Future<void> writeSpeakerReply(
+    HttpRequest request,
+    String content, {
+    Future<void>? hold,
+  }) async {
+    if (hold != null) await hold;
+    request.response.statusCode = HttpStatus.ok;
+    request.response.headers.contentType = ContentType(
+      'text',
+      'event-stream',
+      charset: 'utf-8',
+    );
+    request.response.write(
+      'data: ${jsonEncode({
+        'id': 'cmpl-group',
+        'object': 'chat.completion.chunk',
+        'created': 0,
+        'model': 'test-model',
+        'choices': [
+          {
+            'index': 0,
+            'delta': {'role': 'assistant', 'content': content},
+            'finish_reason': 'stop',
+          },
+        ],
+      })}\n\n',
+    );
+    request.response.write('data: [DONE]\n\n');
+    await request.response.close();
+  }
+
+  testWidgets('a group round can pick the same member again', (tester) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      // Two members, three replies: the third is the first member again, which
+      // the old one-reply-per-member rule made impossible.
+      final picks = [rig.first, rig.second, rig.first];
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          final id = picks[directorCalls++];
+          await writeDirectorDecision(request, id);
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(request, 'reply $replyIndex');
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 3, 'three replies');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(directorCalls, 3);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+      ]);
+      expect(
+        messages.where((m) => m.role == 'assistant').map((m) => m.senderId),
+        [rig.first, rig.second, rig.first],
+      );
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a message queued during a reply opens the next round', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          await writeDirectorDecision(request, switch (directorCalls) {
+            1 => rig.first,
+            2 => rig.second,
+            _ => null,
+          });
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(
+          request,
+          'reply $replyIndex',
+          hold: replyIndex == 1 ? hold.future : null,
+        );
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 1, 'first reply streaming');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Wait — the other book'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      hold.complete();
+      await waitFor(() => replyIndex == 2, 'second round reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'second round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+        'Wait — the other book',
+      ]);
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies.map((m) => m.content), ['reply 1', 'reply 2']);
+      expect(replies.map((m) => m.senderId), [rig.first, rig.second]);
+      // The interrupted round did not ask the director again; the second round
+      // asked once and then ended.
+      expect(directorCalls, 3);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a message queued while the director decides voids it', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          if (directorCalls == 1) {
+            // Never answered in time: the queued message has to void it.
+            await hold.future;
+            try {
+              await writeDirectorDecision(request, rig.first);
+            } catch (_) {
+              // The client already aborted this request.
+            }
+            return;
+          }
+          await writeDirectorDecision(
+            request,
+            directorCalls == 2 ? rig.second : null,
+          );
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(request, 'reply $replyIndex');
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => directorCalls == 1, 'director in flight');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Wait — the other book'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      await waitFor(() => replyIndex == 1, 'second round reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+        'Wait — the other book',
+      ]);
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies, hasLength(1));
+      expect(replies.single.content, 'reply 1');
+      expect(replies.single.senderId, rig.second);
+      expect(directorCalls, 3);
+      hold.complete();
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('two queued messages each wait for one reply', (tester) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          await writeDirectorDecision(request, switch (directorCalls) {
+            1 => rig.first,
+            2 => rig.second,
+            3 => rig.first,
+            _ => null,
+          });
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(
+          request,
+          'reply $replyIndex',
+          hold: replyIndex == 1 ? hold.future : null,
+        );
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 1, 'first reply streaming');
+      for (final text in ['Wait a moment', 'The other book, not this one']) {
+        expect(
+          await rig.controller.sendMessage(ChatInputData(text: text)),
+          ChatInputSubmissionResult.queued,
+        );
+      }
+      hold.complete();
+      await waitFor(() => replyIndex == 3, 'third reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'rounds finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      // The queue never puts two user messages back to back: each queued
+      // message waits for the reply of the round it joined, so the user's
+      // corrections stay one reply apart — the cadence a 1:1 turn has.
+      expect(
+        [
+          for (final message in messages)
+            message.role == 'user'
+                ? 'user:${message.content}'
+                : 'reply:${message.content}',
+        ],
+        [
+          'user:Chapter three?',
+          'reply:reply 1',
+          'user:Wait a moment',
+          'reply:reply 2',
+          'user:The other book, not this one',
+          'reply:reply 3',
+        ],
+      );
+      expect(directorCalls, 4);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling the queued message lets the round carry on', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          await writeDirectorDecision(request, switch (directorCalls) {
+            1 => rig.first,
+            2 => rig.second,
+            _ => null,
+          });
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(
+          request,
+          'reply $replyIndex',
+          hold: replyIndex == 1 ? hold.future : null,
+        );
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => replyIndex == 1, 'first reply streaming');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Never mind — keep going'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      // Withdrawing the message withdraws the interrupt: the round was never
+      // asked to end, so it must keep asking for replies after this one.
+      await rig.controller.cancelQueuedMessage();
+      expect(rig.controller.currentQueuedInput, isNull);
+      hold.complete();
+      await waitFor(() => replyIndex == 2, 'second reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+      ], reason: 'the cancelled message is not sent');
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies.map((m) => m.content), ['reply 1', 'reply 2']);
+      expect(directorCalls, 3);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling during a decision re-asks instead of ending', (
+    tester,
+  ) async {
+    final rig = await openGroupRound(tester);
+    await tester.runAsync(() async {
+      final hold = Completer<void>();
+      var directorCalls = 0;
+      var replyIndex = 0;
+      apiOverride = (request, body) async {
+        if (isDirectorRequest(body)) {
+          directorCalls++;
+          if (directorCalls == 1) {
+            // The queued message aborts this request; the cancel then takes the
+            // message back, so the round has to ask a second time.
+            await hold.future;
+            try {
+              await writeDirectorDecision(request, rig.first);
+            } catch (_) {
+              // The client already aborted this request.
+            }
+            return;
+          }
+          await writeDirectorDecision(
+            request,
+            directorCalls == 2 ? rig.second : null,
+          );
+          return;
+        }
+        replyIndex++;
+        await writeSpeakerReply(request, 'reply $replyIndex');
+      };
+
+      await rig.controller.sendMessage(ChatInputData(text: 'Chapter three?'));
+      await waitFor(() => directorCalls == 1, 'director in flight');
+      expect(
+        await rig.controller.sendMessage(
+          ChatInputData(text: 'Never mind — keep going'),
+        ),
+        ChatInputSubmissionResult.queued,
+      );
+      await rig.controller.cancelQueuedMessage();
+      await waitFor(() => replyIndex == 1, 're-asked decision reply');
+      await waitFor(
+        () => !rig.controller.chatController.isConversationLoading(
+          rig.conversation.id,
+        ),
+        'round finish',
+      );
+
+      final messages = await service.loadMessages(rig.conversation.id);
+      expect(messages.where((m) => m.role == 'user').map((m) => m.content), [
+        'Chapter three?',
+      ]);
+      final replies = messages.where((m) => m.role == 'assistant').toList();
+      expect(replies, hasLength(1));
+      expect(replies.single.senderId, rig.second);
+      expect(directorCalls, 3);
+      hold.complete();
+    });
+    expect(tester.takeException(), isNull);
   });
 }
 

@@ -29,6 +29,21 @@ class _FakeDialer implements HarnessTailcatDialer {
   Future<void> close() async {}
 }
 
+/// A dialer that also reports a path, the way the real libtailcat client does.
+final class _PathDialer extends _FakeDialer implements HarnessTailcatPathProbe {
+  _PathDialer(super.targetPort, {this.path, this.pingFailure});
+
+  final HarnessTailcatPath? path;
+  final Object? pingFailure;
+
+  @override
+  Future<HarnessTailcatPath> ping() async {
+    final failure = pingFailure;
+    if (failure != null) throw failure;
+    return path!;
+  }
+}
+
 /// An HTTP server that behaves like the plugin's door: a bare request is
 /// answered with 303 and the WebUI cookie, the replay with the index page.
 class _FakeDoor {
@@ -242,6 +257,71 @@ void main() {
       final result = await probe.check(_address);
 
       expect(result.failure, HarnessConnectionFailure.tailcatUnavailable);
+    });
+
+    test(
+      'the measured tailcat path travels with the connected result',
+      () async {
+        final fake = await door();
+        final tunnels = HarnessTailcatTunnels(
+          dialer: (_) => _PathDialer(
+            fake.port,
+            path: const HarnessTailcatPath(
+              direct: false,
+              relayRegion: 'fra',
+              latency: Duration(milliseconds: 23),
+            ),
+          ),
+        );
+        addTearDown(tunnels.closeAll);
+        final probe = HarnessTailcatProbe(tunnels: tunnels);
+
+        final result = await probe.check(_address);
+
+        expect(result.isConnected, isTrue);
+        expect(result.latency, const Duration(milliseconds: 23));
+        expect(result.relayed, isTrue);
+        expect(result.relayLabel, 'fra');
+      },
+    );
+
+    test('a direct tailcat path is reported as direct', () async {
+      final fake = await door();
+      final tunnels = HarnessTailcatTunnels(
+        dialer: (_) => _PathDialer(
+          fake.port,
+          path: const HarnessTailcatPath(
+            direct: true,
+            latency: Duration(milliseconds: 4),
+          ),
+        ),
+      );
+      addTearDown(tunnels.closeAll);
+      final probe = HarnessTailcatProbe(tunnels: tunnels);
+
+      final result = await probe.check(_address);
+
+      expect(result.isConnected, isTrue);
+      expect(result.relayed, isFalse);
+      expect(result.relayLabel, isNull);
+      expect(result.latency, const Duration(milliseconds: 4));
+    });
+
+    test('a path reading that throws does not fail the tunnel', () async {
+      final fake = await door();
+      final tunnels = HarnessTailcatTunnels(
+        dialer: (_) =>
+            _PathDialer(fake.port, pingFailure: StateError('disco timed out')),
+      );
+      addTearDown(tunnels.closeAll);
+      final probe = HarnessTailcatProbe(tunnels: tunnels);
+
+      final result = await probe.check(_address);
+
+      expect(result.isConnected, isTrue);
+      // The bytes arrived; only the diagnostic is missing.
+      expect(result.relayed, isNull);
+      expect(result.latency, isNull);
     });
   });
 }

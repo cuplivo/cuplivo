@@ -267,6 +267,9 @@ void main() {
 
         expect(result.isConnected, isTrue);
         expect(result.failure, isNull);
+        // The status line has a number to show; the exact value is timing.
+        expect(result.latency, isNotNull);
+        expect(result.relayed, isNull);
         expect(server.violations, isEmpty);
         expect(server.requests.map((request) => request.line), <String>[
           'GET /',

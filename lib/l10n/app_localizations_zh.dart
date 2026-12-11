@@ -19528,6 +19528,136 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '在侧边栏显示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接连接 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中继 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '没有当前测量';
+
+  @override
+  String get lanSyncEntryConnecting => '连接中';
+
+  @override
+  String get lanSyncEntryExchanging => '比对中';
+
+  @override
+  String get lanSyncEntryPreparing => '准备中';
+
+  @override
+  String get lanSyncEntrySending => '发送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '文件';
+
+  @override
+  String get lanSyncEntryApplying => '应用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '连不上';
+
+  @override
+  String get syncLogResultTimeout => '超时';
+
+  @override
+  String get syncLogResultIdentity => '需重新配对';
+
+  @override
+  String get syncLogResultRefused => '被拒绝';
+
+  @override
+  String get syncLogResultFailed => '失败';
+
+  @override
+  String get syncLogResultUnfinished => '未结束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一轮';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 个对话';
+  }
+
+  @override
+  String get syncLogKeptNothing => '没有已确认的内容';
+
+  @override
+  String get syncLogNextRetry => '从游标重试';
+
+  @override
+  String get syncLogNextRepair => '重新配对后才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日志';
+
+  @override
+  String get syncLogFileChanged => '日志已变化，点此重新加载';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -19556,11 +19686,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下载文件…（$done/$total）';
+    return '正在传输文件…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+  String get lanSyncPhaseFilesNoTotal => '正在传输文件…';
 
   @override
   String get lanSyncPhaseApplying => '正在应用变更…';
@@ -19652,6 +19782,19 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已确认的进度会保留，未完成的部分下次继续。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件未能发送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -20117,7 +20260,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get groupChatInvite => '邀请助手';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+  String get groupChatMaxTurnsSubtitle => '一轮最多可以产生几条回复';
 
   @override
   String get groupChatMaxTurnsTitle => '每轮最多发言';
@@ -20713,6 +20856,36 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
+
+  @override
+  String get assistantHarnessOpen => '打开 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => '检查连接';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '直连';
+
+  @override
+  String get assistantHarnessPathRelayed => '经中继';
+
+  @override
+  String get assistantHarnessOffline => '无法连接';
+
+  @override
+  String get assistantHarnessAutoOpen => '启动时打开';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      '启动 Cuplivo 时直接打开这个 DeepSeek Harness，而不是聊天列表。只能有一个助手这样做。';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '连接状态';
 
   @override
   String get assistantHarnessTailcatScanButton => '扫描二维码';
@@ -40275,6 +40448,136 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '在侧边栏显示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接连接 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中继 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '没有当前测量';
+
+  @override
+  String get lanSyncEntryConnecting => '连接中';
+
+  @override
+  String get lanSyncEntryExchanging => '比对中';
+
+  @override
+  String get lanSyncEntryPreparing => '准备中';
+
+  @override
+  String get lanSyncEntrySending => '发送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '文件';
+
+  @override
+  String get lanSyncEntryApplying => '应用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '连不上';
+
+  @override
+  String get syncLogResultTimeout => '超时';
+
+  @override
+  String get syncLogResultIdentity => '需重新配对';
+
+  @override
+  String get syncLogResultRefused => '被拒绝';
+
+  @override
+  String get syncLogResultFailed => '失败';
+
+  @override
+  String get syncLogResultUnfinished => '未结束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一轮';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 个对话';
+  }
+
+  @override
+  String get syncLogKeptNothing => '没有已确认的内容';
+
+  @override
+  String get syncLogNextRetry => '从游标重试';
+
+  @override
+  String get syncLogNextRepair => '重新配对后才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日志';
+
+  @override
+  String get syncLogFileChanged => '日志已变化，点此重新加载';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -40303,11 +40606,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下载文件…（$done/$total）';
+    return '正在传输文件…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下载文件…';
+  String get lanSyncPhaseFilesNoTotal => '正在传输文件…';
 
   @override
   String get lanSyncPhaseApplying => '正在应用变更…';
@@ -40399,6 +40702,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 个文件在对方设备上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已确认的进度会保留，未完成的部分下次继续。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个文件未能发送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -40864,7 +41180,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get groupChatInvite => '邀请助手';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '一条消息最多由几位成员回复';
+  String get groupChatMaxTurnsSubtitle => '一轮最多可以产生几条回复';
 
   @override
   String get groupChatMaxTurnsTitle => '每轮最多发言';
@@ -41460,6 +41776,36 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '通过插件即可远程访问：只需在 DeepSeek Harness 上安装 @ds-hu/dsh-tailcat-remote，Cuplivo 就能打开它的 WebUI，无需暴露端口。';
+
+  @override
+  String get assistantHarnessOpen => '打开 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => '检查连接';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '直连';
+
+  @override
+  String get assistantHarnessPathRelayed => '经中继';
+
+  @override
+  String get assistantHarnessOffline => '无法连接';
+
+  @override
+  String get assistantHarnessAutoOpen => '启动时打开';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      '启动 Cuplivo 时直接打开这个 DeepSeek Harness，而不是聊天列表。只能有一个助手这样做。';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '连接状态';
 
   @override
   String get assistantHarnessTailcatScanButton => '扫描二维码';
@@ -61091,6 +61437,136 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get lanSyncCancel => '取消';
+
+  @override
+  String lanSyncSettingsLastSynced(String when) {
+    return '上次 $when · 成功';
+  }
+
+  @override
+  String get lanSyncSidebarEntryToggle => '在側邊欄顯示同步入口';
+
+  @override
+  String get lanSyncEntrySync => '同步';
+
+  @override
+  String lanSyncEntryLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String lanSyncEntryPathDirectSemantics(int ms) {
+    return '直接連線 · $ms 毫秒';
+  }
+
+  @override
+  String lanSyncEntryPathRelaySemantics(String region, int ms) {
+    return '中繼 $region · $ms 毫秒';
+  }
+
+  @override
+  String get lanSyncEntryPathUnknownSemantics => '沒有目前測量';
+
+  @override
+  String get lanSyncEntryConnecting => '連線中';
+
+  @override
+  String get lanSyncEntryExchanging => '比對中';
+
+  @override
+  String get lanSyncEntryPreparing => '準備中';
+
+  @override
+  String get lanSyncEntrySending => '傳送中';
+
+  @override
+  String get lanSyncEntryReceiving => '接收中';
+
+  @override
+  String get lanSyncEntryFiles => '檔案';
+
+  @override
+  String get lanSyncEntryApplying => '套用中';
+
+  @override
+  String get lanSyncCancelling => '正在取消…';
+
+  @override
+  String get syncLogTabTitle => '同步';
+
+  @override
+  String get syncLogResultOk => '成功';
+
+  @override
+  String get syncLogResultCancelled => '已取消';
+
+  @override
+  String get syncLogResultUnreachable => '連不上';
+
+  @override
+  String get syncLogResultTimeout => '逾時';
+
+  @override
+  String get syncLogResultIdentity => '需重新配對';
+
+  @override
+  String get syncLogResultRefused => '被拒絕';
+
+  @override
+  String get syncLogResultFailed => '失敗';
+
+  @override
+  String get syncLogResultUnfinished => '未結束';
+
+  @override
+  String syncLogFoldCount(int count) {
+    return '× $count';
+  }
+
+  @override
+  String syncLogDurationSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String syncLogDurationMinutes(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String get syncLogFactStopped => '停在';
+
+  @override
+  String get syncLogFactKept => '保留';
+
+  @override
+  String get syncLogFactNext => '下一輪';
+
+  @override
+  String syncLogKeptConversations(int count) {
+    return '$count 個對話';
+  }
+
+  @override
+  String get syncLogKeptNothing => '沒有已確認的內容';
+
+  @override
+  String get syncLogNextRetry => '從游標重試';
+
+  @override
+  String get syncLogNextRepair => '重新配對後才能同步';
+
+  @override
+  String get syncLogNextNothing => '—';
+
+  @override
+  String get storageSpaceSubLogsSync => '同步日誌';
+
+  @override
+  String get syncLogFileChanged => '日誌已變更，點此重新載入';
+
+  @override
   String get lanSyncSyncNow => '立即同步';
 
   @override
@@ -61119,11 +61595,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String lanSyncPhaseFiles(Object done, Object total) {
-    return '正在下載檔案…（$done/$total）';
+    return '正在傳輸檔案…（$done/$total）';
   }
 
   @override
-  String get lanSyncPhaseFilesNoTotal => '正在下載檔案…';
+  String get lanSyncPhaseFilesNoTotal => '正在傳輸檔案…';
 
   @override
   String get lanSyncPhaseApplying => '正在套用變更…';
@@ -61215,6 +61691,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportBlobsMissing(Object n) {
     return '$n 個檔案在對方裝置上缺失';
+  }
+
+  @override
+  String get lanSyncReportCancelled => '同步已取消。已確認的進度會保留，未完成的部分下次繼續。';
+
+  @override
+  String lanSyncReportPushesFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個檔案未能傳送',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -61679,7 +62168,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get groupChatInvite => '邀請助手';
 
   @override
-  String get groupChatMaxTurnsSubtitle => '一則訊息最多由幾位成員回覆';
+  String get groupChatMaxTurnsSubtitle => '一輪最多可以產生幾條回覆';
 
   @override
   String get groupChatMaxTurnsTitle => '每輪最多發言';
@@ -62275,6 +62764,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get assistantHarnessTailcatPluginNote =>
       '透過外掛即可遠端存取：只需在 DeepSeek Harness 上安裝 @ds-hu/dsh-tailcat-remote，Cuplivo 就能開啟它的 WebUI，無需對外開放連接埠。';
+
+  @override
+  String get assistantHarnessOpen => '開啟 DeepSeek Harness';
+
+  @override
+  String get assistantHarnessCheckConnection => '檢查連線';
+
+  @override
+  String assistantHarnessLatencyMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get assistantHarnessPathDirect => '直連';
+
+  @override
+  String get assistantHarnessPathRelayed => '經中繼';
+
+  @override
+  String get assistantHarnessOffline => '無法連線';
+
+  @override
+  String get assistantHarnessAutoOpen => '啟動時開啟';
+
+  @override
+  String get assistantHarnessAutoOpenHelp =>
+      '啟動 Cuplivo 時直接開啟這個 DeepSeek Harness，而不是聊天列表。只能有一個助手這樣做。';
+
+  @override
+  String get assistantHarnessConnectionStatusTitle => '連線狀態';
 
   @override
   String get assistantHarnessTailcatScanButton => '掃描 QR Code';

@@ -534,6 +534,41 @@ void main() {
       },
     );
 
+    test(
+      'the walk publishes a frame per file, before and after each landing',
+      () async {
+        // The long landing this face can produce is thousands of files, one
+        // frame each. A total discovered mid-walk would grow under the user, so
+        // every frame carries the whole walk's denominator from the first file.
+        await putWorkspace('w1');
+        const one = WorkspaceFileStamp(size: 2, mtimeMs: 1000);
+        const two = WorkspaceFileStamp(size: 2, mtimeMs: 2000);
+        final frames = <(int, int, int)>[];
+
+        final outcome = await content.applyIncoming(
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+          mine: await content.snapshots(),
+          peerTables: const {
+            'w1': {'a.txt': one, 'dir/b.txt': two},
+          },
+          ledger: const {},
+          allowDeletes: true,
+          fetch: fetcher('xx'),
+          onProgress: (done, total, bytes) => frames.add((done, total, bytes)),
+        );
+
+        expect(outcome.filesLanded, 2);
+        expect(
+          frames,
+          [(0, 2, 0), (1, 2, 2), (1, 2, 2), (2, 2, 4)],
+          reason:
+              'an attempt frame and a settled frame per file, with the planned '
+              'total known from the start',
+        );
+      },
+    );
+
     test('a crafted path never reaches the disk', () async {
       await putWorkspace('w1');
       const advertised = WorkspaceFileStamp(size: 4, mtimeMs: 1000);

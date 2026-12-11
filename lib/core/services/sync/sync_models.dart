@@ -717,6 +717,11 @@ enum SyncFailureReason {
 /// `summary` is machine text built for logs.
 class SyncPeerReport {
   final bool success;
+
+  /// Whether the user stopped the session (see `SyncSessionReport.cancelled`).
+  /// Not a failure: the confirmed half was kept and the rest retries.
+  final bool cancelled;
+
   final int sent;
   final int received;
   final int upsertedMessages;
@@ -783,6 +788,13 @@ class SyncPeerReport {
   /// have.
   final int workspacesOmitted;
 
+  /// Files the peer asked for and this session could not deliver, split by kind.
+  /// Owed, not lost: the peer keeps the entry unadvanced and asks again next
+  /// session. Counted because a push that quietly did nothing used to be
+  /// indistinguishable from a session that sent everything.
+  final int workspacePushFailed;
+  final int blobsPushFailed;
+
   /// Business rows whose local version was replaced by the peer's newer row
   /// (slice 5): entities and synced preferences counted separately. "One
   /// number per face" — which row lost lives in the logs, not on the card.
@@ -817,6 +829,7 @@ class SyncPeerReport {
 
   const SyncPeerReport({
     required this.success,
+    this.cancelled = false,
     this.sent = 0,
     this.received = 0,
     this.upsertedMessages = 0,
@@ -838,6 +851,8 @@ class SyncPeerReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.workspacePushFailed = 0,
+    this.blobsPushFailed = 0,
     this.entityRowsLost = 0,
     this.preferencesLost = 0,
     this.conversationsWithDocumentsReplaced = 0,
@@ -848,6 +863,7 @@ class SyncPeerReport {
 
   Map<String, dynamic> toJson() => {
     'success': success,
+    if (cancelled) 'cancelled': true,
     'sent': sent,
     'received': received,
     'upserted': upsertedMessages,
@@ -869,6 +885,8 @@ class SyncPeerReport {
     'workspaceFilesMissing': workspaceFilesMissing,
     'workspaceFoldersKept': workspaceFoldersKept,
     'workspacesOmitted': workspacesOmitted,
+    if (workspacePushFailed > 0) 'workspacePushFailed': workspacePushFailed,
+    if (blobsPushFailed > 0) 'blobsPushFailed': blobsPushFailed,
     'entityRowsLost': entityRowsLost,
     'preferencesLost': preferencesLost,
     'conversationsWithDocumentsReplaced': conversationsWithDocumentsReplaced,
@@ -879,6 +897,7 @@ class SyncPeerReport {
 
   static SyncPeerReport fromJson(Map<String, dynamic> json) => SyncPeerReport(
     success: (json['success'] as bool?) ?? true,
+    cancelled: json['cancelled'] == true,
     sent: (json['sent'] as num?)?.toInt() ?? 0,
     received: (json['received'] as num?)?.toInt() ?? 0,
     upsertedMessages: (json['upserted'] as num?)?.toInt() ?? 0,
@@ -902,6 +921,8 @@ class SyncPeerReport {
         (json['workspaceFilesMissing'] as num?)?.toInt() ?? 0,
     workspaceFoldersKept: (json['workspaceFoldersKept'] as num?)?.toInt() ?? 0,
     workspacesOmitted: (json['workspacesOmitted'] as num?)?.toInt() ?? 0,
+    workspacePushFailed: (json['workspacePushFailed'] as num?)?.toInt() ?? 0,
+    blobsPushFailed: (json['blobsPushFailed'] as num?)?.toInt() ?? 0,
     entityRowsLost: (json['entityRowsLost'] as num?)?.toInt() ?? 0,
     preferencesLost: (json['preferencesLost'] as num?)?.toInt() ?? 0,
     conversationsWithDocumentsReplaced:

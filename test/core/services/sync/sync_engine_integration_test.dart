@@ -23,6 +23,7 @@ import 'package:Cuplivo/core/services/sync/sync_engine.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
+import 'package:Cuplivo/core/services/sync/sync_session_log.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
@@ -35,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../../support/sync_payload.dart';
+import 'sync_test_support.dart' show waitUntil;
 
 /// End-to-end sync over the tailcat transport seam: two independent databases,
 /// two device identities, one fake tailcat address each, plain HTTP inside a
@@ -207,8 +209,8 @@ class _FailApplyPlane extends SyncDataPlane {
 }
 
 /// A data plane that writes into the conversation being merged, at the moment
-/// the merge is entered: the window between the incoming payload's blob pull
-/// and the apply, where a real user edit lands.
+/// the merge is entered — once per session, which is enough for the window
+/// between the blob pull and the first apply.
 class _MidApplyWritePlane extends SyncDataPlane {
   _MidApplyWritePlane({
     required super.repository,
@@ -245,6 +247,155 @@ class _MidApplyWritePlane extends SyncDataPlane {
       composeDigest: composeDigest,
       cancelled: cancelled,
     );
+  }
+}
+
+/// A data plane that calls back before *every* push page's apply. The
+/// once-per-session variant above cannot hold the second page of a transfer,
+/// which is what the cancel test needs: page one must be acknowledged first.
+class _EveryApplyWritePlane extends SyncDataPlane {
+  _EveryApplyWritePlane({
+    required super.repository,
+    required super.chatService,
+    required super.businessRepository,
+    super.businessPreferences,
+    super.skillDirectories,
+    super.workspaceContent,
+    required super.blobPathResolver,
+    required this.writeBeforeApply,
+  });
+
+  final Future<void> Function(String conversationId) writeBeforeApply;
+
+  @override
+  Future<Map<String, SyncSubtreeApplyOutcome>> applySubtrees(
+    List<SyncSubtreePayload> subtrees, {
+    required String myDeviceId,
+    required String peerDeviceId,
+    required Map<String, Map<String, int>> checkpointRowsByConversation,
+    bool composeDigest = true,
+    bool Function()? cancelled,
+  }) async {
+    if (subtrees.isNotEmpty) {
+      await writeBeforeApply(subtrees.first.conversation['id'] as String);
+    }
+    return super.applySubtrees(
+      subtrees,
+      myDeviceId: myDeviceId,
+      peerDeviceId: peerDeviceId,
+      checkpointRowsByConversation: checkpointRowsByConversation,
+      composeDigest: composeDigest,
+      cancelled: cancelled,
+    );
+  }
+}
+
+/// A data plane that calls back before the first file a fetch beat serves.
+///
+/// The fetch beat publishes its phase frames inside the read loop, so gating
+/// before the first read is what lets a test cancel with the beat *mid-flight*:
+/// the frames that follow the cancel are the ones that used to overwrite the
+/// "cancelling" state.
+class _MidFetchPlane extends SyncDataPlane {
+  _MidFetchPlane({
+    required super.repository,
+    required super.chatService,
+    required super.businessRepository,
+    super.businessPreferences,
+    super.skillDirectories,
+    super.workspaceContent,
+    required super.blobPathResolver,
+    required this.beforeFirstRead,
+  });
+
+  final Future<void> Function(String conversationId) beforeFirstRead;
+  var _fired = false;
+
+  @override
+  Future<bool> isStreaming(String conversationId) async {
+    if (!_fired) {
+      _fired = true;
+      await beforeFirstRead(conversationId);
+    }
+    return super.isStreaming(conversationId);
+  }
+}
+
+/// A data plane whose workspace walk runs [onFrame] after every progress frame
+/// it publishes — the gap between two files, where the fake clock can be moved
+/// and the session swept. A walk that publishes nothing never calls it, which is
+/// exactly the silent landing the per-file frames exist to prevent.
+class _WalkFramesPlane extends SyncDataPlane {
+  _WalkFramesPlane({
+    required super.repository,
+    required super.chatService,
+    required super.businessRepository,
+    super.businessPreferences,
+    super.skillDirectories,
+    super.workspaceContent,
+    required super.blobPathResolver,
+    required this.onFrame,
+  });
+
+  final void Function(int done, int total) onFrame;
+
+  @override
+  Future<WorkspaceContentOutcome> applyWorkspaceContent({
+    required String myDeviceId,
+    required String peerDeviceId,
+    required List<WorkspaceContentSnapshot> mine,
+    required SyncWorkspaceFileTables peerTables,
+    required Map<String, Map<String, SyncAgreedFile>> ledger,
+    required bool allowDeletes,
+    WorkspaceFileFetcher? fetch,
+    bool Function()? cancelled,
+    void Function(int done, int total, int bytes)? onProgress,
+  }) => super.applyWorkspaceContent(
+    myDeviceId: myDeviceId,
+    peerDeviceId: peerDeviceId,
+    mine: mine,
+    peerTables: peerTables,
+    ledger: ledger,
+    allowDeletes: allowDeletes,
+    fetch: fetch,
+    cancelled: cancelled,
+    onProgress: (done, total, bytes) {
+      onProgress?.call(done, total, bytes);
+      onFrame(done, total);
+    },
+  );
+}
+
+/// A data plane that stops the *first* manifest build until [gate] completes.
+///
+/// The initiator round builds its manifest before it says hello, so this holds
+/// the round in `_initiatorRounds` after a peer hello has superseded it — the
+/// window `cancelSession` has to read correctly. The hello handler's own
+/// manifest build is the second call and is not gated.
+class _GateFirstManifestPlane extends SyncDataPlane {
+  _GateFirstManifestPlane({
+    required super.repository,
+    required super.chatService,
+    required super.businessRepository,
+    super.businessPreferences,
+    super.skillDirectories,
+    super.workspaceContent,
+    required super.blobPathResolver,
+    required this.gate,
+  });
+
+  final Future<void> Function() gate;
+  var _fired = false;
+
+  @override
+  Future<SyncManifest> buildManifest({
+    Set<String> withheldKeys = const {},
+  }) async {
+    if (!_fired) {
+      _fired = true;
+      await gate();
+    }
+    return super.buildManifest(withheldKeys: withheldKeys);
   }
 }
 
@@ -506,6 +657,62 @@ class _LoopbackTransport implements SyncTransport {
       paths[address] ?? const SyncTunnelPath(isDirect: true, latencyMs: 7);
 }
 
+class _EndedRecord {
+  const _EndedRecord({
+    required this.trace,
+    required this.report,
+    required this.phases,
+    required this.stoppedAt,
+  });
+
+  final SyncSessionTrace trace;
+  final SyncSessionReport report;
+  final Map<SyncSessionPhase, Duration> phases;
+  final SyncSessionPhase? stoppedAt;
+}
+
+/// A logger that keeps what the engine handed it, so a test can assert the
+/// record the file would receive without writing one.
+class _RecordingSessionLogger implements SyncSessionLogger {
+  final List<SyncSessionTrace> starts = [];
+  final List<_EndedRecord> ends = [];
+  final List<String> failures = [];
+
+  @override
+  void started(SyncSessionTrace trace) => starts.add(trace);
+
+  @override
+  void ended(
+    SyncSessionTrace trace, {
+    required SyncSessionReport report,
+    required Map<SyncSessionPhase, Duration> phases,
+    required SyncSessionPhase? stoppedAt,
+    required DateTime at,
+  }) {
+    ends.add(
+      _EndedRecord(
+        trace: trace,
+        report: report,
+        phases: phases,
+        stoppedAt: stoppedAt,
+      ),
+    );
+  }
+
+  @override
+  void failed({
+    required String peerId,
+    required String peerName,
+    required String reason,
+    required DateTime at,
+  }) {
+    failures.add(reason);
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
 /// One device: its own sync directory, database, chat and business stores, and
 /// its own listener.
 class _Side {
@@ -517,8 +724,10 @@ class _Side {
     this.workspaceMaxFiles = kMaxWorkspaceFiles,
     this.workspaceMaxLedgerEntries = kMaxWorkspaceLedgerEntries,
     this.yieldedSessionTtl = SyncEngine.kYieldedSessionTtl,
+    this.sessionStallWindow,
     this.pageBytes = kSyncPageBytes,
     this.now,
+    this.sessionLog,
   });
 
   final String label;
@@ -558,6 +767,11 @@ class _Side {
   /// session's clock move *time*, which is what the rule is defined by.
   final Duration sessionIdleTtl = SyncEngine.kSessionIdleTtl;
 
+  /// One whole session's budget — the production value, shrunk by the test that
+  /// proves the backstop without waiting an hour for it. Null means the
+  /// production [kSyncSessionDeadline].
+  final Duration? sessionStallWindow;
+
   /// This side's page budget — the production value,
   /// shrunk by the budget tests so a conversation of a few kilobytes is "too
   /// large to push" instead of a fixture of tens of megabytes.
@@ -566,6 +780,11 @@ class _Side {
   /// This side's wall clock, when a test needs to move time instead of waiting
   /// for it. Null means the production `DateTime.now`.
   final DateTime Function()? now;
+
+  /// Where sessions are recorded; null means logging off, which is what most
+  /// tests want (no file on disk), and the tests that assert the record hand in
+  /// a recorder.
+  final SyncSessionLogger? sessionLog;
 
   late final Directory dir;
   late final AppDatabase database;
@@ -596,6 +815,11 @@ class _Side {
   /// panel from re-reading every peer record per file.
   int stateChanges = 0;
   int progressChanges = 0;
+
+  /// Every progress frame this side published, in order. The map is overwritten
+  /// by design, so a test that needs to know what a *later* beat published (the
+  /// cancelled flag surviving a fetch beat's own frames) reads this history.
+  final List<MapEntry<String, SyncSessionProgress>> progressFrames = [];
 
   /// This side's managed file root: `kelivo-file:///<rel>` resolves under it.
   /// One test process hosts both peers, so the sandbox resolver's single
@@ -717,6 +941,10 @@ class _Side {
     Directory root, {
     Future<void> Function(String conversationId)? midPushWrite,
     Future<void> Function(String conversationId)? midApplyWrite,
+    Future<void> Function(String conversationId)? midApplyWriteEvery,
+    Future<void> Function(String conversationId)? midFetchRead,
+    void Function(int done, int total)? midWalkFrame,
+    Future<void> Function()? firstManifestGate,
     Future<void> Function()? vanishBlob,
     _ApplyCounter? failApply,
     String? failApplyConversation,
@@ -803,6 +1031,50 @@ class _Side {
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
+        : midApplyWriteEvery != null
+        ? _EveryApplyWritePlane(
+            repository: repository,
+            chatService: chatService,
+            businessRepository: businessRepository,
+            businessPreferences: businessPreferences,
+            skillDirectories: skillDirectories,
+            workspaceContent: workspaceContent,
+            blobPathResolver: resolveBlob,
+            writeBeforeApply: midApplyWriteEvery,
+          )
+        : midFetchRead != null
+        ? _MidFetchPlane(
+            repository: repository,
+            chatService: chatService,
+            businessRepository: businessRepository,
+            businessPreferences: businessPreferences,
+            skillDirectories: skillDirectories,
+            workspaceContent: workspaceContent,
+            blobPathResolver: resolveBlob,
+            beforeFirstRead: midFetchRead,
+          )
+        : midWalkFrame != null
+        ? _WalkFramesPlane(
+            repository: repository,
+            chatService: chatService,
+            businessRepository: businessRepository,
+            businessPreferences: businessPreferences,
+            skillDirectories: skillDirectories,
+            workspaceContent: workspaceContent,
+            blobPathResolver: resolveBlob,
+            onFrame: midWalkFrame,
+          )
+        : firstManifestGate != null
+        ? _GateFirstManifestPlane(
+            repository: repository,
+            chatService: chatService,
+            businessRepository: businessRepository,
+            businessPreferences: businessPreferences,
+            skillDirectories: skillDirectories,
+            workspaceContent: workspaceContent,
+            blobPathResolver: resolveBlob,
+            gate: firstManifestGate,
+          )
         : craftedBlobs != null
         ? _CraftedBlobPlane(
             repository: repository,
@@ -873,13 +1145,20 @@ class _Side {
       dataPlane: dataPlane,
       transport: _tunnel,
       onStateChanged: () => stateChanges++,
-      onProgressChanged: () => progressChanges++,
+      onProgressChanged: () {
+        progressChanges++;
+        for (final entry in engine.sessionProgress.entries) {
+          progressFrames.add(MapEntry(entry.key, entry.value));
+        }
+      },
       // The responder's counterpart to the report `syncWithPeer` returns: what
       // *this* device moved while answering the peer's session. Kept so a test
       // can read the card the answering side would show, summary included.
       onResponderSession: (peer, report) => responderReport = report,
+      sessionLog: sessionLog,
       yieldedSessionTtl: yieldedSessionTtl,
       sessionIdleTtl: sessionIdleTtl,
+      sessionStallWindow: sessionStallWindow ?? kSyncSessionStallWindow,
       pageBytes: pageBytes,
       now: now,
       clockUs: () => DateTime.now().microsecondsSinceEpoch + clockOffsetUs,
@@ -2044,6 +2323,73 @@ void main() {
     expect(again, isA<SyncHello>());
   });
 
+  test(
+    'cancelSession stops the live session, not the round the hello superseded',
+    () async {
+      // The state is one instant wide and real: the peer's hello supersedes this
+      // device's unanswered dial, installs the answered session, and the old
+      // round sits in `_initiatorRounds` until its socket unwinds. The cancel
+      // button belongs to the live session. Reading the round first cancelled a
+      // dead round, marked nothing, and returned true while the live session ran.
+      final gate = Completer<void>();
+      final insideManifest = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(
+        root,
+        firstManifestGate: () {
+          insideManifest.complete();
+          return gate.future;
+        },
+      );
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final silent = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final dialTarget = _routeTo(
+        await a.peer(b),
+        fakeTailcatAddress('silent-cancel'),
+      );
+      _tunnel.ports[dialTarget.address] = silent.port;
+      final pending = a.engine.syncWithPeer(dialTarget);
+      await insideManifest.future;
+      expect(
+        await a.engine.handleHello(
+          b.identity.deviceId,
+          SyncHello(
+            protocolVersion: kSyncProtocolVersion,
+            schemaVersion: b.dataPlane.schemaVersion,
+            deviceId: b.identity.deviceId,
+            deviceName: b.label,
+            platform: 'test',
+            manifest: await b.dataPlane.buildManifest(),
+          ),
+          admission: a.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      expect(a.engine.hasResponderSession(b.identity.deviceId), isTrue);
+      expect(a.engine.sessionProgress[b.identity.deviceId], isNotNull);
+
+      // The round is still in the map — the gate holds it past the hello that
+      // superseded it — so this is the exact instant the cancel must read the
+      // session first.
+      expect(await a.engine.cancelSession(b.identity.deviceId), isTrue);
+      expect(
+        a.engine.hasResponderSession(b.identity.deviceId),
+        isFalse,
+        reason: 'the live session was the one cancelled, not the dead round',
+      );
+      expect(a.engine.sessionProgress[b.identity.deviceId], isNull);
+
+      gate.complete();
+      await silent.close(force: true);
+      final yielded = await pending;
+      expect(yielded.refusal, SyncRefusalReason.superseded);
+    },
+  );
+
   test('a crossing dial leaves no pair stuck on busy', () async {
     // Both devices decide to sync in the same moment. Each one's hello lands
     // while its own round is still unanswered, so each yields and answers —
@@ -2112,6 +2458,15 @@ void main() {
         isA<SyncHello>(),
       );
 
+      // Each answered session owns the progress entry the other side's round
+      // started. One entry, and it is not a cancelled one.
+      for (final side in [a, b]) {
+        final peerId = side == a ? b.identity.deviceId : a.identity.deviceId;
+        final progress = side.engine.sessionProgress[peerId];
+        expect(progress, isNotNull);
+        expect(progress!.cancelling, isFalse);
+      }
+
       // Neither client survives the yield, so both rounds end superseded. The
       // silent listeners are closed first: that settles the two pending
       // requests now instead of leaving them to their own deadline, and it
@@ -2121,6 +2476,16 @@ void main() {
       await silentForB.close(force: true);
       expect((await pendingA).refusal, SyncRefusalReason.superseded);
       expect((await pendingB).refusal, SyncRefusalReason.superseded);
+      // The superseded rounds unwound; their `finally` must not have taken the
+      // answered sessions' progress with them.
+      for (final side in [a, b]) {
+        final peerId = side == a ? b.identity.deviceId : a.identity.deviceId;
+        expect(
+          side.engine.sessionProgress[peerId],
+          isNotNull,
+          reason: 'the answered session still owns the entry',
+        );
+      }
       expect(
         (await a.engine.syncWithPeer(await a.peer(b))).refusal,
         SyncRefusalReason.busy,
@@ -2276,8 +2641,10 @@ void main() {
       reason: 'B is inside the push beat this test is about',
     );
 
-    // The push has now been running for longer than the whole idle window.
-    clock = clock.add(const Duration(minutes: 3));
+    // Not three minutes: the whole stall window plus a minute. The idle rule
+    // and the stall rule both have to spare a beat in flight — this one proves
+    // the stall rule does, because three minutes only ever proved the idle one.
+    clock = clock.add(kSyncSessionStallWindow + const Duration(minutes: 1));
     final peer = await b.peer(a);
     await _repointToDead(peer, b);
     final round = await b.engine.syncWithPeer(peer);
@@ -2285,7 +2652,7 @@ void main() {
     expect(
       b.engine.hasResponderSession(a.identity.deviceId),
       isTrue,
-      reason: 'a beat in flight is activity, not idleness',
+      reason: 'a beat in flight is activity, not a stalled session',
     );
     expect(round.refusal, SyncRefusalReason.busy);
 
@@ -2296,6 +2663,67 @@ void main() {
     expect(report.success, isTrue, reason: report.summary);
     expect(b.engine.hasResponderSession(a.identity.deviceId), isFalse);
   });
+
+  test(
+    'a workspace walk that keeps publishing frames survives a stall sweep',
+    () async {
+      // The walk is the one beat whose work is thousands of small files: one
+      // frame per file, and between two frames the clock can cross the stall
+      // window. This is the long landing the per-file frames were added for —
+      // the sweep must see a session that is moving, not silence.
+      var clock = DateTime(2026, 1, 1, 12);
+      final a = _Side('a');
+      final b = _Side(
+        'b',
+        sessionStallWindow: const Duration(minutes: 5),
+        now: () => clock,
+      );
+      await a.start(root);
+      await b.start(
+        root,
+        midWalkFrame: (done, total) {
+          // Four minutes elapse between two files, then the sweep asks whether
+          // the session published anything: the frame that just went out is the
+          // answer, and the walk stays alive file after file even as its total
+          // age passes the window many times.
+          clock = clock.add(const Duration(minutes: 4));
+          b.engine.sweepSessions();
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _putWorkspace(a, id: 'w1', kind: 'managed');
+      for (var i = 0; i < 14; i++) {
+        await a.putWorkspaceFile(
+          'w1',
+          'f$i.txt',
+          'bytes $i',
+          mtimeMs: 1000000 + i,
+        );
+      }
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      final frames = [
+        for (final entry in b.progressFrames)
+          if (entry.value.phase == SyncSessionPhase.files) entry.value,
+      ];
+      expect(frames, isNotEmpty, reason: 'a long walk must not be silent');
+      expect(
+        frames.where((frame) => frame.total == 14).map((frame) => frame.done),
+        contains(14),
+        reason: 'one frame per file, and the last frame counts the last file',
+      );
+      expect(
+        clock.difference(DateTime(2026, 1, 1, 12)),
+        greaterThan(const Duration(minutes: 50)),
+        reason: 'the transfer ran past the production stall window',
+      );
+      expect(await b.workspaceFileContent('w1', 'f13.txt'), 'bytes 13');
+      expect(b.engine.sessionProgress, isEmpty);
+    },
+  );
 
   test('a replaced database makes the peer re-send, not delete', () async {
     // A restore (or an overwrite import) replaces the local history wholesale.
@@ -6663,7 +7091,7 @@ void main() {
       dataPlane: a.dataPlane,
       transport: _tunnel,
       onStateChanged: () {
-        final progress = engine.initiatorProgress[b.identity.deviceId];
+        final progress = engine.sessionProgress[b.identity.deviceId];
         if (progress != null) seen.add(progress.phase);
       },
     );
@@ -6683,7 +7111,7 @@ void main() {
       reason: 'the card names the beat instead of showing a bare spinner',
     );
     expect(
-      engine.initiatorProgress,
+      engine.sessionProgress,
       isEmpty,
       reason: 'progress lives exactly as long as the session',
     );
@@ -6743,4 +7171,617 @@ void main() {
       );
     },
   );
+
+  // ---- S1/S2a/S3a: honest beats, a called side that shows them, a way out ----
+
+  test(
+    'a page counts its bytes before the peer acknowledges it, and the called '
+    'side publishes its own beat',
+    () async {
+      final entered = Completer<void>();
+      final gate = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWrite: (conversationId) async {
+          if (!entered.isCompleted) entered.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await entered.future;
+
+      // The responder is inside the apply and has not sent its acknowledgement,
+      // so this is exactly the state the issue reports as "sending 0 B": the
+      // page is on the wire but nothing has come back.
+      final mine = a.engine.sessionProgress[b.identity.deviceId];
+      expect(mine, isNotNull);
+      expect(mine!.phase, SyncSessionPhase.sending);
+      expect(
+        mine.bytes,
+        greaterThan(0),
+        reason:
+            'the page is measured when it is encoded, not when the peer '
+            'answers — waiting for the ack is what printed 0 B for minutes',
+      );
+      expect(
+        mine.done,
+        0,
+        reason: 'the acknowledgement is what marks the conversation complete',
+      );
+      expect(mine.startedAt, isNotNull);
+
+      // The called side has a beat of its own while it applies the push: this
+      // is the desktop that used to sit silent while the phone pushed.
+      final theirs = b.engine.sessionProgress[a.identity.deviceId];
+      expect(theirs, isNotNull);
+      expect(theirs!.phase, SyncSessionPhase.receiving);
+      expect(
+        theirs.total,
+        1,
+        reason: "the caller's plan says how many conversations it will push",
+      );
+
+      gate.complete();
+      final report = await round;
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        a.engine.sessionProgress,
+        isEmpty,
+        reason: 'a beat lives exactly as long as the session',
+      );
+      expect(b.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test(
+    'cancelling keeps the acknowledged page, ends in under a second, and the '
+    'next session finishes the transfer',
+    () async {
+      var applies = 0;
+      final firstPageApplied = Completer<void>();
+      final secondPageEntered = Completer<void>();
+      final holdSecondPage = Completer<void>();
+      final recorder = _RecordingSessionLogger();
+      final a = _Side('a', pageBytes: 1200, sessionLog: recorder);
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWriteEvery: (conversationId) async {
+          applies++;
+          if (applies == 1 && !firstPageApplied.isCompleted) {
+            firstPageApplied.complete();
+          }
+          if (applies == 2) {
+            if (!secondPageEntered.isCompleted) secondPageEntered.complete();
+            await holdSecondPage.future;
+          }
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(
+        a,
+        id: 'conv-a',
+        contents: [for (var i = 0; i < 24; i++) 'message $i ${'x' * 120}'],
+      );
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await firstPageApplied.future;
+      await secondPageEntered.future;
+
+      final watch = Stopwatch()..start();
+      expect(await a.engine.cancelSession(b.identity.deviceId), isTrue);
+      final report = await round.timeout(const Duration(seconds: 5));
+      watch.stop();
+
+      expect(report.cancelled, isTrue);
+      expect(report.success, isFalse);
+      expect(report.failure, isNull, reason: 'a cancel is not a failure');
+      expect(
+        report.conversationsSent,
+        1,
+        reason: 'the acknowledged page is a conversation this session moved',
+      );
+      // The log's ended line is the report: it must carry the same fact. The
+      // zeroed report used to print "stopped in sending" and "kept nothing" in
+      // one row, while the checkpoint below proves a page crossed.
+      expect(recorder.ends, hasLength(1));
+      final cancelledEnd = recorder.ends.single;
+      expect(cancelledEnd.report.cancelled, isTrue);
+      expect(cancelledEnd.report.conversationsSent, 1);
+      expect(
+        cancelledEnd.report.conversationsReceived,
+        0,
+        reason: 'the fetch beat never ran, so nothing incoming crossed',
+      );
+      expect(
+        watch.elapsed,
+        lessThan(const Duration(seconds: 2)),
+        reason:
+            'the cancel must break the nearest await, not wait the beat out',
+      );
+      expect(a.engine.sessionProgress, isEmpty);
+      expect(
+        a.engine.sessionProgress[b.identity.deviceId],
+        isNull,
+        reason: 'the busy state is derived from the same entry',
+      );
+
+      // The acknowledged page is in the checkpoint: the next session resumes
+      // from the cursor instead of re-sending from page one.
+      final checkpoint = await a.store.loadCheckpoint(b.identity.deviceId);
+      final entry = checkpoint.conversations['conv-a'];
+      expect(
+        entry,
+        isNotNull,
+        reason: 'the acked page was written on the way out',
+      );
+      expect(entry!.cursor, isNotNull);
+      expect(entry.cursor!.sending, isTrue);
+      expect(entry.cursor!.after, isNotNull);
+      expect(entry.rows, isNotEmpty);
+
+      // The page in flight was never acknowledged, so the next round sends it
+      // again and the transfer completes.
+      holdSecondPage.complete();
+      final resumed = await a.engine.syncWithPeer(await a.peer(b));
+      expect(resumed.success, isTrue, reason: resumed.summary);
+      expect(await _messageIds(b, 'conv-a'), hasLength(24));
+    },
+  );
+
+  test(
+    'a session that goes silent for its stall window ends as a timeout',
+    () async {
+      final a = _Side(
+        'a',
+        sessionStallWindow: const Duration(milliseconds: 400),
+      );
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+      // An address that accepts the tunnel and never answers the hello: the one
+      // shape no per-await deadline catches before its own minute, and the shape
+      // a wedged peer leaves behind.
+      final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final silentAddress = fakeTailcatAddress('silent');
+      _tunnel.ports[silentAddress] = silent.port;
+      await a.store.savePeer(_routeTo(await a.peer(b), silentAddress));
+
+      final watch = Stopwatch()..start();
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      watch.stop();
+      await silent.close();
+
+      expect(report.success, isFalse);
+      expect(report.cancelled, isFalse);
+      expect(report.failure, SyncFailureReason.timeout);
+      expect(
+        watch.elapsed,
+        lessThan(const Duration(seconds: 10)),
+        reason:
+            'the whole-session timer, not the 60 s hello deadline, ended it',
+      );
+      expect(
+        a.engine.sessionProgress,
+        isEmpty,
+        reason: 'the busy state is cleared by the session\'s own finally',
+      );
+      expect(
+        a.engine.sessionProgress[b.identity.deviceId],
+        isNull,
+        reason: 'a budget expiry must not leave the peer looking busy',
+      );
+    },
+  );
+
+  test('the called side can cancel, says "cancelling" while its beat finishes, '
+      'and both ends report a cancellation', () async {
+    final gate = Completer<void>();
+    final insideBeat = Completer<void>();
+    final a = _Side('a');
+    final b = _Side('b');
+    await a.start(root);
+    await b.start(
+      root,
+      midApplyWrite: (conversationId) {
+        if (!insideBeat.isCompleted) insideBeat.complete();
+        return gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await insideBeat.future;
+    expect(
+      b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+      isFalse,
+      reason: 'the beat is running normally before the user stops it',
+    );
+
+    expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+    final cancelling = b.engine.sessionProgress[a.identity.deviceId];
+    expect(cancelling, isNotNull);
+    expect(
+      cancelling!.cancelling,
+      isTrue,
+      reason: 'the engine state drives the "cancelling" line, not a timer',
+    );
+
+    // The in-flight apply is not interruptible; releasing it lets the beat
+    // end, which is the moment the called side finalizes the session.
+    gate.complete();
+    await waitUntil(
+      () async => b.engine.sessionProgress[a.identity.deviceId] == null,
+      what: 'the cancelled answering session to be finalized',
+    );
+    await waitUntil(
+      () async =>
+          (await b.store.findPeer(
+            a.identity.deviceId,
+          ))?.lastReport?.cancelled ==
+          true,
+      what: "the called side's cancelled report to be written",
+    );
+
+    final report = await round.timeout(const Duration(seconds: 10));
+    expect(
+      report.cancelled,
+      isTrue,
+      reason:
+          'the initiator is told sync_session_cancelled, so it reports a '
+          'cancellation instead of a failure',
+    );
+    expect(report.failure, isNull);
+    expect(a.engine.sessionProgress, isEmpty);
+  });
+
+  test(
+    'a cancel inside the fetch beat keeps the cancelling frame and records no '
+    'success',
+    () async {
+      final insideFetch = Completer<void>();
+      final gate = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midFetchRead: (_) async {
+          insideFetch.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+      await _seedConversation(a, id: 'conv-b', contents: ['second']);
+      // The initiator only fetches when the peer has something it lacks; one
+      // conversation on the answering side is what makes the fetch beat happen
+      // at all (and therefore what the gate below can hold).
+      await _seedConversation(b, id: 'conv-from-b', contents: ['from b']);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await insideFetch.future;
+      final frameMark = b.progressFrames.length;
+
+      expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+      expect(
+        b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+        isTrue,
+        reason: 'the user stopped it while the fetch beat was in flight',
+      );
+
+      gate.complete();
+      final report = await round.timeout(const Duration(seconds: 10));
+
+      // The fetch beat keeps publishing phase frames after the cancel (one per
+      // conversation, then `applying`). Every one of them must still say
+      // "cancelling": a plain frame here is the button coming back to life.
+      final afterCancel = b.progressFrames
+          .skip(frameMark)
+          .where((entry) => entry.key == a.identity.deviceId)
+          .toList();
+      expect(afterCancel, isNotEmpty);
+      expect(
+        afterCancel.every((entry) => entry.value.cancelling),
+        isTrue,
+        reason: 'a later beat may not overwrite the cancelled state',
+      );
+
+      expect(report.cancelled, isTrue);
+      expect(report.failure, isNull);
+      await waitUntil(
+        () async =>
+            (await b.store.findPeer(
+              a.identity.deviceId,
+            ))?.lastReport?.cancelled ==
+            true,
+        what: "the called side's cancelled report",
+      );
+      final peerAtB = await b.store.findPeer(a.identity.deviceId);
+      expect(
+        peerAtB?.lastSyncedAt,
+        isNull,
+        reason: 'a cancelled fetch must not advance the last-synced stamp',
+      );
+      expect(
+        (await a.store.findPeer(b.identity.deviceId))?.lastSyncedAt,
+        isNull,
+      );
+      expect(b.engine.sessionProgress[a.identity.deviceId], isNull);
+    },
+  );
+
+  test(
+    'the stall sweep spares a beat in flight, however stale its last frame',
+    () async {
+      final insideApply = Completer<void>();
+      final gate = Completer<void>();
+      var clock = DateTime(2026, 12, 10, 9);
+      final a = _Side('a');
+      final b = _Side(
+        'b',
+        sessionStallWindow: const Duration(minutes: 5),
+        now: () => clock,
+      );
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWrite: (_) async {
+          insideApply.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await insideApply.future;
+      // The session's last frame was the apply beat's start, now older than the
+      // stall window. The beat is still in flight, so the backstop must spare it:
+      // a handler inside a transaction is the one state the rule cannot judge —
+      // the request's own admission is what ends it.
+      clock = clock.add(const Duration(minutes: 6));
+      b.engine.sweepSessions();
+      expect(b.engine.hasResponderSession(a.identity.deviceId), isTrue);
+      expect(b.engine.sessionProgress[a.identity.deviceId], isNotNull);
+
+      // The beat finishes and the fetch beat closes the session: what the sweep
+      // spared is not left behind, and the pair is free for the next round.
+      gate.complete();
+      final report = await round.timeout(const Duration(seconds: 10));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(b.engine.sessionProgress, isEmpty);
+      final again = await b.engine
+          .syncWithPeer(await b.peer(a))
+          .timeout(const Duration(seconds: 20));
+      expect(again.success, isTrue, reason: again.summary);
+    },
+  );
+
+  test(
+    'a session that keeps publishing outlives the old whole-session budget',
+    () async {
+      // The axis under test: staleness, not total length. Every push page
+      // advances the fake clock by four minutes and publishes a frame; the
+      // session's age passes the old 66-minute budget while no gap ever reaches
+      // the five-minute stall window. A sweep keyed on `startedAt` would drop
+      // this session on the second page and fail the sync.
+      var clock = DateTime(2026, 12, 10, 10);
+      final a = _Side('a');
+      final b = _Side(
+        'b',
+        sessionStallWindow: const Duration(minutes: 5),
+        now: () => clock,
+      );
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWriteEvery: (_) async {
+          clock = clock.add(const Duration(minutes: 4));
+          b.engine.sweepSessions();
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      for (var i = 0; i < 20; i++) {
+        await _seedConversation(
+          a,
+          id: 'conv-${i.toString().padLeft(2, '0')}',
+          contents: ['message $i'],
+        );
+      }
+
+      final report = await a.engine
+          .syncWithPeer(await a.peer(b))
+          .timeout(const Duration(seconds: 60));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        clock.difference(DateTime(2026, 12, 10, 10)),
+        greaterThan(const Duration(minutes: 66)),
+        reason: 'the session was longer than the old cap and still completed',
+      );
+      expect(b.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test(
+    'the answering side sweeps an idle session, and the pair recovers',
+    () async {
+      var clock = DateTime(2026, 12, 10, 12);
+      final a = _Side('a', now: () => clock);
+      final b = _Side('b', now: () => clock);
+      await a.start(root);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final hello = SyncHello(
+        protocolVersion: kSyncProtocolVersion,
+        schemaVersion: a.dataPlane.schemaVersion,
+        deviceId: a.identity.deviceId,
+        deviceName: a.label,
+        platform: 'test',
+        manifest: await a.dataPlane.buildManifest(),
+      );
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          hello,
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      expect(b.engine.hasResponderSession(a.identity.deviceId), isTrue);
+
+      // Nothing drives the session; the idle window is the only thing that can end
+      // it. Time is moved, not waited out.
+      clock = clock.add(const Duration(minutes: 5));
+      b.engine.sweepSessions();
+      expect(b.engine.hasResponderSession(a.identity.deviceId), isFalse);
+      expect(b.engine.sessionProgress, isEmpty);
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+    },
+  );
+
+  test(
+    'a workspace file that vanished before the ack is counted as a failed push',
+    () async {
+      final inside = Completer<void>();
+      final gate = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(root);
+      await b.start(
+        root,
+        midApplyWrite: (_) async {
+          inside.complete();
+          await gate.future;
+        },
+      );
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+      await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+      await _putWorkspace(a, id: 'w1', kind: 'managed');
+      await a.putWorkspaceFile('w1', 'a.txt', 'aa', mtimeMs: 1000000);
+      // The peer cannot dial back: the push fallback is the only route the file
+      // could take, and the file disappears between the push and the ack that asks
+      // for it.
+      await _repointToDead(await b.peer(a), b);
+
+      final round = a.engine.syncWithPeer(await a.peer(b));
+      await inside.future;
+      await a.removeWorkspaceFile('w1', 'a.txt');
+      gate.complete();
+      final report = await round.timeout(const Duration(seconds: 20));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        report.workspacePushFailed,
+        1,
+        reason: 'the ack asked for a file this device could no longer serve',
+      );
+      expect(await b.workspaceFileContent('w1', 'a.txt'), isNull);
+    },
+  );
+
+  test('a cancelled session records the phase it stopped in', () async {
+    final recorder = _RecordingSessionLogger();
+    final inside = Completer<void>();
+    final gate = Completer<void>();
+    final a = _Side('a');
+    final b = _Side('b', sessionLog: recorder);
+    await a.start(root);
+    await b.start(
+      root,
+      midFetchRead: (_) async {
+        inside.complete();
+        await gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+    await _seedConversation(b, id: 'conv-b', contents: ['from b']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await inside.future;
+    await b.engine.cancelSession(a.identity.deviceId);
+    gate.complete();
+    await round.timeout(const Duration(seconds: 10));
+    await waitUntil(
+      () async => recorder.ends.isNotEmpty,
+      what: 'the answering session\'s ended record',
+    );
+    // `ended` is written before the report is, and the rest of the finalize is
+    // a fire-and-forget tail `_endBeat` cannot await. A test that stopped at
+    // the log record would let teardown delete the store while the peer-record
+    // write was still in flight — the CI failure this case started as. Wait for
+    // the record itself: it is the last write of the chain.
+    await waitUntil(
+      () async =>
+          (await b.store.findPeer(
+            a.identity.deviceId,
+          ))?.lastReport?.cancelled ==
+          true,
+      what: 'the cancelled session\'s report to reach the peer record',
+    );
+
+    expect(recorder.starts, hasLength(1));
+    expect(recorder.ends, hasLength(1));
+    final end = recorder.ends.single;
+    expect(end.report.cancelled, isTrue);
+    expect(
+      end.stoppedAt,
+      isNotNull,
+      reason: 'the detail page\'s "stopped at" fact reads this',
+    );
+    final total = end.phases.values.fold(
+      Duration.zero,
+      (sum, phase) => sum + phase,
+    );
+    expect(
+      total,
+      greaterThan(Duration.zero),
+      reason: 'the phase bar needs measured time, not zeros',
+    );
+  });
+
+  test('a refused hello is a folded attempt, not a session', () async {
+    final recorder = _RecordingSessionLogger();
+    final a = _Side('a', sessionLog: recorder);
+    final b = _Side('b', newerSchema: true);
+    await a.start(root);
+    await b.start(root);
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+    expect(report.refusal, SyncRefusalReason.peerSchemaNewer);
+    expect(
+      recorder.starts,
+      isEmpty,
+      reason: 'the trace opens only after the schema gate',
+    );
+    expect(recorder.ends, isEmpty);
+    expect(recorder.failures, [SyncLogResult.refused]);
+  });
 }

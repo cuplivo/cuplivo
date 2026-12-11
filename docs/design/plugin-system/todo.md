@@ -338,8 +338,8 @@
 
 | | |
 |---|---|
-| 状态 | 未开始；**只有设计，没有实现**。U-Creator 定过「4 个工具 + 提示注入，关掉就不污染上下文」，但仓库里只有 `skill-creator` 与 `visualize` 两个 skill，没有 plugin-creator；`creator-mode.md` 是 Lua 时代写的 |
-| 下一步 | ① 按 WebView 重写 `creator-mode.md`（清单、文档、桥、GenUI 各一份最小示例）；② 4 个工具：列出已装插件、读一个插件的文件、写/改文件、校验清单；③ 一个本地工具开关，关掉时这 4 个工具与提示都不出现 |
+| 状态 | **设计稿已出**（2026-12-11，[`creator-tools.md`](creator-tools.md)）；未写码。四个工具＝`plugin_new`（新建）/ `plugin_write`（写文件）/ `plugin_try`（试一下）/ `plugin_install`（装进 Cuplivo），一份约 760 tokens 的提示，草稿在 `<appData>/plugin-drafts/` 绝不进列表；Lua 时代的 `creator-mode.md` 作废 |
+| 下一步 | 先定开关的 UI（本地工具列表那一行长什么样）→ 按 `creator-tools.md` §7 的顺序落地：草稿与写文件 → 试跑（一次性运行时 + 拍平 + 10 秒 kill）→ 安装卡 → 开关与提示注入 |
 | 验收 | 关着时上下文里没有任何 creator 提示；打开后 AI 能新建一个只含 `plugin.json` + `main.js` 的插件并通过 E1 装上 |
 | 出处 | `rounds/decisions.md` U-Creator；`docs/design/plugin-system/creator-mode.md`（旧版） |
 

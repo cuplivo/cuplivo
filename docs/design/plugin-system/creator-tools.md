@@ -1,0 +1,299 @@
+# E3｜插件创作工具：给模型的一套小工具
+
+> **状态：设计稿，未实现。** 定过的照办：`rounds/decisions.md` 的 **U-Creator（rev3）**——
+> 本地工具列表里一行开关、`plugin_install` 走既有 `ToolApprovalService`、`plugin_try`
+> 返回宿主拍平后的一行文本、四个工具关掉后与提示一起消失。
+> Lua 时代的东西按 WebView 重写；本页只写「给模型用的那半边」，开关长什么样留给下一轮 UI。
+
+## 0. 一句话
+
+打开开关后，这位助手多四个工具和一段提示：**新建插件 → 写文件 → 试一下 → 装进 Cuplivo**。
+四个工具共用一个草稿目录；草稿不在 `<appData>/plugins/` 里，所以列表、`refresh`、同步、
+备份都看不见它。只有最后一步会弹卡，卡上的权限就是清单里写的能力。
+
+## 1. 四个工具
+
+工具名是写给模型看的 ASCII，括号里是用户/模型都能懂的人话。四个都属于**本地工具**，
+由同一个开关 `plugin_creator` 一起开关（见 §5）。
+
+### 1.1 `plugin_new`（新建插件）
+
+| | |
+|---|---|
+| 参数 | `template`: `footer` \| `panel`；`id`: 插件 id（小写、连字符，≤64）；`name`: 显示名 |
+| 返回 | 一行 JSON：`{"draftId":"d-4f2a9c1e","template":"footer","files":["plugin.json","main.js"]}` |
+| 副作用 | 在草稿根下建 `<draftId>/`，写入模板文件；同一会话里同一插件 id 的旧草稿会被整个替换 |
+
+模板只有两份，都是「能跑的最小版本」：`footer`（清单 + 一个 `render` 返回一行文字）、
+`panel`（清单 + 最小 `main.js` + `ui/index.html`，页面里用 `--cpl-*` 上色）。
+**所谓「读模板」就是这一步**：模型不背清单字段，宿主把可用的最小样板读出来落成草稿，
+模型只改内容。版本号从 `0.1.0` 起；`description` 先放一句占位，模型必须改成 ≤80 字符的一句人话。
+
+调用示例：
+
+```json
+plugin_new {"template":"footer","id":"daily-tokens","name":"每日用量"}
+→ {"draftId":"d-4f2a9c1e","template":"footer","files":["plugin.json","main.js"]}
+```
+
+### 1.2 `plugin_write`（写文件）
+
+| | |
+|---|---|
+| 参数 | `draftId`；`path`：`plugin.json` / `main.js` / `ui/index.html` / `icon.svg` 之一；`content`：完整文件内容 |
+| 返回 | `{"saved":"main.js","bytes":214,"lines":8}`，或 `{"error":"…"}` |
+| 副作用 | 只写这份草稿；写 `plugin.json` 时先跑一遍真正安装用的清单校验 |
+
+校验失败原样返回验证器的话（"`footer` requires the `storage` capability"），模型照这句改。
+每次写都会刷新草稿的 `updatedAt`；超过 64 KB/文件、6 个文件或 256 KB/草稿时拒绝，
+并告诉模型上限——这是防「模型把整份文档倒进文件」的刹车。
+
+调用示例：
+
+```json
+plugin_write {"draftId":"d-4f2a9c1e","path":"main.js",
+  "content":"async function render(slot, inputs) {\n  var n = (await cuplivo.store('get', 'drawn')) || 0;\n  await cuplivo.store('set', 'drawn', n + 1);\n  return 'root = Text(text=\"Drawn ' + (n + 1) + ' times\", variant=\"caption\")';\n}"}
+→ {"saved":"main.js","bytes":213,"lines":5}
+```
+
+### 1.3 `plugin_try`（试一下）
+
+| | |
+|---|---|
+| 参数 | `draftId`；`slot`: `chat.footer`（v1 只有一个槽能试）；`inputs`: 可选对象 |
+| 返回 | **一行文本**（见 §3）：`ok · …`、`error · …` |
+| 副作用 | 无。草稿在一次性运行时里跑，`store` 用临时目录，结束后连运行时带数据一起删 |
+
+超时上限 **10 秒**（见 §6.3）。页面型插件（`ui/index.html`）没有 GenUI 可拍平，
+返回 `ok · 页面已加载 ui/index.html（页面没有文字摘要）`。
+
+### 1.4 `plugin_install`（装进 Cuplivo）
+
+| | |
+|---|---|
+| 参数 | `draftId`（清单已经在草稿里，不再重复传） |
+| 返回 | `installed · 每日用量（daily-tokens）0.1.0`，或 `denied · 用户没有批准`，或 `error · …` |
+| 副作用 | 用户批准后把草稿目录装进 `<appData>/plugins/<id>/`，`.install.json` 记 `source: "creator"`，然后删掉草稿 |
+
+这一步**永远弹卡**（见 §6.1）：`ToolApprovalService.requestApproval` 直接请求，
+不走 `ToolCallPermission.authorize` 的"整段对话全权访问即自动通过"的捷径。
+请求挂在 `(conversationId, toolCallId)` 上——两个 id 在 `buildToolCallHandler` 里就有
+（MCP 的 `permissionFor` 用的同一处），所以用户离开会话再回来，卡还在、还能批。
+卡上列出这份清单真正要的东西——名字、id、版本、能力（本地化后的那 17 条名）、
+`llm` 角色、`http.allow` 的域名；**不展示模型写的说明文字**，与 U2 授权卡同一口径。
+卡片展开态按工具名走一个专用 body（复用 `pluginCapabilityLabel`），
+√ / × 两个按钮沿用工具卡既有的那两个。
+
+同名插件已安装时按 E1 的更新语义处理：代码整体替换、`data/` 原地保留、用户改过的副本进
+`.trash`；卡上多一行「会替换 0.1.0」。`source: "creator"` 正好把 E2 留的那个值用上。
+
+调用示例：
+
+```json
+plugin_install {"draftId":"d-4f2a9c1e"}
+→ installed · 每日用量（daily-tokens）0.1.0
+```
+
+## 2. 草稿：在哪、怎么活
+
+| 项 | 决定 |
+|---|---|
+| 目录 | `<appData>/plugin-drafts/<draftId>/`（`AppDirectories` 新增 `getPluginDraftsDirectory()`；与 `plugins/` 平级，**不在其下**） |
+| draftId | 宿主生成的不透明 id：`d-` + 8 位小写十六进制。不由模型编，不来自路径或标题 |
+| 元数据 | `<draftId>/.draft.json`：`{conversationId, template, createdAt, updatedAt}`，不进同步、不进备份 |
+| 归属 | 每个草稿属于创建它的那次对话；`plugin_write` / `plugin_try` / `plugin_install` 都核对 `conversationId`，别的会话拿到 id 也打不开 |
+| 什么时候消失 | ① 装成功后立即删；② 同一会话里同一插件 id 再 `plugin_new` 时整份替换；③ 每次创建新草稿时清理：超过 7 天、或总草稿数超过 20（先删最旧）、或同一会话超过 3 份（先删最旧）；④ 用户在安装卡上点 × 不删——草稿留着让他改完再试 |
+| 列表/同步 | 草稿永远不在 `plugins/` 下，`PluginCatalog.scan()` 看不到，`PluginProvider.refresh()` 数不到，`PluginDirectorySync` 也不会带走——这是"绝不出现在插件列表里"的结构性保证，而不是靠过滤 |
+
+为什么不做「装完保留一份」：插件目录里的那份就是成品；留两份只会让人分不清改的是哪一份。
+为什么按会话隔离：同一台设备上两个对话同时让模型造插件时，不该互相覆盖草稿。
+
+## 3. `plugin_try` 的一行里放什么
+
+宿主拿到插件返回的 GenUI 源后，用**槽位同一个解析器**（`UiSurfaceController`）解析，
+再用渲染消息的同一套投影（`UiTextProjection.text(read, mode: copy)`）抽出可读文本，
+把换行折成 ` · `，截到 200 字符（超出加 `…`），最后拼一行：
+
+```
+ok · <拍平文本> · <耗时> ms
+```
+
+失败各有前缀，模型一眼就能分开：
+
+```
+error · render() threw: ReferenceError: drawn is not defined
+error · 试跑超时（10 秒）——检查死循环或一直 await
+denied · cuplivo.http 需要 http 能力；试跑不授权网络
+```
+
+- 解析失败（未知组件、少 required 属性、行超长）：`error · line 3: unknown property "colour"`，
+  用的是界面里已有的诊断文本，不另造一套。
+- 页面型插件没有 GenUI：`ok · 页面已加载 ui/index.html（页面没有文字摘要）`——
+  页面好不好看只能装完在面板里看，这一点在提示里也告诉模型。
+- 一行里的 `<耗时>` 是试跑总耗时，给模型判断"是不是太慢"用，也给用户一个数字。
+
+一个完整的成功 + 失败例子：
+
+```
+plugin_try {"draftId":"d-4f2a9c1e","slot":"chat.footer"}
+→ ok · Drawn 1 times · 48 ms
+
+plugin_try {"draftId":"d-4f2a9c1e","slot":"chat.footer"}
+→ error · render() threw: ReferenceError: drawn is not defined
+```
+
+失败后模型只改报出来的那一处（提示里写死），不要整份重写——省 token，也少引入新错。
+
+## 4. 提示注入写什么、多长
+
+一处静态常量，不是资产文件：`lib/features/plugins/creator/creator_prompt.dart` 的
+`pluginCreatorPrompt`（原因：资产要过 `pubspec.yaml` 与 `builtin/index.json` 两道清单，
+一段提示不该再欠一次账）。注入点在 `MessageBuilderService` 里、`injectSkillsPrompt`
+旁边：同一个 `_appendToSystemMessage`，`ContextSource` 加一个 `pluginCreator`，
+只在开关打开时出现。
+
+内容按「能做什么 + 一个能跑的例」组织，不抄整份 GenUI 协议（那是几份文档、上万字符的技能，
+模型读不完也用不上）。**实际英文提示 3 043 字符 / 410 词，按 4 字符/token 估 ≈ 760 tokens**，
+比把 GenUI 技能整套塞进去小一个量级。正文如下（`plugin_creator` 标签是注入边界）：
+
+```text
+<plugin_creator>
+You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
+app. Make one small thing work, test it, then install it.
+
+Workflow: plugin_new -> plugin_write -> plugin_try -> plugin_install. Fix only what
+plugin_try reports, then try again. Only plugin_install asks the user; it shows every
+capability you declared, so declare only what you use.
+
+What works in this build (do not promise more):
+- A footer line in the chat: slot "chat.footer".
+- A page the user opens: ui/index.html with capability "panel" (inside Settings) or
+  "workspace" (full window).
+- Host calls: cuplivo.log(message), cuplivo.clock(), cuplivo.store(get|set|delete|list,
+  key, value). After install, cuplivo.llm(prompt, role) and cuplivo.applyTheme(tokens) also
+  work.
+- plugin_try runs only log, clock and store: everything that leaves the device, spends tokens
+  or changes the app is denied there.
+- Never use: http, providers, usage, chat.read/chat.write, events, notify, secrets, background,
+  plugin tools. A manifest may declare them, but the call fails.
+
+plugin.json (minimum):
+{"schema":1,"id":"daily-tokens","name":"Daily tokens",
+ "description":"Today's tokens in one footer line","version":"0.1.0","runtime":"js",
+ "entry":"main.js","capabilities":["footer","storage"],
+ "contributes":{"slots":[{"slot":"chat.footer","refresh":{"visibleEverySec":60}}]}}
+Rules: id is lowercase words with dashes; description is one line under 80 characters; a page
+needs "ui":"ui/index.html" and exactly one of panel/workspace; llm needs
+"llm":{"roles":[{"id":"short","title":"Short answer"}]} plus the llm capability.
+
+main.js contract:
+async function render(slot, inputs) { return 'root = Text(text="hi")'; }
+render returns GenUI declarations as one string; the host adds the protocol header. One
+declaration per line, id = Component(prop=value, ...); declare root first, forward references
+are fine. Strings use double quotes. Components you can use: Column, Row, Section, Divider,
+Text, Markdown, Metric, Badge, Callout, DataTable, Chart. Keep the tree small: a footer has
+one or two nodes.
+
+A complete example:
+async function render(slot, inputs) {
+  var drawn = (await cuplivo.store('get', 'drawn')) || 0;
+  drawn = drawn + 1;
+  await cuplivo.store('set', 'drawn', drawn);
+  return 'root = Text(text="Drawn ' + drawn + ' times", variant="caption")';
+}
+
+Page plugins: the entry is inlined into ui/index.html; draw your own HTML and CSS, and colour
+it with var(--cpl-bg), --cpl-card, --cpl-fg, --cpl-sec, --cpl-line, --cpl-ok, --cpl-warn,
+--cpl-error, --cpl-primary. Inline every script and style: external scripts are blocked.
+Listen for the "cuplivo:panel-open" event to refresh when the panel becomes visible.
+
+Rules:
+- One thing well: no settings page, no second view, no placeholder options.
+- Ask at most one question that changes the design ("where do the numbers come from?").
+- Test before you install; plugin_try returns one line, and an error names what failed.
+- After install, tell the user where it appears and how to remove it.
+</plugin_creator>
+```
+
+**不写进提示的东西**（写了就会把上下文撑大）：21 个组件的完整属性表、表达式语法、
+函数列表、`selection.actions`、同步规则、安装记录的字段。需要更多词汇时，模型可以问用户
+或读 `visualize` 技能（如果这位助手装了它）；提示里不假装有那条路。
+
+## 5. 开关关掉之后
+
+开关就是 `Assistant.localToolIds` 里的一个 id：`LocalToolNames.pluginCreator = "plugin_creator"`。
+它一处写、三处读，关掉后三处一起消失，没有任何一条走旁路：
+
+| 闸门 | 位置 | 关掉后的行为 |
+|---|---|---|
+| 工具定义 | `LocalToolsService.buildToolDefinitions` 的 `LocalToolNames.all` 循环 | 四个 schema 一个都不进请求，模型看不见 |
+| 提示 | `MessageBuilderService` 的注入函数 | 系统提示里没有 `<plugin_creator>`，上下文零残留 |
+| 执行 | 工具处理器 | 历史里残留的旧调用被拒（`tool_disabled` / 未知工具），不会误跑 |
+
+方法签名允许"关掉后什么都不注册"：`buildToolDefinitions` 已经按 `enabled.contains(id)` 过滤，
+提示注入函数第一行就是 `if (!assistant.localToolIds.contains(...)) return false`，
+处理器复用本地工具现有的"未启用即 `null`"约定。三条都在既有的 choke point 上，
+所以不存在"工具藏起来了但还能被历史调起来"的缝。
+
+草稿**不随开关删除**：关掉再打开，同一个会话里没装完的草稿还在（7 天/20 份/每会话 3 份的
+清理规则照旧）。这是有意的——关开关不该等于丢弃用户正在做的事。
+
+## 6. 风险
+
+### 6.1 模型写的插件会要 `http` / `llm`：装的时候怎么让用户看清
+
+- **永远弹卡**：`plugin_install` 直接 `requestApproval`，不经过"整段对话全权访问"的自动通过。
+  即使用户在这个会话里开了全权访问，装插件仍然要再点一次——能力是给插件的，不是给这次对话的。
+- **卡上只有解析出来的事实**：名字、id、版本、能力（`pluginCapabilityLabel` 的本地化句子）、
+  `llm` 角色标题、`http.allow` 的域名，以及"会替换 0.1.0"（如有）。不显示模型写的说明、
+  不显示"这个插件很安全"之类作者文字（U2 的口径）。
+- **试跑不代替授权**：`plugin_try` 的网络、模型、密钥、通知、聊天读写能力一律在网关拒绝
+  （见 6.2），所以模型不能靠"试一下"先联网或先花 token。
+
+### 6.2 `plugin_try` 的权限：能跑，但只跑本地的部分
+
+试跑时构造的 `PluginCapabilityGate` 只放行三类：`storage`（临时目录，结束即删）、
+无授权的 `log` / `clock`，以及渲染本身。其余能力（`http`、`llm`、`providers`、`usage`、
+`chat.read`、`chat.write`、`events`、`notify`、`secrets`、`theme`、`tools`、`background`）
+在网关直接返回可读的 `denied`，模型会看到并被提示"试跑不授权网络/模型"。
+代价：依赖 `http` 或 `llm` 的插件试不出真实效果，只能装完再验；这是拿"不替用户联网"换的，
+写在提示的 "what works" 里，模型不会假装试过。
+
+### 6.3 模型可能写出死循环
+
+- 每个 `plugin_try` 的总预算是 **10 秒**（`PluginWebRuntime` 默认 20 秒是按槽位渲染定的，
+  试跑更短）：到点即 `dispose` 掉那个一次性 WebView——JS 死循环没有别的打断办法，
+  销毁引擎是唯一可靠的 kill。
+- 宿主调用本身还有 8 秒的桥超时（`withTimeout`），所以"一直 await"也会在 10 秒内收口。
+- 超时返回一行 `error · 试跑超时（10 秒）…`，不重试、不排队；只清掉一次性运行时和临时 store，
+  草稿保留（模型/用户可以接着改）。
+- 试跑占运行时池的一个位置，结束立即释放；池满时按既有规则拒绝新增而不是突破上限。
+
+### 6.4 其它
+
+- **token**：提示只在开关打开时出现（≈760 tokens）；`plugin_try` 与 `plugin_write` 都只回一行；
+  草稿大小有上限，模型没法用一次写入把几万 token 塞进文件再读回来。
+- **写坏东西**：`plugin_write` 只允许四个路径；`plugin.json` 当场过安装同款校验；
+  `main.js` 没有 JS 语法检查，语法错误由 `plugin_try` 报出来——这是 WebView 能给的最早信号。
+- **页面型插件看不见**：试跑只能确认页面加载成功，不能截图或拍平；提示里明说，用户装完自己看。
+- **卸载与数据**：与手装插件完全同权；卸载默认保留 `data/`（E1 的决定），创作没有特例。
+
+## 7. 落地顺序（供排期，不在本稿实现）
+
+1. **服务层**：草稿目录 + `plugin_new/plugin_write` 的校验（不碰 UI，可单测）。
+2. **试跑**：一次性运行时 + GenUI 拍平 + 10 秒 kill（依赖 `PluginWebClient.documentFor`
+   支持"从草稿目录合成文档"，这是唯一需要动插件运行时代码的地方）。
+3. **安装**：安装卡 + `requestApproval` + `PluginCatalog.install(source: "creator")`。
+4. **开关与提示**：`LocalToolNames` 一项、设置行、注入函数、`ContextSource` 一项。
+5. **测试**：草稿不出现、关掉后三处都消失、试跑超时、拒绝安装后草稿仍在、同名更新。
+
+## 8. 验收（照 U-Creator 的口径）
+
+| 场景 | 期望 |
+|---|---|
+| "给我做个页脚显示今天的 token 用量" | 模型新建 → 写 → 试跑出一行 → 安装卡列出 `storage`/`footer` → 同意后页脚出现 |
+| 清单少了能力 | `plugin_write` / `plugin_try` 原样返回验证器那句，模型只改那一行 |
+| 插件想联网 | 试跑返回 `denied · … http 能力`；安装卡上 `http.allow` 的域名可见 |
+| 模型写死循环 | 10 秒后 `error · 试跑超时`，运行时被杀，草稿还在 |
+| 用户点 × | 没装、草稿还在，可以改完再装 |
+| 关掉开关 | 四个工具与提示都不在上下文里；历史里的旧调用被拒；草稿还在 |

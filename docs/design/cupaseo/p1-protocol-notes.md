@@ -123,7 +123,33 @@
   host route `0x30`（不实现，仅保真跳过）、diff `0x40–0x42`（Begin/Bodies/End，`0x40–0x4f` 预留 diff）。
   demux（`demux.ts`）必须对未知 opcode 保真跳过。
 
-## 8. P1 模块顺序（对 §4.1 目录）
+## 8. 数据模型轮廓（P1 models 模块对接面）
+
+来源 `agent-types.ts`（纯 TS 类型，线格式以 `messages.ts` 的 `AgentTimelineItemPayloadSchema` 复核）：
+
+- `AgentTimelineItem` 共 10 变体：`user_message{text, messageId?, clientMessageId?, images?: UploadedImage[]}`、
+  `assistant_message{text, messageId?}`、`reasoning{text}`、`tool_call`、`todo{items: AgentTaskItem[]}`、
+  `error{message}`、`notification{level: info|warning|error, message}`、`compaction{status: loading|completed, trigger?, preTokens?}`、
+  `plugin{id, pluginId, kind, version, data: JsonValue}`、
+  `provider_switch{fromProvider, toProvider, fromModel?, toModel?, fromSessionId?, toSessionId?, context{includedItems, truncated, charCount, budgetChars}}`。
+- `tool_call` = `{callId, name, mcp?, detail, metadata?, agentMessage?}` + `status: running|completed|failed|canceled`；
+  `ToolCallDetail` 共 11 变体：`shell{command, cwd?, output?, exitCode?}`、`read{filePath, content?, offset?, limit?}`、
+  `edit{filePath, oldString?, newString?, unifiedDiff?}`、`write{filePath, content?}`、
+  `search{query, toolName?: search|grep|glob|web_search, content?, filePaths?, webResults?, annotations?, numFiles?, numMatches?, durationMs?, durationSeconds?, truncated?, mode?}`、
+  `fetch{url, prompt?, result?, code?, codeText?, bytes?, durationMs?}`、
+  `worktree_setup{worktreePath, branchName, log, commands[{index, command, cwd, log, status, exitCode, durationMs?}], truncated?}`、
+  `sub_agent{subAgentType?, description?, childSessionId?, log?, actions?}`、`plain_text{label?, text?, icon?}`、
+  `plan{text}`、`unknown{input, output}`。未知 detail.type 走 `unknown` 展示模型（保真丢弃计数）。
+- 提示内容块：`AgentPromptContentBlock = text | image{data, mimeType} | AgentAttachment`（附件 7 变体见 §7 矩阵提及/附件行）；
+  `AgentPromptInput = string | block[]`。
+
+- 目录增量同步（`DirectorySyncMetadataSchema`，messages.ts:1562）：`{generation: string, headSeq: int≥0, mode: snapshot|changes, reason?: no_cursor|generation_changed|cursor_expired|changes_too_large, removals[]}`；
+  条目带 `syncSeq`（positive int）；分页 `pageInfo{nextCursor, prevCursor, hasMore, totalCount?}`。
+  副本算法：mode=snapshot 或无游标 → 全量替换；changes → removals 先行再 upsert，游标推进到 headSeq。
+- Agent 快照（`AgentSnapshotPayloadSchema`，:1055）：`{id, provider, cwd, workspaceId?, model|null, features?, options?, controls?, thinkingOptionId?, effectiveThinkingOptionId?, createdAt, updatedAt, lastUserMessageAt|null, status, backgroundWork?, waitingOn?, activeTurn?, nextTurnPending?, capabilities, currentModeId|null, availableModes[], pendingPermissions[], persistence|null, runtimeInfo?, usageScopeKey?, lastUsage?, sessionMetrics?, lastError?, title|null, labels{}, metadata?, requiresAttention?, attentionReason?|null, attentionTimestamp?|null, archivedAt?|null, providerUnavailable?, internal?, background?}`。
+  状态枚举（`agent-lifecycle.ts`）：`initializing|idle|running|error|closed`；状态桶派生见 `agent-state-bucket.ts`（`deriveAgentStateBucket`）。
+
+## 9. P1 模块顺序（对 §4.1 目录）
 
 transport（接口+direct_ws+unix/pipe）→ connection（hello/server_info/心跳/退避/owned registry）→
 rpc（关联/超时/error 映射）→ models+sync（timeline 副本 + 目录同步）→ api（agents 只读子集先行）→

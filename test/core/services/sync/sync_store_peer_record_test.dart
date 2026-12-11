@@ -253,6 +253,47 @@ void main() {
       expect(await store.readPeer('nobody-in-the-peer-store'), isNull);
     });
 
+    test(
+      'listPeers is empty before this device has a peers directory',
+      () async {
+        // A store that has never been set up (or whose data directory was
+        // cleared): there is nothing to list, and the listing says so through a
+        // FileSystemException rather than an empty stream. The store owns that
+        // translation — see the next test for why it must not escape.
+        expect(await store.listPeers(), isEmpty);
+      },
+    );
+
+    test(
+      'a peers directory that disappeared is not a failed refresh',
+      () async {
+        // The CI failure this covers: the engine's state callback refreshes the
+        // panel's peers while the directory goes away under it (a test's
+        // teardown, a user clearing the data directory, a cleanup job). The
+        // records read before that are still records; the listing that finds
+        // nothing must answer the empty list, not throw — the refresh that
+        // called it is fire-and-forget, and a throw there becomes an unhandled
+        // async error against whatever test happens to be running.
+        final first = testPeerRecord(deviceId: testDeviceId(8), name: 'first');
+        final second = testPeerRecord(
+          deviceId: testDeviceId(9),
+          name: 'second',
+        );
+        await store.savePeer(first);
+        await store.savePeer(second);
+        expect(
+          (await store.listPeers()).map((peer) => peer.deviceId),
+          containsAll([first.deviceId, second.deviceId]),
+        );
+
+        await Directory(
+          '${root.path}${Platform.pathSeparator}peers',
+        ).delete(recursive: true);
+
+        expect(await store.listPeers(), isEmpty);
+      },
+    );
+
     test('listPeers skips a legacy record instead of listing it', () async {
       // A LAN-era file on disk plus one current pairing: the panel shows one
       // peer, and the old one needs pairing again.

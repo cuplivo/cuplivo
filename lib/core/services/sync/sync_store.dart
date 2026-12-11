@@ -65,28 +65,48 @@ class SyncStore {
 
   // ---- peers ----
 
+  /// Every peer record on this device, ordered by display name.
+  ///
+  /// The listing is also the existence check: a peers directory that is gone
+  /// (never created, cleared by the user, deleted by a test's teardown, or
+  /// removed before the listing opens) is not an error. `list()` answers
+  /// `PathNotFoundException` for it, and whatever this walk already read stays
+  /// in the list. Letting the failure escape is what must not happen: the
+  /// engine's own state callback refreshes this list, so a throw here surfaces
+  /// as an *unhandled* async error, and it lands on whatever test (or frame)
+  /// happens to be running when it does.
+  ///
+  /// There is deliberately no `exists()` pre-check: it would be a second read
+  /// of a directory that can disappear before the listing opens, which is
+  /// exactly the window this catches.
   Future<List<SyncPeerRecord>> listPeers() async {
-    if (!await _peersDir.exists()) return const [];
     final records = <SyncPeerRecord>[];
-    await for (final entity in _peersDir.list()) {
-      if (entity is! File || !entity.path.endsWith('.json')) continue;
-      try {
-        final record = SyncPeerRecord.tryFromJson(
-          jsonDecode(await entity.readAsString()) as Map<String, dynamic>,
-        );
-        if (record != null) {
-          records.add(record);
-        } else {
+    try {
+      await for (final entity in _peersDir.list()) {
+        if (entity is! File || !entity.path.endsWith('.json')) continue;
+        try {
+          final record = SyncPeerRecord.tryFromJson(
+            jsonDecode(await entity.readAsString()) as Map<String, dynamic>,
+          );
+          if (record != null) {
+            records.add(record);
+          } else {
+            debugPrint(
+              'sync store: skipping a peer file this transport cannot reach',
+            );
+          }
+        } catch (error) {
           debugPrint(
-            'sync store: skipping a peer file this transport cannot reach',
+            'sync store: skipping an unreadable peer file: '
+            '${error.runtimeType}',
           );
         }
-      } catch (error) {
-        debugPrint(
-          'sync store: skipping an unreadable peer file: '
-          '${error.runtimeType}',
-        );
       }
+    } on FileSystemException catch (error) {
+      debugPrint(
+        'sync store: skipping the rest of a peer listing: '
+        '${error.runtimeType}',
+      );
     }
     records.sort((a, b) => a.displayName.compareTo(b.displayName));
     return records;

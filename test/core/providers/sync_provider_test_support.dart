@@ -211,6 +211,7 @@ class SyncProviderHarness {
     this.hasKeys = false,
     this.autoStart = true,
     this.syncDirectory,
+    this.storeFactory,
   });
 
   final Directory root;
@@ -224,6 +225,10 @@ class SyncProviderHarness {
   /// Replaces the directory future for the start-concurrency tests, which have
   /// to hold the first resolution open.
   final Future<Directory> Function()? syncDirectory;
+
+  /// Replaces the store, for the one case the filesystem cannot produce: a
+  /// store whose peer reads fail after a first successful refresh.
+  final SyncStore Function(Directory directory)? storeFactory;
 
   late final Directory dir;
   late final AppDatabase database;
@@ -260,6 +265,7 @@ class SyncProviderHarness {
       businessPreferences: businessPreferences,
       reloader: BusinessStateReloader(businessPreferences),
       syncDirectory: syncDirectory ?? () async => dir,
+      storeFactory: storeFactory,
       serviceFactory: (_) => service,
     );
     if (autoStart) await start();

@@ -252,6 +252,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     RecycleService? recycle,
     required Future<Directory> Function() syncDirectory,
     SyncListenerService Function(Directory directory)? serviceFactory,
+    SyncStore Function(Directory directory)? storeFactory,
   }) : // Public injection names intentionally omit the private-field prefix
        // (same convention as ChatService's own dependencies).
        // ignore: prefer_initializing_formals
@@ -268,6 +269,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
        _recycle = recycle,
        // ignore: prefer_initializing_formals
        _syncDirectory = syncDirectory,
+       _storeFactory = storeFactory ?? SyncStore.new,
        _serviceFactory = serviceFactory ?? _createTailcatSyncService;
 
   final ChatService _chatService;
@@ -286,6 +288,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// hand in a fake without the native library; production is
   /// [_createTailcatSyncService].
   final SyncListenerService Function(Directory) _serviceFactory;
+
+  /// Builds the store over the resolved sync directory. Injected for the same
+  /// reason as [_serviceFactory]: the panel's peer refresh is fire-and-forget,
+  /// and a test needs a store whose reads fail to prove that failure stays off
+  /// the unhandled-error path ([refreshPeers]). Production is [SyncStore.new].
+  final SyncStore Function(Directory) _storeFactory;
 
   /// The listener lifecycle the engine serves on. Null before [start] and after
   /// [stop]: the transport lives exactly as long as the service, and the engine
@@ -329,7 +337,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// [directory] is the root `start` already resolved for the identity: the
   /// store and the identity must name one directory, not two resolutions of it.
   Future<SyncStore> _openStore(Directory? directory) async {
-    final store = SyncStore(directory ?? await _syncDirectory());
+    final store = _storeFactory(directory ?? await _syncDirectory());
     _store = store;
     return store;
   }
@@ -886,10 +894,30 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _listenNow();
   }
 
+  /// Re-reads the peer records the panels draw their cards from.
+  ///
+  /// This is a refresh, not a job: the engine's state callback fires it on
+  /// session progress beats (in either role), a finished round refreshes it in
+  /// passing, and the pairing and unpair paths call it too. A store that cannot
+  /// be read at this moment — the directory was replaced, a volume is gone, a
+  /// test tore its tree down — therefore must keep the cards showing the list
+  /// they already have: an empty list is the *claim* that this device has no
+  /// peers, which is a different answer from "I could not read them". It must
+  /// also still notify, and end there: an unawaited refresh that throws is an
+  /// unhandled async error, reported against whatever test happens to be
+  /// running when it lands.
+  ///
+  /// One choke point on purpose: every refresh goes through here, so the
+  /// engine callback, the panel and the pairing dialogs all get the same
+  /// treatment rather than each carrying its own catch.
   Future<void> refreshPeers() async {
     final store = _store;
     if (store == null) return;
-    peers = await store.listPeers();
+    try {
+      peers = await store.listPeers();
+    } on IOException catch (error) {
+      debugPrint('sync: reading the peer list failed: $error');
+    }
     _notify();
   }
 

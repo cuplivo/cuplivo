@@ -67,6 +67,13 @@ abstract final class ServerRequirements {
   /// `relayProtectedSecurity` — relay path only (see [PaseoTransportKind]).
   static const String relayProtectedSecurity = 'relayProtectedSecurity';
 
+  /// `binaryChunkingV1` — NOT required (older daemons omit it and stay
+  /// unchunked); advertised true means the daemon may send `0x31`
+  /// envelopes, which the connection's frame assembler then accepts.
+  /// The wire key is camelCase in `server_info.features` (messages.ts),
+  /// unlike the snake_case hello capability of the same name.
+  static const String binaryChunkingV1 = 'binaryChunkingV1';
+
   /// Features every path requires, in check order.
   static const List<String> alwaysRequired = <String>[
     ownedSubscriptions,

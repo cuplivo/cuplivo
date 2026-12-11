@@ -192,6 +192,7 @@ class AgentSnapshot {
     this.background,
     this.thinkingOptionId,
     this.effectiveThinkingOptionId,
+    this.syncSeq,
   });
 
   final String id;
@@ -245,6 +246,13 @@ class AgentSnapshot {
   final bool? background;
   final String? thinkingOptionId;
   final String? effectiveThinkingOptionId;
+
+  /// Directory-sync sequence of the latest projection carrying this
+  /// agent (`syncSeq`, messages.ts:5124). Directory responses stamp it on
+  /// the entry wrapper, not the snapshot itself; the api layer folds it
+  /// in so [DirectorySync] can apply the stale-page guard. Null outside
+  /// directory responses.
+  final int? syncSeq;
 
   bool get isArchived => archivedAt != null;
 

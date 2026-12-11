@@ -9,7 +9,7 @@ import 'dart:typed_data';
 /// unit-testable without a widget binding. Implementations: a direct
 /// WebSocket ([DirectWebSocketTransport]), a Unix-socket / named-pipe
 /// WebSocket ([UnixSocketTransport]), and the relay E2EE wrapper
-/// ([RelayProtectedTransport], once its handshake lands).
+/// ([RelayProtectedTransport], whose Noise_NK handshake is wired).
 ///
 /// Contract for implementations:
 /// - [messages] yields each received frame exactly once, in arrival order,

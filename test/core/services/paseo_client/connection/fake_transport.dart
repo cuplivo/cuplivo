@@ -52,7 +52,10 @@ class FakePaseoTransport implements PaseoTransport {
     _closed = true;
     _closeCode ??= code;
     _closeReason ??= reason;
-    if (!_controller.isClosed) await _controller.close();
+    // Fire-and-forget (same contract as the real transports): awaiting a
+    // StreamController close future deadlocks when the consumer only
+    // pumps its subscription after close() returns.
+    if (!_controller.isClosed) _controller.close().catchError((_) {});
   }
 
   /// Injects a raw text frame as if it arrived from the peer.

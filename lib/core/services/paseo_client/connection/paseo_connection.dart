@@ -18,13 +18,15 @@
 ///    double-window check) tears the socket down and routes through the
 ///    same reconnect path. Any inbound frame records liveness.
 ///
-/// Inbound routing order: WS-level frames (`ping`→`pong` reply,
-/// `hello.rejected`) handled here; session frames first offered to the
-/// RPC correlator, then to owned subscriptions (`owns`), then to
-/// [onPushMessage] for state-layer consumers. Binary frames route to
-/// owned subscriptions by subscription id frames embed in their own
-/// domain — the relay/host demux layer calls [receiveBinary] from its
-/// frame router; text frames are JSON-decoded here.
+/// Inbound routing order: every wire frame first passes the `0x31`
+/// envelope assembler (`../frame/frame_transport.dart`); a completed
+/// logical frame then routes by kind. Text: WS-level frames
+/// (`ping`→`pong` reply, `hello.rejected`) handled here; session frames
+/// first offered to the RPC correlator, then to owned subscriptions
+/// (`owns`), then to [onPushMessage] for state-layer consumers. Binary:
+/// demuxed by opcode (`../frame/binary_demux.dart`) — plugin events go
+/// to their owned subscription, every other domain (and unknown
+/// opcodes) to [onBinaryFrame] for consumers that register one.
 ///
 /// Transport seam: `../transport/paseo_transport.dart` — a message-oriented
 /// channel (`messages` stream of [PaseoFrame], `sendText`/`sendBinary`,
@@ -42,6 +44,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../frame/binary_demux.dart';
+import '../frame/frame_transport.dart';
 import '../rpc/rpc_correlator.dart';
 import '../rpc/rpc_errors.dart';
 import '../rpc/request_id.dart';
@@ -184,6 +188,12 @@ class PaseoConnection implements OwnedSubscriptionsHost {
 
   PaseoTransport? _transport;
   StreamSubscription<PaseoFrame>? _transportSub;
+
+  /// Receive-side `0x31` envelope assembler for the current attempt.
+  /// Recreated per attempt (chunk state must not cross sockets);
+  /// `enabled` follows `server_info.features.binaryChunkingV1` once
+  /// negotiated (see [ServerRequirements.binaryChunkingV1]).
+  FrameTransportAssembler _frameAssembler = FrameTransportAssembler();
   Timer? _connectTimer;
   Timer? _reconnectTimer;
   bool _manuallyClosed = false;
@@ -277,10 +287,9 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     _sendSessionMessage(message);
   }
 
-  /// Routes a binary frame to its owned subscription. Called by the
-  /// frame-demux layer (terminal/file/plugin domains); frames without a
-  /// subscription fall through to [onBinaryFrame] handling by that layer —
-  /// here they go to the registered callback when no route matches.
+  /// Routes a binary payload to its owned subscription. Called by the
+  /// demux in [_routeBinaryFrame] for plugin events; frames without a
+  /// subscription fall through to the [onBinaryFrame] callback.
   void receiveBinary(String subscriptionId, Uint8List payload) {
     if (owned.hasRoute(subscriptionId)) {
       owned.receiveBinary(subscriptionId, payload);
@@ -349,6 +358,7 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     _setState(PaseoConnectionState.connecting);
     final transport = _transportFactory();
     _transport = transport;
+    _frameAssembler = FrameTransportAssembler();
     _transportSub = transport.messages.listen(
       (frame) => _onFrame(transport, frame),
       onError: (Object error) => _onTransportDone(transport, error: error),
@@ -466,10 +476,10 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     unawaited(_closeTransportOnly());
   }
 
-  Future<void> _closeTransportOnly() async {
+  Future<void> _closeTransportOnly([int code = 1000, String? reason]) async {
     final transport = _transport;
     if (transport != null && !transport.isClosed) {
-      await transport.close();
+      await transport.close(code, reason);
     }
   }
 
@@ -479,15 +489,26 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     if (_disposed || !identical(source, _transport)) return;
     _liveness.recordInbound();
     _foreground.recordInbound();
-    if (!frame.isText) {
-      // Binary frames are routed by the demux layer via receiveBinary;
-      // anything reaching here unrouted is the callback's business.
-      final data = frame.data;
-      if (data != null) _onBinaryFrame?.call(data);
+    final TransportFrame? assembled;
+    try {
+      assembled = _frameAssembler.feed(
+        frame.isText ? frame.text! : frame.data!,
+      );
+    } on FrameTransportProtocolError catch (error) {
+      // Reference parity (daemon-client-core onProtocolError): an
+      // envelope violation closes the physical socket with 4003 — the
+      // byte stream can no longer be trusted, so no silent skip. 4003 is
+      // a no-reconnect code, so the dead stream stays dead.
+      _host?.failed(error);
+      unawaited(_closeTransportOnly(4003, 'Invalid frame transport'));
       return;
     }
-    final text = frame.text;
-    if (text == null) return;
+    if (assembled == null) return; // incomplete chunk sequence
+    if (assembled is BinaryTransportFrame) {
+      _routeBinaryFrame(assembled.data);
+      return;
+    }
+    final text = (assembled as TextTransportFrame).text;
     Object? decoded;
     try {
       decoded = jsonDecode(text);
@@ -498,6 +519,28 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     if (decoded is! Map) return;
     final message = Map<String, dynamic>.from(decoded);
     _handleTextMessage(message);
+  }
+
+  /// Routes one assembled binary frame by opcode (demux.ts parity):
+  /// plugin *events* carry their subscription id and go to the owned
+  /// route; every other domain (terminal/file/plugin-output/host-route/
+  /// diff) and unknown opcodes fall through to [onBinaryFrame] with the
+  /// raw bytes, so consumers that register one see exactly the wire
+  /// frame. A malformed diff frame is reported, not fatal — the
+  /// reference client demuxes per-frame and skips what it cannot read.
+  void _routeBinaryFrame(Uint8List data) {
+    final BinaryFrame? decoded;
+    try {
+      decoded = decodeBinaryFrame(data);
+    } on InvalidDiffFrameError catch (error) {
+      _host?.failed(error);
+      return;
+    }
+    if (decoded is PluginEventFrame) {
+      receiveBinary(decoded.subscriptionId, decoded.payload);
+      return;
+    }
+    _onBinaryFrame?.call(data);
   }
 
   void _handleTextMessage(Map<String, dynamic> message) {
@@ -563,6 +606,12 @@ class PaseoConnection implements OwnedSubscriptionsHost {
       return;
     }
     _reconnectPolicy.reset();
+    // Envelope negotiation (daemon-client-core applyServerFrameNegotiation):
+    // the daemon advertises chunking support in server_info; we never
+    // declare binary_chunking_v1 in hello, so it never chunk-sends to us,
+    // but the receive path honours the flag exactly like the reference.
+    _frameAssembler.enabled =
+        info.features[ServerRequirements.binaryChunkingV1] == true;
     _setState(PaseoConnectionState.connected);
     owned.restore();
     _liveness.start();

@@ -38,15 +38,6 @@ enum PluginDraftFailure {
   /// No such draft, or it belongs to another conversation.
   notFound,
 
-  /// The path is not one of the four files a plugin may consist of.
-  pathNotAllowed,
-
-  /// A file or the whole draft is over its size cap.
-  tooLarge,
-
-  /// The draft already has as many files as a plugin may have.
-  tooManyFiles,
-
   /// `plugin.json` on disk does not pass the manifest rules.
   invalidManifest,
 }
@@ -61,18 +52,6 @@ class PluginDraftException implements Exception {
 
   @override
   String toString() => message ?? reason.name;
-}
-
-class PluginDraftWrite {
-  const PluginDraftWrite({
-    required this.path,
-    required this.bytes,
-    required this.lines,
-  });
-
-  final String path;
-  final int bytes;
-  final int lines;
 }
 
 /// Where the creator tools keep unfinished plugins.
@@ -92,19 +71,6 @@ class PluginDrafts {
 
   static const String metaName = '.draft.json';
 
-  /// The four files a v1 plugin may have. Anything else is refused rather than
-  /// written: the runtime inlines one entry script and one page, so a second JS
-  /// file would never run and the author would not know why.
-  static const Set<String> allowedPaths = <String>{
-    'plugin.json',
-    'main.js',
-    'ui/index.html',
-    'icon.svg',
-  };
-
-  static const int maxFileBytes = 64 * 1024;
-  static const int maxDraftBytes = 256 * 1024;
-  static const int maxFiles = 6;
   static const int maxDraftsPerConversation = 3;
   static const int maxDrafts = 20;
   static const Duration maxAge = Duration(days: 7);
@@ -254,99 +220,17 @@ class PluginDrafts {
     }
   }
 
-  /// Reads one file of a draft, for the try run. Null when the draft has no
-  /// such file, which the runtime reports as a broken entry.
+  /// Reads one file of a draft, for the try run. Null when the path escapes the
+  /// draft or the draft has no such file, which the runtime reports as a broken
+  /// entry.
   Future<String?> readFile(PluginDraft draft, String relative) async {
-    if (!allowedPaths.contains(relative)) return null;
-    final file = File(p.join(draft.directory.path, relative));
+    if (relative.contains('\u0000') || p.isAbsolute(relative)) return null;
+    if (relative.split(RegExp(r'[/\\]')).contains('..')) return null;
+    final root = p.canonicalize(draft.directory.path);
+    final file = File(p.join(root, relative));
+    if (!p.isWithin(root, p.canonicalize(file.path))) return null;
     if (!await file.exists()) return null;
     return file.readAsString();
-  }
-
-  /// Replaces one file of a draft.
-  ///
-  /// `plugin.json` is validated before it is written, so a draft on disk always
-  /// has a manifest the installer would accept; a bad one is refused here with
-  /// the validator's own sentence rather than stored to fail later.
-  Future<PluginDraftWrite> write(
-    PluginDraft draft,
-    String path,
-    String content,
-  ) async {
-    if (!allowedPaths.contains(path)) {
-      throw PluginDraftException(
-        PluginDraftFailure.pathNotAllowed,
-        message: 'path must be one of ${allowedPaths.join(', ')}',
-      );
-    }
-    final bytes = utf8.encode(content);
-    if (bytes.length > maxFileBytes) {
-      throw PluginDraftException(
-        PluginDraftFailure.tooLarge,
-        message: 'a file may be at most ${maxFileBytes ~/ 1024} KB',
-      );
-    }
-
-    if (path == 'plugin.json') {
-      try {
-        final decoded = jsonDecode(content);
-        if (decoded is! Map) {
-          throw const FormatException('plugin.json must be an object');
-        }
-        PluginManifest.fromJson(decoded.cast<String, dynamic>());
-      } on FormatException catch (error) {
-        throw PluginDraftException(
-          PluginDraftFailure.invalidManifest,
-          message: error.message,
-        );
-      }
-    }
-
-    final existing = <String, int>{};
-    var total = 0;
-    await for (final entity in draft.directory.list(followLinks: false)) {
-      if (entity is! File) continue;
-      final name = p.basename(entity.path);
-      if (name == metaName) continue;
-      final length = await entity.length();
-      existing[name] = length;
-      total += length;
-    }
-    if (!existing.keys.contains(path) && existing.length >= maxFiles) {
-      throw PluginDraftException(
-        PluginDraftFailure.tooManyFiles,
-        message: 'a plugin may have at most $maxFiles files',
-      );
-    }
-    final nextTotal = total - (existing[path] ?? 0) + bytes.length;
-    if (nextTotal > maxDraftBytes) {
-      throw PluginDraftException(
-        PluginDraftFailure.tooLarge,
-        message: 'a draft may be at most ${maxDraftBytes ~/ 1024} KB',
-      );
-    }
-
-    final file = File(p.join(draft.directory.path, path));
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(bytes);
-    final meta = await _readMeta(draft.directory) ?? <String, dynamic>{};
-    meta['updatedAt'] = _clock().toUtc().toIso8601String();
-    if (path == 'plugin.json') {
-      try {
-        final decoded = jsonDecode(content);
-        if (decoded is Map && decoded['id'] is String) {
-          meta['pluginId'] = '${decoded['id']}';
-        }
-      } on FormatException {
-        // write() validated it above; a second parse cannot fail here.
-      }
-    }
-    await _writeMeta(draft.directory, meta);
-    return PluginDraftWrite(
-      path: path,
-      bytes: bytes.length,
-      lines: content.isEmpty ? 0 : '\n'.allMatches(content).length + 1,
-    );
   }
 
   /// Removes a draft after a successful install. A hand edit that leaves the

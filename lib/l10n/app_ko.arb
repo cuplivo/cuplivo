@@ -6463,7 +6463,6 @@
   "pluginImportDownloading": "다운로드 중…",
   "pluginImportAction": "가져오기",
   "pluginCreatorNew": "새 플러그인",
-  "pluginCreatorWrite": "파일 쓰기",
   "pluginCreatorTry": "시험해 보기",
   "pluginCreatorInstall": "Cuplivo에 설치",
   "pluginCreatorReplaces": "설치된 {version} 버전을 교체합니다",

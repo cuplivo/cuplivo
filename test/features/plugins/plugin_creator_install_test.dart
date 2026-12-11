@@ -5,6 +5,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_drafts.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_install.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   group('the install card arguments', () {
@@ -29,9 +30,7 @@ void main() {
           id: 'daily-tokens',
           name: 'Daily tokens',
         );
-        await drafts.write(
-          draft,
-          'plugin.json',
+        await File(p.join(draft.directory.path, 'plugin.json')).writeAsString(
           jsonEncode(<String, Object?>{
             'schema': 1,
             'id': 'daily-tokens',

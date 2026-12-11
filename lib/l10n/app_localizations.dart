@@ -38802,12 +38802,6 @@ abstract class AppLocalizations {
   /// **'New plugin'**
   String get pluginCreatorNew;
 
-  /// Title of the creator tool that writes one file of a plugin draft.
-  ///
-  /// In en, this message translates to:
-  /// **'Write file'**
-  String get pluginCreatorWrite;
-
   /// Title of the creator tool that runs a draft once and returns one line.
   ///
   /// In en, this message translates to:

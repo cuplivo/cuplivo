@@ -228,10 +228,11 @@ class ToolCallPermission {
     required Map<String, dynamic> arguments,
     String? requestedPath,
     String? realTarget,
+    bool requireOwnApproval = false,
   }) async {
     var state = check();
     if (!needed || _approvedOnce) return;
-    if (state.mode == ToolPermissionMode.fullAccess) {
+    if (!requireOwnApproval && state.mode == ToolPermissionMode.fullAccess) {
       byFullAccess = true;
       return;
     }
@@ -247,8 +248,9 @@ class ToolCallPermission {
         );
       case SubagentEscalation.allow:
         // Capped by the delegator: "always allow" buys no permission the
-        // conversation that started this one does not already hold.
-        if (delegatorHasFullAccess) return;
+        // conversation that started this one does not already hold. An
+        // installed-plugin write is its own grant, even for a delegate.
+        if (!requireOwnApproval && delegatorHasFullAccess) return;
       case SubagentEscalation.ask || null:
         break;
     }
@@ -274,44 +276,57 @@ class ToolCallPermission {
     }
 
     stateChanges?.addListener(invalidate);
-    late final ToolApprovalResult result;
     try {
-      result = await approvals!.requestApproval(
-        toolCallId: requestId,
-        toolName: toolName,
-        arguments: arguments,
-        conversationId: conversationId,
-        workspaceId: workspaceId,
-        assistantId: assistantId,
-        requestedPath: requestedPath,
-        realTarget: realTarget,
-      );
-    } finally {
-      stateChanges?.removeListener(invalidate);
-    }
-    state = check();
-    if (!result.approved) {
-      throw ToolPermissionException(
-        result.denyReason == 'context_changed'
-            ? 'context_changed'
-            : 'approval_denied',
-        result.denyReason ?? 'User denied the tool call',
-      );
-    }
-    if (result.byFullAccess) {
-      // A grant may have been revoked while a released call was resuming.
-      if (state.mode != ToolPermissionMode.fullAccess) {
-        return authorize(
-          needed: needed,
+      // `plugin_install`'s rule, reused: a blanket full-access grant is not
+      // consent to change the code the app is running. A result carrying
+      // `byFullAccess` is "not answered", so ask again — three times, then
+      // deny instead of looping forever.
+      final attempts = requireOwnApproval ? 3 : 1;
+      for (var attempt = 0; attempt < attempts; attempt++) {
+        final result = await approvals!.requestApproval(
+          toolCallId: requestId,
+          toolName: toolName,
           arguments: arguments,
+          conversationId: conversationId,
+          workspaceId: workspaceId,
+          assistantId: assistantId,
           requestedPath: requestedPath,
           realTarget: realTarget,
         );
+        state = check();
+        if (!result.approved) {
+          throw ToolPermissionException(
+            result.denyReason == 'context_changed'
+                ? 'context_changed'
+                : 'approval_denied',
+            result.denyReason ?? 'User denied the tool call',
+          );
+        }
+        if (!result.byFullAccess) {
+          _approvedOnce = true;
+          byFullAccess = false;
+          return;
+        }
+        if (!requireOwnApproval) {
+          // A grant may have been revoked while a released call was resuming.
+          if (state.mode != ToolPermissionMode.fullAccess) {
+            return await authorize(
+              needed: needed,
+              arguments: arguments,
+              requestedPath: requestedPath,
+              realTarget: realTarget,
+            );
+          }
+          byFullAccess = true;
+          return;
+        }
       }
-      byFullAccess = true;
-    } else {
-      _approvedOnce = true;
-      byFullAccess = false;
+      throw const ToolPermissionException(
+        'approval_denied',
+        'Writing installed plugin code needs its own approval',
+      );
+    } finally {
+      stateChanges?.removeListener(invalidate);
     }
   }
 }

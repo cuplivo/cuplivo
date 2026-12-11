@@ -1,21 +1,21 @@
-/// The four tools the creator kit adds while its local switch is on.
+/// The three tools the creator kit adds while its local switch is on.
 ///
-/// One switch, four tools: the assistant's `localToolIds` carries
+/// One switch, three tools: the assistant's `localToolIds` carries
 /// `plugin_creator`, and this set is what that id adds. Naming them here rather
 /// than scattering string literals keeps the definitions, the handler and the
-/// tool card reading the same words.
+/// tool card reading the same words. Files are written with the ordinary
+/// workspace file tools, not a creator-specific writer.
 abstract final class PluginCreatorToolNames {
   const PluginCreatorToolNames._();
 
   static const String create = 'plugin_new';
-  static const String write = 'plugin_write';
   static const String tryRun = 'plugin_try';
   static const String install = 'plugin_install';
 
-  static const Set<String> all = {create, write, tryRun, install};
+  static const Set<String> all = {create, tryRun, install};
 }
 
-/// The four schemas, in the order the prompt teaches them.
+/// The three schemas, in the order the prompt teaches them.
 ///
 /// The descriptions are the model's contract: they name the arguments, what a
 /// call returns, and — for `plugin_try` — what a dry run refuses. They are not
@@ -27,10 +27,11 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
     'function': <String, dynamic>{
       'name': PluginCreatorToolNames.create,
       'description':
-          'Start a plugin draft from a template. Returns a draftId that '
-          'plugin_write, plugin_try and plugin_install take. A footer '
-          'plugin draws one line in the chat; a panel plugin opens a page '
-          'of its own from Settings.',
+          'Start a plugin draft from a template. Returns a draftId and the '
+          'draft path under /plugins/.drafts; plugin_try and plugin_install '
+          'take the draftId. Write the draft files with write_file/edit_file. '
+          'A footer plugin draws one line in the chat; a panel plugin opens '
+          'a page of its own from Settings.',
       'parameters': <String, dynamic>{
         'type': 'object',
         'properties': <String, dynamic>{
@@ -53,40 +54,6 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
           },
         },
         'required': <String>['template', 'id', 'name'],
-      },
-    },
-  },
-  <String, dynamic>{
-    'type': 'function',
-    'function': <String, dynamic>{
-      'name': PluginCreatorToolNames.write,
-      'description':
-          'Replace one file of a plugin draft. plugin.json is checked '
-          'against the plugin rules before it is saved, and the error '
-          'names the rule that failed. Allowed paths: plugin.json, '
-          'main.js, ui/index.html, icon.svg.',
-      'parameters': <String, dynamic>{
-        'type': 'object',
-        'properties': <String, dynamic>{
-          'draftId': <String, dynamic>{
-            'type': 'string',
-            'description': 'The id plugin_new returned.',
-          },
-          'path': <String, dynamic>{
-            'type': 'string',
-            'enum': <String>[
-              'plugin.json',
-              'main.js',
-              'ui/index.html',
-              'icon.svg',
-            ],
-          },
-          'content': <String, dynamic>{
-            'type': 'string',
-            'description': 'The whole file. There is no append and no patch.',
-          },
-        },
-        'required': <String>['draftId', 'path', 'content'],
       },
     },
   },

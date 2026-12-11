@@ -37,10 +37,10 @@ bool needsApproval(ResolvedPath r, {required bool write}) {
 }
 ```
 
-- 草稿读写都免批准；已装 `<id>/` 的**读**免批准（`read_file`、`list_dir`、`glob`、`grep`），**写**（`write_file`、`edit_file`）必批准。判据里的 `write` 就是 `resolve(..., write: true)` 带来的，不需要新参数。
+- 草稿读写都免批准；已装 `<id>/` 的**读**免批准（`read_file`、`list_dir`、`glob`、`grep`），**写**（`write_file`、`edit_file`）必批准，且 full-access 不豁免：`requireOwnApproval` 让 `ToolCallPermission.authorize` 跳过 full-access 早退，`byFullAccess` 当作“没回答”重问，三次后拒绝——与 `plugin_install` 同一形状。判据里的 `write` 就是 `resolve(..., write: true)` 带来的，不需要新参数。
 - install 仍走 `plugin_install` 自己的卡片，不进这条。
 - `_checkZones` 再加一条写拒绝：`/plugins` 下除 `.drafts/<合法 draftId>/…` 与已装 `<id>/…` 之外的写（`.trash`、`.superseded`、`.sync-*`、`plugins` 根文件）一律 `path_outside`；与 skills 的 `.bundled-` 保留前缀同一形状。
-- 不误伤 outside：新判据只是 OR 的一项；outside 仍由原 `needed` 分支触发，sandboxed 的 `path_outside` 拒绝在 `_checkZones`（`:100-105`）完全没动。测试矩阵：native outside 仍问、sandbox outside 仍拒、workspace 读写不问、草稿读写不问、已装读不问、已装写必问。
+- 不误伤 outside：新判据只是 OR 的一项；outside 仍由原 `needed` 分支触发，sandboxed 的 `path_outside` 拒绝在 `_checkZones`（`:100-105`）完全没动。测试矩阵：native outside 仍问、sandbox outside 仍拒、workspace 读写不问、草稿读写不问、已装读不问、已装写必问（含 full access）。
 - 判草稿要用解析后的 host 相对路径（`relativeToHostRoot`），不能用模型字符串，避免 `..`/符号链接绕过。
 
 ### 4. 重载
@@ -72,15 +72,15 @@ bool needsApproval(ResolvedPath r, {required bool write}) {
 
 ### Commit 2｜Step 3：未绑工作区的创作上下文 + 批准判据（单独提交）
 
-- 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`）、`workspace_file_access.dart`（`needsApproval` + 保留路径拒绝 + 只允许 `/plugins`）、`plugin_drafts.dart`（draft 路径判定）、`plugin_catalog.dart`（安装跳过 `.draft.json`）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
+- 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`）、`workspace_file_access.dart`（`needsApproval` + `requireOwnApproval` + 保留路径拒绝 + 只允许 `/plugins`）、`conversation_tool_permissions.dart`（full-access 不豁免的 own-approval 循环）、`plugin_drafts.dart`（draft 路径判定）、`plugin_catalog.dart`（安装跳过 `.draft.json`）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
 - 验收：新 `plugin_creator_unbound_test.dart`：无 workspace、开关开 → 定义含 `read_file`/`write_file`/`edit_file`/`glob`、不含 `shell`；`write_file` 写 `/plugins/.drafts/d-…/main.js` 成功且 `DenyApproval.calls == 0`；**读** `/plugins/<id>/main.js` 成功且 `calls == 0`；**写**它 `approval_denied`、`calls == 1` 且文件未变；`/chat` 等 `/plugins` 之外的路径被拒；开关关 → 无 `/plugins`。`workspace_permissions_test` 追加上述矩阵。
 - 已有测试：`skills_only_context_test` 不变；`workspace_tools_service_test` 可能因新增 branch 需要补 fake；这是最容易碰 wiring 的一步。
 
-### Commit 3｜Step 4：删 `plugin_write`，收敛提示词与 l10n
+### Commit 3｜Step 4：删 `plugin_write` + full-access 也拦已装写（本次一起提交）
 
-- 改：`plugin_creator_tools.dart:59-92` 与 `all`、`plugin_creator_service.dart:49,92-108`、`plugin_creator_prompt.dart:19-21`、`chat_message_widget.dart`、7 个 ARB + 生成文件、`plugin_creator_tools_test`。
-- 验收：`LocalToolsService.buildToolDefinitions` 对开关键返回 3 个 schema；prompt 不再含 `plugin_write`，且仍含三个保留工具名；“Never use”预算仍 < 4000 字符；`translate.py check` 通过。
-- 已有测试：`plugin_creator_tools_test` 的 hasLength(4)、prompt 工具名遍历需改；`plugin_creator_service` 的 write 用例删除；`plugin_drafts_test` 在 Step 1/3 后重写。
+- 改：`plugin_creator_tools.dart`（三工具/删 write schema）、`plugin_creator_service.dart`（删 `_write`/`next`）、`plugin_creator_prompt.dart`（三工具 + `/plugins` 路径 + 读免写问）、`plugin_drafts.dart`（删 `write`/`allowedPaths`/尺寸与文件数上限，`readFile` 改 containment）、`plugin_catalog.dart`（安装跳过 `.draft.json`）、`chat_message_widget.dart`、7 个 ARB + 生成文件、`plugin_creator_tools_test`、`plugin_creator_install_test`、`plugin_drafts_test`。
+- 验收：`LocalToolsService.buildToolDefinitions` 对开关键返回 3 个 schema；prompt 不再含 `plugin_write`，含“读已装代码不问，写要问”与两个路径；full-access 下写草稿 `calls == 0`、写已装代码仍 `calls == 1`/`approval_denied`；blanket byFullAccess 连弹三次后拒绝；“Never use”预算仍 < 4000 字符；`flutter gen-l10n` 重生成一致。
+- 已有测试：`plugin_creator_tools_test` 的 4→3、prompt 断言；`plugin_creator_install_test` 改用 `File.writeAsString`；`plugin_drafts_test` 删除 write/cap 用例、保留 create/scan/install 路径。
 
 ### Commit 4｜Step 5：install 停运行时，改代码后显式重载
 

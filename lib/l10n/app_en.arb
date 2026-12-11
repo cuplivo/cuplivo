@@ -28848,10 +28848,6 @@
   "@pluginCreatorNew": {
     "description": "Title of the creator tool that starts a new plugin draft from a template."
   },
-  "pluginCreatorWrite": "Write file",
-  "@pluginCreatorWrite": {
-    "description": "Title of the creator tool that writes one file of a plugin draft."
-  },
   "pluginCreatorTry": "Try it",
   "@pluginCreatorTry": {
     "description": "Title of the creator tool that runs a draft once and returns one line."

@@ -7949,7 +7949,6 @@
   "pluginImportDownloading": "正在下载…",
   "pluginImportAction": "导入",
   "pluginCreatorNew": "新建插件",
-  "pluginCreatorWrite": "写文件",
   "pluginCreatorTry": "试一下",
   "pluginCreatorInstall": "装进 Cuplivo",
   "pluginCreatorReplaces": "会替换已安装的 {version}",

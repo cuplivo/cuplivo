@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cuplivo/core/models/tool_permission_mode.dart';
 import 'package:Cuplivo/core/services/workspace/workspace_tools_service.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
 import 'package:Cuplivo/utils/mcp_structured_image.dart';
@@ -190,4 +191,94 @@ void main() {
       isFalse,
     );
   });
+
+  test('full access still writes a draft without a card', () async {
+    final approval = DenyApproval();
+    addTearDown(approval.dispose);
+    final full = WorkspaceToolContext.pluginsOnly(
+      pluginsHostDir: plugins.path,
+      sessionDir: session,
+      conversationId: 'conv-1',
+      permissionMode: ToolPermissionMode.fullAccess,
+    );
+    final payload = jsonOf(
+      await service.handle(
+        full,
+        'write_file',
+        {
+          'path': '/plugins/.drafts/d-1234abcd/main.js',
+          'content': '// draft\n',
+        },
+        toolCallId: 'full-draft',
+        approvalService: approval,
+      ),
+    );
+    expect(payload['ok'], isTrue);
+    expect(approval.calls, 0);
+  });
+
+  test('full access still asks before writing installed code', () async {
+    final file = File(p.join(plugins.path, 'daily-tokens', 'main.js'));
+    await file.parent.create(recursive: true);
+    await file.writeAsString('// original\n');
+    final approval = DenyApproval();
+    addTearDown(approval.dispose);
+    final full = WorkspaceToolContext.pluginsOnly(
+      pluginsHostDir: plugins.path,
+      sessionDir: session,
+      conversationId: 'conv-1',
+      permissionMode: ToolPermissionMode.fullAccess,
+    );
+    final payload = jsonOf(
+      await service.handle(
+        full,
+        'write_file',
+        {'path': '/plugins/daily-tokens/main.js', 'content': '// changed\n'},
+        toolCallId: 'full-installed',
+        approvalService: approval,
+      ),
+    );
+    expect(payload['error'], 'approval_denied');
+    expect(approval.calls, 1);
+    expect(await file.readAsString(), '// original\n');
+  });
+
+  test(
+    'a blanket grant is re-asked, then denies the installed write',
+    () async {
+      final file = File(p.join(plugins.path, 'daily-tokens', 'main.js'));
+      await file.parent.create(recursive: true);
+      await file.writeAsString('// original\n');
+      final approvals = ToolApprovalService();
+      addTearDown(approvals.dispose);
+      final full = WorkspaceToolContext.pluginsOnly(
+        pluginsHostDir: plugins.path,
+        sessionDir: session,
+        conversationId: 'conv-1',
+        permissionMode: ToolPermissionMode.fullAccess,
+      );
+      final future = service.handle(
+        full,
+        'write_file',
+        {'path': '/plugins/daily-tokens/main.js', 'content': '// changed\n'},
+        toolCallId: 'blanket-installed',
+        approvalService: approvals,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      for (var round = 0; round < 3; round++) {
+        expect(
+          approvals.isPending('blanket-installed', conversationId: 'conv-1'),
+          isTrue,
+          reason: 'round $round must show the card again',
+        );
+        approvals.approveConversationTools(conversationId: 'conv-1');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      final payload = jsonOf(await future);
+      expect(payload['error'], 'approval_denied');
+      expect(await file.readAsString(), '// original\n');
+    },
+  );
 }

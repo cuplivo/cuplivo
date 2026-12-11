@@ -16,9 +16,11 @@ const String pluginCreatorPrompt = r'''
 You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
 app. Make one small thing work, test it, then install it.
 
-Workflow: plugin_new -> plugin_write -> plugin_try -> plugin_install. Fix only what
-plugin_try reports, then try again. Only plugin_install asks the user; it shows every
-capability you declared, so declare only what you use.
+Workflow: plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install.
+The draft folder is /plugins/.drafts/<draftId>; installed code is /plugins/<id>. Reading
+installed code needs no approval; writing it asks the user, just like plugin_install. Fix
+only what plugin_try reports, then try again. plugin_install shows every capability you
+declared, so declare only what you use.
 
 What works in this build (do not promise more):
 - A footer line in the chat: slot "chat.footer".
@@ -63,6 +65,7 @@ it with var(--cpl-bg), --cpl-card, --cpl-fg, --cpl-sec, --cpl-line, --cpl-ok, --
 Listen for the "cuplivo:panel-open" event to refresh when the panel becomes visible.
 
 Rules:
+- Write the draft with write_file and edit_file; read_file returns numbered lines.
 - One thing well: no settings page, no second view, no placeholder options.
 - Ask at most one question that changes the design ("where do the numbers come from?").
 - Test before you install; plugin_try returns one line, and an error names what failed.

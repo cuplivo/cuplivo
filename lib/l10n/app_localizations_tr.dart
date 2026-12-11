@@ -22471,9 +22471,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginCreatorNew => 'Yeni eklenti';
 
   @override
-  String get pluginCreatorWrite => 'Dosya yaz';
-
-  @override
   String get pluginCreatorTry => 'Dene';
 
   @override

@@ -68,6 +68,7 @@ class WorkspaceToolContext {
     required Directory sessionDir,
     String? conversationId,
     String? assistantId,
+    ToolPermissionMode permissionMode = ToolPermissionMode.requestApproval,
   }) {
     final placeholder = p.join(
       Directory.systemTemp.path,
@@ -93,6 +94,7 @@ class WorkspaceToolContext {
       outputsDir: Directory(p.join(sessionDir.path, 'outputs')),
       conversationId: conversationId,
       assistantId: assistantId,
+      permissionMode: permissionMode,
       pluginsOnly: true,
     );
   }

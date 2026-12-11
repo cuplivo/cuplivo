@@ -21673,9 +21673,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCreatorNew => '새 플러그인';
 
   @override
-  String get pluginCreatorWrite => '파일 쓰기';
-
-  @override
   String get pluginCreatorTry => '시험해 보기';
 
   @override

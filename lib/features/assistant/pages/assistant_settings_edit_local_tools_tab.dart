@@ -158,7 +158,7 @@ class _LocalToolsTab extends StatelessWidget {
               LocalToolNames.pluginCreator,
             )) ...[
               _iosDivider(context),
-              // One switch for four tools and one prompt: "off" is the whole
+              // One switch for three tools and one prompt: "off" is the whole
               // feature gone from the request, not a narrower mode.
               _LocalToolRow(
                 icon: Lucide.Puzzle,

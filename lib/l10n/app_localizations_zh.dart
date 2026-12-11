@@ -21071,9 +21071,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCreatorNew => '新建插件';
 
   @override
-  String get pluginCreatorWrite => '写文件';
-
-  @override
   String get pluginCreatorTry => '试一下';
 
   @override
@@ -42161,9 +42158,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginCreatorNew => '新建插件';
-
-  @override
-  String get pluginCreatorWrite => '写文件';
 
   @override
   String get pluginCreatorTry => '试一下';
@@ -63321,9 +63315,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginCreatorNew => '新建外掛';
-
-  @override
-  String get pluginCreatorWrite => '寫入檔案';
 
   @override
   String get pluginCreatorTry => '試一下';

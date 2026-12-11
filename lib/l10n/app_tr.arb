@@ -6463,7 +6463,6 @@
   "pluginImportDownloading": "İndiriliyor…",
   "pluginImportAction": "İçe aktar",
   "pluginCreatorNew": "Yeni eklenti",
-  "pluginCreatorWrite": "Dosya yaz",
   "pluginCreatorTry": "Dene",
   "pluginCreatorInstall": "Cuplivo'ya yükle",
   "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",

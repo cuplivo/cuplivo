@@ -6463,7 +6463,6 @@
   "pluginImportDownloading": "Загрузка…",
   "pluginImportAction": "Импорт",
   "pluginCreatorNew": "Новый плагин",
-  "pluginCreatorWrite": "Записать файл",
   "pluginCreatorTry": "Попробовать",
   "pluginCreatorInstall": "Установить в Cuplivo",
   "pluginCreatorReplaces": "Заменит установленную версию {version}",

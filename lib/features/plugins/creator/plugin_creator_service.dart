@@ -37,7 +37,7 @@ class PluginCreatorService {
   /// native mode. Null only in a test that skips the workspace context.
   final String? pluginsModelRoot;
 
-  /// Answers [name] when it is one of the four, otherwise returns null so the
+  /// Answers [name] when it is one of the three, otherwise returns null so the
   /// caller's unknown-tool path decides.
   Future<String?> handle(String name, Map<String, dynamic> args) async {
     if (!PluginCreatorToolNames.all.contains(name)) return null;
@@ -51,7 +51,6 @@ class PluginCreatorService {
     try {
       return switch (name) {
         PluginCreatorToolNames.create => await _create(conversation, args),
-        PluginCreatorToolNames.write => await _write(conversation, args),
         PluginCreatorToolNames.tryRun => await _try(conversation, args),
         PluginCreatorToolNames.install => await _install(conversation, args),
         _ => null,
@@ -92,25 +91,7 @@ class PluginCreatorService {
         'main.js',
         if (draft.template == 'panel') 'ui/index.html',
       ],
-      'next': 'plugin_write',
-    });
-  }
-
-  Future<String> _write(
-    String conversationId,
-    Map<String, dynamic> args,
-  ) async {
-    final draftId = '${args['draftId'] ?? ''}';
-    final path = '${args['path'] ?? ''}';
-    final content = args['content'];
-    if (content is! String) return 'error · content must be a string';
-    final drafts = await provider.drafts();
-    final draft = await drafts.open(draftId, conversationId: conversationId);
-    final written = await drafts.write(draft, path, content);
-    return jsonEncode(<String, Object?>{
-      'path': written.path,
-      'bytes': written.bytes,
-      'lines': written.lines,
+      'next': 'write_file',
     });
   }
 
@@ -213,7 +194,6 @@ class PluginCreatorService {
         'error · no such draft in this conversation',
       PluginDraftFailure.invalidManifest =>
         'error · ${error.message ?? 'plugin.json is not valid'}',
-      _ => 'error · ${error.message ?? error.reason.name}',
     };
   }
 }

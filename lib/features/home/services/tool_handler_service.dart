@@ -762,7 +762,7 @@ class ToolHandlerService {
     final workspaceTools = workspaceContext == null ? null : _workspaceTools();
     final askUserEnabled =
         assistant?.localToolIds.contains(LocalToolNames.askUser) ?? false;
-    // The creator prompt and the four tool cards are localized; the tools
+    // The creator prompt and the three tool cards are localized; the tools
     // themselves return English lines, like every other tool here.
     final creatorLocale =
         Localizations.maybeLocaleOf(contextProvider)?.toLanguageTag() ?? 'en';
@@ -771,7 +771,7 @@ class ToolHandlerService {
       final permission = permissionFor(name, toolCallId);
       Future<Object?> execute() async {
         try {
-          // The creator kit is four tool names behind one local switch. It does
+          // The creator kit is three tool names behind one local switch. It does
           // not go through `LocalToolsService` (which maps one id to one
           // handler) and, for install, it never goes through `authorize`:
           // `plugin_install` asks the user itself, so a conversation with full

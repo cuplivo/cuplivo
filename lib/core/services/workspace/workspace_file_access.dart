@@ -66,6 +66,7 @@ class WorkspaceFileAccess {
     _targets[path] = resolved.hostPath;
     await permission.authorize(
       needed: _needsApproval(resolved, write: write),
+      requireOwnApproval: _isInstalledPluginWrite(resolved, write: write),
       arguments: arguments,
       requestedPath: path,
       realTarget: resolved.modelPath,
@@ -85,6 +86,7 @@ class WorkspaceFileAccess {
     );
     await permission.authorize(
       needed: _needsApproval(current, write: write),
+      requireOwnApproval: _isInstalledPluginWrite(current, write: write),
       arguments: arguments,
       requestedPath: path,
       realTarget: current.modelPath,
@@ -101,6 +103,15 @@ class WorkspaceFileAccess {
   /// directions: `plugin_new` and `plugin_install` already own their moments.
   bool _needsApproval(ResolvedPath resolved, {required bool write}) {
     if (resolved.zone == WorkspaceZone.outside) return true;
+    return _isInstalledPluginWrite(resolved, write: write);
+  }
+
+  /// True only for a write into an installed `<id>/` tree.
+  ///
+  /// `resolve` passes this to `ToolCallPermission.authorize` as
+  /// `requireOwnApproval`, which makes it ask even in a full-access
+  /// conversation — the same rule `plugin_install` applies.
+  bool _isInstalledPluginWrite(ResolvedPath resolved, {required bool write}) {
     if (!write || resolved.zone != WorkspaceZone.plugins) return false;
     final root = paths.pluginsHostDir;
     if (root == null) return false;

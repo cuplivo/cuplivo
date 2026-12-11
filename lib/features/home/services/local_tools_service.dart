@@ -51,7 +51,7 @@ class LocalToolNames {
   /// Asks a subagent to stop what it is doing, without ending the conversation.
   static const String interrupt = 'interrupt';
 
-  /// One switch for the creator kit: four tools, one prompt, no plugin of its
+  /// One switch for the creator kit: three tools, one prompt, no plugin of its
   /// own. Off means the four definitions and the prompt are absent from every
   /// request, and a call remembered from history is refused as unknown.
   static const String pluginCreator = 'plugin_creator';
@@ -486,7 +486,7 @@ class LocalToolsService {
   /// Default schemas keyed by tool name. Timezone-dependent descriptions are
   /// rebuilt on each read so they stay current.
   static Map<String, Map<String, dynamic>> get definitions => {
-    // The creator switch is not a tool: it stands for four schemas that only
+    // The creator switch is not a tool: it stands for three schemas that only
     // `buildToolDefinitions` knows how to add.
     for (final name in LocalToolNames.all)
       if (name != LocalToolNames.pluginCreator) name: definitionFor(name),
@@ -577,7 +577,7 @@ class LocalToolsService {
           : enabled.contains(id);
       if (!on) continue;
       if (!isAvailableOnThisPlatform(id)) continue;
-      // One switch, four schemas: the creator kit is the only local id whose
+      // One switch, three schemas: the creator kit is the only local id whose
       // definition is a set rather than one function.
       if (id == LocalToolNames.pluginCreator) {
         tools.addAll(pluginCreatorToolDefinitions());

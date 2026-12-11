@@ -16,7 +16,7 @@ void main() {
   );
   const off = Assistant(id: 'a1', name: 'Assistant');
 
-  test('one switch adds exactly the four creator tools', () {
+  test('one switch adds exactly the three creator tools', () {
     final definitions = LocalToolsService.buildToolDefinitions(
       assistant: on,
       supportsTools: true,
@@ -29,7 +29,7 @@ void main() {
           .toSet(),
       PluginCreatorToolNames.all,
     );
-    expect(definitions, hasLength(4));
+    expect(definitions, hasLength(3));
   });
 
   test('the switch off leaves no creator schema in the request', () {
@@ -59,12 +59,19 @@ void main() {
     },
   );
 
-  test('the prompt names only the four tools and the switch boundary', () {
+  test('the prompt names only the three tools and the switch boundary', () {
     expect(pluginCreatorPrompt, contains('<plugin_creator>'));
     expect(pluginCreatorPrompt, contains('</plugin_creator>'));
     for (final name in PluginCreatorToolNames.all) {
       expect(pluginCreatorPrompt, contains(name));
     }
+    expect(pluginCreatorPrompt, contains('/plugins/.drafts/<draftId>'));
+    expect(pluginCreatorPrompt, contains('/plugins/<id>'));
+    expect(
+      pluginCreatorPrompt,
+      contains('installed code needs no approval; writing it asks'),
+    );
+    expect(pluginCreatorPrompt, isNot(contains('plugin_write')));
     // The list of things this build does not serve is the reason the block
     // exists: a model that is told they work writes them.
     expect(pluginCreatorPrompt, contains('Never use'));

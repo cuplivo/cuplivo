@@ -87,91 +87,21 @@ void main() {
     );
   });
 
-  test('writing plugin.json runs the manifest rules first', () async {
+  test('readFile reads inside the draft and refuses an escape', () async {
     final draft = await drafts.create(
       conversationId: 'c1',
       template: 'footer',
       id: 'daily-tokens',
       name: 'Daily tokens',
     );
+    await File(
+      p.join(draft.directory.path, 'notes.txt'),
+    ).writeAsString('hello');
 
-    final written = await drafts.write(
-      draft,
-      'main.js',
-      'async function render() { return "root = Text(text=\\"hi\\")"; }',
-    );
-    expect(written.path, 'main.js');
-    expect(written.lines, 1);
-    expect(await drafts.readFile(draft, 'main.js'), contains('root = Text'));
-
-    // A declared capability that the manifest does not satisfy is refused with
-    // the validator's own sentence, and the old manifest stays on disk.
-    await expectLater(
-      drafts.write(
-        draft,
-        'plugin.json',
-        '{"schema":1,"id":"daily-tokens","name":"Daily tokens",'
-            '"description":"x","version":"0.1.0","api":1,"runtime":"js",'
-            '"entry":"main.js","capabilities":["footer"]}',
-      ),
-      throwsA(
-        isA<PluginDraftException>().having(
-          (error) => error.message,
-          'message',
-          contains('requires the "storage" capability'),
-        ),
-      ),
-    );
-    final manifest = await drafts.manifest(draft);
-    expect(manifest.has('storage'), isTrue);
-  });
-
-  test('only the four plugin files may be written', () async {
-    final draft = await drafts.create(
-      conversationId: 'c1',
-      template: 'footer',
-      id: 'daily-tokens',
-      name: 'Daily tokens',
-    );
-
-    await expectLater(
-      drafts.write(draft, 'notes.txt', 'hello'),
-      throwsA(
-        isA<PluginDraftException>().having(
-          (error) => error.reason,
-          'reason',
-          PluginDraftFailure.pathNotAllowed,
-        ),
-      ),
-    );
-    await expectLater(
-      drafts.write(draft, '../escape.js', 'x'),
-      throwsA(isA<PluginDraftException>()),
-    );
-  });
-
-  test('a file over the cap is refused before it is written', () async {
-    final draft = await drafts.create(
-      conversationId: 'c1',
-      template: 'footer',
-      id: 'daily-tokens',
-      name: 'Daily tokens',
-    );
-
-    await expectLater(
-      drafts.write(draft, 'main.js', 'x' * (PluginDrafts.maxFileBytes + 1)),
-      throwsA(
-        isA<PluginDraftException>().having(
-          (error) => error.reason,
-          'reason',
-          PluginDraftFailure.tooLarge,
-        ),
-      ),
-    );
-    expect(
-      await drafts.readFile(draft, 'main.js'),
-      contains('async function render'),
-    );
+    expect(await drafts.readFile(draft, 'notes.txt'), 'hello');
+    expect(await drafts.readFile(draft, 'missing.txt'), isNull);
+    expect(await drafts.readFile(draft, '../escape.js'), isNull);
+    expect(await drafts.readFile(draft, p.join(root.path, 'x')), isNull);
   });
 
   test('a new draft for the same plugin id replaces the old one', () async {

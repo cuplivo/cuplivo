@@ -156,7 +156,10 @@ class RelayProtectedTransport implements PaseoTransport {
     if (_closed) return;
     _closed = true;
     await _innerSubscription?.cancel();
-    if (!_outgoing.isClosed) await _outgoing.close();
+    // Fire-and-forget: StreamController.close()'s future completes only
+    // once the listener consumes the done event, which may wait for this
+    // close() to return first.
+    if (!_outgoing.isClosed) _outgoing.close().catchError((_) {});
     await _inner.close(code, reason);
   }
 

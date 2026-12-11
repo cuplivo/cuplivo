@@ -126,7 +126,10 @@ class UnixSocketTransport implements PaseoTransport {
       _socket.destroy();
     }
     await _subscription.cancel();
-    if (!_incoming.isClosed) await _incoming.close();
+    // Fire-and-forget: StreamController.close()'s future completes only
+    // once the listener consumes the done event, which may wait for this
+    // close() to return first.
+    if (!_incoming.isClosed) _incoming.close().catchError((_) {});
     _settleDone();
   }
 
@@ -217,7 +220,9 @@ class UnixSocketTransport implements PaseoTransport {
       _socket.destroy();
     }
     await _subscription.cancel();
-    if (!_incoming.isClosed) await _incoming.close();
+    // Fire-and-forget, as in close(): the done event may only be consumed
+    // after the caller of the close path stops awaiting us.
+    if (!_incoming.isClosed) _incoming.close().catchError((_) {});
     _settleDone();
   }
 

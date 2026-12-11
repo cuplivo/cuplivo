@@ -115,7 +115,10 @@ class DirectWebSocketTransport implements PaseoTransport {
       // The socket is going away either way; disposal below settles it.
     }
     await _subscription.cancel();
-    if (!_controller.isClosed) await _controller.close();
+    // Fire-and-forget, matching _finish: StreamController.close()'s future
+    // completes only once the listener consumes the done event, and a
+    // listener may be pumping moveNext() only after close() returns.
+    if (!_controller.isClosed) _controller.close().catchError((_) {});
     _finish(error: null, alreadyClosed: true);
   }
 

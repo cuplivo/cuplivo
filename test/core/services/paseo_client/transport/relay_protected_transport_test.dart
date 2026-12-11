@@ -366,13 +366,31 @@ class _FakeTransport implements PaseoTransport {
     closed = true;
     _reportedCode ??= code;
     closeCodeUsed = code;
-    await _controller.close();
+    // sync controller: close may be re-entered from a listener.
+    try {
+      await _controller.close();
+    } on StateError {
+      // Already firing an event; done is on its way.
+    }
   }
 
-  void injectText(String text) => _controller.add(PaseoFrame.text(text));
+  void injectText(String text) {
+    if (closed) return;
+    try {
+      _controller.add(PaseoFrame.text(text));
+    } on StateError {
+      // Listener closed us mid-delivery.
+    }
+  }
 
-  void injectBinary(Uint8List data) =>
+  void injectBinary(Uint8List data) {
+    if (closed) return;
+    try {
       _controller.add(PaseoFrame.binary(Uint8List.fromList(data)));
+    } on StateError {
+      // Listener closed us mid-delivery.
+    }
+  }
 
   /// Encodes [text] as a protected record on [sendCipher] and injects it
   /// as the daemon side of the wire.
@@ -391,7 +409,11 @@ class _FakeTransport implements PaseoTransport {
     _reportedCode = code;
     closed = true;
     closeCodeUsed = code;
-    await _controller.close();
+    try {
+      await _controller.close();
+    } on StateError {
+      // Already firing an event; done is on its way.
+    }
   }
 }
 

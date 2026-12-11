@@ -16,10 +16,13 @@
 /// pick between the linux and chrome devices. The suite itself is
 /// pure protocol Dart and skips cleanly when no endpoint is exported.
 ///
-/// Design: `docs/design/cupaseo/p0-daemon-integration.md`. When the URL
-/// is absent and we are not on CI the whole suite skips; when it is
-/// absent on CI the suite fails loudly (a missing export must never
-/// masquerade as a pass).
+/// Design: `docs/design/cupaseo/p0-daemon-integration.md`. When no
+/// endpoint is exported the daemon group skips (that is also what
+/// `pr-check.yml` sees: it runs the whole `test/` tree without a
+/// daemon). The hard fail-loud contract lives only inside the
+/// `cupaseo-daemon-e2e` workflow, which sets `CUPASEO_DAEMON_E2E=1`
+/// for the suite run: a missing export there must never masquerade
+/// as a pass.
 library;
 
 import 'dart:convert';
@@ -72,12 +75,18 @@ void main() {
   final workspace =
       Platform.environment['CUPASEO_TEST_WORKSPACE'] ??
       Directory.systemTemp.path;
-  final onCi = Platform.environment.containsKey('CI');
+  // The fail-loud contract applies only inside the daemon-e2e
+  // workflow, which exports CUPASEO_DAEMON_E2E=1. pr-check.yml runs
+  // every test/ file without a daemon: gating on the generic CI flag
+  // there turned the whole-tree run red while the dedicated workflow
+  // passed (run 48850047330).
+  final inDaemonWorkflow = Platform.environment['CUPASEO_DAEMON_E2E'] == '1';
   final skipReason = wsUrl == null
-      ? (onCi
-            ? 'CUPASEO_TEST_WS_URL missing on CI — the daemon-e2e workflow '
-                  'must export it before this suite runs'
-            : 'no real daemon endpoint exported (local run only)')
+      ? (inDaemonWorkflow
+            ? 'CUPASEO_TEST_WS_URL missing in the daemon-e2e workflow — '
+                  'it must export the endpoint before this suite runs'
+            : 'no real daemon endpoint exported (daemon-e2e workflow / '
+                  'local run only)')
       : null;
 
   group('real daemon integration', skip: skipReason, () {
@@ -346,7 +355,7 @@ void main() {
   });
 
   test('environment contract', () {
-    if (onCi) {
+    if (inDaemonWorkflow) {
       expect(
         wsUrl,
         isNotNull,

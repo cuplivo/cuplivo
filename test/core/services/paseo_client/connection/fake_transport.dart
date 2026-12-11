@@ -60,12 +60,30 @@ class FakePaseoTransport implements PaseoTransport {
     // Fire-and-forget (same contract as the real transports): awaiting a
     // StreamController close future deadlocks when the consumer only
     // pumps its subscription after close() returns.
-    if (!_controller.isClosed) _controller.close().catchError((_) {});
+    //
+    // The isClosed check alone is not enough with a sync controller:
+    // close() called re-entrantly from inside a listener (the
+    // connection closes the transport from within its own frame
+    // handler, e.g. on hello gate failure) hits "already firing an
+    // event". try/catch covers that window; the controller is already
+    // closing and the done event is on its way.
+    if (!_controller.isClosed) {
+      try {
+        _controller.close().catchError((_) {});
+      } on StateError {
+        // Already firing an event (re-entrant close from a listener).
+      }
+    }
   }
 
   /// Injects a raw text frame as if it arrived from the peer.
   void injectText(String text) {
-    if (!_controller.isClosed) _controller.add(PaseoFrame.text(text));
+    if (_closed) return;
+    try {
+      _controller.add(PaseoFrame.text(text));
+    } on StateError {
+      // Listener closed us mid-delivery; the frame is moot.
+    }
   }
 
   /// Injects a JSON-encoded frame.
@@ -78,7 +96,12 @@ class FakePaseoTransport implements PaseoTransport {
 
   /// Injects a binary frame.
   void injectBinary(Uint8List data) {
-    if (!_controller.isClosed) _controller.add(PaseoFrame.binary(data));
+    if (_closed) return;
+    try {
+      _controller.add(PaseoFrame.binary(data));
+    } on StateError {
+      // Listener closed us mid-delivery; the frame is moot.
+    }
   }
 
   /// Simulates the peer closing the channel with [code].

@@ -144,7 +144,7 @@ jobs:
           # flutter_test expectations, no widgets), so move it under
           # test/ and run it as a host unit test exactly like
           # pr-check.yml's `flutter test` — no device, no app build.
-        run: flutter test test/core/services/paseo_client/daemon_e2e/real_daemon_test.dart
+        run: CUPASEO_DAEMON_E2E=1 flutter test test/core/services/paseo_client/daemon_e2e/real_daemon_test.dart
 
       - if: always()
         name: Stop daemon

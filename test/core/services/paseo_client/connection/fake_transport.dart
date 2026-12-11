@@ -109,9 +109,9 @@ class FakeTimers {
     final timer = _FakeTimer(
       id: _nextId++,
       deadline: _now.add(duration),
-      _callback: callback,
-      _onCancel: () {},
-      _onFire: () {},
+      callback: callback,
+      onCancel: () {},
+      onFire: () {},
     );
     timer._onCancel = () => _timers.remove(timer);
     timer._onFire = () => _timers.remove(timer);

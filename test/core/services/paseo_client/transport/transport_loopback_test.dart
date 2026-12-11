@@ -69,7 +69,7 @@ void main() {
       expect(transport.isClosed, isFalse);
       expect(transport.closeCode, isNull);
 
-      final frames = transport.messages.iterator;
+      final frames = StreamIterator<PaseoFrame>(transport.messages);
       await transport.sendText('hello');
       final echo = await _next(frames);
       expect(echo.isText, isTrue);
@@ -146,7 +146,7 @@ void main() {
         expect(transport.path, path);
         expect(transport.isClosed, isFalse);
 
-        final frames = transport.messages.iterator;
+        final frames = StreamIterator<PaseoFrame>(transport.messages);
         await transport.sendText('ping');
         final echoed = await _next(frames);
         expect(echoed.isText, isTrue);

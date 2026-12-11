@@ -34,7 +34,16 @@ class PluginCapabilityGate {
     this.openPanel,
     this.locale,
     this.applyTheme,
+    this.grantedCapabilities,
   }) : _log = log ?? debugPrint;
+
+  /// When non-null, only these capabilities are granted for this gate even when
+  /// the manifest declares more.
+  ///
+  /// Creator mode's dry run passes `{storage}`: the draft may declare `http` or
+  /// `llm`, and the page still gets a denial it can show, because a try must not
+  /// reach the network or spend tokens before the user has approved anything.
+  final Set<String>? grantedCapabilities;
 
   /// Takes one theme submission and returns why it was refused, or null.
   ///
@@ -244,11 +253,20 @@ class PluginCapabilityGate {
       return <String, Object?>{'ok': false, 'error': 'unknown call "$kind"'};
     }
     final capability = operation.capability;
-    if (capability != null && !manifest.has(capability)) {
-      return <String, Object?>{
-        'ok': false,
-        'error': 'denied: "$kind" requires the "$capability" capability',
-      };
+    if (capability != null) {
+      if (!manifest.has(capability)) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'denied: "$kind" requires the "$capability" capability',
+        };
+      }
+      final granted = grantedCapabilities;
+      if (granted != null && !granted.contains(capability)) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'denied: "$kind" is not granted in a dry run',
+        };
+      }
     }
     try {
       return await operation.handler(payload);

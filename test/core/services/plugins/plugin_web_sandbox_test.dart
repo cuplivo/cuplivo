@@ -85,6 +85,21 @@ void main() {
       expect(source, 'https:');
     });
 
+    test('a dry run admits no network, whatever the manifest declares', () {
+      // Creator mode's try composes the same document but passes allowNetwork
+      // false: the draft may declare http, and the page still cannot connect.
+      final csp = PluginSandbox.policy(
+        manifest: manifest(
+          capabilities: const <String>['http'],
+          httpAllow: const <String>['*'],
+          page: 'ui/index.html',
+        ),
+        inlineScripts: const <String>['render()'],
+        allowNetwork: false,
+      );
+      expect(csp, contains("connect-src 'none'"));
+    });
+
     test('a star means everything, and short-circuits the rest', () {
       final source = PluginSandbox.connectSource(
         manifest(

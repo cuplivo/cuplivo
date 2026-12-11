@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/services/plugins/plugin_catalog.dart';
+import '../../../core/services/plugins/plugin_drafts.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../core/services/plugins/plugin_web_client.dart';
 import '../widgets/plugin_web_host.dart';
@@ -19,6 +20,7 @@ import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
 import '../../../core/services/plugins/plugin_model_bindings.dart';
+import '../../../utils/app_directories.dart';
 import '../../../utils/platform_utils.dart';
 
 /// Owns the plugin services for the whole app: one catalog, one host, one
@@ -67,6 +69,7 @@ class PluginProvider extends ChangeNotifier {
   Directory? _directory;
   PluginCatalog? _catalog;
   PluginWebClient? _client;
+  PluginDrafts? _draftsStore;
 
   /// The colours the app is using right now, as the host read them. Kept so a
   /// runtime created after a theme switch is composed with the current ones.
@@ -166,6 +169,63 @@ class PluginProvider extends ChangeNotifier {
   Future<PluginRenderer> renderer() async {
     await _prepare();
     return _client!;
+  }
+
+  /// The creator-tool draft store.
+  ///
+  /// Drafts live beside `<appData>/plugins` and never inside it, so the
+  /// catalog's scan, the list refresh and the sync plane cannot treat a draft
+  /// as an installed plugin by accident.
+  Future<PluginDrafts> drafts() async {
+    final existing = _draftsStore;
+    if (existing != null) return existing;
+    final root = await AppDirectories.getPluginDraftsDirectory();
+    return _draftsStore = PluginDrafts(root: root);
+  }
+
+  /// Runs one creator draft once and returns the GenUI source it drew (empty
+  /// for a page plugin, whose load is the whole check).
+  ///
+  /// A throwaway page, a temp data store that is deleted afterwards, and the
+  /// creator dry-run grant: only `storage` reaches the page. The 10-second
+  /// budget is a kill, not a wait — [PluginWebClient.renderDraft] disposes the
+  /// view when it fires, because JavaScript cannot be interrupted in place.
+  Future<String> tryDraft({
+    required PluginDraft draft,
+    required PluginManifest manifest,
+    String slot = 'chat.footer',
+    Map<String, Object?> inputs = const <String, Object?>{},
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    await _prepare();
+    final client = _client;
+    if (client == null) {
+      throw const PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin layer is not ready',
+      );
+    }
+    final store = await Directory.systemTemp.createTemp('cuplivo-plugin-try-');
+    try {
+      final drafts = await this.drafts();
+      return await client.renderDraft(
+        draftId: draft.id,
+        manifest: manifest,
+        readFile: (relative) => drafts.readFile(draft, relative),
+        baseUrl: 'file://${draft.directory.path}/',
+        storeRoot: store,
+        grantedCapabilities: const <String>{PluginCapabilities.storage},
+        slot: slot,
+        inputs: inputs,
+        timeout: timeout,
+      );
+    } finally {
+      try {
+        await store.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin try: temp store kept: $error');
+      }
+    }
   }
 
   /// Makes sure [pluginId] has a page to show: mounted, document loaded.
@@ -651,6 +711,9 @@ class PluginProvider extends ChangeNotifier {
         }
         return host.viewFor(pluginId);
       },
+      // Drafts never enter the pool, so the host that mounted their throwaway
+      // page is also the one that must forget it when the run ends.
+      unmountView: (pluginId) => PluginWebHostState.instance?.unmount(pluginId),
       complete: (pluginId, prompt, role) {
         final service = llm;
         if (service == null || role == null) return Future<String?>.value();

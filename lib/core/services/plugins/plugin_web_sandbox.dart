@@ -84,7 +84,13 @@ abstract final class PluginSandbox {
   ///   `loadData` document), and `*.example.com` also allows `example.com`
   ///   (CSP matches subdomains only, which silently breaks the common case of
   ///   "my provider and its API subdomain").
-  static String connectSource(PluginManifest manifest) {
+  static String connectSource(
+    PluginManifest manifest, {
+    bool allowNetwork = true,
+  }) {
+    // A creator-mode dry run passes false: the document may be evaluated, but
+    // nothing in it may reach the network, whatever its manifest declares.
+    if (!allowNetwork) return "'none'";
     if (!manifest.capabilities.contains(PluginCapabilities.http)) {
       return "'none'";
     }
@@ -120,6 +126,7 @@ abstract final class PluginSandbox {
   static String policy({
     required PluginManifest manifest,
     required Iterable<String> inlineScripts,
+    bool allowNetwork = true,
   }) {
     final hashes = <String>{
       for (final script in inlineScripts) "sha256-${_digest(script)}",
@@ -132,7 +139,7 @@ abstract final class PluginSandbox {
       "style-src 'unsafe-inline'",
       'img-src data:',
       'font-src data:',
-      "connect-src ${connectSource(manifest)}",
+      "connect-src ${connectSource(manifest, allowNetwork: allowNetwork)}",
       "form-action 'none'",
       "frame-src 'none'",
       "object-src 'none'",

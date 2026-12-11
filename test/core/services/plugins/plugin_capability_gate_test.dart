@@ -9,7 +9,8 @@ PluginManifest manifestWith(List<String> capabilities) {
   // A page opens in exactly one of `panel` / `workspace`, so a list holding
   // both (the frozen set) drops the panel one: this helper is about the gate,
   // not about the page rule, which has its own test.
-  final caps = capabilities.contains(PluginCapabilities.workspace) &&
+  final caps =
+      capabilities.contains(PluginCapabilities.workspace) &&
           capabilities.contains(PluginCapabilities.panel)
       ? <String>[
           for (final c in capabilities)
@@ -143,5 +144,30 @@ void main() {
       PluginCapabilities.llm,
     };
     expect(capabilities, surfaced);
+  });
+
+  test('a dry run grants only what the creator try allows', () async {
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(const [
+        PluginCapabilities.storage,
+        PluginCapabilities.theme,
+      ]),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      // The draft declares theme; a try must still not restyle the app.
+      grantedCapabilities: const {PluginCapabilities.storage},
+    );
+
+    final store = await gate.call('store', const {
+      'op': 'set',
+      'key': 'n',
+      'value': 1,
+    });
+    expect(store['ok'], isTrue);
+
+    final theme = await gate.call('theme.apply', const {'tokens': {}});
+    expect(theme['ok'], isFalse);
+    expect(theme['error'], contains('not granted in a dry run'));
   });
 }

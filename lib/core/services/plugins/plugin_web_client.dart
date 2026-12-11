@@ -33,6 +33,7 @@ class PluginWebClient implements PluginRenderer {
     this.themeTokens,
     this.applyTheme,
     this.log,
+    this.unmountView,
   }) {
     _pool = PluginRuntimePool(limit: limit, create: _create);
   }
@@ -45,6 +46,11 @@ class PluginWebClient implements PluginRenderer {
   /// Mounts (or returns) the page behind one plugin. In the app this is
   /// `PluginWebHostState.viewFor`; in a test it is a fake.
   final Future<PluginWebView> Function(String pluginId) mountView;
+
+  /// Drops a page the host mounted for a draft. A draft never enters the pool,
+  /// so the host is the one that must forget its id when the run ends. Null in
+  /// a test, where the runtime disposes the fake view itself.
+  final void Function(String pluginId)? unmountView;
 
   final Duration timeout;
 
@@ -94,6 +100,76 @@ class PluginWebClient implements PluginRenderer {
       }
       return runtime.render(slot: target, inputs: inputs);
     });
+  }
+
+  /// Runs one plugin draft once and returns what it drew.
+  ///
+  /// The draft is not installed, so nothing here goes through the catalog or the
+  /// runtime pool: a document is composed from [readFile], loaded into a
+  /// throwaway page, asked once, and then killed. [grantedCapabilities] narrows
+  /// the manifest for the gate (creator mode passes `{storage}`) and the policy
+  /// never admits a network connection, so a dry run cannot reach the outside
+  /// world even when the draft's manifest declares `http`.
+  ///
+  /// A page that never answers is cut off after [timeout] and **disposed**:
+  /// JavaScript cannot be interrupted, so throwing the view away is the kill.
+  Future<String> renderDraft({
+    required String draftId,
+    required PluginManifest manifest,
+    required Future<String?> Function(String relativePath) readFile,
+    required String baseUrl,
+    required Directory storeRoot,
+    required Set<String> grantedCapabilities,
+    String slot = 'chat.footer',
+    Map<String, Object?> inputs = const <String, Object?>{},
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final id = 'draft:$draftId';
+    final view = await mountView(id);
+    final gate = PluginCapabilityGate(
+      pluginId: id,
+      manifest: manifest,
+      grantedCapabilities: grantedCapabilities,
+      store: PluginDataStore(root: storeRoot.path),
+      log: (message) => log?.call(id, message),
+      locale: locale,
+    );
+    final runtime = PluginWebRuntime(
+      pluginId: id,
+      manifest: manifest,
+      gate: gate,
+      view: view,
+      timeout: timeout,
+    );
+    try {
+      final html = await documentFor(
+        id,
+        manifest: manifest,
+        themeTokens: themeTokens?.call(),
+        readFile: readFile,
+        allowNetwork: false,
+      );
+      await runtime.load(html: html, baseUrl: baseUrl);
+      // A page plugin draws itself; asking it for a slot would fail over a
+      // render() it never needed. Loading it is the whole check.
+      if (manifest.ui.isNotEmpty) return '';
+      return await runtime
+          .render(slot: slot, inputs: inputs)
+          .timeout(
+            timeout,
+            onTimeout: () => throw PluginHostException(
+              PluginHostErrorCode.failed,
+              'the draft did not draw "$slot" within ${timeout.inSeconds}s',
+            ),
+          );
+    } finally {
+      final drop = unmountView;
+      if (drop != null) {
+        drop(id);
+      } else {
+        await runtime.dispose();
+      }
+    }
   }
 
   /// A panel is the only surface that is ever *shown*, so it pins the runtime
@@ -214,6 +290,7 @@ class PluginWebClient implements PluginRenderer {
     required PluginManifest manifest,
     Map<String, String>? themeTokens,
     Future<String?> Function(String relativePath)? readFile,
+    bool allowNetwork = true,
   }) async {
     final read = readFile;
     final entrySource = (await read?.call(manifest.entry)) ?? '';
@@ -226,6 +303,7 @@ class PluginWebClient implements PluginRenderer {
     final policy = PluginSandbox.policy(
       manifest: manifest,
       inlineScripts: inlineScripts,
+      allowNetwork: allowNetwork,
     );
     return PluginSandbox.document(
       page: page,

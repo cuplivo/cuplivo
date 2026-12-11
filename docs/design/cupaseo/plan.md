@@ -1,6 +1,6 @@
 # Cupaseo：把 Paseo 内嵌进 Cuplivo（计划文档）
 
-> 状态：**P0 已完成（2026-12-11），P1 进行中**。P0 交付：`p0-spike.md`（X25519/Noise）、`p0-daemon-integration.md`（真实 daemon CI 方案）、`p0-callsite-table.md`（47 处调用点分类）、`p0-kelivo-disposition.md`（Kelivo 处置结论）、§7 矩阵冻结、ADR `docs/adr/0023-paseo-client.md`。
+> 状态：**P0 已完成（2026-12-11），P1 协议层已收官（真实 daemon 集成全绿 + 契约测试 + 0.20.2↔0.20.3 差异审计，见 `p1-protocol-notes.md` §11），待 P2**。P0 交付：`p0-spike.md`（X25519/Noise）、`p0-daemon-integration.md`（真实 daemon CI 方案）、`p0-callsite-table.md`（47 处调用点分类）、`p0-kelivo-disposition.md`（Kelivo 处置结论）、§7 矩阵冻结、ADR `docs/adr/0023-paseo-client.md`。
 > 分支：`feat/cupaseo`（基线 `142813f39`，Cuplivo 5.1.0+14）。
 > 参照物：`ref/paseo`（Paseo 0.20.3 线，Apache-2.0；§3.3 钉死的连接代际仍为 0.20.2，跟版与否在 P1 契约测试时确认）。`ref/paseo/paseo-code-reuse.md` 是面向 DSH 插件的旧结论，本文只借其中"复用 daemon、不拆 provider 层"这一条。
 
@@ -103,7 +103,7 @@ Expo + RN + Unistyles + Reanimated + 自研 markdown fork，与 Flutter 无任�
 
 - 目标 daemon：**0.20.2**（`ref/paseo` 当前）。
 - 连接后读 `server_info.version` 与 `features`；缺失必需 feature（§4.4 必需集合）时，host 状态为"需要升级 host"，给出一次性提示，**不做降级路径**（与 Paseo 自己的 feature contract 一致，也符合本仓库"不保留兼容层"规则）。
-- 升级节奏：每次 Paseo 发新版，走一次"协议差异审计"（P8 之后的维护流程，见 §12）。
+- 升级节奏：每次 Paseo 发新版，走一次"协议差异审计"（P8 之后的维护流程，见 §12）。**跟版决策（P1 契约轮，2026-12-11）**：维持 0.20.2 钉版——0.20.2→0.20.3 只有纯加法 optional 字段、二进制面零漂移（审计见 `p1-protocol-notes.md` §11），且 npm 的 `@getpaseo/protocol@0.20.3` tarball 与 git release 树归属不一致、跟版收益约零；触发点改为真 0.21.0 发布时一次性跟版。
 
 ### 3.4 timeline 不落 Cuplivo 数据库
 

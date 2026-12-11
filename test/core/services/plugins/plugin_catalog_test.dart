@@ -346,6 +346,16 @@ void main() {
       expect(await catalog.isModified('cpl-x'), isFalse);
     });
 
+    test('a bundled sample records that it came from the app', () async {
+      await catalog.installBuiltin('cpl-hello');
+      final record = await PluginInstallRecord.read(
+        Directory(p.join(plugins.path, 'cpl-hello')),
+      );
+      expect(record, isNotNull);
+      expect(record!.source, 'builtin');
+      expect(record.version, isNotEmpty);
+    });
+
     test('an update stages the edited copy and keeps the data', () async {
       // A builtin id, because an update is only ever "the bundled version of
       // something this device already has".

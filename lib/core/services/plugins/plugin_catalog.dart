@@ -235,7 +235,7 @@ class PluginCatalog {
       await destination.writeAsBytes(_bytesOf(data));
     }
     await _swapIn(id, staging, target);
-    await _recordInstall(id, source: 'zip', version: manifest.version);
+    await _recordInstall(id, source: 'builtin', version: manifest.version);
     return manifest;
   }
 

@@ -20533,6 +20533,147 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantHarnessRemoteSubtitle => '远程连接的 DeepSeek Harness';
 
   @override
+  String get codingAgentHostDefaultName => 'Coding agent 主机';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Coding agent 主机';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => '远程连接的 Paseo daemon';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => '连接方式';
+
+  @override
+  String get codingAgentHostMethodLink => '配对链接';
+
+  @override
+  String get codingAgentHostMethodDirect => '直连地址';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'tailcat 隧道';
+
+  @override
+  String get codingAgentHostMethodLocal => '本机 daemon';
+
+  @override
+  String get codingAgentHostLinkLabel => '粘贴配对链接';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      '在 Paseo App 中打开设置，创建配对链接或二维码，然后粘贴到这里或扫码。';
+
+  @override
+  String get codingAgentHostDirectLabel => 'daemon 地址';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      '局域网地址填 host:port，也可用 ws:// 或 wss:// URL。设备必须能访问该 daemon。';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'tailcat 地址';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      '填 daemon 的 tailcat 地址（见其配对页面或 forwarding 命令）；daemon 端口会转发到本机回环。';
+
+  @override
+  String get codingAgentHostLocalLabel => '本机运行的 daemon';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return '找到本机正在运行的 daemon：$listen。';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      '本机没有正在运行的 Paseo daemon。请先用 paseo CLI 启动它，再重新检测。';
+
+  @override
+  String get codingAgentHostLocalChecking => '正在查找本机运行的 daemon…';
+
+  @override
+  String get codingAgentHostLocalRecheck => '重新检测';
+
+  @override
+  String get codingAgentHostPasswordLabel => 'daemon 密码（如已设置）';
+
+  @override
+  String get codingAgentHostPasswordHint => 'daemon 密码';
+
+  @override
+  String get codingAgentHostPasswordHelper => '仅保存在本设备，不同步、不备份。';
+
+  @override
+  String get codingAgentHostConnected => '已连接';
+
+  @override
+  String get codingAgentHostConfirm => '连接并保存';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus => '需要密码——填入 daemon 密码后连接。';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      '这个 daemon 版本太旧，无法与当前 App 配合。请升级 daemon 后重连。';
+
+  @override
+  String get codingAgentHostConnectionFailed => '连接失败。请检查地址与网络后重试。';
+
+  @override
+  String get codingAgentHostInvalidInput => '这不像可用的配对输入，请检查文本后重试。';
+
+  @override
+  String get codingAgentHostInvalidLink => '请输入有效的 Paseo 配对链接（或扫描二维码）。';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      '请输入有效的 daemon 地址，例如 192.168.1.10:6767 或 wss://example.com:6767/ws。';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      '请输入有效的 tailcat 地址或 forwarding 命令。';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      '无法连接到 daemon。请检查地址，并确认 daemon 正在运行，然后重试。';
+
+  @override
+  String get codingAgentHostNeedsPassword => '这个 daemon 设置了密码。请在上方输入后重新连接。';
+
+  @override
+  String get codingAgentHostIncorrectPassword => 'daemon 拒绝了这个密码，请核对后重试。';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      '这个 daemon 使用的协议当前 App 版本无法识别，请升级 App 或 daemon 后重试。';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      '这个 daemon 缺少本 App 必需的功能，请升级 daemon 后重连。';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      '安全中继握手失败。已关闭连接而不是降级；请检查配对链接后重试。';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      '这个地址应答的不是配对的 daemon。请重新与目标 daemon 配对。';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      '这个中继主机没有设置 daemon 密码：持有配对链接的人即可控制它。请给 daemon 设置密码。';
+
+  @override
   String get assistantHarnessRetry => '重试';
 
   @override
@@ -41137,6 +41278,147 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get assistantHarnessRemoteSubtitle => '远程连接的 DeepSeek Harness';
+
+  @override
+  String get codingAgentHostDefaultName => 'Coding agent 主机';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Coding agent 主机';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => '远程连接的 Paseo daemon';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => '连接方式';
+
+  @override
+  String get codingAgentHostMethodLink => '配对链接';
+
+  @override
+  String get codingAgentHostMethodDirect => '直连地址';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'tailcat 隧道';
+
+  @override
+  String get codingAgentHostMethodLocal => '本机 daemon';
+
+  @override
+  String get codingAgentHostLinkLabel => '粘贴配对链接';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      '在 Paseo App 中打开设置，创建配对链接或二维码，然后粘贴到这里或扫码。';
+
+  @override
+  String get codingAgentHostDirectLabel => 'daemon 地址';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      '局域网地址填 host:port，也可用 ws:// 或 wss:// URL。设备必须能访问该 daemon。';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'tailcat 地址';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      '填 daemon 的 tailcat 地址（见其配对页面或 forwarding 命令）；daemon 端口会转发到本机回环。';
+
+  @override
+  String get codingAgentHostLocalLabel => '本机运行的 daemon';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return '找到本机正在运行的 daemon：$listen。';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      '本机没有正在运行的 Paseo daemon。请先用 paseo CLI 启动它，再重新检测。';
+
+  @override
+  String get codingAgentHostLocalChecking => '正在查找本机运行的 daemon…';
+
+  @override
+  String get codingAgentHostLocalRecheck => '重新检测';
+
+  @override
+  String get codingAgentHostPasswordLabel => 'daemon 密码（如已设置）';
+
+  @override
+  String get codingAgentHostPasswordHint => 'daemon 密码';
+
+  @override
+  String get codingAgentHostPasswordHelper => '仅保存在本设备，不同步、不备份。';
+
+  @override
+  String get codingAgentHostConnected => '已连接';
+
+  @override
+  String get codingAgentHostConfirm => '连接并保存';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus => '需要密码——填入 daemon 密码后连接。';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      '这个 daemon 版本太旧，无法与当前 App 配合。请升级 daemon 后重连。';
+
+  @override
+  String get codingAgentHostConnectionFailed => '连接失败。请检查地址与网络后重试。';
+
+  @override
+  String get codingAgentHostInvalidInput => '这不像可用的配对输入，请检查文本后重试。';
+
+  @override
+  String get codingAgentHostInvalidLink => '请输入有效的 Paseo 配对链接（或扫描二维码）。';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      '请输入有效的 daemon 地址，例如 192.168.1.10:6767 或 wss://example.com:6767/ws。';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      '请输入有效的 tailcat 地址或 forwarding 命令。';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      '无法连接到 daemon。请检查地址，并确认 daemon 正在运行，然后重试。';
+
+  @override
+  String get codingAgentHostNeedsPassword => '这个 daemon 设置了密码。请在上方输入后重新连接。';
+
+  @override
+  String get codingAgentHostIncorrectPassword => 'daemon 拒绝了这个密码，请核对后重试。';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      '这个 daemon 使用的协议当前 App 版本无法识别，请升级 App 或 daemon 后重试。';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      '这个 daemon 缺少本 App 必需的功能，请升级 daemon 后重连。';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      '安全中继握手失败。已关闭连接而不是降级；请检查配对链接后重试。';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      '这个地址应答的不是配对的 daemon。请重新与目标 daemon 配对。';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      '这个中继主机没有设置 daemon 密码：持有配对链接的人即可控制它。请给 daemon 设置密码。';
 
   @override
   String get assistantHarnessRetry => '重试';
@@ -61811,6 +62093,147 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get assistantHarnessRemoteSubtitle => '遠端連線的 DeepSeek Harness';
+
+  @override
+  String get codingAgentHostDefaultName => 'Coding agent 主机';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Coding agent 主机';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => '遠端連線的 Paseo daemon';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => '連線方式';
+
+  @override
+  String get codingAgentHostMethodLink => '配對連結';
+
+  @override
+  String get codingAgentHostMethodDirect => '直連位址';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'tailcat 隧道';
+
+  @override
+  String get codingAgentHostMethodLocal => '本機 daemon';
+
+  @override
+  String get codingAgentHostLinkLabel => '貼上配對連結';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      '在 Paseo App 中開啟設定，建立配對連結或 QR 碼，然後貼到這裡或掃描。';
+
+  @override
+  String get codingAgentHostDirectLabel => 'daemon 位址';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      '區網位址填 host:port，也可用 ws:// 或 wss:// URL。裝置必須能存取該 daemon。';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'tailcat 位址';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      '填 daemon 的 tailcat 位址（見其配對頁面或 forwarding 指令）；daemon 連接埠會轉發到本機回環。';
+
+  @override
+  String get codingAgentHostLocalLabel => '本機執行的 daemon';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return '找到本機正在執行的 daemon：$listen。';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      '本機沒有正在執行的 Paseo daemon。請先用 paseo CLI 啟動它，再重新檢測。';
+
+  @override
+  String get codingAgentHostLocalChecking => '正在尋找本機執行的 daemon…';
+
+  @override
+  String get codingAgentHostLocalRecheck => '重新檢測';
+
+  @override
+  String get codingAgentHostPasswordLabel => 'daemon 密碼（如已設定）';
+
+  @override
+  String get codingAgentHostPasswordHint => 'daemon 密碼';
+
+  @override
+  String get codingAgentHostPasswordHelper => '僅保存在本裝置，不同步、不備份。';
+
+  @override
+  String get codingAgentHostConnected => '已連線';
+
+  @override
+  String get codingAgentHostConfirm => '連線並儲存';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus => '需要密碼——填入 daemon 密碼後連線。';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      '這個 daemon 版本太舊，無法與目前 App 配合。請升級 daemon 後重連。';
+
+  @override
+  String get codingAgentHostConnectionFailed => '連線失敗。請檢查位址與網路後重試。';
+
+  @override
+  String get codingAgentHostInvalidInput => '這不像可用的配對輸入，請檢查文字後重試。';
+
+  @override
+  String get codingAgentHostInvalidLink => '請輸入有效的 Paseo 配對連結（或掃描 QR 碼）。';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      '請輸入有效的 daemon 位址，例如 192.168.1.10:6767 或 wss://example.com:6767/ws。';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      '請輸入有效的 tailcat 位址或 forwarding 指令。';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      '無法連線到 daemon。請檢查位址，並確認 daemon 正在執行，然後重試。';
+
+  @override
+  String get codingAgentHostNeedsPassword => '這個 daemon 設定了密碼。請在上方輸入後重新連線。';
+
+  @override
+  String get codingAgentHostIncorrectPassword => 'daemon 拒絕了這個密碼，請核對後重試。';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      '這個 daemon 使用的協定目前 App 版本無法識別，請升級 App 或 daemon 後重試。';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      '這個 daemon 缺少本 App 必需的功能，請升級 daemon 後重連。';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      '安全中繼握手失敗。已關閉連線而不是降級；請檢查配對連結後重試。';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      '這個位址回應的不是配對的 daemon。請重新與目標 daemon 配對。';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      '這個中繼主機沒有設定 daemon 密碼：持有配對連結的人即可控制它。請給 daemon 設定密碼。';
 
   @override
   String get assistantHarnessRetry => '重試';

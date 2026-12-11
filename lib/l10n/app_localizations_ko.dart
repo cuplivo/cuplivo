@@ -21127,6 +21127,153 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantHarnessRemoteSubtitle => '원격 DeepSeek Harness';
 
   @override
+  String get codingAgentHostDefaultName => 'Coding agent 호스트';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Coding agent 호스트';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => '원격 Paseo 데몬';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => '연결 방식';
+
+  @override
+  String get codingAgentHostMethodLink => '페어링 링크';
+
+  @override
+  String get codingAgentHostMethodDirect => '직접 주소';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'tailcat 터널';
+
+  @override
+  String get codingAgentHostMethodLocal => '이 기기';
+
+  @override
+  String get codingAgentHostLinkLabel => '페어링 링크 입력';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      'Paseo 앱에서 설정을 열고 페어링 링크 또는 QR 코드를 만든 다음 여기에 붙여넣거나 스캔하세요.';
+
+  @override
+  String get codingAgentHostDirectLabel => '데몬 주소';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      '네트워크의 데몬은 host:port로 입력하거나 ws:// 또는 wss:// URL을 사용하세요. 이 기기에서 데몬에 닿을 수 있어야 합니다.';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'tailcat 주소';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      '데몬의 tailcat 주소(페어링 페이지나 forward 명령에 표시됨)를 입력하세요. 데몬 포트는 이 기기의 루프백으로 전달됩니다.';
+
+  @override
+  String get codingAgentHostLocalLabel => '이 컴퓨터에서 실행 중인 데몬';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return '이 컴퓨터에서 실행 중인 데몬을 찾았습니다: $listen.';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      '이 컴퓨터에서 실행 중인 Paseo 데몬이 없습니다. paseo CLI로 데몬을 시작한 뒤 다시 확인하세요.';
+
+  @override
+  String get codingAgentHostLocalChecking => '이 컴퓨터에서 실행 중인 데몬을 찾는 중…';
+
+  @override
+  String get codingAgentHostLocalRecheck => '다시 확인';
+
+  @override
+  String get codingAgentHostPasswordLabel => '데몬 비밀번호(설정된 경우)';
+
+  @override
+  String get codingAgentHostPasswordHint => '데몬 비밀번호';
+
+  @override
+  String get codingAgentHostPasswordHelper => '이 기기에만 저장됩니다. 동기화되거나 백업되지 않습니다.';
+
+  @override
+  String get codingAgentHostConnected => '연결됨';
+
+  @override
+  String get codingAgentHostConfirm => '연결하고 저장';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus =>
+      '비밀번호가 필요합니다. 데몬 비밀번호를 입력해 연결하세요.';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      '이 데몬은 이 앱 버전에 비해 너무 오래되었습니다. 데몬을 업그레이드한 뒤 다시 연결하세요.';
+
+  @override
+  String get codingAgentHostConnectionFailed =>
+      '연결에 실패했습니다. 주소와 네트워크를 확인한 뒤 다시 시도하세요.';
+
+  @override
+  String get codingAgentHostInvalidInput =>
+      '사용할 수 있는 페어링 입력처럼 보이지 않습니다. 텍스트를 확인한 뒤 다시 시도하세요.';
+
+  @override
+  String get codingAgentHostInvalidLink =>
+      'Paseo 앱의 유효한 페어링 링크를 입력하거나 QR 코드를 스캔하세요.';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      '192.168.1.10:6767 또는 wss://example.com:6767/ws 같은 유효한 데몬 주소를 입력하세요.';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      '유효한 tailcat 주소나 forward 명령을 입력하세요.';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      '데몬에 닿을 수 없습니다. 주소와 데몬 실행 상태를 확인한 뒤 다시 시도하세요.';
+
+  @override
+  String get codingAgentHostNeedsPassword =>
+      '이 데몬에 비밀번호가 설정되어 있습니다. 위에 입력한 뒤 다시 연결하세요.';
+
+  @override
+  String get codingAgentHostIncorrectPassword =>
+      '데몬이 그 비밀번호를 거부했습니다. 확인한 뒤 다시 시도하세요.';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      '이 앱 버전은 이 데몬의 프로토콜을 사용할 수 없습니다. 앱이나 데몬을 업데이트한 뒤 다시 시도하세요.';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      '이 데몬에 이 앱에 필요한 기능이 없습니다. 데몬을 업그레이드한 뒤 다시 연결하세요.';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      '보안 중계 핸드셰이크에 실패했습니다. 다운그레이드 대신 연결을 종료했습니다. 페어링 링크를 확인한 뒤 다시 시도하세요.';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      '이 주소에서 응답한 데몬이 페어링한 데몬과 다릅니다. 원하는 데몬과 다시 페어링하세요.';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      '이 중계 호스트에는 데몬 비밀번호가 설정되어 있지 않습니다. 페어링 링크를 가진 사람은 누구든 제어할 수 있습니다. 데몬에 비밀번호를 설정하세요.';
+
+  @override
   String get assistantHarnessRetry => '다시 시도';
 
   @override

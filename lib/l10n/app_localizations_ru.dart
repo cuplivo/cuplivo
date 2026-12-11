@@ -22165,6 +22165,155 @@ class AppLocalizationsRu extends AppLocalizations {
   String get assistantHarnessRemoteSubtitle => 'Удалённый DeepSeek Harness';
 
   @override
+  String get codingAgentHostDefaultName => 'Хост coding-агента';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Хост coding-агента';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => 'Удалённый демон Paseo';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => 'Способ подключения';
+
+  @override
+  String get codingAgentHostMethodLink => 'Ссылка сопряжения';
+
+  @override
+  String get codingAgentHostMethodDirect => 'Прямой адрес';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'Туннель tailcat';
+
+  @override
+  String get codingAgentHostMethodLocal => 'Этот компьютер';
+
+  @override
+  String get codingAgentHostLinkLabel => 'Ссылка сопряжения';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      'В приложении Paseo откройте настройки и создайте ссылку сопряжения или QR-код, затем вставьте её сюда или отсканируйте.';
+
+  @override
+  String get codingAgentHostDirectLabel => 'Адрес демона';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      'Для демона в вашей сети используйте host:port или URL ws:// / wss://. Демон должен быть доступен с этого устройства.';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'Адрес tailcat';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      'Адрес tailcat демона со страницы сопряжения или команды forward. Порт демона пробрасывается на loopback этого устройства.';
+
+  @override
+  String get codingAgentHostLocalLabel => 'Демон на этом компьютере';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return 'Найден запущенный демон: $listen.';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      'На этом компьютере не запущен демон Paseo. Запустите его через CLI paseo и проверьте снова.';
+
+  @override
+  String get codingAgentHostLocalChecking =>
+      'Поиск запущенного демона на этом компьютере…';
+
+  @override
+  String get codingAgentHostLocalRecheck => 'Проверить снова';
+
+  @override
+  String get codingAgentHostPasswordLabel => 'Пароль демона (если задан)';
+
+  @override
+  String get codingAgentHostPasswordHint => 'Пароль демона';
+
+  @override
+  String get codingAgentHostPasswordHelper =>
+      'Хранится только на этом устройстве. Не синхронизируется и не попадает в резервные копии.';
+
+  @override
+  String get codingAgentHostConnected => 'Подключено';
+
+  @override
+  String get codingAgentHostConfirm => 'Подключить и сохранить';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus =>
+      'Требуется пароль — введите пароль демона, чтобы подключиться.';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      'Этот демон слишком стар для данной версии приложения. Обновите демон и подключитесь снова.';
+
+  @override
+  String get codingAgentHostConnectionFailed =>
+      'Не удалось подключиться. Проверьте адрес и сеть, затем повторите.';
+
+  @override
+  String get codingAgentHostInvalidInput =>
+      'Это не выглядит как пригодный ввод для сопряжения. Проверьте текст и повторите.';
+
+  @override
+  String get codingAgentHostInvalidLink =>
+      'Введите действующую ссылку сопряжения из приложения Paseo (или отсканируйте QR-код).';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      'Введите действуюший адрес демона, например 192.168.1.10:6767 или wss://example.com:6767/ws.';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      'Введите действуюший адрес tailcat или команду forward.';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      'Демон недоступен. Проверьте адрес и что демон запущен, затем повторите.';
+
+  @override
+  String get codingAgentHostNeedsPassword =>
+      'У этого демона задан пароль. Введите его выше и подключитесь снова.';
+
+  @override
+  String get codingAgentHostIncorrectPassword =>
+      'Демон отклонил этот пароль. Проверьте его и повторите.';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      'Этот демон использует протокол, недоступный данной версии приложения. Обновите приложение или демон и повторите.';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      'В этом демоне отсутствуют функции, необходимые приложению. Обновите демон и подключитесь снова.';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      'Не удалось выполнить защищённое рукопожатие релея. Соединение закрыто без понижения уровня; проверьте ссылку сопряжения и повторите.';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      'По этому адресу ответил другой демон. Выполните сопряжение с нужным демоном заново.';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      'Для этого хоста через релей пароль демона не задан: ссылкой сопряжения может владеть кто угодно и управлять им. Задайте пароль на демоне.';
+
+  @override
   String get assistantHarnessRetry => 'Повторить';
 
   @override

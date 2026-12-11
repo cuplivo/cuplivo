@@ -11,6 +11,8 @@ import '../../../core/models/group_chat.dart';
 import '../../../core/providers/chat_owners_provider.dart';
 import '../../../core/providers/group_chat_provider.dart';
 import '../../../core/providers/harness_connection_provider.dart';
+import '../../../core/providers/coding_agent_host_provider.dart';
+import '../../coding_agent/coding_agent_navigation.dart';
 import '../../harness/harness_navigation.dart';
 import '../../harness/widgets/deepseek_harness_icon.dart';
 import '../../home/widgets/assistant_avatar.dart';
@@ -51,6 +53,9 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
   /// dots must appear without opening each harness page.
   bool _harnessProbeScheduled = false;
 
+  /// Same one-per-frame lazy proof for coding-agent host rows.
+  bool _codingAgentHostProbeScheduled = false;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -67,6 +72,16 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
         ? context.watch<HarnessConnectionProvider>()
         : null;
     if (hasHarness) _scheduleHarnessProbes();
+    // Coding-agent host rows share the same dot language, answered by their
+    // own provider; like the harness one it is only read when a host row
+    // exists.
+    final hasCodingAgentHost = assistants.values.any(
+      (a) => a.isCodingAgentHost,
+    );
+    final codingAgentConnections = hasCodingAgentHost
+        ? context.watch<CodingAgentHostProvider>()
+        : null;
+    if (hasCodingAgentHost) _scheduleCodingAgentHostProbes();
     final groups = {
       for (final group in context.watch<GroupChatProvider>().groups)
         group.id: group,
@@ -116,6 +131,7 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
           : _AssistantCard(
               item: assistants[owner.id]!,
               connections: harnessConnections,
+              codingAgentConnections: codingAgentConnections,
             );
     }
 
@@ -175,6 +191,7 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
                     itemBuilder: (assistant) => _AssistantCard(
                       item: assistant,
                       connections: harnessConnections,
+                      codingAgentConnections: codingAgentConnections,
                     ),
                     onReorder: (oldIndex, newIndex) => owners.reorderWithin(
                       keys: assistantKeys,
@@ -239,6 +256,12 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
           label: l10n.assistantHarnessDefaultName,
           onTap: () => _createHarnessAssistant(context),
         ),
+        ActionSheetItem(
+          key: const Key('coding-agent-create-item'),
+          icon: Lucide.Monitor,
+          label: l10n.codingAgentHostCreateMenuLabel,
+          onTap: () => _createCodingAgentHostAssistant(context),
+        ),
       ],
     );
   }
@@ -255,6 +278,18 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
     await openHarnessSettings(context, id);
   }
 
+  /// Creates the host pointer first and lets its pairing page prove a
+  /// connection: there is nothing to configure before the daemon answers.
+  Future<void> _createCodingAgentHostAssistant(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final assistantProvider = context.read<AssistantProvider>();
+    final id = await assistantProvider.addCodingAgentHostAssistant(
+      name: l10n.codingAgentHostDefaultName,
+    );
+    if (!context.mounted) return;
+    await openCodingAgentPairing(context, id);
+  }
+
   /// One lazy re-proof of the harness rows' links per frame at most: the status
   /// dots must appear without opening each harness page.
   void _scheduleHarnessProbes() {
@@ -267,6 +302,21 @@ class _ChatOwnerSettingsPageState extends State<ChatOwnerSettingsPage> {
         (assistant) => assistant.isDeepSeekHarness,
       );
       context.read<HarnessConnectionProvider>().ensureChecked(harnesses);
+    });
+  }
+
+  /// One lazy re-proof of the coding-agent host rows' links per frame at
+  /// most, mirroring [_scheduleHarnessProbes].
+  void _scheduleCodingAgentHostProbes() {
+    if (_codingAgentHostProbeScheduled) return;
+    _codingAgentHostProbeScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _codingAgentHostProbeScheduled = false;
+      if (!mounted) return;
+      final hosts = context.read<AssistantProvider>().assistants.where(
+        (assistant) => assistant.isCodingAgentHost,
+      );
+      context.read<CodingAgentHostProvider>().ensureChecked(hosts);
     });
   }
 
@@ -400,11 +450,19 @@ Widget _ownerDragProxy(Widget child, int index, Animation<double> animation) {
 }
 
 class _AssistantCard extends StatelessWidget {
-  const _AssistantCard({required this.item, this.connections});
+  const _AssistantCard({
+    required this.item,
+    this.connections,
+    this.codingAgentConnections,
+  });
   final Assistant item;
 
   /// Live link state, only passed when the list contains harness assistants.
   final HarnessConnectionProvider? connections;
+
+  /// Live host link state, only passed when the list contains a
+  /// coding-agent host assistant.
+  final CodingAgentHostProvider? codingAgentConnections;
 
   @override
   Widget build(BuildContext context) {
@@ -413,15 +471,22 @@ class _AssistantCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final connected =
-        item.isDeepSeekHarness && (connections?.isConnected(item.id) ?? false);
+        (item.isDeepSeekHarness &&
+            (connections?.isConnected(item.id) ?? false)) ||
+        (item.isCodingAgentHost &&
+            (codingAgentConnections?.isConnected(item.id) ?? false));
 
     final baseBg = context.appColors.surfaceCard;
     final content = _TactileCard(
       onTap: () {
-        // A harness has no chat configuration to open; its page is the
-        // connection that decides what it renders.
+        // A remote host pointer has no chat configuration to open; its page
+        // is the connection that decides what it renders.
         if (item.isDeepSeekHarness) {
           openHarnessSettings(context, item.id);
+          return;
+        }
+        if (item.isCodingAgentHost) {
+          openCodingAgentSettings(context, item.id);
           return;
         }
         Navigator.of(context).push(
@@ -449,7 +514,7 @@ class _AssistantCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
-                  crossAxisAlignment: item.isDeepSeekHarness
+                  crossAxisAlignment: item.isRemoteAgentHost
                       ? CrossAxisAlignment.center
                       : CrossAxisAlignment.start,
                   children: [
@@ -478,6 +543,8 @@ class _AssistantCard extends StatelessWidget {
                           Text(
                             item.isDeepSeekHarness
                                 ? l10n.assistantHarnessRemoteSubtitle
+                                : item.isCodingAgentHost
+                                ? l10n.codingAgentHostRemoteSubtitle
                                 : (promptPreview.isEmpty
                                       ? l10n.assistantSettingsNoPromptPlaceholder
                                       : promptPreview),
@@ -516,11 +583,11 @@ class _AssistantCard extends StatelessWidget {
       key: ValueKey('slidable-assistant-${item.id}'),
       endActionPane: ActionPane(
         motion: const StretchMotion(),
-        extentRatio: item.isDeepSeekHarness ? 0.3 : 0.6,
+        extentRatio: item.isRemoteAgentHost ? 0.3 : 0.6,
         children: [
-          // A remote WebUI pointer cannot be duplicated into a second chat
-          // assistant, so harness rows only offer delete.
-          if (!item.isDeepSeekHarness)
+          // A remote host pointer cannot be duplicated into a second chat
+          // assistant, so pointer rows only offer delete.
+          if (!item.isRemoteAgentHost)
             CustomSlidableAction(
               autoClose: true,
               backgroundColor: Colors.transparent,
@@ -572,8 +639,8 @@ class _AssistantCard extends StatelessWidget {
             onPressed: (_) async {
               final assistantProvider = context.read<AssistantProvider>();
               // Same rule as the provider: only a local assistant is protected
-              // as the last chat owner; a harness delete is always allowed.
-              if (!item.isDeepSeekHarness &&
+              // as the last chat owner; a pointer delete is always allowed.
+              if (!item.isRemoteAgentHost &&
                   assistantProvider.chatAssistants.length <= 1) {
                 showAppSnackBar(
                   context,

@@ -245,9 +245,8 @@ class NoiseHandshake {
     Uint8List? remoteStatic,
     NoiseKeyPair? localStatic,
     NoiseKeyPair? ephemeral,
-    required NoiseKeyPair Function() generateKeyPair,
-  }) : _generateKeyPair = generateKeyPair,
-       _symmetric = SymmetricState(noiseNkProtocolName),
+    required this._generateKeyPair,
+  }) : _symmetric = SymmetricState(noiseNkProtocolName),
        _s = localStatic,
        _rs = remoteStatic,
        _e = ephemeral {

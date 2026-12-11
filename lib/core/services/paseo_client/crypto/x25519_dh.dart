@@ -34,6 +34,10 @@ class CryptographyX25519 {
   NoiseDhFn get dh => (secretKey, publicKey) {
     final pair = SimpleKeyPairData(
       List<int>.from(secretKey),
+      publicKey: SimplePublicKey(
+        List<int>.from(publicKeyForSecretBytes(secretKey)),
+        type: KeyPairType.x25519,
+      ),
       type: KeyPairType.x25519,
     );
     final remote = SimplePublicKey(
@@ -49,7 +53,7 @@ class CryptographyX25519 {
     } on ArgumentError catch (e) {
       throw NoiseProtocolError('invalid DH public key: $e');
     }
-    final bytes = Uint8List.fromList(shared.bytes);
+    final bytes = Uint8List.fromList((shared as SecretKeyData).bytes);
     if (bytes.length != dhBytes || bytes.every((b) => b == 0)) {
       throw NoiseProtocolError('invalid DH public key');
     }
@@ -60,7 +64,25 @@ class CryptographyX25519 {
   /// X25519(secret, basepoint 9); routing through the shared-secret path
   /// keeps one derivation site in this file.
   Uint8List publicKeyForSecret(Uint8List secretKey) =>
-      dh(secretKey, Uint8List(32)..[0] = 9);
+      publicKeyForSecretBytes(secretKey);
+
+  /// Byte-list form used to build the [SimpleKeyPairData] the DH path needs
+  /// its local public key for. Same derivation as [publicKeyForSecret].
+  List<int> publicKeyForSecretBytes(List<int> secretKey) {
+    final pair = SimpleKeyPairData(
+      secretKey,
+      publicKey: const SimplePublicKey([], type: KeyPairType.x25519),
+      type: KeyPairType.x25519,
+    );
+    final shared = _algorithm.sharedSecretSync(
+      keyPairData: pair,
+      remotePublicKey: SimplePublicKey(
+        Uint8List(32)..[0] = 9,
+        type: KeyPairType.x25519,
+      ),
+    );
+    return (shared as SecretKeyData).bytes;
+  }
 
   /// Builds a key pair from a raw secret, deriving the public key.
   NoiseKeyPair keyPairFromSecret(Uint8List secretKey) =>

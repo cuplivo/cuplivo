@@ -316,21 +316,21 @@
 
 顺序是「先能装，再能写，最后能验」：没有安装入口，AI 写出来的插件没地方去。
 
-### E1. 安装入口：从文件夹 / zip 导入
+### E1. 安装入口：从文件夹 / .zip / GitHub 导入
 
 | | |
 |---|---|
-| 状态 | 未开始；**死代码**。`PluginCatalog.install(Directory)` 有实现，`lib/` 里**没有任何调用方**——用户今天能装的只有内置样例 |
-| 下一步 | 在 设置→插件 加「从文件夹安装」与「导入 .zip」；两者都只负责选路径，落到 `catalog.install()`；安装前走同一套清单校验与授权卡（新插件用 U2 的卡，升级走 `confirmPluginUpdate`） |
-| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录 |
-| 出处 | `plugin_catalog.dart`（`install(Directory)`）；`plugin_install_record.dart:28` 的 `creator` 来源从未被写过 |
+| 状态 | **进行中**（2026-12-11，round `clarity-mxihq5dp-ed76f8` 定 **A2**）；实现拆 E1a / E1b / E1c，一次一提交。入口＝标题栏「＋」→ 菜单；桌面三项（从文件夹 / 导入 .zip / 从 GitHub），移动两项（.zip / GitHub） |
+| 下一步 | **E1a 从文件夹（桌面）**：`＋` → 选目录 → 校验 → 授权 → `install(Directory, source: 'folder')`；同名已装走更新语义（`confirmPluginUpdate` + 全有或全无 + 改过的副本进 `.trash`）。**E1b .zip**：暂存 → 解压 → 同一落地，source `'zip'`。**E1c GitHub**：复用抽出的下载函数（只抽下载，不抽安装），source `'github'` |
+| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github` |
+| 出处 | `plugin_catalog.dart`（`install(Directory)`）；`rounds/decisions.md` U-Install-Entry；`rounds/u-install-entry-a2.html`；`plugin_install_record.dart:28` |
 
 ### E2. 内置安装的来源写成 `builtin`
 
 | | |
 |---|---|
-| 状态 | 未开始；小修。`plugin_catalog.dart:238` 装内置样例时记的是 `source: 'zip'` |
-| 下一步 | 改成 `'builtin'`，与 E1 的两种来源一起把 `PluginInstallSource` 的三个值都用上；有测试断言来源可读 |
+| 状态 | 已完成（2026-12-11，`006c0b484`） |
+| 下一步 | 无 |
 | 验收 | 装一个内置样例后，安装记录里写的是 `builtin`；`creator` 与 `folder` 在 E1/E3 里出现 |
 | 出处 | `plugin_catalog.dart:238`；`plugin_install_record.dart:28` |
 

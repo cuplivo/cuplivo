@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安装入口 · B 列表顶部的导入卡（兼拖放区）</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  .col.wide{width:560px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .cap{font-size:11px;color:#7c8394;margin:8px 2px 0;line-height:1.6}
+
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22);background:#f6f6f8}
+  .bar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;
+       border-bottom:1px solid #e6e7eb;color:#1b1d22;font-size:15px;font-weight:600}
+  .back{width:22px;text-align:center;color:#2f6fed;font-size:20px;font-weight:400}
+  .page{padding:12px 12px 24px;background:#f6f6f8;min-height:520px;position:relative;color:#1b1d22}
+  .label{font-size:11.5px;color:#6b7280;margin:2px 4px 8px}
+  .label.group{margin-top:14px}
+
+  /* 门本身：一张虚线卡，和插件行区分开 */
+  .importer{display:flex;align-items:center;gap:11px;padding:12px;margin-bottom:12px;
+            background:rgba(255,255,255,.55);border:1.5px dashed #c9d0df;border-radius:14px}
+  .importer .ico{width:36px;height:36px;border-radius:11px;background:#e8eefc;color:#2f6fed;
+                 flex:none;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .importer .nm{font-size:14px;font-weight:600;line-height:1.25}
+  .importer .sub{font-size:11.5px;color:#7a8194;margin-top:2px}
+  .importer .go{margin-left:auto;font-size:12.5px;color:#2f6fed;white-space:nowrap}
+
+  .card{display:flex;align-items:center;gap:10px;padding:11px 12px;background:#fff;
+        border:1px solid #eceef2;border-radius:14px;margin-bottom:8px}
+  .ico.sm{width:34px;height:34px;border-radius:10px;background:#eef1f6;color:#56607a;flex:none;
+          display:flex;align-items:center;justify-content:center;font-size:16px}
+  .grow{flex:1;min-width:0}
+  .nm{font-size:14px;font-weight:600;line-height:1.25}
+  .sub{font-size:11.5px;color:#7a8194;margin-top:2px;overflow:hidden;text-overflow:ellipsis;
+       white-space:nowrap}
+  .st-on{color:#1d7a4d}.st-off{color:#8a8f9c}
+  .actions{display:flex;align-items:center;gap:6px;flex:none}
+  .gear{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;
+        justify-content:center;color:#8a8f9c;font-size:14px}
+  .install{font-size:12.5px;color:#2f6fed;padding:5px 8px;border-radius:8px;white-space:nowrap}
+  .sw{width:34px;height:20px;border-radius:999px;background:#2f6fed;position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;
+             border-radius:50%;background:#fff}
+  .sw.off{background:#d6d9e0}
+  .sw.off::after{left:2px;right:auto}
+
+  /* 桌面拖进来时：沿用 App 现有的落放遮罩 */
+  .drop{position:absolute;inset:0;background:rgba(17,20,28,.18);display:flex;align-items:center;
+        justify-content:center;z-index:4}
+  .dropCard{background:#fff;border:2px solid #2f6fed;border-radius:14px;padding:18px 26px;
+            text-align:center;box-shadow:0 16px 40px rgba(20,28,48,.2)}
+  .dropCard .t{font-size:15px;font-weight:600;color:#1b1d22}
+  .dropCard .s{font-size:11.5px;color:#7a8194;margin-top:4px}
+
+  .dim{position:absolute;inset:0;background:rgba(17,20,28,.28)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;
+         padding:10px 16px 18px;z-index:5}
+  .grip{width:38px;height:4px;border-radius:999px;background:#d9dce4;margin:0 auto 14px}
+  .who{display:flex;align-items:center;gap:12px}
+  .who .ico{width:44px;height:44px;border-radius:13px;font-size:20px;background:#eef1f6;
+            display:flex;align-items:center;justify-content:center;color:#56607a;flex:none}
+  .who .nm{font-size:15.5px}
+  .who .id{font-size:11.5px;color:#8a8f9c;margin-top:2px}
+  .b{display:flex;gap:9px;align-items:flex-start;margin-top:11px;font-size:13px}
+  .dot{width:5px;height:5px;border-radius:50%;background:#2f6fed;margin-top:8px;flex:none}
+  .model{display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:11.5px;color:#5f6777}
+  .model .sp{color:#2f6fed}
+  .note{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:#f2f4f8;
+        border-radius:10px;padding:10px 11px;font-size:11.5px;color:#5b6474;line-height:1.5}
+  .foot{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;height:40px;border-radius:11px;display:flex;align-items:center;
+       justify-content:center;font-size:14px;font-weight:600}
+  .btn.ghost{border:1px solid #dfe2e9;color:#3c4352;background:#fff}
+  .btn.go{background:#2f6fed;color:#fff}
+  .added{margin-top:12px;font-size:11.5px;color:#5f6777;background:#fff7e8;border-radius:9px;
+         padding:9px 11px;line-height:1.5}
+
+  .toast{position:absolute;left:12px;right:12px;bottom:18px;background:#2b2f38;color:#f2f4f8;
+         border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.45;
+         box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:5}
+
+  .pane{width:560px;background:#f6f6f8;border-radius:18px;overflow:hidden;position:relative;
+        box-shadow:0 18px 48px rgba(0,0,0,.22);border:1px solid #e3e5ea}
+  .pane .hd{height:54px;display:flex;align-items:center;padding:0 16px;background:#fff;
+            border-bottom:1px solid #e6e7eb}
+  .pane .hd .t{font-size:17px;font-weight:600}
+  .pane .bd{padding:14px 16px 20px;min-height:300px}
+
+  .noteText{width:736px;max-width:100%;font-size:12px;line-height:1.75;color:#3c3c43}
+  .noteText b{color:#1c1c1e}
+  .noteText code{background:#e3e5ea;border-radius:4px;padding:1px 4px;font-size:11px}
+</style>
+</head>
+<body>
+
+<div class="col">
+  <h1>B · 移动端：列表最上面一张导入卡</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件</div>
+    <div class="page">
+      <div class="importer">
+        <div class="ico">▤</div>
+        <div class="grow"><div class="nm">导入插件</div><div class="sub">选择一个 .zip 压缩包</div></div>
+        <div class="go">选择文件</div>
+      </div>
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico sm">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico sm">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico sm">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub"><span class="st-off">已停用</span> · 把聊天气泡换成深紫与靛蓝</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw off"></span></div>
+      </div>
+      <div class="label group">内置 · 可安装</div>
+      <div class="card">
+        <div class="ico sm">☺</div>
+        <div class="grow"><div class="nm">你好</div><div class="sub"><span class="st-off">未安装</span> · 页脚上的一句话</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">手机上只有 <code>.zip</code>，所以卡片的副标题直接写「选择一个 .zip」；
+    桌面才写两条来源。</p>
+</div>
+
+<div class="col wide">
+  <h1>B · 桌面端：同一张卡，平时也在</h1>
+  <div class="pane">
+    <div class="hd"><span class="t">插件</span></div>
+    <div class="bd">
+      <div class="importer">
+        <div class="ico">▤</div>
+        <div class="grow"><div class="nm">导入插件</div><div class="sub">从文件夹或 .zip；也可以直接拖进来</div></div>
+        <div class="go">选择…</div>
+      </div>
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico sm">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico sm">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量与峰谷倒计时</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="label group">内置 · 可安装</div>
+      <div class="card">
+        <div class="ico sm">☺</div>
+        <div class="grow"><div class="nm">你好</div><div class="sub"><span class="st-off">未安装</span> · 页脚上的一句话</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">点卡片出两项菜单（从文件夹 / 导入 .zip），和 A 一样。</p>
+
+  <h1 style="margin-top:16px">B · 桌面端：把文件夹或 .zip 拖进来</h1>
+  <div class="pane">
+    <div class="hd"><span class="t">插件</span></div>
+    <div class="bd" style="min-height:250px">
+      <div class="importer">
+        <div class="ico">▤</div>
+        <div class="grow"><div class="nm">导入插件</div><div class="sub">从文件夹或 .zip；也可以直接拖进来</div></div>
+        <div class="go">选择…</div>
+      </div>
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico sm">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+    </div>
+    <div class="drop">
+      <div class="dropCard"><div class="t">松开以导入插件</div><div class="s">文件夹或 .zip</div></div>
+    </div>
+  </div>
+  <p class="cap">落放用的是 App 现有的 <code>DesktopFileDropTarget</code> 遮罩，不另画一套。</p>
+</div>
+
+<div class="col">
+  <h1>选完之后 ①· 先授权才落盘（与 A 同一条路）</h1>
+  <div class="phone">
+    <div class="page" style="min-height:560px;padding:0">
+      <div class="dim"></div>
+      <div class="sheet" style="position:absolute">
+        <div class="grip"></div>
+        <div class="who">
+          <div class="ico">✦</div>
+          <div class="grow"><div class="nm">闪卡</div><div class="id">flashcards</div></div>
+        </div>
+        <div class="b"><span class="dot"></span><span>保存自己的数据</span></div>
+        <div class="b"><span class="dot"></span><span>出现在页脚</span></div>
+        <div class="b"><span class="dot"></span><span>替你调用模型</span></div>
+        <div class="model"><span class="sp">✦</span><span>会使用你的模型：判分</span></div>
+        <div class="note"><span>ℹ</span><span>插件安装后权限可随时停用，数据可单独删除</span></div>
+        <div class="foot"><div class="btn ghost">取消</div><div class="btn go">安装</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">拖进来的和选进来的走同一个函数：先校验，再授权，最后才写插件目录。</p>
+</div>
+
+<div class="col">
+  <h1>选完之后 ②· 不合法：不落盘，一行原因</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件</div>
+    <div class="page" style="min-height:430px">
+      <div class="importer">
+        <div class="ico">▤</div>
+        <div class="grow"><div class="nm">导入插件</div><div class="sub">选择一个 .zip 压缩包</div></div>
+        <div class="go">选择文件</div>
+      </div>
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico sm">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="toast">压缩包里没有 plugin.json（要在根目录，或唯一一层文件夹里）</div>
+    </div>
+  </div>
+  <p class="cap">zip 允许根目录就是插件，也允许整包只套一层文件夹；多套一层就报这句，不猜。</p>
+</div>
+
+<div class="col">
+  <h1>选完之后 ③· 同名已装：按更新处理</h1>
+  <div class="phone">
+    <div class="page" style="min-height:560px;padding:0">
+      <div class="dim"></div>
+      <div class="sheet" style="position:absolute">
+        <div class="grip"></div>
+        <div class="who">
+          <div class="ico">✦</div>
+          <div class="grow"><div class="nm">闪卡</div><div class="id">flashcards · 已安装 0.1.0</div></div>
+        </div>
+        <div class="added">这次会替换代码、保留 <code>data/</code>；你改过的副本移到 <code>.trash</code>。只有新增权限才再问你一次。</div>
+        <div class="b"><span class="dot"></span><span>保存自己的数据</span></div>
+        <div class="b"><span class="dot"></span><span>出现在页脚</span></div>
+        <div class="b"><span class="dot"></span><span>替你调用模型</span></div>
+        <div class="note"><span>ℹ</span><span>插件安装后权限可随时停用，数据可单独删除</span></div>
+        <div class="foot"><div class="btn ghost">取消</div><div class="btn go">更新</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">没有新增权限时连卡都不弹，一步完成，与现成的更新路径一致。</p>
+</div>
+
+<div class="col">
+  <h1>装好之后：进「已安装」，默认启用</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件</div>
+    <div class="page">
+      <div class="importer">
+        <div class="ico">▤</div>
+        <div class="grow"><div class="nm">导入插件</div><div class="sub">选择一个 .zip 压缩包</div></div>
+        <div class="go">选择文件</div>
+      </div>
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico sm">✦</div>
+        <div class="grow"><div class="nm">闪卡</div><div class="sub"><span class="st-on">运行中</span> · 收生词、按天复习</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico sm">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico sm">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub"><span class="st-off">已停用</span> · 把聊天气泡换成深紫与靛蓝</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw off"></span></div>
+      </div>
+      <p class="cap">装了但没启用：同一张卡，状态行「已停用」、开关关掉，不加分组也不加按钮。</p>
+    </div>
+  </div>
+</div>
+
+<div class="noteText">
+  <b>B｜门是列表里一张常驻的导入卡，桌面整页还是拖放区</b>：卡片在最上面、在「已安装」之前，
+  虚线边框把它和插件行分开。点它 = 桌面两项菜单 / 移动直接选 <code>.zip</code>；
+  桌面上把文件夹或 <code>.zip</code> 拖到列表任一处，用 App 现有的落放遮罩接住，走同一个导入函数。<br><br>
+
+  <b>① 为什么不是空态引导</b>：内置样例永远占着「内置 · 可安装」，列表在任何发布版本里都不会是空的
+  （`PluginsList` 的 `empty` 分支今天就走不到），空态做不成一扇常驻的门。<br><br>
+
+  <b>② 选完之后是同一条路</b>：先在插件目录之外的临时目录里解开、读 <code>plugin.json</code>、校验清单与入口文件；
+  失败一行原因、不落盘；读通弹 U2 授权卡；点头后才调 <code>PluginCatalog.install(Directory)</code> 做暂存、
+  换入、写 <code>.install.json</code>，再刷新列表。<br>
+  <b>同名已装</b>按更新处理：替换代码、<code>data/</code> 原地保留、改过的副本进 <code>.trash</code>，
+  只有新增权限时才再弹卡。<br><br>
+
+  <b>③「装了但没启用」就是今天的停用态</b>：状态行「已停用」、开关关闭，不新增分组；
+  装完默认启用（授权卡已经点过），之后自己关掉的才是停用。<br><br>
+
+  <b>代价</b>：卡片每次都占一屏的位置（移动端约 64 px），而且是列表里第一个被看见的东西——
+  对一个「偶尔才装一个」的动作来说偏重；它还得和 <code>PluginCard</code> 长得明显不一样，否则会被当成一个没有开关的插件。
+  拖放只解决桌面，移动端仍然只有点卡片一条路；两条路必须汇到同一个函数，否则校验与授权会分叉。<br>
+  <b>好处</b>：不用学、不用悬停就知道插件能从外面装进来；桌面收到一个插件文件夹，直接拖进来比翻两层文件选择器快。
+</div>
+</body>
+</html>

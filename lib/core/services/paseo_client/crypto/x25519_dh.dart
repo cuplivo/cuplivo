@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
@@ -87,6 +88,23 @@ class CryptographyX25519 {
   /// Builds a key pair from a raw secret, deriving the public key.
   NoiseKeyPair keyPairFromSecret(Uint8List secretKey) =>
       (publicKey: publicKeyForSecret(secretKey), secretKey: secretKey);
+
+  /// Generates a fresh ephemeral key pair synchronously from a
+  /// secure-random seed. The Noise handshake writes its ephemeral message
+  /// synchronously (as does the TypeScript reference), so the relay wrapper
+  /// needs this without an await; the seed is clamped inside X25519 exactly
+  /// as in the DH path above.
+  NoiseKeyPair generateKeyPairSync() {
+    final seed = Uint8List(32);
+    final random = Random.secure();
+    for (var i = 0; i < seed.length; i++) {
+      seed[i] = random.nextInt(256);
+    }
+    // One derivation site: clamp locally, then derive the public key.
+    seed[0] = (seed[0] & 248) | 0;
+    seed[31] = (seed[31] & 127) | 64;
+    return (publicKey: publicKeyForSecret(seed), secretKey: seed);
+  }
 
   /// Generates a fresh ephemeral key pair (secure-random seed).
   Future<NoiseKeyPair> generateKeyPair() async {

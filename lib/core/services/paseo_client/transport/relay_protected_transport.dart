@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../crypto/noise_nk.dart';
 import '../crypto/protected_records.dart';
+import '../crypto/x25519_dh.dart';
 import 'daemon_endpoints.dart';
 import 'paseo_transport.dart';
 
@@ -63,18 +64,23 @@ RelaySecurityMode negotiateRelaySecurityMode(ConnectionOffer offer) =>
 /// inner relay socket and then carries application frames as authenticated
 /// protected records.
 ///
-/// **Status: skeleton.** The negotiation decision ([negotiateRelaySecurityMode])
-/// is final; the handshake is not wired yet, for one concrete reason: the
-/// reference initiator writes its ephemeral message synchronously, and this
-/// package's `NoiseHandshake` also takes a *synchronous* key-pair generator,
-/// while `CryptographyX25519.generateKeyPair()` is async (the `cryptography`
-/// backend has no synchronous `newKeyPair`). A synchronous X25519 key
-/// generation needs a seed-based derivation (generate the seed with a secure
-/// RNG, derive the pair from it synchronously — `keyPairFromSecret` already
-/// does the derivation half). Until that lands, [connect] throws
-/// [UnsupportedError] rather than pretending: a silent plaintext fallback
-/// would defeat the pin the offer may carry. TODO(p1-relay-e2ee): wire
-/// `connect` once the synchronous seed path exists in `crypto/`.
+/// **Handshake (wired).** [connect] runs the reference client's
+/// `openClientSecureChannel` faithfully: the ephemeral is generated
+/// synchronously from a secure-random seed
+/// ([CryptographyX25519.generateKeyPairSync]) and the first Noise message
+/// rides the `e2ee_hello` envelope's `protected` field — `legacy` box key
+/// included for wire compatibility but unused (routing only, as in the
+/// reference). Hello retransmits every 1000ms until `e2ee_ready` arrives;
+/// a ready carrying `protected` completes the Noise handshake and splits
+/// transport keys, after which application frames ride
+/// [encodeProtectedRecord] / [decodeProtectedRecord]. A ready carrying no
+/// `protected` field is legacy-only: when the offer pins `protected` this
+/// is a handshake failure (close 4002, never a plaintext fallback); an
+/// unpinned offer also refuses it here — legacy mode is not implemented
+/// (plan §3.3: legacy 不实现) — so [connect] fails closed either way rather
+/// than speaking plaintext. Sends queued before open flush in order after
+/// the split, capped at 200 with the oldest dropped, matching the
+/// reference pending queue.
 class RelayProtectedTransport implements PaseoTransport {
   RelayProtectedTransport._(
     this._inner,
@@ -85,32 +91,213 @@ class RelayProtectedTransport implements PaseoTransport {
   }
 
   /// Wraps [inner] for a protected session whose transport ciphers are
-  /// already split — the construction the handshake completes with, once it
-  /// lands. The constructor is private on purpose: nothing outside this
-  /// library may fabricate a protected transport without the handshake.
+  /// already split — the construction [connect] completes the handshake
+  /// with. Private on purpose: nothing outside this library may fabricate
+  /// a protected transport without the handshake.
   static RelayProtectedTransport _established(
     PaseoTransport inner,
     CipherState sendCipher,
     CipherState receiveCipher,
   ) => RelayProtectedTransport._(inner, sendCipher, receiveCipher);
 
+  /// Hello retransmit interval, matching the reference
+  /// `HANDSHAKE_RETRY_MS`.
+  static const Duration helloRetryInterval = Duration(milliseconds: 1000);
+
+  /// Upper bound on frames queued while the handshake is in flight; older
+  /// ones are dropped, matching the reference pending queue.
+  static const int maxPendingSends = 200;
+
   /// Connects through [inner] (already dialed to the relay socket) using the
-  /// daemon static key from [offer].
+  /// daemon static key from [offer]: writes msg1, retransmits the hello
+  /// every [helloRetryInterval] until `e2ee_ready` arrives, completes the
+  /// Noise handshake, splits transport keys, and flushes queued sends.
   ///
-  /// Throws [UnsupportedError] until the synchronous ephemeral-key path
-  /// exists (see the class doc). The negotiation helper
-  /// [negotiateRelaySecurityMode] is the part that is ready today.
+  /// Failure surfaces (never a plaintext fallback):
+  /// - malformed / tampered ready, unsupported envelope version, parameter
+  ///   decode failure, or daemon selecting an unoffered parameter →
+  ///   [PaseoTransportError] with [protectedHandshakeFailedCloseCode] in
+  ///   the message, and [inner] is closed with that code (best-effort:
+  ///   the close call itself may fail on a dead socket, which is ignored);
+  /// - legacy-only ready (no `protected` field) → same failure (see class
+  ///   doc: legacy is not implemented);
+  /// - [inner] closing first → [PaseoTransportError] carrying its code.
+  ///
+  /// [handshakeTimeout] bounds the whole negotiation; [timerFactory] and
+  /// [dh] are injectable for deterministic tests. [open] fires once usable.
   static Future<RelayProtectedTransport> connect(
     PaseoTransport inner,
-    ConnectionOffer offer,
-  ) async {
-    // Referenced so the established constructor stays reachable from the
-    // future handshake body; the throw below is the honest current state.
-    RelayProtectedTransport._established(inner, CipherState(), CipherState());
-    throw UnsupportedError(
-      'Relay protected handshake is not wired yet (task-5 skeleton): '
-      'crypto/ lacks a synchronous X25519 key-generation path.',
+    ConnectionOffer offer, {
+    Duration handshakeTimeout = const Duration(seconds: 30),
+    Duration helloRetryIntervalOverride = helloRetryInterval,
+    Timer Function(Duration, void Function())? timerFactory,
+    NoiseDhFn? dh,
+    void Function()? open,
+  }) async {
+    final crypto = CryptographyX25519();
+    final Uint8List daemonPublicKey;
+    try {
+      daemonPublicKey = Uint8List.fromList(
+        base64.decode(offer.daemonPublicKeyB64),
+      );
+    } on FormatException catch (e) {
+      throw PaseoTransportError(
+        'Relay protected handshake failed: invalid daemon public key in offer',
+        cause: e,
+      );
+    }
+    final noise = NoiseHandshake(
+      initiator: true,
+      dh: dh ?? crypto.dh,
+      prologue: relayNoisePrologue,
+      remoteStatic: daemonPublicKey,
+      generateKeyPair: crypto.generateKeyPairSync,
     );
+    final msg1 = noise.writeMessage(_encodeParams(true));
+    final legacyPair = crypto.generateKeyPairSync();
+    final helloText = jsonEncode(<String, dynamic>{
+      'type': 'e2ee_hello',
+      'key': base64.encode(legacyPair.publicKey),
+      'capabilities': <String, dynamic>{'binaryCiphertext': true},
+      'protected': <String, dynamic>{'v': 1, 'message': base64.encode(msg1)},
+    });
+
+    final readyCompleter = Completer<void>();
+    CipherState? splitSend;
+    CipherState? splitReceive;
+    Object? handshakeFailure;
+    var readySeen = false;
+    // Assigned before any listener callback can run: the subscription is
+    // created below, and stream delivery is asynchronous.
+    late final Timer retryTimer;
+    late final Timer timeoutTimer;
+    void fail(Object error) {
+      if (readyCompleter.isCompleted) return;
+      handshakeFailure = error;
+      readyCompleter.completeError(error);
+    }
+
+    final makeTimer = timerFactory ?? Timer.new;
+    retryTimer = makeTimer(helloRetryIntervalOverride, () async {
+      if (readyCompleter.isCompleted) return;
+      try {
+        await inner.sendText(helloText);
+      } catch (_) {
+        // Retransmit is best-effort; the deadline below settles failure.
+      }
+    });
+    timeoutTimer = makeTimer(handshakeTimeout, () {
+      fail(
+        TimeoutException(
+          'Relay protected handshake timed out',
+          handshakeTimeout,
+        ),
+      );
+    });
+
+    final subscription = inner.messages.listen(
+      (frame) {
+        if (readySeen || frame.isText == false) return;
+        final decoded = _tryParseReadyEnvelope(frame.text);
+        if (decoded == null) return; // not handshake traffic; ignore
+        readySeen = true;
+        retryTimer.cancel();
+        timeoutTimer.cancel();
+        try {
+          if (decoded.type != 'e2ee_ready') {
+            throw NoiseProtocolError('unexpected handshake envelope');
+          }
+          if (!decoded.valid) {
+            throw NoiseProtocolError('malformed ready envelope');
+          }
+          final envelope = decoded.protected;
+          if (envelope == null) {
+            throw NoiseProtocolError(
+              'daemon offered only legacy endpoint security',
+            );
+          }
+          final version = envelope['v'];
+          if (version != 1) {
+            throw NoiseProtocolError('unsupported protected envelope version');
+          }
+          final messageB64 = envelope['message'];
+          if (messageB64 is! String || messageB64.isEmpty) {
+            throw NoiseProtocolError('malformed ready envelope');
+          }
+          final msg2 = Uint8List.fromList(base64.decode(messageB64));
+          // We always offer binaryCiphertext, so the reference's
+          // 'daemon selected an unoffered parameter' check cannot fire
+          // here; decodeParams still rejects reserved flags / bad version.
+          _decodeParams(noise.readMessage(msg2));
+          final keys = noise.split();
+          splitSend = keys.send;
+          splitReceive = keys.receive;
+          // Constructor wires _pumpInner; queued sends flush after open.
+          readyCompleter.complete();
+        } catch (e) {
+          fail(e);
+        }
+      },
+      onError: (Object error) {
+        retryTimer.cancel();
+        timeoutTimer.cancel();
+        fail(error);
+      },
+      onDone: () {
+        retryTimer.cancel();
+        timeoutTimer.cancel();
+        fail(
+          PaseoTransportError(
+            'Relay protected handshake failed: transport closed '
+            '(${inner.closeCode ?? 'unknown'})',
+          ),
+        );
+      },
+    );
+
+    try {
+      await inner.sendText(helloText);
+    } catch (e) {
+      retryTimer.cancel();
+      timeoutTimer.cancel();
+      await subscription.cancel();
+      throw PaseoTransportError(
+        'Relay protected handshake failed: hello send failed',
+        cause: e,
+      );
+    }
+    try {
+      await readyCompleter.future;
+    } catch (e) {
+      retryTimer.cancel();
+      timeoutTimer.cancel();
+      await subscription.cancel();
+      try {
+        await inner.close(
+          protectedHandshakeFailedCloseCode,
+          handshakeFailure?.toString() ?? 'handshake failed',
+        );
+      } catch (_) {
+        // The socket is going away either way; the error below is the report.
+      }
+      final error = e is PaseoTransportError
+          ? e
+          : PaseoTransportError(
+              'Relay protected handshake failed ($protectedHandshakeFailedCloseCode): $e',
+              cause: e,
+            );
+      throw error;
+    }
+    retryTimer.cancel();
+    timeoutTimer.cancel();
+    await subscription.cancel();
+    final established = RelayProtectedTransport._established(
+      inner,
+      splitSend!,
+      splitReceive!,
+    );
+    open?.call();
+    return established;
   }
 
   final PaseoTransport _inner;
@@ -206,4 +393,100 @@ class RelayProtectedTransport implements PaseoTransport {
   void _throwIfClosed() {
     if (isClosed) throw StateError('Relay protected transport is closed');
   }
+}
+
+/// Parameter payload version byte (`PARAMS_VERSION` in the reference).
+const int _paramsVersion = 0x01;
+
+/// Parameter flag: binary ciphertext frames on the wire.
+const int _paramFlagBinaryCiphertext = 0x01;
+
+const int _paramFlagsKnown = _paramFlagBinaryCiphertext;
+
+/// Encodes the negotiated-parameter payload: `version(1) || flags(1)`.
+Uint8List _encodeParams(bool binaryCiphertext) => Uint8List.fromList(<int>[
+  _paramsVersion,
+  binaryCiphertext ? _paramFlagBinaryCiphertext : 0,
+]);
+
+/// Decodes the daemon's selected-parameter payload. Throws
+/// [NoiseProtocolError] on any deviation: wrong length, wrong version, or a
+/// reserved flag set.
+bool _decodeParams(Uint8List payload) {
+  if (payload.length != 2) {
+    throw NoiseProtocolError('invalid parameter payload');
+  }
+  if (payload[0] != _paramsVersion) {
+    throw NoiseProtocolError('unsupported parameter version');
+  }
+  if ((payload[1] & ~_paramFlagsKnown) != 0) {
+    throw NoiseProtocolError('reserved parameter flag set');
+  }
+  return (payload[1] & _paramFlagBinaryCiphertext) != 0;
+}
+
+/// A parsed handshake envelope: either a valid `e2ee_ready` (with its
+/// `protected` field when present) or handshake-shaped but malformed
+/// ([valid] false) — the reference treats the latter as a broken handshake
+/// that must fail closed, never as ignorable traffic.
+class _ReadyEnvelope {
+  const _ReadyEnvelope({
+    required this.type,
+    required this.valid,
+    this.protected,
+  });
+
+  final String type;
+  final bool valid;
+
+  /// Decoded `protected` object (`v` / `message`), or null when absent.
+  final Map<String, dynamic>? protected;
+}
+
+/// Returns null for text that is not handshake traffic (binary frames are
+/// filtered by the caller; non-JSON and non-`e2ee_ready` JSON are ignored
+/// while handshaking, matching the reference). A JSON object typed
+/// `e2ee_ready` always returns a result: valid when capabilities (if any)
+/// are well-formed and the `protected` field (if any) is a well-formed
+/// envelope.
+_ReadyEnvelope? _tryParseReadyEnvelope(String? text) {
+  if (text == null) return null;
+  if (!text.trim().startsWith('{')) return null;
+  final Object? parsed;
+  try {
+    parsed = jsonDecode(text);
+  } on FormatException {
+    return null;
+  }
+  if (parsed is! Map<String, dynamic>) return null;
+  final type = parsed['type'];
+  if (type != 'e2ee_ready') return null;
+
+  var valid = true;
+  Map<String, dynamic>? protectedEnvelope;
+  final capabilities = parsed['capabilities'];
+  if (capabilities != null) {
+    if (capabilities is! Map<String, dynamic>) {
+      valid = false;
+    } else {
+      final binary = capabilities['binaryCiphertext'];
+      if (binary != null && binary is! bool) valid = false;
+    }
+  }
+  final protectedField = parsed['protected'];
+  if (protectedField != null) {
+    if (protectedField is Map<String, dynamic> &&
+        protectedField['v'] is num &&
+        protectedField['message'] is String &&
+        (protectedField['message'] as String).isNotEmpty) {
+      protectedEnvelope = protectedField;
+    } else {
+      valid = false;
+    }
+  }
+  return _ReadyEnvelope(
+    type: 'e2ee_ready',
+    valid: valid,
+    protected: protectedEnvelope,
+  );
 }

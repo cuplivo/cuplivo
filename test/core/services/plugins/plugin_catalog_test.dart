@@ -110,7 +110,7 @@ void main() {
     () async {
       final source = Directory(p.join(temp.path, 'download'));
       await writePlugin(temp, 'download');
-      final manifest = await catalog.install(source);
+      final manifest = await catalog.install(source, source: 'folder');
       expect(manifest.id, 'download');
       expect(
         await File(p.join(plugins.path, 'download', 'main.js')).exists(),
@@ -119,7 +119,10 @@ void main() {
 
       final broken = Directory(p.join(temp.path, 'broken'));
       await writePlugin(temp, 'broken', writeEntry: false);
-      expect(() => catalog.install(broken), throwsA(isA<FormatException>()));
+      expect(
+        () => catalog.install(broken, source: 'folder'),
+        throwsA(isA<FormatException>()),
+      );
     },
   );
 
@@ -192,7 +195,10 @@ void main() {
 
     // Reinstall from a folder: the code is replaced, the data is not.
     await writePlugin(temp, 'reinstall');
-    await catalog.install(Directory(p.join(temp.path, 'reinstall')));
+    await catalog.install(
+      Directory(p.join(temp.path, 'reinstall')),
+      source: 'folder',
+    );
     await writePlugin(plugins, 'cpl-good');
     expect(
       await File(p.join(data.path, 'words.json')).exists(),
@@ -285,12 +291,81 @@ void main() {
     final data = File(p.join(root.path, 'cpl-over', 'data', 'words.json'));
 
     final pluginDir = Directory(p.join(source.path, 'cpl-over'));
-    await catalog.install(pluginDir);
+    await catalog.install(pluginDir, source: 'folder');
     await data.parent.create(recursive: true);
     await data.writeAsString('["kept"]');
 
-    await catalog.install(pluginDir);
+    await catalog.install(pluginDir, source: 'folder');
     expect(await data.readAsString(), '["kept"]');
+  });
+
+  test('a folder install records where it came from', () async {
+    final source = Directory(p.join(temp.path, 'picked'));
+    await writePlugin(temp, 'picked');
+    await catalog.install(source, source: 'folder');
+
+    final record = await PluginInstallRecord.read(
+      Directory(p.join(plugins.path, 'picked')),
+    );
+    expect(record, isNotNull);
+    expect(record!.source, 'folder');
+    expect(record.version, '0.1.0');
+  });
+
+  test('a replacement drops files the new version no longer ships', () async {
+    final first = Directory(p.join(temp.path, 'first'));
+    await writePlugin(temp, 'first');
+    await File(p.join(first.path, 'old.js')).writeAsString('// gone');
+    await catalog.install(first, source: 'folder');
+    final data = File(p.join(plugins.path, 'first', 'data', 'ledger.json'));
+    await data.parent.create(recursive: true);
+    await data.writeAsString('[]');
+
+    // A second folder that still declares the same id: this is an update.
+    final next = Directory(p.join(temp.path, 'next'));
+    await writePlugin(next, 'first');
+    await catalog.install(
+      Directory(p.join(next.path, 'first')),
+      source: 'folder',
+    );
+
+    expect(
+      await File(p.join(plugins.path, 'first', 'old.js')).exists(),
+      isFalse,
+      reason: 'a file the new version dropped must not survive as a surprise',
+    );
+    expect(await data.readAsString(), '[]');
+  });
+
+  test('an edited copy goes to the trash and the sync stash stays', () async {
+    final first = Directory(p.join(temp.path, 'edited'));
+    await writePlugin(temp, 'edited');
+    await catalog.install(first, source: 'folder');
+    final dir = Directory(p.join(plugins.path, 'edited'));
+    await File(p.join(dir.path, 'main.js')).writeAsString('-- mine');
+    final stash = File(p.join(dir.path, '.superseded', '1', 'main.js'));
+    await stash.parent.create(recursive: true);
+    await stash.writeAsString('// the peer version');
+
+    final next = Directory(p.join(temp.path, 'next'));
+    await writePlugin(next, 'edited', extra: {'version': '0.2.0'});
+    await catalog.install(
+      Directory(p.join(next.path, 'edited')),
+      source: 'folder',
+    );
+
+    final trash = Directory(p.join(plugins.path, '.trash'));
+    final runs = await trash.list(followLinks: false).toList();
+    expect(runs, hasLength(1));
+    expect(
+      await File(p.join(runs.single.path, 'main.js')).readAsString(),
+      '-- mine',
+    );
+    expect(
+      await stash.exists(),
+      isTrue,
+      reason: 'the stash is the only way back to a file a peer overwrote',
+    );
   });
 
   group('the install record', () {

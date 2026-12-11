@@ -409,8 +409,36 @@ class PluginProvider extends ChangeNotifier {
     if (summary.availableBuiltin) {
       await catalog.installBuiltin(summary.id);
     }
+    await _afterInstall(summary.id);
+  }
+
+  /// Installs a plugin folder the user picked.
+  ///
+  /// The catalog replaces any copy of the same id all-or-nothing: `data/` stays
+  /// where it is and an edited copy moves to `.trash` (U-Versioning B). The
+  /// caller has already validated the folder and asked for consent.
+  Future<void> installFolder(Directory folder) async {
+    await _prepare();
+    final manifest = await catalog.install(folder, source: 'folder');
+    await _afterInstall(manifest.id);
+  }
+
+  /// What an import needs to know about an id that may already be installed:
+  /// the manifest to compare capabilities against, and whether the user edited
+  /// the copy on disk. Null when the id is not installed.
+  Future<({PluginManifest manifest, bool modified})?> installedCopy(
+    String id,
+  ) async {
+    await _prepare();
+    final manifest = (await catalog.read(id))?.manifest;
+    if (manifest == null) return null;
+    return (manifest: manifest, modified: await catalog.isModified(id));
+  }
+
+  /// After an install: re-read the list and tell a peer this plugin exists.
+  Future<void> _afterInstall(String id) async {
     await refresh();
-    final published = installed.where((e) => e.id == summary.id);
+    final published = installed.where((entry) => entry.id == id);
     if (published.isNotEmpty) await _publishRow(published.first);
   }
 

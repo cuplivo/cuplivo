@@ -320,8 +320,8 @@
 
 | | |
 |---|---|
-| 状态 | **进行中**（2026-12-11，round `clarity-mxihq5dp-ed76f8` 定 **A2**）；实现拆 E1a / E1b / E1c，一次一提交。入口＝标题栏「＋」→ 菜单；桌面三项（从文件夹 / 导入 .zip / 从 GitHub），移动两项（.zip / GitHub） |
-| 下一步 | **E1a 从文件夹（桌面）**：`＋` → 选目录 → 校验 → 授权 → `install(Directory, source: 'folder')`；同名已装走更新语义（`confirmPluginUpdate` + 全有或全无 + 改过的副本进 `.trash`）。**E1b .zip**：暂存 → 解压 → 同一落地，source `'zip'`。**E1c GitHub**：复用抽出的下载函数（只抽下载，不抽安装），source `'github'` |
+| 状态 | **进行中**（2026-12-11，round `clarity-mxihq5dp-ed76f8` 定 **A2**）；**E1a 从文件夹已完成**（2026-12-11，桌面「＋」→ 目录 → 授权 → `install(source: 'folder')`）；E1b（.zip）与 E1c（GitHub）未开始 |
+| 下一步 | **E1b .zip**：`＋` 菜单加「导入 .zip…」，暂存 → 解压（复用 `safeZipEntryName` 与 64 MB 上限）→ 同一落地，source `'zip'`；移动端入口与桌面菜单一起加。**E1c GitHub**：复用抽出的下载函数（只抽下载，不抽安装），source `'github'` |
 | 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github` |
 | 出处 | `plugin_catalog.dart`（`install(Directory)`）；`rounds/decisions.md` U-Install-Entry；`rounds/u-install-entry-a2.html`；`plugin_install_record.dart:28` |
 

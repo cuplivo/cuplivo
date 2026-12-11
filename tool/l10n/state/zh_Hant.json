@@ -6419,5 +6419,11 @@
   "pluginCapTheme": "d92f564d4d7966725d9aaea503ea782180ca9c3ca9ff2332761fbe4dd92ed379",
   "pluginCapLlm": "2af9a933613e6052cf8ba4a3c26443e406357ea0fe530df280f5cee9b45d43c0",
   "pluginManageLabel": "23abd4daa3f35c129ba74d72376d1bec39f7b197ef56f09f9532371c3d027982",
-  "pluginConsentFootnote": "c0feb476516932a755be93708d625841e0d69208dad04c26713f3e1c11a2d7b3"
+  "pluginConsentFootnote": "c0feb476516932a755be93708d625841e0d69208dad04c26713f3e1c11a2d7b3",
+  "pluginImport": "e4b22b2f453fade5dfd6a193cf9d41cdb695d38d66cf5ad34b25b7e18957d53c",
+  "pluginImportPickFolder": "265e0d56714dd39b65a3c4031777327c0f27eb2f7789f526e4633a5131ab103e",
+  "pluginImportNoManifest": "b124e6beb19c2739fca1f48cea3b63268a958d1de2325f0d79e55a275bc39d52",
+  "pluginImportNoEntry": "43ec8d00ec08b403dce94253df86fe0b8ba891067746ecb2e707732dd31f800c",
+  "pluginImportInvalidManifest": "e5ed8bd6aa4fef5de729e131e07aaeead815ff39d87953c96004a0135fe46c4e",
+  "pluginImportFailed": "93bbe11837624a851f31f48c710aa013144ea58d043a616808c69a3d94c099c8"
 }

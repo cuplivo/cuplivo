@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -88,5 +89,46 @@ void main() {
     expect(summary.error, contains('runtime must be "js"'));
     expect(summary.name, 'cpl-bad');
     expect(summary.iconPath, isNull);
+  });
+
+  test('a picked folder describes itself before it is installed', () async {
+    final folder = Directory(p.join(temp.path, 'picked', 'flashcards'));
+    await folder.create(recursive: true);
+    await File(p.join(folder.path, 'plugin.json')).writeAsString(
+      jsonEncode({
+        'schema': 1,
+        'id': 'flashcards',
+        'name': {'zh': '闪卡'},
+        'description': {'zh': '收生词、按天复习'},
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'icon': 'icon.svg',
+        'capabilities': ['storage', 'footer'],
+        'contributes': {
+          'slots': [
+            {'slot': 'chat.footer'},
+          ],
+        },
+      }),
+    );
+    final decoded = jsonDecode(
+      await File(p.join(folder.path, 'plugin.json')).readAsString(),
+    );
+    final manifest = PluginManifest.fromJson(decoded as Map<String, dynamic>);
+
+    final summary = PluginSummary.fromManifest(
+      manifest,
+      folder: folder,
+      locale: 'zh',
+    );
+
+    expect(summary.installed, isFalse);
+    expect(summary.availableBuiltin, isFalse);
+    expect(summary.name, '闪卡');
+    expect(summary.iconPath, p.join(folder.path, 'icon.svg'));
+    expect(summary.capabilities, containsAll(['storage', 'footer']));
+    expect(summary.slotCount, 1);
   });
 }

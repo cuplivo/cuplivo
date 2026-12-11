@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/widgets/custom_theme_widgets.dart';
 import 'plugin_capability_labels.dart';
 import 'plugin_list.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
@@ -185,6 +186,34 @@ Future<bool> confirmPluginUpdate(
     capabilities: bundled.capabilities.toList(),
     modelRoles: bundled.modelRoles,
   );
+}
+
+/// "You changed this plugin" — asked before an update replaces code files the
+/// user edited. The old copy is kept in `.trash`, so the question is which
+/// version should be live, not whether anything is lost.
+///
+/// The list, the detail page and an import of an existing plugin all reach this
+/// same question, so they ask it from the same place.
+Future<bool> confirmPluginOverwrite(BuildContext context) async {
+  final l10n = AppLocalizations.of(context)!;
+  final go = await showAppDialog<bool>(
+    context,
+    child: AlertDialog(
+      title: Text(l10n.pluginUpdateModifiedTitle),
+      content: Text(l10n.pluginUpdateModifiedBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.pluginUpdateKeepMine),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.pluginUpdateOverwrite),
+        ),
+      ],
+    ),
+  );
+  return go ?? false;
 }
 
 /// Shows the card as a sheet on mobile and a dialog on desktop — never a bottom

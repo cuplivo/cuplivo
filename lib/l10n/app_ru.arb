@@ -6437,5 +6437,11 @@
   "pluginCapTheme": "Переопределять цвета темы",
   "pluginCapLlm": "Использовать модель за вас",
   "pluginManageLabel": "Управление плагином",
-  "pluginConsentFootnote": "После установки разрешения можно отключить в любой момент, а данные — удалить отдельно."
+  "pluginConsentFootnote": "После установки разрешения можно отключить в любой момент, а данные — удалить отдельно.",
+  "pluginImport": "Импорт плагина",
+  "pluginImportPickFolder": "Выберите папку плагина",
+  "pluginImportNoManifest": "В этой папке нет plugin.json",
+  "pluginImportNoEntry": "В папке нет файла {entry}",
+  "pluginImportInvalidManifest": "Проблема в манифесте плагина: {detail}",
+  "pluginImportFailed": "Не удалось установить плагин: {detail}"
 }

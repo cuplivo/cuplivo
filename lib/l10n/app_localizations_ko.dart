@@ -21588,4 +21588,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginConsentFootnote => '설치 후 권한은 언제든 끌 수 있고 데이터는 따로 삭제할 수 있습니다.';
+
+  @override
+  String get pluginImport => '플러그인 가져오기';
+
+  @override
+  String get pluginImportPickFolder => '플러그인 폴더 선택';
+
+  @override
+  String get pluginImportNoManifest => '이 폴더에 plugin.json이 없습니다';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '폴더에 $entry 파일이 없습니다';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '플러그인 매니페스트에 문제가 있습니다: $detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '플러그인을 설치하지 못했습니다: $detail';
+  }
 }

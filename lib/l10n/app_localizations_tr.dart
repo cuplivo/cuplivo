@@ -22381,4 +22381,28 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get pluginConsentFootnote =>
       'Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir.';
+
+  @override
+  String get pluginImport => 'Eklenti içe aktar';
+
+  @override
+  String get pluginImportPickFolder => 'Bir eklenti klasörü seçin';
+
+  @override
+  String get pluginImportNoManifest => 'Bu klasörde plugin.json yok';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return 'Klasörde $entry dosyası yok';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return 'Eklenti bildiriminde bir sorun var: $detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return 'Eklenti yüklenemedi: $detail';
+  }
 }

@@ -20987,6 +20987,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginConsentFootnote => '插件安装后权限可随时停用，数据可单独删除';
+
+  @override
+  String get pluginImport => '导入插件';
+
+  @override
+  String get pluginImportPickFolder => '选择插件文件夹';
+
+  @override
+  String get pluginImportNoManifest => '这个文件夹里没有 plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '文件夹里没有入口文件 $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '插件清单有问题：$detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '装不上这个插件：$detail';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -41972,6 +41996,30 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginConsentFootnote => '插件安装后权限可随时停用，数据可单独删除';
+
+  @override
+  String get pluginImport => '导入插件';
+
+  @override
+  String get pluginImportPickFolder => '选择插件文件夹';
+
+  @override
+  String get pluginImportNoManifest => '这个文件夹里没有 plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '文件夹里没有入口文件 $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '插件清单有问题：$detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '装不上这个插件：$detail';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63025,4 +63073,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginConsentFootnote => '外掛安裝後權限可隨時停用，資料可單獨刪除';
+
+  @override
+  String get pluginImport => '匯入外掛';
+
+  @override
+  String get pluginImportPickFolder => '選擇外掛資料夾';
+
+  @override
+  String get pluginImportNoManifest => '這個資料夾裡沒有 plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '資料夾裡沒有入口檔案 $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '外掛清單有問題：$detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '裝不上這個外掛：$detail';
+  }
 }

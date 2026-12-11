@@ -17,8 +17,7 @@ import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart'
     show syncBusinessKey;
 import 'package:Cuplivo/shared/widgets/ios_settings_rows.dart';
-import 'package:Cuplivo/features/settings/widgets/custom_theme_widgets.dart';
-import '../../../core/services/plugins/plugin_summary.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import '../widgets/plugin_model_role_card.dart';
 import '../../../core/services/plugins/plugin_model_bindings.dart';
 
@@ -84,25 +83,8 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
   /// from the page, so it goes through the same words.
   Future<void> _applyUpdate(PluginSummary summary) async {
     if (summary.modified) {
-      final l10n = AppLocalizations.of(context)!;
-      final go = await showAppDialog<bool>(
-        context,
-        child: AlertDialog(
-          title: Text(l10n.pluginUpdateModifiedTitle),
-          content: Text(l10n.pluginUpdateModifiedBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(l10n.pluginUpdateKeepMine),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(l10n.pluginUpdateOverwrite),
-            ),
-          ],
-        ),
-      );
-      if (go != true || !mounted) return;
+      final go = await confirmPluginOverwrite(context);
+      if (!go || !mounted) return;
     }
     final provider = context.read<PluginProvider>();
     final bundled = await provider.bundledManifest(summary.id);

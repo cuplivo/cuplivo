@@ -25,7 +25,9 @@ class PluginInstallRecord {
     required this.codeHash,
   });
 
-  /// Where the bytes came from: `builtin`, `zip`, `creator`.
+  /// Where the bytes came from: `builtin`, `folder`, `zip` or `github`.
+  /// (`creator` is reserved for the creator-mode tools, which do not exist
+  /// yet.)
   final String source;
   final String version;
   final DateTime installedAt;

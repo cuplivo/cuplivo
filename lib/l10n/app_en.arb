@@ -28732,5 +28732,44 @@
   "pluginConsentFootnote": "Permissions can be turned off at any time after installing; data can be deleted separately.",
   "@pluginConsentFootnote": {
     "description": "One line at the bottom of the install consent card."
+  },
+  "pluginImport": "Import plugin",
+  "@pluginImport": {
+    "description": "Tooltip and accessibility label of the + button in Settings -> Plugins that opens the plugin import choices."
+  },
+  "pluginImportPickFolder": "Choose a plugin folder",
+  "@pluginImportPickFolder": {
+    "description": "Title of the desktop folder picker used to install a plugin from a folder. Nothing is installed if the user cancels."
+  },
+  "pluginImportNoManifest": "This folder has no plugin.json",
+  "@pluginImportNoManifest": {
+    "description": "Error shown when the picked plugin folder has no plugin.json at its root; nothing was installed."
+  },
+  "pluginImportNoEntry": "The folder has no {entry}",
+  "@pluginImportNoEntry": {
+    "description": "Error shown when the plugin manifest names an entry file that is missing from the picked folder. {entry} is the file name from the manifest.",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginImportInvalidManifest": "This plugin's manifest has a problem: {detail}",
+  "@pluginImportInvalidManifest": {
+    "description": "Error shown when plugin.json fails validation; {detail} is the validator's own message. Nothing was installed.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginImportFailed": "Could not install the plugin: {detail}",
+  "@pluginImportFailed": {
+    "description": "Error shown when writing the plugin files into place fails; {detail} is the underlying error text.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
   }
 }

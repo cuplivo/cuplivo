@@ -22268,4 +22268,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginConsentFootnote =>
       'Permissions can be turned off at any time after installing; data can be deleted separately.';
+
+  @override
+  String get pluginImport => 'Import plugin';
+
+  @override
+  String get pluginImportPickFolder => 'Choose a plugin folder';
+
+  @override
+  String get pluginImportNoManifest => 'This folder has no plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return 'The folder has no $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return 'This plugin\'s manifest has a problem: $detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return 'Could not install the plugin: $detail';
+  }
 }

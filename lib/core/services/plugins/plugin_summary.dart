@@ -119,12 +119,15 @@ class PluginSummary {
     );
   }
 
-  /// A sample that is not installed yet: the row still needs a name and a line
-  /// of description, which come from the bundled manifest.
-  static PluginSummary fromBuiltin(
+  /// A plugin that is not installed yet: a bundled sample, or the folder the
+  /// user just picked. The row and the consent card only need what the manifest
+  /// says, and the icon still lives in [folder] (the source directory before an
+  /// import, the install location for a sample).
+  static PluginSummary fromManifest(
     PluginManifest manifest, {
-    required Directory root,
+    required Directory folder,
     String locale = 'en',
+    bool availableBuiltin = false,
   }) {
     return PluginSummary(
       id: manifest.id,
@@ -132,10 +135,10 @@ class PluginSummary {
       description: manifest.displayDescription(locale),
       installed: false,
       enabled: false,
-      availableBuiltin: true,
+      availableBuiltin: availableBuiltin,
       iconPath: manifest.icon.isEmpty
           ? null
-          : p.join(root.path, manifest.id, manifest.icon),
+          : p.join(folder.path, manifest.icon),
       slotCount: manifest.slots.length,
       hasPanel: manifest.ui.isNotEmpty,
       capabilities: manifest.capabilities.toList(),
@@ -143,6 +146,21 @@ class PluginSummary {
         for (final slot in manifest.slots)
           if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,
       },
+    );
+  }
+
+  /// A sample that is not installed yet: the row still needs a name and a line
+  /// of description, which come from the bundled manifest.
+  static PluginSummary fromBuiltin(
+    PluginManifest manifest, {
+    required Directory root,
+    String locale = 'en',
+  }) {
+    return fromManifest(
+      manifest,
+      folder: Directory(p.join(root.path, manifest.id)),
+      locale: locale,
+      availableBuiltin: true,
     );
   }
 }

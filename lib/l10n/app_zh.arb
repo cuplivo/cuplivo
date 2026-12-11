@@ -7923,5 +7923,11 @@
   "pluginCapTheme": "覆盖主题色",
   "pluginCapLlm": "替你调用模型",
   "pluginManageLabel": "管理插件",
-  "pluginConsentFootnote": "插件安装后权限可随时停用，数据可单独删除"
+  "pluginConsentFootnote": "插件安装后权限可随时停用，数据可单独删除",
+  "pluginImport": "导入插件",
+  "pluginImportPickFolder": "选择插件文件夹",
+  "pluginImportNoManifest": "这个文件夹里没有 plugin.json",
+  "pluginImportNoEntry": "文件夹里没有入口文件 {entry}",
+  "pluginImportInvalidManifest": "插件清单有问题：{detail}",
+  "pluginImportFailed": "装不上这个插件：{detail}"
 }

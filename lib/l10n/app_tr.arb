@@ -6437,5 +6437,11 @@
   "pluginCapTheme": "Tema renklerini geçersiz kıl",
   "pluginCapLlm": "Sizin adınıza model çağır",
   "pluginManageLabel": "Eklentiyi yönet",
-  "pluginConsentFootnote": "Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir."
+  "pluginConsentFootnote": "Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir.",
+  "pluginImport": "Eklenti içe aktar",
+  "pluginImportPickFolder": "Bir eklenti klasörü seçin",
+  "pluginImportNoManifest": "Bu klasörde plugin.json yok",
+  "pluginImportNoEntry": "Klasörde {entry} dosyası yok",
+  "pluginImportInvalidManifest": "Eklenti bildiriminde bir sorun var: {detail}",
+  "pluginImportFailed": "Eklenti yüklenemedi: {detail}"
 }

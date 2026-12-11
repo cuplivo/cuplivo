@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/plugins/plugin_summary.dart';
 import '../../features/plugins/pages/plugin_panel_page.dart';
 import '../../features/plugins/providers/plugin_provider.dart';
+import '../../features/plugins/widgets/plugin_import_flow.dart';
 import '../../features/plugins/widgets/plugin_list_view.dart';
+import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/ios_tactile.dart';
 
 /// Desktop settings → Plugins. Same list as the mobile page, in a pane.
 ///
@@ -54,6 +59,7 @@ class _PluginsListPaneState extends State<_PluginsListPane> {
       );
     }
     final l10n = AppLocalizations.of(context)!;
+    final supported = context.watch<PluginProvider>().supported;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       child: Align(
@@ -65,12 +71,26 @@ class _PluginsListPaneState extends State<_PluginsListPane> {
             children: [
               SizedBox(
                 height: 36,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    l10n.settingsPlugins,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                child: Row(
+                  children: [
+                    Text(
+                      l10n.settingsPlugins,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const Spacer(),
+                    // A plugin is a folder, and a folder is something only a
+                    // desktop can hand over; the .zip and GitHub entries join
+                    // this button when those imports exist.
+                    if (supported)
+                      IosIconButton(
+                        icon: Lucide.Plus,
+                        size: 20,
+                        minSize: 32,
+                        semanticLabel: l10n.pluginImport,
+                        tooltip: l10n.pluginImport,
+                        onTap: () => unawaited(importPluginFromFolder(context)),
+                      ),
+                  ],
                 ),
               ),
               Expanded(

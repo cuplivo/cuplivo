@@ -38651,6 +38651,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Permissions can be turned off at any time after installing; data can be deleted separately.'**
   String get pluginConsentFootnote;
+
+  /// Tooltip and accessibility label of the + button in Settings -> Plugins that opens the plugin import choices.
+  ///
+  /// In en, this message translates to:
+  /// **'Import plugin'**
+  String get pluginImport;
+
+  /// Title of the desktop folder picker used to install a plugin from a folder. Nothing is installed if the user cancels.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a plugin folder'**
+  String get pluginImportPickFolder;
+
+  /// Error shown when the picked plugin folder has no plugin.json at its root; nothing was installed.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has no plugin.json'**
+  String get pluginImportNoManifest;
+
+  /// Error shown when the plugin manifest names an entry file that is missing from the picked folder. {entry} is the file name from the manifest.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder has no {entry}'**
+  String pluginImportNoEntry(String entry);
+
+  /// Error shown when plugin.json fails validation; {detail} is the validator's own message. Nothing was installed.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin\'s manifest has a problem: {detail}'**
+  String pluginImportInvalidManifest(String detail);
+
+  /// Error shown when writing the plugin files into place fails; {detail} is the underlying error text.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not install the plugin: {detail}'**
+  String pluginImportFailed(String detail);
 }
 
 class _AppLocalizationsDelegate

@@ -22644,4 +22644,28 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pluginConsentFootnote =>
       'После установки разрешения можно отключить в любой момент, а данные — удалить отдельно.';
+
+  @override
+  String get pluginImport => 'Импорт плагина';
+
+  @override
+  String get pluginImportPickFolder => 'Выберите папку плагина';
+
+  @override
+  String get pluginImportNoManifest => 'В этой папке нет plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return 'В папке нет файла $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return 'Проблема в манифесте плагина: $detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return 'Не удалось установить плагин: $detail';
+  }
 }

@@ -134,9 +134,16 @@ class PluginCatalog {
   /// Copies a plugin folder in, replacing any previous install of the same id.
   ///
   /// Validation happens before anything is written, so a bad manifest leaves the
-  /// previous install untouched.
-  Future<PluginManifest> install(Directory source) async {
-    final manifestFile = File(p.join(source.path, manifestName));
+  /// previous install untouched. A replacement is all-or-nothing (U-Versioning
+  /// B): the old code is either moved to `.trash` (when the user edited it) or
+  /// dropped, never half-replaced file by file, and `data/` never moves. [source]
+  /// is what `.install.json` records — `folder` for a picked directory, `zip`
+  /// for an unpacked archive.
+  Future<PluginManifest> install(
+    Directory folder, {
+    required String source,
+  }) async {
+    final manifestFile = File(p.join(folder.path, manifestName));
     if (!await manifestFile.exists()) {
       throw const FormatException('the folder has no plugin.json');
     }
@@ -145,11 +152,10 @@ class PluginCatalog {
       throw const FormatException('plugin.json must be an object');
     }
     final manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
-    if (!await File(p.join(source.path, manifest.entry)).exists()) {
+    if (!await File(p.join(folder.path, manifest.entry)).exists()) {
       throw FormatException('the folder has no ${manifest.entry}');
     }
 
-    final target = _dir(manifest.id);
     await directory.create(recursive: true);
 
     // Built beside the target and swapped in with one rename: until the swap,
@@ -158,22 +164,17 @@ class PluginCatalog {
     final staging = _staging(manifest.id);
     if (await staging.exists()) await staging.delete(recursive: true);
     await staging.create(recursive: true);
-    await for (final entity in source.list(
+    await for (final entity in folder.list(
       recursive: true,
       followLinks: false,
     )) {
       if (entity is! File) continue;
-      final relative = p.relative(entity.path, from: source.path);
+      final relative = p.relative(entity.path, from: folder.path);
       final destination = File(p.join(staging.path, relative));
       await destination.parent.create(recursive: true);
       await entity.copy(destination.path);
     }
-    await _swapIn(manifest.id, staging, target);
-    await _recordInstall(
-      manifest.id,
-      source: 'builtin',
-      version: manifest.version,
-    );
+    await _commitInstall(manifest, staging, source: source);
     return manifest;
   }
 
@@ -219,7 +220,6 @@ class PluginCatalog {
       throw FormatException('builtin "$id" declares id "${manifest.id}"');
     }
 
-    final target = _dir(id);
     await directory.create(recursive: true);
     final staging = _staging(id);
     if (await staging.exists()) await staging.delete(recursive: true);
@@ -234,9 +234,41 @@ class PluginCatalog {
       await destination.parent.create(recursive: true);
       await destination.writeAsBytes(_bytesOf(data));
     }
-    await _swapIn(id, staging, target);
-    await _recordInstall(id, source: 'builtin', version: manifest.version);
+    await _commitInstall(manifest, staging, source: 'builtin');
     return manifest;
+  }
+
+  /// Replaces the code of [manifest]'s id with [staging] and records its origin.
+  ///
+  /// This is the one place the all-or-nothing rule lives (U-Versioning B): a
+  /// folder install and a bundled install both go through it, so neither can
+  /// leave a file the new version dropped, and neither can take `data/` with it.
+  /// The user's own edits are moved to `.trash` rather than deleted.
+  Future<void> _commitInstall(
+    PluginManifest manifest,
+    Directory staging, {
+    required String source,
+  }) async {
+    final id = manifest.id;
+    final target = _dir(id);
+    if (await target.exists()) {
+      if (await isModified(id)) {
+        await _stageForUpdate(id);
+      } else {
+        await _deleteCodeFiles(target);
+      }
+    }
+    await _swapIn(id, staging, target);
+    await _recordInstall(id, source: source, version: manifest.version);
+  }
+
+  /// Removes a plugin's code, keeping its own `data/` and the sync stash.
+  Future<void> _deleteCodeFiles(Directory target) async {
+    await for (final entity in target.list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (name == dataDirName || name == supersededDirName) continue;
+      await entity.delete(recursive: true);
+    }
   }
 
   /// The exact bytes of a bundled asset.
@@ -390,10 +422,13 @@ class PluginCatalog {
     final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
     final trash = Directory(p.join(directory.path, '.trash', '$id-$stamp'));
     await trash.create(recursive: true);
-    // Code only: `data/` is the user's, and an update keeps it where it is.
+    // Code only: `data/` is the user's, and an update keeps it where it is. The
+    // sync stash is code-adjacent but is the only way back to a file a peer
+    // overwrote, so an update must not take it either.
     await for (final entity in dir.list(followLinks: false)) {
-      if (p.basename(entity.path) == dataDirName) continue;
-      await entity.rename(p.join(trash.path, p.basename(entity.path)));
+      final name = p.basename(entity.path);
+      if (name == dataDirName || name == supersededDirName) continue;
+      await entity.rename(p.join(trash.path, name));
     }
     return trash;
   }
@@ -404,21 +439,9 @@ class PluginCatalog {
   /// been edited. An update never merges: a new version's files are the whole
   /// program, and half of one is not a program (U-Versioning B).
   Future<Directory?> updateBuiltin(String id) async {
-    final modified = await isModified(id);
-    final staged = modified ? await _stageForUpdate(id) : null;
-    final target = _dir(id);
-    // Whatever the old version left behind goes, except the user's data: a file
-    // the new version dropped must not survive as a surprise import.
-    if (await target.exists()) {
-      await for (final entity in target.list(followLinks: false)) {
-        final name = p.basename(entity.path);
-        // The user's data, and the copies a sync kept of files it replaced:
-        // they are the only way back to a plugin file a peer overwrote, so an
-        // update must not take them with it.
-        if (name == dataDirName || name == supersededDirName) continue;
-        await entity.delete(recursive: true);
-      }
-    }
+    final staged = await isModified(id) ? await _stageForUpdate(id) : null;
+    // `installBuiltin` replaces the code through the same all-or-nothing path a
+    // folder import uses; a file the old version left behind cannot survive.
     await installBuiltin(id);
     return staged;
   }

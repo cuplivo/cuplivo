@@ -6437,5 +6437,11 @@
   "pluginCapTheme": "覆寫主題色",
   "pluginCapLlm": "替你呼叫模型",
   "pluginManageLabel": "管理外掛",
-  "pluginConsentFootnote": "外掛安裝後權限可隨時停用，資料可單獨刪除"
+  "pluginConsentFootnote": "外掛安裝後權限可隨時停用，資料可單獨刪除",
+  "pluginImport": "匯入外掛",
+  "pluginImportPickFolder": "選擇外掛資料夾",
+  "pluginImportNoManifest": "這個資料夾裡沒有 plugin.json",
+  "pluginImportNoEntry": "資料夾裡沒有入口檔案 {entry}",
+  "pluginImportInvalidManifest": "外掛清單有問題：{detail}",
+  "pluginImportFailed": "裝不上這個外掛：{detail}"
 }

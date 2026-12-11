@@ -283,6 +283,24 @@ void main() {
     },
   );
 
+  test('draft-relative paths accept only .drafts/<draftId>/...', () {
+    expect(
+      PluginDrafts.isDraftRelativePath('.drafts/d-1234abcd/main.js'),
+      isTrue,
+    );
+    expect(
+      PluginDrafts.isDraftRelativePath(r'.drafts\d-1234abcd\main.js'),
+      isTrue,
+    );
+    expect(PluginDrafts.isDraftRelativePath('.drafts/d-1234abcd'), isFalse);
+    expect(PluginDrafts.isDraftRelativePath('.drafts/notes/main.js'), isFalse);
+    expect(
+      PluginDrafts.isDraftRelativePath('.trash/d-1234abcd/main.js'),
+      isFalse,
+    );
+    expect(PluginDrafts.isDraftRelativePath('d-1234abcd/main.js'), isFalse);
+  });
+
   test(
     'a draft under plugins/.drafts is invisible to the installed scan',
     () async {
@@ -307,4 +325,35 @@ void main() {
       expect(await PluginCatalog(directory: plugins).scan(), isEmpty);
     },
   );
+
+  test('installing a draft does not carry its .draft.json', () async {
+    final plugins = await Directory.systemTemp.createTemp(
+      'plugin_install_test',
+    );
+    addTearDown(() async {
+      if (await plugins.exists()) await plugins.delete(recursive: true);
+    });
+    final store = PluginDrafts(
+      root: Directory(p.join(plugins.path, PluginDrafts.draftsDirName)),
+      clock: () => now,
+    );
+    final draft = await store.create(
+      conversationId: 'c1',
+      template: 'footer',
+      id: 'daily-tokens',
+      name: 'Daily tokens',
+    );
+
+    final manifest = await PluginCatalog(
+      directory: plugins,
+    ).install(draft.directory, source: 'creator');
+
+    expect(manifest.id, 'daily-tokens');
+    final installed = Directory(p.join(plugins.path, 'daily-tokens'));
+    expect(await File(p.join(installed.path, 'plugin.json')).exists(), isTrue);
+    expect(
+      await File(p.join(installed.path, PluginDrafts.metaName)).exists(),
+      isFalse,
+    );
+  });
 }

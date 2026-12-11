@@ -791,6 +791,7 @@ class ToolHandlerService {
               conversationId: conversationId,
               toolCallId: toolCallId,
               locale: creatorLocale,
+              pluginsModelRoot: workspaceContext?.paths.modelPluginsDir,
             ).handle(name, args);
           }
 

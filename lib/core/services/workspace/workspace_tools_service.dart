@@ -18,6 +18,7 @@ import '../../models/environment_variable.dart';
 import '../../providers/external_mounts_provider.dart';
 import '../../providers/workspace_provider.dart';
 import '../chat/chat_service.dart';
+import '../plugins/plugin_drafts.dart';
 import 'conversation_files.dart';
 import 'environment_output_redactor.dart';
 import 'file_link_resolver.dart';
@@ -117,9 +118,21 @@ class WorkspaceToolsService {
   final bool Function(String workspaceId, String tool)? isToolEnabled;
   final Future<EnvironmentExecutionConfig> Function()? loadEnvironment;
 
-  bool _enabled(WorkspaceToolContext ctx, String name) =>
-      isToolEnabled?.call(ctx.workspace.id, name) ??
-      ctx.workspace.isToolEnabled(name);
+  static const Set<String> _pluginsOnlyToolNames = {
+    'read_file',
+    'write_file',
+    'edit_file',
+    'list_dir',
+    'glob',
+    'grep',
+    'view_image',
+  };
+
+  bool _enabled(WorkspaceToolContext ctx, String name) {
+    if (ctx.pluginsOnly) return true;
+    return isToolEnabled?.call(ctx.workspace.id, name) ??
+        ctx.workspace.isToolEnabled(name);
+  }
 
   static Future<WorkspaceToolContext?> resolve({
     required String? conversationId,
@@ -127,6 +140,7 @@ class WorkspaceToolsService {
     required WorkspaceRuntimeProvider runtimeProvider,
     required ChatService chatService,
     ExternalMountsProvider? externalMounts,
+    bool includePlugins = false,
   }) async {
     if (conversationId == null || conversationId.isEmpty) return null;
     try {
@@ -162,11 +176,15 @@ class WorkspaceToolsService {
 
     final sessionDir = await AppDirectories.sessionDir(conversationId);
     final skillsDir = await AppDirectories.getSkillsDirectory();
+    final pluginsDir = includePlugins
+        ? await AppDirectories.getPluginsDirectory()
+        : null;
     final paths = sandboxed
         ? WorkspacePaths.sandboxed(
             workspaceHostRoot: hostRoot,
             sessionHostDir: sessionDir.path,
             skillsHostDir: skillsDir.path,
+            pluginsHostDir: pluginsDir?.path,
             externalMounts: await externalMounts?.resolveMounts() ?? const [],
             loadExternalMounts: externalMounts?.resolveMounts,
           )
@@ -174,6 +192,7 @@ class WorkspaceToolsService {
             workspaceHostRoot: hostRoot,
             sessionHostDir: sessionDir.path,
             skillsHostDir: skillsDir.path,
+            pluginsHostDir: pluginsDir?.path,
           );
 
     await Directory(paths.tmpHostRoot).create(recursive: true);
@@ -217,6 +236,15 @@ class WorkspaceToolsService {
           ['path'],
         ),
       ];
+    }
+    if (ctx.pluginsOnly) {
+      return definitions(
+        vocab: _pathVocab(ctx.paths),
+        outputHint: '${ctx.paths.sessionHostDir}/outputs/<id>.txt',
+      ).where((definition) {
+        final name = (definition['function'] as Map)['name'] as String;
+        return _pluginsOnlyToolNames.contains(name) && _enabled(ctx, name);
+      }).toList();
     }
     return definitions(
           shell: ctx.runtimeStatus?.shell,
@@ -406,6 +434,19 @@ class WorkspaceToolsService {
     Iterable<String> environmentVariableNames = const [],
   }) {
     if (ctx.skillsOnly) return '';
+    if (ctx.pluginsOnly) {
+      final plugins = ctx.paths.modelPluginsDir!;
+      final drafts = '$plugins/${PluginDrafts.draftsDirName}';
+      return '<workspace>\n'
+          'Path zones:\n'
+          '- $plugins/<id>/ — installed plugin code (readable; writes ask the user)\n'
+          '- $drafts/<draftId>/ — the draft you are writing (readable and writable without approval)\n'
+          'cwd: ${ctx.cwd}\n'
+          'Write plugin files with read_file/write_file/edit_file; list_dir, glob and grep '
+          'work too. plugin_new creates the draft folder, plugin_try runs it, plugin_install '
+          'installs it. There is no shell in this mode.\n'
+          '</workspace>';
+    }
     final paths = ctx.paths;
     final shell = ctx.runtimeStatus?.shell;
     final workspace = paths.sandboxed
@@ -428,6 +469,14 @@ class WorkspaceToolsService {
         'skills and edit_file to update them when those tools are enabled. '
         'Save supporting files first, then write <name>/SKILL.md.',
       );
+    final plugins = paths.modelPluginsDir;
+    if (plugins != null) {
+      buf.writeln(
+        '- $plugins/<id>/ — installed plugin code; drafts live in '
+        '$plugins/${PluginDrafts.draftsDirName}/<draftId>/. Reads need no '
+        'approval; writes to installed code do.',
+      );
+    }
     if (paths.sandboxed) {
       final source = defaultTargetPlatform == TargetPlatform.iOS
           ? 'from iOS Files (e.g. Downloads or iCloud Drive)'
@@ -492,23 +541,29 @@ class WorkspaceToolsService {
     final access = WorkspaceFileAccess(
       paths: ctx.paths,
       skillsOnly: ctx.skillsOnly,
+      pluginsOnly: ctx.pluginsOnly,
       arguments: args,
       permission: ToolCallPermission(
         toolName: name,
         toolCallId: toolCallId,
         conversationId: id,
-        workspaceId: ctx.skillsOnly ? null : ctx.workspace.id,
+        workspaceId: ctx.skillsOnly || ctx.pluginsOnly
+            ? null
+            : ctx.workspace.id,
         assistantId: ctx.assistantId,
         approvals: approvalService,
         stateChanges: permissionChanges,
         subagentEscalation: policy?.policy,
         delegatorHasFullAccess: policy?.delegatorHasFullAccess ?? false,
-        isEnabled: () => ctx.skillsOnly || _enabled(ctx, name),
+        isEnabled: () =>
+            ctx.skillsOnly || ctx.pluginsOnly || _enabled(ctx, name),
         readState: () => readPermissionState != null && id != null
             ? readPermissionState!(id)
             : ToolPermissionState(
                 mode: ctx.permissionMode,
-                workspaceId: ctx.skillsOnly ? null : ctx.workspace.id,
+                workspaceId: ctx.skillsOnly || ctx.pluginsOnly
+                    ? null
+                    : ctx.workspace.id,
                 assistantId: ctx.assistantId,
               ),
       ),
@@ -1478,7 +1533,7 @@ class WorkspaceToolsService {
     String? conversationId,
     required String status,
   }) async {
-    if (ctx.skillsOnly) return;
+    if (ctx.skillsOnly || ctx.pluginsOnly) return;
     if (status != 'ok') return;
     if (ctx.binding.toolsUsed) return;
     final id = conversationId ?? ctx.conversationId;

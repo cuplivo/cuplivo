@@ -23,6 +23,7 @@ class PluginCreatorService {
     required this.conversationId,
     required this.toolCallId,
     required this.locale,
+    this.pluginsModelRoot,
   });
 
   final PluginProvider provider;
@@ -31,6 +32,10 @@ class PluginCreatorService {
   final String? conversationId;
   final String? toolCallId;
   final String locale;
+
+  /// `/plugins` in the conversation's path vocabulary, or the host path in
+  /// native mode. Null only in a test that skips the workspace context.
+  final String? pluginsModelRoot;
 
   /// Answers [name] when it is one of the four, otherwise returns null so the
   /// caller's unknown-tool path decides.
@@ -79,7 +84,9 @@ class PluginCreatorService {
       'draftId': draft.id,
       'id': draft.pluginId,
       'template': draft.template,
-      'path': 'plugin-drafts/${draft.id}',
+      'path': pluginsModelRoot == null
+          ? draft.directory.path
+          : '$pluginsModelRoot/${PluginDrafts.draftsDirName}/${draft.id}',
       'files': <String>[
         'plugin.json',
         'main.js',

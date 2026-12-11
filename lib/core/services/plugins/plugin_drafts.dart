@@ -114,6 +114,24 @@ class PluginDrafts {
     r'^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)*$',
   );
 
+  /// Whether [id] is one of this store's draft folder names.
+  static bool isDraftId(String id) => _draftIdPattern.hasMatch(id);
+
+  /// Whether [relative] is a file path under `.drafts/<valid draftId>/`.
+  ///
+  /// Accepts either separator because the host-side caller may hand back a
+  /// Windows path; the plugin model vocabulary is always posix.
+  static bool isDraftRelativePath(String relative) {
+    final normalized = relative.replaceAll('\\', '/');
+    final prefix = '$draftsDirName/';
+    if (!normalized.startsWith(prefix)) return false;
+    final rest = normalized.substring(prefix.length);
+    if (rest.isEmpty) return false;
+    final segments = rest.split('/');
+    if (segments.length < 2 || !isDraftId(segments.first)) return false;
+    return segments.every((segment) => segment.isNotEmpty);
+  }
+
   /// Starts a draft from one of the two templates. Returns the folder that was
   /// created, already readable by [open].
   ///

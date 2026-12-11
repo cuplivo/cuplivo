@@ -44,6 +44,7 @@ import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
 import '../../../core/utils/multimodal_input_utils.dart';
+import '../../../utils/app_directories.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../utils/assistant_regex.dart';
@@ -53,6 +54,7 @@ import '../controllers/generation_controller.dart';
 import 'ask_user_interaction_service.dart';
 import 'context_assembly.dart';
 import 'context_usage_service.dart';
+import 'local_tools_service.dart';
 import 'message_builder_service.dart';
 import 'tool_approval_service.dart';
 import '../utils/model_display_helper.dart';
@@ -341,15 +343,21 @@ class MessageGenerationService {
           workspaceProvider: workspaceProvider,
           runtimeProvider: runtimeProvider,
           chatService: chatService,
+          includePlugins: LocalToolsService.pluginCreatorEnabled(assistant),
         );
       }
+      workspaceContext ??= await _pluginsOnlyContext(
+        assistant: assistant,
+        conversation: currentConversation,
+      );
       workspaceContext ??= await _skillsOnlyContext(
         assistant: assistant,
         conversation: currentConversation,
       );
       if (syncWorkspaceAttachments &&
           workspaceContext != null &&
-          !workspaceContext.skillsOnly) {
+          !workspaceContext.skillsOnly &&
+          !workspaceContext.pluginsOnly) {
         workspaceAttachments = await syncAttachments(
           workspaceContext,
           messages,
@@ -369,7 +377,9 @@ class MessageGenerationService {
         conversationId: currentConversation?.id,
       );
     } catch (e) {
-      if (workspaceContext != null && !workspaceContext.skillsOnly) {
+      if (workspaceContext != null &&
+          !workspaceContext.skillsOnly &&
+          !workspaceContext.pluginsOnly) {
         rethrow;
       }
       debugPrint('Workspace prompt/attachments failed: $e');
@@ -1528,6 +1538,27 @@ class MessageGenerationService {
           .toList(growable: false),
       spec: spec,
     );
+  }
+
+  Future<WorkspaceToolContext?> _pluginsOnlyContext({
+    required Assistant? assistant,
+    required Conversation? conversation,
+  }) async {
+    if (!LocalToolsService.pluginCreatorEnabled(assistant)) return null;
+    if (conversation == null || conversation.id.isEmpty) return null;
+    try {
+      final plugins = await AppDirectories.getPluginsDirectory();
+      final session = await AppDirectories.sessionDir(conversation.id);
+      return WorkspaceToolContext.pluginsOnly(
+        pluginsHostDir: plugins.path,
+        sessionDir: session,
+        conversationId: conversation.id,
+        assistantId: conversation.assistantId,
+      );
+    } catch (error) {
+      debugPrint('Plugin creator context unavailable: $error');
+      return null;
+    }
   }
 
   Future<WorkspaceToolContext?> _skillsOnlyContext({

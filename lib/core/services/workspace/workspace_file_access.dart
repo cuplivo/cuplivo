@@ -1,4 +1,5 @@
 import '../../models/tool_permission_mode.dart';
+import '../plugins/plugin_drafts.dart';
 import 'network_path_check.dart';
 import 'package:path/path.dart' as p;
 import '../conversation_tool_permissions.dart';
@@ -14,11 +15,13 @@ class WorkspaceFileAccess {
     required this.permission,
     required this.arguments,
     this.skillsOnly = false,
+    this.pluginsOnly = false,
   });
   final WorkspacePaths paths;
   final ToolCallPermission permission;
   final Map<String, dynamic> arguments;
   final bool skillsOnly;
+  final bool pluginsOnly;
   final _targets = <String, String>{};
 
   Future<ResolvedPath> resolve(
@@ -62,7 +65,7 @@ class WorkspaceFileAccess {
     }
     _targets[path] = resolved.hostPath;
     await permission.authorize(
-      needed: resolved.zone == WorkspaceZone.outside,
+      needed: _needsApproval(resolved, write: write),
       arguments: arguments,
       requestedPath: path,
       realTarget: resolved.modelPath,
@@ -81,7 +84,7 @@ class WorkspaceFileAccess {
       write,
     );
     await permission.authorize(
-      needed: current.zone == WorkspaceZone.outside,
+      needed: _needsApproval(current, write: write),
       arguments: arguments,
       requestedPath: path,
       realTarget: current.modelPath,
@@ -90,11 +93,33 @@ class WorkspaceFileAccess {
     return current;
   }
 
+  /// Writes into an installed plugin ask; reads do not.
+  ///
+  /// The creator loop is read, edit, retry, so a card per read would make
+  /// editing an installed plugin unusable. A write changes what the app runs,
+  /// and that is the thing the user is consenting to. Drafts are free in both
+  /// directions: `plugin_new` and `plugin_install` already own their moments.
+  bool _needsApproval(ResolvedPath resolved, {required bool write}) {
+    if (resolved.zone == WorkspaceZone.outside) return true;
+    if (!write || resolved.zone != WorkspaceZone.plugins) return false;
+    final root = paths.pluginsHostDir;
+    if (root == null) return false;
+    final relative = WorkspacePaths.relativeToHostRoot(root, resolved.hostPath);
+    if (relative == null) return false;
+    return !PluginDrafts.isDraftRelativePath(relative);
+  }
+
   void _checkZones(ResolvedPath lexical, ResolvedPath real, bool write) {
     if (skillsOnly && real.zone != WorkspaceZone.skills) {
       throw const ToolPermissionException(
         'path_outside_skills',
         'read_file is limited to /skills',
+      );
+    }
+    if (pluginsOnly && real.zone != WorkspaceZone.plugins) {
+      throw const ToolPermissionException(
+        'path_outside_plugins',
+        'Plugin creator tools are limited to /plugins',
       );
     }
     if (paths.sandboxed && real.zone == WorkspaceZone.outside) {
@@ -116,6 +141,32 @@ class WorkspaceFileAccess {
       throw const ToolPermissionException(
         'path_outside',
         'This path is reserved for skill library metadata',
+      );
+    }
+    if (write) {
+      _checkPluginWrite(lexical);
+      _checkPluginWrite(real);
+    }
+  }
+
+  /// The only writable shapes under `/plugins`: `.drafts/<draftId>/…` and
+  /// installed `<id>/…`. Everything else (the root, `.trash`, `.superseded`,
+  /// `.sync-*`, a file directly in the root) is bookkeeping, not plugin code.
+  void _checkPluginWrite(ResolvedPath target) {
+    if (target.zone != WorkspaceZone.plugins) return;
+    final root = paths.pluginsHostDir;
+    if (root == null) return;
+    final relative = WorkspacePaths.relativeToHostRoot(root, target.hostPath);
+    if (relative == null) return;
+    final normalized = relative.replaceAll('\\', '/');
+    if (PluginDrafts.isDraftRelativePath(normalized)) return;
+    final segments = normalized.split('/');
+    if (normalized.isEmpty ||
+        segments.length < 2 ||
+        segments.first.startsWith('.')) {
+      throw const ToolPermissionException(
+        'path_outside',
+        'This path is reserved for plugin bookkeeping',
       );
     }
   }

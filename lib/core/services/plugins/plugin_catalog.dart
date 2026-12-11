@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'plugin_manifest.dart';
 import 'package:flutter/foundation.dart';
+import 'plugin_drafts.dart';
 import 'plugin_install_record.dart';
 
 /// One directory under `<appData>/plugins`, whether or not it is a valid plugin.
@@ -170,6 +171,13 @@ class PluginCatalog {
     )) {
       if (entity is! File) continue;
       final relative = p.relative(entity.path, from: folder.path);
+      // The draft's ownership record is not plugin code. A draft is now a
+      // real folder under `.drafts`, so it would otherwise be copied into the
+      // installed tree and then travel to peers.
+      if (p.split(relative).length == 1 &&
+          p.basename(relative) == PluginDrafts.metaName) {
+        continue;
+      }
       final destination = File(p.join(staging.path, relative));
       await destination.parent.create(recursive: true);
       await entity.copy(destination.path);

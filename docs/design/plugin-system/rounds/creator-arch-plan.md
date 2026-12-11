@@ -72,8 +72,8 @@ bool needsApproval(ResolvedPath r, {required bool write}) {
 
 ### Commit 2｜Step 3：未绑工作区的创作上下文 + 批准判据（单独提交）
 
-- 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`）、`workspace_file_access.dart`（`needsApproval` + 保留路径拒绝）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
-- 验收：新 `plugin_creator_unbound_test.dart`：无 workspace、开关开 → 定义含 `read_file`/`write_file`/`edit_file`/`glob`、不含 `shell`；`write_file` 写 `/plugins/.drafts/d-…/main.js` 成功且 `DenyApproval.calls == 0`；**读** `/plugins/<id>/main.js` 成功且 `calls == 0`；**写**它 `approval_denied`、`calls == 1` 且文件未变；开关关 → 无 `/plugins`。`workspace_permissions_test` 追加上述矩阵。
+- 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`）、`workspace_file_access.dart`（`needsApproval` + 保留路径拒绝 + 只允许 `/plugins`）、`plugin_drafts.dart`（draft 路径判定）、`plugin_catalog.dart`（安装跳过 `.draft.json`）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
+- 验收：新 `plugin_creator_unbound_test.dart`：无 workspace、开关开 → 定义含 `read_file`/`write_file`/`edit_file`/`glob`、不含 `shell`；`write_file` 写 `/plugins/.drafts/d-…/main.js` 成功且 `DenyApproval.calls == 0`；**读** `/plugins/<id>/main.js` 成功且 `calls == 0`；**写**它 `approval_denied`、`calls == 1` 且文件未变；`/chat` 等 `/plugins` 之外的路径被拒；开关关 → 无 `/plugins`。`workspace_permissions_test` 追加上述矩阵。
 - 已有测试：`skills_only_context_test` 不变；`workspace_tools_service_test` 可能因新增 branch 需要补 fake；这是最容易碰 wiring 的一步。
 
 ### Commit 3｜Step 4：删 `plugin_write`，收敛提示词与 l10n

@@ -28788,10 +28788,6 @@
   "@pluginImportPickZip": {
     "description": "Title of the file picker used to choose a plugin .zip archive."
   },
-  "pluginImportGitHubSoon": "GitHub import is coming next",
-  "@pluginImportGitHubSoon": {
-    "description": "Message shown when the user picks the GitHub import item before it is implemented; explains that it is the next step."
-  },
   "pluginImportZipNoManifest": "The archive has no plugin.json",
   "@pluginImportZipNoManifest": {
     "description": "Error when a picked .zip has no plugin.json at its root after one enclosing folder is stripped; nothing was installed."
@@ -28811,5 +28807,41 @@
   "pluginImportZipUnreadable": "This archive cannot be read",
   "@pluginImportZipUnreadable": {
     "description": "Error when the picked file is not a readable zip archive."
+  },
+  "pluginImportGitHubTitle": "Import from GitHub",
+  "@pluginImportGitHubTitle": {
+    "description": "Title of the GitHub import dialog/sheet in Settings -> Plugins."
+  },
+  "pluginImportGitHubLabel": "Repository or link",
+  "@pluginImportGitHubLabel": {
+    "description": "Label of the text field where the user pastes a GitHub repository address or link."
+  },
+  "pluginImportGitHubHint": "github.com/owner/repo, or a link to the folder that holds plugin.json",
+  "@pluginImportGitHubHint": {
+    "description": "Hint under the GitHub address field: the accepted shapes. Keep github.com/owner/repo unchanged."
+  },
+  "pluginImportGitHubInvalid": "That is not a GitHub repository address",
+  "@pluginImportGitHubInvalid": {
+    "description": "Error when the text in the GitHub import field is not a GitHub repository address."
+  },
+  "pluginImportGitHubNotFound": "That repository or branch was not found, or it is private",
+  "@pluginImportGitHubNotFound": {
+    "description": "Error when GitHub answered 404/401/403: the repository, branch or folder is absent, or the repository is private."
+  },
+  "pluginImportGitHubNetwork": "Could not reach GitHub; check the network and try again",
+  "@pluginImportGitHubNetwork": {
+    "description": "Error when the transport failed (no connection, DNS, reset) while downloading from GitHub."
+  },
+  "pluginImportGitHubTimeout": "The download timed out; try again",
+  "@pluginImportGitHubTimeout": {
+    "description": "Error when a GitHub download did not finish within the time limit; the user can retry."
+  },
+  "pluginImportDownloading": "Downloading…",
+  "@pluginImportDownloading": {
+    "description": "Progress label while a plugin archive is downloading from GitHub."
+  },
+  "pluginImportAction": "Import",
+  "@pluginImportAction": {
+    "description": "Confirm button of the GitHub import form; starts the download."
   }
 }

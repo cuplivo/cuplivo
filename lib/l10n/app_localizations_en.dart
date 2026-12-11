@@ -22306,9 +22306,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginImportPickZip => 'Choose a plugin .zip';
 
   @override
-  String get pluginImportGitHubSoon => 'GitHub import is coming next';
-
-  @override
   String get pluginImportZipNoManifest => 'The archive has no plugin.json';
 
   @override
@@ -22325,4 +22322,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginImportZipUnreadable => 'This archive cannot be read';
+
+  @override
+  String get pluginImportGitHubTitle => 'Import from GitHub';
+
+  @override
+  String get pluginImportGitHubLabel => 'Repository or link';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo, or a link to the folder that holds plugin.json';
+
+  @override
+  String get pluginImportGitHubInvalid =>
+      'That is not a GitHub repository address';
+
+  @override
+  String get pluginImportGitHubNotFound =>
+      'That repository or branch was not found, or it is private';
+
+  @override
+  String get pluginImportGitHubNetwork =>
+      'Could not reach GitHub; check the network and try again';
+
+  @override
+  String get pluginImportGitHubTimeout => 'The download timed out; try again';
+
+  @override
+  String get pluginImportDownloading => 'Downloading…';
+
+  @override
+  String get pluginImportAction => 'Import';
 }

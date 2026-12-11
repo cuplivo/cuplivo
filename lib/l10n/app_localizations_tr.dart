@@ -22419,10 +22419,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginImportPickZip => 'Eklenti .zip dosyasını seçin';
 
   @override
-  String get pluginImportGitHubSoon =>
-      'GitHub\'dan içe aktarma sonraki adımda gelecek';
-
-  @override
   String get pluginImportZipNoManifest => 'Arşivde plugin.json yok';
 
   @override
@@ -22439,4 +22435,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginImportZipUnreadable => 'Bu arşiv okunamıyor';
+
+  @override
+  String get pluginImportGitHubTitle => 'GitHub\'dan içe aktar';
+
+  @override
+  String get pluginImportGitHubLabel => 'Depo veya bağlantı';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo veya plugin.json\'un bulunduğu klasöre bağlantı';
+
+  @override
+  String get pluginImportGitHubInvalid => 'Bu bir GitHub deposu adresi değil';
+
+  @override
+  String get pluginImportGitHubNotFound =>
+      'Depo veya dal bulunamadı ya da depo özel';
+
+  @override
+  String get pluginImportGitHubNetwork =>
+      'GitHub\'a ulaşılamadı; ağı kontrol edip yeniden deneyin';
+
+  @override
+  String get pluginImportGitHubTimeout =>
+      'İndirme zaman aşımına uğradı; yeniden deneyin';
+
+  @override
+  String get pluginImportDownloading => 'İndiriliyor…';
+
+  @override
+  String get pluginImportAction => 'İçe aktar';
 }

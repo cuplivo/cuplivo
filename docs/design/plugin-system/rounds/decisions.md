@@ -524,4 +524,5 @@ Hello from a plugin · drawn 2 times
 - 「装了但没启用」不新增分组：同一张卡，状态行「已停用」、开关关闭；装完默认启用（授权卡已经点过）。
 - GitHub：公开仓库、无 token；地址复用 `GitHubSkillRef` 的解析（仓库链接、tree/blob 子目录、raw）；codeload 下载、main→master 回退、可中断、带进度；**插件上限 64 MB**（技能是 200 MB，不照抄）。下载逻辑抽成公共函数给技能与插件共用——**只抽下载，不抽安装**（再往下两边就分叉：技能强依赖 SKILL.md，插件有自己的清单与上限）。
 - 实现拆 E1a（文件夹，source `folder`）/ E1b（.zip，source `zip`）/ E1c（GitHub，source `github`），一次一提交、各跑完整门禁。
+- 落地：E1a `ed9bfe1b6`、E1b `1af556f71`、E1c 把下载抽成 `lib/core/services/github/github_source.dart`（`GitHubRef` + `downloadGitHubZip`，带超时与错误分类），技能导入改调它、原有测试全绿；GitHub 表单直接复用 E1b 的 `readPluginImportZipBytes`。
 - 稿：`rounds/u-install-entry-a.html`（A）、`-b.html`（B）、`-a2.html`（A2，定稿）。

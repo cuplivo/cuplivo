@@ -21626,9 +21626,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginImportPickZip => '플러그인 .zip 선택';
 
   @override
-  String get pluginImportGitHubSoon => 'GitHub 가져오기는 다음 단계에서 제공됩니다';
-
-  @override
   String get pluginImportZipNoManifest => '압축 파일에 plugin.json이 없습니다';
 
   @override
@@ -21642,4 +21639,33 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginImportZipUnreadable => '이 압축 파일을 읽을 수 없습니다';
+
+  @override
+  String get pluginImportGitHubTitle => 'GitHub에서 가져오기';
+
+  @override
+  String get pluginImportGitHubLabel => '저장소 또는 링크';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo 또는 plugin.json이 있는 폴더 링크';
+
+  @override
+  String get pluginImportGitHubInvalid => 'GitHub 저장소 주소가 아닙니다';
+
+  @override
+  String get pluginImportGitHubNotFound => '저장소나 브랜치를 찾을 수 없거나 비공개 저장소입니다';
+
+  @override
+  String get pluginImportGitHubNetwork =>
+      'GitHub에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요';
+
+  @override
+  String get pluginImportGitHubTimeout => '다운로드 시간이 초과되었습니다. 다시 시도하세요';
+
+  @override
+  String get pluginImportDownloading => '다운로드 중…';
+
+  @override
+  String get pluginImportAction => '가져오기';
 }

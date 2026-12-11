@@ -6448,10 +6448,18 @@
   "pluginImportZip": ".zip 가져오기…",
   "pluginImportGitHub": "GitHub에서 가져오기…",
   "pluginImportPickZip": "플러그인 .zip 선택",
-  "pluginImportGitHubSoon": "GitHub 가져오기는 다음 단계에서 제공됩니다",
   "pluginImportZipNoManifest": "압축 파일에 plugin.json이 없습니다",
   "pluginImportZipNested": ".zip 안의 폴더가 너무 깊습니다. 플러그인 파일을 루트에 넣으세요",
   "pluginImportZipTooLarge": "압축 파일이 너무 큽니다(압축 64MB, 해제 128MB까지)",
   "pluginImportZipUnsafePath": "압축 파일에 플러그인 폴더 밖으로 나가는 경로가 있습니다",
-  "pluginImportZipUnreadable": "이 압축 파일을 읽을 수 없습니다"
+  "pluginImportZipUnreadable": "이 압축 파일을 읽을 수 없습니다",
+  "pluginImportGitHubTitle": "GitHub에서 가져오기",
+  "pluginImportGitHubLabel": "저장소 또는 링크",
+  "pluginImportGitHubHint": "github.com/owner/repo 또는 plugin.json이 있는 폴더 링크",
+  "pluginImportGitHubInvalid": "GitHub 저장소 주소가 아닙니다",
+  "pluginImportGitHubNotFound": "저장소나 브랜치를 찾을 수 없거나 비공개 저장소입니다",
+  "pluginImportGitHubNetwork": "GitHub에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요",
+  "pluginImportGitHubTimeout": "다운로드 시간이 초과되었습니다. 다시 시도하세요",
+  "pluginImportDownloading": "다운로드 중…",
+  "pluginImportAction": "가져오기"
 }

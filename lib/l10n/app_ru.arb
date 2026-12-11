@@ -6448,10 +6448,18 @@
   "pluginImportZip": "Импорт .zip…",
   "pluginImportGitHub": "Импорт из GitHub…",
   "pluginImportPickZip": "Выберите .zip плагина",
-  "pluginImportGitHubSoon": "Импорт из GitHub появится позже",
   "pluginImportZipNoManifest": "В архиве нет plugin.json",
   "pluginImportZipNested": "В .zip слишком глубокая вложенность; положите файлы плагина в корень",
   "pluginImportZipTooLarge": "Архив слишком большой (64 МБ в архиве, 128 МБ после распаковки)",
   "pluginImportZipUnsafePath": "В архиве есть путь за пределами папки плагина",
-  "pluginImportZipUnreadable": "Этот архив не читается"
+  "pluginImportZipUnreadable": "Этот архив не читается",
+  "pluginImportGitHubTitle": "Импорт из GitHub",
+  "pluginImportGitHubLabel": "Репозиторий или ссылка",
+  "pluginImportGitHubHint": "github.com/owner/repo или ссылка на папку с plugin.json",
+  "pluginImportGitHubInvalid": "Это не адрес репозитория GitHub",
+  "pluginImportGitHubNotFound": "Репозиторий или ветка не найдены, либо репозиторий приватный",
+  "pluginImportGitHubNetwork": "Не удалось связаться с GitHub; проверьте сеть и повторите",
+  "pluginImportGitHubTimeout": "Время загрузки истекло; повторите",
+  "pluginImportDownloading": "Загрузка…",
+  "pluginImportAction": "Импорт"
 }

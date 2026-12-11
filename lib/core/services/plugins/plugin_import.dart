@@ -120,7 +120,23 @@ Future<PluginManifest> readPluginImportZip(
   if (await archive.length() > PluginDirectorySync.maxZipBytes) {
     throw const PluginImportException(PluginImportFailure.archiveTooLarge);
   }
-  final bytes = await archive.readAsBytes();
+  return readPluginImportZipBytes(await archive.readAsBytes(), staging);
+}
+
+/// Reads an archive the app already has in memory, such as a GitHub download.
+///
+/// [subdir] selects a folder below the archive root, for a link that points at a
+/// plugin inside a repository (`.../tree/main/plugins/flashcards`). The folder
+/// is taken after the enclosing folder strip, so it stays relative to the
+/// repository root in both shapes.
+Future<PluginManifest> readPluginImportZipBytes(
+  List<int> bytes,
+  Directory staging, {
+  String? subdir,
+}) async {
+  if (bytes.length > PluginDirectorySync.maxZipBytes) {
+    throw const PluginImportException(PluginImportFailure.archiveTooLarge);
+  }
   // `ZipDecoder` accepts bytes that are not a zip and hands back an empty
   // archive, which would read as "no plugin.json" for any renamed text file.
   // Every zip starts with "PK"; anything else is a file that cannot be read.
@@ -171,6 +187,23 @@ Future<PluginManifest> readPluginImportZip(
       ..clear()
       ..addAll(stripped);
   }
+
+  final folder = _subdirPrefix(subdir);
+  if (folder != null) {
+    final prefix = '$folder/';
+    final under = <String, ArchiveFile>{};
+    for (final entry in entries.entries) {
+      if (!entry.key.startsWith(prefix)) continue;
+      under[entry.key.substring(prefix.length)] = entry.value;
+    }
+    if (under.isEmpty) {
+      throw const PluginImportException(PluginImportFailure.archiveNoManifest);
+    }
+    entries
+      ..clear()
+      ..addAll(under);
+  }
+
   if (!entries.containsKey(PluginCatalog.manifestName)) {
     final hasDeeperManifest = entries.keys.any(
       (name) => name.endsWith('/${PluginCatalog.manifestName}'),
@@ -195,4 +228,26 @@ Future<PluginManifest> readPluginImportZip(
     await destination.writeAsBytes(entry.value.content as List<int>);
   }
   return readPluginImport(staging);
+}
+
+/// A safe relative folder inside an archive, or null when the whole archive is
+/// the plugin.
+String? _subdirPrefix(String? raw) {
+  if (raw == null) return null;
+  var value = raw.replaceAll('\\', '/');
+  while (value.startsWith('/')) {
+    value = value.substring(1);
+  }
+  while (value.endsWith('/')) {
+    value = value.substring(0, value.length - 1);
+  }
+  if (value.isEmpty || value == '.') return null;
+  final normalized = p.posix.normalize(value);
+  if (normalized.isEmpty ||
+      normalized == '.' ||
+      normalized.startsWith('/') ||
+      normalized.split('/').contains('..')) {
+    throw const PluginImportException(PluginImportFailure.archiveUnsafePath);
+  }
+  return normalized;
 }

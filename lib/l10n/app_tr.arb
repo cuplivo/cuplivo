@@ -6448,10 +6448,18 @@
   "pluginImportZip": ".zip içe aktar…",
   "pluginImportGitHub": "GitHub'dan içe aktar…",
   "pluginImportPickZip": "Eklenti .zip dosyasını seçin",
-  "pluginImportGitHubSoon": "GitHub'dan içe aktarma sonraki adımda gelecek",
   "pluginImportZipNoManifest": "Arşivde plugin.json yok",
   "pluginImportZipNested": ".zip içindeki klasörler çok derin; eklenti dosyalarını kök dizine koyun",
   "pluginImportZipTooLarge": "Arşiv çok büyük (sıkıştırılmış 64 MB, açılmış 128 MB)",
   "pluginImportZipUnsafePath": "Arşivde eklenti klasörünün dışına çıkan bir yol var",
-  "pluginImportZipUnreadable": "Bu arşiv okunamıyor"
+  "pluginImportZipUnreadable": "Bu arşiv okunamıyor",
+  "pluginImportGitHubTitle": "GitHub'dan içe aktar",
+  "pluginImportGitHubLabel": "Depo veya bağlantı",
+  "pluginImportGitHubHint": "github.com/owner/repo veya plugin.json'un bulunduğu klasöre bağlantı",
+  "pluginImportGitHubInvalid": "Bu bir GitHub deposu adresi değil",
+  "pluginImportGitHubNotFound": "Depo veya dal bulunamadı ya da depo özel",
+  "pluginImportGitHubNetwork": "GitHub'a ulaşılamadı; ağı kontrol edip yeniden deneyin",
+  "pluginImportGitHubTimeout": "İndirme zaman aşımına uğradı; yeniden deneyin",
+  "pluginImportDownloading": "İndiriliyor…",
+  "pluginImportAction": "İçe aktar"
 }

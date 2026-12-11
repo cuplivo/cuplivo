@@ -89,13 +89,17 @@ void main() {
     expect(parsed.version, '0.1.0');
   });
 
-  Future<File> zipWith(Map<String, String> files) async {
+  Future<List<int>> zipBytesWith(Map<String, String> files) async {
     final archive = Archive();
     for (final entry in files.entries) {
       archive.addFile(ArchiveFile.bytes(entry.key, utf8.encode(entry.value)));
     }
+    return ZipEncoder().encodeBytes(archive);
+  }
+
+  Future<File> zipWith(Map<String, String> files) async {
     final file = File(p.join(temp.path, 'plugin.zip'));
-    await file.writeAsBytes(ZipEncoder().encodeBytes(archive));
+    await file.writeAsBytes(await zipBytesWith(files));
     return file;
   }
 
@@ -186,6 +190,56 @@ void main() {
       fail('a text file must not read as a plugin archive');
     } on PluginImportException catch (failure) {
       expect(failure.reason, PluginImportFailure.archiveUnreadable);
+    }
+  });
+
+  test('a repository subfolder is taken after the enclosing folder', () async {
+    // The shape a GitHub archive has when the plugin lives below the repo root:
+    // one root folder from the archive, then the tree link's subdir.
+    final bytes = await zipBytesWith({
+      'demo-main/plugins/flashcards/plugin.json': jsonEncode(manifest()),
+      'demo-main/plugins/flashcards/main.js': '// entry',
+      'demo-main/README.md': 'not the plugin',
+    });
+    final folder = await staging();
+    final parsed = await readPluginImportZipBytes(
+      bytes,
+      folder,
+      subdir: 'plugins/flashcards',
+    );
+
+    expect(parsed.id, 'flashcards');
+    expect(await File(p.join(folder.path, 'main.js')).exists(), isTrue);
+    expect(await File(p.join(folder.path, 'README.md')).exists(), isFalse);
+  });
+
+  test('a subfolder that holds no plugin says there is no manifest', () async {
+    final bytes = await zipBytesWith({'demo-main/README.md': 'not the plugin'});
+    try {
+      await readPluginImportZipBytes(
+        bytes,
+        await staging(),
+        subdir: 'plugins/flashcards',
+      );
+      fail('an empty subfolder must not read as a plugin');
+    } on PluginImportException catch (failure) {
+      expect(failure.reason, PluginImportFailure.archiveNoManifest);
+    }
+  });
+
+  test('a subfolder that climbs out is refused', () async {
+    final bytes = await zipBytesWith({
+      'demo-main/plugin/plugin.json': jsonEncode(manifest()),
+    });
+    try {
+      await readPluginImportZipBytes(
+        bytes,
+        await staging(),
+        subdir: '../plugin',
+      );
+      fail('a subfolder outside the archive must not be followed');
+    } on PluginImportException catch (failure) {
+      expect(failure.reason, PluginImportFailure.archiveUnsafePath);
     }
   });
 }

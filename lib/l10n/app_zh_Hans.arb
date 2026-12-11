@@ -7934,10 +7934,18 @@
   "pluginImportZip": "导入 .zip…",
   "pluginImportGitHub": "从 GitHub 导入…",
   "pluginImportPickZip": "选择插件压缩包",
-  "pluginImportGitHubSoon": "GitHub 导入下一步才做",
   "pluginImportZipNoManifest": "压缩包里没有 plugin.json",
   "pluginImportZipNested": "压缩包里有多层目录，请把插件内容放在根目录",
   "pluginImportZipTooLarge": "压缩包太大（上限 64 MB，解压后 128 MB）",
   "pluginImportZipUnsafePath": "压缩包里的路径越出了插件目录",
-  "pluginImportZipUnreadable": "这个压缩包读不出来"
+  "pluginImportZipUnreadable": "这个压缩包读不出来",
+  "pluginImportGitHubTitle": "从 GitHub 导入",
+  "pluginImportGitHubLabel": "仓库或链接",
+  "pluginImportGitHubHint": "github.com/owner/repo，或指向放着 plugin.json 的目录的链接",
+  "pluginImportGitHubInvalid": "这不是一个 GitHub 仓库地址",
+  "pluginImportGitHubNotFound": "找不到这个仓库或分支，或者它是私有的",
+  "pluginImportGitHubNetwork": "连不上 GitHub，请检查网络后重试",
+  "pluginImportGitHubTimeout": "下载超时，请重试",
+  "pluginImportDownloading": "正在下载…",
+  "pluginImportAction": "导入"
 }

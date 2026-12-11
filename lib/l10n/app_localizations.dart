@@ -38712,12 +38712,6 @@ abstract class AppLocalizations {
   /// **'Choose a plugin .zip'**
   String get pluginImportPickZip;
 
-  /// Message shown when the user picks the GitHub import item before it is implemented; explains that it is the next step.
-  ///
-  /// In en, this message translates to:
-  /// **'GitHub import is coming next'**
-  String get pluginImportGitHubSoon;
-
   /// Error when a picked .zip has no plugin.json at its root after one enclosing folder is stripped; nothing was installed.
   ///
   /// In en, this message translates to:
@@ -38747,6 +38741,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This archive cannot be read'**
   String get pluginImportZipUnreadable;
+
+  /// Title of the GitHub import dialog/sheet in Settings -> Plugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from GitHub'**
+  String get pluginImportGitHubTitle;
+
+  /// Label of the text field where the user pastes a GitHub repository address or link.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository or link'**
+  String get pluginImportGitHubLabel;
+
+  /// Hint under the GitHub address field: the accepted shapes. Keep github.com/owner/repo unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'github.com/owner/repo, or a link to the folder that holds plugin.json'**
+  String get pluginImportGitHubHint;
+
+  /// Error when the text in the GitHub import field is not a GitHub repository address.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a GitHub repository address'**
+  String get pluginImportGitHubInvalid;
+
+  /// Error when GitHub answered 404/401/403: the repository, branch or folder is absent, or the repository is private.
+  ///
+  /// In en, this message translates to:
+  /// **'That repository or branch was not found, or it is private'**
+  String get pluginImportGitHubNotFound;
+
+  /// Error when the transport failed (no connection, DNS, reset) while downloading from GitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach GitHub; check the network and try again'**
+  String get pluginImportGitHubNetwork;
+
+  /// Error when a GitHub download did not finish within the time limit; the user can retry.
+  ///
+  /// In en, this message translates to:
+  /// **'The download timed out; try again'**
+  String get pluginImportGitHubTimeout;
+
+  /// Progress label while a plugin archive is downloading from GitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get pluginImportDownloading;
+
+  /// Confirm button of the GitHub import form; starts the download.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get pluginImportAction;
 }
 
 class _AppLocalizationsDelegate

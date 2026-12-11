@@ -22682,9 +22682,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginImportPickZip => 'Выберите .zip плагина';
 
   @override
-  String get pluginImportGitHubSoon => 'Импорт из GitHub появится позже';
-
-  @override
   String get pluginImportZipNoManifest => 'В архиве нет plugin.json';
 
   @override
@@ -22701,4 +22698,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginImportZipUnreadable => 'Этот архив не читается';
+
+  @override
+  String get pluginImportGitHubTitle => 'Импорт из GitHub';
+
+  @override
+  String get pluginImportGitHubLabel => 'Репозиторий или ссылка';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo или ссылка на папку с plugin.json';
+
+  @override
+  String get pluginImportGitHubInvalid => 'Это не адрес репозитория GitHub';
+
+  @override
+  String get pluginImportGitHubNotFound =>
+      'Репозиторий или ветка не найдены, либо репозиторий приватный';
+
+  @override
+  String get pluginImportGitHubNetwork =>
+      'Не удалось связаться с GitHub; проверьте сеть и повторите';
+
+  @override
+  String get pluginImportGitHubTimeout => 'Время загрузки истекло; повторите';
+
+  @override
+  String get pluginImportDownloading => 'Загрузка…';
+
+  @override
+  String get pluginImportAction => 'Импорт';
 }

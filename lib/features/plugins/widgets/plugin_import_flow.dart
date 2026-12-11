@@ -16,6 +16,8 @@ import '../../../shared/widgets/snackbar.dart';
 import '../../../utils/platform_utils.dart';
 import '../providers/plugin_provider.dart';
 import 'plugin_consent_card.dart';
+import 'plugin_github_import.dart';
+import 'plugin_import_messages.dart';
 
 /// The import door: the header "+", opening the sources a plugin can come from.
 ///
@@ -46,11 +48,7 @@ Future<void> showPluginImportMenu(
       ActionSheetItem(
         icon: Lucide.GitFork,
         label: l10n.pluginImportGitHub,
-        onTap: () => showAppSnackBar(
-          context,
-          message: l10n.pluginImportGitHubSoon,
-          type: NotificationType.info,
-        ),
+        onTap: () => unawaited(importPluginFromGitHub(context)),
       ),
     ],
   );
@@ -196,6 +194,31 @@ Future<void> importPluginFromZip(BuildContext context) async {
   }
 }
 
+/// Installs a plugin from a GitHub repository.
+///
+/// The download and unpacking happen in the sheet (it reports progress and can
+/// be cancelled); what comes back is the same pair every other source produces
+/// — a validated manifest and a folder in staging — so the consent and update
+/// ladder below is shared, not copied.
+Future<void> importPluginFromGitHub(BuildContext context) async {
+  final picked = await showPluginGitHubImport(context);
+  if (picked == null || !context.mounted) return;
+  try {
+    await _confirmAndInstall(
+      context,
+      folder: picked.staging,
+      manifest: picked.manifest,
+      source: 'github',
+    );
+  } finally {
+    try {
+      await picked.staging.delete(recursive: true);
+    } catch (error) {
+      debugPrint('plugin import: staging kept: $error');
+    }
+  }
+}
+
 /// The gates every source shares once its folder is readable: consent for a new
 /// plugin, the update question for an existing one, then the install.
 Future<void> _confirmAndInstall(
@@ -246,29 +269,4 @@ Future<void> _confirmAndInstall(
       type: NotificationType.error,
     );
   }
-}
-
-/// A picked folder or archive failure as the one sentence the user reads.
-///
-/// [PluginImportException.detail] is the manifest validator's own message and
-/// stays inside the sentence: a user who reports a bug needs what the validator
-/// said, and a translated summary alone would lose it.
-String importFailureMessage(
-  AppLocalizations l10n,
-  PluginImportException failure,
-) {
-  return switch (failure.reason) {
-    PluginImportFailure.noManifest => l10n.pluginImportNoManifest,
-    PluginImportFailure.noEntry => l10n.pluginImportNoEntry(
-      failure.entry ?? '',
-    ),
-    PluginImportFailure.invalidManifest => l10n.pluginImportInvalidManifest(
-      failure.detail ?? '',
-    ),
-    PluginImportFailure.archiveNoManifest => l10n.pluginImportZipNoManifest,
-    PluginImportFailure.archiveNested => l10n.pluginImportZipNested,
-    PluginImportFailure.archiveTooLarge => l10n.pluginImportZipTooLarge,
-    PluginImportFailure.archiveUnsafePath => l10n.pluginImportZipUnsafePath,
-    PluginImportFailure.archiveUnreadable => l10n.pluginImportZipUnreadable,
-  };
 }

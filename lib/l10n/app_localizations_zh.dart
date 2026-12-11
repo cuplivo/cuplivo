@@ -21025,9 +21025,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginImportPickZip => '选择插件压缩包';
 
   @override
-  String get pluginImportGitHubSoon => 'GitHub 导入下一步才做';
-
-  @override
   String get pluginImportZipNoManifest => '压缩包里没有 plugin.json';
 
   @override
@@ -21041,6 +21038,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginImportZipUnreadable => '这个压缩包读不出来';
+
+  @override
+  String get pluginImportGitHubTitle => '从 GitHub 导入';
+
+  @override
+  String get pluginImportGitHubLabel => '仓库或链接';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo，或指向放着 plugin.json 的目录的链接';
+
+  @override
+  String get pluginImportGitHubInvalid => '这不是一个 GitHub 仓库地址';
+
+  @override
+  String get pluginImportGitHubNotFound => '找不到这个仓库或分支，或者它是私有的';
+
+  @override
+  String get pluginImportGitHubNetwork => '连不上 GitHub，请检查网络后重试';
+
+  @override
+  String get pluginImportGitHubTimeout => '下载超时，请重试';
+
+  @override
+  String get pluginImportDownloading => '正在下载…';
+
+  @override
+  String get pluginImportAction => '导入';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -42064,9 +42089,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get pluginImportPickZip => '选择插件压缩包';
 
   @override
-  String get pluginImportGitHubSoon => 'GitHub 导入下一步才做';
-
-  @override
   String get pluginImportZipNoManifest => '压缩包里没有 plugin.json';
 
   @override
@@ -42080,6 +42102,34 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginImportZipUnreadable => '这个压缩包读不出来';
+
+  @override
+  String get pluginImportGitHubTitle => '从 GitHub 导入';
+
+  @override
+  String get pluginImportGitHubLabel => '仓库或链接';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo，或指向放着 plugin.json 的目录的链接';
+
+  @override
+  String get pluginImportGitHubInvalid => '这不是一个 GitHub 仓库地址';
+
+  @override
+  String get pluginImportGitHubNotFound => '找不到这个仓库或分支，或者它是私有的';
+
+  @override
+  String get pluginImportGitHubNetwork => '连不上 GitHub，请检查网络后重试';
+
+  @override
+  String get pluginImportGitHubTimeout => '下载超时，请重试';
+
+  @override
+  String get pluginImportDownloading => '正在下载…';
+
+  @override
+  String get pluginImportAction => '导入';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63171,9 +63221,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginImportPickZip => '選擇外掛壓縮檔';
 
   @override
-  String get pluginImportGitHubSoon => 'GitHub 匯入下一步才做';
-
-  @override
   String get pluginImportZipNoManifest => '壓縮檔裡沒有 plugin.json';
 
   @override
@@ -63187,4 +63234,32 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginImportZipUnreadable => '這個壓縮檔讀不出來';
+
+  @override
+  String get pluginImportGitHubTitle => '從 GitHub 匯入';
+
+  @override
+  String get pluginImportGitHubLabel => '倉庫或連結';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo，或指向放著 plugin.json 的目錄的連結';
+
+  @override
+  String get pluginImportGitHubInvalid => '這不是一個 GitHub 倉庫位址';
+
+  @override
+  String get pluginImportGitHubNotFound => '找不到這個倉庫或分支，或者它是私有的';
+
+  @override
+  String get pluginImportGitHubNetwork => '連不上 GitHub，請檢查網路後重試';
+
+  @override
+  String get pluginImportGitHubTimeout => '下載逾時，請重試';
+
+  @override
+  String get pluginImportDownloading => '正在下載…';
+
+  @override
+  String get pluginImportAction => '匯入';
 }

@@ -320,9 +320,9 @@
 
 | | |
 |---|---|
-| 状态 | **进行中**（2026-12-11，round `clarity-mxihq5dp-ed76f8` 定 **A2**）。**E1a 从文件夹已完成**（`ed9bfe1b6`）；**E1b .zip 已完成**（2026-12-11：移动端入口 + 三项/两项菜单骨架，GitHub 占位；解压走 zip-slip / 64 MB / 128 MB / 单根剥离，source `'zip'`）；E1c（GitHub）未开始 |
-| 下一步 | **E1c GitHub**：先抽公共下载函数（解析 / codeload / main→master / 可中断 / 进度，只抽下载不抽安装），技能导入改调它并跑技能既有测试；再接 `＋` 菜单的第三项，source `'github'`，插件上限 64 MB |
-| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；**缺 `plugin.json` 与多层目录两种坏包各有原话**；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github` |
+| 状态 | **已完成**（2026-12-11）：E1a 从文件夹 `ed9bfe1b6`、E1b .zip `1af556f71`、E1c GitHub；三种来源共用一条校验 → 授权/更新 → `install(Directory, source:)` 的路。GitHub 的下载抽成 `GitHubRef` + `downloadGitHubZip`（解析 / codeload / main→master / 可中断 / 超时 / 进度），技能导入改调它并保持原有测试全绿 |
+| 下一步 | 无。剩余想法：私有仓库 / token 认证未做（只支持公开仓库）；下载器目前把整包读进内存（插件上限 64 MB，技能 200 MB） |
+| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；缺 `plugin.json` 与多层目录两种坏包各有原话；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github`；GitHub 导入能分出仓库不存在/私有、没有插件、网络失败、超时四种错 |
 | 出处 | `plugin_catalog.dart`（`install(Directory)`）；`rounds/decisions.md` U-Install-Entry；`rounds/u-install-entry-a2.html`；`plugin_install_record.dart:28` |
 
 ### E2. 内置安装的来源写成 `builtin`

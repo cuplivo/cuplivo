@@ -6448,10 +6448,18 @@
   "pluginImportZip": "匯入 .zip…",
   "pluginImportGitHub": "從 GitHub 匯入…",
   "pluginImportPickZip": "選擇外掛壓縮檔",
-  "pluginImportGitHubSoon": "GitHub 匯入下一步才做",
   "pluginImportZipNoManifest": "壓縮檔裡沒有 plugin.json",
   "pluginImportZipNested": "壓縮檔裡有多層目錄，請把外掛內容放在根目錄",
   "pluginImportZipTooLarge": "壓縮檔太大（上限 64 MB，解壓後 128 MB）",
   "pluginImportZipUnsafePath": "壓縮檔裡的路徑越出了外掛目錄",
-  "pluginImportZipUnreadable": "這個壓縮檔讀不出來"
+  "pluginImportZipUnreadable": "這個壓縮檔讀不出來",
+  "pluginImportGitHubTitle": "從 GitHub 匯入",
+  "pluginImportGitHubLabel": "倉庫或連結",
+  "pluginImportGitHubHint": "github.com/owner/repo，或指向放著 plugin.json 的目錄的連結",
+  "pluginImportGitHubInvalid": "這不是一個 GitHub 倉庫位址",
+  "pluginImportGitHubNotFound": "找不到這個倉庫或分支，或者它是私有的",
+  "pluginImportGitHubNetwork": "連不上 GitHub，請檢查網路後重試",
+  "pluginImportGitHubTimeout": "下載逾時，請重試",
+  "pluginImportDownloading": "正在下載…",
+  "pluginImportAction": "匯入"
 }

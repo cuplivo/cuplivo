@@ -8,6 +8,8 @@
 /// This module only *parses*; the required-feature gate itself lives in
 /// `../server_requirements.dart`.
 
+library;
+
 /// A parsed `server_info` status payload.
 class PaseoServerInfo {
   const PaseoServerInfo({
@@ -85,5 +87,3 @@ class PaseoServerInfo {
       'PaseoServerInfo(serverId: $serverId, version: $version, '
       'protocolVersion: $protocolVersion, features: ${features.length} keys)';
 }
-
-library;

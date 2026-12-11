@@ -6,6 +6,8 @@
 /// hostile: failures throw [FormatException] with messages that never echo
 /// credential-bearing input (a password may ride in a query string).
 
+library;
+
 /// A connection offer: the pairing payload that routes a client to a daemon
 /// through a relay (`ConnectionOfferV2`).
 class ConnectionOffer {
@@ -358,5 +360,3 @@ String _decodePathSegment(String path) {
     return segment;
   }
 }
-
-library;

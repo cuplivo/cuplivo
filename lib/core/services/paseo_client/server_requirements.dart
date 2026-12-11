@@ -9,6 +9,8 @@
 /// `ref/paseo/packages/protocol/src/messages.ts` (`features` is a boolean
 /// map; unknown keys are ignored).
 
+library;
+
 /// Which transport path the hello/server_info exchange travels over.
 ///
 /// Only the relay path additionally requires `relayProtectedSecurity`
@@ -109,5 +111,3 @@ abstract final class ServerRequirements {
     );
   }
 }
-
-library;

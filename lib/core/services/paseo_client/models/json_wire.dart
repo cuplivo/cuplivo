@@ -8,6 +8,8 @@
 ///
 /// Pure Dart: no Flutter import, so this layer runs in tests and isolates.
 
+library;
+
 String wireString(Object? v) => v is String ? v : '';
 
 String? wireStringOrNull(Object? v) => v is String ? v : null;
@@ -50,5 +52,3 @@ Map<String, String> wireStringMap(Object? v) {
       if (e.value is String) '${e.key}': e.value as String,
   };
 }
-
-library;

@@ -7,6 +7,8 @@
 /// `"Connection lost before message could be sent"`
 /// (`DaemonConnectionError`, daemon-client-core.ts).
 
+library;
+
 /// An `rpc_error` response mapped to a typed error.
 class PaseoRpcError implements Exception {
   const PaseoRpcError({
@@ -89,5 +91,3 @@ class PaseoRpcTimeoutError implements Exception {
       'PaseoRpcTimeoutError(requestId: $requestId, '
       'timeout: ${timeout.inMilliseconds}ms)';
 }
-
-library;

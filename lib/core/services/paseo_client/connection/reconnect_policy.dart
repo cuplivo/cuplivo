@@ -15,6 +15,8 @@
 /// has made a decision the client must surface, not paper over with a
 /// reconnect loop.
 
+library;
+
 /// WebSocket close codes after which the client must NOT reconnect.
 ///
 /// 4002/4003/4401 are daemon-decided refusals; reconnecting with the same
@@ -94,5 +96,3 @@ bool shouldReconnect({
   }
   return true;
 }
-
-library;

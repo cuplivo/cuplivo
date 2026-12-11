@@ -6,6 +6,8 @@
 /// `WSHelloRejectedMessageSchema` (:9281). Client capabilities follow
 /// `CLIENT_CAPS` in `ref/paseo/packages/protocol/src/client-capabilities.ts`.
 
+library;
+
 /// Client kinds the daemon understands (`WSClientTypeSchema`).
 enum PaseoClientType {
   mobile('mobile'),
@@ -209,5 +211,3 @@ class HelloRejected implements Exception {
   String toString() =>
       'HelloRejected(reason: $reason, accepts: $accepts, message: $message)';
 }
-
-library;

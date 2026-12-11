@@ -149,7 +149,38 @@
 - Agent 快照（`AgentSnapshotPayloadSchema`，:1055）：`{id, provider, cwd, workspaceId?, model|null, features?, options?, controls?, thinkingOptionId?, effectiveThinkingOptionId?, createdAt, updatedAt, lastUserMessageAt|null, status, backgroundWork?, waitingOn?, activeTurn?, nextTurnPending?, capabilities, currentModeId|null, availableModes[], pendingPermissions[], persistence|null, runtimeInfo?, usageScopeKey?, lastUsage?, sessionMetrics?, lastError?, title|null, labels{}, metadata?, requiresAttention?, attentionReason?|null, attentionTimestamp?|null, archivedAt?|null, providerUnavailable?, internal?, background?}`。
   状态枚举（`agent-lifecycle.ts`）：`initializing|idle|running|error|closed`；状态桶派生见 `agent-state-bucket.ts`（`deriveAgentStateBucket`）。
 
-## 9. P1 模块顺序（对 §4.1 目录）
+## 9. host-target 解析（P1 transport/api 对接面）
+
+`parseHostTarget`（`host-target.ts`）把任意连接串归一成 `{kind: ssh|socket, url, socketPath?, password?, offer?, description}`：
+
+- `ssh://` → ssh 目标（P6 桌面才实现拨号）。
+- `relay://`、`#connect=`、配对 URL（`#offer=`）→ relay 目标（带 offer）；offer schema
+  `ConnectionOfferV2 {v:2, serverId, daemonPublicKeyB64, relay:{endpoint, useTls?}, minimumSecurityMode?: "protected"}`。
+- `unix://`、`pipe://`、绝对路径、`~`、`\\.\pipe\` → socketPath；url 拼 `ws+unix://<path>:/ws`（pipe 用 `ws://localhost/ws`）。
+- `tcp://host:port` → `buildDaemonWebSocketUrl`（`ws(s)://host:port/ws`），uri 可带 password query。
+- `ws(s)://…` 原样（`/` 路径补 `/ws`，password query 摘出单独走 auth，description 只取 origin 不回显 query）。
+- 裸 `host:port` 或纯数字端口 → `tcp://127.0.0.1:<port>`；endpoint 正则 `[A-Za-z0-9_][A-Za-z0-9_.-]*|\[[0-9a-fA-F:.]+\]:[1-9][0-9]{0,4}` 单一 authority。
+- 本地性判定 `isLocalWebSocketUrl`：`ws+unix:` 或 host ∈ {localhost, *.localhost, ::1, 127.0.0.0/8}。
+- relay URL（`buildRelayWebSocketUrl`）带 `serverId/role/v=2`，不带 Authorization（P0 结论一致）。
+- 凭据纪律：所有错误与 description 永不回显 password（§8 安全条的线层落点）。
+
+- RPC 关联与错误（`daemon-client-core.ts` `sendRequest`/`sendCorrelatedRequest`）：请求经 owned-subscription `prepareRequest` 包装后发出，
+  等待器同时匹配「预期 responseType 且 `payload.requestId` 相符」与 `rpc_error`（`payload.requestId` 相符）；
+  `rpc_error.payload = {requestId, requestType?, error: string, code?}`（messages.ts:4696）。
+  等待在发送（含背压排队）期间计时，超时默认 60 s（类别超时见 §5）；断线时全部 pending 等待者以
+  `DaemonConnectionError("Connection lost before message could be sent")` 拒绝，排队未发请求单独拒绝。
+
+- Owned subscriptions（`client/src/connection/owned.ts`，`ConnectionSubscriptions` 扩展）：本地稳定 handle
+  （`owned.observe(request, signal?, requestFailed?)` → `{subscriptionId|null, ready, subscribe, release}`）；
+  服务端在 snapshot 里下发 `subscriptionId`，路由表按 id 分发 update/binary，observer 异常经 `host.failed` 上报不静默吞。
+  bootstrap 期间 update 先缓冲（上限 128，溢出整批丢弃并标记 overflow）；断线 `disconnected()` 清空路由并递增 generation，
+  重连后按注册表重新登记（generation 对不上号的迟到回调一律丢弃）；bootstrap 失败走 `requestFailed` 回调并自动释放。
+  `prepareRequest` 为发送路径的订阅登记点。P1 在 `connection/` 里照此实现 Dart 版注册表。
+  路由判定：`owns(msg)` = payload 带字符串 `subscriptionId` 且在路由表内；snapshot 本身不回放给已有 observer
+  （`Object.is(payload, snapshot)` 跳过）；binary 帧无人订阅时才进缓冲（避免持有每一帧）；新 observer 加入且 overflow 时
+  先释放旧 id 再重新 `start()`；`restore()` 仅置 connected 并逐个 `start()`（已在册的不会重复 bootstrap）。
+
+## 10. P1 模块顺序（对 §4.1 目录）
 
 transport（接口+direct_ws+unix/pipe）→ connection（hello/server_info/心跳/退避/owned registry）→
 rpc（关联/超时/error 映射）→ models+sync（timeline 副本 + 目录同步）→ api（agents 只读子集先行）→

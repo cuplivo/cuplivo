@@ -208,7 +208,6 @@ class SyncStore {
   /// The record write itself, without taking the chain — so [mutatePeer] can
   /// call it from inside its own section rather than deadlocking on it.
   Future<void> _writePeerWhole(SyncPeerRecord peer) async {
-    await _peersDir.create(recursive: true);
     final file = _peerFile(peer.deviceId);
     await _writeAtomic(file, utf8.encode(jsonEncode(peer.toJson())));
   }
@@ -249,15 +248,55 @@ class SyncStore {
   /// Writes through a temporary file in the same directory, so a concurrent
   /// reader sees either the previous contents or the complete new ones — never
   /// the empty file a truncating write exposes.
+  ///
+  /// This is the store's **one** write primitive: the peer records, the
+  /// checkpoints, the epoch and the two preference files all reach it, so the
+  /// guarantees below are stated once. It also creates the directory the file
+  /// lives in. Each writer used to create it first, and that was a second read
+  /// of a path that can disappear before the write — the exact window the
+  /// dropped-write rule covers — plus a failure of its own. A directory that is
+  /// gone when the write runs is not brought back here; see below.
+  ///
+  /// A path that disappeared under the write is **dropped, not thrown**. The
+  /// temporary file or the directory holding it can be gone by the time the
+  /// rename runs (a test's teardown deleting its temporary tree, a user
+  /// clearing the app data directory, a cleanup job). The rename then answers
+  /// [PathNotFoundException] — the SDK's own mapping of ENOENT on POSIX and
+  /// ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND on Windows — and no retry can
+  /// make the path reappear. Something on the engine side eventually does this
+  /// write from a fire-and-forget tail (`SyncEngine._endBeat` → the cancelled
+  /// session's report), where a throw becomes an *unhandled* async error
+  /// reported against whatever frame or test runs next; that is the CI failure
+  /// this rule exists for. One debug line is the record of the drop.
+  ///
+  /// The catch is exactly [PathNotFoundException], never [FileSystemException]
+  /// at large: a real write failure still reaches the caller, which is the only
+  /// place that knows what it means. A permission or share refusal arrives as
+  /// [PathAccessException] (EACCES / EPERM / Windows errno 32) and a full disk
+  /// as a plain [FileSystemException] (ENOSPC); both rethrow out of here
+  /// untouched, so a disk that fills up is not mistaken for a directory the
+  /// user cleared.
   Future<void> _writeAtomic(File file, List<int> bytes) async {
     final temp = File('${file.path}.tmp');
-    await temp.writeAsBytes(bytes, flush: true);
     try {
-      await temp.rename(file.path);
-    } on FileSystemException {
-      // Windows refuses to rename onto an existing file, hence the removal.
-      if (await file.exists()) await file.delete();
-      await temp.rename(file.path);
+      await file.parent.create(recursive: true);
+      await temp.writeAsBytes(bytes, flush: true);
+      try {
+        await temp.rename(file.path);
+      } on PathNotFoundException {
+        // The temporary file (or the directory holding it) is already gone;
+        // the Windows retry below exists for a *target* that exists, and
+        // re-running the rename can only throw this same exception again.
+        rethrow;
+      } on FileSystemException {
+        // Windows refuses to rename onto an existing file, hence the removal.
+        if (await file.exists()) await file.delete();
+        await temp.rename(file.path);
+      }
+    } on PathNotFoundException catch (error) {
+      debugPrint(
+        'sync store: dropped a write whose path is gone: ${error.path}',
+      );
     }
   }
 
@@ -349,7 +388,6 @@ class SyncStore {
     String deviceId,
     SyncCheckpoint checkpoint,
   ) async {
-    await _checkpointsDir.create(recursive: true);
     final bytes = gzip.encode(utf8.encode(jsonEncode(checkpoint.toJson())));
     await _writeAtomic(_checkpointFile(deviceId), bytes);
   }
@@ -383,7 +421,6 @@ class SyncStore {
   }
 
   Future<void> writeDataEpoch(int epoch) async {
-    await root.create(recursive: true);
     await _writeAtomic(_epochFile, utf8.encode(jsonEncode({'epoch': epoch})));
   }
 
@@ -546,7 +583,6 @@ class SyncStore {
   /// The write itself, without the queue: only the serialized callers above may
   /// use it, or the serialization they exist for is re-entered.
   Future<void> _writeWorkspaceDisabledNow(Set<String> workspaceIds) async {
-    await root.create(recursive: true);
     final ids = workspaceIds.where((id) => id.isNotEmpty).toList()..sort();
     await _writeAtomic(
       _workspaceSettingsFile,
@@ -628,7 +664,6 @@ class SyncStore {
       });
 
   Future<void> _writeLocalOnlyNow(Set<String> keys) async {
-    await root.create(recursive: true);
     final sorted = keys.where((key) => key.isNotEmpty).toList()..sort();
     await _writeAtomic(
       _localOnlyFile,

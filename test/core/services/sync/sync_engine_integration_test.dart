@@ -7731,6 +7731,19 @@ void main() {
       () async => recorder.ends.isNotEmpty,
       what: 'the answering session\'s ended record',
     );
+    // `ended` is written before the report is, and the rest of the finalize is
+    // a fire-and-forget tail `_endBeat` cannot await. A test that stopped at
+    // the log record would let teardown delete the store while the peer-record
+    // write was still in flight — the CI failure this case started as. Wait for
+    // the record itself: it is the last write of the chain.
+    await waitUntil(
+      () async =>
+          (await b.store.findPeer(
+            a.identity.deviceId,
+          ))?.lastReport?.cancelled ==
+          true,
+      what: 'the cancelled session\'s report to reach the peer record',
+    );
 
     expect(recorder.starts, hasLength(1));
     expect(recorder.ends, hasLength(1));

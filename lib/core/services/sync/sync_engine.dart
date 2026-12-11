@@ -5297,7 +5297,40 @@ class SyncEngine implements SyncServerHandler {
     // wait ends: the session is written off now, not by a timer somewhere else.
     if (session.cancelling && session.beatsInFlight == 0) {
       unawaited(
-        _finalizeCancelledSession(session.initiatorHello.deviceId, session),
+        _finalizeCancelledSessionInBackground(
+          session.initiatorHello.deviceId,
+          session,
+        ),
+      );
+    }
+  }
+
+  /// [_finalizeCancelledSession] as the fire-and-forget tail [_endBeat] owns.
+  ///
+  /// Nothing awaits this future: the beat's `finally` is already returning, and
+  /// the caller is done with the session. A failure would therefore land in the
+  /// zone as an *unhandled* async error, attributed to whatever test or frame
+  /// happens to run next — the CI failure this method exists for, where the
+  /// chain's last step (the peer-record write) threw because a test's teardown
+  /// had removed the store's temporary directory underneath it. The store now
+  /// drops that particular case itself (see `SyncStore._writeAtomic`), and this
+  /// is the backstop for every other failure: the record write is best-effort
+  /// at this point — the report is already in memory and the log has its
+  /// `ended` line — so one debug line is the right record.
+  ///
+  /// [cancelSession] keeps awaiting [_finalizeCancelledSession] directly: its
+  /// caller asked for the cancel and still sees its failures, which is why the
+  /// catch lives on this wrapper rather than inside the session method.
+  Future<void> _finalizeCancelledSessionInBackground(
+    String deviceId,
+    _ResponderSession session,
+  ) async {
+    try {
+      await _finalizeCancelledSession(deviceId, session);
+    } catch (error) {
+      debugPrint(
+        'sync: the cancelled session for $deviceId could not be recorded: '
+        '${redactSyncText('$error')}',
       );
     }
   }

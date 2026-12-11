@@ -55,6 +55,14 @@ final class _InMemoryAssistantProvider extends AssistantProvider {
     _rows.where((assistant) => !assistant.isRemoteAgentHost),
   );
 
+  /// Seeds a row directly: the in-memory provider owns its list, so
+  /// [AssistantProvider.addCodingAgentHostAssistant] (which appends to the
+  /// parent's list and persists) would leave [getById] blind.
+  void seedRow(Assistant assistant) {
+    _rows.add(assistant);
+    notifyListeners();
+  }
+
   @override
   Assistant? getById(String id) {
     for (final row in _rows) {
@@ -199,7 +207,10 @@ _seedShell(WidgetTester tester) async {
       preferences: createBusinessTestPreferences(),
     );
     await assistants.loaded;
-    id = await assistants.addCodingAgentHostAssistant(name: 'New daemon');
+    id = 'host-new';
+    assistants.seedRow(
+      Assistant.codingAgentHostAssistant(id: id, name: 'New daemon'),
+    );
     connections = _StubHostConnections(
       assistants: assistants,
       secrets: _FakeSecretsStore(),

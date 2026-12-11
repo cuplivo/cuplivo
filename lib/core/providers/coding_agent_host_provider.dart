@@ -293,7 +293,10 @@ class CodingAgentHostProvider extends ChangeNotifier {
     if (connection == null) {
       // The probe proved the host; a failed live dial just means the dot
       // stays connected until the next proof — the connection layer will
-      // retry on its own once a surface opens it.
+      // retry on its own once a surface opens it. Record the fingerprint
+      // anyway: the answer describes this stored host, and an edit to the
+      // transports must invalidate it like any other answer.
+      _builtFor[assistantId] = _fingerprint(assistant);
       _setPhase(assistantId, HostPhase.connected, failure: null);
       return;
     }

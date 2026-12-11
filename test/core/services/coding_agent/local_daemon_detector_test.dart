@@ -136,7 +136,7 @@ void main() {
       expect(
         detector.candidateHomes(
           environment: const <String, String>{},
-          homeDirectory: null,
+          homeDirectory: '',
         ),
         isEmpty,
       );

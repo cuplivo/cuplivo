@@ -49,6 +49,9 @@ void main() {
       'lib/core/models/assistant.dart',
       // Harness-only home (B): the harness connection provider.
       'lib/core/providers/harness_connection_provider.dart',
+      // Harness-only home (B): the launch auto-open target reads
+      // isDeepSeekHarness + hasHarnessConnection (master's addition).
+      'lib/core/providers/assistant_provider.dart',
       // Kind-dispatched routing (C): harness branches beside the
       // coding-agent branches / dual-sourced dots, plus the avatar
       // override that stays harness-only by design (D6 letter avatars

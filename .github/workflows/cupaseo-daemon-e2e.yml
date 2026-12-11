@@ -135,12 +135,13 @@ jobs:
         run: flutter devices
 
       - name: Dart integration test
-        # Plain `flutter test <file>` (same invocation family as
-          # pr-check.yml): the suite is pure Dart protocol code, no
-          # widgets, so it runs on the host test device. Pinning -d
-          # linux would build the desktop app (needs gtk+-3.0, absent
-          # on the runner) — run 48838984169 proved that.
-        run: flutter test integration_test/cupaseo/paseo_daemon_e2e_test.dart
+        # Plain `flutter test <file>` needs a device choice: on a bare
+          # runner both linux and chrome appear and the tool refuses
+          # to pick (run 48839349031). The suite is pure Dart protocol
+          # code: dart:io WebSocket + flutter_test expectations, no
+          # widgets. `--platform tester` runs it on the host test
+          # device with no app build at all — no gtk, no Chrome.
+        run: flutter test --platform tester integration_test/cupaseo/paseo_daemon_e2e_test.dart
 
       - if: always()
         name: Stop daemon

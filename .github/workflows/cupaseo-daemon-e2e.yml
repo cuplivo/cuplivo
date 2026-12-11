@@ -18,6 +18,7 @@ on:
     paths:
       - 'lib/core/services/paseo_client/**'
       - 'integration_test/cupaseo/**'
+      - 'test/core/services/paseo_client/daemon_e2e/**'
       - '.github/workflows/cupaseo-daemon-e2e.yml'
       - 'docs/design/cupaseo/**'
   push:
@@ -25,6 +26,7 @@ on:
     paths:
       - 'lib/core/services/paseo_client/**'
       - 'integration_test/cupaseo/**'
+      - 'test/core/services/paseo_client/daemon_e2e/**'
       - '.github/workflows/cupaseo-daemon-e2e.yml'
   workflow_dispatch:
 
@@ -135,13 +137,14 @@ jobs:
         run: flutter devices
 
       - name: Dart integration test
-        # Plain `flutter test <file>` needs a device choice: on a bare
-          # runner both linux and chrome appear and the tool refuses
-          # to pick (run 48839349031). The suite is pure Dart protocol
-          # code: dart:io WebSocket + flutter_test expectations, no
-          # widgets. `--platform tester` runs it on the host test
-          # device with no app build at all — no gtk, no Chrome.
-        run: flutter test --platform tester integration_test/cupaseo/paseo_daemon_e2e_test.dart
+        # On a bare runner both linux and chrome appear as devices
+          # and `flutter test` refuses to pick (runs 48839349031 and
+          # 48839651957 — --platform tester still asks for a device).
+          # The suite is pure Dart protocol code (dart:io WebSocket +
+          # flutter_test expectations, no widgets), so move it under
+          # test/ and run it as a host unit test exactly like
+          # pr-check.yml's `flutter test` — no device, no app build.
+        run: flutter test test/core/services/paseo_client/daemon_e2e/real_daemon_test.dart
 
       - if: always()
         name: Stop daemon

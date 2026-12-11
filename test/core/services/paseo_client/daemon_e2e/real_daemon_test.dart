@@ -10,6 +10,12 @@
 /// * `CUPASEO_TEST_WS_URL` — `ws://127.0.0.1:<port>/ws`
 /// * `CUPASEO_TEST_WORKSPACE` — scratch cwd for created agents/terminals
 ///
+/// Lives under `test/` (not `integration_test/`) so the workflow runs
+/// it as a host unit test with plain `flutter test`: `integration_test/`
+/// forces a device build, and on a bare runner the tool refuses to
+/// pick between the linux and chrome devices. The suite itself is
+/// pure protocol Dart and skips cleanly when no endpoint is exported.
+///
 /// Design: `docs/design/cupaseo/p0-daemon-integration.md`. When the URL
 /// is absent and we are not on CI the whole suite skips; when it is
 /// absent on CI the suite fails loudly (a missing export must never

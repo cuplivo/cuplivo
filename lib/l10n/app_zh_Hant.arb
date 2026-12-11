@@ -6461,5 +6461,11 @@
   "pluginImportGitHubNetwork": "連不上 GitHub，請檢查網路後重試",
   "pluginImportGitHubTimeout": "下載逾時，請重試",
   "pluginImportDownloading": "正在下載…",
-  "pluginImportAction": "匯入"
+  "pluginImportAction": "匯入",
+  "pluginCreatorNew": "新建外掛",
+  "pluginCreatorWrite": "寫入檔案",
+  "pluginCreatorTry": "試一下",
+  "pluginCreatorInstall": "裝進 Cuplivo",
+  "pluginCreatorReplaces": "會替換已安裝的 {version}",
+  "pluginCreatorHttpHosts": "會存取：{hosts}"
 }

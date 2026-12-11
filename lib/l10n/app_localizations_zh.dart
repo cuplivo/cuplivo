@@ -21066,6 +21066,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginImportAction => '导入';
+
+  @override
+  String get pluginCreatorNew => '新建插件';
+
+  @override
+  String get pluginCreatorWrite => '写文件';
+
+  @override
+  String get pluginCreatorTry => '试一下';
+
+  @override
+  String get pluginCreatorInstall => '装进 Cuplivo';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '会替换已安装的 $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '会访问：$hosts';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -42130,6 +42152,28 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginImportAction => '导入';
+
+  @override
+  String get pluginCreatorNew => '新建插件';
+
+  @override
+  String get pluginCreatorWrite => '写文件';
+
+  @override
+  String get pluginCreatorTry => '试一下';
+
+  @override
+  String get pluginCreatorInstall => '装进 Cuplivo';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '会替换已安装的 $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '会访问：$hosts';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63262,4 +63306,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginImportAction => '匯入';
+
+  @override
+  String get pluginCreatorNew => '新建外掛';
+
+  @override
+  String get pluginCreatorWrite => '寫入檔案';
+
+  @override
+  String get pluginCreatorTry => '試一下';
+
+  @override
+  String get pluginCreatorInstall => '裝進 Cuplivo';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '會替換已安裝的 $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '會存取：$hosts';
+  }
 }

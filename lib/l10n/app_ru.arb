@@ -6461,5 +6461,11 @@
   "pluginImportGitHubNetwork": "Не удалось связаться с GitHub; проверьте сеть и повторите",
   "pluginImportGitHubTimeout": "Время загрузки истекло; повторите",
   "pluginImportDownloading": "Загрузка…",
-  "pluginImportAction": "Импорт"
+  "pluginImportAction": "Импорт",
+  "pluginCreatorNew": "Новый плагин",
+  "pluginCreatorWrite": "Записать файл",
+  "pluginCreatorTry": "Попробовать",
+  "pluginCreatorInstall": "Установить в Cuplivo",
+  "pluginCreatorReplaces": "Заменит установленную версию {version}",
+  "pluginCreatorHttpHosts": "Обращается к: {hosts}"
 }

@@ -183,6 +183,18 @@ class PluginProvider extends ChangeNotifier {
     return _draftsStore = PluginDrafts(root: root);
   }
 
+  /// Installs a creator draft: the ordinary all-or-nothing install, with the
+  /// record saying the code came from the creator tools.
+  ///
+  /// The caller has already shown the user what the draft asks for and got an
+  /// explicit approval; this method never asks anything.
+  Future<PluginManifest> installDraft(PluginDraft draft) async {
+    await _prepare();
+    final manifest = await catalog.install(draft.directory, source: 'creator');
+    await _afterInstall(manifest.id);
+    return manifest;
+  }
+
   /// Runs one creator draft once and returns the GenUI source it drew (empty
   /// for a page plugin, whose load is the whole check).
   ///

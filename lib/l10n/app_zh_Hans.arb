@@ -7947,5 +7947,11 @@
   "pluginImportGitHubNetwork": "连不上 GitHub，请检查网络后重试",
   "pluginImportGitHubTimeout": "下载超时，请重试",
   "pluginImportDownloading": "正在下载…",
-  "pluginImportAction": "导入"
+  "pluginImportAction": "导入",
+  "pluginCreatorNew": "新建插件",
+  "pluginCreatorWrite": "写文件",
+  "pluginCreatorTry": "试一下",
+  "pluginCreatorInstall": "装进 Cuplivo",
+  "pluginCreatorReplaces": "会替换已安装的 {version}",
+  "pluginCreatorHttpHosts": "会访问：{hosts}"
 }

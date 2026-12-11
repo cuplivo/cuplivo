@@ -38795,6 +38795,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import'**
   String get pluginImportAction;
+
+  /// Title of the creator tool that starts a new plugin draft from a template.
+  ///
+  /// In en, this message translates to:
+  /// **'New plugin'**
+  String get pluginCreatorNew;
+
+  /// Title of the creator tool that writes one file of a plugin draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Write file'**
+  String get pluginCreatorWrite;
+
+  /// Title of the creator tool that runs a draft once and returns one line.
+  ///
+  /// In en, this message translates to:
+  /// **'Try it'**
+  String get pluginCreatorTry;
+
+  /// Title of the creator tool that installs a draft after the user approves its capabilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Install in Cuplivo'**
+  String get pluginCreatorInstall;
+
+  /// Line on the plugin install card when a plugin with this id is already installed; {version} is the installed version.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces the installed {version}'**
+  String pluginCreatorReplaces(String version);
+
+  /// Line on the plugin install card listing hosts the plugin's manifest declares it will reach. {hosts} is a comma-separated list.
+  ///
+  /// In en, this message translates to:
+  /// **'Reaches: {hosts}'**
+  String pluginCreatorHttpHosts(String hosts);
 }
 
 class _AppLocalizationsDelegate

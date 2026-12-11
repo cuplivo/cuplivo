@@ -6461,5 +6461,11 @@
   "pluginImportGitHubNetwork": "GitHub에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요",
   "pluginImportGitHubTimeout": "다운로드 시간이 초과되었습니다. 다시 시도하세요",
   "pluginImportDownloading": "다운로드 중…",
-  "pluginImportAction": "가져오기"
+  "pluginImportAction": "가져오기",
+  "pluginCreatorNew": "새 플러그인",
+  "pluginCreatorWrite": "파일 쓰기",
+  "pluginCreatorTry": "시험해 보기",
+  "pluginCreatorInstall": "Cuplivo에 설치",
+  "pluginCreatorReplaces": "설치된 {version} 버전을 교체합니다",
+  "pluginCreatorHttpHosts": "접속 대상: {hosts}"
 }

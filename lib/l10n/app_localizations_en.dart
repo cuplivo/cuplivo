@@ -22353,4 +22353,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginImportAction => 'Import';
+
+  @override
+  String get pluginCreatorNew => 'New plugin';
+
+  @override
+  String get pluginCreatorWrite => 'Write file';
+
+  @override
+  String get pluginCreatorTry => 'Try it';
+
+  @override
+  String get pluginCreatorInstall => 'Install in Cuplivo';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return 'Replaces the installed $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return 'Reaches: $hosts';
+  }
 }

@@ -6443,5 +6443,11 @@
   "pluginImportGitHubNetwork": "b329d09ba26db3df442e82e4a6f06b5f256878eca87df958ffb4f74592a2ebf1",
   "pluginImportGitHubTimeout": "d503687773b9e45b6661dfe36f2f4eaed45aa779d3ec897550d9c2c511a625d4",
   "pluginImportDownloading": "1230c16e53656cba6a28dfa0f0927f6801fed46fe471c4d413fe7edac7872b8c",
-  "pluginImportAction": "804a53b354980cce1f9e02080e563b0f2a9eef40e3b142132382bb3e8a9c9d70"
+  "pluginImportAction": "804a53b354980cce1f9e02080e563b0f2a9eef40e3b142132382bb3e8a9c9d70",
+  "pluginCreatorNew": "d549e5e8ddaed509738664201868624959725a41517295fdbf262eb8b4e46328",
+  "pluginCreatorWrite": "be869cb417039598022bbfadff89dfcfb0adffed6cedb9302c241abb81b94ae7",
+  "pluginCreatorTry": "4cd00e843eeae0a6e634e88c386929f54bb177aa078b2bdfae19d9c0d1995d8c",
+  "pluginCreatorInstall": "5a42bf621c654aa6e462616cd2c7440a719321fadb558b9b6462e645e5f96e89",
+  "pluginCreatorReplaces": "76cb0c094177cab7eb7a9b718206ccfdbb4284400ef0fc1c3767d0584b7407a4",
+  "pluginCreatorHttpHosts": "9cedb79c83adabe60894c04c4c4c79c6793f575ddb02e3d0c5303419138e32c7"
 }

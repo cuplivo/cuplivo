@@ -21668,4 +21668,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginImportAction => '가져오기';
+
+  @override
+  String get pluginCreatorNew => '새 플러그인';
+
+  @override
+  String get pluginCreatorWrite => '파일 쓰기';
+
+  @override
+  String get pluginCreatorTry => '시험해 보기';
+
+  @override
+  String get pluginCreatorInstall => 'Cuplivo에 설치';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '설치된 $version 버전을 교체합니다';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '접속 대상: $hosts';
+  }
 }

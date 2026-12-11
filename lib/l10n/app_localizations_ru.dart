@@ -22728,4 +22728,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginImportAction => 'Импорт';
+
+  @override
+  String get pluginCreatorNew => 'Новый плагин';
+
+  @override
+  String get pluginCreatorWrite => 'Записать файл';
+
+  @override
+  String get pluginCreatorTry => 'Попробовать';
+
+  @override
+  String get pluginCreatorInstall => 'Установить в Cuplivo';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return 'Заменит установленную версию $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return 'Обращается к: $hosts';
+  }
 }

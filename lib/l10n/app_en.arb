@@ -28843,5 +28843,39 @@
   "pluginImportAction": "Import",
   "@pluginImportAction": {
     "description": "Confirm button of the GitHub import form; starts the download."
+  },
+  "pluginCreatorNew": "New plugin",
+  "@pluginCreatorNew": {
+    "description": "Title of the creator tool that starts a new plugin draft from a template."
+  },
+  "pluginCreatorWrite": "Write file",
+  "@pluginCreatorWrite": {
+    "description": "Title of the creator tool that writes one file of a plugin draft."
+  },
+  "pluginCreatorTry": "Try it",
+  "@pluginCreatorTry": {
+    "description": "Title of the creator tool that runs a draft once and returns one line."
+  },
+  "pluginCreatorInstall": "Install in Cuplivo",
+  "@pluginCreatorInstall": {
+    "description": "Title of the creator tool that installs a draft after the user approves its capabilities."
+  },
+  "pluginCreatorReplaces": "Replaces the installed {version}",
+  "@pluginCreatorReplaces": {
+    "description": "Line on the plugin install card when a plugin with this id is already installed; {version} is the installed version.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginCreatorHttpHosts": "Reaches: {hosts}",
+  "@pluginCreatorHttpHosts": {
+    "description": "Line on the plugin install card listing hosts the plugin's manifest declares it will reach. {hosts} is a comma-separated list.",
+    "placeholders": {
+      "hosts": {
+        "type": "String"
+      }
+    }
   }
 }

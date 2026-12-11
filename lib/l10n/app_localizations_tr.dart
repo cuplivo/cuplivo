@@ -22466,4 +22466,26 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginImportAction => 'İçe aktar';
+
+  @override
+  String get pluginCreatorNew => 'Yeni eklenti';
+
+  @override
+  String get pluginCreatorWrite => 'Dosya yaz';
+
+  @override
+  String get pluginCreatorTry => 'Dene';
+
+  @override
+  String get pluginCreatorInstall => 'Cuplivo\'ya yükle';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return 'Yüklü $version sürümünün yerini alır';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return 'Eriştiği adresler: $hosts';
+  }
 }

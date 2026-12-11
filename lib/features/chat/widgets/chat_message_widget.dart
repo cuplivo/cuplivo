@@ -135,6 +135,8 @@ import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
 import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../plugins/widgets/plugin_install_tool_card.dart';
 import '../../plugins/widgets/plugin_selection_action.dart';
 
 @visibleForTesting
@@ -585,6 +587,10 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     LocalToolNames.awaitJob => Lucide.Hourglass,
     LocalToolNames.sendMessage => Lucide.MessageCircle,
     LocalToolNames.interrupt => Lucide.CircleStop,
+    PluginCreatorToolNames.create => Lucide.FilePlus,
+    PluginCreatorToolNames.write => Lucide.FilePen,
+    PluginCreatorToolNames.tryRun => Lucide.Play,
+    PluginCreatorToolNames.install => Lucide.Package,
     _ => null,
   };
 }
@@ -634,6 +640,10 @@ String? _localToolTitleFor(
     LocalToolNames.awaitJob => l10n.assistantEditLocalToolAwaitJobTitle,
     LocalToolNames.sendMessage => l10n.assistantEditLocalToolSendMessageTitle,
     LocalToolNames.interrupt => l10n.assistantEditLocalToolInterruptTitle,
+    PluginCreatorToolNames.create => l10n.pluginCreatorNew,
+    PluginCreatorToolNames.write => l10n.pluginCreatorWrite,
+    PluginCreatorToolNames.tryRun => l10n.pluginCreatorTry,
+    PluginCreatorToolNames.install => l10n.pluginCreatorInstall,
     _ => null,
   };
 }
@@ -7120,6 +7130,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           )
         : weatherResult != null && !weatherResult.isError
         ? WeatherToolSummary(result: weatherResult, textColor: fg.body)
+        : approvalRequest != null &&
+              approvalRequest.toolName == PluginCreatorToolNames.install
+        // The generic card would show "draftId: d-1a2b3c4d"; an install is the
+        // one tool call whose card has to say what the user is granting.
+        ? PluginInstallToolBody(arguments: approvalRequest.arguments)
         : !shouldShowSummary || summaryText.trim().isEmpty
         ? null
         : Text(

@@ -6461,5 +6461,11 @@
   "pluginImportGitHubNetwork": "GitHub'a ulaşılamadı; ağı kontrol edip yeniden deneyin",
   "pluginImportGitHubTimeout": "İndirme zaman aşımına uğradı; yeniden deneyin",
   "pluginImportDownloading": "İndiriliyor…",
-  "pluginImportAction": "İçe aktar"
+  "pluginImportAction": "İçe aktar",
+  "pluginCreatorNew": "Yeni eklenti",
+  "pluginCreatorWrite": "Dosya yaz",
+  "pluginCreatorTry": "Dene",
+  "pluginCreatorInstall": "Cuplivo'ya yükle",
+  "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",
+  "pluginCreatorHttpHosts": "Eriştiği adresler: {hosts}"
 }

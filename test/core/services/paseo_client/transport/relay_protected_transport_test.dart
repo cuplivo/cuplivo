@@ -328,8 +328,10 @@ void main() {
 
 /// In-memory [PaseoTransport]: records sends, injects frames and closes.
 class _FakeTransport implements PaseoTransport {
+  // sync delivery (same reason as FakePaseoTransport): pumpRelay's
+  // zero-delay rounds must not race async broadcast delivery.
   final StreamController<PaseoFrame> _controller =
-      StreamController<PaseoFrame>.broadcast();
+      StreamController<PaseoFrame>.broadcast(sync: true);
   final List<String> sentText = <String>[];
   final List<Uint8List> sentBinary = <Uint8List>[];
   bool closed = false;

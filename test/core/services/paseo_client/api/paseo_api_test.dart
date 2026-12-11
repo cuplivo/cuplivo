@@ -441,8 +441,8 @@ void main() {
           },
         });
         await pump();
-        expect(result.subscription.replica.length, 1);
-        final row = result.subscription.replica.rows.single;
+        expect(result.subscription.replica.displayRows, hasLength(1));
+        final row = result.subscription.replica.displayRows.single;
         expect(row.seqStart, 1);
 
         // Close releases the subscription.

@@ -9,8 +9,13 @@ import 'package:Cuplivo/core/services/paseo_client/transport/paseo_transport.dar
 /// Records every outbound text frame (decoded JSON kept alongside the raw
 /// string) and lets the test inject inbound frames / closes on demand.
 class FakePaseoTransport implements PaseoTransport {
+  // sync delivery: tests inject a frame and immediately assert on its
+  // effects after pump(); an async broadcast controller schedules
+  // delivery on a later microtask than the zero-delay timers pump()
+  // awaits, which made four frame-routing/api cases time out under
+  // CI load (run 48836568448) while passing locally.
   final StreamController<PaseoFrame> _controller =
-      StreamController<PaseoFrame>.broadcast();
+      StreamController<PaseoFrame>.broadcast(sync: true);
 
   final List<String> sentTextFrames = <String>[];
   final List<Map<String, dynamic>> sentJson = <Map<String, dynamic>>[];

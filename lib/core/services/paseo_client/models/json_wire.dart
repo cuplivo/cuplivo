@@ -50,3 +50,5 @@ Map<String, String> wireStringMap(Object? v) {
       if (e.value is String) '${e.key}': e.value as String,
   };
 }
+
+library;

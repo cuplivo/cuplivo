@@ -76,7 +76,13 @@ RelaySecurityMode negotiateRelaySecurityMode(ConnectionOffer offer) =>
 /// would defeat the pin the offer may carry. TODO(p1-relay-e2ee): wire
 /// `connect` once the synchronous seed path exists in `crypto/`.
 class RelayProtectedTransport implements PaseoTransport {
-  RelayProtectedTransport._(this._inner, this._sendCipher, this._receiveCipher);
+  RelayProtectedTransport._(
+    this._inner,
+    this._sendCipher,
+    this._receiveCipher,
+  ) {
+    _pumpInner();
+  }
 
   /// Wraps [inner] for a protected session whose transport ciphers are
   /// already split — the construction the handshake completes with, once it

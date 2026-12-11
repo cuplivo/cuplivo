@@ -32,6 +32,8 @@
 /// factory produces a fresh transport per attempt so reconnects do not
 /// fight a half-dead channel.
 
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -101,12 +103,17 @@ class PaseoConnection implements OwnedSubscriptionsHost {
     Timer Function(Duration, void Function())? timerFactory,
     DateTime Function()? now,
   }) : _transportFactory = transportFactory,
+       // ignore: prefer_initializing_formals
        _clientId = clientId,
+       // ignore: prefer_initializing_formals
        _host = host,
        _requestIds = requestIdGenerator ?? RequestIdGenerator(),
        _livenessConfig = liveness,
+       // ignore: prefer_initializing_formals
        _connectTimeout = connectTimeout,
+       // ignore: prefer_initializing_formals
        _onPushMessage = onPushMessage,
+       // ignore: prefer_initializing_formals
        _onBinaryFrame = onBinaryFrame,
        _timerFactory = timerFactory ?? _defaultTimer,
        _now = now ?? DateTime.now {

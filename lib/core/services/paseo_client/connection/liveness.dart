@@ -20,6 +20,8 @@
 /// concern owned by the session layer; this module owns the WS-level
 /// `ping`/`pong` probe only.
 
+library;
+
 import 'dart:async';
 
 /// Timing / threshold constants, mirroring the daemon-client values.

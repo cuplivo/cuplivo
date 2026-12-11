@@ -109,8 +109,9 @@ String normalizeHostPort(String input) {
 /// Parses a `tcp://host:port[?ssl=true&password=…]` connection URI.
 ConnectionUriParts parseConnectionUri(String input) {
   final trimmed = input.trim();
-  if (trimmed.isEmpty)
+  if (trimmed.isEmpty) {
     throw const FormatException('Connection URI is required');
+  }
 
   final Uri parsed;
   try {
@@ -164,7 +165,6 @@ String buildRelayWebSocketUrl({
 }) {
   final parts = parseHostPort(endpoint);
   final protocol = useTls ? 'wss' : 'ws';
-  final hostPart = parts.isIpv6 ? '[${parts.host}]' : parts.host;
   final query = <String, String>{
     'serverId': serverId,
     'role': role,
@@ -337,8 +337,9 @@ String serializeRelayConnectionUri({
   final parts = parseHostPort(offer.relayEndpoint);
   final query = <String, String>{'key': offer.daemonPublicKeyB64};
   if (offer.relayUseTls == true) query['ssl'] = 'true';
-  if (offer.minimumSecurityMode != null)
+  if (offer.minimumSecurityMode != null) {
     query['security'] = offer.minimumSecurityMode!;
+  }
   if (password != null) query['password'] = password;
   return Uri(
     scheme: 'relay',
@@ -357,3 +358,5 @@ String _decodePathSegment(String path) {
     return segment;
   }
 }
+
+library;

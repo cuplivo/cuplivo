@@ -85,3 +85,5 @@ class PaseoServerInfo {
       'PaseoServerInfo(serverId: $serverId, version: $version, '
       'protocolVersion: $protocolVersion, features: ${features.length} keys)';
 }
+
+library;

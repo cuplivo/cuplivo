@@ -17,6 +17,8 @@
 /// - Push messages (no waiter matches) return `false` from [handleMessage]
 ///   so the caller can route them into state/subscription handling.
 
+library;
+
 import 'dart:async';
 
 import 'rpc_errors.dart';
@@ -113,6 +115,7 @@ class RpcCorrelator {
     String? Function()? serverId,
     Timer Function(Duration, void Function())? timerFactory,
   }) : _requestIds = requestIdGenerator ?? RequestIdGenerator(),
+       // ignore: prefer_initializing_formals
        _serverId = serverId,
        _timerFactory = timerFactory ?? _defaultTimer;
 
@@ -280,7 +283,7 @@ class RpcCorrelator {
         requestId: requestId,
       )(message);
       if (payload == null) return null;
-      if (payload is T) return payload;
+      if (payload is T) return payload as T;
       return null;
     };
   }

@@ -123,7 +123,7 @@ class UnixSocketTransport implements PaseoTransport {
     try {
       await _socket.close();
     } catch (_) {
-      await _socket.destroy();
+      _socket.destroy();
     }
     await _subscription.cancel();
     if (!_incoming.isClosed) await _incoming.close();
@@ -171,8 +171,9 @@ class UnixSocketTransport implements PaseoTransport {
       final error = PaseoTransportError(
         'Local daemon refused the WebSocket upgrade at $path',
       );
-      if (!_handshakeCompleter.isCompleted)
+      if (!_handshakeCompleter.isCompleted) {
         _handshakeCompleter.completeError(error);
+      }
       _finish(error: error);
       return;
     }
@@ -191,8 +192,9 @@ class UnixSocketTransport implements PaseoTransport {
         _closeCode ??= frame.payload.length >= 2
             ? (frame.payload[0] << 8) | frame.payload[1]
             : 1005;
-        if (frame.payload.length > 2)
+        if (frame.payload.length > 2) {
           _closeReason ??= utf8.decode(frame.payload.sublist(2));
+        }
         unawaited(_peerClosed());
       case 0x9: // ping -> pong with the same payload
         if (!_closed) _socket.add(_encodeFrame(0xA, frame.payload));
@@ -212,7 +214,7 @@ class UnixSocketTransport implements PaseoTransport {
     try {
       await _socket.close();
     } catch (_) {
-      await _socket.destroy();
+      _socket.destroy();
     }
     await _subscription.cancel();
     if (!_incoming.isClosed) await _incoming.close();

@@ -1,4 +1,3 @@
-import '../models/json_wire.dart';
 import '../models/timeline_cursor.dart';
 import '../models/timeline_item.dart';
 import 'timeline_fetch_plan.dart';
@@ -78,8 +77,9 @@ class TimelineReplica {
   /// After direction only; tail is used when there is no cursor at all.
   TimelineFetchPlan? nextAfterPlan({bool wholeTurnsSupported = true}) {
     final ep = epoch;
-    if (ep == null)
+    if (ep == null) {
       return TimelineFetchPlan.tail(wholeTurnsSupported: wholeTurnsSupported);
+    }
     return TimelineFetchPlan.after(
       cursor: AgentTimelineCursor(epoch: ep, seq: endSeq),
       wholeTurnsSupported: wholeTurnsSupported,
@@ -390,8 +390,9 @@ class TimelineReplica {
     bool overlaps(TimelineEntry e) {
       if (ranges.isNotEmpty) {
         for (final r in ranges) {
-          if (e.seqStart <= r.endSeq && e.maxSourceSeq >= r.startSeq)
+          if (e.seqStart <= r.endSeq && e.maxSourceSeq >= r.startSeq) {
             return true;
+          }
         }
         return false;
       }

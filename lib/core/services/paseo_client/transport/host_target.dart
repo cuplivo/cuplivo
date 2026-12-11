@@ -204,8 +204,9 @@ SocketHostTarget _relayTarget(ConnectionOffer offer, [String? password]) {
 
 SocketHostTarget _tcpTarget(String input) {
   final uri = Uri.parse(input);
-  if (uri.path.isNotEmpty && uri.path != '/')
+  if (uri.path.isNotEmpty && uri.path != '/') {
     throw const FormatException('Unexpected TCP path');
+  }
   if (uri.hasFragment) throw const FormatException('Unexpected TCP fragment');
   final parts = parseConnectionUri(input);
   final endpoint = _validatedEndpoint(
@@ -265,12 +266,14 @@ SshTransportTarget _parseSshTransportUri(String value) {
     throw const FormatException('Invalid SSH host URI');
   }
   for (final key in url.queryParameters.keys) {
-    if (key != 'daemonPort')
+    if (key != 'daemonPort') {
       throw FormatException('Unsupported SSH host option: $key');
+    }
   }
   final daemonPorts = url.queryParametersAll['daemonPort'] ?? const <String>[];
-  if (daemonPorts.length > 1)
+  if (daemonPorts.length > 1) {
     throw const FormatException('daemonPort may only be specified once');
+  }
 
   final hostname = _validateSshHost(url.host);
   final username = url.userInfo.isEmpty
@@ -298,8 +301,9 @@ String _validateSshHost(String host) {
 }
 
 int _validatePort(int port, String label) {
-  if (port < 1 || port > 65535)
+  if (port < 1 || port > 65535) {
     throw FormatException('$label must be between 1 and 65535');
+  }
   return port;
 }
 
@@ -315,8 +319,9 @@ String _validatedEndpoint(String input) {
   }
   // URL parsing validates IPv6 literals and rejects invalid authority/port encodings.
   final url = Uri.parse('http://$input');
-  if (url.host.isEmpty || !url.hasPort)
+  if (url.host.isEmpty || !url.hasPort) {
     throw const FormatException('Missing endpoint host');
+  }
   // A port above 65535 still matches the regex (up to 99999); reject it here
   // through the same path normalizeHostPort uses.
   return normalizeHostPort(input);
@@ -337,8 +342,9 @@ ConnectionOffer? _parseOfferFromUrl(String input) {
 Object? _decodeBase64UrlJson(String encoded) {
   var normalized = encoded.replaceAll('-', '+').replaceAll('_', '/');
   final remainder = normalized.length % 4;
-  if (remainder != 0)
+  if (remainder != 0) {
     normalized = normalized.padRight(normalized.length + 4 - remainder, '=');
+  }
   try {
     return jsonDecode(utf8.decode(base64Decode(normalized)));
   } on FormatException {
@@ -347,10 +353,12 @@ Object? _decodeBase64UrlJson(String encoded) {
 }
 
 ConnectionOffer _parseConnectionOffer(Object? payload) {
-  if (payload is! Map)
+  if (payload is! Map) {
     throw const FormatException('Invalid connection offer payload');
-  if (payload['v'] != 2)
+  }
+  if (payload['v'] != 2) {
     throw const FormatException('Unsupported connection offer version');
+  }
   final serverId = payload['serverId'];
   if (serverId is! String || serverId.isEmpty) {
     throw const FormatException('Invalid connection offer serverId');
@@ -360,8 +368,9 @@ ConnectionOffer _parseConnectionOffer(Object? payload) {
     throw const FormatException('Invalid connection offer daemonPublicKeyB64');
   }
   final relay = payload['relay'];
-  if (relay is! Map)
+  if (relay is! Map) {
     throw const FormatException('Invalid connection offer relay');
+  }
   final endpoint = relay['endpoint'];
   if (endpoint is! String || endpoint.isEmpty) {
     throw const FormatException('Invalid connection offer relay endpoint');

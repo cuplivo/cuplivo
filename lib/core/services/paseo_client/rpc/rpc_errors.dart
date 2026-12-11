@@ -89,3 +89,5 @@ class PaseoRpcTimeoutError implements Exception {
       'PaseoRpcTimeoutError(requestId: $requestId, '
       'timeout: ${timeout.inMilliseconds}ms)';
 }
+
+library;

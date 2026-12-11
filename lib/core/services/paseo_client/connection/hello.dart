@@ -209,3 +209,5 @@ class HelloRejected implements Exception {
   String toString() =>
       'HelloRejected(reason: $reason, accepts: $accepts, message: $message)';
 }
+
+library;

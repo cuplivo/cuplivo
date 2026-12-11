@@ -47,12 +47,10 @@ void main() {
         }
         final socket = await WebSocketTransformer.upgrade(request);
         peer = socket;
-        unawaited(
-          socket.listen((dynamic data) {
-            if (data is String) socket.add('echo:$data');
-            if (data is List<int>) socket.add(data);
-          }),
-        );
+        socket.listen((dynamic data) {
+          if (data is String) socket.add('echo:$data');
+          if (data is List<int>) socket.add(data);
+        });
       });
     });
 
@@ -170,29 +168,27 @@ void main() {
 void _serveUnixPeer(Socket socket) {
   final pending = <int>[];
   var upgraded = false;
-  unawaited(
-    socket.listen((data) {
-      pending.addAll(data);
-      if (!upgraded) {
-        final text = latin1.decode(pending);
-        final headerEnd = text.indexOf('\r\n\r\n');
-        if (headerEnd == -1) return;
-        if (!text.startsWith('GET /ws ')) {
-          socket.destroy();
-          return;
-        }
-        upgraded = true;
-        pending.removeRange(0, headerEnd + 4);
-        socket.write(
-          'HTTP/1.1 101 Switching Protocols\r\n'
-          'Upgrade: websocket\r\n'
-          'Connection: Upgrade\r\n'
-          '\r\n',
-        );
+  socket.listen((data) {
+    pending.addAll(data);
+    if (!upgraded) {
+      final text = latin1.decode(pending);
+      final headerEnd = text.indexOf('\r\n\r\n');
+      if (headerEnd == -1) return;
+      if (!text.startsWith('GET /ws ')) {
+        socket.destroy();
+        return;
       }
-      _drainEcho(socket, pending);
-    }),
-  );
+      upgraded = true;
+      pending.removeRange(0, headerEnd + 4);
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\n'
+        'Upgrade: websocket\r\n'
+        'Connection: Upgrade\r\n'
+        '\r\n',
+      );
+    }
+    _drainEcho(socket, pending);
+  });
 }
 
 void _drainEcho(Socket socket, List<int> pending) {

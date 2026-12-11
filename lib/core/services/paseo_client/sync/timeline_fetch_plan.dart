@@ -109,8 +109,9 @@ TimelineFetchPlan planCatchUpPastApplied(
   required int appliedEndSeq,
 }) {
   if (request.direction != 'after' || request.cursor == null) return request;
-  if (appliedEpoch == null || appliedEpoch != request.cursor!.epoch)
+  if (appliedEpoch == null || appliedEpoch != request.cursor!.epoch) {
     return request;
+  }
   if (appliedEndSeq <= request.cursor!.seq) return request;
   return TimelineFetchPlan.after(
     cursor: AgentTimelineCursor(epoch: appliedEpoch, seq: appliedEndSeq),

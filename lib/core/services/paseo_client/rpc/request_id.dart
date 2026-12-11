@@ -6,6 +6,8 @@
 /// monotonic counter with a random suffix so ids stay unique even across
 /// reconnects and across generator instances in the same process.
 
+library;
+
 import 'dart:math';
 
 /// Generates unique, non-empty request ids.

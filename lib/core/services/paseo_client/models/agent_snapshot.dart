@@ -6,6 +6,8 @@
 /// lifecycle enum (`agent-lifecycle.ts`); an unknown wire status string is
 /// kept raw with [AgentSnapshot.isKnownStatus] false instead of guessing.
 
+library;
+
 import 'json_wire.dart';
 import 'timeline_item.dart' show PaseoParseStats;
 

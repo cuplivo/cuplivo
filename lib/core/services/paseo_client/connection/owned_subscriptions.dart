@@ -28,6 +28,8 @@
 /// in the reference). Host `release(subscriptionId)` is the seam where the
 /// session layer sends the unsubscribe request carrying that id.
 
+library;
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -146,7 +148,7 @@ class _OwnedRegistration {
         buffered.clear();
         overflow = false;
         if (disposed) return;
-        registry.routes[id!] = this;
+        registry._routes[id!] = this;
         for (final observer in observers) {
           registry._deliver(observer, this);
         }
@@ -222,7 +224,7 @@ class _OwnedRegistration {
     observers.clear();
     buffered.clear();
     final currentId = id;
-    if (currentId != null) registry.routes.remove(currentId);
+    if (currentId != null) registry._routes.remove(currentId);
     // A host that already accepted keeps `ready` resolved, even if
     // released in the same tick.
     final currentSnapshot = snapshot;
@@ -239,14 +241,14 @@ class _OwnedRegistration {
     final inFlight = pending;
     if (inFlight != null) await inFlight;
     await _releaseId();
-    registry.registrations.remove(this);
+    registry._registrations.remove(this);
   }
 
   Future<void> _releaseId() async {
     final released = id;
     id = null;
     if (released == null) return;
-    registry.routes.remove(released);
+    registry._routes.remove(released);
     await registry.host.release(released);
   }
 
@@ -331,42 +333,43 @@ class OwnedSubscriptions {
 
   final OwnedSubscriptionsHost host;
 
-  final Set<_OwnedRegistration> registrations = <_OwnedRegistration>{};
-  final Map<String, _OwnedRegistration> routes = <String, _OwnedRegistration>{};
+  final Set<_OwnedRegistration> _registrations = <_OwnedRegistration>{};
+  final Map<String, _OwnedRegistration> _routes =
+      <String, _OwnedRegistration>{};
   int generation = 0;
   bool connected = false;
 
   /// Number of live registrations (tests/diagnostics).
-  int get registrationCount => registrations.length;
+  int get registrationCount => _registrations.length;
 
   /// Whether [message]'s payload carries a routed `subscriptionId`
   /// (`owns(msg)` in owned.ts).
   bool owns(Map<String, dynamic> message) {
     return _subscriptionIdOf(message) != null &&
-        routes.containsKey(_subscriptionIdOf(message));
+        _routes.containsKey(_subscriptionIdOf(message));
   }
 
   /// Routes a session [message] to its registration, if any.
   void receive(Map<String, dynamic> message) {
     final subscriptionId = _subscriptionIdOf(message);
     if (subscriptionId != null) {
-      routes[subscriptionId]?.receive(message);
+      _routes[subscriptionId]?.receive(message);
     }
   }
 
   /// Routes a binary frame addressed to [subscriptionId].
   void receiveBinary(String subscriptionId, Uint8List payload) {
-    routes[subscriptionId]?.receiveBinary(payload);
+    _routes[subscriptionId]?.receiveBinary(payload);
   }
 
   /// Whether a binary route exists for [subscriptionId].
-  bool hasRoute(String subscriptionId) => routes.containsKey(subscriptionId);
+  bool hasRoute(String subscriptionId) => _routes.containsKey(subscriptionId);
 
   /// Marks the connection up and (re)starts every live registration.
   /// Already-registered ones are not re-bootstrapped.
   void restore() {
     connected = true;
-    for (final registration in registrations.toList()) {
+    for (final registration in _registrations.toList()) {
       registration.start();
     }
   }
@@ -377,8 +380,8 @@ class OwnedSubscriptions {
   void disconnected() {
     connected = false;
     generation += 1;
-    routes.clear();
-    for (final registration in registrations) {
+    _routes.clear();
+    for (final registration in _registrations) {
       registration.disconnected();
     }
   }
@@ -386,7 +389,8 @@ class OwnedSubscriptions {
   /// Releases every registration.
   Future<void> close() async {
     await Future.wait<void>(<Future<void>>[
-      for (final registration in registrations.toList()) registration.release(),
+      for (final registration in _registrations.toList())
+        registration.release(),
     ]);
   }
 
@@ -408,7 +412,7 @@ class OwnedSubscriptions {
       request: request,
       requestFailed: requestFailed,
     );
-    registrations.add(registration);
+    _registrations.add(registration);
     registration.start();
     return registration.handle;
   }

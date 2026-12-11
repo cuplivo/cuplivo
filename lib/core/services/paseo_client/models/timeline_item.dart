@@ -14,6 +14,8 @@
 /// * Enum fields keep the raw wire string when unrecognised (e.g. a future
 ///   tool status), exposing [isKnown] flags rather than inventing a mapping.
 
+library;
+
 import 'json_wire.dart';
 
 /// Mutable counters threaded through tolerant parsing.
@@ -201,7 +203,7 @@ sealed class ToolCallDetail {
               wireStringList(m['filePaths']).isEmpty && m['filePaths'] is! List
               ? null
               : wireStringList(m['filePaths']),
-          webResults: wireList(m['webResults'], _WebSearchResult.fromWire),
+          webResults: wireList(m['webResults'], WebSearchResult.fromWire),
           annotations: m['annotations'] is List
               ? wireStringList(m['annotations'])
               : null,
@@ -263,13 +265,13 @@ sealed class ToolCallDetail {
   }
 }
 
-class _WebSearchResult {
-  const _WebSearchResult({required this.title, required this.url});
+class WebSearchResult {
+  const WebSearchResult({required this.title, required this.url});
   final String title;
   final String url;
-  factory _WebSearchResult.fromWire(Object? v) {
+  factory WebSearchResult.fromWire(Object? v) {
     final m = wireMap(v);
-    return _WebSearchResult(
+    return WebSearchResult(
       title: wireString(m['title']),
       url: wireString(m['url']),
     );
@@ -353,7 +355,7 @@ class ToolSearchDetail extends ToolCallDetail {
   final String query;
   final String? content;
   final List<String>? filePaths;
-  final List<_WebSearchResult> webResults;
+  final List<WebSearchResult> webResults;
   final List<String>? annotations;
   final int? numFiles;
   final int? numMatches;

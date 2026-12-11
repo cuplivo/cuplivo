@@ -70,11 +70,15 @@ const Duration kSyncServerDataDeadline = Duration(minutes: 30);
 /// [kSyncDataDeadline]. Past the sum of those two with no frame published, no
 /// legitimate beat can still be making progress.
 ///
-/// The backstop still does its job — a session wedged where no single await is
-/// the one hanging (a local apply inside a transaction, a store write behind a
-/// stuck queue) publishes nothing, so the window closes it and the pair's
-/// single-flight lock and the provider's busy set are released. It is checked by
-/// the initiator's round timer and by the answering side's sweep.
+/// The backstop still has a job: a session that went quiet *between* beats — a
+/// peer that vanished after its hello, a reply that was never sent — publishes
+/// nothing, and the window releases the pair's single-flight lock and the
+/// provider's busy set. It is checked by the initiator's round timer and by the
+/// answering side's sweep. The answering sweep spares a beat in flight: that
+/// beat carries its own admission, and a handler inside a transaction is the one
+/// state a rule phrased as silence cannot judge. A transfer that runs long
+/// publishes a frame per file (the blob pull and the workspace walk both do), so
+/// it is never silent in the first place.
 ///
 /// `syncSessionStalled` is the one predicate both reads share, so "no progress
 /// for the window" cannot be implemented twice.

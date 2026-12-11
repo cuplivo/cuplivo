@@ -22375,4 +22375,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String pluginCreatorHttpHosts(String hosts) {
     return 'Reaches: $hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => 'Plugin creator';
+
+  @override
+  String get pluginCreatorRowSubtitle =>
+      'Let the assistant write, try and install plugins';
 }

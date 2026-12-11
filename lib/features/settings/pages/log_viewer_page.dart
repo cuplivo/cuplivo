@@ -2148,6 +2148,7 @@ Color _contextSourceColor(BuildContext context, ContextSource source) {
       return colors.success;
     case ContextSource.instructionInjection:
     case ContextSource.skills:
+    case ContextSource.pluginCreator:
     case ContextSource.workspace:
       return colors.warning;
     case ContextSource.searchPrompt:
@@ -2172,6 +2173,8 @@ String _contextSourceLabel(AppLocalizations l10n, ContextSource source) {
       return l10n.contextLogSourceInstructionInjection;
     case ContextSource.skills:
       return l10n.contextUsageBucketSkills;
+    case ContextSource.pluginCreator:
+      return l10n.pluginCreatorRowTitle;
     case ContextSource.workspace:
       return l10n.contextUsageBucketWorkspace;
     case ContextSource.worldBook:

@@ -6467,5 +6467,7 @@
   "pluginCreatorTry": "Dene",
   "pluginCreatorInstall": "Cuplivo'ya yükle",
   "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",
-  "pluginCreatorHttpHosts": "Eriştiği adresler: {hosts}"
+  "pluginCreatorHttpHosts": "Eriştiği adresler: {hosts}",
+  "pluginCreatorRowTitle": "Eklenti oluşturma",
+  "pluginCreatorRowSubtitle": "Asistan eklenti yazar, dener ve kurar"
 }

@@ -380,11 +380,15 @@ class MessageGenerationService {
       conversationId: currentConversation?.id,
       workspaceContext: workspaceContext,
     );
+    final addedCreator = await messageBuilderService.injectPluginCreatorPrompt(
+      apiMessages,
+      assistant,
+    );
 
     messageBuilderService.appendWorldBookAfterPrompt(
       apiMessages,
       afterWorldBook,
-      afterNewSection: addedWorkspace || addedSkills,
+      afterNewSection: addedWorkspace || addedSkills || addedCreator,
     );
 
     final mcpRouteSnapshot = await generationController.captureMcpToolRoutes(

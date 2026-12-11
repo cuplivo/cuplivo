@@ -38831,6 +38831,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reaches: {hosts}'**
   String pluginCreatorHttpHosts(String hosts);
+
+  /// Title of the Local tools switch that gives the assistant the plugin-creator tools and prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin creator'**
+  String get pluginCreatorRowTitle;
+
+  /// Subtitle of the plugin creator switch: it writes a plugin, dry-runs it and installs it after approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Let the assistant write, try and install plugins'**
+  String get pluginCreatorRowSubtitle;
 }
 
 class _AppLocalizationsDelegate

@@ -6467,5 +6467,7 @@
   "pluginCreatorTry": "Попробовать",
   "pluginCreatorInstall": "Установить в Cuplivo",
   "pluginCreatorReplaces": "Заменит установленную версию {version}",
-  "pluginCreatorHttpHosts": "Обращается к: {hosts}"
+  "pluginCreatorHttpHosts": "Обращается к: {hosts}",
+  "pluginCreatorRowTitle": "Создание плагинов",
+  "pluginCreatorRowSubtitle": "Помощник пишет, проверяет и устанавливает плагины"
 }

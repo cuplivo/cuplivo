@@ -21088,6 +21088,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String pluginCreatorHttpHosts(String hosts) {
     return '会访问：$hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => '插件创造';
+
+  @override
+  String get pluginCreatorRowSubtitle => '让助手写、试、装插件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -42174,6 +42180,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String pluginCreatorHttpHosts(String hosts) {
     return '会访问：$hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => '插件创造';
+
+  @override
+  String get pluginCreatorRowSubtitle => '让助手写、试、装插件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63328,4 +63340,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String pluginCreatorHttpHosts(String hosts) {
     return '會存取：$hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => '外掛創作';
+
+  @override
+  String get pluginCreatorRowSubtitle => '讓助手寫、試、裝外掛';
 }

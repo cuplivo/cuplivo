@@ -6449,5 +6449,7 @@
   "pluginCreatorTry": "4cd00e843eeae0a6e634e88c386929f54bb177aa078b2bdfae19d9c0d1995d8c",
   "pluginCreatorInstall": "5a42bf621c654aa6e462616cd2c7440a719321fadb558b9b6462e645e5f96e89",
   "pluginCreatorReplaces": "76cb0c094177cab7eb7a9b718206ccfdbb4284400ef0fc1c3767d0584b7407a4",
-  "pluginCreatorHttpHosts": "9cedb79c83adabe60894c04c4c4c79c6793f575ddb02e3d0c5303419138e32c7"
+  "pluginCreatorHttpHosts": "9cedb79c83adabe60894c04c4c4c79c6793f575ddb02e3d0c5303419138e32c7",
+  "pluginCreatorRowTitle": "56b95242fe84d53b89b272d1600c2e3a71f509c83d430b766755340c810161e3",
+  "pluginCreatorRowSubtitle": "38638e38d693f4d68958f7393463e834f5b9c7810855464b280f6298dcbeb088"
 }

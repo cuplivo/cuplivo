@@ -338,8 +338,8 @@
 
 | | |
 |---|---|
-| 状态 | **设计稿已出**（2026-12-11，[`creator-tools.md`](creator-tools.md)）；未写码。四个工具＝`plugin_new`（新建）/ `plugin_write`（写文件）/ `plugin_try`（试一下）/ `plugin_install`（装进 Cuplivo），一份约 760 tokens 的提示，草稿在 `<appData>/plugin-drafts/` 绝不进列表；Lua 时代的 `creator-mode.md` 作废 |
-| 下一步 | 先定开关的 UI（本地工具列表那一行长什么样）→ 按 `creator-tools.md` §7 的顺序落地：草稿与写文件 → 试跑（一次性运行时 + 拍平 + 10 秒 kill）→ 安装卡 → 开关与提示注入 |
+| 状态 | **已完成**（2026-12-11）。四个工具＝`plugin_new`（新建）/ `plugin_write`（写文件）/ `plugin_try`（试一下）/ `plugin_install`（装进 Cuplivo），一份 3 080 字符 / ≈770 tokens 的提示，草稿在 `<appData>/plugin-drafts/` 绝不进列表；设计见 [`creator-tools.md`](creator-tools.md)。提交：草稿与服务层、试跑与拍平、安装与卡、开关与提示（本提交） |
+| 下一步 | 无（等用户 build 后的验收；开关行由既有的 `_LocalToolRow` 决定） |
 | 验收 | 关着时上下文里没有任何 creator 提示；打开后 AI 能新建一个只含 `plugin.json` + `main.js` 的插件并通过 E1 装上 |
 | 出处 | `rounds/decisions.md` U-Creator；`docs/design/plugin-system/creator-mode.md`（旧版） |
 

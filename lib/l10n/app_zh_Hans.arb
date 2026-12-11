@@ -7953,5 +7953,7 @@
   "pluginCreatorTry": "试一下",
   "pluginCreatorInstall": "装进 Cuplivo",
   "pluginCreatorReplaces": "会替换已安装的 {version}",
-  "pluginCreatorHttpHosts": "会访问：{hosts}"
+  "pluginCreatorHttpHosts": "会访问：{hosts}",
+  "pluginCreatorRowTitle": "插件创造",
+  "pluginCreatorRowSubtitle": "让助手写、试、装插件"
 }

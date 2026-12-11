@@ -28877,5 +28877,13 @@
         "type": "String"
       }
     }
+  },
+  "pluginCreatorRowTitle": "Plugin creator",
+  "@pluginCreatorRowTitle": {
+    "description": "Title of the Local tools switch that gives the assistant the plugin-creator tools and prompt."
+  },
+  "pluginCreatorRowSubtitle": "Let the assistant write, try and install plugins",
+  "@pluginCreatorRowSubtitle": {
+    "description": "Subtitle of the plugin creator switch: it writes a plugin, dry-runs it and installs it after approval."
   }
 }

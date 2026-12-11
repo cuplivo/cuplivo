@@ -22750,4 +22750,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String pluginCreatorHttpHosts(String hosts) {
     return 'Обращается к: $hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => 'Создание плагинов';
+
+  @override
+  String get pluginCreatorRowSubtitle =>
+      'Помощник пишет, проверяет и устанавливает плагины';
 }

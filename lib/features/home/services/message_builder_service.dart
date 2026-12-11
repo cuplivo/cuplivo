@@ -53,6 +53,8 @@ import '../../../core/models/assistant_regex.dart';
 import '../../../core/utils/multimodal_input_utils.dart';
 import '../../../utils/assistant_regex.dart';
 import '../../../utils/markdown_media_sanitizer.dart';
+import '../../plugins/creator/plugin_creator_prompt.dart';
+import 'local_tools_service.dart';
 import 'ocr_service.dart';
 import 'assistant_tool_history.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
@@ -2380,6 +2382,25 @@ class MessageBuilderService {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Inject the plugin-creator instructions while the assistant's creator
+  /// switch is on.
+  ///
+  /// Read from the assistant on every request rather than cached: turning the
+  /// switch off removes the block from the next request, and the handler refuses
+  /// a creator call remembered from history (see `LocalToolsService`).
+  Future<bool> injectPluginCreatorPrompt(
+    List<Map<String, dynamic>> apiMessages,
+    Assistant? assistant,
+  ) async {
+    if (!LocalToolsService.pluginCreatorEnabled(assistant)) return false;
+    _appendToSystemMessage(
+      apiMessages,
+      pluginCreatorPrompt,
+      source: ContextSource.pluginCreator,
+    );
+    return true;
   }
 
   /// Scan once and inject the activated entries at their chosen positions.

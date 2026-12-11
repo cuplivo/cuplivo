@@ -21690,4 +21690,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String pluginCreatorHttpHosts(String hosts) {
     return '접속 대상: $hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => '플러그인 제작';
+
+  @override
+  String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성·시험·설치합니다';
 }

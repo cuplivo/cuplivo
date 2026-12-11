@@ -6467,5 +6467,7 @@
   "pluginCreatorTry": "試一下",
   "pluginCreatorInstall": "裝進 Cuplivo",
   "pluginCreatorReplaces": "會替換已安裝的 {version}",
-  "pluginCreatorHttpHosts": "會存取：{hosts}"
+  "pluginCreatorHttpHosts": "會存取：{hosts}",
+  "pluginCreatorRowTitle": "外掛創作",
+  "pluginCreatorRowSubtitle": "讓助手寫、試、裝外掛"
 }

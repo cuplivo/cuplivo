@@ -22488,4 +22488,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String pluginCreatorHttpHosts(String hosts) {
     return 'Eriştiği adresler: $hosts';
   }
+
+  @override
+  String get pluginCreatorRowTitle => 'Eklenti oluşturma';
+
+  @override
+  String get pluginCreatorRowSubtitle =>
+      'Asistan eklenti yazar, dener ve kurar';
 }

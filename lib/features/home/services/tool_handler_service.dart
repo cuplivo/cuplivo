@@ -50,6 +50,9 @@ import '../../subagent/services/subagent_rules.dart'
         delegationBlockedFor,
         isSubagentConversation;
 import '../../subagent/services/subagent_target.dart';
+import '../../plugins/creator/plugin_creator_service.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../plugins/providers/plugin_provider.dart';
 import 'ask_user_interaction_service.dart';
 import 'built_in_tool_names.dart';
 import 'local_tools_service.dart';
@@ -759,11 +762,38 @@ class ToolHandlerService {
     final workspaceTools = workspaceContext == null ? null : _workspaceTools();
     final askUserEnabled =
         assistant?.localToolIds.contains(LocalToolNames.askUser) ?? false;
+    // The creator prompt and the four tool cards are localized; the tools
+    // themselves return English lines, like every other tool here.
+    final creatorLocale =
+        Localizations.maybeLocaleOf(contextProvider)?.toLanguageTag() ?? 'en';
 
     return (name, args, {toolCallId}) async {
       final permission = permissionFor(name, toolCallId);
       Future<Object?> execute() async {
         try {
+          // The creator kit is four tool names behind one local switch. It does
+          // not go through `LocalToolsService` (which maps one id to one
+          // handler) and, for install, it never goes through `authorize`:
+          // `plugin_install` asks the user itself, so a conversation with full
+          // access still gets a card.
+          if (PluginCreatorToolNames.all.contains(name)) {
+            final creatorAssistant = assistant;
+            if (!LocalToolsService.pluginCreatorEnabled(creatorAssistant)) {
+              throw const ToolPermissionException(
+                'tool_disabled',
+                'Plugin creator tools are off for this assistant.',
+              );
+            }
+            return await PluginCreatorService(
+              provider: contextProvider.read<PluginProvider>(),
+              approvals: approvalService,
+              assistantId: creatorAssistant!.id,
+              conversationId: conversationId,
+              toolCallId: toolCallId,
+              locale: creatorLocale,
+            ).handle(name, args);
+          }
+
           if (name == LocalToolNames.generateImage) {
             final imageContext = RequestImageContext.current;
             final declarations = RequestToolDeclarations.current;

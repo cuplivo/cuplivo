@@ -82,6 +82,10 @@ abstract final class BuiltInToolCatalog {
 
     for (final name in LocalToolNames.all) {
       if (name == GenerateImageTool.name) continue;
+      // The creator switch is four tools behind one id; its schemas are added
+      // by `buildToolDefinitions`, and there is no single catalog definition to
+      // default to.
+      if (name == LocalToolNames.pluginCreator) continue;
       if (!LocalToolsService.isAvailableOnThisPlatform(name)) continue;
       out.add(
         BuiltInToolCatalogEntry(

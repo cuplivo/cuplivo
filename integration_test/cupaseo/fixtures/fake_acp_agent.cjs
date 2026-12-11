@@ -27,11 +27,19 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   }
   const { id, method, params } = message;
 
-  // Response to our own session/request_permission.
+  // Response to our own session/request_permission. The ACP SDK
+  // resolves request_permission with {outcome:{outcome:"selected",
+  // optionId}}, and the daemon forwards that value as the JSON-RPC
+  // result — so both scopes are read (run 48840691618: the round-trip
+  // completed but the first version read only result.outcome.
+  // optionId and echoed "unknown"; the daemon's metrics showed
+  // permission_resolved=1 while the Dart side waited on
+  // 'permission-result:allow_once').
   if (id !== undefined && method === undefined && pendingPermissions.has(id)) {
     const done = pendingPermissions.get(id);
     pendingPermissions.delete(id);
-    done(message.result ?? {});
+    const result = message.result ?? {};
+    done(result.outcome ?? result);
     return;
   }
   if (id === undefined) return;
@@ -82,8 +90,8 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       };
       if (text.includes("__permission__")) {
         const permissionId = `perm-${Date.now()}`;
-        pendingPermissions.set(permissionId, (result) => {
-          const optionId = result?.outcome?.optionId ?? "unknown";
+        pendingPermissions.set(permissionId, (outcome) => {
+          const optionId = outcome?.optionId ?? "unknown";
           respond(`permission-result:${optionId}`);
         });
         send({

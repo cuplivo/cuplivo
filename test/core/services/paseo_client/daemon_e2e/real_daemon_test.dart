@@ -249,13 +249,21 @@ void main() {
       );
 
       final replica = result.subscription.replica;
-      await _pollFor('permission-result:allow_once in replica', () async {
-        final hit = replica.rows
+      // The fake ACP echoes the selected optionId into its next
+      // chunk ("permission-result:<optionId>"). The daemon-side
+      // outcome shape ({outcome:'selected', optionId}) is the ACP
+      // SDK's RequestPermissionResponse; the fixture reads both the
+      // nested and flat forms so this poll names the option the
+      // daemon actually selected, not a fixture-side guess.
+      await _pollFor('an assistant reply after the permission', () async {
+        final texts = replica.rows
             .map((e) => _entryText(e.item))
             .whereType<String>()
-            .where((t) => t.contains('permission-result:allow_once'))
+            .where((t) => t.startsWith('permission-result:'))
             .toList();
-        return hit.isEmpty ? null : hit.first;
+        return texts.isEmpty ? null : texts.first;
+      }).then((reply) {
+        expect(reply, 'permission-result:allow_once');
       });
       await api.waitForIdle(agentId: agent.id);
     }, timeout: const Timeout(Duration(minutes: 3)));

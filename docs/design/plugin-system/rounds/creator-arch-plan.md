@@ -29,18 +29,18 @@
 只在 `WorkspaceFileAccess.resolve` 的两处 `authorize`（`workspace_file_access.dart:64-69,83-88`）加同一个判据：
 
 ```dart
-bool needsApproval(ResolvedPath r) {
+bool needsApproval(ResolvedPath r, {required bool write}) {
   if (r.zone == WorkspaceZone.outside) return true;       // 原规则，原样保留
-  if (r.zone != WorkspaceZone.plugins) return false;
+  if (!write || r.zone != WorkspaceZone.plugins) return false;
   final rel = WorkspacePaths.relativeToHostRoot(paths.pluginsHostDir!, r.hostPath);
   return rel == null || !(rel == '.drafts' || rel.startsWith('.drafts/'));
 }
 ```
 
-- 草稿（`.drafts/<draftId>/…`）免批准；已装 `<id>/` 的任何文件调用（读、写、列、搜）都批准——按“已装代码必批准”的字面执行。若实测读也弹卡太吵，把 `write &&` 加回判据即可，仍是一处；默认按必批准。
+- 草稿读写都免批准；已装 `<id>/` 的**读**免批准（`read_file`、`list_dir`、`glob`、`grep`），**写**（`write_file`、`edit_file`）必批准。判据里的 `write` 就是 `resolve(..., write: true)` 带来的，不需要新参数。
 - install 仍走 `plugin_install` 自己的卡片，不进这条。
 - `_checkZones` 再加一条写拒绝：`/plugins` 下除 `.drafts/<合法 draftId>/…` 与已装 `<id>/…` 之外的写（`.trash`、`.superseded`、`.sync-*`、`plugins` 根文件）一律 `path_outside`；与 skills 的 `.bundled-` 保留前缀同一形状。
-- 不误伤 outside：新判据只是 OR 的一项；outside 仍由原 `needed` 分支触发，sandboxed 的 `path_outside` 拒绝在 `_checkZones`（`:100-105`）完全没动。测试矩阵：native outside 仍问、sandbox outside 仍拒、workspace 读写不问、草稿读写不问、已装读写都问。
+- 不误伤 outside：新判据只是 OR 的一项；outside 仍由原 `needed` 分支触发，sandboxed 的 `path_outside` 拒绝在 `_checkZones`（`:100-105`）完全没动。测试矩阵：native outside 仍问、sandbox outside 仍拒、workspace 读写不问、草稿读写不问、已装读不问、已装写必问。
 - 判草稿要用解析后的 host 相对路径（`relativeToHostRoot`），不能用模型字符串，避免 `..`/符号链接绕过。
 
 ### 4. 重载
@@ -57,43 +57,38 @@ bool needsApproval(ResolvedPath r) {
 - `plugin_new` 返回值里的路径改成实际的 `<modelPluginsDir>/.drafts/<draftId>`：`ToolHandlerService` 已有 `workspaceContext`，创建 `PluginCreatorService` 时把 `ctx.paths.modelPluginsDir` 传进去即可（`tool_handler_service.dart:787`）；不再拼 `plugin-drafts/...`。
 - `plugin_try` 的 `readFile` 从固定 4 文件白名单改成“draft 根内任意相对路径”（含 containment 检查）；manifest 的 entry/ui 由它自己决定。
 - `plugin.json` 不再在每次写时校验：`write_file` 写原样，`plugin_try` 与 `plugin_install` 负责报错。`PluginDrafts.write`、`allowedPaths`、64 KB/256 KB/6 文件上限一起删除（它们是封闭子集的产物）。
-- 提示词改这几处（`plugin_creator_prompt.dart`）：`19-21` 的 workflow 改为 `plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install`；删掉“Only plugin_install asks the user”，改成“安装、以及访问已装插件代码，都会问”；`30` 的 try 限制保留；新增一句“草稿在 `/plugins/.drafts/<draftId>`，已装代码在 `/plugins/<id>`，读写已装代码都会弹卡”。
+- 提示词改这几处（`plugin_creator_prompt.dart`）：`19-21` 的 workflow 改为 `plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install`；删掉“Only plugin_install asks the user”，改成“安装与写已装插件代码会问；读已装代码不问”；`30` 的 try 限制保留；新增一句“草稿在 `/plugins/.drafts/<draftId>`，已装代码在 `/plugins/<id>`，写已装代码会弹卡”。
 - UI：`chat_message_widget.dart:590-593,643-646` 删除 write 的图标/文案分支；`pluginCreatorWrite` 从 7 个 ARB 删除并 `flutter gen-l10n`；`plugin_creator_tools_test` 的“四个工具”改成“三个”。
 - 新增 l10n：`pluginCodeChanged`、`pluginReload`（英文 + 其余 6 个 locale），同样走 gen-l10n 与 `translate.py check`。
 
 ## 分步提交
 
-### Step 1｜草稿搬到 plugins 根下（不涉及 zone）
+### Commit 1｜Step 1 + 2：草稿迁移 + `plugins` zone（一个提交）
 
-- 改：`app_directories.dart`（删 `getPluginDraftsDirectory`）、`plugin_provider.dart:174-184`（root = `<plugins>/.drafts`）、`plugin_drafts.dart` 文档与根假设。
-- 验收：`PluginDrafts` 的既有测试 + 新断言“草稿在 `.drafts` 下、`PluginCatalog.scan()` 看不到它、`refresh()` 不列它”；手工确认 `plugin_new` 返回的路径可被现有 `plugin_write` 写。
-- 已有测试：`plugin_drafts_test` 用注入 root，预期不改；`plugin_creator_install_test` 若断言 `plugin-drafts/` 字符串需更新。
+- 改（草稿）：`app_directories.dart`（删 `getPluginDraftsDirectory`）、`plugin_provider.dart:174-184`（root = `<plugins>/.drafts`）、`plugin_drafts.dart` 文档与根假设。
+- 改（zone）：`workspace_runtime.dart:6`、`workspace_paths.dart`（可选参数、`guestPlugins`、`modelPluginsDir`、映射、分类、`toModelPath`、`isWritableZone`、`mounts` 不含它）、`workspace_tools_service.dart` 的 `linkFor`/`_pathVocab`。
+- 验收：`PluginDrafts` 的既有测试 + 新断言“草稿在 `.drafts` 下、`PluginCatalog.scan()` 看不到它、`refresh()` 不列它”；新测试 `workspace_paths_plugins_test.dart`：有根时 `/plugins/<id>/main.js` → host `<plugins>/<id>/main.js`、zone plugins；无根时 `/plugins` 抛 `PathResolutionException`；`/workspace` 解析不变；`mounts` 里没有 plugins。
+- 已有测试：`plugin_drafts_test` 用注入 root，预期不改；`plugin_creator_install_test` 若断言 `plugin-drafts/` 字符串需更新；`workspace_paths_test` 的精确 `mounts` 列表在无根时不变，其余构造点因参数可选零改动。
 
-### Step 2｜`plugins` zone 进 `WorkspacePaths`
-
-- 改：`workspace_runtime.dart:6`、`workspace_paths.dart`（可选参数、`guestPlugins`、`modelPluginsDir`、映射、分类、`toModelPath`、`isWritableZone`、`mounts` 不含它）、`workspace_tools_service.dart` 的 `linkFor`/`_pathVocab`。
-- 验收：新测试 `workspace_paths_plugins_test.dart`：有根时 `/plugins/<id>/main.js` → host `<plugins>/<id>/main.js`、zone plugins；无根时 `/plugins` 抛 `PathResolutionException`；`/workspace` 解析不变；`mounts` 里没有 plugins。
-- 已有测试：`workspace_paths_test` 的精确 `mounts` 列表在无根时不变；其余构造点因参数可选零改动。
-
-### Step 3｜未绑工作区的创作上下文 + 批准判据
+### Commit 2｜Step 3：未绑工作区的创作上下文 + 批准判据（单独提交）
 
 - 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`）、`workspace_file_access.dart`（`needsApproval` + 保留路径拒绝）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
-- 验收：新 `plugin_creator_unbound_test.dart`：无 workspace、开关开 → 定义含 `read_file`/`write_file`/`edit_file`/`glob`、不含 `shell`；`write_file` 写 `/plugins/.drafts/d-…/main.js` 成功且 `DenyApproval.calls == 0`；读或写 `/plugins/<id>/main.js` 在 `DenyApproval` 下都是 `approval_denied` 且文件未变；开关关 → 无 `/plugins`。`workspace_permissions_test` 追加上述矩阵。
+- 验收：新 `plugin_creator_unbound_test.dart`：无 workspace、开关开 → 定义含 `read_file`/`write_file`/`edit_file`/`glob`、不含 `shell`；`write_file` 写 `/plugins/.drafts/d-…/main.js` 成功且 `DenyApproval.calls == 0`；**读** `/plugins/<id>/main.js` 成功且 `calls == 0`；**写**它 `approval_denied`、`calls == 1` 且文件未变；开关关 → 无 `/plugins`。`workspace_permissions_test` 追加上述矩阵。
 - 已有测试：`skills_only_context_test` 不变；`workspace_tools_service_test` 可能因新增 branch 需要补 fake；这是最容易碰 wiring 的一步。
 
-### Step 4｜删 `plugin_write`，收敛提示词与 l10n
+### Commit 3｜Step 4：删 `plugin_write`，收敛提示词与 l10n
 
 - 改：`plugin_creator_tools.dart:59-92` 与 `all`、`plugin_creator_service.dart:49,92-108`、`plugin_creator_prompt.dart:19-21`、`chat_message_widget.dart`、7 个 ARB + 生成文件、`plugin_creator_tools_test`。
 - 验收：`LocalToolsService.buildToolDefinitions` 对开关键返回 3 个 schema；prompt 不再含 `plugin_write`，且仍含三个保留工具名；“Never use”预算仍 < 4000 字符；`translate.py check` 通过。
 - 已有测试：`plugin_creator_tools_test` 的 hasLength(4)、prompt 工具名遍历需改；`plugin_creator_service` 的 write 用例删除；`plugin_drafts_test` 在 Step 1/3 后重写。
 
-### Step 5｜install 停运行时，改代码后显式重载
+### Commit 4｜Step 5：install 停运行时，改代码后显式重载
 
 - 改：`plugin_provider.dart`（`_afterInstall` 里 stop + 清主题；去掉 `modified` 的 update 条件；新增 `reloadCode(id)`）、`workspace_tools_service.dart`（写成功后回调 `onPluginCodeChanged`）、`tool_handler_service.dart:78-95`（把回调接到 `PluginProvider`）、`plugin_list_view.dart`/`plugin_detail_page.dart`（`modified` 时显示“重载”）、ARB。
 - 验收：用 fake client/pool 断言 install 后 `stop` 被调一次；`edit_file` 写已装 `main.js` 后 `stop` **未**被调而 `isModified` 为 true；点 `reloadCode` 后 `stop` 被调、下一次 `render` 读到新内容（fake runtime 记录 load 次数）；安装后旧主题不再生效。
 - 已有测试：`plugin_provider_asset_bytes_test` 等 provider 测试需注入 fake client；`plugin_creator_install_test` 断言 install 后的 stop；`plugin_web_client_test` 不需改。
 
-### Step 6｜端到端锁住 A，补文档
+### Commit 5｜Step 6：端到端锁住 A，补文档
 
 - 改：新 `test/features/plugins/plugin_creator_path_region_test.dart`（无 workspace 全流程：`plugin_new` → `write_file` 写 `plugin.json`/`main.js` → `plugin_try` → `plugin_install` → `edit_file` 改已装代码（批准）→ `reloadCode` → 新 render）；`docs/design/plugin-system/creator-mode.md`、`creator-tools.md` 改成三工具与 `/plugins` 路径；round 记录补一句“A 已选”。
 - 验收：`dart analyze --fatal-infos lib test`；`dart format`；`flutter test test/features/plugins test/core/services/workspace test/core/services/plugins`；本地化 gate。不跑全量 `flutter build`。

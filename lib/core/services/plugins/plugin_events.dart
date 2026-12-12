@@ -24,6 +24,8 @@ class PluginUsageEvent {
     required this.cacheReadTokens,
     required this.cacheWriteTokens,
     required this.totalTokens,
+    this.userText,
+    this.assistantText,
   });
 
   final DateTime at;
@@ -40,6 +42,51 @@ class PluginUsageEvent {
   final int cacheReadTokens;
   final int cacheWriteTokens;
   final int totalTokens;
+
+  /// The content tier. Both are null for every event that is not delivered
+  /// with the `chat.read` grant; the payload method is the one place that
+  /// decides whether they may cross the bridge.
+  final String? userText;
+  final String? assistantText;
+
+  /// The event as the page receives it.
+  ///
+  /// Kept content-free unless [withContent] is true *and* this round actually
+  /// carried both texts: a missing user message never becomes a lie in the
+  /// payload, and a plugin cannot widen its grant by asking for the object.
+  Map<String, Object?> toPayload({required bool withContent}) {
+    final payload = <String, Object?>{
+      'at': at.millisecondsSinceEpoch,
+      'provider': <String, Object?>{'id': providerId, 'name': providerName},
+      'model': modelId == null
+          ? null
+          : <String, Object?>{'id': modelId, 'name': modelName ?? modelId},
+      'assistant': assistantId == null
+          ? null
+          : <String, Object?>{
+              'id': assistantId,
+              'name': assistantName ?? assistantId,
+            },
+      'conversation': <String, Object?>{
+        'id': conversationId,
+        'title': conversationTitle,
+      },
+      'usage': <String, Object?>{
+        'input': inputTokens,
+        'output': outputTokens,
+        'cacheRead': cacheReadTokens,
+        'cacheWrite': cacheWriteTokens,
+        'total': totalTokens,
+      },
+    };
+    if (withContent && userText != null && assistantText != null) {
+      payload['content'] = <String, Object?>{
+        'user': userText,
+        'assistant': assistantText,
+      };
+    }
+    return payload;
+  }
 }
 
 /// Process-wide fan-out for plugin events.
@@ -57,7 +104,11 @@ class PluginEvents {
   Stream<PluginUsageEvent> get generated => _controller.stream;
 
   /// Called from the one place an assistant message becomes durable.
-  void emitMessage(ChatMessage message, {Conversation? conversation}) {
+  void emitMessage(
+    ChatMessage message, {
+    Conversation? conversation,
+    String? userText,
+  }) {
     if (message.role != 'assistant') return;
     final usage = message.finishUsage ?? message.tokenUsage;
     if (!usage.hasReportedTokens) return;
@@ -82,6 +133,8 @@ class PluginEvents {
         cacheReadTokens: cacheRead,
         cacheWriteTokens: usage.cacheWriteTokens,
         totalTokens: usage.totalTokens,
+        userText: userText,
+        assistantText: message.content,
       ),
     );
   }

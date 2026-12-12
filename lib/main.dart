@@ -109,6 +109,7 @@ import 'core/services/chat/chat_service.dart';
 import 'core/providers/sync_provider.dart';
 import 'features/home/services/context_usage_service.dart';
 import 'core/services/model_catalog/model_catalog_service.dart';
+import 'core/services/model_spec/model_spec_resolver.dart';
 import 'core/services/recycle/recycle_service.dart';
 import 'core/services/business_state_reloader.dart';
 import 'core/services/app_exit_flush.dart';
@@ -1230,6 +1231,17 @@ class MyApp extends StatelessWidget {
                           WidgetsBinding.instance.platformDispatcher.locale)
                       .toLanguageTag(),
               providerNameOf: (id) => settings.providerConfigs[id]?.name,
+              modelNameOf: (providerId, modelId) {
+                final config = settings.providerConfigs[providerId];
+                if (config == null) return null;
+                try {
+                  return ModelSpecResolver.instance
+                      .spec(config, modelId)
+                      .displayName;
+                } catch (_) {
+                  return null;
+                }
+              },
               assistantNameOf: (id) {
                 for (final assistant in assistants.assistants) {
                   if (assistant.id == id) return assistant.name;

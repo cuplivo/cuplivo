@@ -54,6 +54,7 @@ class _PluginFooterSlotState extends State<PluginFooterSlot> {
         renderer: host,
         pluginIds: ids,
         slot: widget.slot,
+        revision: provider.generatedRevision,
         refreshSeconds: {
           for (final summary in provider.installed)
             if (summary.slotRefreshSeconds[widget.slot] != null)

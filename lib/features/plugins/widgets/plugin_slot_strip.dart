@@ -17,12 +17,16 @@ class PluginSlotStrip extends StatelessWidget {
     this.slot = 'chat.footer',
     this.onAsk,
     this.refreshSeconds = const <String, int>{},
+    this.revision = 0,
   });
 
   final PluginRenderer renderer;
   final List<String> pluginIds;
   final String slot;
   final GenUiAskHandler? onAsk;
+
+  /// Bumped when a host event arrived; each slot asks its plugin again.
+  final int revision;
 
   /// Per-plugin cadence, from the manifest. A plugin that is absent renders
   /// once, which is the right default for a static strip.
@@ -49,6 +53,7 @@ class PluginSlotStrip extends StatelessWidget {
           pluginId: pluginIds[index],
           slot: slot,
           onAsk: onAsk,
+          revision: revision,
           refreshSeconds: refreshSeconds[pluginIds[index]],
         ),
       );

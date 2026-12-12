@@ -22370,4 +22370,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginCreatorRowSubtitle =>
       'Let the assistant write, simulate and install plugins';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      'At the end of each reply it receives this round\'s token counts, provider/model/assistant names and conversation title; never the message text.';
+
+  @override
+  String get pluginConsentGeneratedContent =>
+      'Because it can also read chats, it additionally receives this round\'s user message and reply text.';
 }

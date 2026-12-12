@@ -31,7 +31,7 @@ backgroundIntervalSeconds / http / tools / settings`，以及安装时一次的�
 
 | 能力 | 强制点 | 谁要 |
 | --- | --- | --- |
-| `chat.read` | 只给计数与用量，不给正文 | cpl-token-ratio、cpl-new-words |
+| `chat.read` | 读到本轮正文与逐条用量（仅在内容档事件里出现）。早先口径“只给计数与用量，不给正文”保留为决策历史，**本轮由 U-Usage 取代** | cpl-token-ratio、cpl-new-words |
 | `chat.write` | 拦截每次过同一钩子，可拒可改写 | cpl-qqbot |
 | `events` | 白名单事件名，未列出的不投递 | 全部 |
 | `notify` | 走现有 `NotificationService` | cpl-personal-track |

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'plugin_catalog.dart';
 import 'plugin_capability_gate.dart';
 import 'plugin_data_store.dart';
+import 'plugin_events.dart';
 import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
@@ -76,6 +79,17 @@ class PluginWebClient implements PluginRenderer {
 
   final void Function(String pluginId, String message)? log;
 
+  /// How long a generated event waits for company before one `evaluate`.
+  static const Duration eventFlushDelay = Duration(milliseconds: 500);
+
+  /// The cap on one `evaluate`; a burst still costs one call.
+  static const int eventBatchLimit = 32;
+
+  /// The cap on one plugin's pending queue; the oldest is dropped first.
+  static const int eventQueueLimit = 256;
+
+  static const Duration eventTimeout = Duration(seconds: 2);
+
   late final PluginRuntimePool _pool;
 
   PluginRuntimePool get pool => _pool;
@@ -93,13 +107,24 @@ class PluginWebClient implements PluginRenderer {
   }) async {
     final target = slot ?? op;
     await _pool.acquire(pluginId);
-    return _pool.during(pluginId, () async {
-      final runtime = _runtimes[pluginId];
-      if (runtime == null) {
-        throw StateError('plugin $pluginId has no runtime');
+    _rendering[pluginId] = (_rendering[pluginId] ?? 0) + 1;
+    try {
+      return await _pool.during(pluginId, () async {
+        final runtime = _runtimes[pluginId];
+        if (runtime == null) {
+          throw StateError('plugin $pluginId has no runtime');
+        }
+        return runtime.render(slot: target, inputs: inputs);
+      });
+    } finally {
+      final remaining = (_rendering[pluginId] ?? 1) - 1;
+      if (remaining <= 0) {
+        _rendering.remove(pluginId);
+      } else {
+        _rendering[pluginId] = remaining;
       }
-      return runtime.render(slot: target, inputs: inputs);
-    });
+      unawaited(_flushEvents(pluginId));
+    }
   }
 
   /// Runs one plugin draft once and returns what it drew.
@@ -220,19 +245,123 @@ class PluginWebClient implements PluginRenderer {
     await _pool.acquire(pluginId);
   }
 
+  /// Delivers one generated event to a live page.
+  ///
+  /// False means there is no page to deliver to; the caller must not invent a
+  /// runtime just for an event. The event is queued rather than evaluated now:
+  /// one batch per 500 ms keeps a burst from becoming a call per generation,
+  /// and a render already in flight gets to finish first.
+  bool deliverGenerated(
+    String pluginId,
+    PluginUsageEvent event, {
+    required bool withContent,
+  }) {
+    if (!_pool.isLive(pluginId) || !_runtimes.containsKey(pluginId)) {
+      _runtimes.remove(pluginId);
+      _eventQueues.remove(pluginId);
+      _eventTimers.remove(pluginId)?.cancel();
+      return false;
+    }
+    final queue = _eventQueues.putIfAbsent(
+      pluginId,
+      () => <Map<String, Object?>>[],
+    );
+    if (queue.length >= eventQueueLimit) {
+      queue.removeAt(0);
+      _droppedEvents[pluginId] = (_droppedEvents[pluginId] ?? 0) + 1;
+    }
+    queue.add(<String, Object?>{
+      'event': 'generated',
+      'payload': event.toPayload(withContent: withContent),
+    });
+    _scheduleEventFlush(pluginId);
+    return true;
+  }
+
+  bool isLive(String pluginId) =>
+      _pool.isLive(pluginId) && _runtimes.containsKey(pluginId);
+
+  void _scheduleEventFlush(String pluginId) {
+    if (_eventTimers.containsKey(pluginId)) return;
+    _eventTimers[pluginId] = Timer(eventFlushDelay, () {
+      _eventTimers.remove(pluginId);
+      unawaited(_flushEvents(pluginId));
+    });
+  }
+
+  Future<void> _flushEvents(String pluginId) async {
+    if ((_rendering[pluginId] ?? 0) > 0) return;
+    final runtime = _runtimes[pluginId];
+    final queue = _eventQueues[pluginId];
+    if (!_pool.isLive(pluginId)) {
+      _runtimes.remove(pluginId);
+      _eventQueues.remove(pluginId);
+      _droppedEvents.remove(pluginId);
+      return;
+    }
+    if (runtime == null || queue == null || queue.isEmpty) return;
+
+    final take = queue.length < eventBatchLimit
+        ? queue.length
+        : eventBatchLimit;
+    final batch = queue.take(take).toList(growable: false);
+    queue.removeRange(0, take);
+    final dropped = _droppedEvents.remove(pluginId) ?? 0;
+    final payload = jsonEncode(<String, Object?>{
+      'events': batch,
+      'dropped': dropped,
+    });
+    try {
+      await runtime.view
+          .evaluate('__cuplivo.emitBatch(${jsonEncode(payload)});')
+          .timeout(eventTimeout);
+      _eventFailures.remove(pluginId);
+    } catch (error) {
+      final failures = (_eventFailures[pluginId] ?? 0) + 1;
+      _eventFailures[pluginId] = failures;
+      log?.call(pluginId, 'event delivery failed: $error');
+      if (failures >= 2) {
+        _eventQueues.remove(pluginId);
+        _droppedEvents.remove(pluginId);
+        _eventTimers.remove(pluginId);
+        await stop(pluginId);
+        return;
+      }
+    }
+    if (queue.isNotEmpty) _scheduleEventFlush(pluginId);
+  }
+
   /// One plugin's page is going away: dropped by the pool, disabled, or
   /// uninstalled. The catalog entry stays; only the engine goes.
   Future<void> stop(String pluginId) async {
+    _eventTimers.remove(pluginId)?.cancel();
+    _eventQueues.remove(pluginId);
+    _droppedEvents.remove(pluginId);
+    _eventFailures.remove(pluginId);
+    _rendering.remove(pluginId);
     _runtimes.remove(pluginId);
     await _pool.release(pluginId);
   }
 
   Future<void> dispose() async {
+    for (final timer in _eventTimers.values) {
+      timer.cancel();
+    }
+    _eventTimers.clear();
+    _eventQueues.clear();
+    _droppedEvents.clear();
+    _eventFailures.clear();
+    _rendering.clear();
     _runtimes.clear();
     await _pool.dispose();
   }
 
   final _runtimes = <String, PluginWebRuntime>{};
+  final _eventQueues = <String, List<Map<String, Object?>>>{};
+  final _eventTimers = <String, Timer>{};
+  final _droppedEvents = <String, int>{};
+  final _eventFailures = <String, int>{};
+  final _rendering = <String, int>{};
 
   Future<Object> _create(String pluginId) async {
     final entry = await catalog.read(pluginId);

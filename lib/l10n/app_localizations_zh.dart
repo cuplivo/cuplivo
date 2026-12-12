@@ -21090,6 +21090,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      '每次回复结束时，会把这一轮的 token 用量、供应商/模型/助手名称与会话标题发给它；不含消息正文。';
+
+  @override
+  String get pluginConsentGeneratedContent => '同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -42178,6 +42185,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      '每次回复结束时，会把这一轮的 token 用量、供应商/模型/助手名称与会话标题发给它；不含消息正文。';
+
+  @override
+  String get pluginConsentGeneratedContent => '同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63334,4 +63348,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginCreatorRowSubtitle => '讓助手撰寫、模擬並安裝外掛';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      '每次回覆結束時，會把這一輪的 token 用量、供應商/模型/助手名稱與對話標題傳給它；不含訊息內文。';
+
+  @override
+  String get pluginConsentGeneratedContent => '同時授權讀取聊天，因此還會收到這一輪的使用者訊息與回覆內文。';
 }

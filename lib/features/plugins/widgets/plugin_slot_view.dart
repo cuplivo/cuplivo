@@ -32,12 +32,17 @@ class PluginSlotView extends StatefulWidget {
     this.onAsk,
     this.refreshSeconds,
     this.inputs = const <String, Object?>{},
+    this.revision = 0,
   });
 
   final PluginRenderer host;
   final String pluginId;
   final String slot;
   final GenUiAskHandler? onAsk;
+
+  /// Changes when the host says the plugin has new data; the slot asks again
+  /// without remounting, so a footer updates on the next frame.
+  final int revision;
 
   /// The plugin's declared refresh cadence, in seconds; null means "render
   /// once". A countdown or a running total is stale the moment it is drawn, so
@@ -71,7 +76,8 @@ class PluginSlotViewState extends State<PluginSlotView> {
   void didUpdateWidget(PluginSlotView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.pluginId != widget.pluginId ||
-        oldWidget.slot != widget.slot) {
+        oldWidget.slot != widget.slot ||
+        oldWidget.revision != widget.revision) {
       reload();
     }
     if (oldWidget.refreshSeconds != widget.refreshSeconds) {

@@ -28930,5 +28930,13 @@
   "pluginCreatorRowSubtitle": "Let the assistant write, simulate and install plugins",
   "@pluginCreatorRowSubtitle": {
     "description": "Subtitle of the plugin creator switch: it writes a plugin, simulates it and installs it after approval."
+  },
+  "pluginConsentGeneratedBasic": "At the end of each reply it receives this round's token counts, provider/model/assistant names and conversation title; never the message text.",
+  "@pluginConsentGeneratedBasic": {
+    "description": "Consent line when a plugin asks for events and usage: what a generated event carries, and that it has no message text."
+  },
+  "pluginConsentGeneratedContent": "Because it can also read chats, it additionally receives this round's user message and reply text.",
+  "@pluginConsentGeneratedContent": {
+    "description": "Consent line added when the same plugin also holds chat.read: the content tier includes this round's message text."
   }
 }

@@ -6,18 +6,20 @@ import 'dart:convert';
 /// be able to choose its own protocol, and a change here is the only way the
 /// wire shape moves.
 ///
-/// The shim does three things and nothing else:
+/// The shim does four things and nothing else:
 ///
 /// - exposes `cuplivo.*` as promises over one string channel (`CuplivoBridge`),
 /// - answers `__cuplivo.render(id, slot, inputsJson)` by calling the page's own
 ///   `render(slot, inputs)` and posting the tree back,
+/// - exposes `cuplivo.on(name, fn)` and `__cuplivo.emitBatch(json)` for the
+///   host's one-way event channel; registration is one `events.subscribe` call,
 /// - keeps a call id so a reply can be matched to the call that asked.
 ///
 /// It deliberately has no network, no storage and no DOM helpers: those are host
 /// calls (`cuplivo.store`, `cuplivo.http`), and every one of them passes the
 /// capability gate on the Dart side. A page that overwrites `window.cuplivo`
 /// only breaks itself — the host never trusts what the page sends back.
-const int shimVersion = 1;
+const int shimVersion = 2;
 
 /// The event a page hears when its panel becomes visible.
 ///
@@ -114,7 +116,7 @@ const String pluginWebShim = r'''
     }
   }, 50);
 
-  // A host call resolves with its value and rejects with its error, so plugin
+  // One host call resolves with its value and rejects with its error, so plugin
   // code reads like ordinary async JavaScript and a refusal is a thrown Error
   // rather than a silently undefined value.
   function call(op, payload) {
@@ -127,11 +129,31 @@ const String pluginWebShim = r'''
     return withTimeout(request, op);
   }
 
+  // Host -> page events. Registration is one host call (`events.subscribe`),
+  // so a denial is a rejected promise the plugin can show; delivery is local,
+  // which keeps one event from costing a host round trip.
+  var listeners = {};
+
   window.cuplivo = {
     // Resolves once the platform bridge is usable; every call below waits for
     // it on its own, so a page only needs this to order its own startup.
     ready: readyPromise,
     log: function (message) { return call('log', { message: String(message) }); },
+    on: function (name, fn) {
+      if (typeof fn !== 'function') {
+        return Promise.reject(new Error('cuplivo.on needs a function'));
+      }
+      var event = String(name);
+      return call('events.subscribe', { event: event })
+        .then(function (grant) {
+          if (!listeners[event]) listeners[event] = [];
+          listeners[event].push(fn);
+          return function () {
+            var index = listeners[event].indexOf(fn);
+            if (index >= 0) listeners[event].splice(index, 1);
+          };
+        });
+    },
     store: function (op, key, value) {
       return call('store', { op: op, key: key, value: value });
     },
@@ -175,6 +197,34 @@ const String pluginWebShim = r'''
         report(tree ? { ok: true, source: String(tree) } : { ok: false, error: 'render() returned nothing' });
       } catch (error) {
         report({ ok: false, error: String(error && error.message ? error.message : error) });
+      }
+    },
+    // Dart -> JS: one batch of host events. The payload is a JSON string so
+    // plugin data never becomes a JS expression. A batch has its own envelope
+    // (`events`, `dropped`) because a dropped oldest event is a fact the page
+    // can show without inventing one.
+    emitBatch: function (json) {
+      var batch;
+      try {
+        batch = JSON.parse(json || '{}');
+      } catch (error) {
+        console.error('cuplivo: malformed event batch', error);
+        return;
+      }
+      var items = batch.events || [];
+      var dropped = Number(batch.dropped) || 0;
+      for (var i = 0; i < items.length; i++) {
+        var item = items[i] || {};
+        var handlers = listeners[item.event] || [];
+        var payload = item.payload;
+        if (dropped > 0 && payload && typeof payload === 'object') payload.dropped = dropped;
+        for (var j = 0; j < handlers.length; j++) {
+          try {
+            handlers[j](payload);
+          } catch (error) {
+            console.error('cuplivo: event handler failed', error);
+          }
+        }
       }
     }
   };

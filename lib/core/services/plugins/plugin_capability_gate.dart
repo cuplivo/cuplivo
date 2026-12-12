@@ -199,10 +199,30 @@ class PluginCapabilityGate {
       PluginCapabilities.chatWrite,
       _todo('chat.rewrite'),
     ),
-    'events.subscribe': PluginOperation(
-      PluginCapabilities.events,
-      _todo('events.subscribe'),
-    ),
+    'events.subscribe': PluginOperation(PluginCapabilities.events, (
+      payload,
+    ) async {
+      final event = payload['event']?.toString();
+      if (event != 'generated') {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'unknown event "${event ?? ''}"',
+        };
+      }
+      if (!manifest.has(PluginCapabilities.usage)) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'generated requires the "usage" capability',
+        };
+      }
+      return <String, Object?>{
+        'ok': true,
+        'result': <String, Object?>{
+          'event': event,
+          'content': manifest.has(PluginCapabilities.chatRead),
+        },
+      };
+    }),
     'notify.show': PluginOperation(
       PluginCapabilities.notify,
       _todo('notify.show'),

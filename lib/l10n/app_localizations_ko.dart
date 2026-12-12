@@ -21690,4 +21690,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성, 시뮬레이션 및 설치하도록 허용';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      '매 응답이 끝날 때 이번 토큰 사용량, 공급자/모델/도우미 이름과 대화 제목을 받습니다. 메시지 본문은 받지 않습니다.';
+
+  @override
+  String get pluginConsentGeneratedContent =>
+      '채팅 읽기 권한도 있으므로 이번 사용자 메시지와 응답 본문도 함께 받습니다.';
 }

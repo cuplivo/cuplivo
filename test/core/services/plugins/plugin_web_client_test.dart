@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_events.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
@@ -40,6 +42,7 @@ final class FakeWebView implements PluginWebView {
   final documents = <String>[];
   final scripts = <String>[];
   bool disposed = false;
+  bool failBatches = false;
 
   Future<Object?> Function(Object? message)? _handler;
   void Function(String script)? onEvaluate;
@@ -64,6 +67,9 @@ final class FakeWebView implements PluginWebView {
 
   @override
   Future<void> evaluate(String script) async {
+    if (failBatches && script.contains('__cuplivo.emitBatch')) {
+      throw StateError('the page is stuck');
+    }
     scripts.add(script);
     onEvaluate?.call(script);
   }
@@ -174,6 +180,165 @@ void main() {
     );
     expect(html, contains('<script></script>'));
     expect(html, contains('Content-Security-Policy'));
+  });
+
+  test(
+    'a generated event is batched into one emitBatch for a live page',
+    () async {
+      final root = await Directory.systemTemp.createTemp('event_client_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-page'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-page',
+          'name': 'Page',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['events', 'usage'],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"ok\\")"; }',
+      );
+
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async => view,
+      );
+      await client.render('cpl-page');
+      final event = PluginUsageEvent(
+        at: DateTime(2026, 12, 13),
+        providerId: 'deepseek',
+        providerName: 'DeepSeek',
+        modelId: 'deepseek-v3',
+        modelName: 'DeepSeek V3',
+        assistantId: 'a1',
+        assistantName: '默认助手',
+        conversationId: 'c1',
+        conversationTitle: '周报草稿',
+        inputTokens: 40,
+        outputTokens: 20,
+        cacheReadTokens: 60,
+        cacheWriteTokens: 5,
+        totalTokens: 125,
+        userText: '写周报',
+        assistantText: '好的',
+      );
+
+      expect(
+        client.deliverGenerated('cpl-page', event, withContent: false),
+        isTrue,
+      );
+      await Future<void>.delayed(
+        PluginWebClient.eventFlushDelay + const Duration(milliseconds: 150),
+      );
+
+      final batches = view.scripts
+          .where((script) => script.contains('__cuplivo.emitBatch'))
+          .toList();
+      expect(batches, hasLength(1));
+      expect(batches.single, contains('generated'));
+      expect(batches.single, isNot(contains('content')));
+
+      expect(
+        client.deliverGenerated('cpl-page', event, withContent: true),
+        isTrue,
+      );
+      await Future<void>.delayed(
+        PluginWebClient.eventFlushDelay + const Duration(milliseconds: 150),
+      );
+      final contentBatch = view.scripts
+          .where((script) => script.contains('__cuplivo.emitBatch'))
+          .last;
+      expect(contentBatch, contains('content'));
+
+      expect(
+        client.deliverGenerated('missing', event, withContent: false),
+        isFalse,
+      );
+    },
+  );
+
+  test('two failed event batches stop the plugin runtime', () async {
+    final root = await Directory.systemTemp.createTemp('event_failure_test');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final catalogRoot = Directory(p.join(root.path, 'plugins'));
+    final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-page'));
+    await pluginDir.create(recursive: true);
+    await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'schema': 1,
+        'id': 'cpl-page',
+        'name': 'Page',
+        'description': 'test',
+        'version': '1.0.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'capabilities': ['events', 'usage'],
+      }),
+    );
+    await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+      'function render() { return "root = Text(text=\\"ok\\")"; }',
+    );
+
+    final view = FakeWebView();
+    answerWith(view, 'root = Text(text="ok")');
+    final client = PluginWebClient(
+      catalog: PluginCatalog(directory: catalogRoot),
+      storeRoot: (_) => p.join(root.path, 'store'),
+      mountView: (_) async => view,
+    );
+    await client.render('cpl-page');
+    view.failBatches = true;
+    final event = PluginUsageEvent(
+      at: DateTime(2026, 12, 13),
+      providerId: 'deepseek',
+      providerName: 'DeepSeek',
+      modelId: 'deepseek-v3',
+      modelName: 'DeepSeek V3',
+      assistantId: 'a1',
+      assistantName: '默认助手',
+      conversationId: 'c1',
+      conversationTitle: '周报草稿',
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      totalTokens: 2,
+    );
+
+    expect(
+      client.deliverGenerated('cpl-page', event, withContent: false),
+      isTrue,
+    );
+    await Future<void>.delayed(
+      PluginWebClient.eventFlushDelay + const Duration(milliseconds: 150),
+    );
+    expect(client.isLive('cpl-page'), isTrue);
+
+    expect(
+      client.deliverGenerated('cpl-page', event, withContent: false),
+      isTrue,
+    );
+    await Future<void>.delayed(
+      PluginWebClient.eventFlushDelay + const Duration(milliseconds: 150),
+    );
+    expect(client.isLive('cpl-page'), isFalse);
+    expect(view.disposed, isTrue);
   });
 
   group('a creator draft', () {

@@ -92,6 +92,21 @@ class PluginConsentCard extends StatelessWidget {
               ],
             ),
           ),
+        if (capabilities.contains(PluginCapabilities.events) &&
+            capabilities.contains(PluginCapabilities.usage)) ...[
+          const SizedBox(height: 10),
+          Text(
+            l10n.pluginConsentGeneratedBasic,
+            style: theme.textTheme.bodySmall,
+          ),
+          if (capabilities.contains(PluginCapabilities.chatRead)) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.pluginConsentGeneratedContent,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ],
         if (modelRoles.isNotEmpty) ...[
           const SizedBox(height: 12),
           Row(

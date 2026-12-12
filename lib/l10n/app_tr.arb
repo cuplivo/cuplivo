@@ -6445,5 +6445,7 @@
   "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",
   "pluginCreatorHttpHosts": "Eriştiği adresler: {hosts}",
   "pluginCreatorRowTitle": "Eklenti oluşturma",
-  "pluginCreatorRowSubtitle": "Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver"
+  "pluginCreatorRowSubtitle": "Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver",
+  "pluginConsentGeneratedBasic": "Her yanıtın sonunda bu turun token sayıları, sağlayıcı/model/asistan adları ve sohbet başlığı iletilir; mesaj metni iletilmez.",
+  "pluginConsentGeneratedContent": "Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir."
 }

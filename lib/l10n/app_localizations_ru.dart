@@ -22746,4 +22746,12 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pluginCreatorRowSubtitle =>
       'Позволить ассистенту писать, симулировать и устанавливать плагины';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      'В конце каждого ответа плагин получает расход токенов, имена провайдера, модели и помощника и название беседы; текст сообщений — нет.';
+
+  @override
+  String get pluginConsentGeneratedContent =>
+      'Так как плагину разрешено читать чаты, он также получает текст сообщения пользователя и ответа за этот раунд.';
 }

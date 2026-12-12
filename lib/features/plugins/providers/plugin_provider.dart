@@ -38,6 +38,7 @@ class PluginProvider extends ChangeNotifier {
     this.llm,
     this.providerNameOf,
     this.assistantNameOf,
+    this.modelNameOf,
     this.localeOf,
   }) : _assets = assets ?? rootBundle.load;
 
@@ -53,6 +54,7 @@ class PluginProvider extends ChangeNotifier {
   /// reach into on its own. Null leaves the ids as they are.
   final String? Function(String providerId)? providerNameOf;
   final String? Function(String assistantId)? assistantNameOf;
+  final String? Function(String providerId, String modelId)? modelNameOf;
 
   /// Writes or removes the business row that tells a peer this plugin exists
   /// — the row is immediate; the folder travels on the next sync cycle. A
@@ -100,6 +102,16 @@ class PluginProvider extends ChangeNotifier {
   /// on every refresh, so a plugin installed mid-session starts receiving
   /// without waiting for a restart.
   List<String> _usageRecipients = const <String>[];
+
+  /// The subset of [_usageRecipients] that also holds `chat.read`: only these
+  /// get the content tier of a `generated` event.
+  Set<String> _contentRecipients = const <String>{};
+
+  /// Bumped when a usage event reached at least one live page, so footer slots
+  /// redraw without waiting for their own cadence.
+  int get generatedRevision => _generatedRevision;
+  int _generatedRevision = 0;
+
   StreamSubscription<PluginUsageEvent>? _eventsSub;
 
   /// One ledger per plugin, kept for the process lifetime: `PluginDataStore`
@@ -329,6 +341,7 @@ class PluginProvider extends ChangeNotifier {
     final directory = _directory;
     if (directory == null) return;
     final labelled = _withNames(event);
+    var delivered = false;
     for (final pluginId in _usageRecipients) {
       final ledger = _ledgerFor(pluginId);
       try {
@@ -338,6 +351,19 @@ class PluginProvider extends ChangeNotifier {
         // A plugin that cannot take the record must not break the others.
         debugPrint('plugin $pluginId: usage append failed: $failure');
       }
+      final client = _client;
+      if (client != null &&
+          client.deliverGenerated(
+            pluginId,
+            labelled,
+            withContent: _contentRecipients.contains(pluginId),
+          )) {
+        delivered = true;
+      }
+    }
+    if (delivered && !_disposed) {
+      _generatedRevision++;
+      notifyListeners();
     }
   }
 
@@ -347,17 +373,21 @@ class PluginProvider extends ChangeNotifier {
   /// renames itself whenever a provider or an assistant is renamed is not one.
   PluginUsageEvent _withNames(PluginUsageEvent event) {
     final provider = providerNameOf?.call(event.providerId);
+    final modelId = event.modelId;
+    final model = modelId == null
+        ? null
+        : modelNameOf?.call(event.providerId, modelId);
     final assistantId = event.assistantId;
     final assistant = assistantId == null
         ? null
         : assistantNameOf?.call(assistantId);
-    if (provider == null && assistant == null) return event;
+    if (provider == null && model == null && assistant == null) return event;
     return PluginUsageEvent(
       at: event.at,
       providerId: event.providerId,
       providerName: provider ?? event.providerName,
       modelId: event.modelId,
-      modelName: event.modelName,
+      modelName: model ?? event.modelName,
       assistantId: assistantId,
       assistantName: assistant ?? event.assistantName,
       conversationId: event.conversationId,
@@ -367,6 +397,8 @@ class PluginProvider extends ChangeNotifier {
       cacheReadTokens: event.cacheReadTokens,
       cacheWriteTokens: event.cacheWriteTokens,
       totalTokens: event.totalTokens,
+      userText: event.userText,
+      assistantText: event.assistantText,
     );
   }
 
@@ -661,14 +693,21 @@ class PluginProvider extends ChangeNotifier {
   /// only appears after the user opens Settings would miss this session.
   Future<void> _refreshUsageRecipients() async {
     final entries = await catalog.scan();
-    _usageRecipients = [
-      for (final entry in entries)
-        if (entry.manifest != null &&
-            entry.manifest!.has(PluginCapabilities.events) &&
-            entry.manifest!.has(PluginCapabilities.usage) &&
-            await catalog.isEnabled(entry.id))
-          entry.id,
-    ];
+    final usage = <String>[];
+    final content = <String>{};
+    for (final entry in entries) {
+      final manifest = entry.manifest;
+      if (manifest == null ||
+          !manifest.has(PluginCapabilities.events) ||
+          !manifest.has(PluginCapabilities.usage) ||
+          !await catalog.isEnabled(entry.id)) {
+        continue;
+      }
+      usage.add(entry.id);
+      if (manifest.has(PluginCapabilities.chatRead)) content.add(entry.id);
+    }
+    _usageRecipients = usage;
+    _contentRecipients = content;
   }
 
   Future<void> _prepare() {

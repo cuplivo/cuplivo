@@ -55,18 +55,55 @@ function fmtCountdown(seconds) {
 // The host writes one summary per day (a few dozen bytes); the footer reads only
 // that. Reading the day's detail records used to overflow the old kernel's
 // 64 KiB reply buffer once a user had enough of them.
+//
+// A generated event carries this round's numbers too. They are kept in memory
+// only: the durable record is the host's ledger, and the count in its summary
+// is what tells the next render whether the event is already in it. No event
+// means no write; a reload reads the ledger exactly as before.
+var pending = { input: 0, output: 0, cacheRead: 0, total: 0 };
+var lastLedgerCount = -1;
+
+function zeroPending() {
+  pending = { input: 0, output: 0, cacheRead: 0, total: 0 };
+}
+
+if (cuplivo && typeof cuplivo.on === 'function') {
+  cuplivo.on('generated', function (event) {
+    var usage = (event && event.usage) || {};
+    pending.input += Number(usage.input) || 0;
+    pending.output += Number(usage.output) || 0;
+    pending.cacheRead += Number(usage.cacheRead) || 0;
+    pending.total += Number(usage.total) || 0;
+  }).catch(function () {
+    // The host refuses events when the grant is missing; the ledger still
+    // renders, so a refusal only means "no live update".
+  });
+}
+
 async function todayTotals(clock) {
   var day = clock.localDate || '';
   var summary = await cuplivo.store('get', 'ledger/' + day + '.sum.json');
   if (summary && typeof summary === 'object') {
+    var count = Number(summary.count) || 0;
+    if (count > lastLedgerCount) {
+      // The host already folded this round into the ledger; adding the event
+      // here as well would count it twice.
+      lastLedgerCount = count;
+      zeroPending();
+    }
     return {
-      input: Number(summary.input) || 0,
-      output: Number(summary.output) || 0,
-      cacheRead: Number(summary.cacheRead) || 0,
-      total: Number(summary.total) || 0
+      input: (Number(summary.input) || 0) + pending.input,
+      output: (Number(summary.output) || 0) + pending.output,
+      cacheRead: (Number(summary.cacheRead) || 0) + pending.cacheRead,
+      total: (Number(summary.total) || 0) + pending.total
     };
   }
-  return { input: 0, output: 0, cacheRead: 0, total: 0 };
+  return {
+    input: pending.input,
+    output: pending.output,
+    cacheRead: pending.cacheRead,
+    total: pending.total
+  };
 }
 
 // The host says which language the app is showing (`clock().locale`); the

@@ -4679,7 +4679,26 @@ class ChatService extends ChangeNotifier {
     PluginEvents.instance.emitMessage(
       message,
       conversation: _conversationsCache[message.conversationId],
+      userText: _pluginUserTextFor(message),
     );
+  }
+
+  /// The user message this reply belongs to, when it is already in the cache.
+  ///
+  /// Content-tier events only travel with `chat.read`; a cache miss omits the
+  /// text rather than guessing, so the basic tier stays truthful.
+  String? _pluginUserTextFor(ChatMessage message) {
+    final messages = getMessages(message.conversationId);
+    if (messages.isEmpty) return null;
+    var index = messages.indexWhere((entry) => entry.id == message.id);
+    if (index < 0) index = messages.length;
+    for (var i = index - 1; i >= 0; i--) {
+      final candidate = messages[i];
+      if (candidate.role == 'user' && candidate.content.trim().isNotEmpty) {
+        return candidate.content;
+      }
+    }
+    return null;
   }
 
   Future<GenerationRun?> finalizeGenerationRunSilent({

@@ -22484,4 +22484,12 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get pluginCreatorRowSubtitle =>
       'Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver';
+
+  @override
+  String get pluginConsentGeneratedBasic =>
+      'Her yanıtın sonunda bu turun token sayıları, sağlayıcı/model/asistan adları ve sohbet başlığı iletilir; mesaj metni iletilmez.';
+
+  @override
+  String get pluginConsentGeneratedContent =>
+      'Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir.';
 }

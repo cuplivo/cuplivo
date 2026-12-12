@@ -93,10 +93,9 @@ await runtime.view.evaluate('__cuplivo.emitBatch(${jsonEncode(jsonEncode(batch))
 - `cpl-token-ratio` 已经声明 `events`+`usage`+`storage`，也有 `data/ledger/**` 的 union 同步规则（`assets/plugins/builtin/cpl-token-ratio/plugin.json:17-23,35-48`）；它是唯一现成、能当天验证的消费者。
 - 它的页脚今天读宿主写的 `ledger/<day>.sum.json`（`main.js:58-70`），而宿主在 `PluginProvider._recordUsage` 里代写账本（`plugin_provider.dart:328-342`、`plugin_usage_ledger.dart:57-79`）。
 
-**迁移分两拍，不混在一次提交里：**
+**A4.1（已批，代码本次落地）**：通道 + 基础档 + `cpl-token-ratio` 注册 `cuplivo.on('generated', ...)`。宿主**继续**写 `plugin_usage_ledger`（`PluginUsageLedger` 不变）；插件只把这一轮的数字并进当前渲染的内存（`pending`，与宿主 `.sum.json` 的 `count` 对齐去重），**不落盘**。页脚由 `PluginProvider.generatedRevision` 驱动在下一帧重画，不等 30 s 定时器。
 
-1. **A4.1（本次设计的主体）**：通道 + 基础档 + `cpl-token-ratio` 注册 `cuplivo.on('generated', ...)`，先只做两件事：记录“收到最后一轮”的内存状态，和写一个 `data/last-event.json` 供调试；页脚仍读宿主账本，不改变任何数字。验收看事件真的到页面，而不是看账本。
-2. **A4.2**：把账本写者迁到插件（事件里已有完整一条记录），宿主停止为 `events`+`usage` 的插件 `append`，避免双写。`cpl-token-ratio` 的 `data/ledger/**` 形状不变，页脚/面板代码不改；宿主 `PluginUsageLedger` 只保留给“有 usage 没 events”的过渡插件，随后删除。**这一步才叫“换成自动统计”。**
+**A4.2（推后）**：插件自己写账本、宿主停写——但现在「只投 live runtime」意味着插件未加载时事件会丢，自己写账本反而缺段。先要有「没有运行时也不丢」的 append-only 收件箱（插件加载时 drain），再谈 A4.2。`.drafts`/ledger 形状不变，`PluginUsageLedger` 也先不动。
 
 `cpl-personal-track` 目前只有设计稿、没有样例目录（`assets/plugins/builtin` 下没有它）；它作为 A4.2 之后的第二个消费者，用基础档即可（不需要 `chat.read`）。
 
@@ -107,7 +106,7 @@ await runtime.view.evaluate('__cuplivo.emitBatch(${jsonEncode(jsonEncode(batch))
   - 基础档：**“每次回复结束时，会把这一轮的 token 用量、供应商/模型/助手名称和会话标题发给它；不含消息正文。”**
   - 内容档（同时有 `chat.read`）：**“同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。”**
 - 名称（供应商/模型/助手/会话标题）算标签，基础档就给；这是 U-Usage-3 的既定口径。若哪天认为标题算内容，把它移到内容档，基础档只给 id——但那会破坏面板可读性，不在本轮改。
-- `chat.read` 现在的标签是“读用量计数”（`plugin_capability_labels.dart:11`，`app_en.arb:28660`），内容档要改成“读本会话消息”；这是一次语义升级，必须和冻结表一起改。
+- `chat.read` 现在的标签仍是“读用量计数”（`plugin_capability_labels.dart:11`，`app_en.arb:28660`）；内容档由安装卡上新增的专门一行说明，标签改名另开一轮，避免把能力语义和文案混在一次提交里。
 - 事件本身不落盘、不进同步/备份；落盘是插件自己的 `storage`，沿用其同步规则（`cpl-token-ratio` 的 `data/ledger/**` 已经在 union 规则里）。
 
 ## 7. 验收（批准后写码时用）
@@ -118,10 +117,10 @@ await runtime.view.evaluate('__cuplivo.emitBatch(${jsonEncode(jsonEncode(batch))
 4. 加 `chat.read`：同一条事件多 `content`，且内容档以外没有这个键。
 5. 插件 handler 卡 5 s：生成结束照常返回；2 s 超时后批次丢弃，连续两次后运行时被停。
 6. 一次 render 在飞时连发 3 条：FIFO、render 完成后一次 `evaluate` 批次（≤32），顺序不变；不并发。
-7. `cpl-token-ratio`：A4.1 看到事件日志；A4.2 页脚数字仍对且不双写。
+7. `cpl-token-ratio`：发一条消息后页脚下一帧更新，插件不落盘；宿主账本仍是唯一持久化。
 8. 禁用插件/没有 live runtime：不投递，不新建页面。
 
-## 8. 需要你拍板的两点
+## 8. 决策（已定）
 
-1. **`chat.read` 的正文**：确认按 U-Usage-3 推翻 `r45-freeze-contract.md:34` 的“只给计数”旧表；否则内容档先不做，只上基础档。
-2. **A4.2 的账本写者**：确认宿主停写、`cpl-token-ratio` 自己写；这是“自动统计”的实质，但会动样例和 `PluginUsageLedger`，所以单列一拍。
+1. **`chat.read` 的正文**：按 U-Usage-3，内容档可以拿正文；`r45-freeze-contract.md` 的旧“只给计数”已标为被 U-Usage 取代（旧文保留）。
+2. **A4.2 的账本写者**：推后。判据是「没有运行时也不丢」的 append-only 收件箱；在那之前宿主继续写账本、插件不落盘。

@@ -38807,6 +38807,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Let the assistant write, simulate and install plugins'**
   String get pluginCreatorRowSubtitle;
+
+  /// Consent line when a plugin asks for events and usage: what a generated event carries, and that it has no message text.
+  ///
+  /// In en, this message translates to:
+  /// **'At the end of each reply it receives this round\'s token counts, provider/model/assistant names and conversation title; never the message text.'**
+  String get pluginConsentGeneratedBasic;
+
+  /// Consent line added when the same plugin also holds chat.read: the content tier includes this round's message text.
+  ///
+  /// In en, this message translates to:
+  /// **'Because it can also read chats, it additionally receives this round\'s user message and reply text.'**
+  String get pluginConsentGeneratedContent;
 }
 
 class _AppLocalizationsDelegate

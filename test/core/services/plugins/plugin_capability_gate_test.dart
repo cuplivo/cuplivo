@@ -119,6 +119,35 @@ void main() {
     expect(result['error'], contains('unknown call'));
   });
 
+  test('generated needs both events and usage, and reports content', () async {
+    final basic = await gateFor(const [
+      PluginCapabilities.events,
+      PluginCapabilities.usage,
+    ]).call('events.subscribe', {'event': 'generated'});
+    expect(basic['ok'], isTrue);
+    expect((basic['result']! as Map)['content'], isFalse);
+
+    final content = await gateFor(const [
+      PluginCapabilities.events,
+      PluginCapabilities.usage,
+      PluginCapabilities.chatRead,
+    ]).call('events.subscribe', {'event': 'generated'});
+    expect((content['result']! as Map)['content'], isTrue);
+
+    final noUsage = await gateFor(const [
+      PluginCapabilities.events,
+    ]).call('events.subscribe', {'event': 'generated'});
+    expect(noUsage['ok'], isFalse);
+    expect(noUsage['error'], contains('"usage" capability'));
+
+    final unknown = await gateFor(const [
+      PluginCapabilities.events,
+      PluginCapabilities.usage,
+    ]).call('events.subscribe', {'event': 'message.appended'});
+    expect(unknown['ok'], isFalse);
+    expect(unknown['error'], contains('unknown event'));
+  });
+
   test('every frozen capability has at least one kind behind it', () {
     final gate = gateFor(const []);
     final capabilities = gate.operations.values

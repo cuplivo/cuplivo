@@ -69,7 +69,11 @@ void main() {
     }
     // The footnote says what the user can do afterwards, not what the plugin is.
     expect(find.text(l10n.pluginConsentFootnote), findsOneWidget);
-    // No explanation prose: the capability lines are the whole list.
+    // events + usage gets the explicit generated-event sentence; no chat.read,
+    // so the content-tier sentence stays out.
+    expect(find.text(l10n.pluginConsentGeneratedBasic), findsOneWidget);
+    expect(find.text(l10n.pluginConsentGeneratedContent), findsNothing);
+    // No model-role prose on this card.
     expect(find.textContaining('含供应商'), findsNothing);
   });
 

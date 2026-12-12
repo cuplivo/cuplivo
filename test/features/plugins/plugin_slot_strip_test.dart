@@ -89,4 +89,27 @@ void main() {
     await tester.pump(const Duration(seconds: 61));
     expect(ticking.calls, settled);
   });
+
+  testWidgets('a revision re-asks the plugin without remounting', (
+    tester,
+  ) async {
+    final renderer = _TextRenderer();
+    Widget strip(int revision) => wrap(
+      PluginSlotStrip(
+        renderer: renderer,
+        pluginIds: const ['cpl-live'],
+        revision: revision,
+      ),
+    );
+
+    await tester.pumpWidget(strip(0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(renderer.calls, 1);
+
+    await tester.pumpWidget(strip(1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(renderer.calls, 2);
+  });
 }

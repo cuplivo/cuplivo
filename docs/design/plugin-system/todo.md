@@ -42,8 +42,8 @@
 
 | | |
 |---|---|
-| 状态 | 已批准（2026-12-13），代码未开始；设计见 [`rounds/u-events-a4.md`](rounds/u-events-a4.md) |
-| 下一步 | 只做 A4.1：shim `cuplivo.on`/`__cuplivo.emitBatch`、`PluginWebClient` 出站队列（render 在飞时排队、500 ms 合批、2 s 超时）、gate `events.subscribe`、provider 按 `events`+`usage` 投递；`cpl-token-ratio` 收到后只把这一轮数字并进当前渲染（内存），不落盘；宿主继续写 `plugin_usage_ledger`。A4.2 推后，判据是「没有运行时也不丢」的 append-only 收件箱方案 |
+| 状态 | A4.1 代码完成（2026-12-13），待 build 验收；A4.2 推后（判据见下）。设计见 [`rounds/u-events-a4.md`](rounds/u-events-a4.md) |
+| 下一步 | A4.1：验收 `cpl-token-ratio` 发一条消息后页脚下一帧更新、插件不落盘；A4.2 等「没有运行时也不丢」的 append-only 收件箱方案，暂不动 `plugin_usage_ledger` |
 | 验收 | 见设计 §7：基础档无正文且字段完整；缺 `usage`/`events` 不投；`chat.read` 才有 `content`；render 在飞时 FIFO；插件卡死 2 s 不拖慢生成；token-ratio 发一条消息后页脚下一帧更新，且插件不落盘 |
 | 出处 | [`rounds/u-events-a4.md`](rounds/u-events-a4.md)；[`rounds/u-usage-events-spec.md`](rounds/u-usage-events-spec.md)；`plugin_web_bridge.dart`；`plugin_events.dart`；`plugin_capability_gate.dart:202` |
 

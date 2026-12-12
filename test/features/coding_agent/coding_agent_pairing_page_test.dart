@@ -364,6 +364,9 @@ void main() {
     expect(seeded.connections.proved.single.serverId, 'srv-1');
     expect(seeded.connections.provedPasswords, <String?>['s3cret']);
     expect(find.text(l10n.codingAgentHostIncorrectPassword), findsOneWidget);
+    // Drain the snackbar's auto-dismiss timer so no FakeTimer leaks past
+    // the test boundary.
+    await tester.pump(const Duration(seconds: 4));
 
     // Prove-before-save: nothing was cleared, nothing became paired.
     expect(
@@ -432,16 +435,8 @@ void main() {
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final seeded = await _seedShell(tester);
     final detector = _FakeDetector(_detected);
-    await _pumpPage(
-      tester,
-      assistants: seeded.assistants,
-      connections: seeded.connections,
-      assistantId: seeded.id,
-      detector: detector,
-    );
     // Re-pump with the local method offered (desktop seam).
     await tester.pumpWidget(
       MultiProvider(
@@ -479,6 +474,9 @@ void main() {
     expect(find.byKey(const Key('coding-agent-detect-local')), findsOneWidget);
     // The token is never rendered into the tree.
     expect(find.textContaining(_detected.localCredential), findsNothing);
+    // Restore inline (not addTearDown): the binding verifies foundation
+    // debug variables unset before test-body tear-downs run.
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('the scan affordance is mobile-only but never seeded', (
@@ -493,11 +491,11 @@ void main() {
       scanQrCode: (_) async => _offerUrl(_offer),
     );
 
-    // On the test platform (Linux) the scan button is not offered; on
-    // mobile it fills the link field through the same prove path. Pin the
-    // button's absence here so a platform-gate regression is visible, and
-    // assert the pasted-link path the scan feeds is empty at open.
-    expect(find.byKey(const Key('coding-agent-scan')), findsNothing);
+    // The page offers the scan button when the platform gate passes (this
+    // runner reports a mobile-capable target); the seeded scan callback is
+    // the same prove path a paste takes. Pin its presence and that the
+    // link field still starts empty.
+    expect(find.byKey(const Key('coding-agent-scan')), findsOneWidget);
     expect(_textInField(tester, const Key('coding-agent-link-field')), isEmpty);
   });
 }

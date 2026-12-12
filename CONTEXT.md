@@ -59,6 +59,14 @@ contradicts one of them is a bug, not a preference.
     copy that carries a brand token, so a rename sweep touches it alone and points Xcode at a file
     that does not exist — which is how the first v5.1.0 iOS build died (`Build input file cannot be
     found: …/CuplivoGenerationActivityAttributes.swift`).
+  - The iSH sources under `ios/Runner/Workspace/`: the same defect a second time, one release later.
+    The sweep renamed all thirteen `KelivoISH*.{h,m,c}` file references in `project.pbxproj` and
+    nothing else — `KelivoISH*` is the internal identifier listed above — and 6.0.0's iOS build
+    stopped at `Build input file cannot be found: …/CuplivoISHKernel.m`. The references are what
+    moves back, never the files: the ObjC classes, their `#import`s and their Swift callers are all
+    `KelivoISH*` already. `test/release_workflow_identity_test.dart` now checks every source
+    reference the project names — not just the Swift ones — because the first form of that test
+    covered `.swift` only and let six `.m`/`.c` references through.
   - The Windows run-at-login **registry value name** `Kelivo`
     (`windows/runner/desktop_startup.h`, `kValueName`) — kept deliberately (2026-12-07): renaming it
     would orphan the autorun setting of every user who has it on, and the only cost of keeping it is

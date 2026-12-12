@@ -60,35 +60,45 @@ void main() {
     expect(produced.single, startsWith('cuplivo-'));
   });
 
-  test('every Swift file the Xcode project names exists on disk', () async {
-    // The identity sweep renamed the Live-Activity attributes reference in
-    // `project.pbxproj` and nothing else, so Xcode stopped at "Build input file
-    // cannot be found: …/CuplivoGenerationActivityAttributes.swift". The type,
-    // its file and every use of it are `Kelivo…` on purpose (the type name is
-    // the ActivityKit activity type), so the reference has to stay that too.
+  test('every source file the Xcode project names exists on disk', () async {
+    // Twice now an iOS build has died at the very end of a full Xcode build,
+    // because the identity sweep renamed a reference in `project.pbxproj` and
+    // left the file it names alone:
     //
-    // Rather than pin that one name, this checks the property that failed:
-    // every `X.swift` the project compiles must exist somewhere under `ios/`.
+    //   ios/Runner/CuplivoGenerationActivityAttributes.swift       (5.1.0)
+    //   ios/Runner/Workspace/CuplivoISH{Kernel,MountTarget}.m       (6.0.0)
+    //
+    // The first form of this test only collected `X.swift in Sources`
+    // comments, and the iSH sources are `.m`/`.c`, so the second one walked
+    // straight past it. This reads the file references instead — the `path =`
+    // Xcode resolves — and covers every source extension the Runner target
+    // carries, headers included: a reference to a header that is not there is
+    // the same half-rename, one build later.
     final project = await File(
       'ios/Runner.xcodeproj/project.pbxproj',
     ).readAsString();
 
     final named = RegExp(
-      r'([A-Za-z0-9_+]+\.swift) in Sources',
+      r'path = ([A-Za-z0-9_+.\-]+\.(?:swift|mm|cpp|cc|m|c|h));',
     ).allMatches(project).map((match) => match.group(1)!).toSet();
-    expect(named, isNotEmpty, reason: 'the project compiles Swift sources');
+    expect(named, isNotEmpty, reason: 'the project references sources');
 
     final onDisk = <String>{
       await for (final entity in Directory('ios').list(recursive: true))
-        if (entity is File && entity.path.endsWith('.swift'))
-          entity.uri.pathSegments.last,
+        if (entity is File) entity.uri.pathSegments.last,
     };
 
-    final missing = named.difference(onDisk).toList()..sort();
+    // Flutter writes the plugin registrant after `pub get`; it is not tracked.
+    final missing =
+        named
+            .where((name) => !name.startsWith('GeneratedPluginRegistrant.'))
+            .where((name) => !onDisk.contains(name))
+            .toList()
+          ..sort();
     expect(
       missing,
       isEmpty,
-      reason: 'the Xcode project names Swift files that do not exist',
+      reason: 'the Xcode project names source files that do not exist',
     );
   });
 }

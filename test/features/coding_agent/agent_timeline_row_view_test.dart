@@ -71,7 +71,16 @@ void main() {
       tester,
       const AssistantMessageItem(text: 'Here is the **answer**.'),
     );
-    expect(find.textContaining('answer'), findsWidgets);
+    // markstream renders into RichText spans; read plain text off the
+    // first markdown paragraph instead of matching widget data.
+    final rich = tester.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(AgentTimelineRowView),
+        matching: find.byType(RichText),
+      ),
+    );
+    final joined = rich.map((w) => w.text.toPlainText()).join('\n');
+    expect(joined, contains('answer'));
     expect(tester.takeException(), isNull);
   });
 

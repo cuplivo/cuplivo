@@ -57,7 +57,13 @@ class FakeDaemon {
       'payload': <String, dynamic>{
         'status': 'server_info',
         'serverId': 'srv-fake',
-        'features': <String, dynamic>{'wholeTurnTimeline': true},
+        'features': <String, dynamic>{
+          'ownedSubscriptions': true,
+          'timelineFreshnessCheck': true,
+          'wholeTurnTimeline': true,
+          'providerOptionControls': true,
+          'directorySync': true,
+        },
       },
     });
   }

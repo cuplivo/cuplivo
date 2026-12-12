@@ -443,8 +443,9 @@ void main() {
       );
     }
 
-    // One row, two regions: the tappable row and the action slot. y=6 sits above
-    // both the text and the top hairline, so what is sampled is surface only.
+    // One row, two regions: the tappable row and the action slot. y=6 is below
+    // the top hairline (y≈0–0.5) and above the label's text, so what is sampled
+    // is surface only.
     expect(height, greaterThan(10));
     final row = sample(24, 6);
     final action = sample(width - 24, 6);

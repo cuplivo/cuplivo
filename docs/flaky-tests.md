@@ -1271,3 +1271,19 @@ and `:227` (`on: push` → `on: pull_request`) keep the size moving;
 roots or read a body the plane just installed. The narrowness is the finding worth
 carrying: **the hazard is not "a write as a clock", it is "an equal-length write as a
 clock".**
+
+## 22. The `d12dc87ea` replay: one real tool-list omission and one load-only MCP case
+
+The plugin series replayed onto `d12dc87ea` (`v6.0.0`) produced two failures in a full run
+of **15 886 passed, 107 skipped, 2 failed**:
+
+- `built_in_tool_names_test` expected `LocalToolNames.all` to end at `interrupt`; the
+  merge kept master's list, while the plugin creator adds `plugin_creator` after it. The
+  expected list now carries `LocalToolNames.pluginCreator` in the same position as
+  `local_tools_service.dart:81`. This was the real omission.
+- `mcp_provider_stdio_test` › `workspace stdio on iOS moving a linked workspace reconnects
+  and missing folders fail` failed once in the loaded run. The file then passed **5/5**
+  standalone (46 cases each), so it is load-shaped, not a merge defect. The case has no
+  fixed sleep; it waits through `_waitFor`, a 10 ms poll bounded at 200 attempts (2 s).
+  Under a full suite that budget is what expires first. Recorded here rather than in
+  `.toolbridge/known-failures.json`, which is for platform claims proved at upstream's tip.

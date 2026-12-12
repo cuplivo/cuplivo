@@ -22085,6 +22085,113 @@ class AppLocalizationsEn extends AppLocalizations {
       'This relay host has no daemon password set: anyone holding the pairing link can control it. Set a password on the daemon.';
 
   @override
+  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+
+  @override
+  String get codingAgentWorkbenchNoAgents => 'No agents on this daemon yet.';
+
+  @override
+  String get codingAgentWorkbenchSelectAgent =>
+      'Select an agent to view its timeline.';
+
+  @override
+  String get codingAgentWorkbenchTimelineEmpty =>
+      'This agent has no messages yet.';
+
+  @override
+  String get codingAgentWorkbenchLoading => 'Loading…';
+
+  @override
+  String get codingAgentWorkbenchLoadFailed => 'Failed to load.';
+
+  @override
+  String get codingAgentWorkbenchRetry => 'Retry';
+
+  @override
+  String get codingAgentWorkbenchDisconnected =>
+      'Disconnected — showing the last loaded timeline.';
+
+  @override
+  String get codingAgentWorkbenchConnecting => 'Connecting…';
+
+  @override
+  String get codingAgentWorkbenchReasoning => 'Reasoning';
+
+  @override
+  String get codingAgentWorkbenchToolRunning => 'Running';
+
+  @override
+  String get codingAgentWorkbenchToolCompleted => 'Completed';
+
+  @override
+  String get codingAgentWorkbenchToolFailed => 'Failed';
+
+  @override
+  String get codingAgentWorkbenchToolCanceled => 'Canceled';
+
+  @override
+  String get codingAgentWorkbenchCompaction => 'Context compacted';
+
+  @override
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  ) {
+    return '$fromProvider → $toProvider';
+  }
+
+  @override
+  String codingAgentWorkbenchUnknownItem(String type) {
+    return 'Unsupported entry ($type)';
+  }
+
+  @override
+  String codingAgentWorkbenchImages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '1 image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchLoadOlder => 'Load earlier messages';
+
+  @override
+  String get codingAgentWorkbenchArchived => 'Archived';
+
+  @override
+  String codingAgentWorkbenchPendingPermissions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count permissions pending',
+      one: '1 permission pending',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchConnectionSettings => 'Connection settings';
+
+  @override
+  String get codingAgentWorkbenchStatusInitializing => 'Starting';
+
+  @override
+  String get codingAgentWorkbenchStatusIdle => 'Idle';
+
+  @override
+  String get codingAgentWorkbenchStatusRunning => 'Running';
+
+  @override
+  String get codingAgentWorkbenchStatusError => 'Error';
+
+  @override
+  String get codingAgentWorkbenchStatusClosed => 'Closed';
+
+  @override
   String get assistantHarnessRetry => 'Retry';
 
   @override

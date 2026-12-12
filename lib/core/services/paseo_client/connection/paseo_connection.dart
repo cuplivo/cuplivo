@@ -116,7 +116,7 @@ class PaseoConnection implements OwnedSubscriptionsHost {
        _requestIds = requestIdGenerator ?? RequestIdGenerator(),
        _livenessConfig = liveness,
        _connectTimeout = connectTimeout,
-       _onPushMessage = onPushMessage,
+       onPushMessage = onPushMessage,
        _onBinaryFrame = onBinaryFrame,
        _timerFactory = timerFactory ?? _defaultTimer,
        _now = now ?? DateTime.now {
@@ -163,7 +163,14 @@ class PaseoConnection implements OwnedSubscriptionsHost {
   final RequestIdGenerator _requestIds;
   final LivenessConfig _livenessConfig;
   final Duration _connectTimeout;
-  final void Function(Map<String, dynamic> message)? _onPushMessage;
+
+  /// The push-message sink. The constructor value is the initial sink;
+  /// state-layer owners rebind it once the typed api facade exists,
+  /// because `PaseoApi.handlePushMessage` cannot be named before the
+  /// connection it wraps. One owner at a time: writing replaces the
+  /// previous sink outright.
+  void Function(Map<String, dynamic> message)? onPushMessage;
+
   final void Function(Uint8List payload)? _onBinaryFrame;
   final Timer Function(Duration, void Function()) _timerFactory;
   final DateTime Function() _now;
@@ -591,7 +598,7 @@ class PaseoConnection implements OwnedSubscriptionsHost {
       owned.receive(message);
       return;
     }
-    _onPushMessage?.call(message);
+    onPushMessage?.call(message);
   }
 
   void _onServerInfo(PaseoServerInfo info) {

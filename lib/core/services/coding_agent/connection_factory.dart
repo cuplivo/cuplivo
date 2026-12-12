@@ -117,6 +117,13 @@ class CodingAgentConnectionFactory {
        // ignore: prefer_initializing_formals
        _attemptTimeout = attemptTimeout;
 
+  /// Where live push messages go. The workbench controller sets this to
+  /// its `PaseoApi.handlePushMessage` once a live connection exists (the
+  /// api cannot be named before the connection it wraps, so the binding
+  /// is a late slot rather than a constructor value). Cleared by the
+  /// owner when its surface goes away. Probes never read it.
+  void Function(Map<String, dynamic> message)? pushHandler;
+
   final CodingAgentHostSecretsStore _secrets;
   final HarnessTailcatTunnels? _tailcatTunnels;
   final LocalCodingAgentDaemonDetector _localDetector;
@@ -201,6 +208,7 @@ class CodingAgentConnectionFactory {
       clientId: _clientIdFactory(),
       auth: auth,
       clientInfo: const PaseoClientInfo(name: 'Cuplivo'),
+      onPushMessage: (message) => pushHandler?.call(message),
     );
   }
 

@@ -38298,6 +38298,171 @@ abstract class AppLocalizations {
   /// **'This relay host has no daemon password set: anyone holding the pairing link can control it. Set a password on the daemon.'**
   String get codingAgentHostRelayNoPasswordWarning;
 
+  /// Heading of the agents list in the coding-agent workbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get codingAgentWorkbenchAgentsTitle;
+
+  /// Empty state shown in the workbench agents list when the daemon reports no agents.
+  ///
+  /// In en, this message translates to:
+  /// **'No agents on this daemon yet.'**
+  String get codingAgentWorkbenchNoAgents;
+
+  /// Placeholder shown in the workbench timeline pane before an agent is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an agent to view its timeline.'**
+  String get codingAgentWorkbenchSelectAgent;
+
+  /// Empty state shown when the selected agent's timeline has no entries.
+  ///
+  /// In en, this message translates to:
+  /// **'This agent has no messages yet.'**
+  String get codingAgentWorkbenchTimelineEmpty;
+
+  /// Short loading indicator in the coding-agent workbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get codingAgentWorkbenchLoading;
+
+  /// Error text shown in the workbench when the directory or timeline fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load.'**
+  String get codingAgentWorkbenchLoadFailed;
+
+  /// Button that retries a failed workbench load.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get codingAgentWorkbenchRetry;
+
+  /// Banner shown in the workbench while the daemon connection is down; already-loaded rows stay visible.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected — showing the last loaded timeline.'**
+  String get codingAgentWorkbenchDisconnected;
+
+  /// Status shown in the workbench while the first connection to the daemon is being established.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get codingAgentWorkbenchConnecting;
+
+  /// Header of a collapsed reasoning entry in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get codingAgentWorkbenchReasoning;
+
+  /// Status label for a tool call that is still executing in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get codingAgentWorkbenchToolRunning;
+
+  /// Status label for a finished tool call in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get codingAgentWorkbenchToolCompleted;
+
+  /// Status label for a tool call that ended in an error in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get codingAgentWorkbenchToolFailed;
+
+  /// Status label for a canceled tool call in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get codingAgentWorkbenchToolCanceled;
+
+  /// Divider label shown where the daemon compacted the agent's context.
+  ///
+  /// In en, this message translates to:
+  /// **'Context compacted'**
+  String get codingAgentWorkbenchCompaction;
+
+  /// Divider showing a provider switch in the coding-agent timeline, from the old provider to the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'{fromProvider} → {toProvider}'**
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  );
+
+  /// Placeholder shown for a timeline entry type this app version does not know yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported entry ({type})'**
+  String codingAgentWorkbenchUnknownItem(String type);
+
+  /// Caption under a user message listing how many attached images it carries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image} other{{count} images}}'**
+  String codingAgentWorkbenchImages(int count);
+
+  /// Button at the top of the workbench timeline that fetches older entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Load earlier messages'**
+  String get codingAgentWorkbenchLoadOlder;
+
+  /// Chip shown on archived agents in the workbench agents list.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get codingAgentWorkbenchArchived;
+
+  /// Badge on an agent row in the workbench list showing how many permission requests wait for an answer (answers land in P4).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 permission pending} other{{count} permissions pending}}'**
+  String codingAgentWorkbenchPendingPermissions(int count);
+
+  /// Tooltip for the button that opens the coding-agent host connection settings from the workbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection settings'**
+  String get codingAgentWorkbenchConnectionSettings;
+
+  /// Status label for an agent that is still initializing on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting'**
+  String get codingAgentWorkbenchStatusInitializing;
+
+  /// Status label for an idle agent on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get codingAgentWorkbenchStatusIdle;
+
+  /// Status label for an agent currently executing a turn on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get codingAgentWorkbenchStatusRunning;
+
+  /// Status label for an agent that ended in an error on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get codingAgentWorkbenchStatusError;
+
+  /// Status label for a closed agent on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get codingAgentWorkbenchStatusClosed;
+
   /// Button that retries loading or connecting to DeepSeek Harness after a failure.
   ///
   /// In en, this message translates to:

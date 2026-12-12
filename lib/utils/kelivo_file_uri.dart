@@ -3,7 +3,7 @@ import 'package:path/path.dart' as p;
 /// Logical URI for managed app-local files.
 ///
 /// Wire form: `kelivo-file:///<root>/<relative...>`
-/// where `<root>` ∈ { upload, images, avatars, fonts }.
+/// where `<root>` ∈ { upload, images, avatars, fonts, drafts, generations }.
 ///
 /// Pure/lexical — no filesystem I/O (`dart:io` is forbidden). Roots are
 /// injected by the caller.

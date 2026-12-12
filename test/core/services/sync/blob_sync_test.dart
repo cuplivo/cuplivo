@@ -96,6 +96,19 @@ void main() {
     expect(isAllowedFileBlobUri('https://example.com/a.png'), isFalse);
   });
 
+  test('a generated picture is the chat picture, so its root is allowed', () {
+    // The Create section stores what it makes under `generations/<batch>/`, and
+    // an image message part references it by that URI — the picture in the chat
+    // *is* the generated file, so its bytes have to cross even though the create
+    // rows themselves do not travel yet.
+    expect(
+      isAllowedFileBlobUri('kelivo-file:///generations/batch-1/gen-1.png'),
+      isTrue,
+    );
+    // Drafts are the composer's device-local state; they stay out.
+    expect(isAllowedFileBlobUri('kelivo-file:///drafts/prompt.txt'), isFalse);
+  });
+
   test('build serves what it can and reports what it cannot', () async {
     final hasher = BlobFileHasher();
     final resolve = resolverFor(root);
@@ -193,6 +206,80 @@ void main() {
         'new-bytes',
       );
       expect(await staged.exists(), isFalse, reason: 'moved, not copied');
+    },
+  );
+
+  test(
+    'a generated picture travels: advertised, needed, then landed by its URI',
+    () async {
+      // The whole plane in one test, on the shape the chat actually holds: a
+      // message-part payload whose image URI points into the generations root.
+      const batch = 'batch-1';
+      const name = 'gen-1.png';
+      const uri = 'kelivo-file:///generations/batch-1/gen-1.png';
+      final bytes = utf8.encode('generated-png-bytes');
+      final senderFile = File('${root.path}/generations/$batch/$name');
+      await senderFile.parent.create(recursive: true);
+      await senderFile.writeAsBytes(bytes, flush: true);
+
+      final uris = kelivoFileUrisInRows([
+        {
+          'revision_id': 'rev-1',
+          'ordinal': 0,
+          'kind': 'image',
+          'payload': jsonEncode({'uri': uri, 'mime': 'image/png'}),
+        },
+      ]);
+      expect(uris, {uri});
+
+      // Sender: the file exists and the root is allowed, so it is advertised.
+      final built = await buildFileBlobEntries(
+        uris,
+        BlobFileHasher(),
+        resolve: resolverFor(root),
+      );
+      expect(built.missing, isEmpty);
+      expect(built.entries.single.key, uri);
+      expect(built.entries.single.contentHash, hashOfBytes(bytes));
+      expect(built.entries.single.byteSize, bytes.length);
+
+      // Receiver: nothing under its own root yet, so the entry is owed.
+      final receiverRoot = await Directory.systemTemp.createTemp('blob_peer_');
+      addTearDown(() async {
+        if (await receiverRoot.exists()) {
+          await receiverRoot.delete(recursive: true);
+        }
+      });
+      final receiverResolve = resolverFor(receiverRoot);
+      final needed = await neededFileBlobEntries(
+        built.entries,
+        BlobFileHasher(),
+        resolve: receiverResolve,
+      );
+      expect(needed.map((entry) => entry.key), [uri]);
+
+      // The fetched bytes are staged inside the receiver's own root, then the
+      // entry lands at the path its URI names — the same bytes, not a new file.
+      final staged = File('${receiverRoot.path}/incoming.bin');
+      await staged.writeAsBytes(bytes, flush: true);
+      final landed = await placeFileBlob(
+        needed.single,
+        staged,
+        resolve: receiverResolve,
+      );
+      expect(landed, bytes.length);
+      final landedFile = File('${receiverRoot.path}/generations/$batch/$name');
+      expect(await landedFile.readAsBytes(), bytes);
+
+      // The URI now resolves to identical bytes here, so nothing is owed.
+      expect(
+        await neededFileBlobEntries(
+          built.entries,
+          BlobFileHasher(),
+          resolve: receiverResolve,
+        ),
+        isEmpty,
+      );
     },
   );
 

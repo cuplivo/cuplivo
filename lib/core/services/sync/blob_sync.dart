@@ -38,13 +38,24 @@ final RegExp _uriChar = RegExp(r"[A-Za-z0-9\-._~%!$&()*+,;=:@/]");
 final RegExp _trailingProse = RegExp(r'''[.,;:!(]''');
 
 /// Roots a received file blob may land in — the managed roots the sandbox
-/// resolver knows, minus `skills` (directory blobs own that root) and
-/// workspace/session roots (device-local by decision).
+/// resolver knows, minus `skills` (directory blobs own that root), `drafts`
+/// (the composer's device-local state) and workspace/session roots
+/// (device-local by decision).
+///
+/// `generations` is here because the Create section stores its output under
+/// `generations/<batch>/`, and the message part that shows it references the
+/// file by its `kelivo-file:///generations/...` URI. This root changes no pixel
+/// on the peer: the chat draws a part's slot only from a live Create item
+/// (`ChatCreationImages` reads `generation_item_rows`, which do not travel) and
+/// falls back to "Image deleted from Creation" when there is none. What it buys
+/// is that the bytes are already in place when the create records travel, and
+/// that a managed root the plane *can* place is not silently dropped.
 const Set<String> kSyncBlobAllowedRoots = {
   'upload',
   'images',
   'avatars',
   'fonts',
+  'generations',
 };
 
 /// Maps a canonical URI to the file it names on *this* device. Production uses

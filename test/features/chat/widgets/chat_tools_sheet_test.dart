@@ -996,6 +996,11 @@ void main() {
         findsNothing,
       );
 
+      // The creator row made the list one line longer; a row that
+      // `scrollUntilVisible` only builds can still sit under the fold.
+      await tester.ensureVisible(byName);
+      await tester.pumpAndSettle();
+
       // The config's 模型 row shows the same name.
       await tester.tap(byName);
       await tester.pumpAndSettle();
@@ -1036,6 +1041,8 @@ void main() {
       expect(summary, findsNothing);
       expect(find.text(l10n.subagentConfigDepth), findsNothing);
 
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(
@@ -1104,6 +1111,8 @@ void main() {
       }
       expect(summary, findsOneWidget);
 
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(
@@ -1158,6 +1167,8 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
         }
+        await tester.ensureVisible(summary);
+        await tester.pumpAndSettle();
         await tester.tap(summary);
         await tester.pumpAndSettle();
 

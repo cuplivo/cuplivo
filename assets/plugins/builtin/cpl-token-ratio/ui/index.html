@@ -1,0 +1,410 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Usage</title>
+<style>
+  :root{
+    /* The host injects these nine (`PluginSandbox.themeVariables`); each line
+       keeps a dark fallback so the page still has colours on its own. */
+    --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
+    --sec:var(--cpl-sec,#a9b2c5);--mut:var(--cpl-sec,#8b94a8);--line:var(--cpl-line,#1d2330);
+    --ok:var(--cpl-ok,#34d399);--blue:var(--cpl-primary,#4f8cff);--violet:var(--cpl-error,#a78bfa);
+    --warn:var(--cpl-warn,#fbbf24);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+    padding:12px 12px 24px;-webkit-text-size-adjust:100%}
+  .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+  .tot .k{font-size:12px;color:var(--mut)}
+  .tot .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
+  .chip.on{background:transparent;border-color:var(--blue);color:var(--blue)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
+  .r1{display:flex;align-items:baseline;gap:8px}
+  .nm{font-size:13.5px;font-weight:600;min-width:0;overflow:hidden;
+      text-overflow:ellipsis;white-space:nowrap}
+  .pv{font-size:11px;color:var(--mut);flex:none}
+  .amt{margin-left:auto;font-size:12.5px;color:var(--sec);font-variant-numeric:tabular-nums;flex:none}
+  .ratio{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;
+    font-size:11.5px;color:var(--sec);font-variant-numeric:tabular-nums}
+  .ratio span{display:inline-flex;align-items:center;gap:5px}
+  .ratio b{font-size:12.5px;font-weight:600}
+  .sw{width:7px;height:7px;border-radius:2px;display:inline-block;flex:none}
+  .hit{color:var(--ok)}.miss{color:var(--blue)}.out{color:var(--violet)}
+  .season{margin-top:8px;font-size:11px;color:var(--mut)}
+  .sub{margin:2px 0 9px 12px;border-left:1px solid var(--line);padding-left:10px}
+  .sub .row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sec);padding:4px 0}
+  .sub .row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub .row .amt{font-size:11.5px}
+  .empty{color:var(--mut);font-size:12.5px;padding:16px 2px;line-height:1.6}
+  .empty .detail{display:block;margin-top:4px;font-size:11px;opacity:.75;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="tot"><span class="k" id="rangeLabel">—</span><span class="v" id="total">—</span><span class="k">tokens</span></div>
+<div class="chips" id="ranges">
+  <span class="chip" data-range="today" id="rToday">—</span>
+  <span class="chip" data-range="7" id="r7">—</span>
+  <span class="chip" data-range="30" id="r30">—</span>
+</div>
+<div class="chips" id="dims">
+  <span class="chip on" data-dim="provider" id="dProvider">—</span>
+  <span class="chip" data-dim="assistant" id="dAssistant">—</span>
+</div>
+<div id="list"></div>
+
+<script>
+(function () {
+  // The page asks the host; nothing is injected into it (round U-WebView-
+  // Instances). `cuplivo` is the same bridge the slot code uses, so the panel
+  // and the footer read one ledger through one gate.
+  var DAY_MS = 86400000;
+  var SHARD_LIMIT = 50;
+  var PARALLEL_DAYS = 4;
+
+  var now = null;
+  var day = '';
+  var range = 'today';        // session only, never written anywhere
+  var dim = 'provider';
+  var selected = null;
+  var loaded = false;
+  var todayRecords = [];
+  // Past days are append-only: once a date is read it cannot change, so it is
+  // read once per session and reused by every range.
+  var past = {};
+  var records = [];
+
+  var T = {
+    zh: {
+      today: '今日', range7: '7 天', range30: '30 天',
+      byProvider: '按供应商', byAssistant: '按助手',
+      hit: '命中', miss: '未命中', out: '输出',
+      peak: '峰价', valley: '谷价', switchIn: function (c) { return c + ' 后切换'; },
+      loading: '正在读取…',
+      empty: '这段时间还没有记录。产生一次回复后这里就会有数字。',
+      readFailed: '读不到账本',
+      unknownProvider: '未知供应商', unknownAssistant: '未知助手',
+      unnamedConversation: '未命名会话', noModel: '未标注模型'
+    },
+    en: {
+      today: 'Today', range7: '7 days', range30: '30 days',
+      byProvider: 'By provider', byAssistant: 'By assistant',
+      hit: 'Cache hits', miss: 'Misses', out: 'Output',
+      peak: 'Peak', valley: 'Off-peak', switchIn: function (c) { return 'switches in ' + c; },
+      loading: 'Reading…',
+      empty: 'No usage in this range yet. Send a message and the numbers appear here.',
+      readFailed: 'Could not read the ledger',
+      unknownProvider: 'Unknown provider', unknownAssistant: 'Unknown assistant',
+      unnamedConversation: 'Untitled chat', noModel: 'No model recorded'
+    }
+  };
+  var text = T.en;
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function fmt(n) {
+    if (n >= 999500) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 999.5) return Math.round(n / 1e3) + 'K';
+    return String(Math.floor(n));
+  }
+
+  function sum(rs) {
+    var t = { input: 0, output: 0, cacheRead: 0, total: 0 };
+    rs.forEach(function (r) {
+      t.input += Number(r.input) || 0;
+      t.output += Number(r.output) || 0;
+      t.cacheRead += Number(r.cacheRead) || 0;
+      t.total += Number(r.total) || 0;
+    });
+    return t;
+  }
+
+  function parts(t) {
+    var miss = t.input, hit = t.cacheRead, out = t.output;
+    var base = miss > 0 ? miss : Math.max(hit, out);
+    if (base <= 0) return ['0.00', '0.00', '0.00'];
+    function f(x) {
+      if (x <= 0) return '0.00';
+      if (x >= 1000) return '999+';
+      var d = Math.max(0, Math.min(4, 2 - Math.floor(Math.log10(x))));
+      var s = x.toFixed(d);
+      return parseFloat(s) === 0 ? '<0.0001' : s;
+    }
+    return [f(hit / base), f(miss / base), f(out / base)];
+  }
+
+  // Beijing billing hours: weekdays 09-12 and 14-18 are peak.
+  function beijing(ms) {
+    var d = new Date(ms + 8 * 3600 * 1000);
+    return { wd: d.getUTCDay() === 0 ? 7 : d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
+  }
+  function isPeak(ms) {
+    var b = beijing(ms);
+    if (b.wd >= 6) return false;
+    return (b.min >= 540 && b.min < 720) || (b.min >= 840 && b.min < 1080);
+  }
+  function nextFlip(ms) {
+    var start = isPeak(ms);
+    for (var i = 1; i <= 8 * 24 * 60; i++) {
+      if (isPeak(ms + i * 60000) !== start) return i * 60 * 1000;
+    }
+    return null;
+  }
+  function countdown(ms) {
+    if (!ms) return '—';
+    var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+    if (h >= 24) return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    return m + 'm';
+  }
+
+  // Date-only arithmetic in UTC: a local offset must not turn "the 5th" into
+  // "the 4th" when the clock is read from the host.
+  function dayNumber(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS;
+  }
+  function isoOf(n) {
+    return new Date(n * DAY_MS).toISOString().slice(0, 10);
+  }
+
+  function rangeDays() {
+    var count = range === 'today' ? 1 : (range === '7' ? 7 : 30);
+    var end = dayNumber(day);
+    if (end === null) return [];
+    var out = [];
+    for (var i = count - 1; i >= 0; i--) out.push(isoOf(end - i));
+    return out;
+  }
+
+  function providerName(r) { return r.providerName || r.provider || text.unknownProvider; }
+  function assistantName(r) { return r.assistantName || r.assistant || text.unknownAssistant; }
+  function conversationName(r) {
+    return r.conversationTitle || r.conversation || text.unnamedConversation;
+  }
+
+  function groupKey(r) {
+    if (dim === 'provider') return providerName(r) + '\u0000' + (r.model || '');
+    return assistantName(r) + '\u0000' + (r.assistant || '');
+  }
+
+  function listPlaceholder(message, detail) {
+    document.getElementById('list').innerHTML =
+      '<div class="empty">' + esc(message) +
+      (detail ? '<span class="detail">' + esc(detail) + '</span>' : '') + '</div>';
+  }
+
+  function labels() {
+    document.getElementById('rangeLabel').textContent =
+      range === 'today' ? text.today : (range === '7' ? text.range7 : text.range30);
+    document.getElementById('rToday').textContent = text.today;
+    document.getElementById('r7').textContent = text.range7;
+    document.getElementById('r30').textContent = text.range30;
+    document.getElementById('dProvider').textContent = text.byProvider;
+    document.getElementById('dAssistant').textContent = text.byAssistant;
+  }
+
+  function render() {
+    var all = sum(records);
+    labels();
+    document.getElementById('total').textContent = loaded ? fmt(all.total) : '—';
+
+    var filtered = records.filter(function (r) {
+      return !(selected && dim === 'assistant' && assistantName(r) !== selected);
+    });
+
+    var groups = {};
+    filtered.forEach(function (r) {
+      var k = groupKey(r);
+      (groups[k] = groups[k] || []).push(r);
+    });
+
+    var keys = Object.keys(groups).sort(function (a, b) {
+      return sum(groups[b]).total - sum(groups[a]).total;
+    });
+
+    var list = document.getElementById('list');
+    if (!keys.length) {
+      listPlaceholder(loaded ? text.empty : text.loading, '');
+      return;
+    }
+
+    // The season line is about *now*; the range only aggregates the numbers.
+    var peak = isPeak(now);
+    var html = keys.map(function (k) {
+      var rs = groups[k], t = sum(rs), p = parts(t);
+      var name = k.split('\u0000')[0];
+      var share = all.total > 0 ? Math.round(t.total / all.total * 100) : 0;
+      var sub = {};
+      rs.forEach(function (r) {
+        var sk = dim === 'provider' ? (r.model || text.noModel) : conversationName(r);
+        sub[sk] = (sub[sk] || 0) + (Number(r.total) || 0);
+      });
+      var subKeys = Object.keys(sub).sort(function (a, b) { return sub[b] - sub[a]; });
+      return '<div class="card" data-key="' + esc(name) + '">' +
+        '<div class="r1"><span class="nm">' + esc(name) + '</span>' +
+        (share > 0 ? '<span class="pv">' + share + '%</span>' : '') +
+        '<span class="amt">' + fmt(t.total) + '</span></div>' +
+        '<div class="ratio">' +
+        '<span><i class="sw" style="background:var(--ok)"></i>' + esc(text.hit) +
+        ' <b class="hit">' + p[0] + '</b></span>' +
+        '<span><i class="sw" style="background:var(--blue)"></i>' + esc(text.miss) +
+        ' <b class="miss">' + p[1] + '</b></span>' +
+        '<span><i class="sw" style="background:var(--violet)"></i>' + esc(text.out) +
+        ' <b class="out">' + p[2] + '</b></span></div>' +
+        (subKeys.length > 1
+          ? '<div class="sub">' + subKeys.map(function (sk) {
+              return '<div class="row"><span class="name">' + esc(sk) + '</span>' +
+                '<span class="amt">' + fmt(sub[sk]) + '</span></div>';
+            }).join('') + '</div>'
+          : '') +
+        '<div class="season">' + esc(peak ? text.peak : text.valley) + ' · ' +
+        esc(text.switchIn(countdown(nextFlip(now)))) + '</div>' +
+        '</div>';
+    }).join('');
+
+    list.innerHTML = html;
+    Array.prototype.forEach.call(list.querySelectorAll('.card'), function (el) {
+      el.addEventListener('click', function () {
+        if (dim !== 'assistant') return;
+        var key = el.getAttribute('data-key');
+        selected = selected === key ? null : key;
+        render();
+      });
+    });
+  }
+
+  // A day is written in shards because one file is capped; read them until the
+  // next one is missing. Fifty is the ceiling a single day can pay.
+  async function loadDay(which) {
+    var out = [];
+    for (var shard = 1; shard < SHARD_LIMIT; shard++) {
+      var key = shard === 1 ? 'ledger/' + which + '.json' : 'ledger/' + which + '-' + shard + '.json';
+      var chunk = await cuplivo.store('get', key);
+      if (!Array.isArray(chunk) || !chunk.length) break;
+      chunk.forEach(function (r) { out.push(r); });
+    }
+    return out;
+  }
+
+  // Fill in the past days the current range needs, four dates at a time. A
+  // date that was already read is never read again: past days are append-only,
+  // so re-reading thirty of them on every refresh would be work with no answer.
+  async function ensurePast(days) {
+    var need = [];
+    for (var i = 0; i < days.length; i++) {
+      if (days[i] !== day && !past[days[i]]) need.push(days[i]);
+    }
+    var at = 0;
+    async function worker() {
+      while (at < need.length) {
+        var which = need[at++];
+        past[which] = await loadDay(which);
+      }
+    }
+    var workers = [];
+    for (var w = 0; w < Math.min(PARALLEL_DAYS, need.length); w++) workers.push(worker());
+    await Promise.all(workers);
+  }
+
+  function aggregate() {
+    var out = [];
+    rangeDays().forEach(function (d) {
+      var list = d === day ? todayRecords : (past[d] || []);
+      for (var i = 0; i < list.length; i++) out.push(list[i]);
+    });
+    records = out;
+  }
+
+  async function refresh() {
+    await cuplivo.ready;
+    var clock = await cuplivo.clock();
+    text = String(clock.locale || 'en').toLowerCase().indexOf('zh') === 0 ? T.zh : T.en;
+    now = clock.epochMs || Date.now();
+    var next = clock.localDate || '';
+    if (next !== day) {
+      // The old "today" just became a past day, and its file is still growing
+      // from the host side; start clean rather than trust yesterday's copy.
+      day = next;
+      past = {};
+    }
+    if (!loaded) listPlaceholder(text.loading, '');
+    cuplivo.log('panel: refresh start (' + range + ')').catch(function () {});
+    await ensurePast(rangeDays());
+    todayRecords = await loadDay(day);
+    aggregate();
+    loaded = true;
+    cuplivo
+      .log('panel: refresh done (' + records.length + ' records)')
+      .catch(function () {});
+    render();
+  }
+
+  function fail(error) {
+    var message = String(error && error.message ? error.message : error);
+    cuplivo.log('panel: refresh failed: ' + message).catch(function () {});
+    listPlaceholder(text.readFailed, message);
+  }
+
+  // The panel can stay open across a price boundary, so the clock is re-read
+  // on a timer instead of once at open: a countdown frozen at "2h 14m" is a
+  // number that is silently wrong.
+  setInterval(function () {
+    if (!now) return;
+    now += 30000;
+    render();
+  }, 30000);
+  // Only today moves: the timer re-reads that one day and reuses the past.
+  setInterval(function () {
+    if (!loaded) return;
+    refresh().catch(function () {});
+  }, 300000);
+
+  document.getElementById('ranges').addEventListener('click', function (event) {
+    var chip = event.target.closest('.chip');
+    if (!chip) return;
+    var picked = chip.getAttribute('data-range');
+    if (!picked) return;
+    range = picked;
+    selected = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#ranges .chip'), function (c) {
+      c.classList.toggle('on', c === chip);
+    });
+    // Old content stays on screen until the new range's numbers arrive; only a
+    // first open with nothing yet shows the reading line.
+    refresh().catch(fail);
+  });
+
+  document.getElementById('dims').addEventListener('click', function (event) {
+    var chip = event.target.closest('.chip');
+    if (!chip) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#dims .chip'), function (c) {
+      c.classList.remove('on');
+    });
+    chip.classList.add('on');
+    dim = chip.getAttribute('data-dim');
+    selected = null;
+    render();
+  });
+
+  // The host fires this when the panel becomes visible again.
+  window.addEventListener('cuplivo:panel-open', function () {
+    refresh().catch(fail);
+  });
+
+  labels();
+  listPlaceholder(T.en.loading);
+  refresh().catch(fail);
+})();
+</script>
+</body>
+</html>

@@ -607,6 +607,16 @@ const List<SyncFamily> kSyncFamilies = [
     scope: SyncFamilyScope.business,
     blobColumns: ['payload'],
   ),
+  // A plugin travels as its row plus its folder as one blob, exactly like a
+  // skill: the row is what makes it exist, the blob is what makes it run.
+  SyncFamily(
+    name: 'plugins',
+    table: 'extension_entity_rows',
+    kind: 'plugin',
+    ownership: SyncFamilyOwnership.synced,
+    scope: SyncFamilyScope.business,
+    blobColumns: ['payload'],
+  ),
   SyncFamily(
     name: 'groupChats',
     table: 'extension_entity_rows',
@@ -690,7 +700,7 @@ const _kindsOfATableOwningFamily = {'image_ocr_v1'};
 /// family over nothing. The shape is the price of claiming the store's own
 /// `kindWorkspace`; the alternative was leaving the shape the tree teaches
 /// claimed by nothing.
-const _kindsOfTheBlobPlane = {'file', 'skill-dir'};
+const _kindsOfTheBlobPlane = {'file', 'skill-dir', 'plugin-dir'};
 
 /// Every kind literal that means an `extension_entity_rows.kind` in [source],
 /// with the line it appears on.

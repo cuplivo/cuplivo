@@ -614,6 +614,17 @@ void main() {
             'updatedAt': '2026-09-08T00:00:00Z',
           },
         ]),
+        'plugins_v1': jsonEncode([
+          {
+            'id': 'cpl-token-ratio',
+            'version': '0.1.1',
+            'api': '1',
+            'enabled': true,
+            'installedAt': '2026-09-08T00:00:00Z',
+            'updatedAt': '2026-09-08T00:00:00Z',
+            'dirHash': 'd41d8cd98f00b204e9800998ecf8427e',
+          },
+        ]),
         'assistants_v1': jsonEncode([
           {
             'id': 'assistant-1',

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "cpl-mini-phone",
+  "name": {
+    "zh": "小手机",
+    "en": "Mini phone"
+  },
+  "description": {
+    "zh": "整窗打开的一台小手机：锁屏、主屏、便签",
+    "en": "A little phone in its own window: lock screen, home, notes"
+  },
+  "version": "0.1.0",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "ui": "ui/index.html",
+  "icon": "icon.svg",
+  "capabilities": [
+    "workspace",
+    "storage"
+  ]
+}

@@ -1,0 +1,811 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import '../../../core/services/plugins/plugin_catalog.dart';
+import '../../../core/services/plugins/plugin_drafts.dart';
+import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../core/services/plugins/plugin_web_client.dart';
+import '../widgets/plugin_web_host.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../core/services/plugins/plugin_data_store.dart';
+import '../../../core/services/plugins/plugin_events.dart';
+import '../../../core/services/plugins/plugin_summary.dart';
+import '../../../core/services/plugins/plugin_theme.dart';
+import '../../../core/services/plugins/plugin_usage_ledger.dart';
+import '../../../core/services/plugins/plugin_directory_sync.dart';
+import '../../../core/services/plugins/plugin_llm.dart';
+import '../../../core/services/plugins/plugin_model_bindings.dart';
+import '../../../utils/app_directories.dart';
+import '../../../utils/platform_utils.dart';
+
+/// Owns the plugin services for the whole app: one catalog, one host, one
+/// creator, created on first use.
+///
+/// The kernel is ~600 KB, so it is loaded once and kept; the host is only built
+/// when a slot or a tool actually needs it.
+class PluginProvider extends ChangeNotifier {
+  PluginProvider({
+    required this.directoryLoader,
+    this.locale = 'en',
+    Future<ByteData> Function(String key)? assets,
+    this.writeSyncRow,
+    this.modelBindings,
+    this.llm,
+    this.providerNameOf,
+    this.assistantNameOf,
+    this.localeOf,
+  }) : _assets = assets ?? rootBundle.load;
+
+  /// The language the app is showing right now, read at the moment a page asks
+  /// rather than copied once: the user can switch language while a plugin page
+  /// stays loaded, and a snapshot would leave the page in the old one.
+  final String Function()? localeOf;
+
+  /// Display names for the usage ledger. The event carries ids — the same ids
+  /// that survive a rename — so the panel would otherwise list a provider and
+  /// an assistant by their internal keys. Injected because resolving them means
+  /// reading settings and the assistant list, which the plugin layer must not
+  /// reach into on its own. Null leaves the ids as they are.
+  final String? Function(String providerId)? providerNameOf;
+  final String? Function(String assistantId)? assistantNameOf;
+
+  /// Writes or removes the business row that tells a peer this plugin exists
+  /// — the row is immediate; the folder travels on the next sync cycle. A
+  /// null row means "this plugin is gone". Null hook: local-only build.
+  final Future<void> Function(String id, Map<String, Object?>? row)?
+  writeSyncRow;
+
+  final Future<Directory> Function() directoryLoader;
+
+  /// Follows the UI: the page sets it before each refresh.
+  String locale;
+  final Future<ByteData> Function(String key) _assets;
+
+  Directory? _directory;
+  PluginCatalog? _catalog;
+  PluginWebClient? _client;
+  PluginDrafts? _draftsStore;
+
+  /// The colours the app is using right now, as the host read them. Kept so a
+  /// runtime created after a theme switch is composed with the current ones.
+  Map<String, String> _themeTokens = const <String, String>{};
+
+  /// What enabled plugins have asked the bubbles to look like. Recomputed from
+  /// this store every frame, so disabling a plugin is the whole undo.
+  final PluginThemeStore _themeStore = PluginThemeStore();
+
+  /// Bumped whenever the applied plugin theme changes, so a surface that draws
+  /// bubbles can rebuild without watching the whole provider.
+  int get themeRevision => _themeRevision;
+  int _themeRevision = 0;
+  Future<void>? _preparing;
+  bool _disposed = false;
+
+  List<PluginSummary> installed = const <PluginSummary>[];
+
+  /// Installed, enabled plugins that contribute `selection.actions`, in a
+  /// stable order. Filled by [refresh] so a text selection can build its
+  /// toolbar without an await.
+  List<PluginSummary> selectionActions = const <PluginSummary>[];
+  List<PluginSummary> available = const <PluginSummary>[];
+  bool loading = false;
+  String? error;
+
+  /// Plugin ids that asked for usage events and are switched on. Recomputed
+  /// on every refresh, so a plugin installed mid-session starts receiving
+  /// without waiting for a restart.
+  List<String> _usageRecipients = const <String>[];
+  StreamSubscription<PluginUsageEvent>? _eventsSub;
+
+  /// One ledger per plugin, kept for the process lifetime: `PluginDataStore`
+  /// serialises per instance, so a fresh store per event would let two
+  /// read-modify-writes of the same day file interleave and drop a record.
+  final Map<String, PluginUsageLedger> _ledgers = <String, PluginUsageLedger>{};
+
+  /// Per plugin, not one global day: with one shared field only the first
+  /// recipient's ledger would ever be pruned.
+  final Map<String, String> _prunedDay = <String, String>{};
+
+  PluginCatalog get catalog {
+    final directory = _directory;
+    if (directory == null) {
+      throw StateError('PluginProvider is not prepared yet');
+    }
+    return _catalog ??= PluginCatalog(directory: directory);
+  }
+
+  PluginWebClient? get client => _client;
+
+  /// Whether this build can run a plugin at all: a plugin is a page, and a
+  /// page needs an embedded WebView.
+  bool get supported => PlatformUtils.hasEmbeddedWebView;
+
+  /// What "open this plugin's page" means on the surface that is asking.
+  /// A selection action sets it for the duration of one tap, because a page
+  /// push needs a context and the provider has none.
+  void Function(String pluginId)? openPanel;
+
+  /// Resolves a plugin's model role and asks it. Null in a test, which the
+  /// gate then reports as "no model".
+  final PluginLlm? llm;
+
+  /// Where the per-role model bindings live. Null in a test, where every role
+  /// simply follows the chat model.
+  final PluginModelBindings? modelBindings;
+
+  /// What [roleId] is bound to on this device, or null when nothing is bound
+  /// (which reads as "follow the chat model").
+  Future<PluginModelBinding?> bindingFor(String pluginId, String roleId) async {
+    final store = modelBindings;
+    if (store == null) return null;
+    return store.get(pluginId, roleId);
+  }
+
+  Future<void> setBinding(
+    String pluginId,
+    String roleId,
+    PluginModelBinding binding,
+  ) async {
+    await modelBindings?.set(pluginId, roleId, binding);
+    notifyListeners();
+  }
+
+  /// The plugin's display name in the current locale, or null when it is not
+  /// installed. Sync: it answers from the last refresh.
+  String? nameOf(String pluginId) {
+    for (final summary in installed) {
+      if (summary.id == pluginId) return summary.name;
+    }
+    return null;
+  }
+
+  /// The host, prepared — a slot that renders on first tap cannot wait for
+  /// a page to have warmed it up.
+  Future<PluginRenderer> renderer() async {
+    await _prepare();
+    return _client!;
+  }
+
+  /// The creator-tool draft store.
+  ///
+  /// Drafts live under `<appData>/plugins/.drafts`, so the path vocabulary the
+  /// model sees is the same one installed plugins use. The catalog's scan, the
+  /// list refresh, the plugin sync plane and the backup roots all start from
+  /// `plugins/` and either skip dot directories or walk one plugin id at a
+  /// time, so `.drafts` is never mistaken for an installed plugin.
+  Future<PluginDrafts> drafts() async {
+    final existing = _draftsStore;
+    if (existing != null) return existing;
+    final plugins = await AppDirectories.getPluginsDirectory();
+    final root = Directory(p.join(plugins.path, PluginDrafts.draftsDirName));
+    return _draftsStore = PluginDrafts(root: root);
+  }
+
+  /// Installs a creator draft: the ordinary all-or-nothing install, with the
+  /// record saying the code came from the creator tools.
+  ///
+  /// The caller has already shown the user what the draft asks for and got an
+  /// explicit approval; this method never asks anything.
+  Future<PluginManifest> installDraft(PluginDraft draft) async {
+    await _prepare();
+    final manifest = await catalog.install(draft.directory, source: 'creator');
+    await _afterInstall(manifest.id);
+    return manifest;
+  }
+
+  /// Runs one creator draft once and returns the GenUI source it drew (empty
+  /// for a page plugin, whose load is the whole check).
+  ///
+  /// A throwaway page, a temp data store that is deleted afterwards, and the
+  /// creator dry-run grant: only `storage` reaches the page. The 10-second
+  /// budget is a kill, not a wait — [PluginWebClient.renderDraft] disposes the
+  /// view when it fires, because JavaScript cannot be interrupted in place.
+  Future<String> tryDraft({
+    required PluginDraft draft,
+    required PluginManifest manifest,
+    String slot = 'chat.footer',
+    Map<String, Object?> inputs = const <String, Object?>{},
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    await _prepare();
+    final client = _client;
+    if (client == null) {
+      throw const PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin layer is not ready',
+      );
+    }
+    final store = await Directory.systemTemp.createTemp('cuplivo-plugin-try-');
+    try {
+      final drafts = await this.drafts();
+      return await client.renderDraft(
+        draftId: draft.id,
+        manifest: manifest,
+        readFile: (relative) => drafts.readFile(draft, relative),
+        baseUrl: 'file://${draft.directory.path}/',
+        storeRoot: store,
+        grantedCapabilities: const <String>{PluginCapabilities.storage},
+        slot: slot,
+        inputs: inputs,
+        timeout: timeout,
+      );
+    } finally {
+      try {
+        await store.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin try: temp store kept: $error');
+      }
+    }
+  }
+
+  /// Makes sure [pluginId] has a page to show: mounted, document loaded.
+  ///
+  /// A panel is the plugin's own page made visible, and that page only exists
+  /// once a runtime does — which the first slot render creates. Opening from
+  /// the list before any slot drew would otherwise show an empty document.
+  /// False means the page could not start; the caller says so instead of
+  /// leaving a black rectangle on screen.
+  Future<bool> preparePage(String pluginId) async {
+    try {
+      await _prepare();
+    } catch (error) {
+      debugPrint('plugin: cannot prepare the plugin layer: $error');
+      return false;
+    }
+    final client = _client;
+    if (client == null) return false;
+    try {
+      await client.prepare(pluginId);
+      return true;
+    } catch (error) {
+      debugPrint('plugin: $pluginId has no page to show: $error');
+      return false;
+    }
+  }
+
+  /// Opens [pluginId]'s page in the host overlay, preparing it first. This is
+  /// the mobile path; the desktop settings pane frames the same page instead
+  /// (see `PluginPanelPage`).
+  Future<void> openPage(String pluginId) async {
+    if (!await preparePage(pluginId)) return;
+    // The full-window panel draws its own bar, and the name is the only thing
+    // on it besides the way back.
+    PluginWebHostState.instance?.openPanel(pluginId, title: nameOf(pluginId));
+  }
+
+  /// The manifest of the bundled copy of [id], or null when it is not shipped.
+  ///
+  /// Separate from [catalog], which reads what is installed: an update is the
+  /// comparison of the two, and the capabilities it adds are the reason to ask
+  /// again.
+  Future<PluginManifest?> bundledManifest(String id) async {
+    try {
+      final bytes = await _assets(
+        '${PluginCatalog.builtinRoot}$id/${PluginCatalog.manifestName}',
+      );
+      final decoded = jsonDecode(utf8.decode(assetBytes(bytes)));
+      if (decoded is! Map) return null;
+      return PluginManifest.fromJson(decoded.cast<String, dynamic>());
+    } catch (_) {
+      // No sample with that id, or a broken one: the update offer came from the
+      // same assets, so there is nothing to add.
+      return null;
+    }
+  }
+
+  /// Loads the kernel and fills the two lists. Safe to call repeatedly.
+  void _listenToGenerationEvents() {
+    _eventsSub ??= PluginEvents.instance.generated.listen(_recordUsage);
+  }
+
+  PluginUsageLedger _ledgerFor(String pluginId) {
+    return _ledgers.putIfAbsent(pluginId, () {
+      return PluginUsageLedger(
+        store: PluginDataStore(
+          root: p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
+        ),
+      );
+    });
+  }
+
+  /// The documented 90-day retention, enforced at most once a day.
+  Future<void> _pruneOnce(
+    String pluginId,
+    PluginUsageLedger ledger,
+    DateTime at,
+  ) async {
+    final day = PluginUsageLedger.keyFor(at);
+    if (_prunedDay[pluginId] == day) return;
+    _prunedDay[pluginId] = day;
+    await ledger.prune();
+  }
+
+  Future<void> _recordUsage(PluginUsageEvent event) async {
+    final directory = _directory;
+    if (directory == null) return;
+    final labelled = _withNames(event);
+    for (final pluginId in _usageRecipients) {
+      final ledger = _ledgerFor(pluginId);
+      try {
+        await ledger.append(labelled);
+        await _pruneOnce(pluginId, ledger, event.at);
+      } catch (failure) {
+        // A plugin that cannot take the record must not break the others.
+        debugPrint('plugin $pluginId: usage append failed: $failure');
+      }
+    }
+  }
+
+  /// One record with the display names it will carry into the ledger.
+  ///
+  /// Resolved once, at write time: a ledger is history, and a history that
+  /// renames itself whenever a provider or an assistant is renamed is not one.
+  PluginUsageEvent _withNames(PluginUsageEvent event) {
+    final provider = providerNameOf?.call(event.providerId);
+    final assistantId = event.assistantId;
+    final assistant = assistantId == null
+        ? null
+        : assistantNameOf?.call(assistantId);
+    if (provider == null && assistant == null) return event;
+    return PluginUsageEvent(
+      at: event.at,
+      providerId: event.providerId,
+      providerName: provider ?? event.providerName,
+      modelId: event.modelId,
+      modelName: event.modelName,
+      assistantId: assistantId,
+      assistantName: assistant ?? event.assistantName,
+      conversationId: event.conversationId,
+      conversationTitle: event.conversationTitle,
+      inputTokens: event.inputTokens,
+      outputTokens: event.outputTokens,
+      cacheReadTokens: event.cacheReadTokens,
+      cacheWriteTokens: event.cacheWriteTokens,
+      totalTokens: event.totalTokens,
+    );
+  }
+
+  Future<void> refresh() async {
+    loading = true;
+    _notify();
+    try {
+      await _prepare();
+      final entries = await catalog.scan();
+      final builtins = await _builtinManifests();
+      final installedIds = {for (final entry in entries) entry.id};
+
+      final installedList = <PluginSummary>[];
+      for (final entry in entries) {
+        final bundled = builtins.where((m) => m.id == entry.id).firstOrNull;
+        final version = await catalog.installedVersion(entry.id);
+        final update = _isNewer(bundled?.version, version)
+            ? bundled!.version
+            : null;
+        installedList.add(
+          PluginSummary.fromEntry(
+            entry,
+            root: _directory!,
+            enabled: await catalog.isEnabled(entry.id),
+            availableBuiltin: bundled != null,
+            locale: locale,
+            version: version,
+            updateVersion: update,
+            // Only asked when there *is* an update: an edit alone is not
+            // news, and hashing every folder on every refresh is not free.
+            modified: update != null && await catalog.isModified(entry.id),
+          ),
+        );
+      }
+      final availableList = <PluginSummary>[
+        for (final manifest in builtins)
+          if (!installedIds.contains(manifest.id))
+            PluginSummary.fromBuiltin(
+              manifest,
+              root: _directory!,
+              locale: locale,
+            ),
+      ];
+      installed = installedList;
+      // Rows are the peer's view of what exists, and a plugin's folder moves
+      // whenever it writes its own data. One write per enabled plugin per
+      // refresh keeps that view honest without a watcher.
+      for (final summary in installedList) {
+        if (!summary.enabled || summary.broken) continue;
+        await _publishRow(summary);
+      }
+      selectionActions = [
+        for (final summary in installedList)
+          if (summary.enabled && summary.slots.contains('selection.actions'))
+            summary,
+      ];
+      available = availableList;
+      await _refreshUsageRecipients();
+      await _warmThemePlugins(installedList);
+      _listenToGenerationEvents();
+      error = null;
+    } catch (failure) {
+      error = '$failure';
+    } finally {
+      loading = false;
+      _notify();
+    }
+  }
+
+  /// True when [available] is a strictly newer version than [installed].
+  ///
+  /// Numeric comparison per dotted segment, so `0.10.0` beats `0.9.0` (string
+  /// comparison would not). A missing or unparseable side means "no update":
+  /// claiming one would offer the user a change that does not exist.
+  static bool _isNewer(String? available, String? installed) {
+    if (available == null || installed == null) return false;
+    final a = available.split('.').map(int.tryParse).toList();
+    final b = installed.split('.').map(int.tryParse).toList();
+    if (a.any((part) => part == null) || b.any((part) => part == null)) {
+      return false;
+    }
+    for (var i = 0; i < a.length || i < b.length; i++) {
+      final left = i < a.length ? a[i]! : 0;
+      final right = i < b.length ? b[i]! : 0;
+      if (left != right) return left > right;
+    }
+    return false;
+  }
+
+  /// Applies the bundled version of [summary], replacing what is installed.
+  ///
+  /// Returns the folder a modified copy was moved to, so the page can say where
+  /// it went. The caller has already asked the user when [PluginSummary.modified];
+  /// this method does not prompt.
+  Future<Directory?> update(PluginSummary summary) async {
+    await _prepare();
+    await _client?.stop(summary.id);
+    // A new version submits its own theme; the old submission described a
+    // plugin that is no longer installed.
+    _themeStore.remove(summary.id);
+    _themeRevision++;
+    notifyListeners();
+    final staged = await catalog.updateBuiltin(summary.id);
+    await refresh();
+    final refreshed = installed.where((entry) => entry.id == summary.id);
+    if (refreshed.isNotEmpty) {
+      await writeSyncRow?.call(summary.id, null);
+    }
+    await _publishRow(summary);
+    return staged;
+  }
+
+  Future<void> install(PluginSummary summary) async {
+    await _prepare();
+    if (summary.availableBuiltin) {
+      await catalog.installBuiltin(summary.id);
+    }
+    await _afterInstall(summary.id);
+  }
+
+  /// Installs a plugin folder that is ready to be copied in: the user's picked
+  /// directory, or an unpacked archive in import staging.
+  ///
+  /// The catalog replaces any copy of the same id all-or-nothing: `data/` stays
+  /// where it is and an edited copy moves to `.trash` (U-Versioning B). The
+  /// caller has already validated the folder and asked for consent; [source] is
+  /// what the install record keeps (`folder`, `zip`).
+  Future<void> installFromDirectory(
+    Directory folder, {
+    required String source,
+  }) async {
+    await _prepare();
+    final manifest = await catalog.install(folder, source: source);
+    await _afterInstall(manifest.id);
+  }
+
+  /// A scratch folder beside the plugins, invisible to `scan()` because of its
+  /// dot prefix. The caller deletes it when the import ends, whatever the
+  /// outcome.
+  ///
+  /// Stale staging from a killed import is swept here: a crash must not leave an
+  /// extracted tree (up to 128 MB) behind forever, and an hour is old enough
+  /// that no live import can own it.
+  Future<Directory> createImportStaging() async {
+    await _prepare();
+    final root = catalog.directory;
+    await root.create(recursive: true);
+    await for (final entity in root.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      if (!p.basename(entity.path).startsWith('.import-')) continue;
+      final modified = (await entity.stat()).modified;
+      if (DateTime.now().difference(modified) < const Duration(hours: 1)) {
+        continue;
+      }
+      try {
+        await entity.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin import: stale staging kept: $error');
+      }
+    }
+    return root.createTemp('.import-');
+  }
+
+  /// What an import needs to know about an id that may already be installed:
+  /// the manifest to compare capabilities against, and whether the user edited
+  /// the copy on disk. Null when the id is not installed.
+  Future<({PluginManifest manifest, bool modified})?> installedCopy(
+    String id,
+  ) async {
+    await _prepare();
+    final manifest = (await catalog.read(id))?.manifest;
+    if (manifest == null) return null;
+    return (manifest: manifest, modified: await catalog.isModified(id));
+  }
+
+  /// After an install: re-read the list and tell a peer this plugin exists.
+  Future<void> _afterInstall(String id) async {
+    await refresh();
+    final published = installed.where((entry) => entry.id == id);
+    if (published.isNotEmpty) await _publishRow(published.first);
+  }
+
+  Future<void> setEnabled(PluginSummary summary, bool enabled) async {
+    await _prepare();
+    await catalog.setEnabled(summary.id, enabled);
+    if (!enabled) {
+      await _client?.stop(summary.id);
+      // Its colours go with it: the next frame is the app's own again.
+      _themeStore.remove(summary.id);
+      _themeRevision++;
+      notifyListeners();
+    }
+    await refresh();
+  }
+
+  Future<void> remove(PluginSummary summary, {bool keepData = true}) async {
+    await _prepare();
+    await _client?.stop(summary.id);
+    _themeStore.remove(summary.id);
+    _themeRevision++;
+    await catalog.remove(summary.id, keepData: keepData);
+    notifyListeners();
+    await refresh();
+    await writeSyncRow?.call(summary.id, null);
+  }
+
+  /// The row a peer reads, built from what is on disk right now: the manifest
+  /// for its identity, the folder hash for its content clock. Written on
+  /// install, and once per refresh for an enabled plugin so a folder edit
+  /// reaches the peer as a changed hash rather than as silence.
+  Future<void> _publishRow(
+    PluginSummary summary, {
+    PluginManifest? manifest,
+  }) async {
+    final sink = writeSyncRow;
+    if (sink == null) return;
+    final resolved = manifest ?? (await catalog.read(summary.id))?.manifest;
+    if (resolved == null) return;
+    // The folder hash is content-addressed over the whole folder, data
+    // included: that is what the peer compares, and it moves whenever the
+    // plugin writes anything. Re-deriving it here is what keeps the row from
+    // describing yesterday's folder.
+    final hash = await PluginDirectorySync(
+      await directoryLoader(),
+    ).hashOf(summary.id);
+    await sink(summary.id, {
+      'id': summary.id,
+      'version': resolved.version,
+      'api': '${resolved.api}',
+      'enabled': summary.enabled,
+      'installedAt': DateTime.now().toUtc().toIso8601String(),
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      'dirHash': hash ?? '',
+    });
+  }
+
+  /// The plugin ids that contribute [slot], enabled only, in install order.
+  ///
+  /// Answers from the directory first: a user with no plugins never pays for
+  /// the 575 KB kernel, and the composer stays cheap on every cold start.
+  Future<List<String>> pluginsForSlot(String slot) async {
+    await _ensureCatalog();
+    final entries = await catalog.scan();
+    final contributors = <String>[];
+    for (final entry in entries) {
+      final manifest = entry.manifest;
+      if (manifest == null) continue;
+      if (!manifest.slots.any((spec) => spec.slot == slot)) continue;
+      if (!await catalog.isEnabled(entry.id)) continue;
+      contributors.add(entry.id);
+    }
+    if (contributors.isEmpty) return contributors;
+    await _prepare();
+    return contributors;
+  }
+
+  /// A failed prepare is not memoized: the next ask retries it, so a locked
+  /// folder or a transient read failure does not disable plugins for the
+  /// whole process.
+  Future<void> _ensureCatalog() async {
+    if (_directory != null) return;
+    _directory = await directoryLoader();
+    await _refreshUsageRecipients();
+    _listenToGenerationEvents();
+    // Slots read their cadence from `installed`; a session that never opens
+    // Settings must still get it, or every footer renders once and freezes.
+    await refresh();
+  }
+
+  /// Starts the page of every enabled theme plugin.
+  ///
+  /// A theme plugin contributes no slot and no panel, so nothing would ever ask
+  /// for its document — and a plugin's entry only runs when its document loads.
+  /// Without this its `applyTheme` would never be called and the plugin would
+  /// install to no effect. The pool still bounds how many pages stay alive.
+  Future<void> _warmThemePlugins(List<PluginSummary> list) async {
+    final client = _client;
+    if (client == null) return;
+    for (final summary in list) {
+      if (!summary.enabled || summary.broken) continue;
+      if (!summary.capabilities.contains(PluginCapabilities.theme)) continue;
+      try {
+        await client.prepare(summary.id);
+      } catch (error) {
+        debugPrint('plugin ${summary.id}: theme start failed: $error');
+      }
+    }
+  }
+
+  /// Recomputes which plugins asked for usage events. Also the moment the
+  /// subscriber is installed: the event stream is broadcast, so a listener that
+  /// only appears after the user opens Settings would miss this session.
+  Future<void> _refreshUsageRecipients() async {
+    final entries = await catalog.scan();
+    _usageRecipients = [
+      for (final entry in entries)
+        if (entry.manifest != null &&
+            entry.manifest!.has(PluginCapabilities.events) &&
+            entry.manifest!.has(PluginCapabilities.usage) &&
+            await catalog.isEnabled(entry.id))
+          entry.id,
+    ];
+  }
+
+  Future<void> _prepare() {
+    final existing = _preparing;
+    if (existing != null) return existing;
+    final attempt = _prepareOnce().catchError((Object error) {
+      _preparing = null;
+      throw error;
+    });
+    _preparing = attempt;
+    return attempt;
+  }
+
+  /// The exact bytes of a bundled asset.
+  ///
+  /// `ByteData.buffer.asUint8List()` ignores the view's offset, and a desktop
+  /// asset bundle returns a view into a larger buffer — passing that to the
+  /// wasm interpreter handed it misaligned bytes and the runtime crashed on
+  /// first render, while every test (which reads the file) passed.
+  @visibleForTesting
+  static Uint8List assetBytes(ByteData data) =>
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+
+  Future<void> _prepareOnce() async {
+    _directory = await directoryLoader();
+    // A WebView is a widget, so the pages are mounted by the shell and this
+    // client only asks for one by id (see PluginWebHost). Until a shell
+    // attaches, a render reports "not wired" instead of pretending.
+    PluginWebHostState.onPanelChanged = (pluginId, open) {
+      _client?.setPanelOpen(pluginId, open);
+      // The page was loaded once and then only its rectangle changed; opening
+      // the panel is the moment its numbers have to be current.
+      if (open) unawaited(_client?.panelOpened(pluginId));
+    };
+    PluginWebHostState.onPageDropped = (pluginId) => _client?.stop(pluginId);
+    PluginThemeStore.instance = _themeStore;
+    PluginWebHostState.onThemeChanged = (tokens) {
+      _themeTokens = tokens;
+      final client = _client;
+      if (client != null) unawaited(client.updateTheme(tokens));
+    };
+    _client = PluginWebClient(
+      catalog: catalog,
+      storeRoot: (pluginId) =>
+          p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
+      mountView: (pluginId) async {
+        final host = PluginWebHostState.instance;
+        if (host == null) {
+          // ignore: avoid_print
+          debugPrint('plugin: no host attached when $pluginId asked');
+          throw PluginHostException(
+            PluginHostErrorCode.failed,
+            'plugin pages need a mounted host',
+          );
+        }
+        return host.viewFor(pluginId);
+      },
+      // Drafts never enter the pool, so the host that mounted their throwaway
+      // page is also the one that must forget it when the run ends.
+      unmountView: (pluginId) => PluginWebHostState.instance?.unmount(pluginId),
+      complete: (pluginId, prompt, role) {
+        final service = llm;
+        if (service == null || role == null) return Future<String?>.value();
+        return service.complete(
+          pluginId: pluginId,
+          roleId: role,
+          prompt: prompt,
+        );
+      },
+      openPanel: (pluginId) => openPanel?.call(pluginId),
+      // A plugin's own `cuplivo.log` reaches the console only if somebody
+      // passes this; without it the sink was null and pages logged into a
+      // hole exactly when they were failing.
+      log: (pluginId, message) => debugPrint('plugin $pluginId: $message'),
+      // The page writes its own copy; only the host knows which language the
+      // app is showing, and it can change while a page is loaded.
+      locale: () => localeOf?.call() ?? locale,
+      themeTokens: () => _themeTokens,
+      // One submission per plugin: whatever it last said, or a refusal with
+      // the measured contrast, the field and the bounds.
+      applyTheme: (pluginId, tokens) {
+        final refusal = _themeStore.apply(pluginId, tokens);
+        if (refusal == null) {
+          _themeRevision++;
+          notifyListeners();
+        }
+        return refusal;
+      },
+    );
+  }
+
+  /// The samples shipped with the app, read from `builtin/index.json` so the
+  /// list can show them before they are installed.
+  Future<List<PluginManifest>> _builtinManifests() async {
+    final manifests = <PluginManifest>[];
+    try {
+      final raw = await _assets(PluginCatalog.builtinIndexAsset);
+      final decoded = jsonDecode(utf8.decode(assetBytes(raw)));
+      if (decoded is! Map || decoded['plugins'] is! List) return manifests;
+      for (final entry in decoded['plugins'] as List) {
+        if (entry is! Map || entry['id'] is! String) continue;
+        final id = entry['id'] as String;
+        try {
+          final bytes = await _assets(
+            '${PluginCatalog.builtinRoot}$id/${PluginCatalog.manifestName}',
+          );
+          final manifest = jsonDecode(utf8.decode(assetBytes(bytes)));
+          if (manifest is! Map) continue;
+          manifests.add(
+            PluginManifest.fromJson(manifest.cast<String, dynamic>()),
+          );
+        } on FormatException {
+          // A sample that stopped being valid is skipped here; installing it
+          // still fails loudly through installBuiltin.
+        }
+      }
+    } catch (_) {
+      // No samples bundled, or one asset missing (`rootBundle` reports a
+      // missing asset as an Error, not an Exception): the list simply has
+      // none instead of losing the installed plugins too.
+    }
+    return manifests;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (identical(PluginThemeStore.instance, _themeStore)) {
+      PluginThemeStore.instance = null;
+    }
+    _eventsSub?.cancel();
+    _client?.dispose();
+    super.dispose();
+  }
+
+  void _notify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
+}

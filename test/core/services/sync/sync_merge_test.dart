@@ -1122,7 +1122,7 @@ void main() {
 
       final decoded = SyncHello.fromJson(json);
       expect(decoded.protocolVersion, kSyncProtocolVersion);
-      expect(decoded.protocolVersion, 12);
+      expect(decoded.protocolVersion, 13);
       expect(decoded.deviceName, 'laptop');
       expect(decoded.manifest.conversations, isEmpty);
     });

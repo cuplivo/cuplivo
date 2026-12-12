@@ -1,0 +1,188 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Word book</title>
+<style>
+  :root{
+    /* The nine the host injects (`PluginSandbox.themeVariables`); the fallback
+       on each line is the dark palette this page used before it had a theme. */
+    --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
+    --sec:var(--cpl-sec,#a9b2c5);--line:var(--cpl-line,#1d2330);
+    --ok:var(--cpl-ok,#34d399);--warn:var(--cpl-warn,#fbbf24);--primary:var(--cpl-primary,#4f8cff);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+    padding:12px 12px 28px;-webkit-text-size-adjust:100%}
+  .cap{font-size:12px;color:var(--sec);margin:0 0 10px}
+  .cap.due{color:var(--warn)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:11px 12px;margin-bottom:8px}
+  .word{font-size:15px;font-weight:600;margin:0}
+  .sent{font-size:11.5px;color:var(--sec);margin:4px 0 0;line-height:1.5}
+  .row{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .when{font-size:11px;color:var(--sec);margin-left:auto}
+  .review{font-size:12px;border:1px solid var(--primary);color:var(--primary);
+    background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer}
+  .review:disabled{opacity:.5}
+  .later{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:12.5px;color:var(--sec)}
+  .later .w{color:var(--fg)}
+  .later .when{margin-left:auto}
+  .empty{font-size:12.5px;color:var(--sec);padding:18px 2px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="list"></div>
+
+<script>
+(function () {
+  // The panel is this page; there is no second list anywhere. `words.json` is
+  // the only truth: `main.js` writes it when the user saves a word, this page
+  // rewrites it when the user reviews one.
+  var STORE = 'words.json';
+  var GAPS = [0, 1, 3, 7, 21];
+  var COPY = {
+    zh: { due: '今天要复习', later: '之后', review: '复习', mastered: '已掌握',
+          days: function (n) { return n + ' 天后'; },
+          today: '今天到期', allDone: '都复习过了。',
+          empty: '还没有生词。选中一个词，点工具条上的「生词本」。',
+          reading: '正在读取…', failed: '读不到生词本' },
+    en: { due: 'Due today', later: 'Later', review: 'Review', mastered: 'Mastered',
+          days: function (n) { return 'in ' + n + 'd'; },
+          today: 'due today', allDone: 'Nothing left for today.',
+          empty: 'No words yet. Select one and tap “Word book” in the toolbar.',
+          reading: 'Reading…', failed: 'Could not read the word book' }
+  };
+  var text = COPY.en;
+  var records = [];
+  var today = '';
+  var busy = false;
+
+  function esc(v) {
+    return String(v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function dayNumber(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000;
+  }
+
+  function gapOf(reviews) {
+    return GAPS[(Number(reviews) || 0) + 1];
+  }
+
+  function split(list) {
+    var due = [];
+    var later = [];
+    list.forEach(function (record) {
+      var gap = gapOf(record.reviews);
+      var from = dayNumber(record.lastAt || record.at);
+      var now = dayNumber(today);
+      if (gap === undefined || from === null || now === null) {
+        later.push({ record: record, label: text.mastered });
+        return;
+      }
+      var elapsed = now - from;
+      if (elapsed >= gap) due.push(record);
+      else later.push({ record: record, label: text.days(gap - elapsed) });
+    });
+    due.sort(function (a, b) { return String(a.text).localeCompare(String(b.text)); });
+    return { due: due, later: later };
+  }
+
+  function render() {
+    var list = document.getElementById('list');
+    if (!records.length) {
+      list.innerHTML = '<div class="empty">' + esc(text.empty) + '</div>';
+      return;
+    }
+    var parts = split(records);
+    var html = '<p class="cap due">' + esc(text.due) + ' · ' + parts.due.length + '</p>';
+    if (!parts.due.length) {
+      html += '<div class="empty">' + esc(text.allDone) + '</div>';
+    }
+    parts.due.forEach(function (record) {
+      html += '<div class="card" data-word="' + esc(record.text) + '">' +
+        '<p class="word">' + esc(record.text) + '</p>' +
+        (record.sentence ? '<p class="sent">' + esc(record.sentence) + '</p>' : '') +
+        '<div class="row"><span class="when">' + esc(text.today) + '</span>' +
+        '<button class="review">' + esc(text.review) + '</button></div></div>';
+    });
+    if (parts.later.length) {
+      html += '<p class="cap">' + esc(text.later) + ' · ' + parts.later.length + '</p>';
+      parts.later.forEach(function (entry) {
+        html += '<div class="later"><span class="w">' + esc(entry.record.text) + '</span>' +
+          '<span class="when">' + esc(entry.label) + '</span></div>';
+      });
+    }
+    list.innerHTML = html;
+    Array.prototype.forEach.call(list.querySelectorAll('.card'), function (card) {
+      var button = card.querySelector('.review');
+      if (!button) return;
+      button.addEventListener('click', function () { review(card.getAttribute('data-word'), button); });
+    });
+  }
+
+  // One review: advance the count and the due date, keep the word and its
+  // sentence. A word is never deleted from here.
+  async function review(word, button) {
+    if (busy) return;
+    var index = -1;
+    for (var i = 0; i < records.length; i++) {
+      if (records[i].text === word) { index = i; break; }
+    }
+    if (index === -1) return;
+    busy = true;
+    button.disabled = true;
+    records[index].reviews = (Number(records[index].reviews) || 0) + 1;
+    records[index].lastAt = today;
+    // The merge clock: a reviewer on either device must win over the other.
+    records[index].updatedAt = Date.now();
+    try {
+      await cuplivo.store('set', STORE, records);
+      render();
+    } catch (error) {
+      records[index].reviews -= 1;
+      button.disabled = false;
+      list_failed(error);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function list_failed(error) {
+    document.getElementById('list').innerHTML =
+      '<div class="empty">' + esc(text.failed) + '<br>' +
+      esc(String(error && error.message ? error.message : error)) + '</div>';
+  }
+
+  async function load() {
+    await cuplivo.ready;
+    var clock = await cuplivo.clock();
+    text = String(clock.locale || 'en').toLowerCase().indexOf('zh') === 0 ? COPY.zh : COPY.en;
+    today = clock.localDate || '';
+    var raw = await cuplivo.store('get', STORE);
+    records = Array.isArray(raw)
+      ? raw.filter(function (r) { return r && typeof r.text === 'string'; })
+      : [];
+    render();
+  }
+
+  // A panel is loaded once and stays loaded; the host fires this when it
+  // becomes visible again, which is when the list must be current.
+  window.addEventListener('cuplivo:panel-open', function () {
+    load().catch(list_failed);
+  });
+
+  document.getElementById('list').innerHTML =
+    '<div class="empty">' + esc(COPY.en.reading) + '</div>';
+  load().catch(list_failed);
+})();
+</script>
+</body>
+</html>

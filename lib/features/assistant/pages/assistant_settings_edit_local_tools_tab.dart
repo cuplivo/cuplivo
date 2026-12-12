@@ -57,6 +57,9 @@ class _LocalToolsTab extends StatelessWidget {
     final remindersCompleteEnabled = assistant.localToolIds.contains(
       LocalToolNames.remindersComplete,
     );
+    final pluginCreatorEnabled = assistant.localToolIds.contains(
+      LocalToolNames.pluginCreator,
+    );
 
     Future<void> toggleTool(String toolId, bool value) {
       return setLocalToolEnabled(
@@ -149,6 +152,21 @@ class _LocalToolsTab extends StatelessWidget {
                 enabled: screenTimeEnabled,
                 onChanged: (value) =>
                     toggleTool(LocalToolNames.screenTime, value),
+              ),
+            ],
+            if (LocalToolsService.isAvailableOnThisPlatform(
+              LocalToolNames.pluginCreator,
+            )) ...[
+              _iosDivider(context),
+              // One switch for three tools and one prompt: "off" is the whole
+              // feature gone from the request, not a narrower mode.
+              _LocalToolRow(
+                icon: Lucide.Puzzle,
+                title: l10n.pluginCreatorRowTitle,
+                subtitle: l10n.pluginCreatorRowSubtitle,
+                enabled: pluginCreatorEnabled,
+                onChanged: (value) =>
+                    toggleTool(LocalToolNames.pluginCreator, value),
               ),
             ],
             if (DeviceLocalTools.calendarSupported) ...[

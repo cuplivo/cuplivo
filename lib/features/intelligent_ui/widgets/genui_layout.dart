@@ -64,10 +64,15 @@ class GenUiRow extends StatelessWidget {
               // text-scale and sibling-visibility changes: inputs own focus/IME.
               ConstrainedBox(
                 key: child.key,
+                // `fit` lets a child take the width it needs, so a short Text
+                // and a Badge share a line; `equal` gives every child a column,
+                // which at narrow widths is one column per line.
                 constraints: distribution == 'fit'
                     ? BoxConstraints(maxWidth: width)
                     : BoxConstraints.tightFor(width: childWidth),
-                child: child,
+                child: distribution == 'fit'
+                    ? child
+                    : SizedBox(width: childWidth, child: child),
               ),
           ],
         );

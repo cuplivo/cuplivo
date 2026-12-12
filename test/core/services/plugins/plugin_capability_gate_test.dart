@@ -1,0 +1,173 @@
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+PluginManifest manifestWith(List<String> capabilities) {
+  // A page opens in exactly one of `panel` / `workspace`, so a list holding
+  // both (the frozen set) drops the panel one: this helper is about the gate,
+  // not about the page rule, which has its own test.
+  final caps =
+      capabilities.contains(PluginCapabilities.workspace) &&
+          capabilities.contains(PluginCapabilities.panel)
+      ? <String>[
+          for (final c in capabilities)
+            if (c != PluginCapabilities.panel) c,
+        ]
+      : capabilities;
+  final json = <String, dynamic>{
+    'schema': 1,
+    'id': 'dev.test.gate',
+    'name': 'Gate',
+    'description': '测试门',
+    'version': '0.1.0',
+    'api': 1,
+    'runtime': 'js',
+    'entry': 'main.js',
+    'capabilities': caps,
+    if (caps.contains(PluginCapabilities.workspace)) 'ui': 'ui/index.html',
+    if (caps.contains(PluginCapabilities.background))
+      'backgroundIntervalSeconds': 60,
+  };
+  return PluginManifest.fromJson(json);
+}
+
+void main() {
+  late Directory root;
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('gate_test');
+  });
+
+  tearDown(() async {
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  PluginCapabilityGate gateFor(List<String> capabilities) {
+    return PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(capabilities),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+    );
+  }
+
+  test('log needs no grant', () async {
+    final result = await gateFor(
+      const [],
+    ).call('log', {'level': 'info', 'message': 'hi'});
+    expect(result['ok'], isTrue);
+  });
+
+  test('the clock says which language the app is showing', () async {
+    // A plugin page writes its own copy; only the host knows the language, and
+    // the user can switch it while a page stays loaded.
+    var locale = 'zh-Hans';
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(const []),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      locale: () => locale,
+    );
+    final first = await gate.call('clock', const {});
+    expect((first['result']! as Map)['locale'], 'zh-Hans');
+    locale = 'ru';
+    final second = await gate.call('clock', const {});
+    expect((second['result']! as Map)['locale'], 'ru');
+  });
+
+  test(
+    'a call without its capability is denied with a readable error',
+    () async {
+      final result = await gateFor(
+        const [],
+      ).call('store', {'op': 'get', 'key': 'words.json'});
+      expect(result['ok'], isFalse);
+      expect(result['error'], contains('requires the "storage" capability'));
+    },
+  );
+
+  test('storage round-trips through the gate', () async {
+    final gate = gateFor([PluginCapabilities.storage]);
+    final write = await gate.call('store', {
+      'op': 'set',
+      'key': 'words.json',
+      'value': [
+        {'word': 'abyss'},
+      ],
+    });
+    expect(write['ok'], isTrue);
+
+    final read = await gate.call('store', {'op': 'get', 'key': 'words.json'});
+    expect(read['ok'], isTrue);
+    expect(read['result'], [
+      {'word': 'abyss'},
+    ]);
+
+    final list = await gate.call('store', {'op': 'list'});
+    expect(list['result'], ['words.json']);
+  });
+
+  test('an unknown kind is refused, not routed elsewhere', () async {
+    final result = await gateFor(
+      PluginCapabilities.all.toList(),
+    ).call('telepathy', {});
+    expect(result['ok'], isFalse);
+    expect(result['error'], contains('unknown call'));
+  });
+
+  test('every frozen capability has at least one kind behind it', () {
+    final gate = gateFor(const []);
+    final capabilities = gate.operations.values
+        .map((operation) => operation.capability)
+        .whereType<String>()
+        .toSet();
+    // `panel`, `settings`, `workspace`, `background` and `footer` are declared by
+    // the manifest and enforced at their own surfaces, not through host_call.
+    const surfaced = {
+      PluginCapabilities.storage,
+      PluginCapabilities.http,
+      PluginCapabilities.footer,
+      PluginCapabilities.providers,
+      PluginCapabilities.usage,
+      PluginCapabilities.chatRead,
+      PluginCapabilities.chatWrite,
+      PluginCapabilities.events,
+      PluginCapabilities.notify,
+      PluginCapabilities.secrets,
+      PluginCapabilities.theme,
+      // The seventeenth: `llm.generate` is a host_call, so it is in the set
+      // the gate answers for rather than one enforced elsewhere.
+      PluginCapabilities.llm,
+    };
+    expect(capabilities, surfaced);
+  });
+
+  test('a dry run grants only what the creator try allows', () async {
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(const [
+        PluginCapabilities.storage,
+        PluginCapabilities.theme,
+      ]),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      // The draft declares theme; a try must still not restyle the app.
+      grantedCapabilities: const {PluginCapabilities.storage},
+    );
+
+    final store = await gate.call('store', const {
+      'op': 'set',
+      'key': 'n',
+      'value': 1,
+    });
+    expect(store['ok'], isTrue);
+
+    final theme = await gate.call('theme.apply', const {'tokens': {}});
+    expect(theme['ok'], isFalse);
+    expect(theme['error'], contains('not granted in a dry run'));
+  });
+}

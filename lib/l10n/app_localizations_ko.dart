@@ -21380,4 +21380,314 @@ class AppLocalizationsKo extends AppLocalizations {
   String remoteSyncPathRelay(String region, int ms) {
     return '중계 $region · $ms ms';
   }
+
+  @override
+  String get settingsPlugins => '플러그인';
+
+  @override
+  String get pluginsGroupInstalled => '설치됨';
+
+  @override
+  String get pluginsGroupAvailable => '내장 · 설치 가능';
+
+  @override
+  String get pluginsInstall => '설치';
+
+  @override
+  String get pluginsEmpty => '아직 플러그인이 없습니다.';
+
+  @override
+  String get pluginRetry => '다시 시도';
+
+  @override
+  String get pluginStateRunning => '실행 중';
+
+  @override
+  String get pluginStateDisabled => '중지됨';
+
+  @override
+  String get pluginStateNotInstalled => '설치되지 않음';
+
+  @override
+  String get pluginStateBroken => '확인 필요';
+
+  @override
+  String get pluginActionEnable => '사용';
+
+  @override
+  String get pluginActionDisable => '사용 중지';
+
+  @override
+  String get pluginActionUninstall => '삭제';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '“$name”을(를) 삭제할까요?';
+  }
+
+  @override
+  String get pluginUninstallBody => '이 기기에서 제거됩니다. 저장된 데이터는 직접 삭제하지 않는 한 남습니다.';
+
+  @override
+  String get pluginUninstallKeepData => '삭제하고 데이터 유지';
+
+  @override
+  String get pluginUninstallDeleteData => '삭제하고 데이터도 삭제';
+
+  @override
+  String get pluginCancel => '취소';
+
+  @override
+  String get pluginErrorNotInstalled => '이 플러그인이 설치되어 있지 않습니다';
+
+  @override
+  String get pluginErrorBroken => '이 플러그인의 매니페스트를 읽을 수 없습니다';
+
+  @override
+  String get pluginErrorDisabled => '이 플러그인은 사용 중지되었습니다';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      '플러그인은 내장 브라우저가 필요하며 이 시스템에는 없습니다. Android, iOS, macOS, Windows에서 동작합니다.';
+
+  @override
+  String get pluginErrorFailed => '이 플러그인이 멈췄습니다';
+
+  @override
+  String get pluginErrorNotGenUi => '이 플러그인이 화면을 반환하지 않았습니다';
+
+  @override
+  String get pluginDetailCapabilities => '할 수 있는 일';
+
+  @override
+  String get pluginDetailData => '데이터';
+
+  @override
+  String get pluginDetailOpenPanel => '패널 열기';
+
+  @override
+  String get pluginGranted => '허용됨';
+
+  @override
+  String get pluginDetailDataNote => '이 기기에 저장되며 백업에 포함되지 않습니다.';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '파일 $files개 · $size';
+  }
+
+  @override
+  String get pluginDetailThisDeviceOnly => '이 기기에만 보관';
+
+  @override
+  String get pluginModelTitle => '모델';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return '다음 용도로 모델을 사용합니다: $roles';
+  }
+
+  @override
+  String get pluginModelFollowChat => '채팅 모델 따르기';
+
+  @override
+  String get pluginModelFollowChatHint => '필요할 때의 채팅 모델을 사용합니다';
+
+  @override
+  String get pluginModelFollowTask => '작업 모델 따르기';
+
+  @override
+  String get pluginModelFollowTaskHint => '번역, 제목 등에 이미 지정한 모델을 다시 사용합니다';
+
+  @override
+  String get pluginModelPickSpecific => '모델 지정';
+
+  @override
+  String get pluginModelDisabled => '모델 사용 안 함';
+
+  @override
+  String get pluginModelDisabledHint => '플러그인이 모델을 호출할 수 없으며, 모델이 필요한 기능은 꺼집니다';
+
+  @override
+  String get pluginUpdateAction => '업데이트';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '$version(으)로 업데이트';
+  }
+
+  @override
+  String get pluginUpdateModifiedTitle => '이 플러그인을 수정했습니다';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 `.trash`로 옮겨집니다.';
+
+  @override
+  String get pluginUpdateKeepMine => '내 것 유지';
+
+  @override
+  String get pluginUpdateOverwrite => '새 버전 사용';
+
+  @override
+  String get pluginCapChatRead => '사용량 집계 읽기';
+
+  @override
+  String get pluginCapChatWrite => '대화에 쓰기';
+
+  @override
+  String get pluginCapEvents => '이벤트 받기';
+
+  @override
+  String get pluginCapUsage => '토큰 수치 받기';
+
+  @override
+  String get pluginCapStorage => '자체 데이터 저장';
+
+  @override
+  String get pluginCapTools => '모델에 도구 제공';
+
+  @override
+  String get pluginCapFooter => '바닥글에 표시';
+
+  @override
+  String get pluginCapPanel => '자체 패널 사용';
+
+  @override
+  String get pluginCapSettings => '설정 섹션 추가';
+
+  @override
+  String get pluginCapWorkspace => '워크스페이스 페이지 열기';
+
+  @override
+  String get pluginCapHttp => '허용된 사이트 접속';
+
+  @override
+  String get pluginCapProviders => '제공자와 잔액 읽기';
+
+  @override
+  String get pluginCapBackground => '백그라운드 실행';
+
+  @override
+  String get pluginCapNotify => '알림 보내기';
+
+  @override
+  String get pluginCapSecrets => '저장된 비밀 사용';
+
+  @override
+  String get pluginCapTheme => '테마 색상 덮어쓰기';
+
+  @override
+  String get pluginCapLlm => '대신 모델 호출';
+
+  @override
+  String get pluginManageLabel => '플러그인 관리';
+
+  @override
+  String get pluginConsentFootnote => '설치 후 권한은 언제든 끌 수 있고 데이터는 따로 삭제할 수 있습니다.';
+
+  @override
+  String get pluginImport => '플러그인 가져오기';
+
+  @override
+  String get pluginImportPickFolder => '플러그인 폴더 선택';
+
+  @override
+  String get pluginImportNoManifest => '이 폴더에 plugin.json이 없습니다';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '$entry 진입 파일을 찾지 못했습니다';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '플러그인 매니페스트에 문제가 있습니다: $detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '플러그인을 설치하지 못했습니다: $detail';
+  }
+
+  @override
+  String get pluginImportFolder => '폴더에서 설치…';
+
+  @override
+  String get pluginImportZip => '.zip 가져오기…';
+
+  @override
+  String get pluginImportGitHub => 'GitHub에서 가져오기…';
+
+  @override
+  String get pluginImportPickZip => '플러그인 .zip 선택';
+
+  @override
+  String get pluginImportZipNoManifest => '압축 파일에 plugin.json이 없습니다';
+
+  @override
+  String get pluginImportZipNested => '.zip 안의 폴더가 너무 깊습니다. 플러그인 파일을 루트에 넣으세요';
+
+  @override
+  String get pluginImportZipTooLarge => '압축 파일이 너무 큽니다(압축 64MB, 해제 128MB까지)';
+
+  @override
+  String get pluginImportZipUnsafePath => '압축 파일에 플러그인 폴더 밖으로 나가는 경로가 있습니다';
+
+  @override
+  String get pluginImportZipUnreadable => '이 압축 파일을 읽을 수 없습니다';
+
+  @override
+  String get pluginImportGitHubTitle => 'GitHub에서 가져오기';
+
+  @override
+  String get pluginImportGitHubLabel => '저장소 또는 링크';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo 또는 plugin.json이 있는 폴더 링크';
+
+  @override
+  String get pluginImportGitHubInvalid => 'GitHub 저장소 주소가 아닙니다';
+
+  @override
+  String get pluginImportGitHubNotFound => '저장소나 브랜치를 찾을 수 없거나 비공개 저장소입니다';
+
+  @override
+  String get pluginImportGitHubNetwork =>
+      'GitHub에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요';
+
+  @override
+  String get pluginImportGitHubTimeout => '다운로드 시간이 초과되었습니다. 다시 시도하세요';
+
+  @override
+  String get pluginImportDownloading => '다운로드 중…';
+
+  @override
+  String get pluginImportAction => '가져오기';
+
+  @override
+  String get pluginCreatorNew => '새 플러그인';
+
+  @override
+  String get pluginCreatorTry => '플러그인 시뮬레이션';
+
+  @override
+  String get pluginCreatorInstall => '플러그인 설치';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '설치된 $version 버전을 교체합니다';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '접속 대상: $hosts';
+  }
+
+  @override
+  String get pluginCreatorRowTitle => '플러그인 제작';
+
+  @override
+  String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성, 시뮬레이션 및 설치하도록 허용';
 }

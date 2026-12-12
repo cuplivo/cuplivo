@@ -34,6 +34,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
 
 import '../../../support/sync_payload.dart';
 import 'sync_test_support.dart' show waitUntil;
@@ -835,6 +837,11 @@ class _Side {
   /// The skills root the data plane hashes, zips and swaps in.
   Directory get skillsRoot => Directory('${dir.path}/skills');
 
+  /// This side's installed plugins. Each side owns one, like its skills.
+  Directory get pluginsRoot => Directory('${dir.path}/plugins');
+
+  late PluginDirectorySync pluginDirectories;
+
   /// This side's conversation digest, composed the way the manifest composes it:
   /// every travelling family, but not the conversation row's own clock. A restore
   /// that writes that row is therefore invisible here, which is the whole reason
@@ -887,6 +894,55 @@ class _Side {
 
   /// Installs a skill body the way the skills service does: files on disk plus
   /// the extension entity row that owns them.
+  /// Installs one plugin on this side: the folder, and the business row that
+  /// tells a peer it exists. Mirrors what `PluginProvider.install` writes.
+  Future<void> putPlugin(String id, Map<String, String> files) async {
+    for (final entry in files.entries) {
+      final file = File('${pluginsRoot.path}/$id/${entry.key}');
+      await file.parent.create(recursive: true);
+      await file.writeAsString(entry.value, flush: true);
+    }
+    final hash = await PluginInstallRecord.codeHashOf(
+      Directory('${pluginsRoot.path}/$id'),
+    );
+    await businessRepository.syncApplyBusinessRows(
+      entities: {
+        BusinessEntityKind.plugin.wireName: [
+          {
+            'kind': 'plugin',
+            'id': id,
+            'sort_order': 0,
+            'owner_id': null,
+            'payload': jsonEncode({
+              'id': id,
+              'version': '0.1.0',
+              'api': '1',
+              'enabled': true,
+              'installedAt': '2026-01-01T00:00:00.000Z',
+              'updatedAt': '2026-01-01T00:00:00.000Z',
+              'dirHash': hash ?? '',
+            }),
+            'updated_at': 1000000,
+          },
+        ],
+      },
+      preferences: const [],
+      myDeviceId: 'seed',
+      peerDeviceId: 'seed',
+    );
+  }
+
+  /// A file inside one installed plugin, or null when it is not there.
+  Future<String?> pluginFile(String id, String rel) async {
+    final file = File('${pluginsRoot.path}/$id/$rel');
+    return await file.exists() ? file.readAsString() : null;
+  }
+
+  Future<bool> hasPluginRow(String id) async =>
+      (await businessRepository.syncEntityIds(
+        BusinessEntityKind.plugin.wireName,
+      )).contains(id);
+
   Future<void> putSkill(
     String id,
     Map<String, String> files, {
@@ -975,6 +1031,7 @@ class _Side {
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = SyncStore(dir);
     skillDirectories = SkillDirectorySync(skillsRoot);
+    pluginDirectories = PluginDirectorySync(pluginsRoot);
     workspaceContent = WorkspaceContentSync(
       businessRepository: businessRepository,
       store: store,
@@ -1136,6 +1193,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
+            pluginDirectories: pluginDirectories,
             workspaceContent: workspaceContent,
             blobPathResolver: resolveBlob,
           );
@@ -3570,6 +3628,95 @@ void main() {
       );
     },
   );
+
+  test('a peer deleting a plugin does not uninstall it here', () async {
+    // The record carries existence, and a record's absence is a deletion — but
+    // a plugin is also a folder with the user's own data in it, so the peer
+    // removing its copy must not reach across and delete this one. Keeping it
+    // is also what the next scan does with an orphan folder: it re-adopts it as
+    // installed, which is the behaviour this test pins.
+    final (a, b) = await pair();
+    await a.putPlugin('cpl-wordbook', {
+      'plugin.json': jsonEncode({
+        'schema': 1,
+        'id': 'cpl-wordbook',
+        'name': {'zh': '生词本', 'en': 'Word book'},
+        'description': {'zh': '存词并复述', 'en': 'Save and review words'},
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'lua',
+        'entry': 'main.lua',
+        'capabilities': ['storage'],
+      }),
+      'main.lua': 'return {}',
+      'data/words.json': '[{"text":"serendipity"}]',
+    });
+    final aPeer = await a.peer(b);
+    expect((await a.engine.syncWithPeer(aPeer)).success, isTrue);
+    expect(await b.pluginFile('cpl-wordbook', 'main.lua'), isNotNull);
+
+    // A removes its own copy: the row and the folder, as an uninstall does.
+    await a.pluginsRoot.delete(recursive: true);
+    await a.businessRepository.deleteEntity(
+      BusinessEntityKind.plugin,
+      'cpl-wordbook',
+    );
+    expect(await a.hasPluginRow('cpl-wordbook'), isFalse);
+
+    final second = await a.engine.syncWithPeer(aPeer);
+    expect(second.success, isTrue, reason: second.summary);
+
+    expect(
+      await b.pluginFile('cpl-wordbook', 'data/words.json'),
+      contains('serendipity'),
+      reason: "the peer's uninstall must not reach into this device's folder",
+    );
+  });
+
+  test('a plugin travels as its row and its folder, together', () async {
+    // The compound unit again, one kind over: a plugin is a business row plus a
+    // directory, and the peer needs both — a row without the folder names
+    // something that cannot run, a folder without the row is a plugin the
+    // receiver's own scan would adopt as new.
+    final (a, b) = await pair();
+    await a.putPlugin('cpl-wordbook', {
+      'plugin.json': jsonEncode({
+        'schema': 1,
+        'id': 'cpl-wordbook',
+        'name': {'zh': '生词本', 'en': 'Word book'},
+        'description': {'zh': '存词并复述', 'en': 'Save words and review them'},
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'lua',
+        'entry': 'main.lua',
+        'capabilities': ['storage'],
+      }),
+      'main.lua':
+          "function panel_state() return cuplivo.genui({type='Text',text='hi'}) end",
+      'data/words.json': '[{"text":"serendipity"}]',
+    });
+    expect(await a.hasPluginRow('cpl-wordbook'), isTrue);
+
+    final aPeer = await a.peer(b);
+    final first = await a.engine.syncWithPeer(aPeer);
+    expect(first.success, isTrue, reason: first.summary);
+
+    expect(
+      await b.pluginFile('cpl-wordbook', 'main.lua'),
+      contains('panel_state'),
+      reason: 'the code crossed',
+    );
+    expect(
+      await b.pluginFile('cpl-wordbook', 'data/words.json'),
+      contains('serendipity'),
+      reason: "the plugin's own data crossed with it",
+    );
+    expect(
+      await b.hasPluginRow('cpl-wordbook'),
+      isTrue,
+      reason: 'the row is what makes the folder an installed plugin',
+    );
+  });
 
   test('a skill body the peer could not fetch is pushed, record and all', () async {
     // The compound unit, on the push path: a skill is a record plus its

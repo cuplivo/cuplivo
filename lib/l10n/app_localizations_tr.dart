@@ -22162,4 +22162,326 @@ class AppLocalizationsTr extends AppLocalizations {
   String remoteSyncPathRelay(String region, int ms) {
     return 'Aktarıcı $region · $ms ms';
   }
+
+  @override
+  String get settingsPlugins => 'Eklentiler';
+
+  @override
+  String get pluginsGroupInstalled => 'Yüklü';
+
+  @override
+  String get pluginsGroupAvailable => 'Yerleşik · yüklenebilir';
+
+  @override
+  String get pluginsInstall => 'Yükle';
+
+  @override
+  String get pluginsEmpty => 'Henüz eklenti yok.';
+
+  @override
+  String get pluginRetry => 'Yeniden dene';
+
+  @override
+  String get pluginStateRunning => 'Çalışıyor';
+
+  @override
+  String get pluginStateDisabled => 'Durduruldu';
+
+  @override
+  String get pluginStateNotInstalled => 'Yüklenmedi';
+
+  @override
+  String get pluginStateBroken => 'İlgi gerekiyor';
+
+  @override
+  String get pluginActionEnable => 'Etkinleştir';
+
+  @override
+  String get pluginActionDisable => 'Devre dışı bırak';
+
+  @override
+  String get pluginActionUninstall => 'Kaldır';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '“$name” kaldırılsın mı?';
+  }
+
+  @override
+  String get pluginUninstallBody =>
+      'Bu cihazdan kaldırılır. Kaydedilen veriler siz silmedikçe kalır.';
+
+  @override
+  String get pluginUninstallKeepData => 'Kaldır, veriler kalsın';
+
+  @override
+  String get pluginUninstallDeleteData => 'Kaldır ve verileri sil';
+
+  @override
+  String get pluginCancel => 'Vazgeç';
+
+  @override
+  String get pluginErrorNotInstalled => 'Bu eklenti yüklü değil';
+
+  @override
+  String get pluginErrorBroken => 'Bu eklentinin bildirimi okunamıyor';
+
+  @override
+  String get pluginErrorDisabled => 'Bu eklenti devre dışı';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      'Eklentiler gömülü bir tarayıcı gerektirir ve bu sistemde yok. Android, iOS, macOS ve Windows\'ta çalışırlar.';
+
+  @override
+  String get pluginErrorFailed => 'Bu eklenti durdu';
+
+  @override
+  String get pluginErrorNotGenUi => 'Bu eklenti bir arayüz döndürmedi';
+
+  @override
+  String get pluginDetailCapabilities => 'Neler yapabilir';
+
+  @override
+  String get pluginDetailData => 'Veriler';
+
+  @override
+  String get pluginDetailOpenPanel => 'Paneli aç';
+
+  @override
+  String get pluginGranted => 'İzinli';
+
+  @override
+  String get pluginDetailDataNote =>
+      'Bu cihazda saklanır, yedeklemeye dahil olmaz.';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '$files dosya · $size';
+  }
+
+  @override
+  String get pluginDetailThisDeviceOnly => 'Yalnızca bu cihazda';
+
+  @override
+  String get pluginModelTitle => 'Model';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return 'Modelinizi şunun için kullanır: $roles';
+  }
+
+  @override
+  String get pluginModelFollowChat => 'Sohbet modelini izle';
+
+  @override
+  String get pluginModelFollowChatHint =>
+      'İhtiyaç anında geçerli sohbet modelini kullanır';
+
+  @override
+  String get pluginModelFollowTask => 'Bir görev modelini izle';
+
+  @override
+  String get pluginModelFollowTaskHint =>
+      'Çeviri, başlık gibi görevlere atadığınız modeli yeniden kullanır';
+
+  @override
+  String get pluginModelPickSpecific => 'Bir model seç';
+
+  @override
+  String get pluginModelDisabled => 'Model yok';
+
+  @override
+  String get pluginModelDisabledHint =>
+      'Eklenti model çağıramaz; model gerektiren özellikler kapanır';
+
+  @override
+  String get pluginUpdateAction => 'Güncelle';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '$version sürümüne güncelle';
+  }
+
+  @override
+  String get pluginUpdateModifiedTitle => 'Bu eklentiyi değiştirdiniz';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      'Güncelleme dosyalarınızı yeni sürümle değiştirir. Sizin kopyanız eklenti klasöründeki `.trash` içine taşınır, kaybolmaz.';
+
+  @override
+  String get pluginUpdateKeepMine => 'Benimki kalsın';
+
+  @override
+  String get pluginUpdateOverwrite => 'Yeni sürümü kullan';
+
+  @override
+  String get pluginCapChatRead => 'Kullanım sayılarını oku';
+
+  @override
+  String get pluginCapChatWrite => 'Sohbetlere yaz';
+
+  @override
+  String get pluginCapEvents => 'Olayları al';
+
+  @override
+  String get pluginCapUsage => 'Token sayılarını al';
+
+  @override
+  String get pluginCapStorage => 'Kendi verisini sakla';
+
+  @override
+  String get pluginCapTools => 'Modele araç sun';
+
+  @override
+  String get pluginCapFooter => 'Altbilgide görün';
+
+  @override
+  String get pluginCapPanel => 'Kendi paneline sahip ol';
+
+  @override
+  String get pluginCapSettings => 'Ayar bölümü ekle';
+
+  @override
+  String get pluginCapWorkspace => 'Çalışma alanı sayfası aç';
+
+  @override
+  String get pluginCapHttp => 'İzinli sitelere eriş';
+
+  @override
+  String get pluginCapProviders => 'Sağlayıcı ve bakiyeleri oku';
+
+  @override
+  String get pluginCapBackground => 'Arka planda çalış';
+
+  @override
+  String get pluginCapNotify => 'Bildirim gönder';
+
+  @override
+  String get pluginCapSecrets => 'Kayıtlı gizli anahtarları kullan';
+
+  @override
+  String get pluginCapTheme => 'Tema renklerini geçersiz kıl';
+
+  @override
+  String get pluginCapLlm => 'Sizin adınıza model çağır';
+
+  @override
+  String get pluginManageLabel => 'Eklentiyi yönet';
+
+  @override
+  String get pluginConsentFootnote =>
+      'Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir.';
+
+  @override
+  String get pluginImport => 'Eklenti içe aktar';
+
+  @override
+  String get pluginImportPickFolder => 'Bir eklenti klasörü seçin';
+
+  @override
+  String get pluginImportNoManifest => 'Bu klasörde plugin.json yok';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '$entry giriş dosyası bulunamadı';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return 'Eklenti bildiriminde bir sorun var: $detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return 'Eklenti yüklenemedi: $detail';
+  }
+
+  @override
+  String get pluginImportFolder => 'Klasörden yükle…';
+
+  @override
+  String get pluginImportZip => '.zip içe aktar…';
+
+  @override
+  String get pluginImportGitHub => 'GitHub\'dan içe aktar…';
+
+  @override
+  String get pluginImportPickZip => 'Eklenti .zip dosyasını seçin';
+
+  @override
+  String get pluginImportZipNoManifest => 'Arşivde plugin.json yok';
+
+  @override
+  String get pluginImportZipNested =>
+      '.zip içindeki klasörler çok derin; eklenti dosyalarını kök dizine koyun';
+
+  @override
+  String get pluginImportZipTooLarge =>
+      'Arşiv çok büyük (sıkıştırılmış 64 MB, açılmış 128 MB)';
+
+  @override
+  String get pluginImportZipUnsafePath =>
+      'Arşivde eklenti klasörünün dışına çıkan bir yol var';
+
+  @override
+  String get pluginImportZipUnreadable => 'Bu arşiv okunamıyor';
+
+  @override
+  String get pluginImportGitHubTitle => 'GitHub\'dan içe aktar';
+
+  @override
+  String get pluginImportGitHubLabel => 'Depo veya bağlantı';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo veya plugin.json\'un bulunduğu klasöre bağlantı';
+
+  @override
+  String get pluginImportGitHubInvalid => 'Bu bir GitHub deposu adresi değil';
+
+  @override
+  String get pluginImportGitHubNotFound =>
+      'Depo veya dal bulunamadı ya da depo özel';
+
+  @override
+  String get pluginImportGitHubNetwork =>
+      'GitHub\'a ulaşılamadı; ağı kontrol edip yeniden deneyin';
+
+  @override
+  String get pluginImportGitHubTimeout =>
+      'İndirme zaman aşımına uğradı; yeniden deneyin';
+
+  @override
+  String get pluginImportDownloading => 'İndiriliyor…';
+
+  @override
+  String get pluginImportAction => 'İçe aktar';
+
+  @override
+  String get pluginCreatorNew => 'Yeni eklenti';
+
+  @override
+  String get pluginCreatorTry => 'Eklentiyi simüle et';
+
+  @override
+  String get pluginCreatorInstall => 'Eklentiyi yükle';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return 'Yüklü $version sürümünün yerini alır';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return 'Eriştiği adresler: $hosts';
+  }
+
+  @override
+  String get pluginCreatorRowTitle => 'Eklenti oluşturma';
+
+  @override
+  String get pluginCreatorRowSubtitle =>
+      'Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver';
 }

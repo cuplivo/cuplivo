@@ -26944,115 +26944,115 @@
   },
   "syncLogTabTitle": "Sync",
   "@syncLogTabTitle": {
-  "description": "Title of the Sync tab in the log viewer."
-},
+    "description": "Title of the Sync tab in the log viewer."
+  },
   "syncLogResultOk": "Succeeded",
   "@syncLogResultOk": {
-  "description": "Session result: every page crossed and the session completed."
-},
+    "description": "Session result: every page crossed and the session completed."
+  },
   "syncLogResultCancelled": "Cancelled",
   "@syncLogResultCancelled": {
-  "description": "Session result: the user stopped it; confirmed work is kept."
-},
+    "description": "Session result: the user stopped it; confirmed work is kept."
+  },
   "syncLogResultUnreachable": "Unreachable",
   "@syncLogResultUnreachable": {
-  "description": "Session result: the peer could not be reached through the tunnel."
-},
+    "description": "Session result: the peer could not be reached through the tunnel."
+  },
   "syncLogResultTimeout": "Timed out",
   "@syncLogResultTimeout": {
-  "description": "Session result: no progress for the stall window."
-},
+    "description": "Session result: no progress for the stall window."
+  },
   "syncLogResultIdentity": "Re-pair needed",
   "@syncLogResultIdentity": {
-  "description": "Session result: the peer presented a device id other than the one its pairing authenticates; the only action is to pair again."
-},
+    "description": "Session result: the peer presented a device id other than the one its pairing authenticates; the only action is to pair again."
+  },
   "syncLogResultRefused": "Refused",
   "@syncLogResultRefused": {
-  "description": "Session result: the peer refused the session (protocol, schema, or a refusal with no dedicated label)."
-},
+    "description": "Session result: the peer refused the session (protocol, schema, or a refusal with no dedicated label)."
+  },
   "syncLogResultFailed": "Failed",
   "@syncLogResultFailed": {
-  "description": "Session result: an internal failure, or one with no dedicated label."
-},
+    "description": "Session result: an internal failure, or one with no dedicated label."
+  },
   "syncLogResultUnfinished": "Unfinished",
   "@syncLogResultUnfinished": {
-  "description": "Session row whose start has no end: the process was killed or is still running."
-},
+    "description": "Session row whose start has no end: the process was killed or is still running."
+  },
   "syncLogFoldCount": "× {count}",
   "@syncLogFoldCount": {
-  "description": "Suffix after a folded failure label, e.g. 'Unreachable × 27'. count is the number of occurrences.",
-  "placeholders": {
-    "count": {
-      "type": "int"
+    "description": "Suffix after a folded failure label, e.g. 'Unreachable × 27'. count is the number of occurrences.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
-  }
-},
+  },
   "syncLogDurationSeconds": "{seconds} s",
   "@syncLogDurationSeconds": {
-  "description": "Session duration under a minute; seconds is the number of seconds.",
-  "placeholders": {
-    "seconds": {
-      "type": "int"
+    "description": "Session duration under a minute; seconds is the number of seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
     }
-  }
-},
+  },
   "syncLogDurationMinutes": "{minutes} m {seconds} s",
   "@syncLogDurationMinutes": {
-  "description": "Session duration with minutes and seconds.",
-  "placeholders": {
-    "minutes": {
-      "type": "int"
-    },
-    "seconds": {
-      "type": "int"
+    "description": "Session duration with minutes and seconds.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
     }
-  }
-},
+  },
   "syncLogFactStopped": "Stopped at",
   "@syncLogFactStopped": {
-  "description": "Label of the detail card's first short fact: the phase the session ended in."
-},
+    "description": "Label of the detail card's first short fact: the phase the session ended in."
+  },
   "syncLogFactKept": "Kept",
   "@syncLogFactKept": {
-  "description": "Label of the detail card's second short fact: what the session kept."
-},
+    "description": "Label of the detail card's second short fact: what the session kept."
+  },
   "syncLogFactNext": "Next round",
   "@syncLogFactNext": {
-  "description": "Label of the detail card's third short fact: what the next round will do."
-},
+    "description": "Label of the detail card's third short fact: what the next round will do."
+  },
   "syncLogKeptConversations": "{count} conversations",
   "@syncLogKeptConversations": {
-  "description": "What a session kept: the number of conversations it confirmed.",
-  "placeholders": {
-    "count": {
-      "type": "int"
+    "description": "What a session kept: the number of conversations it confirmed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
-  }
-},
+  },
   "syncLogKeptNothing": "Nothing confirmed",
   "@syncLogKeptNothing": {
-  "description": "What a session kept when nothing was confirmed."
-},
+    "description": "What a session kept when nothing was confirmed."
+  },
   "syncLogNextRetry": "Retries from the checkpoint",
   "@syncLogNextRetry": {
-  "description": "What the next round does after a failure: retries from the checkpoint."
-},
+    "description": "What the next round does after a failure: retries from the checkpoint."
+  },
   "syncLogNextRepair": "Pair again to sync",
   "@syncLogNextRepair": {
-  "description": "What the next round cannot do until the devices are paired again."
-},
+    "description": "What the next round cannot do until the devices are paired again."
+  },
   "syncLogNextNothing": "—",
   "@syncLogNextNothing": {
-  "description": "Placeholder for the next-round fact when there is nothing to say."
-},
+    "description": "Placeholder for the next-round fact when there is nothing to say."
+  },
   "storageSpaceSubLogsSync": "Sync logs",
   "@storageSpaceSubLogsSync": {
-  "description": "Storage page subcategory for logs/sync_logs*.txt."
-},
+    "description": "Storage page subcategory for logs/sync_logs*.txt."
+  },
   "syncLogFileChanged": "Log changed. Tap to reload.",
   "@syncLogFileChanged": {
-  "description": "Shown when a log file rotated while an older page was being loaded; tapping reloads the page."
-},
+    "description": "Shown when a log file rotated while an older page was being loaded; tapping reloads the page."
+  },
   "lanSyncSyncNow": "Sync now",
   "@lanSyncSyncNow": {
     "description": "Button on a paired device card that starts a sync immediately."
@@ -28406,23 +28406,46 @@
     "description": "Note under the method selector explaining that the ds-hu plugin provides remote access to the DeepSeek Harness WebUI and only has to be installed on the Harness host."
   },
   "assistantHarnessOpen": "Open DeepSeek Harness",
-  "@assistantHarnessOpen": {"description": "Primary action on a connected DeepSeek Harness assistant that opens its embedded WebUI."},
+  "@assistantHarnessOpen": {
+    "description": "Primary action on a connected DeepSeek Harness assistant that opens its embedded WebUI."
+  },
   "assistantHarnessCheckConnection": "Check connection",
-  "@assistantHarnessCheckConnection": {"description": "Action that proves the saved DeepSeek Harness link again and refreshes the connection status."},
+  "@assistantHarnessCheckConnection": {
+    "description": "Action that proves the saved DeepSeek Harness link again and refreshes the connection status."
+  },
   "assistantHarnessLatencyMs": "{ms} ms",
-  "@assistantHarnessLatencyMs": {"placeholders": {"ms": {"type": "int"}}, "description": "Measured round trip to the DeepSeek Harness, in milliseconds; {ms} is an integer."},
+  "@assistantHarnessLatencyMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    },
+    "description": "Measured round trip to the DeepSeek Harness, in milliseconds; {ms} is an integer."
+  },
   "assistantHarnessPathDirect": "Direct",
-  "@assistantHarnessPathDirect": {"description": "Path label shown when the DeepSeek Harness link connects straight to the server without a relay."},
+  "@assistantHarnessPathDirect": {
+    "description": "Path label shown when the DeepSeek Harness link connects straight to the server without a relay."
+  },
   "assistantHarnessPathRelayed": "Relayed",
-  "@assistantHarnessPathRelayed": {"description": "Path label shown when the DeepSeek Harness connection runs through a relay instead of peer to peer. The label is followed by the relay region code."},
+  "@assistantHarnessPathRelayed": {
+    "description": "Path label shown when the DeepSeek Harness connection runs through a relay instead of peer to peer. The label is followed by the relay region code."
+  },
   "assistantHarnessOffline": "Unreachable",
-  "@assistantHarnessOffline": {"description": "Short connection status shown on a DeepSeek Harness assistant row when the last check could not reach it."},
+  "@assistantHarnessOffline": {
+    "description": "Short connection status shown on a DeepSeek Harness assistant row when the last check could not reach it."
+  },
   "assistantHarnessAutoOpen": "Open when Cuplivo starts",
-  "@assistantHarnessAutoOpen": {"description": "Switch label that makes Cuplivo open this DeepSeek Harness at launch instead of the chat list. Only one assistant can be chosen."},
+  "@assistantHarnessAutoOpen": {
+    "description": "Switch label that makes Cuplivo open this DeepSeek Harness at launch instead of the chat list. Only one assistant can be chosen."
+  },
   "assistantHarnessAutoOpenHelp": "Cuplivo opens this DeepSeek Harness at launch instead of the chat list. Only one assistant can be opened this way.",
-  "@assistantHarnessAutoOpenHelp": {"description": "Explanation under the switch that makes Cuplivo open this DeepSeek Harness at launch; says the choice is exclusive."},
+  "@assistantHarnessAutoOpenHelp": {
+    "description": "Explanation under the switch that makes Cuplivo open this DeepSeek Harness at launch; says the choice is exclusive."
+  },
   "assistantHarnessConnectionStatusTitle": "Connection status",
-  "@assistantHarnessConnectionStatusTitle": {"description": "Heading of the card that shows whether the saved DeepSeek Harness link is reachable and its measured latency."},
+  "@assistantHarnessConnectionStatusTitle": {
+    "description": "Heading of the card that shows whether the saved DeepSeek Harness link is reachable and its measured latency."
+  },
   "assistantHarnessTailcatScanButton": "Scan QR code",
   "@assistantHarnessTailcatScanButton": {
     "description": "Label of the button that opens the camera to scan the ds-hu plugin pairing QR code; the scan fills the tailcat address field and confirms it."
@@ -28475,5 +28498,437 @@
       }
     },
     "description": "Path chip on a paired device's card showing that traffic is relayed and which relay region carries it, with the measured latency; region is the relay's region code and ms the round-trip time in milliseconds."
+  },
+  "settingsPlugins": "Plugins",
+  "@settingsPlugins": {
+    "description": "Settings row that opens the installed-plugin list."
+  },
+  "pluginsGroupInstalled": "Installed",
+  "@pluginsGroupInstalled": {
+    "description": "Group heading above the plugins installed on this device."
+  },
+  "pluginsGroupAvailable": "Built-in · available",
+  "@pluginsGroupAvailable": {
+    "description": "Group heading above the samples shipped with the app that are not installed yet."
+  },
+  "pluginsInstall": "Install",
+  "@pluginsInstall": {
+    "description": "Button on a sample row that installs that sample plugin."
+  },
+  "pluginsEmpty": "No plugins yet.",
+  "@pluginsEmpty": {
+    "description": "Empty state on the plugin list when nothing is installed and no samples are bundled."
+  },
+  "pluginRetry": "Retry",
+  "@pluginRetry": {
+    "description": "Retry action on a plugin slot that failed to render."
+  },
+  "pluginStateRunning": "Running",
+  "@pluginStateRunning": {
+    "description": "Status line on a plugin card: the plugin is installed and running."
+  },
+  "pluginStateDisabled": "Stopped",
+  "@pluginStateDisabled": {
+    "description": "Status line on a plugin card: the plugin is installed but switched off."
+  },
+  "pluginStateNotInstalled": "Not installed",
+  "@pluginStateNotInstalled": {
+    "description": "Status line on a built-in sample card that has not been installed yet."
+  },
+  "pluginStateBroken": "Needs attention",
+  "@pluginStateBroken": {
+    "description": "Status line on a plugin card whose manifest on disk cannot be used."
+  },
+  "pluginActionEnable": "Enable",
+  "@pluginActionEnable": {
+    "description": "Menu action that switches an installed plugin back on."
+  },
+  "pluginActionDisable": "Disable",
+  "@pluginActionDisable": {
+    "description": "Menu action that stops an installed plugin without uninstalling it."
+  },
+  "pluginActionUninstall": "Uninstall",
+  "@pluginActionUninstall": {
+    "description": "Menu action that removes an installed plugin from this device."
+  },
+  "pluginUninstallTitle": "Uninstall “{name}”?",
+  "@pluginUninstallTitle": {
+    "description": "Title of the dialog that asks whether to delete a plugin's saved data.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginUninstallBody": "It is removed from this device. Its saved data stays unless you delete it.",
+  "@pluginUninstallBody": {
+    "description": "Body of the uninstall dialog, explaining that data survives by default."
+  },
+  "pluginUninstallKeepData": "Uninstall, keep data",
+  "@pluginUninstallKeepData": {
+    "description": "Uninstall choice that keeps the plugin's saved data."
+  },
+  "pluginUninstallDeleteData": "Uninstall and delete data",
+  "@pluginUninstallDeleteData": {
+    "description": "Destructive uninstall choice that also deletes the plugin's saved data."
+  },
+  "pluginCancel": "Cancel",
+  "@pluginCancel": {
+    "description": "Dismisses the plugin uninstall dialog without changing anything."
+  },
+  "pluginErrorNotInstalled": "This plugin is not installed",
+  "@pluginErrorNotInstalled": {
+    "description": "Slot error line: a plugin was asked about but its folder is gone."
+  },
+  "pluginErrorBroken": "This plugin's manifest cannot be read",
+  "@pluginErrorBroken": {
+    "description": "Slot error line: the plugin exists but its manifest cannot be parsed."
+  },
+  "pluginErrorDisabled": "This plugin is switched off",
+  "@pluginErrorDisabled": {
+    "description": "Slot error line: the plugin is installed but switched off."
+  },
+  "pluginUnsupportedPlatform": "Plugins need an embedded browser, which this system does not provide. They work on Android, iOS, macOS and Windows.",
+  "@pluginUnsupportedPlatform": {
+    "description": "Shown instead of the plugin list on a platform with no embedded WebView (Linux, web). Names the platforms where plugins do work."
+  },
+  "pluginErrorFailed": "This plugin stopped",
+  "@pluginErrorFailed": {
+    "description": "Slot error line: the plugin failed while rendering."
+  },
+  "pluginErrorNotGenUi": "This plugin did not return a page",
+  "@pluginErrorNotGenUi": {
+    "description": "Slot error line: the plugin answered with something other than a GenUI page."
+  },
+  "pluginDetailCapabilities": "What it may do",
+  "@pluginDetailCapabilities": {
+    "description": "Plugin detail page: pluginDetailCapabilities."
+  },
+  "pluginDetailData": "Data",
+  "@pluginDetailData": {
+    "description": "Plugin detail page: pluginDetailData."
+  },
+  "pluginDetailOpenPanel": "Open panel",
+  "@pluginDetailOpenPanel": {
+    "description": "Plugin detail page: pluginDetailOpenPanel."
+  },
+  "pluginGranted": "Granted",
+  "@pluginGranted": {
+    "description": "Plugin detail page: pluginGranted."
+  },
+  "pluginDetailDataNote": "Stored on this device; not part of a backup export.",
+  "@pluginDetailDataNote": {
+    "description": "Plugin detail page: one line clarifying that plugin data stays out of backups."
+  },
+  "pluginDetailDataSize": "{files} files · {size}",
+  "@pluginDetailDataSize": {
+    "description": "Plugin detail page: how many files the plugin keeps and how large they are.",
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginDetailThisDeviceOnly": "Keep on this device",
+  "@pluginDetailThisDeviceOnly": {
+    "description": "Label of the switch that stops a plugin's code and data from syncing to paired devices. On the plugin's detail page."
+  },
+  "pluginModelTitle": "Model",
+  "@pluginModelTitle": {
+    "description": "Section heading for the model roles a plugin declares, on its management page: the user binds each purpose to a model."
+  },
+  "pluginConsentModels": "Uses your model for: {roles}",
+  "@pluginConsentModels": {
+    "description": "Consent card line naming the model purposes a plugin declares. It is the one capability that costs the user money.",
+    "placeholders": {
+      "roles": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginModelFollowChat": "Follow the chat model",
+  "@pluginModelFollowChat": {
+    "description": "Model source option: use whatever the chat model is at call time."
+  },
+  "pluginModelFollowChatHint": "Uses whatever the chat model is, at the moment it is needed",
+  "@pluginModelFollowChatHint": {
+    "description": "Explanation under that option: it resolves when needed, not now."
+  },
+  "pluginModelFollowTask": "Follow a task model",
+  "@pluginModelFollowTask": {
+    "description": "Model source option: reuse the model assigned to one of the app's own tasks (translation, titles...)."
+  },
+  "pluginModelFollowTaskHint": "Reuse a model you already assigned to translation, titles and so on",
+  "@pluginModelFollowTaskHint": {
+    "description": "Explanation under that option."
+  },
+  "pluginModelPickSpecific": "Choose a model",
+  "@pluginModelPickSpecific": {
+    "description": "Model source option: pick one provider and model explicitly."
+  },
+  "pluginModelDisabled": "No model",
+  "@pluginModelDisabled": {
+    "description": "Model source option and status: this plugin may not call a model at all."
+  },
+  "pluginModelDisabledHint": "The plugin cannot call a model; what needs one is switched off",
+  "@pluginModelDisabledHint": {
+    "description": "Explanation under that option: the features that need a model switch off."
+  },
+  "pluginUpdateAction": "Update",
+  "@pluginUpdateAction": {
+    "description": "Button on a plugin row that installs the newer version bundled with the app."
+  },
+  "pluginUpdateAvailable": "Update to {version}",
+  "@pluginUpdateAvailable": {
+    "description": "Detail-page row that installs a newer bundled version of the plugin. The placeholder is the version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginUpdateModifiedTitle": "You changed this plugin",
+  "@pluginUpdateModifiedTitle": {
+    "description": "You changed this plugin"
+  },
+  "pluginUpdateModifiedBody": "Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.",
+  "@pluginUpdateModifiedBody": {
+    "description": "Dialog body explaining that updating replaces the user's edited files, and where their copy goes. Keep it concrete."
+  },
+  "pluginUpdateKeepMine": "Keep mine",
+  "@pluginUpdateKeepMine": {
+    "description": "Dialog button that cancels the update and keeps the user's version."
+  },
+  "pluginUpdateOverwrite": "Use new version",
+  "@pluginUpdateOverwrite": {
+    "description": "Dialog button that accepts the update, replacing the user's edited files."
+  },
+  "pluginCapChatRead": "Read usage counts",
+  "@pluginCapChatRead": {
+    "description": "Capability label shown on a plugin's detail page."
+  },
+  "pluginCapChatWrite": "Write into chats",
+  "@pluginCapChatWrite": {
+    "description": "Plugin detail page: pluginCapChatWrite."
+  },
+  "pluginCapEvents": "Receive events",
+  "@pluginCapEvents": {
+    "description": "Plugin detail page: pluginCapEvents."
+  },
+  "pluginCapUsage": "Receive token counts",
+  "@pluginCapUsage": {
+    "description": "Plugin detail page: pluginCapUsage."
+  },
+  "pluginCapStorage": "Keep its own data",
+  "@pluginCapStorage": {
+    "description": "Plugin detail page: pluginCapStorage."
+  },
+  "pluginCapTools": "Offer tools to the model",
+  "@pluginCapTools": {
+    "description": "Plugin detail page: pluginCapTools."
+  },
+  "pluginCapFooter": "Appear in the footer",
+  "@pluginCapFooter": {
+    "description": "Plugin detail page: pluginCapFooter."
+  },
+  "pluginCapPanel": "Have its own panel",
+  "@pluginCapPanel": {
+    "description": "Plugin detail page: pluginCapPanel."
+  },
+  "pluginCapSettings": "Add a settings section",
+  "@pluginCapSettings": {
+    "description": "Plugin detail page: pluginCapSettings."
+  },
+  "pluginCapWorkspace": "Open a workspace page",
+  "@pluginCapWorkspace": {
+    "description": "Plugin detail page: pluginCapWorkspace."
+  },
+  "pluginCapHttp": "Reach allowed sites",
+  "@pluginCapHttp": {
+    "description": "Plugin detail page: pluginCapHttp."
+  },
+  "pluginCapProviders": "Read provider list and balances",
+  "@pluginCapProviders": {
+    "description": "Plugin detail page: pluginCapProviders."
+  },
+  "pluginCapBackground": "Run in the background",
+  "@pluginCapBackground": {
+    "description": "Plugin detail page: pluginCapBackground."
+  },
+  "pluginCapNotify": "Send notifications",
+  "@pluginCapNotify": {
+    "description": "Plugin detail page: pluginCapNotify."
+  },
+  "pluginCapSecrets": "Use stored secrets",
+  "@pluginCapSecrets": {
+    "description": "Plugin detail page: pluginCapSecrets."
+  },
+  "pluginCapTheme": "Override theme tokens",
+  "@pluginCapTheme": {
+    "description": "Plugin detail page: pluginCapTheme."
+  },
+  "pluginCapLlm": "Use a model on your behalf",
+  "@pluginCapLlm": {
+    "description": "Plugin detail page: pluginCapLlm. The one capability that spends the user's tokens, so it is listed with the others on the install card."
+  },
+  "pluginManageLabel": "Manage plugin",
+  "@pluginManageLabel": {
+    "description": "Tooltip of the settings button on a plugin row that also opens its own page."
+  },
+  "pluginConsentFootnote": "Permissions can be turned off at any time after installing; data can be deleted separately.",
+  "@pluginConsentFootnote": {
+    "description": "One line at the bottom of the install consent card."
+  },
+  "pluginImport": "Import plugin",
+  "@pluginImport": {
+    "description": "Tooltip and accessibility label of the + button in Settings -> Plugins that opens the plugin import choices."
+  },
+  "pluginImportPickFolder": "Choose a plugin folder",
+  "@pluginImportPickFolder": {
+    "description": "Title of the desktop folder picker used to install a plugin from a folder. Nothing is installed if the user cancels."
+  },
+  "pluginImportNoManifest": "This folder has no plugin.json",
+  "@pluginImportNoManifest": {
+    "description": "Error shown when the picked plugin folder has no plugin.json at its root; nothing was installed."
+  },
+  "pluginImportNoEntry": "No entry file {entry} was found",
+  "@pluginImportNoEntry": {
+    "description": "Error shown when the plugin manifest names an entry file that is missing from the picked folder. {entry} is the file name from the manifest.",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginImportInvalidManifest": "This plugin's manifest has a problem: {detail}",
+  "@pluginImportInvalidManifest": {
+    "description": "Error shown when plugin.json fails validation; {detail} is the validator's own message. Nothing was installed.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginImportFailed": "Could not install the plugin: {detail}",
+  "@pluginImportFailed": {
+    "description": "Error shown when writing the plugin files into place fails; {detail} is the underlying error text.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginImportFolder": "Install from folder…",
+  "@pluginImportFolder": {
+    "description": "Menu item in Settings -> Plugins that installs a plugin from a folder on disk. Only offered on desktop platforms, which have a folder picker."
+  },
+  "pluginImportZip": "Import .zip…",
+  "@pluginImportZip": {
+    "description": "Menu item in Settings -> Plugins that installs a plugin from a .zip archive the user picks."
+  },
+  "pluginImportGitHub": "Import from GitHub…",
+  "@pluginImportGitHub": {
+    "description": "Menu item in Settings -> Plugins that will install a plugin from a GitHub repository. A placeholder until that import ships."
+  },
+  "pluginImportPickZip": "Choose a plugin .zip",
+  "@pluginImportPickZip": {
+    "description": "Title of the file picker used to choose a plugin .zip archive."
+  },
+  "pluginImportZipNoManifest": "The archive has no plugin.json",
+  "@pluginImportZipNoManifest": {
+    "description": "Error when a picked .zip has no plugin.json at its root after one enclosing folder is stripped; nothing was installed."
+  },
+  "pluginImportZipNested": "The .zip nests the plugin too deep; put its files at the root",
+  "@pluginImportZipNested": {
+    "description": "Error when a picked .zip wraps the plugin in more than one folder. Tells the author to put the plugin's files at the archive root."
+  },
+  "pluginImportZipTooLarge": "The archive is too large (64 MB zipped, 128 MB extracted)",
+  "@pluginImportZipTooLarge": {
+    "description": "Error when a picked .zip is over the plugin import cap: 64 MB compressed, 128 MB extracted."
+  },
+  "pluginImportZipUnsafePath": "The archive has a path outside the plugin folder",
+  "@pluginImportZipUnsafePath": {
+    "description": "Error when an archive entry would land outside the staging folder (zip-slip); nothing was installed."
+  },
+  "pluginImportZipUnreadable": "This archive cannot be read",
+  "@pluginImportZipUnreadable": {
+    "description": "Error when the picked file is not a readable zip archive."
+  },
+  "pluginImportGitHubTitle": "Import from GitHub",
+  "@pluginImportGitHubTitle": {
+    "description": "Title of the GitHub import dialog/sheet in Settings -> Plugins."
+  },
+  "pluginImportGitHubLabel": "Repository or link",
+  "@pluginImportGitHubLabel": {
+    "description": "Label of the text field where the user pastes a GitHub repository address or link."
+  },
+  "pluginImportGitHubHint": "github.com/owner/repo, or a link to the folder that holds plugin.json",
+  "@pluginImportGitHubHint": {
+    "description": "Hint under the GitHub address field: the accepted shapes. Keep github.com/owner/repo unchanged."
+  },
+  "pluginImportGitHubInvalid": "That is not a GitHub repository address",
+  "@pluginImportGitHubInvalid": {
+    "description": "Error when the text in the GitHub import field is not a GitHub repository address."
+  },
+  "pluginImportGitHubNotFound": "That repository or branch was not found, or it is private",
+  "@pluginImportGitHubNotFound": {
+    "description": "Error when GitHub answered 404/401/403: the repository, branch or folder is absent, or the repository is private."
+  },
+  "pluginImportGitHubNetwork": "Could not reach GitHub; check the network and try again",
+  "@pluginImportGitHubNetwork": {
+    "description": "Error when the transport failed (no connection, DNS, reset) while downloading from GitHub."
+  },
+  "pluginImportGitHubTimeout": "The download timed out; try again",
+  "@pluginImportGitHubTimeout": {
+    "description": "Error when a GitHub download did not finish within the time limit; the user can retry."
+  },
+  "pluginImportDownloading": "Downloading…",
+  "@pluginImportDownloading": {
+    "description": "Progress label while a plugin archive is downloading from GitHub."
+  },
+  "pluginImportAction": "Import",
+  "@pluginImportAction": {
+    "description": "Confirm button of the GitHub import form; starts the download."
+  },
+  "pluginCreatorNew": "New plugin",
+  "@pluginCreatorNew": {
+    "description": "Title of the creator tool that starts a new plugin draft from a template."
+  },
+  "pluginCreatorTry": "Simulate plugin",
+  "@pluginCreatorTry": {
+    "description": "Title of the creator tool that simulates a draft once and returns one line."
+  },
+  "pluginCreatorInstall": "Install plugin",
+  "@pluginCreatorInstall": {
+    "description": "Title of the creator tool that installs a draft after the user approves its capabilities."
+  },
+  "pluginCreatorReplaces": "Replaces the installed {version}",
+  "@pluginCreatorReplaces": {
+    "description": "Line on the plugin install card when a plugin with this id is already installed; {version} is the installed version.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginCreatorHttpHosts": "Reaches: {hosts}",
+  "@pluginCreatorHttpHosts": {
+    "description": "Line on the plugin install card listing hosts the plugin's manifest declares it will reach. {hosts} is a comma-separated list.",
+    "placeholders": {
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginCreatorRowTitle": "Plugin creator",
+  "@pluginCreatorRowTitle": {
+    "description": "Title of the Local tools switch that gives the assistant the plugin-creator tools and prompt."
+  },
+  "pluginCreatorRowSubtitle": "Let the assistant write, simulate and install plugins",
+  "@pluginCreatorRowSubtitle": {
+    "description": "Subtitle of the plugin creator switch: it writes a plugin, simulates it and installs it after approval."
   }
 }

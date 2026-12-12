@@ -20,6 +20,7 @@ import '../shared/widgets/sidebar_entry_labels.dart';
 import 'desktop_context_menu.dart';
 import 'desktop_sidebar_customization.dart';
 import 'desktop_tab.dart';
+import 'desktop_settings_navigation_bus.dart';
 
 /// A compact left rail for desktop with avatar, primary actions, and bottom system toggles.
 class DesktopNavRail extends StatelessWidget {
@@ -141,6 +142,19 @@ class DesktopNavRail extends StatelessWidget {
                     ),
                   ),
                 ],
+                // Plugins sit with the app's own entries, not with the bottom
+                // chrome: the rail's top half is where screens live, and the
+                // theme and settings buttons below are a different kind of
+                // destination.
+                const SizedBox(height: 8),
+                _CircleAction(
+                  tooltip: l10n.settingsPlugins,
+                  icon: lucide.Lucide.Puzzle,
+                  onTap: () {
+                    onTapSettings();
+                    DesktopSettingsNavigationBus.instance.openPlugins();
+                  },
+                ),
               ],
             ),
           ),

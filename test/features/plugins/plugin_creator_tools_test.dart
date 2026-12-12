@@ -76,6 +76,10 @@ void main() {
     // exists: a model that is told they work writes them.
     expect(pluginCreatorPrompt, contains('Never use'));
     expect(pluginCreatorPrompt, contains('http'));
+    expect(
+      pluginCreatorPrompt,
+      contains('This build does not offer chat.read or events.'),
+    );
     expect(pluginCreatorPrompt, isNot(contains('selection.actions')));
   });
 

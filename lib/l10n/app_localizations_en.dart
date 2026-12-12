@@ -22358,10 +22358,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginCreatorNew => 'New plugin';
 
   @override
-  String get pluginCreatorTry => 'Try it';
+  String get pluginCreatorTry => 'Simulate plugin';
 
   @override
-  String get pluginCreatorInstall => 'Install in Cuplivo';
+  String get pluginCreatorInstall => 'Install plugin';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -22378,5 +22378,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle =>
-      'Let the assistant write, try and install plugins';
+      'Let the assistant write, simulate and install plugins';
 }

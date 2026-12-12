@@ -18,7 +18,7 @@
 ### 2. `/plugins` 区怎么进 `WorkspacePaths`
 
 - 新 zone `WorkspaceZone.plugins`；guest 根 `/plugins`，host 根 `<appData>/plugins`（`AppDirectories.getPluginsDirectory()`）。`WorkspacePaths` 两个构造器加**可选** `pluginsHostDir`；为空时不产生 `/plugins`，现有调用点零改动（`workspace_paths.dart:33-56`）。
-- 映射：`_mapGuest`、`toModelPath`、`_classifyHost`、`_hostInsideZone` 各加一个 plugins 分支；`isWritableZone(plugins)` 为 true。`linkFor` 暂返回 null（不新增 `kelivo://plugins` 协议）。
+- 映射：`_mapGuest`、`toModelPath`、`_classifyHost`、`_hostInsideZone` 各加一个 plugins 分支；`isWritableZone(plugins)` 为 true。`linkFor` 返回 `kelivo://plugins/<rel>`，`KelivoLinkKind.pluginFile` 让 `FileLinkResolver` 直接解析 `<appData>/plugins`（无工作区绑定时也能预览），文件芯片不再是“无法预览”。
 - `mounts` **不加入** plugins：文件工具用得到，shell/VM 拿不到；sandboxed 平台因此无法用 shell 绕过“已装代码要批准”。桌面 native shell 本来就能看整个文件系统且每次都要 shell 批准，本轮不把它算进保证。
 - 草稿：`/plugins/.drafts/<draftId>/`，`draftId` 仍是 `d-xxxxxxxx`；`PluginDrafts.root` 从 `<appData>/plugin-drafts` 改为 `<appData>/plugins/.drafts`，删掉 `AppDirectories.getPluginDraftsDirectory`（`app_directories.dart:160-166`）。
 - 扫描器无需新增排除，但要用测试锁住：`PluginCatalog.scan` 已跳过点开头目录（`plugin_catalog.dart:54`）；`PluginDirectorySync.exportZip` 只导出 per-id 目录（`plugin_directory_sync.dart:43-78`）；备份白名单没有 `plugins`（`data_sync.dart:313-329`）；`PluginDirectorySync.sweep` 只删 `.sync-*`。
@@ -72,7 +72,7 @@ bool needsApproval(ResolvedPath r, {required bool write}) {
 
 ### Commit 2｜Step 3：未绑工作区的创作上下文 + 批准判据（单独提交）
 
-- 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`）、`workspace_file_access.dart`（`needsApproval` + `requireOwnApproval` + 保留路径拒绝 + 只允许 `/plugins`）、`conversation_tool_permissions.dart`（full-access 不豁免的 own-approval 循环）、`plugin_drafts.dart`（draft 路径判定）、`plugin_catalog.dart`（安装跳过 `.draft.json`）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
+- 改：`workspace_tool_context.dart`（`pluginsOnly` 工厂/字段）、`workspace_tools_service.dart`（`_enabled` 旁路、定义过滤、prompt 分支、`_markToolsUsed`、`workspaceId`、`linkFor`）、`workspace_file_access.dart`（`needsApproval` + `requireOwnApproval` + 保留路径拒绝 + 只允许 `/plugins`）、`conversation_tool_permissions.dart`（full-access 不豁免的 own-approval 循环）、`file_link_resolver.dart`（`pluginFile` 链接/解析）、`plugin_drafts.dart`（draft 路径判定）、`plugin_catalog.dart`（安装跳过 `.draft.json`）、`message_generation_service.dart`（回落顺序 + 已绑时 `includePlugins`）、`tool_handler_service.dart`（`_workspaceTools` 接线 + 把 `modelPluginsDir` 传给 `PluginCreatorService`）、`plugin_creator_service.dart`（`plugin_new` 返回模型路径）。
 - 验收：新 `plugin_creator_unbound_test.dart`：无 workspace、开关开 → 定义含 `read_file`/`write_file`/`edit_file`/`glob`、不含 `shell`；`write_file` 写 `/plugins/.drafts/d-…/main.js` 成功且 `DenyApproval.calls == 0`；**读** `/plugins/<id>/main.js` 成功且 `calls == 0`；**写**它 `approval_denied`、`calls == 1` 且文件未变；`/chat` 等 `/plugins` 之外的路径被拒；开关关 → 无 `/plugins`。`workspace_permissions_test` 追加上述矩阵。
 - 已有测试：`skills_only_context_test` 不变；`workspace_tools_service_test` 可能因新增 branch 需要补 fake；这是最容易碰 wiring 的一步。
 

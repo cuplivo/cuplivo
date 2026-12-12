@@ -22471,10 +22471,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginCreatorNew => 'Yeni eklenti';
 
   @override
-  String get pluginCreatorTry => 'Dene';
+  String get pluginCreatorTry => 'Eklentiyi simüle et';
 
   @override
-  String get pluginCreatorInstall => 'Cuplivo\'ya yükle';
+  String get pluginCreatorInstall => 'Eklentiyi yükle';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -22491,5 +22491,5 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle =>
-      'Asistan eklenti yazar, dener ve kurar';
+      'Asistan eklenti yazar, simüle eder ve kurar';
 }

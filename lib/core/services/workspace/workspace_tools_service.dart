@@ -709,9 +709,12 @@ class WorkspaceToolsService {
         if (rel == null) return null;
         return 'kelivo://skills/${KelivoLink.encodePath(rel)}';
       case WorkspaceZone.plugins:
-        // No link scheme for app code: a plugin path is not user content, and
-        // the transcript should not offer to open one.
-        return null;
+        final rel = WorkspacePaths.relativeToHostRoot(
+          paths.pluginsHostDir!,
+          resolved.hostPath,
+        );
+        if (rel == null) return null;
+        return 'kelivo://plugins/${KelivoLink.encodePath(rel)}';
       case WorkspaceZone.tmp:
         final rel = WorkspacePaths.relativeToHostRoot(
           paths.tmpHostRoot,

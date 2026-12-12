@@ -22733,10 +22733,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginCreatorNew => 'Новый плагин';
 
   @override
-  String get pluginCreatorTry => 'Попробовать';
+  String get pluginCreatorTry => 'Симулировать плагин';
 
   @override
-  String get pluginCreatorInstall => 'Установить в Cuplivo';
+  String get pluginCreatorInstall => 'Установить плагин';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -22753,5 +22753,5 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle =>
-      'Помощник пишет, проверяет и устанавливает плагины';
+      'Помощник пишет, симулирует и устанавливает плагины';
 }

@@ -21673,10 +21673,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCreatorNew => '새 플러그인';
 
   @override
-  String get pluginCreatorTry => '시험해 보기';
+  String get pluginCreatorTry => '플러그인 시뮬레이션';
 
   @override
-  String get pluginCreatorInstall => 'Cuplivo에 설치';
+  String get pluginCreatorInstall => '플러그인 설치';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -21692,5 +21692,5 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCreatorRowTitle => '플러그인 제작';
 
   @override
-  String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성·시험·설치합니다';
+  String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성·시뮬레이션·설치합니다';
 }

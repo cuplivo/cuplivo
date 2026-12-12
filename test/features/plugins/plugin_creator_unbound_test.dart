@@ -80,6 +80,12 @@ void main() {
       }),
     );
     expect(names, isNot(contains('shell')));
+
+    final href = WorkspaceToolsService.linkFor(
+      context.paths.resolve('/plugins/daily-tokens/main.js', cwd: '/plugins'),
+      paths: context.paths,
+    );
+    expect(href, 'kelivo://plugins/daily-tokens/main.js');
   });
 
   test('the prompt lists drafts and installed code, with no workspace', () {

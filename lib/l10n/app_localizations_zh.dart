@@ -21071,10 +21071,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCreatorNew => '新建插件';
 
   @override
-  String get pluginCreatorTry => '试一下';
+  String get pluginCreatorTry => '模拟插件';
 
   @override
-  String get pluginCreatorInstall => '装进 Cuplivo';
+  String get pluginCreatorInstall => '安装插件';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -21090,7 +21090,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCreatorRowTitle => '插件创造';
 
   @override
-  String get pluginCreatorRowSubtitle => '让助手写、试、装插件';
+  String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -42160,10 +42160,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get pluginCreatorNew => '新建插件';
 
   @override
-  String get pluginCreatorTry => '试一下';
+  String get pluginCreatorTry => '模拟插件';
 
   @override
-  String get pluginCreatorInstall => '装进 Cuplivo';
+  String get pluginCreatorInstall => '安装插件';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -42179,7 +42179,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get pluginCreatorRowTitle => '插件创造';
 
   @override
-  String get pluginCreatorRowSubtitle => '让助手写、试、装插件';
+  String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -63317,10 +63317,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginCreatorNew => '新建外掛';
 
   @override
-  String get pluginCreatorTry => '試一下';
+  String get pluginCreatorTry => '模擬外掛';
 
   @override
-  String get pluginCreatorInstall => '裝進 Cuplivo';
+  String get pluginCreatorInstall => '安裝外掛';
 
   @override
   String pluginCreatorReplaces(String version) {
@@ -63336,5 +63336,5 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginCreatorRowTitle => '外掛創作';
 
   @override
-  String get pluginCreatorRowSubtitle => '讓助手寫、試、裝外掛';
+  String get pluginCreatorRowSubtitle => '讓助手寫、模擬、安裝外掛';
 }

@@ -6463,10 +6463,10 @@
   "pluginImportDownloading": "İndiriliyor…",
   "pluginImportAction": "İçe aktar",
   "pluginCreatorNew": "Yeni eklenti",
-  "pluginCreatorTry": "Dene",
-  "pluginCreatorInstall": "Cuplivo'ya yükle",
+  "pluginCreatorTry": "Eklentiyi simüle et",
+  "pluginCreatorInstall": "Eklentiyi yükle",
   "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",
   "pluginCreatorHttpHosts": "Eriştiği adresler: {hosts}",
   "pluginCreatorRowTitle": "Eklenti oluşturma",
-  "pluginCreatorRowSubtitle": "Asistan eklenti yazar, dener ve kurar"
+  "pluginCreatorRowSubtitle": "Asistan eklenti yazar, simüle eder ve kurar"
 }

@@ -33,6 +33,8 @@ What works in this build (do not promise more):
   or changes the app is denied there.
 - Never use: http, providers, usage, chat.read/chat.write, events, notify, secrets, background,
   plugin tools. A manifest may declare them, but the call fails.
+- This build does not offer chat.read or events. Do not say a plugin can read chats, and do not
+  design one that needs chat history unless the user explicitly asks for it.
 
 plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",

@@ -28848,11 +28848,11 @@
   "@pluginCreatorNew": {
     "description": "Title of the creator tool that starts a new plugin draft from a template."
   },
-  "pluginCreatorTry": "Try it",
+  "pluginCreatorTry": "Simulate plugin",
   "@pluginCreatorTry": {
-    "description": "Title of the creator tool that runs a draft once and returns one line."
+    "description": "Title of the creator tool that simulates a draft once and returns one line."
   },
-  "pluginCreatorInstall": "Install in Cuplivo",
+  "pluginCreatorInstall": "Install plugin",
   "@pluginCreatorInstall": {
     "description": "Title of the creator tool that installs a draft after the user approves its capabilities."
   },
@@ -28878,8 +28878,8 @@
   "@pluginCreatorRowTitle": {
     "description": "Title of the Local tools switch that gives the assistant the plugin-creator tools and prompt."
   },
-  "pluginCreatorRowSubtitle": "Let the assistant write, try and install plugins",
+  "pluginCreatorRowSubtitle": "Let the assistant write, simulate and install plugins",
   "@pluginCreatorRowSubtitle": {
-    "description": "Subtitle of the plugin creator switch: it writes a plugin, dry-runs it and installs it after approval."
+    "description": "Subtitle of the plugin creator switch: it writes a plugin, simulates it and installs it after approval."
   }
 }

@@ -6463,10 +6463,10 @@
   "pluginImportDownloading": "Загрузка…",
   "pluginImportAction": "Импорт",
   "pluginCreatorNew": "Новый плагин",
-  "pluginCreatorTry": "Попробовать",
-  "pluginCreatorInstall": "Установить в Cuplivo",
+  "pluginCreatorTry": "Симулировать плагин",
+  "pluginCreatorInstall": "Установить плагин",
   "pluginCreatorReplaces": "Заменит установленную версию {version}",
   "pluginCreatorHttpHosts": "Обращается к: {hosts}",
   "pluginCreatorRowTitle": "Создание плагинов",
-  "pluginCreatorRowSubtitle": "Помощник пишет, проверяет и устанавливает плагины"
+  "pluginCreatorRowSubtitle": "Помощник пишет, симулирует и устанавливает плагины"
 }

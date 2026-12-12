@@ -38802,16 +38802,16 @@ abstract class AppLocalizations {
   /// **'New plugin'**
   String get pluginCreatorNew;
 
-  /// Title of the creator tool that runs a draft once and returns one line.
+  /// Title of the creator tool that simulates a draft once and returns one line.
   ///
   /// In en, this message translates to:
-  /// **'Try it'**
+  /// **'Simulate plugin'**
   String get pluginCreatorTry;
 
   /// Title of the creator tool that installs a draft after the user approves its capabilities.
   ///
   /// In en, this message translates to:
-  /// **'Install in Cuplivo'**
+  /// **'Install plugin'**
   String get pluginCreatorInstall;
 
   /// Line on the plugin install card when a plugin with this id is already installed; {version} is the installed version.
@@ -38832,10 +38832,10 @@ abstract class AppLocalizations {
   /// **'Plugin creator'**
   String get pluginCreatorRowTitle;
 
-  /// Subtitle of the plugin creator switch: it writes a plugin, dry-runs it and installs it after approval.
+  /// Subtitle of the plugin creator switch: it writes a plugin, simulates it and installs it after approval.
   ///
   /// In en, this message translates to:
-  /// **'Let the assistant write, try and install plugins'**
+  /// **'Let the assistant write, simulate and install plugins'**
   String get pluginCreatorRowSubtitle;
 }
 

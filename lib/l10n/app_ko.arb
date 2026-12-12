@@ -6463,10 +6463,10 @@
   "pluginImportDownloading": "다운로드 중…",
   "pluginImportAction": "가져오기",
   "pluginCreatorNew": "새 플러그인",
-  "pluginCreatorTry": "시험해 보기",
-  "pluginCreatorInstall": "Cuplivo에 설치",
+  "pluginCreatorTry": "플러그인 시뮬레이션",
+  "pluginCreatorInstall": "플러그인 설치",
   "pluginCreatorReplaces": "설치된 {version} 버전을 교체합니다",
   "pluginCreatorHttpHosts": "접속 대상: {hosts}",
   "pluginCreatorRowTitle": "플러그인 제작",
-  "pluginCreatorRowSubtitle": "어시스턴트가 플러그인을 작성·시험·설치합니다"
+  "pluginCreatorRowSubtitle": "어시스턴트가 플러그인을 작성·시뮬레이션·설치합니다"
 }

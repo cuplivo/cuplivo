@@ -42,10 +42,10 @@
 
 | | |
 |---|---|
-| 状态 | 未开始 |
-| 下一步 | 桥上增加宿主→插件消息（今天只有 `call`/`rendered`，`plugin_web_bridge.dart`），shim 加 `cuplivo.on(name, fn)`，白名单复用 `plugin_events.dart` |
-| 验收 | 插件收到一次 `generated`，无需轮询；未授权时订阅被拒且可读 |
-| 出处 | `plugin_capability_gate.dart` `events.subscribe` |
+| 状态 | 设计中（2026-12-12，待批准）：设计见 [`rounds/u-events-a4.md`](rounds/u-events-a4.md) |
+| 下一步 | 批准后先做 A4.1：shim `cuplivo.on`/`__cuplivo.emitBatch`、`PluginWebClient` 出站队列（render 在飞时排队、500 ms 合批、2 s 超时）、gate `events.subscribe`、provider 按 `events`+`usage` 投递；再 A4.2 把 `cpl-token-ratio` 的账本写者迁到插件、宿主停写 |
+| 验收 | 见设计 §7：基础档无正文且字段完整；缺 `usage`/`events` 不投；`chat.read` 才有 `content`；render 在飞时 FIFO；插件卡死 2 s 不拖慢生成；token-ratio A4.1 收到事件、A4.2 页脚数字不双写 |
+| 出处 | [`rounds/u-events-a4.md`](rounds/u-events-a4.md)；[`rounds/u-usage-events-spec.md`](rounds/u-usage-events-spec.md)；`plugin_web_bridge.dart`；`plugin_events.dart`；`plugin_capability_gate.dart:202` |
 
 ### A5. 能力 `notify`（`cpl-personal-track`）
 

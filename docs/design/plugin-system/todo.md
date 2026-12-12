@@ -42,9 +42,9 @@
 
 | | |
 |---|---|
-| 状态 | 设计中（2026-12-12，待批准）：设计见 [`rounds/u-events-a4.md`](rounds/u-events-a4.md) |
-| 下一步 | 批准后先做 A4.1：shim `cuplivo.on`/`__cuplivo.emitBatch`、`PluginWebClient` 出站队列（render 在飞时排队、500 ms 合批、2 s 超时）、gate `events.subscribe`、provider 按 `events`+`usage` 投递；再 A4.2 把 `cpl-token-ratio` 的账本写者迁到插件、宿主停写 |
-| 验收 | 见设计 §7：基础档无正文且字段完整；缺 `usage`/`events` 不投；`chat.read` 才有 `content`；render 在飞时 FIFO；插件卡死 2 s 不拖慢生成；token-ratio A4.1 收到事件、A4.2 页脚数字不双写 |
+| 状态 | 已批准（2026-12-13），代码未开始；设计见 [`rounds/u-events-a4.md`](rounds/u-events-a4.md) |
+| 下一步 | 只做 A4.1：shim `cuplivo.on`/`__cuplivo.emitBatch`、`PluginWebClient` 出站队列（render 在飞时排队、500 ms 合批、2 s 超时）、gate `events.subscribe`、provider 按 `events`+`usage` 投递；`cpl-token-ratio` 收到后只把这一轮数字并进当前渲染（内存），不落盘；宿主继续写 `plugin_usage_ledger`。A4.2 推后，判据是「没有运行时也不丢」的 append-only 收件箱方案 |
+| 验收 | 见设计 §7：基础档无正文且字段完整；缺 `usage`/`events` 不投；`chat.read` 才有 `content`；render 在飞时 FIFO；插件卡死 2 s 不拖慢生成；token-ratio 发一条消息后页脚下一帧更新，且插件不落盘 |
 | 出处 | [`rounds/u-events-a4.md`](rounds/u-events-a4.md)；[`rounds/u-usage-events-spec.md`](rounds/u-usage-events-spec.md)；`plugin_web_bridge.dart`；`plugin_events.dart`；`plugin_capability_gate.dart:202` |
 
 ### A5. 能力 `notify`（`cpl-personal-track`）
@@ -78,8 +78,8 @@
 
 | | |
 |---|---|
-| 状态 | 已定形态（2026-12-10，round `clarity-mxhlkkqw-fffd86`）：**B｜整份样式**，12 个字段全开、按三个角色分别设；代码未开始 |
-| 下一步 | 接 `theme.tokens`：插件提交的 token 映射到 `ChatBubbleStyleOverrides`（每角色一份），只在对比度达标时接受；不达标返回可读原因。多插件按启用顺序后者覆盖。全局主题仍另开一轮（`main.dart` 的闭包未拆） |
+| 状态 | 已完成（2026-12-12）：`35ba3912b` 收侧 + `5155c14eb` 气泡渲染与 `cpl-abyss`；整份样式、按三个角色分别设、4.5 对比度闸、禁用即回默认 |
+| 下一步 | 无。全局主题仍未拆进插件，另开一轮 |
 | 验收 | 装 `cpl-abyss` 后气泡按角色变色，浅深各一套；一个低对比度提交被拒且插件读到原因；禁用插件气泡立刻回默认；未授权的插件无法改 |
 | 出处 | `rounds/decisions.md` U-Bubble；`chat_bubble_style.dart:11-43`；`settings_provider.dart:3490-3492`；`plugin_capability_gate.dart:202` |
 
@@ -96,8 +96,8 @@
 
 | | |
 |---|---|
-| 状态 | 已定形态（2026-12-10，round `clarity-mxhnw2tu-c7fe8f`）：**行就是门**——声明 `workspace` 的插件，点行整窗打开自己的页面；不加按钮。代码未开始 |
-| 下一步 | 清单声明 `workspace` 的插件走整窗（`plugin_web_host.openPanel` + 标题栏已有），只有面板的仍在设置里打开；行点击按"有没有页面"决定去向，齿轮仍是管理页 |
+| 状态 | 已完成（2026-12-12）：`9b4221d34` 行就是门、panel/workspace 恰有其一；`275a4499f` `cpl-mini-phone` |
+| 下一步 | 无 |
 | 验收 | 点「小手机」整窗打开、标题栏正确、返回后文档不重载；点「深渊」行不进任何页面；桌面与移动各一次 |
 | 出处 | `rounds/decisions.md` U-Workspace-Entry；`rounds/u-workspace-entry-a2.html`；`plugin_web_host.dart:203`；`plugin_summary.dart:107`（`hasPanel`） |
 
@@ -164,6 +164,15 @@
 | 验收 | 两台设备各跑一个 `SyncEngine` 互传一个插件；卸载后对端不再推回 |
 | 出处 | `follow-ups.md` §15 的 1–4 |
 
+### A18. `plugins` 路径区与创作上下文
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-12）：`ecf06731b` 把 `/plugins` 作为独立路径区（草稿在 `<plugins>/.drafts/`）；`7368a088c` 给 creator 一个只含 `/plugins` 的 pluginsOnly 文件工具上下文（读已装代码免卡、写已装代码要审批）；`7223add78` 全权限下已装插件写仍单独审批，读写统一走 `read_file`/`write_file`/`edit_file` |
+| 下一步 | 无。后续 A4 从 `/plugins/<id>` 取可预览文件；创作上下文保持三个工具（`plugin_new`/`plugin_try`/`plugin_install`） |
+| 验收 | `/plugins/<id>` 的 `read_file` 卡片可预览；草稿写免卡、已装写要审批（含全权限）；`/chat` 与 `.trash` 被拒 |
+| 出处 | [`rounds/creator-arch-facts.md`](rounds/creator-arch-facts.md)；[`rounds/creator-arch-plan.md`](rounds/creator-arch-plan.md)；`workspace_runtime.dart`、`workspace_file_access.dart` |
+
 ## B. 审计与调研的结论（我提的）
 
 ### B1. 面板字号与刷新控件（颜色已由 B9 解决）
@@ -188,8 +197,8 @@
 
 | | |
 |---|---|
-| 状态 | 未开始；需要过目（新控件） |
-| 下一步 | 标题栏加日期切换（今天 / 昨天 / 最近 7 天），或顶部给一条 7 天总量 |
+| 状态 | 已完成（2026-12-12）：`e231bfbd4` 今天/7 天/30 天、缓存、限流、不闪 |
+| 下一步 | 无 |
 | 验收 | 能看昨天的数字，且与账本文件一致 |
 | 出处 | `rounds/audit-token-ratio-panel.md` 第 11 条 |
 
@@ -320,7 +329,7 @@
 
 | | |
 |---|---|
-| 状态 | **已完成**（2026-12-11）：E1a 从文件夹 `ed9bfe1b6`、E1b .zip `1af556f71`、E1c GitHub；三种来源共用一条校验 → 授权/更新 → `install(Directory, source:)` 的路。GitHub 的下载抽成 `GitHubRef` + `downloadGitHubZip`（解析 / codeload / main→master / 可中断 / 超时 / 进度），技能导入改调它并保持原有测试全绿 |
+| 状态 | **已完成**（2026-12-11）：E1a 从文件夹 `ed9bfe1b6`、E1b .zip `1af556f71`、E1c GitHub；三种来源共用 `install(Directory, source:)`，草稿与已装代码走 `/plugins` 路径区。GitHub 的下载抽成 `GitHubRef` + `downloadGitHubZip`（解析 / codeload / main→master / 可中断 / 超时 / 进度），技能导入改调它并保持原有测试全绿 |
 | 下一步 | 无。剩余想法：私有仓库 / token 认证未做（只支持公开仓库）；下载器目前把整包读进内存（插件上限 64 MB，技能 200 MB） |
 | 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；缺 `plugin.json` 与多层目录两种坏包各有原话；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github`；GitHub 导入能分出仓库不存在/私有、没有插件、网络失败、超时四种错 |
 | 出处 | `plugin_catalog.dart`（`install(Directory)`）；`rounds/decisions.md` U-Install-Entry；`rounds/u-install-entry-a2.html`；`plugin_install_record.dart:28` |
@@ -338,17 +347,17 @@
 
 | | |
 |---|---|
-| 状态 | **已完成**（2026-12-11）。四个工具＝`plugin_new`（新建）/ `plugin_write`（写文件）/ `plugin_try`（试一下）/ `plugin_install`（装进 Cuplivo），一份 3 080 字符 / ≈770 tokens 的提示，草稿在 `<appData>/plugin-drafts/` 绝不进列表；设计见 [`creator-tools.md`](creator-tools.md)。提交：草稿与服务层、试跑与拍平、安装与卡、开关与提示（本提交） |
+| 状态 | **已完成**（2026-12-11）。三个工具＝`plugin_new`（新建）/ `plugin_try`（试跑）/ `plugin_install`（安装）；`plugin_write` 已删除，读写复用工作区文件工具（`/plugins` 路径区）。草稿在 `<plugins>/.drafts/`（`ecf06731b`），绝不进列表；提示词约 770 tokens，写明 `/plugins` 路径、读已装代码免卡、写已装代码要审批。设计见 [`creator-tools.md`](creator-tools.md) 与 [`rounds/creator-arch-plan.md`](rounds/creator-arch-plan.md)；提交：草稿与服务层、试跑与拍平、安装与卡、开关与提示 |
 | 下一步 | 无（等用户 build 后的验收；开关行由既有的 `_LocalToolRow` 决定） |
-| 验收 | 关着时上下文里没有任何 creator 提示；打开后 AI 能新建一个只含 `plugin.json` + `main.js` 的插件并通过 E1 装上 |
-| 出处 | `rounds/decisions.md` U-Creator；`docs/design/plugin-system/creator-mode.md`（旧版） |
+| 验收 | 关着时上下文里没有任何 creator 提示；打开后 AI 能 `plugin_new` 建一个只含 `plugin.json` + `main.js` 的插件，写 `/plugins/.drafts/<id>`、`plugin_try` 试跑、`plugin_install` 装上 |
+| 出处 | `rounds/decisions.md` U-Creator；[`creator-tools.md`](creator-tools.md)；[`rounds/creator-arch-plan.md`](rounds/creator-arch-plan.md) |
 
 ### E4. 验：改完能刷新
 
 | | |
 |---|---|
-| 状态 | 未开始；与 E1/E3 同批 |
-| 下一步 | 插件目录变化后能重新扫描（`catalog.scan`）并让列表与运行时跟上；文件改动不需要重启 app |
+| 状态 | 部分完成（2026-12-12）：install 后的 `stop` 已在 `_afterInstall`；**改已装代码 + 显式重载 + 列表显示已改过**（原 Step 5）未做 |
+| 下一步 | ① 改已装代码后让运行时重新加载（`PluginWebClient.reloadCode` / `onPluginCodeChanged`）；② 列表/详情显示「已改过」（`PluginCatalog.isModified` 已有，UI 只用于更新横幅）；③ 显式「重载」入口，不等下次 render 或重启 |
 | 验收 | 改 `main.js` → 面板里立刻是新行为；新增一个文件 → 列表里出现 |
 | 出处 | `plugin_provider.dart` 的 `refresh`；`plugin_catalog.dart` 的 `scan` |
 

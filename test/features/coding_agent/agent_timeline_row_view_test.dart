@@ -6,6 +6,7 @@ import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 
 import '../../support/business_test_harness.dart';
+import '../../support/markdown_render_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -29,8 +30,12 @@ Future<AppLocalizations> _pumpRow(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final settings = SettingsProvider(createBusinessTestPreferences());
-  await settings.loaded;
+  late SettingsProvider settings;
+  await tester.runAsync(() async {
+    settings = SettingsProvider(createBusinessTestPreferences());
+    await settings.loaded;
+  });
+  addTearDown(settings.dispose);
   await tester.pumpWidget(
     ChangeNotifierProvider<SettingsProvider>.value(
       value: settings,
@@ -50,8 +55,7 @@ Future<AppLocalizations> _pumpRow(
       ),
     ),
   );
-  await tester.pump();
-  await tester.pump();
+  await tester.pumpAndSettle();
   return AppLocalizations.of(
     tester.element(find.byType(AgentTimelineRowView)),
   )!;
@@ -71,16 +75,11 @@ void main() {
       tester,
       const AssistantMessageItem(text: 'Here is the **answer**.'),
     );
-    // markstream renders into RichText spans; read plain text off the
-    // first markdown paragraph instead of matching widget data.
-    final rich = tester.widgetList<RichText>(
-      find.descendant(
-        of: find.byType(AgentTimelineRowView),
-        matching: find.byType(RichText),
-      ),
+    // markstream 分片渲染进原生段落批；用既有段落定位器读纯文本。
+    expect(
+      markdownParagraph(tester, 'answer').text.toPlainText(),
+      contains('answer'),
     );
-    final joined = rich.map((w) => w.text.toPlainText()).join('\n');
-    expect(joined, contains('answer'));
     expect(tester.takeException(), isNull);
   });
 

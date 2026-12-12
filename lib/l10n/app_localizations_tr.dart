@@ -22201,52 +22201,52 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu aracı ana makinesinde arka plan programı parolası ayarlı değil: eşleştirme bağlantısına sahip olan herkes kontrol edebilir. Arka plan programına parola ayarlayın.';
 
   @override
-  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+  String get codingAgentWorkbenchAgentsTitle => 'Ajanlar';
 
   @override
-  String get codingAgentWorkbenchNoAgents => 'No agents on this daemon yet.';
+  String get codingAgentWorkbenchNoAgents =>
+      'Bu daemon üzerinde henüz ajan yok.';
 
   @override
   String get codingAgentWorkbenchSelectAgent =>
-      'Select an agent to view its timeline.';
+      'Zaman çizelgesini görmek için bir ajan seçin.';
 
   @override
-  String get codingAgentWorkbenchTimelineEmpty =>
-      'This agent has no messages yet.';
+  String get codingAgentWorkbenchTimelineEmpty => 'Bu ajanda henüz mesaj yok.';
 
   @override
-  String get codingAgentWorkbenchLoading => 'Loading…';
+  String get codingAgentWorkbenchLoading => 'Yükleniyor…';
 
   @override
-  String get codingAgentWorkbenchLoadFailed => 'Failed to load.';
+  String get codingAgentWorkbenchLoadFailed => 'Yüklenemedi.';
 
   @override
-  String get codingAgentWorkbenchRetry => 'Retry';
+  String get codingAgentWorkbenchRetry => 'Yeniden dene';
 
   @override
   String get codingAgentWorkbenchDisconnected =>
-      'Disconnected — showing the last loaded timeline.';
+      'Bağlantı koptu — son yüklenen zaman çizelgesi gösteriliyor.';
 
   @override
-  String get codingAgentWorkbenchConnecting => 'Connecting…';
+  String get codingAgentWorkbenchConnecting => 'Bağlanıyor…';
 
   @override
-  String get codingAgentWorkbenchReasoning => 'Reasoning';
+  String get codingAgentWorkbenchReasoning => 'Akıl yürütme';
 
   @override
-  String get codingAgentWorkbenchToolRunning => 'Running';
+  String get codingAgentWorkbenchToolRunning => 'Çalışıyor';
 
   @override
-  String get codingAgentWorkbenchToolCompleted => 'Completed';
+  String get codingAgentWorkbenchToolCompleted => 'Tamamlandı';
 
   @override
-  String get codingAgentWorkbenchToolFailed => 'Failed';
+  String get codingAgentWorkbenchToolFailed => 'Başarısız';
 
   @override
-  String get codingAgentWorkbenchToolCanceled => 'Canceled';
+  String get codingAgentWorkbenchToolCanceled => 'İptal edildi';
 
   @override
-  String get codingAgentWorkbenchCompaction => 'Context compacted';
+  String get codingAgentWorkbenchCompaction => 'Bağlam sıkıştırıldı';
 
   @override
   String codingAgentWorkbenchProviderSwitch(
@@ -22258,7 +22258,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String codingAgentWorkbenchUnknownItem(String type) {
-    return 'Unsupported entry ($type)';
+    return 'Desteklenmeyen öğe ($type)';
   }
 
   @override
@@ -22266,46 +22266,46 @@ class AppLocalizationsTr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count images',
-      one: '1 image',
+      other: '$count görsel',
+      one: '1 görsel',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchLoadOlder => 'Load earlier messages';
+  String get codingAgentWorkbenchLoadOlder => 'Daha eski mesajları yükle';
 
   @override
-  String get codingAgentWorkbenchArchived => 'Archived';
+  String get codingAgentWorkbenchArchived => 'Arşivlendi';
 
   @override
   String codingAgentWorkbenchPendingPermissions(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count permissions pending',
-      one: '1 permission pending',
+      other: '$count izin onayı bekliyor',
+      one: '1 izin onayı bekliyor',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchConnectionSettings => 'Connection settings';
+  String get codingAgentWorkbenchConnectionSettings => 'Bağlantı ayarları';
 
   @override
-  String get codingAgentWorkbenchStatusInitializing => 'Starting';
+  String get codingAgentWorkbenchStatusInitializing => 'Başlatılıyor';
 
   @override
-  String get codingAgentWorkbenchStatusIdle => 'Idle';
+  String get codingAgentWorkbenchStatusIdle => 'Boşta';
 
   @override
-  String get codingAgentWorkbenchStatusRunning => 'Running';
+  String get codingAgentWorkbenchStatusRunning => 'Çalışıyor';
 
   @override
-  String get codingAgentWorkbenchStatusError => 'Error';
+  String get codingAgentWorkbenchStatusError => 'Hata';
 
   @override
-  String get codingAgentWorkbenchStatusClosed => 'Closed';
+  String get codingAgentWorkbenchStatusClosed => 'Kapalı';
 
   @override
   String get assistantHarnessRetry => 'Yeniden dene';

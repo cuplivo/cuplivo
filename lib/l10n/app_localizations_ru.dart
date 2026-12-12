@@ -22462,52 +22462,52 @@ class AppLocalizationsRu extends AppLocalizations {
       'Для этого хоста через релей пароль демона не задан: ссылкой сопряжения может владеть кто угодно и управлять им. Задайте пароль на демоне.';
 
   @override
-  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+  String get codingAgentWorkbenchAgentsTitle => 'Агенты';
 
   @override
-  String get codingAgentWorkbenchNoAgents => 'No agents on this daemon yet.';
+  String get codingAgentWorkbenchNoAgents => 'На этом демоне пока нет агентов.';
 
   @override
   String get codingAgentWorkbenchSelectAgent =>
-      'Select an agent to view its timeline.';
+      'Выберите агента, чтобы посмотреть его ленту.';
 
   @override
   String get codingAgentWorkbenchTimelineEmpty =>
-      'This agent has no messages yet.';
+      'У этого агента пока нет сообщений.';
 
   @override
-  String get codingAgentWorkbenchLoading => 'Loading…';
+  String get codingAgentWorkbenchLoading => 'Загрузка…';
 
   @override
-  String get codingAgentWorkbenchLoadFailed => 'Failed to load.';
+  String get codingAgentWorkbenchLoadFailed => 'Не удалось загрузить.';
 
   @override
-  String get codingAgentWorkbenchRetry => 'Retry';
+  String get codingAgentWorkbenchRetry => 'Повторить';
 
   @override
   String get codingAgentWorkbenchDisconnected =>
-      'Disconnected — showing the last loaded timeline.';
+      'Подключение потеряно — показана последняя загруженная лента.';
 
   @override
-  String get codingAgentWorkbenchConnecting => 'Connecting…';
+  String get codingAgentWorkbenchConnecting => 'Подключение…';
 
   @override
-  String get codingAgentWorkbenchReasoning => 'Reasoning';
+  String get codingAgentWorkbenchReasoning => 'Рассуждение';
 
   @override
-  String get codingAgentWorkbenchToolRunning => 'Running';
+  String get codingAgentWorkbenchToolRunning => 'Выполняется';
 
   @override
-  String get codingAgentWorkbenchToolCompleted => 'Completed';
+  String get codingAgentWorkbenchToolCompleted => 'Завершено';
 
   @override
-  String get codingAgentWorkbenchToolFailed => 'Failed';
+  String get codingAgentWorkbenchToolFailed => 'Ошибка';
 
   @override
-  String get codingAgentWorkbenchToolCanceled => 'Canceled';
+  String get codingAgentWorkbenchToolCanceled => 'Отменено';
 
   @override
-  String get codingAgentWorkbenchCompaction => 'Context compacted';
+  String get codingAgentWorkbenchCompaction => 'Контекст сжат';
 
   @override
   String codingAgentWorkbenchProviderSwitch(
@@ -22519,7 +22519,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String codingAgentWorkbenchUnknownItem(String type) {
-    return 'Unsupported entry ($type)';
+    return 'Неподдерживаемая запись ($type)';
   }
 
   @override
@@ -22527,46 +22527,47 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count images',
-      one: '1 image',
+      other: '$count изображений',
+      one: '1 изображение',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchLoadOlder => 'Load earlier messages';
+  String get codingAgentWorkbenchLoadOlder =>
+      'Загрузить более ранние сообщения';
 
   @override
-  String get codingAgentWorkbenchArchived => 'Archived';
+  String get codingAgentWorkbenchArchived => 'В архиве';
 
   @override
   String codingAgentWorkbenchPendingPermissions(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count permissions pending',
-      one: '1 permission pending',
+      other: '$count разрешений ожидает',
+      one: '1 разрешение ожидает',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchConnectionSettings => 'Connection settings';
+  String get codingAgentWorkbenchConnectionSettings => 'Настройки подключения';
 
   @override
-  String get codingAgentWorkbenchStatusInitializing => 'Starting';
+  String get codingAgentWorkbenchStatusInitializing => 'Запуск';
 
   @override
-  String get codingAgentWorkbenchStatusIdle => 'Idle';
+  String get codingAgentWorkbenchStatusIdle => 'Простой';
 
   @override
-  String get codingAgentWorkbenchStatusRunning => 'Running';
+  String get codingAgentWorkbenchStatusRunning => 'Выполняется';
 
   @override
-  String get codingAgentWorkbenchStatusError => 'Error';
+  String get codingAgentWorkbenchStatusError => 'Ошибка';
 
   @override
-  String get codingAgentWorkbenchStatusClosed => 'Closed';
+  String get codingAgentWorkbenchStatusClosed => 'Закрыт';
 
   @override
   String get assistantHarnessRetry => 'Повторить';

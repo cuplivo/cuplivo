@@ -20820,49 +20820,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get codingAgentWorkbenchAgentsTitle => 'Agents';
 
   @override
-  String get codingAgentWorkbenchNoAgents => 'No agents on this daemon yet.';
+  String get codingAgentWorkbenchNoAgents => '此 daemon 上还没有 agent。';
 
   @override
-  String get codingAgentWorkbenchSelectAgent =>
-      'Select an agent to view its timeline.';
+  String get codingAgentWorkbenchSelectAgent => '选择一个 agent 查看其时间线。';
 
   @override
-  String get codingAgentWorkbenchTimelineEmpty =>
-      'This agent has no messages yet.';
+  String get codingAgentWorkbenchTimelineEmpty => '此 agent 还没有消息。';
 
   @override
-  String get codingAgentWorkbenchLoading => 'Loading…';
+  String get codingAgentWorkbenchLoading => '加载中…';
 
   @override
-  String get codingAgentWorkbenchLoadFailed => 'Failed to load.';
+  String get codingAgentWorkbenchLoadFailed => '加载失败。';
 
   @override
-  String get codingAgentWorkbenchRetry => 'Retry';
+  String get codingAgentWorkbenchRetry => '重试';
 
   @override
-  String get codingAgentWorkbenchDisconnected =>
-      'Disconnected — showing the last loaded timeline.';
+  String get codingAgentWorkbenchDisconnected => '已断开 — 显示最后加载的时间线。';
 
   @override
-  String get codingAgentWorkbenchConnecting => 'Connecting…';
+  String get codingAgentWorkbenchConnecting => '正在连接…';
 
   @override
-  String get codingAgentWorkbenchReasoning => 'Reasoning';
+  String get codingAgentWorkbenchReasoning => '推理过程';
 
   @override
-  String get codingAgentWorkbenchToolRunning => 'Running';
+  String get codingAgentWorkbenchToolRunning => '运行中';
 
   @override
-  String get codingAgentWorkbenchToolCompleted => 'Completed';
+  String get codingAgentWorkbenchToolCompleted => '已完成';
 
   @override
-  String get codingAgentWorkbenchToolFailed => 'Failed';
+  String get codingAgentWorkbenchToolFailed => '失败';
 
   @override
-  String get codingAgentWorkbenchToolCanceled => 'Canceled';
+  String get codingAgentWorkbenchToolCanceled => '已取消';
 
   @override
-  String get codingAgentWorkbenchCompaction => 'Context compacted';
+  String get codingAgentWorkbenchCompaction => '上下文已压缩';
 
   @override
   String codingAgentWorkbenchProviderSwitch(
@@ -20874,7 +20871,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String codingAgentWorkbenchUnknownItem(String type) {
-    return 'Unsupported entry ($type)';
+    return '不支持的条目（$type）';
   }
 
   @override
@@ -20882,46 +20879,46 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count images',
-      one: '1 image',
+      other: '$count 张图片',
+      one: '1 张图片',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchLoadOlder => 'Load earlier messages';
+  String get codingAgentWorkbenchLoadOlder => '加载更早的消息';
 
   @override
-  String get codingAgentWorkbenchArchived => 'Archived';
+  String get codingAgentWorkbenchArchived => '已归档';
 
   @override
   String codingAgentWorkbenchPendingPermissions(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count permissions pending',
-      one: '1 permission pending',
+      other: '$count 个权限待确认',
+      one: '1 个权限待确认',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchConnectionSettings => 'Connection settings';
+  String get codingAgentWorkbenchConnectionSettings => '连接设置';
 
   @override
-  String get codingAgentWorkbenchStatusInitializing => 'Starting';
+  String get codingAgentWorkbenchStatusInitializing => '启动中';
 
   @override
-  String get codingAgentWorkbenchStatusIdle => 'Idle';
+  String get codingAgentWorkbenchStatusIdle => '空闲';
 
   @override
-  String get codingAgentWorkbenchStatusRunning => 'Running';
+  String get codingAgentWorkbenchStatusRunning => '运行中';
 
   @override
-  String get codingAgentWorkbenchStatusError => 'Error';
+  String get codingAgentWorkbenchStatusError => '出错';
 
   @override
-  String get codingAgentWorkbenchStatusClosed => 'Closed';
+  String get codingAgentWorkbenchStatusClosed => '已关闭';
 
   @override
   String get assistantHarnessRetry => '重试';
@@ -41842,6 +41839,110 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get codingAgentHostRelayNoPasswordWarning =>
       '这个中继主机没有设置 daemon 密码：持有配对链接的人即可控制它。请给 daemon 设置密码。';
+
+  @override
+  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+
+  @override
+  String get codingAgentWorkbenchNoAgents => '此 daemon 上还没有 agent。';
+
+  @override
+  String get codingAgentWorkbenchSelectAgent => '选择一个 agent 查看其时间线。';
+
+  @override
+  String get codingAgentWorkbenchTimelineEmpty => '此 agent 还没有消息。';
+
+  @override
+  String get codingAgentWorkbenchLoading => '加载中…';
+
+  @override
+  String get codingAgentWorkbenchLoadFailed => '加载失败。';
+
+  @override
+  String get codingAgentWorkbenchRetry => '重试';
+
+  @override
+  String get codingAgentWorkbenchDisconnected => '已断开 — 显示最后加载的时间线。';
+
+  @override
+  String get codingAgentWorkbenchConnecting => '正在连接…';
+
+  @override
+  String get codingAgentWorkbenchReasoning => '推理过程';
+
+  @override
+  String get codingAgentWorkbenchToolRunning => '运行中';
+
+  @override
+  String get codingAgentWorkbenchToolCompleted => '已完成';
+
+  @override
+  String get codingAgentWorkbenchToolFailed => '失败';
+
+  @override
+  String get codingAgentWorkbenchToolCanceled => '已取消';
+
+  @override
+  String get codingAgentWorkbenchCompaction => '上下文已压缩';
+
+  @override
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  ) {
+    return '$fromProvider → $toProvider';
+  }
+
+  @override
+  String codingAgentWorkbenchUnknownItem(String type) {
+    return '不支持的条目（$type）';
+  }
+
+  @override
+  String codingAgentWorkbenchImages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 张图片',
+      one: '1 张图片',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchLoadOlder => '加载更早的消息';
+
+  @override
+  String get codingAgentWorkbenchArchived => '已归档';
+
+  @override
+  String codingAgentWorkbenchPendingPermissions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个权限待确认',
+      one: '1 个权限待确认',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchConnectionSettings => '连接设置';
+
+  @override
+  String get codingAgentWorkbenchStatusInitializing => '启动中';
+
+  @override
+  String get codingAgentWorkbenchStatusIdle => '空闲';
+
+  @override
+  String get codingAgentWorkbenchStatusRunning => '运行中';
+
+  @override
+  String get codingAgentWorkbenchStatusError => '出错';
+
+  @override
+  String get codingAgentWorkbenchStatusClosed => '已关闭';
 
   @override
   String get assistantHarnessRetry => '重试';
@@ -62830,6 +62931,110 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get codingAgentHostRelayNoPasswordWarning =>
       '這個中繼主機沒有設定 daemon 密碼：持有配對連結的人即可控制它。請給 daemon 設定密碼。';
+
+  @override
+  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+
+  @override
+  String get codingAgentWorkbenchNoAgents => '此 daemon 上尚無 agent。';
+
+  @override
+  String get codingAgentWorkbenchSelectAgent => '選擇一個 agent 查看其時間線。';
+
+  @override
+  String get codingAgentWorkbenchTimelineEmpty => '此 agent 尚無訊息。';
+
+  @override
+  String get codingAgentWorkbenchLoading => '載入中…';
+
+  @override
+  String get codingAgentWorkbenchLoadFailed => '載入失敗。';
+
+  @override
+  String get codingAgentWorkbenchRetry => '重試';
+
+  @override
+  String get codingAgentWorkbenchDisconnected => '已中斷連線 — 顯示最後載入的時間線。';
+
+  @override
+  String get codingAgentWorkbenchConnecting => '正在連線…';
+
+  @override
+  String get codingAgentWorkbenchReasoning => '推理過程';
+
+  @override
+  String get codingAgentWorkbenchToolRunning => '執行中';
+
+  @override
+  String get codingAgentWorkbenchToolCompleted => '已完成';
+
+  @override
+  String get codingAgentWorkbenchToolFailed => '失敗';
+
+  @override
+  String get codingAgentWorkbenchToolCanceled => '已取消';
+
+  @override
+  String get codingAgentWorkbenchCompaction => '上下文已壓縮';
+
+  @override
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  ) {
+    return '$fromProvider → $toProvider';
+  }
+
+  @override
+  String codingAgentWorkbenchUnknownItem(String type) {
+    return '不支援的項目（$type）';
+  }
+
+  @override
+  String codingAgentWorkbenchImages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 張圖片',
+      one: '1 張圖片',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchLoadOlder => '載入更早的訊息';
+
+  @override
+  String get codingAgentWorkbenchArchived => '已封存';
+
+  @override
+  String codingAgentWorkbenchPendingPermissions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個權限待確認',
+      one: '1 個權限待確認',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchConnectionSettings => '連線設定';
+
+  @override
+  String get codingAgentWorkbenchStatusInitializing => '啟動中';
+
+  @override
+  String get codingAgentWorkbenchStatusIdle => '閒置';
+
+  @override
+  String get codingAgentWorkbenchStatusRunning => '執行中';
+
+  @override
+  String get codingAgentWorkbenchStatusError => '出錯';
+
+  @override
+  String get codingAgentWorkbenchStatusClosed => '已關閉';
 
   @override
   String get assistantHarnessRetry => '重試';

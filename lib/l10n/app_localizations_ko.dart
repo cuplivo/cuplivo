@@ -21418,52 +21418,50 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 중계 호스트에는 데몬 비밀번호가 설정되어 있지 않습니다. 페어링 링크를 가진 사람은 누구든 제어할 수 있습니다. 데몬에 비밀번호를 설정하세요.';
 
   @override
-  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+  String get codingAgentWorkbenchAgentsTitle => '에이전트';
 
   @override
-  String get codingAgentWorkbenchNoAgents => 'No agents on this daemon yet.';
+  String get codingAgentWorkbenchNoAgents => '이 데몬에는 아직 에이전트가 없습니다.';
 
   @override
-  String get codingAgentWorkbenchSelectAgent =>
-      'Select an agent to view its timeline.';
+  String get codingAgentWorkbenchSelectAgent => '타임라인을 보려면 에이전트를 선택하세요.';
 
   @override
-  String get codingAgentWorkbenchTimelineEmpty =>
-      'This agent has no messages yet.';
+  String get codingAgentWorkbenchTimelineEmpty => '이 에이전트에는 아직 메시지가 없습니다.';
 
   @override
-  String get codingAgentWorkbenchLoading => 'Loading…';
+  String get codingAgentWorkbenchLoading => '불러오는 중…';
 
   @override
-  String get codingAgentWorkbenchLoadFailed => 'Failed to load.';
+  String get codingAgentWorkbenchLoadFailed => '불러오기에 실패했습니다.';
 
   @override
-  String get codingAgentWorkbenchRetry => 'Retry';
+  String get codingAgentWorkbenchRetry => '다시 시도';
 
   @override
   String get codingAgentWorkbenchDisconnected =>
-      'Disconnected — showing the last loaded timeline.';
+      '연결이 끊겼습니다 — 마지막으로 불러온 타임라인을 표시 중입니다.';
 
   @override
-  String get codingAgentWorkbenchConnecting => 'Connecting…';
+  String get codingAgentWorkbenchConnecting => '연결 중…';
 
   @override
-  String get codingAgentWorkbenchReasoning => 'Reasoning';
+  String get codingAgentWorkbenchReasoning => '추론';
 
   @override
-  String get codingAgentWorkbenchToolRunning => 'Running';
+  String get codingAgentWorkbenchToolRunning => '실행 중';
 
   @override
-  String get codingAgentWorkbenchToolCompleted => 'Completed';
+  String get codingAgentWorkbenchToolCompleted => '완료됨';
 
   @override
-  String get codingAgentWorkbenchToolFailed => 'Failed';
+  String get codingAgentWorkbenchToolFailed => '실패';
 
   @override
-  String get codingAgentWorkbenchToolCanceled => 'Canceled';
+  String get codingAgentWorkbenchToolCanceled => '취소됨';
 
   @override
-  String get codingAgentWorkbenchCompaction => 'Context compacted';
+  String get codingAgentWorkbenchCompaction => '컨텍스트가 압축되었습니다';
 
   @override
   String codingAgentWorkbenchProviderSwitch(
@@ -21475,7 +21473,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String codingAgentWorkbenchUnknownItem(String type) {
-    return 'Unsupported entry ($type)';
+    return '지원되지 않는 항목($type)';
   }
 
   @override
@@ -21483,46 +21481,46 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count images',
-      one: '1 image',
+      other: '이미지 $count장',
+      one: '이미지 1장',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchLoadOlder => 'Load earlier messages';
+  String get codingAgentWorkbenchLoadOlder => '이전 메시지 불러오기';
 
   @override
-  String get codingAgentWorkbenchArchived => 'Archived';
+  String get codingAgentWorkbenchArchived => '보관됨';
 
   @override
   String codingAgentWorkbenchPendingPermissions(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count permissions pending',
-      one: '1 permission pending',
+      other: '권한 $count개 대기 중',
+      one: '권한 1개 대기 중',
     );
     return '$_temp0';
   }
 
   @override
-  String get codingAgentWorkbenchConnectionSettings => 'Connection settings';
+  String get codingAgentWorkbenchConnectionSettings => '연결 설정';
 
   @override
-  String get codingAgentWorkbenchStatusInitializing => 'Starting';
+  String get codingAgentWorkbenchStatusInitializing => '시작 중';
 
   @override
-  String get codingAgentWorkbenchStatusIdle => 'Idle';
+  String get codingAgentWorkbenchStatusIdle => '대기 중';
 
   @override
-  String get codingAgentWorkbenchStatusRunning => 'Running';
+  String get codingAgentWorkbenchStatusRunning => '실행 중';
 
   @override
-  String get codingAgentWorkbenchStatusError => 'Error';
+  String get codingAgentWorkbenchStatusError => '오류';
 
   @override
-  String get codingAgentWorkbenchStatusClosed => 'Closed';
+  String get codingAgentWorkbenchStatusClosed => '종료됨';
 
   @override
   String get assistantHarnessRetry => '다시 시도';

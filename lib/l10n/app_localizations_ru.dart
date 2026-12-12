@@ -22753,5 +22753,5 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle =>
-      'Помощник пишет, симулирует и устанавливает плагины';
+      'Позволить ассистенту писать, симулировать и устанавливать плагины';
 }

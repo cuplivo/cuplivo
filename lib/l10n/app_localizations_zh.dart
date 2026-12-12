@@ -63336,5 +63336,5 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginCreatorRowTitle => '外掛創作';
 
   @override
-  String get pluginCreatorRowSubtitle => '讓助手寫、模擬、安裝外掛';
+  String get pluginCreatorRowSubtitle => '讓助手撰寫、模擬並安裝外掛';
 }

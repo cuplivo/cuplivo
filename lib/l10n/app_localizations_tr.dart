@@ -22491,5 +22491,5 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginCreatorRowSubtitle =>
-      'Asistan eklenti yazar, simüle eder ve kurar';
+      'Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver';
 }

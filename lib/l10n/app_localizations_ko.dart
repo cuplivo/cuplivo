@@ -21692,5 +21692,5 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCreatorRowTitle => '플러그인 제작';
 
   @override
-  String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성·시뮬레이션·설치합니다';
+  String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성, 시뮬레이션 및 설치하도록 허용';
 }

@@ -6386,9 +6386,6 @@
   "pluginDetailDataNote": "Bu cihazda saklanır, yedeklemeye dahil olmaz.",
   "pluginDetailDataSize": "{files} dosya · {size}",
   "pluginDetailThisDeviceOnly": "Yalnızca bu cihazda",
-  "@pluginDetailThisDeviceOnly": {
-    "description": "Eklentinin kodu ve verisinin eşitlenmesini durduran, yalnızca bu cihazda kalmasını sağlayan anahtarın etiketi."
-  },
   "pluginModelTitle": "Model",
   "pluginConsentModels": "Modelinizi şunun için kullanır: {roles}",
   "pluginModelFollowChat": "Sohbet modelini izle",
@@ -6399,26 +6396,11 @@
   "pluginModelDisabled": "Model yok",
   "pluginModelDisabledHint": "Eklenti model çağıramaz; model gerektiren özellikler kapanır",
   "pluginUpdateAction": "Güncelle",
-  "@pluginUpdateAction": {
-    "description": "Uygulamayla gelen yeni eklenti sürümünü kuran düğme."
-  },
   "pluginUpdateAvailable": "{version} sürümüne güncelle",
   "pluginUpdateModifiedTitle": "Bu eklentiyi değiştirdiniz",
-  "@pluginUpdateModifiedTitle": {
-    "description": "Bu eklentiyi değiştirdiniz"
-  },
   "pluginUpdateModifiedBody": "Güncelleme dosyalarınızı yeni sürümle değiştirir. Sizin kopyanız eklenti klasöründeki `.trash` içine taşınır, kaybolmaz.",
-  "@pluginUpdateModifiedBody": {
-    "description": "Güncellemenin kullanıcının değiştirdiği dosyaları değiştirdiğini ve kopyasının nereye gittiğini açıklayan iletişim kutusu metni."
-  },
   "pluginUpdateKeepMine": "Benimki kalsın",
-  "@pluginUpdateKeepMine": {
-    "description": "Güncellemeyi iptal edip kullanıcının sürümünü koruyan iletişim kutusu düğmesi."
-  },
   "pluginUpdateOverwrite": "Yeni sürümü kullan",
-  "@pluginUpdateOverwrite": {
-    "description": "Kullanıcının değiştirdiği dosyaları değiştirerek güncellemeyi kabul eden düğme."
-  },
   "pluginCapChatRead": "Kullanım sayılarını oku",
   "pluginCapChatWrite": "Sohbetlere yaz",
   "pluginCapEvents": "Olayları al",
@@ -6468,5 +6450,5 @@
   "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",
   "pluginCreatorHttpHosts": "Eriştiği adresler: {hosts}",
   "pluginCreatorRowTitle": "Eklenti oluşturma",
-  "pluginCreatorRowSubtitle": "Asistan eklenti yazar, simüle eder ve kurar"
+  "pluginCreatorRowSubtitle": "Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver"
 }

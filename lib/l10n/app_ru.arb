@@ -6386,9 +6386,6 @@
   "pluginDetailDataNote": "Хранится на этом устройстве и не попадает в резервную копию.",
   "pluginDetailDataSize": "Файлов: {files} · {size}",
   "pluginDetailThisDeviceOnly": "Только на этом устройстве",
-  "@pluginDetailThisDeviceOnly": {
-    "description": "Надпись на переключателе: код и данные плагина не синхронизируются, остаются на устройстве."
-  },
   "pluginModelTitle": "Модель",
   "pluginConsentModels": "Использует вашу модель для: {roles}",
   "pluginModelFollowChat": "Как в чате",
@@ -6399,26 +6396,11 @@
   "pluginModelDisabled": "Без модели",
   "pluginModelDisabledHint": "Плагин не сможет обращаться к модели; функции, которым она нужна, отключатся",
   "pluginUpdateAction": "Обновить",
-  "@pluginUpdateAction": {
-    "description": "Кнопка на строке плагина: установить новую версию, поставляемую с приложением."
-  },
   "pluginUpdateAvailable": "Обновить до {version}",
   "pluginUpdateModifiedTitle": "Вы изменили этот плагин",
-  "@pluginUpdateModifiedTitle": {
-    "description": "Вы изменили этот плагин"
-  },
   "pluginUpdateModifiedBody": "Обновление заменит ваши файлы новой версией. Ваша копия переместится в `.trash` в папке плагинов и не потеряется.",
-  "@pluginUpdateModifiedBody": {
-    "description": "Текст диалога: обновление заменяет изменённые файлы, копия пользователя сохраняется."
-  },
   "pluginUpdateKeepMine": "Оставить моё",
-  "@pluginUpdateKeepMine": {
-    "description": "Кнопка диалога: отменить обновление и оставить версию пользователя."
-  },
   "pluginUpdateOverwrite": "Взять новую версию",
-  "@pluginUpdateOverwrite": {
-    "description": "Кнопка диалога: принять обновление, заменив изменённые пользователем файлы."
-  },
   "pluginCapChatRead": "Читать счётчики",
   "pluginCapChatWrite": "Писать в чаты",
   "pluginCapEvents": "Получать события",
@@ -6468,5 +6450,5 @@
   "pluginCreatorReplaces": "Заменит установленную версию {version}",
   "pluginCreatorHttpHosts": "Обращается к: {hosts}",
   "pluginCreatorRowTitle": "Создание плагинов",
-  "pluginCreatorRowSubtitle": "Помощник пишет, симулирует и устанавливает плагины"
+  "pluginCreatorRowSubtitle": "Позволить ассистенту писать, симулировать и устанавливать плагины"
 }

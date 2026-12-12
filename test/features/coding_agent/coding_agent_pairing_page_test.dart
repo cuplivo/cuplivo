@@ -364,9 +364,15 @@ void main() {
     expect(seeded.connections.proved.single.serverId, 'srv-1');
     expect(seeded.connections.provedPasswords, <String?>['s3cret']);
     expect(find.text(l10n.codingAgentHostIncorrectPassword), findsOneWidget);
-    // Drain the snackbar's auto-dismiss timer so no FakeTimer leaks past
-    // the test boundary.
-    await tester.pump(const Duration(seconds: 4));
+    // Drain the snackbar fully — auto-dismiss timer plus its exit
+    // animation — so no timer or ticker leaks past the test boundary.
+    // Poll in small steps: a single large jump lands mid-animation.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      if (find.text(l10n.codingAgentHostIncorrectPassword).evaluate().isEmpty) {
+        break;
+      }
+    }
 
     // Prove-before-save: nothing was cleared, nothing became paired.
     expect(
@@ -413,6 +419,15 @@ void main() {
     );
     expect(seeded.connections.phaseOf(seeded.id), HostPhase.connected);
     expect(find.text('s3cret'), findsNothing);
+    // Let any transient UI (the snackbar layer) fully settle before the
+    // tree is torn down.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      if (tester.binding.hasScheduledFrame == false &&
+          tester.binding.transientCallbackCount == 0) {
+        break;
+      }
+    }
   });
 
   testWidgets('switching to the direct method swaps the field', (tester) async {

@@ -55,7 +55,8 @@ Future<AppLocalizations> _pumpRow(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump();
   return AppLocalizations.of(
     tester.element(find.byType(AgentTimelineRowView)),
   )!;
@@ -75,7 +76,16 @@ void main() {
       tester,
       const AssistantMessageItem(text: 'Here is the **answer**.'),
     );
-    // markstream 分片渲染进原生段落批；用既有段落定位器读纯文本。
+    // markstream 分片渲染进原生段落批；条件等段落出现后读纯文本
+    // （pumpAndSettle 在含无限动画的行上永不落定）。
+    for (var i = 0; i < 50; i++) {
+      await tester.pump();
+      if (markdownParagraphs(
+        tester,
+      ).any((pg) => pg.text.toPlainText().contains('answer'))) {
+        break;
+      }
+    }
     expect(
       markdownParagraph(tester, 'answer').text.toPlainText(),
       contains('answer'),

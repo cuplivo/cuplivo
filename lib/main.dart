@@ -47,6 +47,8 @@ import 'core/providers/tts_provider.dart';
 import 'core/providers/asr_provider.dart';
 import 'core/providers/assistant_provider.dart';
 import 'core/providers/harness_connection_provider.dart';
+import 'core/providers/coding_agent_host_provider.dart';
+import 'core/services/coding_agent/host_secrets_store.dart';
 import 'core/services/harness/harness_tailcat_dialer.dart';
 import 'core/services/harness/harness_tailcat_identity.dart';
 import 'core/services/harness/harness_tailcat_probe.dart';
@@ -1155,6 +1157,19 @@ class MyApp extends StatelessWidget {
               tailcatProbe: HarnessTailcatProbe(tunnels: tunnels),
               tailcatTunnels: tunnels,
               keepAlives: ctx.read<HarnessWebViewKeepAlives>(),
+            );
+          },
+        ),
+        Provider<CodingAgentHostSecretsStore>(
+          create: (_) => FileCodingAgentHostSecretsStore(),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final tunnels = ctx.read<HarnessTailcatTunnels>();
+            return CodingAgentHostProvider(
+              assistants: ctx.read<AssistantProvider>(),
+              secrets: ctx.read<CodingAgentHostSecretsStore>(),
+              tailcatTunnels: tunnels,
             );
           },
         ),

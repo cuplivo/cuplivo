@@ -25,6 +25,23 @@ class _DesktopAssistantsBody extends StatelessWidget {
         context.read<HarnessConnectionProvider>().ensureChecked(harnesses);
       });
     }
+    // Coding-agent host rows share the same dot language, answered by their
+    // own provider; read only when a host row exists.
+    final hasCodingAgentHost = assistants.values.any(
+      (a) => a.isCodingAgentHost,
+    );
+    final codingAgentConnections = hasCodingAgentHost
+        ? context.watch<CodingAgentHostProvider>()
+        : null;
+    if (hasCodingAgentHost) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final hosts = context.read<AssistantProvider>().assistants.where(
+          (assistant) => assistant.isCodingAgentHost,
+        );
+        context.read<CodingAgentHostProvider>().ensureChecked(hosts);
+      });
+    }
     final groups = {
       for (final group in context.watch<GroupChatProvider>().groups)
         group.id: group,
@@ -75,8 +92,11 @@ class _DesktopAssistantsBody extends StatelessWidget {
       return _DesktopAssistantCard(
         item: item,
         connections: harnessConnections,
+        codingAgentConnections: codingAgentConnections,
         onTap: item.isDeepSeekHarness
             ? () => openHarnessSettings(context, owner.id)
+            : item.isCodingAgentHost
+            ? () => openCodingAgentSettings(context, owner.id)
             : () => showAssistantDesktopDialog(context, assistantId: owner.id),
       );
     }
@@ -149,8 +169,14 @@ class _DesktopAssistantsBody extends StatelessWidget {
                               itemBuilder: (assistant) => _DesktopAssistantCard(
                                 item: assistant,
                                 connections: harnessConnections,
+                                codingAgentConnections: codingAgentConnections,
                                 onTap: assistant.isDeepSeekHarness
                                     ? () => openHarnessSettings(
+                                        context,
+                                        assistant.id,
+                                      )
+                                    : assistant.isCodingAgentHost
+                                    ? () => openCodingAgentSettings(
                                         context,
                                         assistant.id,
                                       )
@@ -363,6 +389,12 @@ class _AddOwnerButtonState extends State<_AddOwnerButton> {
                 label: l10n.assistantHarnessDefaultName,
                 onTap: () => _createHarnessAssistant(context),
               ),
+              ActionSheetItem(
+                key: const Key('coding-agent-create-item'),
+                icon: lucide.Lucide.Monitor,
+                label: l10n.codingAgentHostCreateMenuLabel,
+                onTap: () => _createCodingAgentHostAssistant(context),
+              ),
             ],
           );
         },
@@ -402,6 +434,18 @@ class _AddOwnerButtonState extends State<_AddOwnerButton> {
     );
     if (!context.mounted) return;
     await openHarnessSettings(context, id);
+  }
+
+  /// Creates the host pointer first and lets its pairing page prove a
+  /// connection: there is nothing to configure before the daemon answers.
+  Future<void> _createCodingAgentHostAssistant(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final assistantProvider = context.read<AssistantProvider>();
+    final id = await assistantProvider.addCodingAgentHostAssistant(
+      name: l10n.codingAgentHostDefaultName,
+    );
+    if (!context.mounted) return;
+    await openCodingAgentPairing(context, id);
   }
 }
 
@@ -877,12 +921,17 @@ class _DesktopAssistantCard extends StatefulWidget {
     required this.item,
     required this.onTap,
     this.connections,
+    this.codingAgentConnections,
   });
   final Assistant item;
   final VoidCallback onTap;
 
   /// Live link state, only passed when the pane contains harness assistants.
   final HarnessConnectionProvider? connections;
+
+  /// Live host link state, only passed when the pane contains a
+  /// coding-agent host assistant.
+  final CodingAgentHostProvider? codingAgentConnections;
   @override
   State<_DesktopAssistantCard> createState() => _DesktopAssistantCardState();
 }
@@ -896,15 +945,22 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
     final item = widget.item;
     // Only a configured row can have a page to open; an answer left by a
     // failed edit to an unsaved harness must not read as its status.
+    // A coding-agent host row reads its own provider the same way (the
+    // latency/unreachable affordances stay harness-only: they carry
+    // probe facts a host row does not have).
     final phase = item.isDeepSeekHarness && item.hasHarnessConnection
         ? (widget.connections?.phaseOf(item.id) ??
               HarnessConnectionPhase.unknown)
         : HarnessConnectionPhase.unknown;
-    final connected = phase == HarnessConnectionPhase.connected;
+    final connected =
+        phase == HarnessConnectionPhase.connected ||
+        (item.isCodingAgentHost &&
+            (widget.codingAgentConnections?.isConnected(item.id) ?? false));
     final unreachable = phase == HarnessConnectionPhase.failed;
     final latency = item.isDeepSeekHarness
         ? widget.connections?.latencyOf(item.id)
         : null;
+
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseBg = context.appColors.surfaceCard;
@@ -948,9 +1004,9 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                               ),
                             ),
                           ),
-                          // A pointer at a remote WebUI is not duplicated into a
-                          // second chat assistant, so harness rows offer no copy.
-                          if (!item.isDeepSeekHarness)
+                          // A remote host pointer is not duplicated into a
+                          // second chat assistant, so pointer rows offer no copy.
+                          if (!item.isRemoteAgentHost)
                             _CopyAssistantIcon(
                               onCopy: () async {
                                 await copyAssistantWithScope(context, item.id);
@@ -961,8 +1017,8 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                               final assistantProvider = context
                                   .read<AssistantProvider>();
                               // Only a local assistant is protected as the last
-                              // chat owner; a harness delete is always allowed.
-                              if (!item.isDeepSeekHarness &&
+                              // chat owner; a pointer delete is always allowed.
+                              if (!item.isRemoteAgentHost &&
                                   assistantProvider.chatAssistants.length <=
                                       1) {
                                 showAppSnackBar(
@@ -1002,6 +1058,8 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                             ? (unreachable
                                   ? l10n.assistantHarnessOffline
                                   : l10n.assistantHarnessRemoteSubtitle)
+                            : item.isCodingAgentHost
+                            ? l10n.codingAgentHostRemoteSubtitle
                             : (promptPreview.isEmpty
                                   ? l10n.assistantSettingsNoPromptPlaceholder
                                   : promptPreview),

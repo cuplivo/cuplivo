@@ -38046,6 +38046,423 @@ abstract class AppLocalizations {
   /// **'Remote DeepSeek Harness'**
   String get assistantHarnessRemoteSubtitle;
 
+  /// Default display name of the coding-agent host assistant kind, shown in assistant lists and its settings page. A coding-agent host is a Paseo daemon this app speaks to natively instead of a model provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding agent host'**
+  String get codingAgentHostDefaultName;
+
+  /// Label of the fourth item in the create-assistant menu, which starts pairing this app with a Paseo daemon as a new assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding agent host'**
+  String get codingAgentHostCreateMenuLabel;
+
+  /// Subtitle under the coding-agent host assistant kind explaining that it connects to a remote Paseo daemon instead of a model provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Paseo daemon'**
+  String get codingAgentHostRemoteSubtitle;
+
+  /// Title above the method selector on the coding-agent host pairing page; chooses how the app reaches the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection method'**
+  String get codingAgentHostConnectionMethodLabel;
+
+  /// Selector option for reaching the daemon through a pairing link or QR code from the Paseo app; the link routes through the relay with end-to-end encryption.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing link'**
+  String get codingAgentHostMethodLink;
+
+  /// Selector option for reaching the daemon at a direct network address, for example on the same Wi-Fi, a VPN, or Tailscale.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct address'**
+  String get codingAgentHostMethodDirect;
+
+  /// Selector option for reaching the daemon through a tailcat tunnel address, reusing this install's tailcat identity.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailcat tunnel'**
+  String get codingAgentHostMethodTailcat;
+
+  /// Selector option for connecting to a Paseo daemon already running on this computer; offered on desktop builds only.
+  ///
+  /// In en, this message translates to:
+  /// **'This machine'**
+  String get codingAgentHostMethodLocal;
+
+  /// Label of the field where the user pastes or scans the pairing link from the Paseo app.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing link'**
+  String get codingAgentHostLinkLabel;
+
+  /// Sample placeholder inside the pairing link field; an example pairing link shape. It is a URL fragment example and must be kept unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'https://app.paseo.sh/#offer=…'**
+  String get codingAgentHostLinkHint;
+
+  /// Helper text below the pairing link field explaining where the user finds the pairing link in the Paseo app.
+  ///
+  /// In en, this message translates to:
+  /// **'In the Paseo app, open Settings and create a pairing link or QR code, then paste it here or scan it.'**
+  String get codingAgentHostLinkHelper;
+
+  /// Label of the field where the user enters the daemon's network address for a direct connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Daemon address'**
+  String get codingAgentHostDirectLabel;
+
+  /// Sample placeholder inside the direct address field; an example LAN address and port. It is a technical example and must be kept unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'192.168.1.10:6767'**
+  String get codingAgentHostDirectHint;
+
+  /// Helper text below the direct address field explaining the accepted address shapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Use host:port for a daemon on your network, or a ws:// or wss:// URL. The daemon must be reachable from this device.'**
+  String get codingAgentHostDirectHelper;
+
+  /// Label of the field where the user pastes the daemon's tailcat address or its forward command.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailcat address'**
+  String get codingAgentHostTailcatLabel;
+
+  /// Sample placeholder inside the tailcat address field; an example pairing command. It is a command with an abbreviated address and must be kept unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'tailcat forward tc… 6767:6767'**
+  String get codingAgentHostTailcatHint;
+
+  /// Helper text below the tailcat address field explaining what to paste and how the connection is routed.
+  ///
+  /// In en, this message translates to:
+  /// **'The daemon\'s tailcat address, as shown by its pairing page or forward command. The daemon port is forwarded to this device\'s loopback.'**
+  String get codingAgentHostTailcatHelper;
+
+  /// Label of the section that reports whether a Paseo daemon is already running on this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Daemon on this machine'**
+  String get codingAgentHostLocalLabel;
+
+  /// Status line shown when a local daemon was detected on this machine; {listen} is the daemon's listen target (host:port or socket path), a technical address that is never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Found a running daemon at {listen}.'**
+  String codingAgentHostLocalFound(String listen);
+
+  /// Message shown when no local daemon was detected; tells the user to start the daemon with its own CLI and re-check. paseo is a product name and is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'No Paseo daemon is running on this machine. Start one with the paseo CLI, then check again.'**
+  String get codingAgentHostLocalNotRunning;
+
+  /// Status line shown while the local daemon probe is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for a running daemon on this machine…'**
+  String get codingAgentHostLocalChecking;
+
+  /// Button that re-runs local daemon detection on the pairing page.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get codingAgentHostLocalRecheck;
+
+  /// Label of the optional password field on the pairing page; the daemon password is entered only when the daemon has one configured.
+  ///
+  /// In en, this message translates to:
+  /// **'Daemon password (if set)'**
+  String get codingAgentHostPasswordLabel;
+
+  /// Placeholder inside the daemon password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Daemon password'**
+  String get codingAgentHostPasswordHint;
+
+  /// Helper text below the password field explaining that the password stays on this device and is not synced or backed up.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored only on this device. It never syncs and is never backed up.'**
+  String get codingAgentHostPasswordHelper;
+
+  /// Connection status shown when the coding-agent host has been verified and the daemon answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get codingAgentHostConnected;
+
+  /// Button on the pairing page that proves the connection and, only on success, saves the host.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect and save'**
+  String get codingAgentHostConfirm;
+
+  /// Status shown when the daemon requires a password this device does not have stored.
+  ///
+  /// In en, this message translates to:
+  /// **'Password needed — enter the daemon password to connect.'**
+  String get codingAgentHostNeedsAuthStatus;
+
+  /// Status shown when the daemon lacks required features and must be upgraded.
+  ///
+  /// In en, this message translates to:
+  /// **'This daemon is too old for this app version. Upgrade the daemon, then reconnect.'**
+  String get codingAgentHostNeedsUpgradeStatus;
+
+  /// Error shown when connecting to the daemon fails for an unspecified reason; asks the user to check the address and network.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed. Check the address and your network, then try again.'**
+  String get codingAgentHostConnectionFailed;
+
+  /// Validation error shown when the entered text cannot be read as a pairing link, direct address, or tailcat address.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a usable pairing input. Check the text and try again.'**
+  String get codingAgentHostInvalidInput;
+
+  /// Validation error shown when the link field does not contain a usable pairing link.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid pairing link from the Paseo app (or scan its QR code).'**
+  String get codingAgentHostInvalidLink;
+
+  /// Validation error shown when the direct field does not contain a usable daemon address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid daemon address, such as 192.168.1.10:6767 or wss://example.com:6767/ws.'**
+  String get codingAgentHostInvalidDirect;
+
+  /// Validation error shown when the tailcat field does not contain a usable tailcat address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid tailcat address or forward command.'**
+  String get codingAgentHostInvalidTailcat;
+
+  /// Error shown when nothing answered at the daemon address.
+  ///
+  /// In en, this message translates to:
+  /// **'The daemon could not be reached. Check the address and that the daemon is running, then try again.'**
+  String get codingAgentHostUnreachable;
+
+  /// Error shown when the daemon requires a password and none was entered or stored on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This daemon has a password set. Enter it above, then connect again.'**
+  String get codingAgentHostNeedsPassword;
+
+  /// Error shown when the daemon refused the entered password.
+  ///
+  /// In en, this message translates to:
+  /// **'The daemon refused that password. Check it and try again.'**
+  String get codingAgentHostIncorrectPassword;
+
+  /// Error shown when the daemon rejected the handshake as protocol-incompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'This daemon speaks a protocol this app version cannot use. Update the app or the daemon, then try again.'**
+  String get codingAgentHostIncompatible;
+
+  /// Error shown when the daemon answered but lacks required features.
+  ///
+  /// In en, this message translates to:
+  /// **'This daemon is missing features this app requires. Upgrade the daemon, then reconnect.'**
+  String get codingAgentHostNeedsUpgrade;
+
+  /// Error shown when the relay's end-to-end encrypted handshake failed closed instead of falling back to a weaker mode.
+  ///
+  /// In en, this message translates to:
+  /// **'The secure relay handshake failed. The connection was closed rather than downgraded; check the pairing link and try again.'**
+  String get codingAgentHostProtectedFailed;
+
+  /// Error shown when the answering daemon's identity does not match the paired host.
+  ///
+  /// In en, this message translates to:
+  /// **'A different daemon answered at this address. Re-pair with the intended daemon.'**
+  String get codingAgentHostIdentityMismatch;
+
+  /// Persistent warning shown on the connection section when a relay-reachable host has no daemon password configured; the pairing offer travels with the assistant, so holding it is owner-equivalent.
+  ///
+  /// In en, this message translates to:
+  /// **'This relay host has no daemon password set: anyone holding the pairing link can control it. Set a password on the daemon.'**
+  String get codingAgentHostRelayNoPasswordWarning;
+
+  /// Heading of the agents list in the coding-agent workbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get codingAgentWorkbenchAgentsTitle;
+
+  /// Empty state shown in the workbench agents list when the daemon reports no agents.
+  ///
+  /// In en, this message translates to:
+  /// **'No agents on this daemon yet.'**
+  String get codingAgentWorkbenchNoAgents;
+
+  /// Placeholder shown in the workbench timeline pane before an agent is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an agent to view its timeline.'**
+  String get codingAgentWorkbenchSelectAgent;
+
+  /// Empty state shown when the selected agent's timeline has no entries.
+  ///
+  /// In en, this message translates to:
+  /// **'This agent has no messages yet.'**
+  String get codingAgentWorkbenchTimelineEmpty;
+
+  /// Short loading indicator in the coding-agent workbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get codingAgentWorkbenchLoading;
+
+  /// Error text shown in the workbench when the directory or timeline fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load.'**
+  String get codingAgentWorkbenchLoadFailed;
+
+  /// Button that retries a failed workbench load.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get codingAgentWorkbenchRetry;
+
+  /// Banner shown in the workbench while the daemon connection is down; already-loaded rows stay visible.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected — showing the last loaded timeline.'**
+  String get codingAgentWorkbenchDisconnected;
+
+  /// Status shown in the workbench while the first connection to the daemon is being established.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get codingAgentWorkbenchConnecting;
+
+  /// Header of a collapsed reasoning entry in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get codingAgentWorkbenchReasoning;
+
+  /// Status label for a tool call that is still executing in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get codingAgentWorkbenchToolRunning;
+
+  /// Status label for a finished tool call in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get codingAgentWorkbenchToolCompleted;
+
+  /// Status label for a tool call that ended in an error in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get codingAgentWorkbenchToolFailed;
+
+  /// Status label for a canceled tool call in the coding-agent timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get codingAgentWorkbenchToolCanceled;
+
+  /// Divider label shown where the daemon compacted the agent's context.
+  ///
+  /// In en, this message translates to:
+  /// **'Context compacted'**
+  String get codingAgentWorkbenchCompaction;
+
+  /// Divider showing a provider switch in the coding-agent timeline, from the old provider to the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'{fromProvider} → {toProvider}'**
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  );
+
+  /// Placeholder shown for a timeline entry type this app version does not know yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported entry ({type})'**
+  String codingAgentWorkbenchUnknownItem(String type);
+
+  /// Caption under a user message listing how many attached images it carries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image} other{{count} images}}'**
+  String codingAgentWorkbenchImages(int count);
+
+  /// Button at the top of the workbench timeline that fetches older entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Load earlier messages'**
+  String get codingAgentWorkbenchLoadOlder;
+
+  /// Chip shown on archived agents in the workbench agents list.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get codingAgentWorkbenchArchived;
+
+  /// Badge on an agent row in the workbench list showing how many permission requests wait for an answer (answers land in P4).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 permission pending} other{{count} permissions pending}}'**
+  String codingAgentWorkbenchPendingPermissions(int count);
+
+  /// Tooltip for the button that opens the coding-agent host connection settings from the workbench.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection settings'**
+  String get codingAgentWorkbenchConnectionSettings;
+
+  /// Status label for an agent that is still initializing on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting'**
+  String get codingAgentWorkbenchStatusInitializing;
+
+  /// Status label for an idle agent on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get codingAgentWorkbenchStatusIdle;
+
+  /// Status label for an agent currently executing a turn on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get codingAgentWorkbenchStatusRunning;
+
+  /// Status label for an agent that ended in an error on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get codingAgentWorkbenchStatusError;
+
+  /// Status label for a closed agent on the daemon.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get codingAgentWorkbenchStatusClosed;
+
   /// Button that retries loading or connecting to DeepSeek Harness after a failure.
   ///
   /// In en, this message translates to:

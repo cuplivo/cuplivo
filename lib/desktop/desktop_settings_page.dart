@@ -129,6 +129,8 @@ import '../features/group_chat/group_navigation.dart';
 import '../features/group_chat/widgets/group_member_list.dart';
 import '../shared/widgets/action_sheet.dart';
 import '../core/providers/harness_connection_provider.dart';
+import '../core/providers/coding_agent_host_provider.dart';
+import '../features/coding_agent/coding_agent_navigation.dart';
 import '../features/harness/harness_navigation.dart';
 import '../features/harness/widgets/deepseek_harness_icon.dart';
 import '../features/harness/widgets/harness_connection_copy.dart';

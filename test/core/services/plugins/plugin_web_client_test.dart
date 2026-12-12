@@ -1,0 +1,316 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+PluginManifest manifest({
+  String entry = 'main.js',
+  String? ui,
+  List<String> capabilities = const <String>[],
+  List<String>? httpAllow,
+}) => PluginManifest.fromJson(<String, Object?>{
+  'schema': 1,
+  'id': 'cpl-page',
+  'name': 'Page',
+  'description': 'test',
+  'version': '1.0.0',
+  'api': 1,
+  'runtime': 'js',
+  'entry': entry,
+  // A page belongs to a workspace plugin: the manifest refuses `ui`
+  // without that capability, so a test that ships one must say both.
+  if (ui != null) 'ui': ui,
+  'capabilities': <String>[
+    'storage',
+    ...capabilities,
+    if (ui != null) 'workspace',
+  ],
+  if (httpAllow != null) 'http': <String, Object?>{'allow': httpAllow},
+});
+
+/// A WebView that is not a browser: it records the document and lets the test
+/// answer as the page would.
+final class FakeWebView implements PluginWebView {
+  final documents = <String>[];
+  final scripts = <String>[];
+  bool disposed = false;
+
+  Future<Object?> Function(Object? message)? _handler;
+  void Function(String script)? onEvaluate;
+
+  Future<Object?> callFromPage(Object? message) => _handler!(message);
+
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {
+    _handler = handler;
+  }
+
+  @override
+  Future<void> loadDocument({
+    required String html,
+    required String baseUrl,
+  }) async {
+    documents.add(html);
+  }
+
+  @override
+  Future<void> get ready async {}
+
+  @override
+  Future<void> evaluate(String script) async {
+    scripts.add(script);
+    onEvaluate?.call(script);
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
+}
+
+/// The standard fake page answer: post the GenUI source back over the handler.
+void answerWith(FakeWebView view, String source) {
+  view.onEvaluate = (script) {
+    final match = RegExp(r'__cuplivo\.render\((\d+)').firstMatch(script);
+    if (match == null) return;
+    unawaited(
+      view.callFromPage(<String, Object?>{
+        'kind': 'rendered',
+        'id': int.parse(match.group(1)!),
+        'message': <String, Object?>{'ok': true, 'source': source},
+      }),
+    );
+  };
+}
+
+/// A plugin folder, as the client would read it.
+Future<String?> Function(String path) files(Map<String, String> contents) =>
+    (relative) async => contents[relative];
+
+void main() {
+  test(
+    'a plugin with no page runs in a shell with its entry inlined',
+    () async {
+      final html = await PluginWebClient.documentFor(
+        'cpl-page',
+        manifest: manifest(),
+        readFile: files(<String, String>{'main.js': 'var ready = true;'}),
+      );
+      expect(html, startsWith('<!doctype html>'));
+      expect(html, contains('<script>var ready = true;</script>'));
+      // Nothing is fetched: the engine runs with no file access.
+      expect(html, isNot(contains('src="main.js"')));
+    },
+  );
+
+  test(
+    "a plugin's own page keeps its markup and gets the entry before body",
+    () async {
+      final html = await PluginWebClient.documentFor(
+        'cpl-page',
+        manifest: manifest(ui: 'ui/index.html'),
+        readFile: files(<String, String>{
+          'main.js': 'render();',
+          'ui/index.html': '<html><body><h1>hi</h1></body></html>',
+        }),
+      );
+      expect(
+        html,
+        contains('<h1>hi</h1>'),
+        reason: "the plugin's own markup wins",
+      );
+      final scriptAt = html.indexOf('<script>render();</script>');
+      expect(scriptAt, greaterThan(html.indexOf('<h1>hi</h1>')));
+      expect(scriptAt, lessThan(html.indexOf('</body>')));
+    },
+  );
+
+  test(
+    'an external script tag is dropped, and the entry runs exactly once',
+    () async {
+      // A page from the Lua era loads `main.js` itself. Under the sandbox an
+      // external script cannot load at all, so the tag is removed rather than
+      // left to fail silently — and the entry still runs, inlined.
+      final html = await PluginWebClient.documentFor(
+        'cpl-page',
+        manifest: manifest(ui: 'ui/index.html'),
+        readFile: files(<String, String>{
+          'main.js': 'render();',
+          'ui/index.html':
+              '<html><body><script src="main.js"></script></body></html>',
+        }),
+      );
+      expect(html, isNot(contains('src="main.js"')));
+      expect('render();'.allMatches(html).length, 1);
+    },
+  );
+
+  test('a page without a body tag still gets the entry appended', () async {
+    final html = await PluginWebClient.documentFor(
+      'cpl-page',
+      manifest: manifest(ui: 'ui/index.html'),
+      readFile: files(<String, String>{
+        'main.js': 'render();',
+        'ui/index.html': '<div id="app"></div>',
+      }),
+    );
+    expect(html, contains('<div id="app"></div>'));
+    expect(html, endsWith('<script>render();</script>'));
+  });
+
+  test('a missing entry still produces a document that loads', () async {
+    // A broken plugin must fail with a clear render error, not a page that
+    // throws on parse. An empty script is admitted by its own hash.
+    final html = await PluginWebClient.documentFor(
+      'cpl-page',
+      manifest: manifest(),
+      readFile: files(const <String, String>{}),
+    );
+    expect(html, contains('<script></script>'));
+    expect(html, contains('Content-Security-Policy'));
+  });
+
+  group('a creator draft', () {
+    late Directory root;
+    late Directory catalogRoot;
+    late Directory storeRoot;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('draft_client_test');
+      catalogRoot = Directory(p.join(root.path, 'plugins'));
+      await catalogRoot.create(recursive: true);
+      storeRoot = Directory(p.join(root.path, 'store'));
+      await storeRoot.create(recursive: true);
+    });
+
+    tearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+
+    PluginWebClient clientFor(
+      FakeWebView view, {
+      List<String>? mounted,
+      List<String>? dropped,
+    }) => PluginWebClient(
+      catalog: PluginCatalog(directory: catalogRoot),
+      storeRoot: (_) => storeRoot.path,
+      mountView: (id) async {
+        mounted?.add(id);
+        return view;
+      },
+      unmountView: dropped == null
+          ? null
+          : (id) {
+              dropped.add(id);
+              view.disposed = true;
+            },
+    );
+
+    test('runs without a network and the host drops the page', () async {
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final mounted = <String>[];
+      final dropped = <String>[];
+      final client = clientFor(view, mounted: mounted, dropped: dropped);
+
+      final source = await client.renderDraft(
+        draftId: 'd-1234abcd',
+        // The draft declares the network; the dry run still takes it away.
+        manifest: manifest(
+          capabilities: const ['http'],
+          httpAllow: const ['*'],
+        ),
+        readFile: files(<String, String>{'main.js': 'render()'}),
+        baseUrl: 'file:///drafts/d-1234abcd/',
+        storeRoot: storeRoot,
+        grantedCapabilities: const {'storage'},
+      );
+
+      expect(source, 'root = Text(text="ok")');
+      expect(view.documents.single, contains("connect-src 'none'"));
+      expect(mounted, ['draft:d-1234abcd']);
+      expect(dropped, ['draft:d-1234abcd']);
+      expect(view.disposed, isTrue);
+    });
+
+    test('a draft that never draws is killed at the deadline', () async {
+      final view = FakeWebView();
+      view.onEvaluate = (_) {}; // silence
+      final dropped = <String>[];
+      final client = clientFor(view, dropped: dropped);
+
+      await expectLater(
+        client.renderDraft(
+          draftId: 'd-1234abcd',
+          manifest: manifest(),
+          readFile: files(<String, String>{'main.js': 'render()'}),
+          baseUrl: 'file:///drafts/d-1234abcd/',
+          storeRoot: storeRoot,
+          grantedCapabilities: const {'storage'},
+          timeout: const Duration(milliseconds: 80),
+        ),
+        throwsA(isA<PluginHostException>()),
+      );
+
+      // The kill, not just the wait: the page went away with the future.
+      expect(dropped, ['draft:d-1234abcd']);
+      expect(view.disposed, isTrue);
+    });
+
+    test('a page draft is loaded, not asked for a slot', () async {
+      final view = FakeWebView();
+      final dropped = <String>[];
+      final client = clientFor(view, dropped: dropped);
+
+      final source = await client.renderDraft(
+        draftId: 'd-1234abcd',
+        manifest: manifest(ui: 'ui/index.html'),
+        readFile: files(<String, String>{
+          'main.js': 'var ready = true;',
+          'ui/index.html': '<html><body><p>hi</p></body></html>',
+        }),
+        baseUrl: 'file:///drafts/d-1234abcd/',
+        storeRoot: storeRoot,
+        grantedCapabilities: const {'storage'},
+      );
+
+      expect(source, isEmpty);
+      expect(view.scripts, isEmpty, reason: 'a page draws itself');
+      expect(view.documents.single, contains('<p>hi</p>'));
+      expect(dropped, ['draft:d-1234abcd']);
+    });
+
+    test('a capability the dry run did not grant is refused', () async {
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final client = clientFor(view, dropped: <String>[]);
+
+      await client.renderDraft(
+        draftId: 'd-1234abcd',
+        manifest: manifest(capabilities: const ['theme']),
+        readFile: files(<String, String>{'main.js': 'render()'}),
+        baseUrl: 'file:///drafts/d-1234abcd/',
+        storeRoot: storeRoot,
+        grantedCapabilities: const {'storage'},
+      );
+
+      final answer = await view.callFromPage(<String, Object?>{
+        'kind': 'call',
+        'op': 'theme.apply',
+        'payload': <String, Object?>{'tokens': <String, Object?>{}},
+      });
+      final map = answer! as Map;
+      expect(map['ok'], isFalse);
+      expect(
+        (map['error'] ?? '').toString(),
+        contains('not granted in a dry run'),
+      );
+    });
+  });
+}

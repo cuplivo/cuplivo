@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>安装同意卡</title>
+<style>
+  :root{--bg:#0f1115;--panel:#151922;--fg:#dbe2ee;--sec:#a9b2c5;--mut:#8b94a8;
+        --line:#1d2330;--blue:#4f8cff;--warn:#fbbf24}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       display:flex;gap:34px;padding:32px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:36px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  .screen{background:var(--bg);border-radius:26px;overflow:hidden;height:700px;position:relative;color:var(--fg)}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 16px 22px}
+  .grab{width:36px;height:4px;border-radius:2px;background:#3a4152;margin:0 auto 14px}
+  .hd{display:flex;gap:12px;align-items:center}
+  .ic{width:44px;height:44px;border-radius:11px;background:#1c2230;display:grid;place-items:center}
+  .ic svg{width:22px;height:22px;stroke:var(--blue);fill:none;stroke-width:1.8}
+  .nm{font-size:16px;font-weight:600}
+  .ver{font-size:11px;color:var(--mut);margin-top:2px}
+  .lead{margin:14px 0 6px;font-size:12px;color:var(--mut)}
+  .cap{display:flex;gap:9px;padding:7px 0;font-size:13px;align-items:flex-start}
+  .cap .d{width:5px;height:5px;border-radius:50%;background:var(--blue);margin-top:7px;flex:0 0 auto}
+  .cap .t{flex:1}
+  .cap .t small{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+  .warn{margin-top:12px;padding:9px 11px;border-radius:9px;background:rgba(251,191,36,.10);
+        border:1px solid rgba(251,191,36,.28);font-size:11.5px;color:#f7d489;line-height:1.5}
+  .btns{display:flex;gap:10px;margin-top:16px}
+  .btns div{flex:1;text-align:center;padding:12px;border-radius:11px;font-size:14px;font-weight:600}
+  .no{background:#232a36;color:var(--fg)}
+  .yes{background:var(--blue);color:#fff}
+  /* desktop dialog */
+  .win{width:420px;background:var(--bg);border-radius:14px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.3);color:var(--fg)}
+  .btns.desk div{padding:9px}
+  .note{max-width:380px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.65}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>手机：底部弹出</h2>
+  <div class="phone"><div class="screen">
+    <div class="dim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="hd">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></div>
+        <div><div class="nm">用量统计</div><div class="ver">cpl-token-ratio · 0.1.0</div></div>
+      </div>
+      <div class="lead">安装后它可以</div>
+      <div class="cap"><i class="d"></i><div class="t">接收 token 计数</div></div>
+      <div class="cap"><i class="d"></i><div class="t">保存自己的数据</div></div>
+      <div class="cap"><i class="d"></i><div class="t">出现在页脚</div></div>
+      <div class="cap"><i class="d"></i><div class="t">打开工作区页面</div></div>
+      <div class="warn">插件安装后权限可随时停用，数据可单独删除</div>
+      <div class="btns"><div class="no">取消</div><div class="yes">安装</div></div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>桌面：对话框</h2>
+  <div class="win">
+    <div class="hd">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></div>
+      <div><div class="nm">用量统计</div><div class="ver">cpl-token-ratio · 0.1.0</div></div>
+    </div>
+    <div class="lead">安装后它可以</div>
+    <div class="cap"><i class="d"></i><div class="t">接收 token 计数</div></div>
+    <div class="cap"><i class="d"></i><div class="t">保存自己的数据</div></div>
+    <div class="cap"><i class="d"></i><div class="t">出现在页脚</div></div>
+    <div class="cap"><i class="d"></i><div class="t">打开工作区页面</div></div>
+    <div class="warn">插件安装后权限可随时停用，数据可单独删除</div>
+    <div class="btns desk"><div class="no">取消</div><div class="yes">安装</div></div>
+  </div>
+</div>
+
+<div class="note">
+  <b>规则</b>：能力名直接复用详情页已有的那 16 条（ARB 里已有、7 种语言都有），
+  <b>不写小字说明</b>——那是解释性文案，既要本地化又会被跳过。安装是一次性同意，
+  详情页的“已授权”指的就是这张卡上列出的范围。<br><br>
+  <b>为什么不做逐项勾选</b>：能力写死在清单里，勾掉一项插件就跑不起来；
+  与其给假选择，不如把范围说清楚 + 装后能停用。
+</div>
+
+</body>
+</html>

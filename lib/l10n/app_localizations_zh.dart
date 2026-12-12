@@ -20781,6 +20781,315 @@ class AppLocalizationsZh extends AppLocalizations {
   String remoteSyncPathRelay(String region, int ms) {
     return '中继 $region · $ms ms';
   }
+
+  @override
+  String get settingsPlugins => '插件';
+
+  @override
+  String get pluginsGroupInstalled => '已安装';
+
+  @override
+  String get pluginsGroupAvailable => '内置 · 可安装';
+
+  @override
+  String get pluginsInstall => '安装';
+
+  @override
+  String get pluginsEmpty => '还没有插件。';
+
+  @override
+  String get pluginRetry => '重试';
+
+  @override
+  String get pluginStateRunning => '运行中';
+
+  @override
+  String get pluginStateDisabled => '已停用';
+
+  @override
+  String get pluginStateNotInstalled => '未安装';
+
+  @override
+  String get pluginStateBroken => '有问题';
+
+  @override
+  String get pluginActionEnable => '启用';
+
+  @override
+  String get pluginActionDisable => '停用';
+
+  @override
+  String get pluginActionUninstall => '卸载';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '卸载「$name」？';
+  }
+
+  @override
+  String get pluginUninstallBody => '插件会从这台设备移除。它保存的数据默认留下，也可以一并删除。';
+
+  @override
+  String get pluginUninstallKeepData => '卸载，保留数据';
+
+  @override
+  String get pluginUninstallDeleteData => '卸载并删除数据';
+
+  @override
+  String get pluginCancel => '取消';
+
+  @override
+  String get pluginErrorNotInstalled => '这个插件没有安装';
+
+  @override
+  String get pluginErrorBroken => '这个插件的清单读不出来';
+
+  @override
+  String get pluginErrorDisabled => '这个插件已停用';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      '插件需要内嵌浏览器，本系统没有。插件支持 Android、iOS、macOS 与 Windows。';
+
+  @override
+  String get pluginErrorFailed => '这个插件停下来了';
+
+  @override
+  String get pluginErrorNotGenUi => '这个插件没有返回界面';
+
+  @override
+  String get pluginDetailCapabilities => '它能做什么';
+
+  @override
+  String get pluginDetailData => '数据';
+
+  @override
+  String get pluginDetailOpenPanel => '打开面板';
+
+  @override
+  String get pluginGranted => '已授权';
+
+  @override
+  String get pluginDetailDataNote => '存在本机，不随备份导出。';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '$files 个文件 · $size';
+  }
+
+  @override
+  String get pluginDetailThisDeviceOnly => '只保存在这台设备';
+
+  @override
+  String get pluginModelTitle => '模型';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return '会使用你的模型：$roles';
+  }
+
+  @override
+  String get pluginModelFollowChat => '跟随聊天模型';
+
+  @override
+  String get pluginModelFollowChatHint => '调用时用当时的聊天模型';
+
+  @override
+  String get pluginModelFollowTask => '跟随功能模型';
+
+  @override
+  String get pluginModelFollowTaskHint => '复用你已经给翻译、标题等任务指定的模型';
+
+  @override
+  String get pluginModelPickSpecific => '指定一个模型';
+
+  @override
+  String get pluginModelDisabled => '禁用模型';
+
+  @override
+  String get pluginModelDisabledHint => '插件不能调用模型，需要模型的功能会被关掉';
+
+  @override
+  String get pluginUpdateAction => '更新';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '更新到 $version';
+  }
+
+  @override
+  String get pluginUpdateModifiedTitle => '你改过这个插件';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。';
+
+  @override
+  String get pluginUpdateKeepMine => '保留我的';
+
+  @override
+  String get pluginUpdateOverwrite => '用新版覆盖';
+
+  @override
+  String get pluginCapChatRead => '读取用量计数';
+
+  @override
+  String get pluginCapChatWrite => '写入对话';
+
+  @override
+  String get pluginCapEvents => '接收事件';
+
+  @override
+  String get pluginCapUsage => '接收 token 计数';
+
+  @override
+  String get pluginCapStorage => '保存自己的数据';
+
+  @override
+  String get pluginCapTools => '向模型提供工具';
+
+  @override
+  String get pluginCapFooter => '出现在页脚';
+
+  @override
+  String get pluginCapPanel => '拥有独立面板';
+
+  @override
+  String get pluginCapSettings => '在设置里加一段';
+
+  @override
+  String get pluginCapWorkspace => '打开工作区页面';
+
+  @override
+  String get pluginCapHttp => '访问白名单域名';
+
+  @override
+  String get pluginCapProviders => '读取供应商与余额';
+
+  @override
+  String get pluginCapBackground => '在后台运行';
+
+  @override
+  String get pluginCapNotify => '发送通知';
+
+  @override
+  String get pluginCapSecrets => '使用保存的密钥';
+
+  @override
+  String get pluginCapTheme => '覆盖主题色';
+
+  @override
+  String get pluginCapLlm => '替你调用模型';
+
+  @override
+  String get pluginManageLabel => '管理插件';
+
+  @override
+  String get pluginConsentFootnote => '插件安装后权限可随时停用，数据可单独删除';
+
+  @override
+  String get pluginImport => '导入插件';
+
+  @override
+  String get pluginImportPickFolder => '选择插件文件夹';
+
+  @override
+  String get pluginImportNoManifest => '这个文件夹里没有 plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '没有找到入口文件 $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '插件清单有问题：$detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '装不上这个插件：$detail';
+  }
+
+  @override
+  String get pluginImportFolder => '从文件夹安装…';
+
+  @override
+  String get pluginImportZip => '导入 .zip…';
+
+  @override
+  String get pluginImportGitHub => '从 GitHub 导入…';
+
+  @override
+  String get pluginImportPickZip => '选择插件压缩包';
+
+  @override
+  String get pluginImportZipNoManifest => '压缩包里没有 plugin.json';
+
+  @override
+  String get pluginImportZipNested => '压缩包里有多层目录，请把插件内容放在根目录';
+
+  @override
+  String get pluginImportZipTooLarge => '压缩包太大（上限 64 MB，解压后 128 MB）';
+
+  @override
+  String get pluginImportZipUnsafePath => '压缩包里的路径越出了插件目录';
+
+  @override
+  String get pluginImportZipUnreadable => '这个压缩包读不出来';
+
+  @override
+  String get pluginImportGitHubTitle => '从 GitHub 导入';
+
+  @override
+  String get pluginImportGitHubLabel => '仓库或链接';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo，或指向放着 plugin.json 的目录的链接';
+
+  @override
+  String get pluginImportGitHubInvalid => '这不是一个 GitHub 仓库地址';
+
+  @override
+  String get pluginImportGitHubNotFound => '找不到这个仓库或分支，或者它是私有的';
+
+  @override
+  String get pluginImportGitHubNetwork => '连不上 GitHub，请检查网络后重试';
+
+  @override
+  String get pluginImportGitHubTimeout => '下载超时，请重试';
+
+  @override
+  String get pluginImportDownloading => '正在下载…';
+
+  @override
+  String get pluginImportAction => '导入';
+
+  @override
+  String get pluginCreatorNew => '新建插件';
+
+  @override
+  String get pluginCreatorTry => '模拟插件';
+
+  @override
+  String get pluginCreatorInstall => '安装插件';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '会替换已安装的 $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '会访问：$hosts';
+  }
+
+  @override
+  String get pluginCreatorRowTitle => '插件创造';
+
+  @override
+  String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -41560,6 +41869,315 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String remoteSyncPathRelay(String region, int ms) {
     return '中继 $region · $ms ms';
   }
+
+  @override
+  String get settingsPlugins => '插件';
+
+  @override
+  String get pluginsGroupInstalled => '已安装';
+
+  @override
+  String get pluginsGroupAvailable => '内置 · 可安装';
+
+  @override
+  String get pluginsInstall => '安装';
+
+  @override
+  String get pluginsEmpty => '还没有插件。';
+
+  @override
+  String get pluginRetry => '重试';
+
+  @override
+  String get pluginStateRunning => '运行中';
+
+  @override
+  String get pluginStateDisabled => '已停用';
+
+  @override
+  String get pluginStateNotInstalled => '未安装';
+
+  @override
+  String get pluginStateBroken => '有问题';
+
+  @override
+  String get pluginActionEnable => '启用';
+
+  @override
+  String get pluginActionDisable => '停用';
+
+  @override
+  String get pluginActionUninstall => '卸载';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '卸载「$name」？';
+  }
+
+  @override
+  String get pluginUninstallBody => '插件会从这台设备移除。它保存的数据默认留下，也可以一并删除。';
+
+  @override
+  String get pluginUninstallKeepData => '卸载，保留数据';
+
+  @override
+  String get pluginUninstallDeleteData => '卸载并删除数据';
+
+  @override
+  String get pluginCancel => '取消';
+
+  @override
+  String get pluginErrorNotInstalled => '这个插件没有安装';
+
+  @override
+  String get pluginErrorBroken => '这个插件的清单读不出来';
+
+  @override
+  String get pluginErrorDisabled => '这个插件已停用';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      '插件需要内嵌浏览器，本系统没有。插件支持 Android、iOS、macOS 与 Windows。';
+
+  @override
+  String get pluginErrorFailed => '这个插件停下来了';
+
+  @override
+  String get pluginErrorNotGenUi => '这个插件没有返回界面';
+
+  @override
+  String get pluginDetailCapabilities => '它能做什么';
+
+  @override
+  String get pluginDetailData => '数据';
+
+  @override
+  String get pluginDetailOpenPanel => '打开面板';
+
+  @override
+  String get pluginGranted => '已授权';
+
+  @override
+  String get pluginDetailDataNote => '存在本机，不随备份导出。';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '$files 个文件 · $size';
+  }
+
+  @override
+  String get pluginDetailThisDeviceOnly => '只保存在这台设备';
+
+  @override
+  String get pluginModelTitle => '模型';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return '会使用你的模型：$roles';
+  }
+
+  @override
+  String get pluginModelFollowChat => '跟随聊天模型';
+
+  @override
+  String get pluginModelFollowChatHint => '调用时用当时的聊天模型';
+
+  @override
+  String get pluginModelFollowTask => '跟随功能模型';
+
+  @override
+  String get pluginModelFollowTaskHint => '复用你已经给翻译、标题等任务指定的模型';
+
+  @override
+  String get pluginModelPickSpecific => '指定一个模型';
+
+  @override
+  String get pluginModelDisabled => '禁用模型';
+
+  @override
+  String get pluginModelDisabledHint => '插件不能调用模型，需要模型的功能会被关掉';
+
+  @override
+  String get pluginUpdateAction => '更新';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '更新到 $version';
+  }
+
+  @override
+  String get pluginUpdateModifiedTitle => '你改过这个插件';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。';
+
+  @override
+  String get pluginUpdateKeepMine => '保留我的';
+
+  @override
+  String get pluginUpdateOverwrite => '用新版覆盖';
+
+  @override
+  String get pluginCapChatRead => '读取用量计数';
+
+  @override
+  String get pluginCapChatWrite => '写入对话';
+
+  @override
+  String get pluginCapEvents => '接收事件';
+
+  @override
+  String get pluginCapUsage => '接收 token 计数';
+
+  @override
+  String get pluginCapStorage => '保存自己的数据';
+
+  @override
+  String get pluginCapTools => '向模型提供工具';
+
+  @override
+  String get pluginCapFooter => '出现在页脚';
+
+  @override
+  String get pluginCapPanel => '拥有独立面板';
+
+  @override
+  String get pluginCapSettings => '在设置里加一段';
+
+  @override
+  String get pluginCapWorkspace => '打开工作区页面';
+
+  @override
+  String get pluginCapHttp => '访问白名单域名';
+
+  @override
+  String get pluginCapProviders => '读取供应商与余额';
+
+  @override
+  String get pluginCapBackground => '在后台运行';
+
+  @override
+  String get pluginCapNotify => '发送通知';
+
+  @override
+  String get pluginCapSecrets => '使用保存的密钥';
+
+  @override
+  String get pluginCapTheme => '覆盖主题色';
+
+  @override
+  String get pluginCapLlm => '替你调用模型';
+
+  @override
+  String get pluginManageLabel => '管理插件';
+
+  @override
+  String get pluginConsentFootnote => '插件安装后权限可随时停用，数据可单独删除';
+
+  @override
+  String get pluginImport => '导入插件';
+
+  @override
+  String get pluginImportPickFolder => '选择插件文件夹';
+
+  @override
+  String get pluginImportNoManifest => '这个文件夹里没有 plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '没有找到入口文件 $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '插件清单有问题：$detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '装不上这个插件：$detail';
+  }
+
+  @override
+  String get pluginImportFolder => '从文件夹安装…';
+
+  @override
+  String get pluginImportZip => '导入 .zip…';
+
+  @override
+  String get pluginImportGitHub => '从 GitHub 导入…';
+
+  @override
+  String get pluginImportPickZip => '选择插件压缩包';
+
+  @override
+  String get pluginImportZipNoManifest => '压缩包里没有 plugin.json';
+
+  @override
+  String get pluginImportZipNested => '压缩包里有多层目录，请把插件内容放在根目录';
+
+  @override
+  String get pluginImportZipTooLarge => '压缩包太大（上限 64 MB，解压后 128 MB）';
+
+  @override
+  String get pluginImportZipUnsafePath => '压缩包里的路径越出了插件目录';
+
+  @override
+  String get pluginImportZipUnreadable => '这个压缩包读不出来';
+
+  @override
+  String get pluginImportGitHubTitle => '从 GitHub 导入';
+
+  @override
+  String get pluginImportGitHubLabel => '仓库或链接';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo，或指向放着 plugin.json 的目录的链接';
+
+  @override
+  String get pluginImportGitHubInvalid => '这不是一个 GitHub 仓库地址';
+
+  @override
+  String get pluginImportGitHubNotFound => '找不到这个仓库或分支，或者它是私有的';
+
+  @override
+  String get pluginImportGitHubNetwork => '连不上 GitHub，请检查网络后重试';
+
+  @override
+  String get pluginImportGitHubTimeout => '下载超时，请重试';
+
+  @override
+  String get pluginImportDownloading => '正在下载…';
+
+  @override
+  String get pluginImportAction => '导入';
+
+  @override
+  String get pluginCreatorNew => '新建插件';
+
+  @override
+  String get pluginCreatorTry => '模拟插件';
+
+  @override
+  String get pluginCreatorInstall => '安装插件';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '会替换已安装的 $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '会访问：$hosts';
+  }
+
+  @override
+  String get pluginCreatorRowTitle => '插件创造';
+
+  @override
+  String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -62407,4 +63025,313 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String remoteSyncPathRelay(String region, int ms) {
     return '中繼 $region · $ms ms';
   }
+
+  @override
+  String get settingsPlugins => '外掛';
+
+  @override
+  String get pluginsGroupInstalled => '已安裝';
+
+  @override
+  String get pluginsGroupAvailable => '內建 · 可安裝';
+
+  @override
+  String get pluginsInstall => '安裝';
+
+  @override
+  String get pluginsEmpty => '還沒有外掛。';
+
+  @override
+  String get pluginRetry => '重試';
+
+  @override
+  String get pluginStateRunning => '執行中';
+
+  @override
+  String get pluginStateDisabled => '已停用';
+
+  @override
+  String get pluginStateNotInstalled => '未安裝';
+
+  @override
+  String get pluginStateBroken => '有問題';
+
+  @override
+  String get pluginActionEnable => '啟用';
+
+  @override
+  String get pluginActionDisable => '停用';
+
+  @override
+  String get pluginActionUninstall => '解除安裝';
+
+  @override
+  String pluginUninstallTitle(String name) {
+    return '解除安裝「$name」？';
+  }
+
+  @override
+  String get pluginUninstallBody => '外掛會從這台裝置移除。它儲存的資料預設保留，也可以一併刪除。';
+
+  @override
+  String get pluginUninstallKeepData => '解除安裝，保留資料';
+
+  @override
+  String get pluginUninstallDeleteData => '解除安裝並刪除資料';
+
+  @override
+  String get pluginCancel => '取消';
+
+  @override
+  String get pluginErrorNotInstalled => '這個外掛沒有安裝';
+
+  @override
+  String get pluginErrorBroken => '這個外掛的清單讀不出來';
+
+  @override
+  String get pluginErrorDisabled => '這個外掛已停用';
+
+  @override
+  String get pluginUnsupportedPlatform =>
+      '外掛需要內嵌瀏覽器，本系統沒有。外掛支援 Android、iOS、macOS 與 Windows。';
+
+  @override
+  String get pluginErrorFailed => '這個外掛停下來了';
+
+  @override
+  String get pluginErrorNotGenUi => '這個外掛沒有回傳介面';
+
+  @override
+  String get pluginDetailCapabilities => '它能做什麼';
+
+  @override
+  String get pluginDetailData => '資料';
+
+  @override
+  String get pluginDetailOpenPanel => '開啟面板';
+
+  @override
+  String get pluginGranted => '已授權';
+
+  @override
+  String get pluginDetailDataNote => '存在本機，不隨備份匯出。';
+
+  @override
+  String pluginDetailDataSize(int files, String size) {
+    return '$files 個檔案 · $size';
+  }
+
+  @override
+  String get pluginDetailThisDeviceOnly => '只儲存在這台裝置';
+
+  @override
+  String get pluginModelTitle => '模型';
+
+  @override
+  String pluginConsentModels(String roles) {
+    return '會使用你的模型：$roles';
+  }
+
+  @override
+  String get pluginModelFollowChat => '跟隨聊天模型';
+
+  @override
+  String get pluginModelFollowChatHint => '呼叫時用當時的聊天模型';
+
+  @override
+  String get pluginModelFollowTask => '跟隨功能模型';
+
+  @override
+  String get pluginModelFollowTaskHint => '重用你已經給翻譯、標題等任務指定的模型';
+
+  @override
+  String get pluginModelPickSpecific => '指定一個模型';
+
+  @override
+  String get pluginModelDisabled => '停用模型';
+
+  @override
+  String get pluginModelDisabledHint => '外掛不能呼叫模型，需要模型的功能會被關掉';
+
+  @override
+  String get pluginUpdateAction => '更新';
+
+  @override
+  String pluginUpdateAvailable(String version) {
+    return '更新至 $version';
+  }
+
+  @override
+  String get pluginUpdateModifiedTitle => '你改過這個外掛';
+
+  @override
+  String get pluginUpdateModifiedBody =>
+      '更新會用新版取代你的檔案。你那份會移到外掛目錄的 `.trash` 裡，不會丟。';
+
+  @override
+  String get pluginUpdateKeepMine => '保留我的';
+
+  @override
+  String get pluginUpdateOverwrite => '用新版取代';
+
+  @override
+  String get pluginCapChatRead => '讀取用量計數';
+
+  @override
+  String get pluginCapChatWrite => '寫入對話';
+
+  @override
+  String get pluginCapEvents => '接收事件';
+
+  @override
+  String get pluginCapUsage => '接收 token 計數';
+
+  @override
+  String get pluginCapStorage => '儲存自己的資料';
+
+  @override
+  String get pluginCapTools => '向模型提供工具';
+
+  @override
+  String get pluginCapFooter => '出現在頁尾';
+
+  @override
+  String get pluginCapPanel => '擁有獨立面板';
+
+  @override
+  String get pluginCapSettings => '在設定裡加一段';
+
+  @override
+  String get pluginCapWorkspace => '開啟工作區頁面';
+
+  @override
+  String get pluginCapHttp => '存取白名單網域';
+
+  @override
+  String get pluginCapProviders => '讀取供應商與餘額';
+
+  @override
+  String get pluginCapBackground => '在背景執行';
+
+  @override
+  String get pluginCapNotify => '傳送通知';
+
+  @override
+  String get pluginCapSecrets => '使用儲存的密鑰';
+
+  @override
+  String get pluginCapTheme => '覆寫主題色';
+
+  @override
+  String get pluginCapLlm => '替你呼叫模型';
+
+  @override
+  String get pluginManageLabel => '管理外掛';
+
+  @override
+  String get pluginConsentFootnote => '外掛安裝後權限可隨時停用，資料可單獨刪除';
+
+  @override
+  String get pluginImport => '匯入外掛';
+
+  @override
+  String get pluginImportPickFolder => '選擇外掛資料夾';
+
+  @override
+  String get pluginImportNoManifest => '這個資料夾裡沒有 plugin.json';
+
+  @override
+  String pluginImportNoEntry(String entry) {
+    return '沒有找到入口檔案 $entry';
+  }
+
+  @override
+  String pluginImportInvalidManifest(String detail) {
+    return '外掛清單有問題：$detail';
+  }
+
+  @override
+  String pluginImportFailed(String detail) {
+    return '裝不上這個外掛：$detail';
+  }
+
+  @override
+  String get pluginImportFolder => '從資料夾安裝…';
+
+  @override
+  String get pluginImportZip => '匯入 .zip…';
+
+  @override
+  String get pluginImportGitHub => '從 GitHub 匯入…';
+
+  @override
+  String get pluginImportPickZip => '選擇外掛壓縮檔';
+
+  @override
+  String get pluginImportZipNoManifest => '壓縮檔裡沒有 plugin.json';
+
+  @override
+  String get pluginImportZipNested => '壓縮檔裡有多層目錄，請把外掛內容放在根目錄';
+
+  @override
+  String get pluginImportZipTooLarge => '壓縮檔太大（上限 64 MB，解壓後 128 MB）';
+
+  @override
+  String get pluginImportZipUnsafePath => '壓縮檔裡的路徑越出了外掛目錄';
+
+  @override
+  String get pluginImportZipUnreadable => '這個壓縮檔讀不出來';
+
+  @override
+  String get pluginImportGitHubTitle => '從 GitHub 匯入';
+
+  @override
+  String get pluginImportGitHubLabel => '倉庫或連結';
+
+  @override
+  String get pluginImportGitHubHint =>
+      'github.com/owner/repo，或指向放著 plugin.json 的目錄的連結';
+
+  @override
+  String get pluginImportGitHubInvalid => '這不是一個 GitHub 倉庫位址';
+
+  @override
+  String get pluginImportGitHubNotFound => '找不到這個倉庫或分支，或者它是私有的';
+
+  @override
+  String get pluginImportGitHubNetwork => '連不上 GitHub，請檢查網路後重試';
+
+  @override
+  String get pluginImportGitHubTimeout => '下載逾時，請重試';
+
+  @override
+  String get pluginImportDownloading => '正在下載…';
+
+  @override
+  String get pluginImportAction => '匯入';
+
+  @override
+  String get pluginCreatorNew => '新建外掛';
+
+  @override
+  String get pluginCreatorTry => '模擬外掛';
+
+  @override
+  String get pluginCreatorInstall => '安裝外掛';
+
+  @override
+  String pluginCreatorReplaces(String version) {
+    return '會替換已安裝的 $version';
+  }
+
+  @override
+  String pluginCreatorHttpHosts(String hosts) {
+    return '會存取：$hosts';
+  }
+
+  @override
+  String get pluginCreatorRowTitle => '外掛創作';
+
+  @override
+  String get pluginCreatorRowSubtitle => '讓助手撰寫、模擬並安裝外掛';
 }

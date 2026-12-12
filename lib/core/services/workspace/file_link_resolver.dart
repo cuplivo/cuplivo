@@ -16,6 +16,7 @@ enum KelivoLinkKind {
   chatAttachment,
   chatOutput,
   skillFile,
+  pluginFile,
   terminal,
 }
 
@@ -43,6 +44,7 @@ class KelivoLink {
         '${WorkspacePaths.guestChat}/attachments',
       KelivoLinkKind.chatOutput => '${WorkspacePaths.guestChat}/outputs',
       KelivoLinkKind.skillFile => WorkspacePaths.guestSkills,
+      KelivoLinkKind.pluginFile => WorkspacePaths.guestPlugins,
       KelivoLinkKind.temporaryFile => WorkspacePaths.guestTmp,
       KelivoLinkKind.externalFile => mountRoot,
       KelivoLinkKind.terminal => null,
@@ -175,6 +177,11 @@ class KelivoLink {
           kind: KelivoLinkKind.skillFile,
           relativePath: segments.join('/'),
         );
+      case 'plugins':
+        return KelivoLink(
+          kind: KelivoLinkKind.pluginFile,
+          relativePath: segments.join('/'),
+        );
       default:
         return null;
     }
@@ -293,6 +300,8 @@ class FileLinkResolver {
         root = (await AppDirectories.sessionDir(sessionId)).path;
       case KelivoLinkKind.skillFile:
         root = (await AppDirectories.getSkillsDirectory()).path;
+      case KelivoLinkKind.pluginFile:
+        root = (await AppDirectories.getPluginsDirectory()).path;
       case KelivoLinkKind.temporaryFile:
         root = p.join((await AppDirectories.sessionDir(sessionId)).path, 'tmp');
       case KelivoLinkKind.externalFile:

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "cpl-abyss",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js"
+      ]
+    },
+    {
+      "id": "cpl-hello",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js"
+      ]
+    },
+    {
+      "id": "cpl-new-words",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js",
+        "ui/index.html"
+      ]
+    },
+    {
+      "id": "cpl-mini-phone",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js",
+        "ui/index.html"
+      ]
+    },
+    {
+      "id": "cpl-token-ratio",
+      "files": [
+        "plugin.json",
+        "icon.svg",
+        "main.js",
+        "ui/index.html"
+      ]
+    }
+  ]
+}

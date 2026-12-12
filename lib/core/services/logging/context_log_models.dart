@@ -14,6 +14,7 @@ enum ContextSource {
   instructionInjection,
   workspace,
   skills,
+  pluginCreator,
   worldBook,
   memorySnapshot,
   chatHistory,

@@ -1,0 +1,363 @@
+# 插件系统：待办
+
+> **唯一的活清单。** 决策与理由在 [`rounds/decisions.md`](rounds/decisions.md)，槽位现状在
+> [`rounds/slot-readiness.md`](rounds/slot-readiness.md)，面板审计在
+> [`rounds/audit-token-ratio-panel.md`](rounds/audit-token-ratio-panel.md)，
+> 历史欠账在 [`follow-ups.md`](follow-ups.md)——**那些是出处，这里只排期**，状态只在本文件改。
+>
+> 每条四样：**状态**（未开始 / 进行中 / 被谁阻塞）、**下一步**（一句可执行的）、
+> **验收**（怎么知道做完了）、**出处**（`file:line` 或设计稿）。
+> 组内按建议顺序。修改本文件时只改状态列与新增条目，不改别人的结论。
+
+## A. 已决策但未实现
+
+### A1. 用量面板的峰谷比例
+
+| | |
+|---|---|
+| 状态 | 未开始 |
+| 下一步 | 面板按每条记录的 `at` 自己算峰/谷（`PEAK_WINDOWS` 已在 `main.js:8`），在卡片底部渲染「峰 61 : 谷 39」，替换现在每张卡重复的倒计时 |
+| 验收 | 造两条一峰一谷的记录，面板显示两组数字且加起来 100；`U-Usage-1` 的「峰谷用比例」在界面可见 |
+| 出处 | `rounds/decisions.md` U-Usage-1；`ui/index.html` 的 `render()`；账本无 peak 字段但 `at` 足够 |
+
+### A2. U-Panel 的「管理页 + 面板页」——已核对，关闭
+
+| | |
+|---|---|
+| 状态 | 已完成（无需动作） |
+| 下一步 | 无。两页都在：行 → 面板（`plugin_list_view.dart:152`），齿轮 → 管理页（`:162`） |
+| 验收 | — |
+| 出处 | `rounds/decisions.md` U-Panel；`plugin_detail_page.dart` |
+
+### A3. 能力 `chat.write`（`cpl-qqbot`）
+
+| | |
+|---|---|
+| 状态 | 未开始；被 A4/A5 挡（要先有事件与审批） |
+| 下一步 | 在发送前加一个可拒绝/可改写的钩子（`home_page_controller.dart:1852`），追加回复走 `chat_service.dart:3951` |
+| 验收 | 一个插件能改写一条将发的消息并给出理由；拒绝时像内建工具一样有理由；不改 DB schema |
+| 出处 | `plugin_capability_gate.dart`（`chat.send`/`chat.rewrite` 是 `_todo`）；`follow-ups.md` §14 |
+
+### A4. 能力 `events`（订阅推送）
+
+| | |
+|---|---|
+| 状态 | 设计中（2026-12-12，待批准）：设计见 [`rounds/u-events-a4.md`](rounds/u-events-a4.md) |
+| 下一步 | 批准后先做 A4.1：shim `cuplivo.on`/`__cuplivo.emitBatch`、`PluginWebClient` 出站队列（render 在飞时排队、500 ms 合批、2 s 超时）、gate `events.subscribe`、provider 按 `events`+`usage` 投递；再 A4.2 把 `cpl-token-ratio` 的账本写者迁到插件、宿主停写 |
+| 验收 | 见设计 §7：基础档无正文且字段完整；缺 `usage`/`events` 不投；`chat.read` 才有 `content`；render 在飞时 FIFO；插件卡死 2 s 不拖慢生成；token-ratio A4.1 收到事件、A4.2 页脚数字不双写 |
+| 出处 | [`rounds/u-events-a4.md`](rounds/u-events-a4.md)；[`rounds/u-usage-events-spec.md`](rounds/u-usage-events-spec.md)；`plugin_web_bridge.dart`；`plugin_events.dart`；`plugin_capability_gate.dart:202` |
+
+### A5. 能力 `notify`（`cpl-personal-track`）
+
+| | |
+|---|---|
+| 状态 | 未开始 |
+| 下一步 | 通用 `show(pluginId, title, body)` + 独立渠道，复刻 `notification_service.dart:171` 的路径 |
+| 验收 | 插件发一条通知，点开回到对应会话；桌面按现有能力降级为无操作 |
+| 出处 | `plugin_capability_gate.dart` `notify.show` |
+
+### A6. 能力 `secrets`（密钥，设备本地）
+
+| | |
+|---|---|
+| 状态 | 未开始；但**单独做完不可用**——插件拿密钥是为了发请求，而 `http` 也是 `_todo` |
+| 下一步 | 先做 A7，再用 `FlutterSecureStorage` 按 pluginId 命名空间存 `secret.*` |
+| 验收 | 密钥不出现在 UI、日志、导出与同步包；卸载即删 |
+| 出处 | `plugin_capability_gate.dart` `secret.has/set`；`backup_secure_password_store.dart:24` 可复用 |
+
+### A7. 能力 `http`（宿主代发，含密钥注入）
+
+| | |
+|---|---|
+| 状态 | 未开始 |
+| 下一步 | 在网关里实现 `http`：URL 过 `PluginSandbox.connectSource` 的白名单，密钥由宿主注入而不进沙箱 |
+| 验收 | 白名单外的主机被拒且可读；密钥从不出现在页面里 |
+| 出处 | `plugin_capability_gate.dart:85`；`plugin_web_sandbox.dart` 的 `connect-src` |
+
+### A8. 能力 `theme.tokens`（`cpl-abyss`）
+
+| | |
+|---|---|
+| 状态 | 已定形态（2026-12-10，round `clarity-mxhlkkqw-fffd86`）：**B｜整份样式**，12 个字段全开、按三个角色分别设；代码未开始 |
+| 下一步 | 接 `theme.tokens`：插件提交的 token 映射到 `ChatBubbleStyleOverrides`（每角色一份），只在对比度达标时接受；不达标返回可读原因。多插件按启用顺序后者覆盖。全局主题仍另开一轮（`main.dart` 的闭包未拆） |
+| 验收 | 装 `cpl-abyss` 后气泡按角色变色，浅深各一套；一个低对比度提交被拒且插件读到原因；禁用插件气泡立刻回默认；未授权的插件无法改 |
+| 出处 | `rounds/decisions.md` U-Bubble；`chat_bubble_style.dart:11-43`；`settings_provider.dart:3490-3492`；`plugin_capability_gate.dart:202` |
+
+### A9. 其余 `_todo` 存根的处置
+
+| | |
+|---|---|
+| 状态 | 未开始；**先决定实现还是删除**（`ui.footer`、`providers.list`、`providers.balance`、`usage.summary`、`chat.count`） |
+| 下一步 | 逐条判断：`ui.footer` 已被 GenUI 槽取代（删）；`usage.summary` 已被账本取代（删）；`providers.*` 与 `chat.count` 保留并实现 |
+| 验收 | 网关的 `_todo` 从 13 条降到 0 或每条的保留理由写在注释里 |
+| 出处 | `plugin_capability_gate.dart:85-193`；`_todo` 工厂 `:252` |
+
+### A10. 槽位 `workspace`（`cpl-mini-phone` / `cpl-pyrun` / `cpl-personal-track`）
+
+| | |
+|---|---|
+| 状态 | 已定形态（2026-12-10，round `clarity-mxhnw2tu-c7fe8f`）：**行就是门**——声明 `workspace` 的插件，点行整窗打开自己的页面；不加按钮。代码未开始 |
+| 下一步 | 清单声明 `workspace` 的插件走整窗（`plugin_web_host.openPanel` + 标题栏已有），只有面板的仍在设置里打开；行点击按"有没有页面"决定去向，齿轮仍是管理页 |
+| 验收 | 点「小手机」整窗打开、标题栏正确、返回后文档不重载；点「深渊」行不进任何页面；桌面与移动各一次 |
+| 出处 | `rounds/decisions.md` U-Workspace-Entry；`rounds/u-workspace-entry-a2.html`；`plugin_web_host.dart:203`；`plugin_summary.dart:107`（`hasPanel`） |
+
+### A11. 槽位 `chat.webview`（`cpl-chinese-checkers`）
+
+| | |
+|---|---|
+| 状态 | 未开始；**最大**，先要归属模型 |
+| 下一步 | 先定「哪条消息挂哪份页面」（消息行 extras 还是插件自己的账本），再谈渲染；渲染可复用 `genui_web_card.dart:16` |
+| 验收 | 一条消息里出现一张插件页面卡片；滚动与重建不重载文档 |
+| 出处 | `rounds/slot-readiness.md` 一；`ui-inventory.md` 标「待画」 |
+
+### A12. 槽位 `chat.message.actions`
+
+| | |
+|---|---|
+| 状态 | 未开始；风险高（同一文件桌面/移动两份字面量 + 右键菜单第三份） |
+| 下一步 | 把 `showMessageMoreSheet` 的返回值从闭枚举 `MessageMoreAction` 换成「闭枚举 + 动作回调」，三份字面量一起改 |
+| 验收 | 插件动作出现在「更多」里并回插件；桌面与移动各验一次 |
+| 出处 | `message_more_sheet.dart:31,106,146,477`；`chat_message_widget.dart:2399` |
+
+### A13. 槽位 `composer.actions`（为 `cpl-qqbot` 铺路）
+
+| | |
+|---|---|
+| 状态 | 未开始；最小 |
+| 下一步 | 在 `chat_input_bar.dart:3389` 的 `_OverflowAction` 列表末尾加一条，宽度交给 `LayoutBuilder` |
+| 验收 | 插件动作出现在输入框左侧或溢出菜单里；不破坏既有 16 个动作的溢出顺序 |
+| 出处 | `chat_input_bar.dart:3375,3389,5514,5220` |
+
+### A14. 槽位 `settings.section`
+
+| | |
+|---|---|
+| 状态 | 未开始；中 |
+| 下一步 | 在设置页加一个「插件区」锚点，按 `contributes.slots` 渲染，一个设置页只登记一次 |
+| 验收 | 两个插件各放一段设置，互不影响；搜索仍能找到 |
+| 出处 | `rounds/slot-readiness.md` 一 |
+
+### A15. `selection.actions` 的覆盖面与动作粒度
+
+| | |
+|---|---|
+| 状态 | 部分实现：槽位挂了，但 20 个选择区只有 1 个传入插件动作（`chat_message_widget.dart:3097`） |
+| 下一步 | ① `PluginSummary` 透出 `PluginActionSpec`（`plugin_manifest.dart:138-149` 已解析、无消费者）；② 补其余选择区 |
+| 验收 | 用户消息正文选中也能看到插件项；一个插件能出两项动作 |
+| 出处 | `rounds/slot-readiness.md` 一；`plugin_summary.dart:71,94` |
+
+### A16. `follow-ups.md` §14 的七条技术债
+
+| | |
+|---|---|
+| 状态 | 未开始（按严重度 7→2） |
+| 下一步 | 见 §14 的表，逐条；前两条是「guest 内存无上限」与「账本 60 KiB 静默停记」 |
+| 验收 | 每条的复现步骤在 `follow-ups.md` 里，修完在那边勾掉并在本表删除 |
+| 出处 | `follow-ups.md` §14（7 条：内存、60 KiB、append 竞态、焦点、Material 控件、recordKey、`.tmp/.bak`） |
+
+### A17. 同步接线余项（`follow-ups.md` §15）
+
+| | |
+|---|---|
+| 状态 | 未开始；4 条 |
+| 下一步 | ① 两引擎端到端同步测试；② 删除是否传播（墓碑）；③ 行里的 `dirHash` 会腐坏；④ `stop()` 与 `_starting` 竞争 |
+| 验收 | 两台设备各跑一个 `SyncEngine` 互传一个插件；卸载后对端不再推回 |
+| 出处 | `follow-ups.md` §15 的 1–4 |
+
+## B. 审计与调研的结论（我提的）
+
+### B1. 面板字号与刷新控件（颜色已由 B9 解决）
+
+| | |
+|---|---|
+| 状态 | 未开始；只剩两件，都需要一次 UI 过目 |
+| 下一步 | ① 系统字号：宿主把 `MediaQuery.textScaler` 交给页面（`--cpl-scale` 或 `clock().textScale`），页面用它乘字号；② 标题栏要不要 ⟳ / ⋯（今天没有刷新入口，靠 5 分钟定时） |
+| 验收 | 系统字号放大后面板文字跟着变大；刷新入口有明确位置且不重载文档 |
+| 出处 | `rounds/audit-token-ratio-panel.md` 第 12、8 条；页面尺寸全是 px |
+
+### B2. 面板信息取舍：重复倒计时、空态、点卡片
+
+| | |
+|---|---|
+| 状态 | 未开始；同 B1 一次过目 |
+| 下一步 | 每张卡重复的倒计时收进顶部；首日空态收起切换按钮；按供应商时点卡片改成展开/收起或去掉手势 |
+| 验收 | 三张卡只有一个倒计时；没有记录时只有一个引导句；点卡片有可见反馈 |
+| 出处 | `rounds/audit-token-ratio-panel.md` 第 5、17、18 条 |
+
+### B3. 面板历史（90 天账本只看得到今天）
+
+| | |
+|---|---|
+| 状态 | 未开始；需要过目（新控件） |
+| 下一步 | 标题栏加日期切换（今天 / 昨天 / 最近 7 天），或顶部给一条 7 天总量 |
+| 验收 | 能看昨天的数字，且与账本文件一致 |
+| 出处 | `rounds/audit-token-ratio-panel.md` 第 11 条 |
+
+### B4. `workspace` 入口 —— 见 A10（此处不重复）
+
+### B5. 动作元数据 + 选择区补全 —— 见 A15（此处不重复）
+
+### B6. 样例能跑起来的总序
+
+| | |
+|---|---|
+| 状态 | 未开始；依赖 A8/A10/A11/A13 |
+| 下一步 | 按 `slot-readiness.md` 三的顺序：workspace → 动作元数据 → theme 气泡 → composer → events/notify → chat.write → chat.webview |
+| 验收 | 每个样例装得上、点得开、界面有东西 |
+| 出处 | `rounds/slot-readiness.md` 三 |
+
+### B7. 缺失的文档：运行时的销毁时机
+
+| | |
+|---|---|
+| 状态 | 未开始；**决策缺口**（U-Panel-Surface 只定了「不重载」，没定「什么时候必须销毁」） |
+| 下一步 | 写 `rounds/u-runtime-disposal.md`：面板关闭、切 Tab、插件禁用、池淘汰、进后台、崩溃，各自是「保留 / 丢弃 / 重建」 |
+| 验收 | 六种事件各有明确动作，且每条都能在代码里指到一行 |
+| 出处 | `rounds/u-panel-surface.md`；`plugin_runtime_pool.dart` 的淘汰与空闲 |
+
+### B8. `theme.tokens` 气泡形态 —— 见 A8（此处不重复）
+
+### B9. 网页面板的语义色与深浅色 —— 已定 A，已落地
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-10）：round `clarity-mxgdbrqu-ec671f` 定 **A｜宿主注入 CSS 变量**，落地在 `c1b5f3770`（九个 `--cpl-*`，切主题用一次 `evaluate` 重写，文档不重载）。用户真机验过浅色与深色 |
+| 下一步 | 无。要加第十个值只能改 `PluginSandbox.themeVariables` 那张表（测试钉住键集合） |
+| 验收 | — |
+| 出处 | `rounds/u-theme-bridge-a.html`；`plugin_web_sandbox.dart` 的表；`plugin_web_host.dart` 的 `pluginThemeTokens` |
+
+## C. 生词本 `cpl-new-words`
+
+### C1. 词源解析：结论是**样例侧**，不是宿主缺能力
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-10，`fcc59aa33`）：提示词改成 JSON、解析容错、失败时把宿主原话显示一行；版本 0.2.0 → 0.2.1 |
+| 下一步 | 无。验收下一条留着记录它当初坏在哪 |
+| 验收 | 未绑定模型时卡片显示"没有为「释义与词源」绑定模型"，而不是什么都不显示；绑定后释义与词源两行都在；模型多回一行、少回一行都不会整段丢失 |
+| 出处 | `assets/plugins/builtin/cpl-new-words/main.js:121-144`；`plugin_capability_gate.dart:122-158`（`llm.generate` 是真实现） |
+
+### C2. 复习面板：形态已定为**乙**（插件自带网页）
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-10，`76ce80f20`）：`ui/index.html` 已交付，**乙**形态（插件自带网页）；`panelSurface()` 与只服务它的 `dueList`/`daysBetween` 已删除，`main.js` 只回答 `selection.actions`。清单补了 `ui` 与 `workspace` 能力，版本 0.2.2 |
+| 下一步 | 无。用户真机验过（卸载重装路径） |
+| 验收 | 列表行的面板可点开；打开看到「今天要复习 · N」；点「复习」不重复计次；深浅色走 `--cpl-*`（B9） |
+| 出处 | `assets/plugins/builtin/cpl-new-words/ui/index.html`；round `u-c2-review-panel-b.html`；`76ce80f20` |
+
+### C3. C2 是否依赖 `selection.actions` 的动作粒度：**不依赖**
+
+| | |
+|---|---|
+| 状态 | 已判定（2026-12-10）：**不依赖 A15**。复习面板的入口是面板内的列表（`panelSurface` 已按到期时间排好），保存入口是 `selection.actions` 的单个动作，今天就能用；**只有**将来要做「选中一句 → 挑其中某个词单独复习 / 朗读 / 收藏」这类一选多项的入口，才需要动作粒度 |
+| 下一步 | 无（C2 若按甲/乙落地，入口仍是面板内列表）；把这条结论写进 C2 的设计里 |
+| 验收 | C2 的设计文档里写明「入口 = 面板内列表，不依赖动作粒度」 |
+| 出处 | `main.js:214-221`（保存入口）、`:171-207`（复习列表）；A15 |
+
+## D. 发布前
+
+### D1. 剩下 3 个 `cpl-` 样例
+
+| | |
+|---|---|
+| 状态 | 未开始；已交付 3 个（hello / token-ratio / new-words），计划里还剩 3 个 |
+| 下一步 | `cpl-abyss`（依赖 A8 气泡）、`cpl-chinese-checkers`（依赖 A11）、`cpl-mini-phone`（依赖 A10） |
+| 验收 | 三个都随包发布，装得上、打得开；`plugin_builtin_samples_test` 对每个新样例有断言 |
+| 出处 | `rounds/decisions.md` 轮 6b（六个样例，其中三个已交付） |
+
+### D2. iOS / macOS 各跑一次
+
+| | |
+|---|---|
+| 状态 | 未开始；只在 Windows 与 Android 上验过 |
+| 下一步 | 两个平台各跑 `integration_test/plugin_web_render_test.dart` 与一次手工打开面板 |
+| 验收 | 渲染、沙箱、面板三项在两平台绿；WKWebView 的 CSP 行为与 Windows 一致 |
+| 出处 | `rounds/decisions.md` U-Merge-Ready「仍开着的都不是阻塞」 |
+
+### D3. release 性能数字
+
+| | |
+|---|---|
+| 状态 | 未开始；现有数字是 debug 构建 |
+| 下一步 | `flutter build --release` 后跑 `integration_test/plugin_web_render_test.dart`，记首次与稳态两行 |
+| 验收 | 首次 < 1 s、稳态 < 10 ms（现有的 debug 基线是 592–742 ms / 2–5 ms） |
+| 出处 | `rounds/perf-webview-2026-12-01.md` |
+
+### D4. 集成测试在新基线上重跑
+
+| | |
+|---|---|
+| 状态 | 未开始；重放到 v1.3.8 之后没重跑过（`TODO.md` 标「重放后未重跑」） |
+| 下一步 | 跑 `integration_test/plugin_web_render_test.dart`、`plugin_web_sandbox_test.dart`、`plugin_web_panel_test.dart` |
+| 验收 | 三个文件全绿，且 `loads=1`（面板不重载）仍成立 |
+| 出处 | `TODO.md` 的闸门表 |
+
+### D5. 真机验证：更新时新增能力会重新询问
+
+| | |
+|---|---|
+| 状态 | **未经真机验证**（2026-12-10）。`6fac27c20` 之后用户是**卸载重装**走的，绕过了更新路径；目前只有 widget 测试覆盖（`plugin_consent_card_test` 的 "an update asks again only when it adds a capability"） |
+| 下一步 | 装 `cpl-new-words` **0.2.1**（没有 `workspace` 能力的版本）→ 点「更新」到 0.2.2 → 应弹同意卡并列出新增能力 |
+| 验收 | 点更新弹卡且列出新能力；取消后版本停在 0.2.1；同意后才变 0.2.2。不弹卡就是回归，按 `confirmPluginUpdate` 查 |
+| 出处 | `6fac27c20`；`rounds/decisions.md` 验收矩阵「升级插件」那行 |
+
+## 经验：加样例要过两道资产清单
+
+新样例的 `ui/`（或任何新文件）漏一道就是"页面一片空白"，而两道都不会报错：
+
+1. **`pubspec.yaml`** —— Flutter 只列**目录**、不递归，所以 `assets/plugins/builtin/<id>/ui/` 要单独一行，否则文件**不进包**；
+2. **`assets/plugins/builtin/index.json`** —— `installBuiltin` 只复制这里 `files` 列出的文件，否则**装不到磁盘**。
+
+两道都有守卫：`plugin_builtin_samples_test` 的 "every sample file ships and every sample folder is declared"
+遍历每个样例的每个子目录与每个文件，漏一处就红。`2c19d53ce` 就是两道都漏了（清单里还有它的失败输出）。
+
+## E. 插件创作工具链
+
+顺序是「先能装，再能写，最后能验」：没有安装入口，AI 写出来的插件没地方去。
+
+### E1. 安装入口：从文件夹 / .zip / GitHub 导入
+
+| | |
+|---|---|
+| 状态 | **已完成**（2026-12-11）：E1a 从文件夹 `ed9bfe1b6`、E1b .zip `1af556f71`、E1c GitHub；三种来源共用一条校验 → 授权/更新 → `install(Directory, source:)` 的路。GitHub 的下载抽成 `GitHubRef` + `downloadGitHubZip`（解析 / codeload / main→master / 可中断 / 超时 / 进度），技能导入改调它并保持原有测试全绿 |
+| 下一步 | 无。剩余想法：私有仓库 / token 认证未做（只支持公开仓库）；下载器目前把整包读进内存（插件上限 64 MB，技能 200 MB） |
+| 验收 | 选一个含 `plugin.json` + `main.js` 的目录 → 列表出现、可启用、能用；清单不合法时给出可读原因且不落盘；zip 解包不越出安装目录；缺 `plugin.json` 与多层目录两种坏包各有原话；同名导入后旧文件不残留、`data/` 保留、改过的副本在 `.trash`；`.install.json` 的 source 按入口写 `folder`/`zip`/`github`；GitHub 导入能分出仓库不存在/私有、没有插件、网络失败、超时四种错 |
+| 出处 | `plugin_catalog.dart`（`install(Directory)`）；`rounds/decisions.md` U-Install-Entry；`rounds/u-install-entry-a2.html`；`plugin_install_record.dart:28` |
+
+### E2. 内置安装的来源写成 `builtin`
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-11，`006c0b484`） |
+| 下一步 | 无 |
+| 验收 | 装一个内置样例后，安装记录里写的是 `builtin`；`creator` 与 `folder` 在 E1/E3 里出现 |
+| 出处 | `plugin_catalog.dart:238`；`plugin_install_record.dart:28` |
+
+### E3. creator mode：让 AI 写插件
+
+| | |
+|---|---|
+| 状态 | **已完成**（2026-12-11）。四个工具＝`plugin_new`（新建）/ `plugin_write`（写文件）/ `plugin_try`（试一下）/ `plugin_install`（装进 Cuplivo），一份 3 080 字符 / ≈770 tokens 的提示，草稿在 `<appData>/plugin-drafts/` 绝不进列表；设计见 [`creator-tools.md`](creator-tools.md)。提交：草稿与服务层、试跑与拍平、安装与卡、开关与提示（本提交） |
+| 下一步 | 无（等用户 build 后的验收；开关行由既有的 `_LocalToolRow` 决定） |
+| 验收 | 关着时上下文里没有任何 creator 提示；打开后 AI 能新建一个只含 `plugin.json` + `main.js` 的插件并通过 E1 装上 |
+| 出处 | `rounds/decisions.md` U-Creator；`docs/design/plugin-system/creator-mode.md`（旧版） |
+
+### E4. 验：改完能刷新
+
+| | |
+|---|---|
+| 状态 | 未开始；与 E1/E3 同批 |
+| 下一步 | 插件目录变化后能重新扫描（`catalog.scan`）并让列表与运行时跟上；文件改动不需要重启 app |
+| 验收 | 改 `main.js` → 面板里立刻是新行为；新增一个文件 → 列表里出现 |
+| 出处 | `plugin_provider.dart` 的 `refresh`；`plugin_catalog.dart` 的 `scan` |
+
+## 下一步做哪一件
+
+**E1（安装入口）。** 理由：A10 已经把"打开"这条路打通，但今天能被打开的插件只有内置样例——`install(Directory)`
+写好了却没人调用。没有这一步，E3 让 AI 写出来的插件无处安放；有了它，E3 才有意义，E4 才有东西可验。
+
+## 流程约定
+
+**每做完一件，开一次 `clarity_test` 给用户验**（构建命令、三到七步场景、失败特征、回滚），
+不再让用户临时构建、也不再靠口头描述判断做完没有。

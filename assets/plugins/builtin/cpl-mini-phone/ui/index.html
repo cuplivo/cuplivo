@@ -1,0 +1,305 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小手机</title>
+<style>
+  :root{
+    /* The host injects these nine; the fallbacks keep the page readable if it
+       is ever opened outside the app. */
+    --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
+    --sec:var(--cpl-sec,#a9b2c5);--line:var(--cpl-line,#1d2330);
+    --ok:var(--cpl-ok,#34d399);--warn:var(--cpl-warn,#fbbf24);
+    --primary:var(--cpl-primary,#4f8cff);--error:var(--cpl-error,#f87171);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    /* A phone in the middle of the window, not a phone stretched across it:
+       the surround is a neutral mix of the app's own two surfaces. */
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb,var(--bg) 82%,var(--fg));
+    font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+    color:var(--fg);
+  }
+  .phone{
+    position:relative;width:390px;height:844px;max-width:100vw;max-height:100vh;
+    background:var(--bg);border:1px solid var(--line);border-radius:34px;
+    overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);
+  }
+  .status{height:34px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;font-size:11px;color:var(--sec)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;
+    padding-bottom:10px;opacity:0;pointer-events:none;transition:opacity .18s ease}
+  .screen.on{opacity:1;pointer-events:auto}
+  /* — lock — */
+  #lock{justify-content:center;align-items:center;gap:6px;text-align:center}
+  #lock .time{font-size:64px;font-weight:300;letter-spacing:-2px;line-height:1}
+  #lock .date{font-size:13px;color:var(--sec)}
+  #lock .greet{margin-top:26px;font-size:14px;color:var(--fg)}
+  #lock .hint{position:absolute;bottom:26px;font-size:11.5px;color:var(--sec)}
+  /* — home — */
+  #home .top{height:44px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;font-size:12px;color:var(--sec)}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:18px 20px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;
+    cursor:pointer;user-select:none}
+  .tile:active{transform:scale(.985)}
+  .tile .glyph{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;
+    justify-content:center;font-size:19px;color:var(--primary);
+    background:color-mix(in srgb,var(--primary) 14%,transparent)}
+  .tile .name{font-size:12.5px;color:var(--fg)}
+  #home .foot{margin-top:auto;padding:0 20px 8px;font-size:11px;color:var(--sec);text-align:center}
+  /* — notes — */
+  #notes .top{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;
+    font-size:13px;color:var(--fg)}
+  #notes .top .back{color:var(--primary);font-size:14px;cursor:pointer;padding:4px 6px}
+  #notes .top .count{margin-left:auto;font-size:11px;color:var(--sec)}
+  .composer{margin:6px 14px 10px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:10px}
+  .composer textarea{width:100%;min-height:64px;resize:none;border:0;outline:0;
+    background:transparent;color:var(--fg);font:inherit;font-size:13px;line-height:1.6}
+  .composer .row{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .composer .hint{font-size:10.5px;color:var(--sec)}
+  .composer button{margin-left:auto;font-size:12px;padding:5px 14px;border-radius:999px;
+    border:1px solid var(--primary);background:transparent;color:var(--primary);cursor:pointer}
+  .composer button:disabled{opacity:.45}
+  .list{flex:1;overflow:auto;padding:0 14px 14px}
+  .note{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;margin-bottom:8px}
+  .note .text{font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .note .at{margin-top:6px;font-size:10.5px;color:var(--sec)}
+  .empty{color:var(--sec);font-size:12px;text-align:center;padding:28px 10px;line-height:1.7}
+  .toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%) translateY(8px);
+    background:var(--card);border:1px solid var(--line);color:var(--fg);font-size:12px;
+    padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .18s ease,transform .18s ease;
+    pointer-events:none;white-space:nowrap}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (max-width:430px){
+    .phone{width:100vw;height:100vh;border-radius:0;border:0;box-shadow:none}
+    body{background:var(--bg)}
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span id="clock">--:--</span><span>◍</span></div>
+
+  <section class="screen on" id="lock">
+    <div class="time" id="lockTime">--:--</div>
+    <div class="date" id="lockDate">—</div>
+    <div class="greet" id="greeting">你好</div>
+    <div class="hint">轻点进入</div>
+  </section>
+
+  <section class="screen" id="home">
+    <div class="top"><span id="homeDate">—</span><span id="homeTime">--:--</span></div>
+    <div class="grid">
+      <div class="tile" data-app="clock"><div class="glyph">◷</div><div class="name">时钟</div></div>
+      <div class="tile" data-app="notes"><div class="glyph">✎</div><div class="name">便签</div></div>
+      <div class="tile" data-app="album"><div class="glyph">▣</div><div class="name">相册</div></div>
+      <div class="tile" data-app="settings"><div class="glyph">⚙</div><div class="name">设置</div></div>
+    </div>
+    <div class="foot">一台放在 Cuplivo 里的小手机</div>
+  </section>
+
+  <section class="screen" id="notes">
+    <div class="top"><span class="back" id="notesBack">‹ 返回</span><span>便签</span>
+      <span class="count" id="noteCount"></span></div>
+    <div class="composer">
+      <textarea id="noteText" placeholder="写点什么…"></textarea>
+      <div class="row"><span class="hint">存在插件自己的数据里</span>
+        <button id="noteSave" disabled>保存</button></div>
+    </div>
+    <div class="list" id="noteList"></div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+  var STORE = 'notes.json';
+  var clock = null;
+  var now = 0;
+  var offset = 0;
+  var toastTimer = null;
+  var notes = [];
+
+  var COPY = {
+    zh: {
+      greeting: function (h) {
+        if (h < 5) return '夜深了';
+        if (h < 11) return '早上好';
+        if (h < 14) return '中午好';
+        if (h < 18) return '下午好';
+        if (h < 23) return '晚上好';
+        return '夜安';
+      },
+      weekday: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+      empty: '还没有便签。写下第一句，它会留在这台手机里。',
+      saved: '已保存',
+      notYet: '「{name}」还没做',
+      save: '保存'
+    },
+    en: {
+      greeting: function (h) {
+        if (h < 5) return 'Still up';
+        if (h < 11) return 'Good morning';
+        if (h < 14) return 'Good afternoon';
+        if (h < 18) return 'Good afternoon';
+        if (h < 23) return 'Good evening';
+        return 'Good night';
+      },
+      weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      empty: 'No notes yet. Write one and it stays on this phone.',
+      saved: 'Saved',
+      notYet: '“{name}” is not built yet',
+      save: 'Save'
+    }
+  };
+  var text = COPY.en;
+
+  // The host does the calendar maths (`cuplivo.clock()`); this only formats.
+  function local(ms) {
+    return new Date(ms + offset * 60000);
+  }
+  function hhmm() {
+    var d = local(now);
+    return String(d.getUTCHours()).padStart(2, '0') + ':' +
+      String(d.getUTCMinutes()).padStart(2, '0');
+  }
+  function dateLine() {
+    var d = local(now);
+    return (d.getUTCMonth() + 1) + ' 月 ' + d.getUTCDate() + ' 日 · ' +
+      text.weekday[d.getUTCDay()];
+  }
+
+  function paintClock() {
+    var t = hhmm();
+    document.getElementById('clock').textContent = t;
+    document.getElementById('lockTime').textContent = t;
+    document.getElementById('homeTime').textContent = t;
+    document.getElementById('lockDate').textContent = dateLine();
+    document.getElementById('homeDate').textContent = dateLine();
+    document.getElementById('greeting').textContent =
+      text.greeting(local(now).getUTCHours());
+  }
+
+  function show(id) {
+    Array.prototype.forEach.call(document.querySelectorAll('.screen'), function (s) {
+      s.classList.toggle('on', s.id === id);
+    });
+  }
+
+  function toast(message) {
+    var el = document.getElementById('toast');
+    el.textContent = message;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 1800);
+  }
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function renderNotes() {
+    var list = document.getElementById('noteList');
+    document.getElementById('noteCount').textContent = notes.length ? notes.length + ' 条' : '';
+    if (!notes.length) {
+      list.innerHTML = '<div class="empty">' + esc(text.empty) + '</div>';
+      return;
+    }
+    list.innerHTML = notes.map(function (note) {
+      return '<div class="note"><div class="text">' + esc(note.text) + '</div>' +
+        '<div class="at">' + esc(note.at || '') + '</div></div>';
+    }).join('');
+  }
+
+  async function loadNotes() {
+    var raw = await cuplivo.store('get', STORE);
+    notes = Array.isArray(raw)
+      ? raw.filter(function (n) { return n && typeof n.text === 'string'; })
+      : [];
+    renderNotes();
+  }
+
+  async function saveNote() {
+    var field = document.getElementById('noteText');
+    var value = field.value.trim();
+    if (!value) return;
+    var button = document.getElementById('noteSave');
+    button.disabled = true;
+    notes = [{ text: value, at: dateLine() }].concat(notes);
+    try {
+      await cuplivo.store('set', STORE, notes);
+      field.value = '';
+      renderNotes();
+      toast(text.saved);
+    } catch (error) {
+      // The store refused (quota, unreadable value). Say so and keep the text.
+      notes = notes.slice(1);
+      toast(String(error && error.message ? error.message : error));
+    } finally {
+      button.disabled = field.value.trim().length === 0;
+    }
+  }
+
+  function wire() {
+    var lock = document.getElementById('lock');
+    lock.addEventListener('click', function () {
+      show('home');
+      loadNotes().catch(function () {});
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('.tile'), function (tile) {
+      tile.addEventListener('click', function () {
+        var app = tile.getAttribute('data-app');
+        if (app === 'notes') {
+          show('notes');
+          loadNotes().catch(function () {});
+          return;
+        }
+        toast(text.notYet.replace('{name}', tile.querySelector('.name').textContent));
+      });
+    });
+
+    document.getElementById('notesBack').addEventListener('click', function () {
+      show('home');
+    });
+
+    var field = document.getElementById('noteText');
+    var button = document.getElementById('noteSave');
+    field.addEventListener('input', function () {
+      button.disabled = field.value.trim().length === 0;
+    });
+    button.addEventListener('click', function () { saveNote().catch(function () {}); });
+  }
+
+  async function start() {
+    await cuplivo.ready;
+    clock = await cuplivo.clock();
+    text = String(clock.locale || 'en').toLowerCase().indexOf('zh') === 0 ? COPY.zh : COPY.en;
+    now = clock.epochMs || Date.now();
+    offset = Number(clock.localOffsetMinutes) || 0;
+    paintClock();
+    wire();
+    // The page is loaded once and lives for the session: a clock that only
+    // ticks when something else rebuilds is a clock that lies.
+    setInterval(function () { now += 30000; paintClock(); }, 30000);
+    loadNotes().catch(function () {});
+  }
+
+  start().catch(function (error) {
+    document.getElementById('greeting').textContent =
+      String(error && error.message ? error.message : error);
+  });
+})();
+</script>
+</body>
+</html>

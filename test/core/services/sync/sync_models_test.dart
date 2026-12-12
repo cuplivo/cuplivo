@@ -11,11 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 12', () {
+    test('is 13', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices
-      // are the same promise.
-      expect(kSyncProtocolVersion, 12);
+      // are the same promise. 12 removed the LAN layer; 13 adds plugin folders.
+      expect(kSyncProtocolVersion, 13);
     });
   });
 

@@ -44,6 +44,7 @@ void main() {
       LocalToolNames.awaitJob,
       LocalToolNames.sendMessage,
       LocalToolNames.interrupt,
+      LocalToolNames.pluginCreator,
     ]);
   });
 }

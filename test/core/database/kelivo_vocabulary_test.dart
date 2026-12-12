@@ -83,6 +83,10 @@ void main() {
           'group_chats_v1',
           'compression_templates_v1',
           'compression_recipes_v1',
+          // Plugins are this build's own idea; a Kelivo reader has no name
+          // for them, and `unreadableKindDispositions` records what a
+          // Kelivo-target archive drops in exchange.
+          'plugins_v1',
         },
         reason:
             'Update KelivoVocabulary with a new frozen constant for a newer '

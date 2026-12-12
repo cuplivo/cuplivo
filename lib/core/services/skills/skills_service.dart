@@ -11,8 +11,8 @@ import '../../../utils/app_directories.dart';
 import '../../database/extension_entity_store.dart';
 import '../../models/assistant.dart';
 import '../../models/skill_record.dart';
+import '../github/github_source.dart';
 import '../recycle/recycle_service.dart';
-import 'github_skill_ref.dart';
 import 'skill.dart';
 import 'skill_archive.dart';
 import 'skill_body_policy.dart';
@@ -441,22 +441,34 @@ class SkillsService extends ChangeNotifier {
 
     await loaded;
     checkCancelled();
-    final ref = GitHubSkillRef.parse(url);
+    final ref = GitHubRef.parse(url);
     onProgress?.call(const SkillImportProgress(SkillImportPhase.resolving));
-    final branch = await _resolveGitHubRef(ref, cancelSignal: cancelSignal);
     checkCancelled();
     final root = await _ensureRoot();
     final staging = await root.createTemp('.import-');
     try {
       final zip = File(p.join(staging.path, 'download.zip'));
-      await _downloadGitHubZip(
+      // The shared downloader owns the repository side: default branch,
+      // codeload, main→master, abort and the size cap. What a skill archive
+      // *means* (SKILL.md, subdir) is decided below, in this service.
+      final bytes = await downloadGitHubZip(
         ref,
-        branch,
-        zip,
-        onProgress: onProgress,
+        maxBytes: kSkillImportMaxBytes,
+        client: _httpClient,
         cancelSignal: cancelSignal,
+        // A skill archive may be 200 MB, so it gets a longer deadline than the
+        // shared default; the transport failures are the same.
+        timeout: const Duration(minutes: 10),
+        onProgress: (progress) => onProgress?.call(
+          SkillImportProgress(
+            SkillImportPhase.downloading,
+            receivedBytes: progress.receivedBytes,
+            totalBytes: progress.totalBytes,
+          ),
+        ),
       );
       checkCancelled();
+      await zip.writeAsBytes(bytes, flush: true);
       return await _importArchive(
         zip,
         staging,
@@ -799,110 +811,4 @@ class SkillsService extends ChangeNotifier {
       record.toJson(),
     );
   }
-
-  Future<String> _resolveGitHubRef(
-    GitHubSkillRef ref, {
-    Future<void>? cancelSignal,
-  }) async {
-    if (ref.ref != null && ref.ref!.isNotEmpty) return ref.ref!;
-    try {
-      final uri = Uri.https(
-        'api.github.com',
-        '/repos/${ref.owner}/${ref.repo}',
-      );
-      final request = http.AbortableRequest(
-        'GET',
-        uri,
-        abortTrigger: cancelSignal,
-      )..headers.addAll(_githubHeaders);
-      final response = await http.Response.fromStream(
-        await _httpClient.send(request),
-      );
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map && decoded['default_branch'] != null) {
-          final branch = decoded['default_branch'].toString().trim();
-          if (branch.isNotEmpty) return branch;
-        }
-      }
-    } on http.RequestAbortedException {
-      rethrow;
-    } catch (e) {
-      debugPrint('GitHub default_branch lookup failed: $e');
-    }
-    return 'main';
-  }
-
-  Future<void> _downloadGitHubZip(
-    GitHubSkillRef ref,
-    String branch,
-    File destination, {
-    ValueChanged<SkillImportProgress>? onProgress,
-    Future<void>? cancelSignal,
-  }) async {
-    Future<http.StreamedResponse> getZip(String resolved) {
-      final uri = Uri.https(
-        'codeload.github.com',
-        '/${ref.owner}/${ref.repo}/zip/$resolved',
-      );
-      final request = http.AbortableRequest(
-        'GET',
-        uri,
-        abortTrigger: cancelSignal,
-      )..headers.addAll(_githubHeaders);
-      return _httpClient.send(request);
-    }
-
-    onProgress?.call(const SkillImportProgress(SkillImportPhase.downloading));
-    var response = await getZip(branch);
-    if (response.statusCode == 404 && ref.ref == null && branch == 'main') {
-      await response.stream.listen(null).cancel();
-      response = await getZip('master');
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      await response.stream.listen(null).cancel();
-      throw HttpException(
-        'GitHub zip download failed (${response.statusCode})',
-        uri: response.request?.url,
-      );
-    }
-    final total = response.contentLength;
-    if (total != null && total > kSkillImportMaxBytes) {
-      await response.stream.listen(null).cancel();
-      throw const FormatException('zip exceeds 200 MB');
-    }
-    var received = 0;
-    final clock = Stopwatch()..start();
-    void report() {
-      onProgress?.call(
-        SkillImportProgress(
-          SkillImportPhase.downloading,
-          receivedBytes: received,
-          totalBytes: total,
-        ),
-      );
-      clock.reset();
-    }
-
-    report();
-    final output = await destination.open(mode: FileMode.write);
-    try {
-      await for (final chunk in response.stream) {
-        received += chunk.length;
-        if (received > kSkillImportMaxBytes) {
-          throw const FormatException('zip exceeds 200 MB');
-        }
-        await output.writeFrom(chunk);
-        if (clock.elapsedMilliseconds >= 100) report();
-      }
-      report();
-    } finally {
-      await output.close();
-    }
-  }
-
-  static const Map<String, String> _githubHeaders = {
-    'User-Agent': 'Cuplivo',
-    'Accept': 'application/vnd.github+json',
-  };
 }

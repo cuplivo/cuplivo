@@ -14,9 +14,15 @@ class SelectionQuickToolbar extends StatelessWidget {
     super.key,
     required this.onQuote,
     required this.onTranslate,
+    this.pluginActions = const <SelectionPluginAction>[],
   });
   final VoidCallback? onQuote;
   final VoidCallback onTranslate;
+
+  /// Actions a plugin contributes to this selection, labelled by the plugin
+  /// itself. Empty for every selection when no plugin asks for the slot, which
+  /// is what keeps the toolbar the width it always was.
+  final List<SelectionPluginAction> pluginActions;
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context)!;
@@ -69,12 +75,36 @@ class SelectionQuickToolbar extends StatelessWidget {
                   label: labels.selectionTranslate,
                 ),
               ),
+              for (final action in pluginActions) ...[
+                Container(
+                  width: 1,
+                  height: 16,
+                  color: context.appColors.hairlineStrong.withValues(
+                    alpha: .16,
+                  ),
+                ),
+                Flexible(
+                  child: _SelectionAction(
+                    onTap: action.onTap,
+                    label: action.label,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// One plugin-contributed action in the selection toolbar.
+class SelectionPluginAction {
+  const SelectionPluginAction({required this.label, required this.onTap});
+
+  /// Shown verbatim: it is the plugin's own name for what it does.
+  final String label;
+  final VoidCallback onTap;
 }
 
 class _SelectionAction extends StatelessWidget {

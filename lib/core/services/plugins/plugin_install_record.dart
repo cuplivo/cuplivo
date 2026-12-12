@@ -1,0 +1,116 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+/// What this device installed, and what it looked like right afterwards.
+///
+/// The one question an update has to answer is "did the user change anything?",
+/// and a folder hash taken at install time answers it: a code folder that still
+/// hashes to [codeHash] was never touched, so replacing it silently loses
+/// nothing. When it differs, the update asks first and the old copy goes to the
+/// recycle bin — the all-or-nothing rule (U-Versioning B): a small system does
+/// not need per-file three-way merges, and a user who edited a plugin is rare.
+///
+/// The record is **device-local**: it describes this installation, not the
+/// plugin, so it never syncs and never enters an archive. `data/` is excluded
+/// from [codeHash] for the same reason — the user's own data changing every day
+/// must not read as "they edited the plugin".
+class PluginInstallRecord {
+  const PluginInstallRecord({
+    required this.source,
+    required this.version,
+    required this.installedAt,
+    required this.codeHash,
+  });
+
+  /// Where the bytes came from: `builtin`, `folder`, `zip` or `github`.
+  /// (`creator` is reserved for the creator-mode tools, which do not exist
+  /// yet.)
+  final String source;
+  final String version;
+  final DateTime installedAt;
+
+  /// Hash of the code files as written — the baseline an update compares to.
+  final String codeHash;
+
+  static const String fileName = '.install.json';
+
+  Map<String, Object?> toJson() => {
+    'source': source,
+    'version': version,
+    'installedAt': installedAt.toUtc().toIso8601String(),
+    'codeHash': codeHash,
+  };
+
+  static PluginInstallRecord? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final source = raw['source'];
+    final version = raw['version'];
+    final installedAt = raw['installedAt'];
+    final codeHash = raw['codeHash'];
+    if (source is! String || version is! String || codeHash is! String) {
+      return null;
+    }
+    return PluginInstallRecord(
+      source: source,
+      version: version,
+      installedAt:
+          DateTime.tryParse(installedAt is String ? installedAt : '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      codeHash: codeHash,
+    );
+  }
+
+  /// The record beside one plugin, or null when it has none (installed before
+  /// this existed, or dropped in by hand).
+  static Future<PluginInstallRecord?> read(Directory pluginDir) async {
+    final file = File(p.join(pluginDir.path, fileName));
+    if (!await file.exists()) return null;
+    try {
+      return fromJson(jsonDecode(await file.readAsString()));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static Future<void> write(Directory pluginDir, PluginInstallRecord record) =>
+      File(
+        p.join(pluginDir.path, fileName),
+      ).writeAsString(jsonEncode(record.toJson()));
+
+  /// The hash of a plugin's code: every file except `data/` and dot-entries.
+  ///
+  /// Sorted `relpath\0digest` lines, as `PluginDirectorySync` hashes a folder —
+  /// the same shape so a person reading two hashes sees the same rule.
+  static Future<String?> codeHashOf(Directory pluginDir) async {
+    if (!await pluginDir.exists()) return null;
+    final digests = <String>[];
+    await for (final entity in pluginDir.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p.posix.joinAll(
+        p.split(p.relative(entity.path, from: pluginDir.path)),
+      );
+      if (_isUserData(relative)) continue;
+      digests.add(
+        '$relative\u0000${sha256.convert(await entity.readAsBytes())}',
+      );
+    }
+    if (digests.isEmpty) return null;
+    digests.sort();
+    return sha256.convert(utf8.encode(digests.join('\n'))).toString();
+  }
+
+  /// True for a path the code hash must ignore: the plugin's own data, and
+  /// anything this device keeps beside it (`.install.json`, `.sync-*` scratch).
+  static bool _isUserData(String relative) {
+    final segments = relative.split('/');
+    if (segments.isEmpty) return true;
+    if (segments.first == 'data') return true;
+    return segments.any((segment) => segment.startsWith('.'));
+  }
+}

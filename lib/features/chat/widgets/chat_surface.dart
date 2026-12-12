@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_theme.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/theme/chat_bubble_style.dart';
 
 import 'frosted/frosted_surface.dart';
@@ -9,20 +11,42 @@ import 'package:Cuplivo/shared/markdown/markdown_surface_scope.dart';
 
 ({ChatMessageBackgroundStyle style, ChatBubbleStyleOverrides overrides})
 _chatSurfaceStyleSelection(BuildContext context, ChatBubbleStyleTarget target) {
+  // Enabled plugins can restyle the bubbles (round U-Bubble). Reading the
+  // revision here is what makes the chat repaint when one applies or is
+  // switched off; the store itself is not persisted.
+  try {
+    context.select<PluginProvider, int>((p) => p.themeRevision);
+  } on ProviderNotFoundException {
+    // No plugin layer in this tree: the app's own settings are the answer.
+  }
+  final plugin = PluginThemeStore.instance?.overridesFor(target);
   try {
     return context.select<
       SettingsProvider,
       ({ChatMessageBackgroundStyle style, ChatBubbleStyleOverrides overrides})
-    >(
-      (s) => (
-        style: s.chatMessageBackgroundStyle,
-        overrides: s.chatBubbleStyleOverridesFor(target),
-      ),
-    );
+    >((s) {
+      final own = s.chatBubbleStyleOverridesFor(target);
+      // A theme needs a surface to paint. If the user never picked one, the
+      // bubble for *this role* draws solid — roles the plugin said nothing
+      // about keep the app's own look, so a plugin that themes only the
+      // assistant never restyles the user's bubbles.
+      final style =
+          s.chatMessageBackgroundStyle ==
+                  ChatMessageBackgroundStyle.defaultStyle &&
+              plugin != null
+          ? ChatMessageBackgroundStyle.solid
+          : s.chatMessageBackgroundStyle;
+      return (
+        style: style,
+        // The user's explicit choice wins field by field; the plugin fills
+        // whatever they left alone.
+        overrides: own.withFallback(plugin ?? const ChatBubbleStyleOverrides()),
+      );
+    });
   } on ProviderNotFoundException {
     return (
       style: ChatMessageBackgroundStyle.defaultStyle,
-      overrides: const ChatBubbleStyleOverrides(),
+      overrides: plugin ?? const ChatBubbleStyleOverrides(),
     );
   }
 }

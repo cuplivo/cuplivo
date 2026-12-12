@@ -5,6 +5,7 @@
 // passes just as well on a widget that never renders.
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
@@ -22,6 +23,7 @@ import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/ios_text_button.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -383,6 +385,75 @@ void main() {
       button.onPressed,
       isNull,
       reason: 'a second press has nothing left to cancel',
+    );
+  });
+
+  testWidgets('rest: the action slot and the row paint the same tint', (
+    tester,
+  ) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.peers = [_peer(provider.peerId)];
+
+    // A phone-width row, sampled at one pixel ratio so one sample is one pixel.
+    tester.view.physicalSize = const Size(360, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(
+      app(
+        _host(
+          RepaintBoundary(
+            key: boundaryKey,
+            // The drawer's own surface. The row's tint is translucent, so the
+            // defect is a *composited* difference: painting it over transparency
+            // would let the two regions differ in alpha rather than in colour.
+            child: ColoredBox(
+              color: const Color(0xFFFEFBFF),
+              child: SyncSidebarEntrySlot(
+                enabled: true,
+                desktop: false,
+                onOpen: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final boundary =
+        boundaryKey.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
+    expect(boundary.debugNeedsPaint, isFalse);
+    final image = await tester.runAsync(() => boundary.toImage());
+    final bytes = await tester.runAsync(
+      () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+    );
+    final width = image!.width;
+    final height = image.height;
+
+    Color sample(int x, int y) {
+      final offset = (y * width + x) * 4;
+      return Color.fromARGB(
+        bytes!.getUint8(offset + 3),
+        bytes.getUint8(offset),
+        bytes.getUint8(offset + 1),
+        bytes.getUint8(offset + 2),
+      );
+    }
+
+    // One row, two regions: the tappable row and the action slot. y=6 sits above
+    // both the text and the top hairline, so what is sampled is surface only.
+    expect(height, greaterThan(10));
+    final row = sample(24, 6);
+    final action = sample(width - 24, 6);
+    expect(
+      action,
+      row,
+      reason:
+          'the entry is one surface: the action slot must not sit on a second '
+          'wash of the row tint — that seam is the reported colour break',
     );
   });
 }

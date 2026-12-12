@@ -4,8 +4,13 @@ import 'package:Cuplivo/features/coding_agent/widgets/agent_timeline_row_view.da
 import 'package:Cuplivo/features/coding_agent/widgets/tool_card_view.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
+
+import '../../support/business_test_harness.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 
 TimelineEntry _entry(AgentTimelineItem item, {int seq = 1}) => TimelineEntry(
   provider: 'fake-acp',
@@ -24,17 +29,22 @@ Future<AppLocalizations> _pumpRow(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final settings = SettingsProvider(createBusinessTestPreferences());
+  await settings.loaded;
   await tester.pumpWidget(
-    MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => AppSnackBarOverlay(child: child!),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: AgentTimelineRowView(
-            entry: _entry(item),
-            streaming: streaming,
+    ChangeNotifierProvider<SettingsProvider>.value(
+      value: settings,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => AppSnackBarOverlay(child: child!),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AgentTimelineRowView(
+              entry: _entry(item),
+              streaming: streaming,
+            ),
           ),
         ),
       ),

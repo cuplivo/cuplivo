@@ -192,7 +192,7 @@ Future<void> until(
 }) async {
   for (var i = 0; i < maxTurns; i++) {
     if (condition()) return;
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 1));
   }
   fail('timed out waiting for: $what');
 }

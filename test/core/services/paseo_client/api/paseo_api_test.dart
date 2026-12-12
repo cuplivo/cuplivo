@@ -151,15 +151,23 @@ void main() {
       var calls = 0;
       final future = h.api.awaitProvidersReady(
         providers: {'fake-acp'},
-        timeout: const Duration(seconds: 5),
+        timeout: const Duration(seconds: 30),
         pollInterval: const Duration(milliseconds: 1),
       );
-      // Answer successive snapshot requests until ready.
-      for (var i = 0; i < 10; i++) {
-        await pump();
+      // Answer successive snapshot requests by index until ready. The
+      // third answer is ready; index-based answering means a slow
+      // polling loop under CI load cannot re-answer a spent requestId
+      // and stall until the timeout (the fixed-pump version did).
+      var answered = 0;
+      for (var guard = 0; guard < 200; guard++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        final sent = h.transport.sentOfType('get_providers_snapshot_request');
+        if (sent.length <= answered) continue;
+        answered = sent.length;
         calls++;
         final ready = calls >= 3;
-        h.respondPayload(
+        h.transport.respondToRequestAt(
+          answered - 1,
           'get_providers_snapshot_request',
           'get_providers_snapshot_response',
           (id) => <String, dynamic>{
@@ -171,7 +179,6 @@ void main() {
             ],
           },
         );
-        await pump();
         if (ready) break;
       }
       final rows = await future;

@@ -36,15 +36,17 @@ Cuplivo goes beyond chat. Models can search the web, call MCP servers, follow sk
 
 Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
 
-## ✨ What's new in 5.1
+## ✨ What's new in 6.0
 
-- **Re-based on Kelivo v1.3.8** — everything upstream has shipped since v1.3.7 arrives together: a studio for image and video creation, token statistics rebuilt, image generation inside the chat, translation targets the user manages, and Markdown performance work.
-- **Image generation is upstream's now** — a text model calls `generate_image`, and the picture is drawn on the line the call sits on, replacing Cuplivo's own implementation.
-- **Your own translation target list** — reorder, add and remove, and define custom languages, replacing Cuplivo's own implementation.
+- **Sync has one transport now: tailcat** — every device syncs through the embedded tailcat WireGuard tunnel, on the same network or not: direct peer-to-peer when NAT traversal succeeds, Tailscale's public DERP relays otherwise, with no account and no port forwarding. The LAN Sync / Remote Sync split, the mode selector and the experimental label are gone.
+- **Upgrading is breaking: protocol 12, and every device pairs again** — both ends must be on this build before syncing, and existing pairings do not carry over, because the old LAN transport never stored a tailcat address. A device's tailcat address is shown only in the pairing dialog.
+- **Sync is visible while it runs** — a resident row under the conversation list names one paired device, shows the tunnel's measured path latency, and offers sync now or cancel; either side can stop a session without the other reporting a failure; and every session records a start and an end in the log viewer's Sync tab.
+- **A group chat runs a round instead of a roll call** — the director picks any member at any step, the reply cap is the group's own setting, and a message sent during a round interrupts it at the reply boundary and opens the next one.
+- **The remote DeepSeek Harness behaves like an assistant** — its status surfaces show link quality and path, the WebUI stays alive across visits, and DSH new-window actions open in-app.
 
-> **Sync has changed after 5.1.** LAN sync and the experimental remote sync are replaced by a single tailcat transport: protocol 12, every device updated together, and pairings made again. See the [changelog](CHANGELOG.md) and [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
+> **The iOS build is back.** v5.1.0 shipped without one. See the [changelog](CHANGELOG.md) and [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
 
-The [changelog](CHANGELOG.md) carries 5.0 and everything before it.
+The [changelog](CHANGELOG.md) carries 5.1 and everything before it.
 
 ## ✨ Since 4.0
 

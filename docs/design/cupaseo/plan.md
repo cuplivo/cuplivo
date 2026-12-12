@@ -1,6 +1,6 @@
 # Cupaseo：把 Paseo 内嵌进 Cuplivo（计划文档）
 
-> 状态：**P0 已完成（2026-12-11），P1 协议层已收官（真实 daemon 集成全绿 + 契约测试 + 0.20.2↔0.20.3 差异审计，见 `p1-protocol-notes.md` §11），待 P2**。P0 交付：`p0-spike.md`（X25519/Noise）、`p0-daemon-integration.md`（真实 daemon CI 方案）、`p0-callsite-table.md`（47 处调用点分类）、`p0-kelivo-disposition.md`（Kelivo 处置结论）、§7 矩阵冻结、ADR `docs/adr/0023-paseo-client.md`。
+> 状态：P0、P1、P2、P3 已完成，**待 P4**。P3 交付：只读工作台（目录/订阅/10 条目渲染/工具展示模型双适配器，见 `p3-workbench-design.md`）；ARB 新增 27 键（指纹 6420 全绿）。P2 交付：host 助手行 + 配对页 + 连接生命周期。P1 交付：协议层全套（真实 daemon 集成全绿 + 契约测试 + 0.20.2↔0.20.3 差异审计，见 `p1-protocol-notes.md` §11）。P0 交付：`p0-spike.md`（X25519/Noise）、`p0-daemon-integration.md`（真实 daemon CI 方案）、`p0-callsite-table.md`（47 处调用点分类）、`p0-kelivo-disposition.md`（Kelivo 处置结论）、§7 矩阵冻结、ADR `docs/adr/0023-paseo-client.md`。
 > 分支：`feat/cupaseo`（基线 `142813f39`，Cuplivo 5.1.0+14）。
 > 参照物：`ref/paseo`（Paseo 0.20.3 线，Apache-2.0；§3.3 钉死的连接代际仍为 0.20.2，跟版与否在 P1 契约测试时确认）。`ref/paseo/paseo-code-reuse.md` 是面向 DSH 插件的旧结论，本文只借其中"复用 daemon、不拆 provider 层"这一条。
 

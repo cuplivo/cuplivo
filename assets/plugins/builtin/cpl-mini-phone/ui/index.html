@@ -14,7 +14,7 @@
     --primary:var(--cpl-primary,#4f8cff);--error:var(--cpl-error,#f87171);
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%}
+  html,body{margin:0;height:100%;overflow:hidden}
   body{
     /* A phone in the middle of the window, not a phone stretched across it:
        the surround is a neutral mix of the app's own two surfaces. */
@@ -23,15 +23,31 @@
     font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
     color:var(--fg);
   }
+  /* The phone keeps its 390x844 layout at every window size; fit() scales the
+     whole box down, so text never gets squashed by max-height. */
+  .stage{position:relative;width:390px;height:844px;flex:0 0 auto}
   .phone{
-    position:relative;width:390px;height:844px;max-width:100vw;max-height:100vh;
+    position:relative;width:390px;height:844px;transform-origin:top left;
     background:var(--bg);border:1px solid var(--line);border-radius:34px;
     overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);
   }
-  .status{height:34px;display:flex;align-items:center;justify-content:space-between;
-    padding:0 20px;font-size:11px;color:var(--sec)}
-  .screen{position:absolute;inset:0;display:flex;flex-direction:column;
-    padding-bottom:10px;opacity:0;pointer-events:none;transition:opacity .18s ease}
+  .status{height:40px;position:relative;z-index:2;display:flex;align-items:center;
+    justify-content:space-between;padding:0 20px;font-size:11px;color:var(--sec)}
+  .status .sys{display:flex;align-items:center;gap:7px}
+  .signal{display:flex;align-items:flex-end;gap:2px;height:11px}
+  .signal i{display:block;width:3px;border-radius:1px;background:var(--fg)}
+  .signal i:nth-child(1){height:4px}
+  .signal i:nth-child(2){height:6px}
+  .signal i:nth-child(3){height:8px}
+  .signal i:nth-child(4){height:11px}
+  .battery{position:relative;width:22px;height:11px;border:1px solid var(--fg);
+    border-radius:3px;padding:1px}
+  .battery::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;
+    background:var(--fg);border-radius:0 1px 1px 0}
+  .battery i{display:block;width:70%;height:100%;background:var(--fg);border-radius:1px}
+  .screen{position:absolute;left:0;right:0;top:40px;bottom:0;display:flex;
+    flex-direction:column;padding-bottom:10px;opacity:0;pointer-events:none;
+    transition:opacity .18s ease}
   .screen.on{opacity:1;pointer-events:auto}
   /* — lock — */
   #lock{justify-content:center;align-items:center;gap:6px;text-align:center}
@@ -77,15 +93,17 @@
     padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .18s ease,transform .18s ease;
     pointer-events:none;white-space:nowrap}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-  @media (max-width:430px){
-    .phone{width:100vw;height:100vh;border-radius:0;border:0;box-shadow:none}
-    body{background:var(--bg)}
-  }
 </style>
 </head>
 <body>
+<div class="stage">
 <div class="phone">
-  <div class="status"><span id="clock">--:--</span><span>◍</span></div>
+  <div class="status"><span id="clock">--:--</span>
+    <span class="sys" aria-label="信号与电池">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="battery"><i></i></span>
+    </span>
+  </div>
 
   <section class="screen on" id="lock">
     <div class="time" id="lockTime">--:--</div>
@@ -95,7 +113,7 @@
   </section>
 
   <section class="screen" id="home">
-    <div class="top"><span id="homeDate">—</span><span id="homeTime">--:--</span></div>
+    <div class="top"><span id="homeDate">—</span></div>
     <div class="grid">
       <div class="tile" data-app="clock"><div class="glyph">◷</div><div class="name">时钟</div></div>
       <div class="tile" data-app="notes"><div class="glyph">✎</div><div class="name">便签</div></div>
@@ -118,6 +136,7 @@
 
   <div class="toast" id="toast"></div>
 </div>
+</div>
 
 <script>
 (function () {
@@ -127,6 +146,27 @@
   var offset = 0;
   var toastTimer = null;
   var notes = [];
+
+  // The phone is designed at 390x844. Scale that fixed box to the window
+  // instead of letting CSS squeeze its height, which made rows overlap.
+  function fit() {
+    var scale = Math.min(
+      (window.innerWidth - 24) / 390,
+      (window.innerHeight - 24) / 844,
+      1
+    );
+    scale = Math.max(0.35, scale);
+    var stage = document.querySelector('.stage');
+    var phone = document.querySelector('.phone');
+    stage.style.width = (390 * scale) + 'px';
+    stage.style.height = (844 * scale) + 'px';
+    phone.style.transform = 'scale(' + scale + ')';
+  }
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) {
+    new ResizeObserver(fit).observe(document.body);
+  }
+  fit();
 
   var COPY = {
     zh: {
@@ -181,7 +221,6 @@
     var t = hhmm();
     document.getElementById('clock').textContent = t;
     document.getElementById('lockTime').textContent = t;
-    document.getElementById('homeTime').textContent = t;
     document.getElementById('lockDate').textContent = dateLine();
     document.getElementById('homeDate').textContent = dateLine();
     document.getElementById('greeting').textContent =

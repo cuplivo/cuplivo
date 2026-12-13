@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/features/plugins/creator/plugin_creator_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PluginManifest manifestWith(List<String> capabilities) {
@@ -53,6 +54,39 @@ void main() {
       log: (_) {},
     );
   }
+
+  test('the creator prompt matches the gate served and frozen kinds', () {
+    // The prompt must not tell a model that an implemented capability is
+    // missing, nor promise a frozen kind. Both sides come from the gate itself,
+    // so adding a kind without touching the prompt turns this red.
+    final gate = gateFor(PluginCapabilities.all.toList());
+    final prompt = defaultPluginCreatorPrompt;
+    final neverStart = prompt.indexOf('Never use:');
+    expect(neverStart, greaterThan(0));
+    final neverEnd = prompt.indexOf('\n- ', neverStart + 1);
+    final beforeNever = prompt.substring(0, neverStart);
+    final neverSection = prompt.substring(neverStart, neverEnd);
+
+    for (final kind in gate.implementedKinds) {
+      expect(
+        prompt.contains(kind),
+        isTrue,
+        reason: 'default prompt does not mention implemented kind $kind',
+      );
+    }
+    for (final kind in gate.todoKinds) {
+      expect(
+        beforeNever.contains(kind),
+        isFalse,
+        reason: 'default prompt promises frozen kind $kind',
+      );
+      expect(
+        neverSection.contains(kind),
+        isTrue,
+        reason: 'default prompt does not warn about frozen kind $kind',
+      );
+    }
+  });
 
   test('log needs no grant', () async {
     final result = await gateFor(

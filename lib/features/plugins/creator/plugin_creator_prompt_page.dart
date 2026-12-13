@@ -118,20 +118,6 @@ class _PluginCreatorPromptEditorState extends State<PluginCreatorPromptEditor> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: l10n.pluginCreatorPromptReset,
-                onPressed: _busy ? null : _reset,
-                icon: const Icon(Lucide.RotateCcw, size: 18),
-              ),
-              IconButton(
-                tooltip: l10n.pluginCreatorPromptSave,
-                onPressed: _busy ? null : _save,
-                icon: Icon(
-                  Lucide.Check,
-                  size: 19,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
               if (widget.desktopDialog)
                 IconButton(
                   tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -169,6 +155,20 @@ class _PluginCreatorPromptEditorState extends State<PluginCreatorPromptEditor> {
           ),
         ),
         const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: _busy ? null : _reset,
+              child: Text(l10n.pluginCreatorPromptReset),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              child: Text(l10n.pluginCreatorPromptSave),
+            ),
+          ],
+        ),
       ],
     );
   }

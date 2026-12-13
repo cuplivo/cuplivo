@@ -87,8 +87,10 @@ void main() {
     expect(defaultPluginCreatorPrompt, contains('http'));
     expect(
       defaultPluginCreatorPrompt,
-      contains('This build does not offer chat.read or events.'),
+      isNot(contains('This build does not offer chat.read or events.')),
     );
+    expect(defaultPluginCreatorPrompt, contains('events.subscribe'));
+    expect(defaultPluginCreatorPrompt, contains('chat.read'));
     expect(defaultPluginCreatorPrompt, isNot(contains('selection.actions')));
   });
 

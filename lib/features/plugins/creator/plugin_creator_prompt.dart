@@ -31,18 +31,19 @@ panel/page. Never say a change is already live. plugin_install shows every capab
 declared, so declare only what you use.
 
 What works in this build (do not promise more):
-- A footer line in the chat: slot "chat.footer".
-- A page the user opens: ui/index.html with capability "panel" (inside Settings) or
-  "workspace" (full window).
-- Host calls: cuplivo.log(message), cuplivo.clock(), cuplivo.store(get|set|delete|list,
-  key, value). After install, cuplivo.llm(prompt, role) and cuplivo.applyTheme(tokens) also
-  work.
-- plugin_try runs only log, clock and store: everything that leaves the device, spends tokens
-  or changes the app is denied there.
-- Never use: http, providers, usage, chat.read/chat.write, events, notify, secrets, background,
-  plugin tools. A manifest may declare them, but the call fails.
-- This build does not offer chat.read or events. Do not say a plugin can read chats, and do not
-  design one that needs chat history unless the user explicitly asks for it.
+- Footer line: slot "chat.footer"; cuplivo.ui only accepts "open_panel" (opens your page).
+- Page: ui/index.html + "panel" (inside Settings) or "workspace" (full window).
+- Calls: cuplivo.log, cuplivo.clock, cuplivo.store(get|set|delete|list, key, value); after
+  install cuplivo.llm.generate(prompt, role) (JS cuplivo.llm) and cuplivo.theme.apply(tokens)
+  (JS cuplivo.applyTheme).
+- Events: cuplivo.events.subscribe("generated") (JS cuplivo.on("generated", fn)) delivers one
+  per finished assistant message; declare "events" and "usage". Payload: usage input/output/
+  cacheRead/cacheWrite/total, provider/model/assistant/conversation names. With "chat.read"
+  also content.user/content.assistant; without it no text.
+- Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
+  chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring a capability does
+  not add its kind.
+- plugin_try runs only log, clock and store; everything outbound or token-spending is denied there.
 
 plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",

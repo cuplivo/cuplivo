@@ -11,11 +11,19 @@ typedef PluginCallHandler =
 
 /// A single kind a plugin can reach, and the capability it needs.
 final class PluginOperation {
-  const PluginOperation(this.capability, this.handler);
+  const PluginOperation(
+    this.capability,
+    this.handler, {
+    this.implemented = true,
+  });
 
   /// `null` for calls that need no grant (`log`, `clock`).
   final String? capability;
   final PluginCallHandler handler;
+
+  /// False for a frozen kind whose handler only answers `not implemented yet`.
+  /// The creator prompt guard reads this flag instead of guessing from a name.
+  final bool implemented;
 }
 
 /// The one place a plugin call is answered (I4).
@@ -110,7 +118,7 @@ class PluginCapabilityGate {
       };
     }),
     'store': PluginOperation(PluginCapabilities.storage, _storeCall),
-    'http': PluginOperation(PluginCapabilities.http, _todo('http')),
+    'http': _todoOperation(PluginCapabilities.http, 'http'),
     // The generic channel the prelude already exposes as `cuplivo.ui(action,
     // payload)`. Every action it accepts is a door the plugin can knock on, so
     // the list is short and named.
@@ -132,19 +140,16 @@ class PluginCapabilityGate {
         'error': 'unknown ui action: $action',
       };
     }),
-    'ui.footer': PluginOperation(PluginCapabilities.footer, _todo('ui.footer')),
-    'providers.list': PluginOperation(
+    'ui.footer': _todoOperation(PluginCapabilities.footer, 'ui.footer'),
+    'providers.list': _todoOperation(
       PluginCapabilities.providers,
-      _todo('providers.list'),
+      'providers.list',
     ),
-    'providers.balance': PluginOperation(
+    'providers.balance': _todoOperation(
       PluginCapabilities.providers,
-      _todo('providers.balance'),
+      'providers.balance',
     ),
-    'usage.summary': PluginOperation(
-      PluginCapabilities.usage,
-      _todo('usage.summary'),
-    ),
+    'usage.summary': _todoOperation(PluginCapabilities.usage, 'usage.summary'),
     // The first capability that spends the user's tokens: one prompt in, one
     // answer out, on the model the user bound to the role the plugin names.
     'llm.generate': PluginOperation(PluginCapabilities.llm, (payload) async {
@@ -187,17 +192,11 @@ class PluginCapabilityGate {
 
     // Frozen in round 4+5; the Lua side is added next, the gate is here first so
     // nothing else can start answering these kinds in the meantime.
-    'chat.count': PluginOperation(
-      PluginCapabilities.chatRead,
-      _todo('chat.count'),
-    ),
-    'chat.send': PluginOperation(
+    'chat.count': _todoOperation(PluginCapabilities.chatRead, 'chat.count'),
+    'chat.send': _todoOperation(PluginCapabilities.chatWrite, 'chat.send'),
+    'chat.rewrite': _todoOperation(
       PluginCapabilities.chatWrite,
-      _todo('chat.send'),
-    ),
-    'chat.rewrite': PluginOperation(
-      PluginCapabilities.chatWrite,
-      _todo('chat.rewrite'),
+      'chat.rewrite',
     ),
     'events.subscribe': PluginOperation(PluginCapabilities.events, (
       payload,
@@ -223,18 +222,9 @@ class PluginCapabilityGate {
         },
       };
     }),
-    'notify.show': PluginOperation(
-      PluginCapabilities.notify,
-      _todo('notify.show'),
-    ),
-    'secret.has': PluginOperation(
-      PluginCapabilities.secrets,
-      _todo('secret.has'),
-    ),
-    'secret.set': PluginOperation(
-      PluginCapabilities.secrets,
-      _todo('secret.set'),
-    ),
+    'notify.show': _todoOperation(PluginCapabilities.notify, 'notify.show'),
+    'secret.has': _todoOperation(PluginCapabilities.secrets, 'secret.has'),
+    'secret.set': _todoOperation(PluginCapabilities.secrets, 'secret.set'),
     'theme.apply': PluginOperation(PluginCapabilities.theme, (payload) async {
       final tokens = payload['tokens'];
       if (tokens is! Map) {
@@ -261,6 +251,18 @@ class PluginCapabilityGate {
       }
       return <String, Object?>{'ok': true, 'result': true};
     }),
+  };
+
+  /// The kinds a creator prompt may promise: everything whose handler is real.
+  Set<String> get implementedKinds => <String>{
+    for (final entry in operations.entries)
+      if (entry.value.implemented) entry.key,
+  };
+
+  /// The frozen kinds whose handler answers `not implemented yet`.
+  Set<String> get todoKinds => <String>{
+    for (final entry in operations.entries)
+      if (!entry.value.implemented) entry.key,
   };
 
   /// Answers one `cuplivo.host_call`. Never throws for a plugin-side reason.
@@ -330,6 +332,10 @@ class PluginCapabilityGate {
       throw const FormatException('store needs a key');
     }
     return key;
+  }
+
+  static PluginOperation _todoOperation(String capability, String kind) {
+    return PluginOperation(capability, _todo(kind), implemented: false);
   }
 
   static PluginCallHandler _todo(String kind) {

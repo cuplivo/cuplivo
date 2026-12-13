@@ -2882,11 +2882,10 @@ class SyncEngine implements SyncServerHandler {
     );
     // The response batch carries this side's blob manifest for exactly what it
     // is sending, so the initiator can pull the same way this device just did.
-    final responseAssets = await dataPlane.buildBlobManifest(
+    final responseAssets = await _advertiseBlobs(
       subtrees: outgoing,
       business: businessRead.payload,
     );
-    _rememberPublished(responseAssets);
     // Workspace content, this side of the fetch beat (slice 18). The walk is
     // fresh here — after the push beat's own transfers landed — because this
     // table is what tells the initiator what this device now holds: a stale one
@@ -4342,16 +4341,15 @@ class SyncEngine implements SyncServerHandler {
     return file;
   }
 
-  /// Builds the blob manifest a push is about to advertise, and records what it
-  /// names — one step, because the two are one promise.
+  /// Builds the blob manifest one advertisement is about to name, and records
+  /// what it names — one step, because the two are one promise.
   ///
-  /// A push advertises a hash the peer is then expected to pull from this
-  /// device, and the pull is answered out of [_publishedBlobs]. Building the
-  /// manifest without remembering it is therefore a 404 the sender itself
-  /// caused: the peer records the miss and asks again next session, by which
-  /// time the advertisement is gone. Both push paths go through here — the page
-  /// loop and the empty-push first beat — so the second one cannot be written
-  /// without the call again.
+  /// Every advertisement this device makes goes through here: the page loop, the
+  /// empty-push first beat, and the fetch response. What it names the peer is
+  /// then expected to pull, and those pulls are answered out of
+  /// [_publishedBlobs] — so a manifest built without being remembered is a 404
+  /// this device caused, and the peer records the miss and asks again next
+  /// session, by which time the advertisement is gone.
   ///
   /// The empty-push branch is where that defect cost a file outright: a push
   /// whose only payload is a business row (a chat background is one) has no
@@ -4416,15 +4414,19 @@ class SyncEngine implements SyncServerHandler {
 
   /// The local file this device can serve for [contentHash], or null.
   ///
-  /// Shared by the `GET` route (through [handleFetchBlob]) and by this device's
-  /// own push of a blob the peer asked for, so a pushed blob is exactly the one
-  /// a fetch would have received.
+  /// One authority for both readers: the same resolution a `GET` consults
+  /// (through [handleFetchBlob]), plus the entry's key, which only a push
+  /// carries.
   ///
-  /// [key] is the URI a file entry was advertised at. Only a push has one — the
-  /// `GET` route is a bare hash — which is why a blob still owed from an earlier
-  /// launch is resolved here and not on the fetch path: the published map is
-  /// memory, `stop()` clears it, and for a file blob nothing durable records
-  /// which local path a hash came from. The URI is what the entry keeps.
+  /// [key] is the URI a file entry was advertised at. The `GET` route is a bare
+  /// hash and stays that way on purpose: a fetch names content, and letting a
+  /// peer-supplied path into that resolution would be a capability the route
+  /// does not need. A push is this device answering an entry the peer still owes
+  /// from an earlier session, and what that entry keeps is the URI — the
+  /// published map is memory that `stop()` clears, and for a file blob nothing
+  /// durable records which local path a hash came from. So the key is honoured
+  /// here, gated by the managed-root allowlist, and it is the reason a retry
+  /// after a relaunch resolves at all.
   Future<File?> _servableBlob(String contentHash, {String? key}) async {
     final published = _publishedBlobs[contentHash];
     if (published != null && await published.exists()) return published;

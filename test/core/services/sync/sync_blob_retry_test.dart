@@ -11,9 +11,10 @@
 //    `checkpoint.pendingBlobs` and asks again every session, but nothing
 //    durable records which local path that hash came from, so the ask has to
 //    be resolved through the URI the entry still carries;
-//  * and the guard on that resolution: the file at the URI has to still hash to
-//    the requested value, or the entry stays owed instead of landing content
-//    nobody asked for.
+//  * and the two guards on that resolution: the file at the URI has to still
+//    hash to the requested value, and the URI has to name a root the blob plane
+//    may serve — otherwise the entry stays owed instead of landing content
+//    nobody asked for, or a path the peer was never entitled to name.
 //
 // The harness is the one `sync_engine_integration_test.dart` uses: two real
 // databases, two engines, real loopback sockets, and only the tailcat tunnel
@@ -54,8 +55,9 @@ import 'sync_test_support.dart'
 /// be the one that failed — so it is recorded rather than inferred.
 typedef _ManifestCall = ({int subtrees, int entities, int entries});
 
-/// The real data plane, with the two observations this file cannot make from
-/// outside: every push manifest it built, and a one-shot fault seam.
+/// The real data plane, with the observations this file cannot make from
+/// outside: every manifest it built, every keyless resolution that fell through
+/// to the durable asset registry, and a one-shot fault seam.
 class _RecordingPlane extends SyncDataPlane {
   _RecordingPlane({
     required super.repository,
@@ -66,10 +68,17 @@ class _RecordingPlane extends SyncDataPlane {
     super.workspaceContent,
     required super.blobPathResolver,
     this.manifestCalls,
+    this.registryLookups,
     this.vanish,
   });
 
   final List<_ManifestCall>? manifestCalls;
+
+  /// Hashes whose resolution reached the durable asset registry. Only a keyless
+  /// resolution gets that far — the `GET` route — because a push resolves
+  /// through the entry's key and returns before it. So this is how the suite
+  /// sees the peer's own pull being attempted, and answered with nothing.
+  final List<String>? registryLookups;
 
   /// Runs once, after a manifest that advertises something has been built and
   /// before any of it can be served — the "advertised, never landed" state a
@@ -97,6 +106,12 @@ class _RecordingPlane extends SyncDataPlane {
       if (fault != null) await fault();
     }
     return entries;
+  }
+
+  @override
+  Future<File?> assetFileForContentHash(String contentHash) {
+    registryLookups?.add(contentHash);
+    return super.assetFileForContentHash(contentHash);
   }
 }
 
@@ -130,6 +145,10 @@ class _Side {
 
   /// Every push manifest this side built, in order.
   final List<_ManifestCall> manifestCalls = [];
+
+  /// Every hash whose resolution reached this side's durable asset registry —
+  /// i.e. every keyless `GET` for a blob this device was asked to serve.
+  final List<String> registryLookups = [];
 
   String? resolveBlob(String uri) {
     const prefix = 'kelivo-file:///';
@@ -179,6 +198,7 @@ class _Side {
       workspaceContent: workspaceContent,
       blobPathResolver: resolveBlob,
       manifestCalls: manifestCalls,
+      registryLookups: registryLookups,
       vanish: vanishBlob,
     );
     await _bindAndStart();
@@ -518,6 +538,12 @@ void main() {
       await _writeBlob(a, 'images/bg.png', content);
       await a.restartEngine();
       a.manifestCalls.clear();
+      a.registryLookups.clear();
+      expect(
+        await _owed(b, a.identity.deviceId, background),
+        isNotNull,
+        reason: 'the entry is still owed going into the retry session',
+      );
 
       final second = await a.engine.syncWithPeer(await a.peer(b));
       expect(second.success, isTrue, reason: second.summary);
@@ -526,6 +552,18 @@ void main() {
         0,
         reason:
             'nothing was re-advertised: the retry came from the debt itself',
+      );
+      // The sequence, before the claim that it ended well: the receiver pulled
+      // by hash first, and that keyless resolution is the only one that reaches
+      // the durable registry — a push resolves through its key and returns
+      // before it. One lookup means one failed `GET`, and it happened before
+      // the file landed.
+      expect(
+        a.registryLookups,
+        [hash],
+        reason:
+            'the receiver pulled by hash and the sender had nothing to answer '
+            'it with — the GET failed before the acknowledgement asked',
       );
       expect(
         second.summary,
@@ -630,4 +668,97 @@ void main() {
       expect(await _owed(b, a.identity.deviceId, background), isNull);
     },
   );
+
+  test('a requested URI outside the managed roots is never served', () async {
+    // The new resolution turns a peer-supplied URI into a local path, so its
+    // allowlist has to be load-bearing. `drafts/` is not a root the blob plane
+    // may serve, and the entry asks for content whose hash really is the
+    // file's — so nothing but the root check can refuse it. The allowed entry
+    // beside it is the control: same push, same hash condition, only the root
+    // differs.
+    final (a, b) = await pair();
+    await _writeBlob(a, 'images/ok.png', _blobContent());
+    await _writeBlob(a, 'drafts/scratch.png', _blobContent(byte: 9));
+
+    final allowed = SyncBlobEntry(
+      kind: SyncBlobEntry.kindFile,
+      key: 'kelivo-file:///images/ok.png',
+      contentHash: (await _blobHash(a, 'images/ok.png'))!,
+      byteSize: _blobContent().length,
+    );
+    final refused = SyncBlobEntry(
+      kind: SyncBlobEntry.kindFile,
+      key: 'kelivo-file:///drafts/scratch.png',
+      contentHash: (await _blobHash(a, 'drafts/scratch.png'))!,
+      byteSize: _blobContent().length,
+    );
+
+    // The only way a peer can raise this debt is by naming the URI itself:
+    // the manifest builder never advertises a root it may not serve. Which is
+    // exactly why the push path has to check on its own.
+    final checkpoint = await b.store.loadCheckpoint(a.identity.deviceId);
+    await b.store.saveCheckpoint(
+      a.identity.deviceId,
+      SyncCheckpoint(
+        checkpoint.conversations,
+        entities: checkpoint.entities,
+        preferences: checkpoint.preferences,
+        pendingBlobs: {allowed.target: allowed, refused.target: refused},
+        skillHashes: checkpoint.skillHashes,
+        workspaceFiles: checkpoint.workspaceFiles,
+        unappliedConversations: checkpoint.unappliedConversations,
+        unappliedBusiness: checkpoint.unappliedBusiness,
+        peerEpoch: checkpoint.peerEpoch,
+      ),
+    );
+
+    a.registryLookups.clear();
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+    expect(report.success, isTrue, reason: report.summary);
+    expect(
+      report.summary,
+      contains('blobs pushed 1'),
+      reason: 'the allowed entry was served, so the push path itself works',
+    );
+    expect(
+      report.summary,
+      contains('blob pushes failed 1'),
+      reason: 'the entry outside the managed roots was refused',
+    );
+    // The refusal is this device's, and not only the receiver's placement rule
+    // — that is the half that matters: a root it may not serve must never
+    // become a path it reads. Each pending entry is pulled once, and a keyless
+    // resolution reaches the registry; only the refused entry's own push
+    // reached it again, because the allowed one returned at its key.
+    expect(
+      a.registryLookups.where((h) => h == refused.contentHash).length,
+      2,
+      reason:
+          'the peer pulled the refused hash and this device then fell back '
+          'past its own root check for it',
+    );
+    expect(
+      a.registryLookups.where((h) => h == allowed.contentHash).length,
+      1,
+      reason:
+          "the allowed entry's push resolved at the key, so only the peer's "
+          'pull reached the registry',
+    );
+    expect(
+      await _blobBytes(b, 'images/ok.png'),
+      _blobContent(),
+      reason: 'the allowed sibling landed',
+    );
+    expect(
+      await _blobBytes(b, 'drafts/scratch.png'),
+      isNull,
+      reason: 'a root the blob plane may not serve is never resolved',
+    );
+    expect(
+      await _owed(b, a.identity.deviceId, refused.key),
+      isNotNull,
+      reason: 'refused, not settled: the entry stays owed',
+    );
+    expect(await _owed(b, a.identity.deviceId, allowed.key), isNull);
+  });
 }

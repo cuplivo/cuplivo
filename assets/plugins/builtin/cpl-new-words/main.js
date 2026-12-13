@@ -142,10 +142,6 @@ function parseDefinition(answer) {
   return { meaning: meaning, origin: origin };
 }
 
-function quote(text) {
-  return String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-}
-
 function confirmSurface(word, reviews, hint) {
   var gap = nextGap(reviews || 0);
   var when = gap === 0 ? '现在就可以复习' : (gap ? gap + ' 天后再见' : '已掌握');
@@ -173,24 +169,60 @@ function confirmSurface(word, reviews, hint) {
   return lines.join('\n');
 }
 
-async function render(slot, inputs) {
-  var clock = await cuplivo.clock();
-  var today = clock.localDate || '';
-  inputs = inputs || {};
-
-  if (slot === 'selection.actions') {
-    var stored = await remember(inputs.text, today, clock.epochMs);
-    if (stored === null) {
-      return 'root = Text(text="没有可保存的文字", variant="caption", tone="warning")';
-    }
-    var hint = await defineWithModel(stored.word, inputs.text || '');
-    return confirmSurface(stored.word, stored.reviews, hint);
+function originSurface(word, hint) {
+  var lines = [];
+  var names = [];
+  function add(source) {
+    var name = 'n' + names.length;
+    names.push(name);
+    lines.push(name + ' = ' + source);
+    return name;
   }
+  add('Text(text="' + quote(word) + '", variant="title")');
+  if (hint && hint.origin) {
+    add('Text(text="' + quote(hint.origin) + '", variant="body")');
+  }
+  if (hint && hint.meaning) {
+    add('Text(text="' + quote(hint.meaning) + '", variant="caption", tone="neutral")');
+  }
+  if (hint && hint.error) {
+    add('Text(text="' + quote('词源未生成：' + hint.error) +
+      '", variant="caption", tone="warning")');
+  } else if (hint && hint.origin) {
+    add('Text(text="已把词源记进生词本", variant="caption", tone="success")');
+  }
+  lines.push('root = Column(gap="small", children=[' + names.join(',') + '])');
+  return lines.join('\n');
+}
 
-  // The review list is a page of its own (`ui/index.html`). Keeping a second
-  // copy here — as GenUI — is how the two drift apart, so this entry answers
-  // only the one slot it still declares.
-  return 'root = Text(text="", variant="caption")';
+// The second selection action: fetch the origin once, then attach it to the
+// word's record. It does not advance the review schedule; only "remember" does.
+async function rememberOrigin(text, today, epochMs, hint) {
+  var word = pickWord(text);
+  if (word === null) return null;
+  var records = await loadAll();
+  var index = findWord(records, word);
+  var origin = hint && hint.origin ? hint.origin : '';
+  var meaning = hint && hint.meaning ? hint.meaning : '';
+  if (index === -1) {
+    records.push({
+      text: word,
+      sentence: sentenceAround(text, word),
+      at: today,
+      lastAt: today,
+      reviews: 0,
+      updatedAt: epochMs,
+      origin: origin,
+      meaning: meaning
+    });
+  } else {
+    if (origin) records[index].origin = origin;
+    if (meaning) records[index].meaning = meaning;
+    records[index].lastAt = today;
+    records[index].updatedAt = epochMs;
+  }
+  await cuplivo.store('set', STORE, records);
+  return { word: word };
 }
 
 async function render(slot, inputs) {
@@ -199,13 +231,22 @@ async function render(slot, inputs) {
   inputs = inputs || {};
 
   if (slot === 'selection.actions') {
-    var stored = await remember(inputs.text, today, clock.epochMs);
-    if (stored === null) {
+    var action = inputs.action || 'remember';
+    var word = pickWord(inputs.text);
+    if (word === null) {
       return 'root = Text(text="没有可保存的文字", variant="caption", tone="warning")';
     }
+    if (action === 'origin') {
+      var originHint = await defineWithModel(word, inputs.text || '');
+      await rememberOrigin(inputs.text, today, clock.epochMs, originHint);
+      return originSurface(word, originHint);
+    }
+    var stored = await remember(inputs.text, today, clock.epochMs);
     var hint = await defineWithModel(stored.word, inputs.text || '');
     return confirmSurface(stored.word, stored.reviews, hint);
   }
 
-  return panelSurface(await loadAll(), today);
+  // The review list is a page of its own (`ui/index.html`); this entry answers
+  // only the one slot it declares.
+  return 'root = Text(text="", variant="caption")';
 }

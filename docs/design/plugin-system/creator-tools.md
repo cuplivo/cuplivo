@@ -232,7 +232,7 @@ Rules:
 {"text": "选中的文字", "action": "清单里的 action id", "slot": "selection.actions"}
 ```
 
-`action` 是同一个插件区分两个动作的唯一字段；只传 `text` 时，「查词」和「查词源」会得到同一个页面。
+`action` 是同一个插件区分两个动作的唯一字段；只传 `text` 时，「查词」和「查词源」会得到同一个页面。七语种说明见 [`selection-actions-input.md`](selection-actions-input.md)。
 
 ## 5. 开关关掉之后
 

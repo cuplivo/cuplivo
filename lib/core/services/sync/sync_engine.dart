@@ -1422,7 +1422,7 @@ class SyncEngine implements SyncServerHandler {
               break;
             }
             final payload = page.payload;
-            final assets = await dataPlane.buildBlobManifest(
+            final assets = await _advertiseBlobs(
               subtrees: [payload],
               business: firstPush
                   ? outgoingBusiness
@@ -1466,7 +1466,6 @@ class SyncEngine implements SyncServerHandler {
               }
               return true;
             }());
-            _rememberPublished(assets);
             // The page's own wire size, measured before it is sent: the number
             // the card shows while the peer is applying it. Waiting for the
             // acknowledgement is what made a healthy push read "Sending 0 B"
@@ -1545,7 +1544,7 @@ class SyncEngine implements SyncServerHandler {
           // conversation: a skill's body is a blob, and the receiver registers the
           // reference from this advertisement — without it the record arrives and
           // the body is never planned.
-          final assets = await dataPlane.buildBlobManifest(
+          final assets = await _advertiseBlobs(
             subtrees: const [],
             business: outgoingBusiness,
           );
@@ -2883,11 +2882,10 @@ class SyncEngine implements SyncServerHandler {
     );
     // The response batch carries this side's blob manifest for exactly what it
     // is sending, so the initiator can pull the same way this device just did.
-    final responseAssets = await dataPlane.buildBlobManifest(
+    final responseAssets = await _advertiseBlobs(
       subtrees: outgoing,
       business: businessRead.payload,
     );
-    _rememberPublished(responseAssets);
     // Workspace content, this side of the fetch beat (slice 18). The walk is
     // fresh here — after the push beat's own transfers landed — because this
     // table is what tells the initiator what this device now holds: a stale one
@@ -4313,8 +4311,11 @@ class SyncEngine implements SyncServerHandler {
   /// The local file behind one blob this device is about to push, or null when
   /// it can no longer back that hash.
   ///
-  /// Resolution goes through [handleFetchBlob] — the same authority a `GET`
-  /// consults, so the push serves exactly what a fetch would have — and a file
+  /// Resolution goes through [_servableBlob] — the same authority a `GET`
+  /// consults, so the push serves exactly what a fetch would have — plus the
+  /// entry's own key: a request the peer carries over from an earlier session
+  /// names the URI it was advertised at, and that is the only thing left that
+  /// can turn the hash back into a path once the published set is gone. A file
   /// blob is hashed again on top of it: a published mapping is a memory of what
   /// the file *was* at manifest time, and the receiver's digest check would
   /// throw the transfer away. The hasher memoises by (path, length, mtime), so
@@ -4322,28 +4323,64 @@ class SyncEngine implements SyncServerHandler {
   Future<File?> _blobToPush(String peerDeviceId, SyncBlobEntry entry) async {
     final File? file;
     try {
-      file = await _servableBlob(entry.contentHash);
+      file = await _servableBlob(
+        entry.contentHash,
+        // Only a file entry's key is a URI; a skill entry's is the skill id,
+        // which the published-skill and live-scan steps already resolve.
+        key: entry.kind == SyncBlobEntry.kindFile ? entry.key : null,
+      );
     } catch (error) {
       debugPrint('sync: serving blob ${entry.contentHash} failed: $error');
       return null;
     }
     if (file == null) return null;
-    if (entry.kind == SyncBlobEntry.kindFile) {
-      final hash = await dataPlane.fileHasher.hashOf(file);
-      if (hash != entry.contentHash) return null;
+    if (entry.kind == SyncBlobEntry.kindFile &&
+        !await _isContent(file, entry.contentHash)) {
+      return null;
     }
     return file;
   }
 
-  /// Remembers what this device can serve for a manifest it just published.
+  /// Builds the blob manifest one advertisement is about to name, and records
+  /// what it names — one step, because the two are one promise.
+  ///
+  /// Every advertisement this device makes goes through here: the page loop, the
+  /// empty-push first beat, and the fetch response. What it names the peer is
+  /// then expected to pull, and those pulls are answered out of
+  /// [_publishedBlobs] — so a manifest built without being remembered is a 404
+  /// this device caused, and the peer records the miss and asks again next
+  /// session, by which time the advertisement is gone.
+  ///
+  /// The empty-push branch is where that defect cost a file outright: a push
+  /// whose only payload is a business row (a chat background is one) has no
+  /// conversation page, so it advertised its blob from that branch, forgot it,
+  /// and lost the file for good — the row had already been acknowledged, so
+  /// nothing on either side ever asked again.
+  Future<List<SyncBlobEntry>> _advertiseBlobs({
+    required List<SyncSubtreePayload> subtrees,
+    required SyncBusinessPayload business,
+  }) async {
+    final assets = await dataPlane.buildBlobManifest(
+      subtrees: subtrees,
+      business: business,
+    );
+    _rememberPublished(assets);
+    return assets;
+  }
+
+  /// Remembers what this device can serve for a manifest it just advertised.
   /// The server resolves a blob hash from here first (the common case), then
   /// falls back to the asset registry and a live skill hash scan — which is
   /// what lets a blob pending from an *earlier* session still be served.
   ///
   /// The entries come off the wire, so a file entry is only remembered when it
   /// names a managed blob root — the same allowlist the manifest builder and
-  /// the placement path enforce. Without it a paired peer could name any
-  /// readable local file and fetch it back by a hash it chose.
+  /// the placement path enforce. That bounds *where* a peer may name a file
+  /// from; it is not content verification, and it never was — the peer supplies
+  /// the digest together with the path, so the digest is checked when the file
+  /// is served (see [_servableBlob]), not when it is remembered. Without the
+  /// allowlist a peer could name paths under roots this build does not manage at
+  /// all, which is a different (and wider) defect.
   void _rememberPublished(List<SyncBlobEntry> entries) {
     for (final entry in entries) {
       if (entry.kind == SyncBlobEntry.kindFile) {
@@ -4381,23 +4418,82 @@ class SyncEngine implements SyncServerHandler {
 
   /// The local file this device can serve for [contentHash], or null.
   ///
-  /// Shared by the `GET` route (through [handleFetchBlob]) and by this device's
-  /// own push of a blob the peer asked for, so a pushed blob is exactly the one
-  /// a fetch would have received.
-  Future<File?> _servableBlob(String contentHash) async {
+  /// One authority for both readers: the same resolution a `GET` consults
+  /// (through [handleFetchBlob]), plus the entry's key, which only a push
+  /// carries.
+  ///
+  /// [key] is the URI a file entry was advertised at. The `GET` route is a bare
+  /// hash and stays that way on purpose: a fetch names content, and letting a
+  /// peer-supplied path into that resolution would be a capability the route
+  /// does not need. A push is this device answering an entry the peer still owes
+  /// from an earlier session, and what that entry keeps is the URI — the
+  /// published map is memory that `stop()` clears, and for a file blob nothing
+  /// durable records which local path a hash came from. So the key is honoured
+  /// here, gated by the managed-root allowlist, and it is the reason a retry
+  /// after a relaunch resolves at all.
+  ///
+  /// Every branch that returns a *file* proves the file's bytes are the content
+  /// [contentHash] names (see [_isContent]). None of those may return on a path
+  /// check alone: each is a memory of what a path *was*, and the published map
+  /// is written from peer-supplied manifests as well as this device's own. The
+  /// two skill branches are exempt by nature, not by oversight: what they serve
+  /// is a zip of a directory, no zip hashes to the directory's hash, and they
+  /// prove the directory instead — do not put [_isContent] there, it would 404
+  /// every skill.
+  Future<File?> _servableBlob(String contentHash, {String? key}) async {
     final published = _publishedBlobs[contentHash];
-    if (published != null && await published.exists()) return published;
+    // The peer-writable branch: `_rememberPublished` runs over an incoming
+    // manifest too, and stores the digest the peer sent for the URI it named —
+    // resolved against *this* device's roots. So the entry is a claim, not a
+    // measurement, and a keyless `GET` for that digest would otherwise hand the
+    // peer whatever local file the URI happens to name.
+    if (published != null && await _isContent(published, contentHash)) {
+      return published;
+    }
+    // A pending retry from a previous launch, resolved through the URI it
+    // carries. The allowlist bounds *where* a peer may name a file from — the
+    // same roots the manifest builder and the placement path enforce — and it is
+    // not content verification: a peer can still name any file this device holds
+    // under those roots. What proves the bytes are the requested content is the
+    // digest check below, which is therefore not redundant with the allowlist and
+    // must not be dropped: the entry is a request for content, not for whatever
+    // now sits at that path.
+    if (key != null && isAllowedFileBlobUri(key)) {
+      final resolved = dataPlane.blobPathResolver(key);
+      if (resolved != null) {
+        final file = File(resolved);
+        if (await _isContent(file, contentHash)) return file;
+      }
+    }
     final skillId = _publishedSkillIds[contentHash];
     if (skillId != null) {
       return dataPlane.skillBlobForHash(skillId: skillId, dirHash: contentHash);
     }
-    // A pending retry from a previous launch: the content-addressed asset
-    // registry is the durable authority for what this device holds.
+    // A pending retry from a previous launch. The content-addressed asset
+    // registry is the durable *claim* about what this device holds — a row the
+    // peer's own advertisement can write — not an authority on the content: it
+    // is keyed by hash, but the path it names can have been replaced since, so
+    // it is verified like every other branch.
     final registered = await dataPlane.assetFileForContentHash(contentHash);
-    if (registered != null && await registered.exists()) return registered;
+    if (registered != null && await _isContent(registered, contentHash)) {
+      return registered;
+    }
     // A skill body that still hashes to the requested value.
     return dataPlane.skillBlobForContentHash(contentHash);
   }
+
+  /// Whether [file] really is the content [contentHash] names — the one check a
+  /// file blob passes before this device serves or pushes it.
+  ///
+  /// A path check is not it. Every mapping this function consults is a memory of
+  /// what a path *was*, and the published map is written from peer-supplied
+  /// manifests as well as this device's own: an entry there carries the peer's
+  /// digest for the URI it named, so a paired peer could otherwise be handed any
+  /// readable file under a managed root by asking for a digest it picked. A
+  /// served file is content-addressed, so the bytes have to match. The hasher
+  /// memoises by (path, length, mtime), so an unchanged file costs a stat.
+  Future<bool> _isContent(File file, String contentHash) async =>
+      (await dataPlane.fileHasher.hashOf(file)) == contentHash;
 
   @override
   Future<File?> handleFetchWorkspaceFile(

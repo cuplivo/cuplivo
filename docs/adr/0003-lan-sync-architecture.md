@@ -521,7 +521,10 @@ below as measured, not as reported.
   unchanged, and the serving path re-checked nothing, so a paired peer could name any readable local
   file and fetch it back by a hash it chose. The published map now applies the same allowlist every
   other consumer of a wire key already did (registration applies it too, which also closes the
-  registry fallback), making the route's own comment true again.
+  registry fallback), making the route's own comment true again. *That conclusion was incomplete,
+  and the read-scope amendment at the end of this document records the measurement:* the allowlist
+  bounds **where** a peer may name a file from, and a managed root is not content verification — the
+  digest check at serve time is what proves **what** the bytes are.
 - **An entity's list position is part of its digest.** A drag rewrites every row's `sort_order` and
   clock while leaving its payload untouched, so a payload-only digest compared equal and each device
   stayed on its own order — the claim that the order "travels with the row" did not hold. The entity
@@ -2711,3 +2714,41 @@ sync client differs; ADR-0021 adds no protocol change of its own. The conversati
 the paged protocol 11 of [ADR-0020](0020-lan-sync-paging.md), shared by both transports — the push
 beat, wire payload and checkpoints described above are the paging amendment's, not a remote variant.
 LAN sync keeps this ADR's transport, pairing and merge behaviour exactly.
+
+## Amendment (2026-12, blob read scope): a managed root is not content verification
+
+### Context
+
+A file a peer can name is not a file it may read. Two peer-written memories answered a keyless
+`GET /sync/blob/<hash>` after an existence check: the published map, which `_rememberPublished` also
+fills from an incoming or a pushed manifest — such an entry carries the peer's digest for the URI it
+named, resolved against this device's own roots — and the durable asset registry, which
+`registerLandedAssets` writes from the peer's advertisement as `asset_<peer hash> → peer URI`. A
+paired peer could therefore name a managed-root path this device holds, with a digest of its own
+choosing, and read that file with one authenticated request. Measured end to end with product code
+untouched, the response was `status=200` for the peer's digest while the file's real digest differed;
+the push direction was already proof against it (`_blobToPush` re-hashes) and only the publish/pull
+direction was not. The registry variant outlives a relaunch: `stop()` clears the published map, and a
+registry row is on disk.
+
+### Decision
+
+Every branch of `_servableBlob` that returns a **file** proves the file's bytes hash to the requested
+value, through one helper shared with the push path. The two skill branches are exempt by nature
+rather than by oversight: what they serve is a zip of a directory, no zip hashes to the directory's
+hash, and they prove the directory instead. The check costs one stat for an unchanged file, because
+the hasher memoises by (path, length, mtime). Both file vectors are pinned by
+`test/core/services/sync/sync_blob_retry_test.dart`: the published one directly, the registry one with
+a relaunch between the poisoning and the request.
+
+### Consequences for earlier claims
+
+* Slice 8's "the published map now applies the same allowlist … making the route's own comment true
+  again" holds for **where** a path may come from only. The bullet above carries the correction, and
+  its conclusion is superseded by this amendment.
+* `sync_server.dart`'s route comment ("a request can never read an arbitrary path off this device")
+  and `_rememberPublished`'s ("without it a paired peer could name any readable local file") both
+  credited the allowlist for a property it does not have. Both now state the split: the allowlist
+  bounds the roots a request may name, the digest check bounds the content it receives.
+* The registry is not a durable *authority* on what this device serves; it is a durable **claim**,
+  verified like every other one.

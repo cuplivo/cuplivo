@@ -135,6 +135,9 @@ abstract final class PluginSlotNames {
 }
 
 /// One action a plugin offers in an action-shaped slot.
+///
+/// When the host runs it, the action's [id] is also sent to the page as
+/// `inputs.action`; `text` alone cannot tell two actions of one plugin apart.
 final class PluginActionSpec {
   const PluginActionSpec({
     required this.id,

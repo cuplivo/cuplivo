@@ -69,11 +69,21 @@ class AppSelectionArea extends StatefulWidget {
   State<AppSelectionArea> createState() => _AppSelectionAreaState();
 }
 
-/// One contributed action, with the label its owner chose.
+/// One contributed action, with the label and id its owner chose.
 class AppSelectionPluginAction {
-  const AppSelectionPluginAction({required this.label, required this.onTap});
+  const AppSelectionPluginAction({
+    required this.id,
+    required this.label,
+    required this.onTap,
+    this.iconPath,
+  });
 
+  /// The manifest action id; also what reaches the page as `inputs.action`.
+  final String id;
   final String label;
+
+  /// Absolute path to the action's own SVG, when it declared one.
+  final String? iconPath;
   final void Function(String selectedText) onTap;
 }
 

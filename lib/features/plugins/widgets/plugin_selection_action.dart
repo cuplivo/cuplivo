@@ -14,9 +14,23 @@ import 'plugin_slot_view.dart';
 /// renders it — the plugin decides what the answer looks like, which is the
 /// whole point of the slot. Desktop shows it in a dialog because a desktop never
 /// opens a sheet; mobile shows a sheet.
+/// What a selection action page receives as `config.inputs`.
+///
+/// `action` is the manifest action id. Two actions of one plugin are otherwise
+/// indistinguishable: `text` and `slot` are identical for both.
+Map<String, Object?> pluginSelectionActionInputs({
+  required String text,
+  required String actionId,
+}) => <String, Object?>{
+  'text': text,
+  'action': actionId,
+  'slot': PluginSlotNames.selectionActions,
+};
+
 Future<void> showPluginSelectionAction(
   BuildContext context, {
   required String pluginId,
+  required String actionId,
   required String text,
 }) async {
   final provider = context.read<PluginProvider>();
@@ -36,7 +50,7 @@ Future<void> showPluginSelectionAction(
       host: host,
       pluginId: pluginId,
       slot: PluginSlotNames.selectionActions,
-      inputs: <String, Object?>{'text': text},
+      inputs: pluginSelectionActionInputs(text: text, actionId: actionId),
     ),
   );
 

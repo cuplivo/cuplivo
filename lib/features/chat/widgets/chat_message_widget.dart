@@ -8985,10 +8985,16 @@ List<AppSelectionPluginAction> _pluginSelectionActions(BuildContext context) {
   }
   return [
     for (final plugin in provider.selectionActions)
-      AppSelectionPluginAction(
-        label: plugin.name,
-        onTap: (text) =>
-            showPluginSelectionAction(context, pluginId: plugin.id, text: text),
-      ),
+      if (plugin.actions.isNotEmpty)
+        AppSelectionPluginAction(
+          id: plugin.actions.first.id,
+          label: plugin.name,
+          onTap: (text) => showPluginSelectionAction(
+            context,
+            pluginId: plugin.id,
+            actionId: plugin.actions.first.id,
+            text: text,
+          ),
+        ),
   ];
 }

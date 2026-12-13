@@ -224,6 +224,16 @@ Rules:
 函数列表、`selection.actions`、同步规则、安装记录的字段。需要更多词汇时，模型可以问用户
 或读 `visualize` 技能（如果这位助手装了它）；提示里不假装有那条路。
 
+## 4.1 `selection.actions` 的页面输入
+
+选择动作渲染 `selection.actions` 时，页面的 `inputs` 是：
+
+```json
+{"text": "选中的文字", "action": "清单里的 action id", "slot": "selection.actions"}
+```
+
+`action` 是同一个插件区分两个动作的唯一字段；只传 `text` 时，「查词」和「查词源」会得到同一个页面。
+
 ## 5. 开关关掉之后
 
 开关就是 `Assistant.localToolIds` 里的一个 id：`LocalToolNames.pluginCreator = "plugin_creator"`。

@@ -24,6 +24,7 @@ class PluginSummary {
     this.slotRefreshSeconds = const <String, int>{},
     this.capabilities = const <String>[],
     this.slots = const <String>[],
+    this.actions = const <PluginActionSpec>[],
     this.version,
     this.updateVersion,
     this.modified = false,
@@ -75,11 +76,26 @@ class PluginSummary {
   /// offering the plugin anywhere.
   final List<String> slots;
 
+  /// The actions declared under `selection.actions`, in manifest order.
+  ///
+  /// The id is what reaches the page as `inputs.action`; title and icon are
+  /// what the toolbar draws. Kept here so a selection toolbar can build without
+  /// reading the manifest again.
+  final List<PluginActionSpec> actions;
+
   /// The version this device has, as the install record knows it.
   final String? version;
 
   bool get broken => error != null;
   bool get canUpdate => updateVersion != null;
+
+  static List<PluginActionSpec> _selectionActionsOf(PluginManifest? manifest) {
+    if (manifest == null) return const <PluginActionSpec>[];
+    for (final slot in manifest.slots) {
+      if (slot.slot == PluginSlotNames.selectionActions) return slot.actions;
+    }
+    return const <PluginActionSpec>[];
+  }
 
   /// A copy with one row-level fact changed; the rest stays resolved.
   PluginSummary copyWith({bool? modified}) => PluginSummary(
@@ -96,6 +112,7 @@ class PluginSummary {
     slotRefreshSeconds: slotRefreshSeconds,
     capabilities: capabilities,
     slots: slots,
+    actions: actions,
     version: version,
     updateVersion: updateVersion,
     modified: modified ?? this.modified,
@@ -117,6 +134,7 @@ class PluginSummary {
         : p.join(root.path, entry.id, manifest.icon);
     return PluginSummary(
       slots: manifest?.slots.map((spec) => spec.slot).toList() ?? const [],
+      actions: _selectionActionsOf(manifest),
       version: version ?? manifest?.version,
       updateVersion: updateVersion,
       modified: modified,
@@ -162,6 +180,7 @@ class PluginSummary {
       slotCount: manifest.slots.length,
       hasPanel: manifest.ui.isNotEmpty,
       capabilities: manifest.capabilities.toList(),
+      actions: _selectionActionsOf(manifest),
       slotRefreshSeconds: {
         for (final slot in manifest.slots)
           if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,

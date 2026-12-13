@@ -1,7 +1,7 @@
 // A `kelivo-file` blob reaches the paired device only if the sender can turn
 // the content hash it advertised back into a file. Two paths in that session
-// decide it, and this suite is about the two of them — plus the guard that the
-// second one may not serve the wrong bytes:
+// decide it, and this suite is about the two of them — plus the guards that the
+// resolution may not serve the wrong bytes, in either direction:
 //
 //  * the *empty-push* first beat — a push whose only payload is a business row
 //    (a chat background is one) builds its blob manifest outside the page loop,
@@ -11,10 +11,13 @@
 //    `checkpoint.pendingBlobs` and asks again every session, but nothing
 //    durable records which local path that hash came from, so the ask has to
 //    be resolved through the URI the entry still carries;
-//  * and the two guards on that resolution: the file at the URI has to still
-//    hash to the requested value, and the URI has to name a root the blob plane
-//    may serve — otherwise the entry stays owed instead of landing content
-//    nobody asked for, or a path the peer was never entitled to name.
+//  * and the guards on that resolution: the file at the URI has to still hash
+//    to the requested value, and the URI has to name a root the blob plane may
+//    serve — otherwise the entry stays owed instead of landing content nobody
+//    asked for, or a path the peer was never entitled to name;
+//  * and the same rule on the *serving* side: the published map is written from
+//    a peer's manifest too, so a digest a peer named is not evidence about the
+//    bytes at the path it named — a `GET` for it must not hand them over.
 //
 // The harness is the one `sync_engine_integration_test.dart` uses: two real
 // databases, two engines, real loopback sockets, and only the tailcat tunnel
@@ -39,6 +42,7 @@ import 'package:Cuplivo/core/services/sync/sync_engine.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
+import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
 import 'package:drift/native.dart';
@@ -74,10 +78,14 @@ class _RecordingPlane extends SyncDataPlane {
 
   final List<_ManifestCall>? manifestCalls;
 
-  /// Hashes whose resolution reached the durable asset registry. Only a keyless
-  /// resolution gets that far — the `GET` route — because a push resolves
-  /// through the entry's key and returns before it. So this is how the suite
-  /// sees the peer's own pull being attempted, and answered with nothing.
+  /// Hashes whose resolution reached the durable asset registry, i.e. every
+  /// resolution that did not return at an earlier branch. A *file* entry whose
+  /// key is allowed and whose bytes still hash to the request returns before
+  /// this point; a keyless `GET`, a file entry with a refused key and a skill
+  /// entry (`_blobToPush` passes those with no key) all fall through to here. So
+  /// the list distinguishes a push that was served at its key from one that had
+  /// to fall back — and it is how the suite sees the peer's own pull being
+  /// attempted, and answered with nothing.
   final List<String>? registryLookups;
 
   /// Runs once, after a manifest that advertises something has been built and
@@ -328,15 +336,55 @@ Future<SyncBlobEntry?> _owed(
   )];
 }
 
+/// One authenticated `GET /sync/blob/<hash>` against [holder]'s listener, with
+/// [from]'s device id and secret — the request a paired peer's own client sends.
+/// It returns the status and the body, so a case asserts the 404 itself instead
+/// of trusting a log line.
+Future<(int, List<int>)> _getBlob(
+  _Side holder, {
+  required _Side from,
+  required String hash,
+}) async {
+  final record = await holder.peer(from);
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(
+      Uri.parse(
+        'http://127.0.0.1:${holder.listener.port}'
+        '${SyncServer.blobPathPrefix}$hash',
+      ),
+    );
+    request.headers.set(SyncServer.deviceHeader, from.identity.deviceId);
+    request.headers.set(SyncServer.tokenHeader, record.secret);
+    final response = await request.close();
+    final body = <int>[];
+    await for (final chunk in response) {
+      body.addAll(chunk);
+    }
+    return (response.statusCode, body);
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// An assistant list carrying a `background`, written the way the provider
 /// writes it: one whole-list rewrite of the `assistants_v1` entity key.
-Future<void> _seedAssistant(_Side side, {required String uri}) =>
-    side.businessPreferences.setString(
-      'assistants_v1',
-      jsonEncode([
-        {'id': 'a1', 'name': 'A', 'background': uri},
-      ]),
-    );
+///
+/// [id] exists because the entity is identified by it: a case that needs a
+/// *local* row while a peer's row for the same list has already been applied
+/// must not reuse the peer's id, or the rewrite is indistinguishable from what
+/// the apply left behind and there is nothing new to advertise.
+Future<void> _seedAssistant(
+  _Side side, {
+  required String uri,
+  String id = 'a1',
+  String name = 'A',
+}) => side.businessPreferences.setString(
+  'assistants_v1',
+  jsonEncode([
+    {'id': id, 'name': name, 'background': uri},
+  ]),
+);
 
 /// The stored assistant entity payload this side holds, or null.
 Future<String?> _assistantPayload(_Side side, String id) async {
@@ -702,9 +750,22 @@ void main() {
       byteSize: _blobContent().length,
     );
 
-    // The only way a peer can raise this debt is by naming the URI itself:
-    // the manifest builder never advertises a root it may not serve. Which is
-    // exactly why the push path has to check on its own.
+    // This tree cannot record such a debt from a peer: `neededFileBlobs` runs
+    // the same allowlist before an entry can become pending, and the manifest
+    // builder never advertises an out-of-roots URI in the first place. So the
+    // case below is defense-in-depth for a build whose allowlist differs from
+    // this one's — and the guard that actually protects this tree is asserted
+    // beside it.
+    expect(
+      await b.dataPlane.neededFileBlobs([excludedRoot, unknownRoot]),
+      isEmpty,
+      reason: 'the plan refuses both keys, so neither could become a debt here',
+    );
+    expect(
+      (await b.dataPlane.neededFileBlobs([allowed])).map((entry) => entry.key),
+      [allowed.key],
+      reason: 'the allowed entry is the one the plan does ask for',
+    );
     final checkpoint = await b.store.loadCheckpoint(a.identity.deviceId);
     await b.store.saveCheckpoint(
       a.identity.deviceId,
@@ -786,5 +847,109 @@ void main() {
       );
     }
     expect(await _owed(b, a.identity.deviceId, allowed.key), isNull);
+  });
+
+  test('a peer cannot make this device serve a local file it named', () async {
+    // The published map is written from peer-supplied manifests too, and it
+    // stores the digest the peer sent for the URI it named — resolved against
+    // *this* device's roots. So without a digest check, a paired peer could read
+    // any file of its choosing under a managed root with one authenticated GET:
+    // name the path, pick a hash. This is the reviewer's probe as a case. The
+    // attacker advertises its own copy of the URI and makes it unavailable, so
+    // the victim's pull 404s and the victim's own file is never overwritten —
+    // the two files stay different content at one path.
+    final victim = _Side('a');
+    final attacker = _Side('b');
+    File? attackerBlob;
+    await victim.start(root);
+    await attacker.start(
+      root,
+      vanishBlob: () async {
+        final target = attackerBlob;
+        if (target != null && await target.exists()) await target.delete();
+      },
+    );
+    sides.addAll([victim, attacker]);
+    await victim.engine.pairWithAddress(
+      address: attacker.fakeAddress,
+      pin: attacker.engine.openPairing(),
+    );
+    const uri = 'kelivo-file:///images/private.png';
+
+    // The victim's file, in a managed root, referenced by no row of its own in
+    // this first session — bytes a peer has no business reading.
+    final private = _blobContent(byte: 42);
+    await _writeBlob(victim, 'images/private.png', private);
+    final privateHash = await _blobHash(victim, 'images/private.png');
+
+    // The attacker's own bytes at the same relative path, advertised through its
+    // ordinary row, and then taken away.
+    attackerBlob = File('${attacker.dir.path}/images/private.png');
+    await attackerBlob.parent.create(recursive: true);
+    await attackerBlob.writeAsBytes(_blobContent(), flush: true);
+    final claimedHash = await _blobHash(attacker, 'images/private.png');
+    expect(claimedHash, isNot(privateHash));
+    await _seedAssistant(attacker, uri: uri);
+
+    // Session 1: the attacker's manifest is the only one naming the URI, so the
+    // victim remembers the attacker's digest for its *own* path — and its pull
+    // of that digest fails, leaving its bytes where they are.
+    final first = await victim.engine.syncWithPeer(await victim.peer(attacker));
+    expect(first.success, isTrue, reason: first.summary);
+    expect(
+      (await _owed(victim, attacker.identity.deviceId, uri))?.contentHash,
+      claimedHash,
+      reason: 'the trigger: the victim took up the digest the attacker named',
+    );
+    expect(await _blobBytes(victim, 'images/private.png'), private);
+
+    // The victim's own row now names the same path — a row of its own, not the
+    // attacker's re-written, so there is something new to advertise — and that
+    // advertisement is what makes the *true* digest resolvable on this device:
+    // the control for the GET below.
+    await _seedAssistant(victim, uri: uri, id: 'a2', name: 'V');
+    victim.manifestCalls.clear();
+    final second = await victim.engine.syncWithPeer(
+      await victim.peer(attacker),
+    );
+    expect(second.success, isTrue, reason: second.summary);
+    expect(
+      victim.manifestCalls.single.entries,
+      1,
+      reason: 'the true digest really was advertised this session',
+    );
+    expect(
+      await _blobBytes(victim, 'images/private.png'),
+      private,
+      reason: 'nothing overwrote the victim file',
+    );
+
+    // What the attacker can send: an authenticated GET for the digest it chose.
+    // It must not be answered with the victim's bytes.
+    final (claimedStatus, claimedBody) = await _getBlob(
+      victim,
+      from: attacker,
+      hash: claimedHash!,
+    );
+    expect(
+      claimedStatus,
+      HttpStatus.notFound,
+      reason: 'a file whose bytes do not hash to the request is never served',
+    );
+    expect(
+      claimedBody,
+      isNot(private),
+      reason: 'and its body is not the file the URI happens to name',
+    );
+
+    // The control: the same path, its true digest, is served — so the 404 above
+    // is the verification, not a route that stopped answering.
+    final (trueStatus, trueBody) = await _getBlob(
+      victim,
+      from: attacker,
+      hash: privateHash!,
+    );
+    expect(trueStatus, HttpStatus.ok, reason: 'the true digest still serves');
+    expect(trueBody, private);
   });
 }

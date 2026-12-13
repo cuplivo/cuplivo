@@ -4334,9 +4334,9 @@ class SyncEngine implements SyncServerHandler {
       return null;
     }
     if (file == null) return null;
-    if (entry.kind == SyncBlobEntry.kindFile) {
-      final hash = await dataPlane.fileHasher.hashOf(file);
-      if (hash != entry.contentHash) return null;
+    if (entry.kind == SyncBlobEntry.kindFile &&
+        !await _isContent(file, entry.contentHash)) {
+      return null;
     }
     return file;
   }
@@ -4427,9 +4427,21 @@ class SyncEngine implements SyncServerHandler {
   /// durable records which local path a hash came from. So the key is honoured
   /// here, gated by the managed-root allowlist, and it is the reason a retry
   /// after a relaunch resolves at all.
+  ///
+  /// Every branch that can return a file proves its bytes are the content
+  /// [contentHash] names (see [_isContent]). None of them may return on a path
+  /// check alone: each is a memory of what a path *was*, and the published map
+  /// is written from peer-supplied manifests as well as this device's own.
   Future<File?> _servableBlob(String contentHash, {String? key}) async {
     final published = _publishedBlobs[contentHash];
-    if (published != null && await published.exists()) return published;
+    // The peer-writable branch: `_rememberPublished` runs over an incoming
+    // manifest too, and stores the digest the peer sent for the URI it named —
+    // resolved against *this* device's roots. So the entry is a claim, not a
+    // measurement, and a keyless `GET` for that digest would otherwise hand the
+    // peer whatever local file the URI happens to name.
+    if (published != null && await _isContent(published, contentHash)) {
+      return published;
+    }
     // A pending retry from a previous launch. Resolution stays inside the
     // managed roots (the same allowlist the manifest builder and the placement
     // path enforce), so a peer cannot name a readable file of its choosing —
@@ -4439,10 +4451,7 @@ class SyncEngine implements SyncServerHandler {
       final resolved = dataPlane.blobPathResolver(key);
       if (resolved != null) {
         final file = File(resolved);
-        if (await file.exists() &&
-            (await dataPlane.fileHasher.hashOf(file)) == contentHash) {
-          return file;
-        }
+        if (await _isContent(file, contentHash)) return file;
       }
     }
     final skillId = _publishedSkillIds[contentHash];
@@ -4450,12 +4459,29 @@ class SyncEngine implements SyncServerHandler {
       return dataPlane.skillBlobForHash(skillId: skillId, dirHash: contentHash);
     }
     // A pending retry from a previous launch: the content-addressed asset
-    // registry is the durable authority for what this device holds.
+    // registry is the durable authority for what this device holds. It is keyed
+    // by hash, but the path it names can have been replaced since, so it is
+    // verified like every other branch.
     final registered = await dataPlane.assetFileForContentHash(contentHash);
-    if (registered != null && await registered.exists()) return registered;
+    if (registered != null && await _isContent(registered, contentHash)) {
+      return registered;
+    }
     // A skill body that still hashes to the requested value.
     return dataPlane.skillBlobForContentHash(contentHash);
   }
+
+  /// Whether [file] really is the content [contentHash] names — the one check a
+  /// file blob passes before this device serves or pushes it.
+  ///
+  /// A path check is not it. Every mapping this function consults is a memory of
+  /// what a path *was*, and the published map is written from peer-supplied
+  /// manifests as well as this device's own: an entry there carries the peer's
+  /// digest for the URI it named, so a paired peer could otherwise be handed any
+  /// readable file under a managed root by asking for a digest it picked. A
+  /// served file is content-addressed, so the bytes have to match. The hasher
+  /// memoises by (path, length, mtime), so an unchanged file costs a stat.
+  Future<bool> _isContent(File file, String contentHash) async =>
+      (await dataPlane.fileHasher.hashOf(file)) == contentHash;
 
   @override
   Future<File?> handleFetchWorkspaceFile(

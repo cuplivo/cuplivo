@@ -22,7 +22,9 @@ import 'package:Cuplivo/features/sync/sync_messages.dart';
 import 'package:Cuplivo/features/sync/widgets/sync_peer_card.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/ios_form_text_field.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
+import 'package:Cuplivo/shared/widgets/ios_text_button.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -341,16 +343,18 @@ void main() {
 
     await tester.tap(find.text(l10n.lanSyncRename));
     await tester.pumpAndSettle();
-    // The dialog names the field in its header and as the field label.
-    expect(find.text(l10n.lanSyncRenameTitle), findsWidgets);
-    await tester.enterText(find.byType(TextField), 'Desk');
-    await tester.tap(
-      find.text(
-        MaterialLocalizations.of(
-          tester.element(find.byType(TextField)),
-        ).okButtonLabel,
-      ),
+    // The header is the only label: the field beside it used to carry a second
+    // copy of "Device name", which is the duplicate the dialog no longer draws.
+    expect(find.text(l10n.lanSyncRenameTitle), findsOneWidget);
+    // And the field is one line tall. A field that fills the dialog's height is
+    // the defect this prompt was rebuilt for.
+    expect(
+      tester.getSize(find.byType(IosFormTextField)).height,
+      lessThan(80),
+      reason: 'the rename field is a single line, not the dialog fill',
     );
+    await tester.enterText(find.byType(TextField), 'Desk');
+    await tester.tap(find.widgetWithText(IosTextButton, l10n.lanSyncRename));
     await tester.pumpAndSettle();
 
     expect(provider.renamedTo, 'Desk');

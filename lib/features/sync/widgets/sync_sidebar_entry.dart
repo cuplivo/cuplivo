@@ -247,10 +247,14 @@ class _SyncSidebarEntryState extends State<SyncSidebarEntry> {
               ? Padding(padding: _contentPadding(dense), child: content)
               : IosCardPress(
                   // A full-width strip at the list's lower seam: no corner to
-                  // round, and its wash has to start from the row's own tint so
-                  // pressing it reads as the row darkening, not a grey overlay.
+                  // round. The row's tint is the strip's own surface — the
+                  // `DecoratedBox` below paints it across the whole row — so the
+                  // press adds nothing at rest. Painting the tint here as well
+                  // doubled it on the row half while the action slot stayed on
+                  // the single wash, which is the colour break the row showed;
+                  // pressed, this is a plain darkening of that one surface.
                   borderRadius: BorderRadius.zero,
-                  baseColor: cs.primary.withValues(alpha: 0.04),
+                  baseColor: Colors.transparent,
                   onTap: widget.onOpen,
                   child: Padding(
                     padding: _contentPadding(dense),

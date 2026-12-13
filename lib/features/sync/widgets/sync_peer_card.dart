@@ -9,9 +9,9 @@ import '../../../core/services/sync/sync_store.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/action_sheet.dart';
-import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/snackbar.dart';
+import '../../../shared/widgets/text_input_dialog.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../sync_messages.dart';
@@ -580,9 +580,19 @@ class _PeerMenuState extends State<_PeerMenu> {
   }
 
   Future<void> _rename() async {
+    // The app's own prompt, like every other rename in the settings surface: one
+    // single-line field, no label beside it (the title names it), and a dialog
+    // whose height follows the field instead of filling the screen.
+    final l10n = AppLocalizations.of(context)!;
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(peer: widget.peer),
+      builder: (_) => TextInputDialog(
+        title: l10n.lanSyncRenameTitle,
+        hint: widget.peer.displayName,
+        initialValue: widget.peer.displayName,
+        submitLabel: l10n.lanSyncRename,
+        valid: (value) => value.isNotEmpty,
+      ),
     );
     if (name == null) return;
     await widget.provider.renamePeer(widget.peer.deviceId, name);
@@ -612,57 +622,5 @@ class _PeerMenuState extends State<_PeerMenu> {
     );
     if (confirmed != true) return;
     await widget.provider.unpair(widget.peer.deviceId);
-  }
-}
-
-/// The device rename form. It owns its controller, like every other dialog
-/// here, because `showDialog` completes when the route *pops* and not when it is
-/// gone: a controller disposed at that moment is still driving a mounted field,
-/// which throws "A TextEditingController was used after being disposed" while
-/// the dialog plays its exit animation.
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.peer});
-
-  final SyncPeerRecord peer;
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final TextEditingController _name = TextEditingController(
-    text: widget.peer.displayName,
-  );
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.lanSyncRenameTitle),
-      content: IosFormTextField(
-        label: l10n.lanSyncRenameTitle,
-        controller: _name,
-        hintText: widget.peer.displayName,
-        outerPadding: EdgeInsets.zero,
-        autofocus: true,
-        onSubmitted: (value) => Navigator.of(context).pop(value),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_name.text),
-          child: Text(MaterialLocalizations.of(context).okButtonLabel),
-        ),
-      ],
-    );
   }
 }

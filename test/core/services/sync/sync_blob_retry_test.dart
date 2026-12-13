@@ -1,6 +1,7 @@
 // A `kelivo-file` blob reaches the paired device only if the sender can turn
 // the content hash it advertised back into a file. Two paths in that session
-// decide it, and this suite is about the two of them:
+// decide it, and this suite is about the two of them — plus the guard that the
+// second one may not serve the wrong bytes:
 //
 //  * the *empty-push* first beat — a push whose only payload is a business row
 //    (a chat background is one) builds its blob manifest outside the page loop,
@@ -9,7 +10,10 @@
 //  * a *retry from an earlier launch* — the receiver keeps the entry it owes in
 //    `checkpoint.pendingBlobs` and asks again every session, but nothing
 //    durable records which local path that hash came from, so the ask has to
-//    be resolved through the URI the entry still carries.
+//    be resolved through the URI the entry still carries;
+//  * and the guard on that resolution: the file at the URI has to still hash to
+//    the requested value, or the entry stays owed instead of landing content
+//    nobody asked for.
 //
 // The harness is the one `sync_engine_integration_test.dart` uses: two real
 // databases, two engines, real loopback sockets, and only the tailcat tunnel
@@ -24,6 +28,9 @@ import 'package:Cuplivo/core/database/business_data.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/skills/skill_directory_sync.dart';
 import 'package:Cuplivo/core/services/sync/sync_data_plane.dart';
@@ -47,8 +54,8 @@ import 'sync_test_support.dart'
 /// be the one that failed — so it is recorded rather than inferred.
 typedef _ManifestCall = ({int subtrees, int entities, int entries});
 
-/// The real data plane, with the one observation this file cannot make from
-/// outside: every push manifest it built.
+/// The real data plane, with the two observations this file cannot make from
+/// outside: every push manifest it built, and a one-shot fault seam.
 class _RecordingPlane extends SyncDataPlane {
   _RecordingPlane({
     required super.repository,
@@ -59,9 +66,16 @@ class _RecordingPlane extends SyncDataPlane {
     super.workspaceContent,
     required super.blobPathResolver,
     this.manifestCalls,
+    this.vanish,
   });
 
   final List<_ManifestCall>? manifestCalls;
+
+  /// Runs once, after a manifest that advertises something has been built and
+  /// before any of it can be served — the "advertised, never landed" state a
+  /// pending-blob retry has to survive.
+  final Future<void> Function()? vanish;
+  var _vanished = false;
 
   @override
   Future<List<SyncBlobEntry>> buildBlobManifest({
@@ -77,6 +91,11 @@ class _RecordingPlane extends SyncDataPlane {
       entities: business.entities.length,
       entries: entries.length,
     ));
+    if (!_vanished && entries.isNotEmpty) {
+      _vanished = true;
+      final fault = vanish;
+      if (fault != null) await fault();
+    }
     return entries;
   }
 }
@@ -120,7 +139,10 @@ class _Side {
     return '${dir.path}/$rest';
   }
 
-  Future<void> start(Directory root) async {
+  Future<void> start(
+    Directory root, {
+    Future<void> Function()? vanishBlob,
+  }) async {
     fakeAddress = testTailcatAddress(label);
     dir = Directory('${root.path}/$label');
     await dir.create(recursive: true);
@@ -157,6 +179,7 @@ class _Side {
       workspaceContent: workspaceContent,
       blobPathResolver: resolveBlob,
       manifestCalls: manifestCalls,
+      vanish: vanishBlob,
     );
     await _bindAndStart();
   }
@@ -196,6 +219,20 @@ class _Side {
     }
     return record;
   }
+
+  /// A new [SyncEngine] over the same store, database and data plane, on a
+  /// fresh listener under the same fake tailcat address — an app relaunch as
+  /// the pair sees it. This is what empties the published set production clears
+  /// in `SyncEngine.stop()`, and nothing durable replaces it for a file blob.
+  Future<void> restartEngine() async {
+    await engine.stop();
+    try {
+      await listener.close();
+    } catch (_) {
+      // The engine's HttpServer already owns the socket.
+    }
+    await _bindAndStart();
+  }
 }
 
 /// The fake tailcat network for the running test: one fake address reaches one
@@ -221,24 +258,54 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => '$path/tmp';
 }
 
+/// The bytes of a blob fixture. Two contents of one length differ only in their
+/// digest, which is what the guard case needs: nothing but the hash can tell
+/// them apart.
+List<int> _blobContent({int byte = 7}) => List<int>.filled(4096, byte);
+
+/// The next mtime a fixture write stamps.
+///
+/// [BlobFileHasher] memoises by (path, length, mtime), so rewriting a file with
+/// new bytes of the same length inside one timestamp tick would be answered
+/// from the old digest. Every write moves the stamp on purpose, which is also
+/// what keeps this suite's outcome independent of the filesystem's clock
+/// granularity.
+int _mtimeCounter = 1700000000000;
+
 /// Writes a blob the way an upload does: bytes on disk under the root the URI
-/// names. [byte] is the content, so a case can make two files of one size and
-/// two different hashes.
-Future<void> _writeBlob(
-  _Side side,
-  String rel, {
-  int byte = 7,
-  int size = 4096,
-}) async {
+/// names.
+Future<void> _writeBlob(_Side side, String rel, List<int> bytes) async {
   final file = File('${side.dir.path}/$rel');
   await file.parent.create(recursive: true);
-  await file.writeAsBytes(List<int>.filled(size, byte), flush: true);
+  await file.writeAsBytes(bytes, flush: true);
+  _mtimeCounter += 1000;
+  await file.setLastModified(
+    DateTime.fromMillisecondsSinceEpoch(_mtimeCounter),
+  );
 }
 
 /// Whether [rel] is on [side]'s disk, and with which bytes.
 Future<List<int>?> _blobBytes(_Side side, String rel) async {
   final file = File('${side.dir.path}/$rel');
   return await file.exists() ? file.readAsBytes() : null;
+}
+
+/// The digest this device advertises for [rel], computed by its own hasher.
+Future<String?> _blobHash(_Side side, String rel) =>
+    side.dataPlane.fileHasher.hashOf(File('${side.dir.path}/$rel'));
+
+/// The blob [holder] still owes [peerDeviceId] for [uri], as its checkpoint
+/// keeps the debt between sessions.
+Future<SyncBlobEntry?> _owed(
+  _Side holder,
+  String peerDeviceId,
+  String uri,
+) async {
+  final checkpoint = await holder.store.loadCheckpoint(peerDeviceId);
+  return checkpoint.pendingBlobs[SyncBlobEntry.targetOf(
+    SyncBlobEntry.kindFile,
+    uri,
+  )];
 }
 
 /// An assistant list carrying a `background`, written the way the provider
@@ -259,6 +326,31 @@ Future<String?> _assistantPayload(_Side side, String id) async {
     if (row.id == id) return row.payload;
   }
   return null;
+}
+
+/// A conversation whose only message carries an attachment part pointing at
+/// [uri] — the row shape that makes the blob a message's, so the manifest that
+/// advertises it comes from the page loop rather than the business payload.
+Future<void> _seedConversationWithImage(
+  _Side side, {
+  required String id,
+  required String uri,
+}) async {
+  final message = ChatMessage(
+    id: '$id-m0',
+    conversationId: id,
+    role: 'user',
+    content: '',
+    parts: [ImagePart(uri: uri, mime: 'image/png')],
+  );
+  await side.repository.putMigrationBatch(
+    conversations: [
+      Conversation(id: id, title: id).copyWith(messageIds: [message.id]),
+    ],
+    messages: [(message: message, messageOrder: 0)],
+    toolEventsByMessageId: const {},
+    geminiSignaturesByMessageId: const {},
+  );
 }
 
 /// Removes a test's scratch directory, retrying while a late handle holds it —
@@ -321,7 +413,7 @@ void main() {
     'a business-only push carries its background file in the same session',
     () async {
       final (a, b) = await pair();
-      await _writeBlob(a, 'images/bg.png');
+      await _writeBlob(a, 'images/bg.png', _blobContent());
       await _seedAssistant(a, uri: background);
 
       // The trigger, before the claim: the row this device holds really names the
@@ -364,6 +456,178 @@ void main() {
         1,
         reason: 'the receiver landed exactly the one advertised blob',
       );
+    },
+  );
+
+  test(
+    'a blob owed from an earlier launch is served after the sender relaunches',
+    () async {
+      // The first transfer dies the way a disk that hiccups does: the manifest
+      // advertises a hash, then the bytes are gone before the peer can pull
+      // them. The receiver keeps the entry it owes in its checkpoint and asks
+      // again every session, and the sender has the file back — but the next
+      // session is a relaunch, so the published set is empty and nothing
+      // durable maps that hash to a path. The entry's own URI is the only thing
+      // left that can, and resolving by the hash alone loses the file for ever.
+      final a = _Side('a');
+      final b = _Side('b');
+      File? blob;
+      await a.start(
+        root,
+        vanishBlob: () async {
+          final target = blob;
+          if (target != null && await target.exists()) await target.delete();
+        },
+      );
+      await b.start(root);
+      sides.addAll([a, b]);
+      await a.engine.pairWithAddress(
+        address: b.fakeAddress,
+        pin: b.engine.openPairing(),
+      );
+
+      final content = _blobContent();
+      blob = File('${a.dir.path}/images/bg.png');
+      await blob.parent.create(recursive: true);
+      await blob.writeAsBytes(content, flush: true);
+      _mtimeCounter += 1000;
+      await blob.setLastModified(
+        DateTime.fromMillisecondsSinceEpoch(_mtimeCounter),
+      );
+      await _seedConversationWithImage(a, id: 'c1', uri: background);
+      final hash = await _blobHash(a, 'images/bg.png');
+
+      final first = await a.engine.syncWithPeer(await a.peer(b));
+      expect(first.success, isTrue, reason: first.summary);
+      expect(
+        a.manifestCalls.single,
+        (subtrees: 1, entities: 0, entries: 1),
+        reason:
+            'the page loop advertised the attachment, and the fault took the '
+            'bytes away right after it',
+      );
+      expect(await _blobBytes(b, 'images/bg.png'), isNull);
+      expect(
+        (await _owed(b, a.identity.deviceId, background))?.contentHash,
+        hash,
+        reason: 'the receiver recorded the debt the failed transfer left',
+      );
+
+      // The sender has the bytes again and relaunches: a new engine over the
+      // same store and address, which is what clears the published set.
+      await _writeBlob(a, 'images/bg.png', content);
+      await a.restartEngine();
+      a.manifestCalls.clear();
+
+      final second = await a.engine.syncWithPeer(await a.peer(b));
+      expect(second.success, isTrue, reason: second.summary);
+      expect(
+        a.manifestCalls.single.entries,
+        0,
+        reason:
+            'nothing was re-advertised: the retry came from the debt itself',
+      );
+      expect(
+        second.summary,
+        contains('blobs pushed 1'),
+        reason: 'the sender answered the acknowledgement with the file',
+      );
+      expect(second.blobsPushFailed, 0);
+      expect(await _blobBytes(b, 'images/bg.png'), content);
+      expect(
+        await _owed(b, a.identity.deviceId, background),
+        isNull,
+        reason: 'settled, not owed for ever',
+      );
+      expect(
+        b.responderReport?.blobsMoved,
+        1,
+        reason: 'the receiver landed the bytes it could not fetch for itself',
+      );
+    },
+  );
+
+  test(
+    'a retry whose file no longer hashes to the request is not served',
+    () async {
+      // The guard on the resolution above: the entry names a URI, and the file
+      // at that URI must still be the content the receiver asked for. The
+      // replacement bytes have the advertised *length* on purpose, so the byte
+      // count cannot be what refuses them — only the digest can.
+      final a = _Side('a');
+      final b = _Side('b');
+      File? blob;
+      await a.start(
+        root,
+        vanishBlob: () async {
+          final target = blob;
+          if (target != null && await target.exists()) await target.delete();
+        },
+      );
+      await b.start(root);
+      sides.addAll([a, b]);
+      await a.engine.pairWithAddress(
+        address: b.fakeAddress,
+        pin: b.engine.openPairing(),
+      );
+
+      final original = _blobContent();
+      final replaced = _blobContent(byte: 9);
+      expect(
+        replaced.length,
+        original.length,
+        reason: 'only the digest distinguishes the two contents',
+      );
+      blob = File('${a.dir.path}/images/bg.png');
+      await blob.parent.create(recursive: true);
+      await blob.writeAsBytes(original, flush: true);
+      _mtimeCounter += 1000;
+      await blob.setLastModified(
+        DateTime.fromMillisecondsSinceEpoch(_mtimeCounter),
+      );
+      await _seedConversationWithImage(a, id: 'c1', uri: background);
+
+      final first = await a.engine.syncWithPeer(await a.peer(b));
+      expect(first.success, isTrue, reason: first.summary);
+      expect(
+        await _owed(b, a.identity.deviceId, background),
+        isNotNull,
+        reason: 'the failed transfer left a debt to retry',
+      );
+
+      // The path comes back with different bytes, and the sender relaunches, so
+      // the published set cannot answer for it either.
+      await _writeBlob(a, 'images/bg.png', replaced);
+      await a.restartEngine();
+
+      final second = await a.engine.syncWithPeer(await a.peer(b));
+      expect(second.success, isTrue, reason: second.summary);
+      expect(
+        second.summary,
+        contains('blob pushes failed 1'),
+        reason:
+            'the receiver asked for the advertised bytes and the sender '
+            'would not back that hash with the file it now holds',
+      );
+      expect(
+        await _blobBytes(b, 'images/bg.png'),
+        isNull,
+        reason: 'bytes that do not hash to the request must not land',
+      );
+      expect(
+        await _owed(b, a.identity.deviceId, background),
+        isNotNull,
+        reason: 'the entry stays owed rather than being settled by wrong bytes',
+      );
+
+      // Restoring the advertised bytes serves the very same debt: the refusal
+      // above was the digest, not a mechanism that never runs.
+      await _writeBlob(a, 'images/bg.png', original);
+      final third = await a.engine.syncWithPeer(await a.peer(b));
+      expect(third.success, isTrue, reason: third.summary);
+      expect(third.summary, contains('blobs pushed 1'));
+      expect(await _blobBytes(b, 'images/bg.png'), original);
+      expect(await _owed(b, a.identity.deviceId, background), isNull);
     },
   );
 }

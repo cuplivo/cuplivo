@@ -4312,8 +4312,11 @@ class SyncEngine implements SyncServerHandler {
   /// The local file behind one blob this device is about to push, or null when
   /// it can no longer back that hash.
   ///
-  /// Resolution goes through [handleFetchBlob] — the same authority a `GET`
-  /// consults, so the push serves exactly what a fetch would have — and a file
+  /// Resolution goes through [_servableBlob] — the same authority a `GET`
+  /// consults, so the push serves exactly what a fetch would have — plus the
+  /// entry's own key: a request the peer carries over from an earlier session
+  /// names the URI it was advertised at, and that is the only thing left that
+  /// can turn the hash back into a path once the published set is gone. A file
   /// blob is hashed again on top of it: a published mapping is a memory of what
   /// the file *was* at manifest time, and the receiver's digest check would
   /// throw the transfer away. The hasher memoises by (path, length, mtime), so
@@ -4321,7 +4324,12 @@ class SyncEngine implements SyncServerHandler {
   Future<File?> _blobToPush(String peerDeviceId, SyncBlobEntry entry) async {
     final File? file;
     try {
-      file = await _servableBlob(entry.contentHash);
+      file = await _servableBlob(
+        entry.contentHash,
+        // Only a file entry's key is a URI; a skill entry's is the skill id,
+        // which the published-skill and live-scan steps already resolve.
+        key: entry.kind == SyncBlobEntry.kindFile ? entry.key : null,
+      );
     } catch (error) {
       debugPrint('sync: serving blob ${entry.contentHash} failed: $error');
       return null;
@@ -4411,9 +4419,30 @@ class SyncEngine implements SyncServerHandler {
   /// Shared by the `GET` route (through [handleFetchBlob]) and by this device's
   /// own push of a blob the peer asked for, so a pushed blob is exactly the one
   /// a fetch would have received.
-  Future<File?> _servableBlob(String contentHash) async {
+  ///
+  /// [key] is the URI a file entry was advertised at. Only a push has one — the
+  /// `GET` route is a bare hash — which is why a blob still owed from an earlier
+  /// launch is resolved here and not on the fetch path: the published map is
+  /// memory, `stop()` clears it, and for a file blob nothing durable records
+  /// which local path a hash came from. The URI is what the entry keeps.
+  Future<File?> _servableBlob(String contentHash, {String? key}) async {
     final published = _publishedBlobs[contentHash];
     if (published != null && await published.exists()) return published;
+    // A pending retry from a previous launch. Resolution stays inside the
+    // managed roots (the same allowlist the manifest builder and the placement
+    // path enforce), so a peer cannot name a readable file of its choosing —
+    // and the file has to still hash to what was requested, because the entry
+    // is a request for content, not for whatever now sits at that path.
+    if (key != null && isAllowedFileBlobUri(key)) {
+      final resolved = dataPlane.blobPathResolver(key);
+      if (resolved != null) {
+        final file = File(resolved);
+        if (await file.exists() &&
+            (await dataPlane.fileHasher.hashOf(file)) == contentHash) {
+          return file;
+        }
+      }
+    }
     final skillId = _publishedSkillIds[contentHash];
     if (skillId != null) {
       return dataPlane.skillBlobForHash(skillId: skillId, dirHash: contentHash);

@@ -249,4 +249,42 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect([for (final owner in owners.owners) owner.id], [a, g.id, b]);
   });
+
+  test('the first launch writes no order row; a drag does', () async {
+    // #1152: reconciling the seeded assistants into an order used to persist
+    // that order, so the app's own arrangement travelled as the user's choice
+    // and beat a peer's real drag order.
+    final harness = await createBusinessTestHarness();
+    addTearDown(harness.close);
+
+    final assistants = AssistantProvider(preferences: harness.preferences);
+    await assistants.loaded;
+    await assistants.addAssistant(name: 'A');
+    await assistants.addAssistant(name: 'B');
+    final groups = GroupChatProvider(
+      store: ExtensionEntityStore(harness.database),
+    );
+    await groups.loaded;
+    final owners = ChatOwnersProvider(
+      assistants: assistants,
+      groups: groups,
+      preferences: harness.preferences,
+    );
+    await owners.loaded;
+
+    expect([for (final owner in owners.owners) owner.id], hasLength(2));
+    expect(
+      harness.preferences.getString(ChatOwnersProvider.preferenceKey),
+      isNull,
+      reason: 'an order the app assembled is not a stored choice',
+    );
+
+    await owners.reorder(1, 0);
+
+    expect(
+      harness.preferences.getStringList(ChatOwnersProvider.preferenceKey),
+      hasLength(2),
+      reason: 'a drag is the user expressing the order, and it travels',
+    );
+  });
 }

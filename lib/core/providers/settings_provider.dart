@@ -1574,11 +1574,15 @@ class SettingsProvider extends ChangeNotifier {
     // desktop UI
     _desktopSidebarWidth = prefs.getDouble(_desktopSidebarWidthKey) ?? 300;
     _desktopSidebarOpen = prefs.getBool(_desktopSidebarOpenKey) ?? true;
-    // Load app locale; default to follow system on first launch
+    // Load app locale; "follow system" is the read-time default, not a stored
+    // value. Persisting it on first launch is the #1152 defect: the row is
+    // stamped now and last-write-wins hands a peer that chose a language the
+    // system default. Only a *stored* value is repaired here; choosing a
+    // language ([setAppLocale] / [setAppLocaleFollowSystem]) is still a write.
     final storedAppLocale = prefs.get(_appLocaleKey);
     _appLocaleTag = _readAppLocaleTag(prefs);
-    if (storedAppLocale != _appLocaleTag) {
-      await prefs.setString(_appLocaleKey, 'system');
+    if (storedAppLocale != null && storedAppLocale != _appLocaleTag) {
+      await prefs.setString(_appLocaleKey, _appLocaleTag!);
     }
 
     final backgroundJson = prefs.getString(_mobileBackgroundKey);

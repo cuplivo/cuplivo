@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../database/business_preferences.dart';
@@ -82,16 +80,25 @@ class ChatOwnersProvider extends ChangeNotifier {
         ..clear()
         ..addAll(stored);
     }
-    await _reconcile(persist: stored == null);
+    // Read-time default, never a write: the first launch reconciles the seeded
+    // assistants into an order, and persisting that order stamped the app's own
+    // arrangement as a user choice — last-write-wins then handed a peer's real
+    // drag order the factory one (#1152). The stored order is written by a drag,
+    // the one action that expresses one.
+    _reconcile();
   }
 
   void _onSourcesChanged() {
-    unawaited(_reconcile());
+    _reconcile();
   }
 
-  /// Rebuilds [owners] from the stored order plus the live sources. Persists
-  /// only when the resolved order actually changed.
-  Future<void> _reconcile({bool persist = false}) async {
+  /// Rebuilds [owners] from the stored order plus the live sources.
+  ///
+  /// Never writes. A source change is not a drag: a new owner is appended at
+  /// read time anyway, and a deleted one keeps its slot in the *stored* order
+  /// (which is what brings a restored owner back where it was), so there is
+  /// nothing here that the user's order needs to remember.
+  void _reconcile() {
     final available = <String, ChatOwner>{
       for (final assistant in assistants.assistants)
         ChatOwner.assistant(assistant.id).key: ChatOwner.assistant(
@@ -126,9 +133,6 @@ class ChatOwnersProvider extends ChangeNotifier {
       ..clear()
       ..addAll(nextKeys);
     _owners = List<ChatOwner>.unmodifiable(next);
-    if (persist || changed) {
-      await preferences.setStringList(preferenceKey, List<String>.of(_order));
-    }
     if (changed) notifyListeners();
   }
 

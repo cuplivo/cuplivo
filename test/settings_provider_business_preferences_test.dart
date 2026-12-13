@@ -396,4 +396,24 @@ void main() {
       syncBusinessKey(BusinessEntityKind.provider.wireName, 'OpenAI'),
     });
   });
+
+  test(
+    'follow-system locale is a read-time default, not a first-launch row',
+    () async {
+      // #1152: persisting "follow system" on first launch stamped the app's
+      // default with `now`, and last-write-wins then beat the peer's chosen
+      // language.
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+
+      expect(settings.isFollowingSystemLocale, isTrue);
+      expect(await repository.getPreference('app_locale_v1'), isNull);
+
+      await settings.setAppLocale(const Locale('ko', 'KR'));
+
+      expect(settings.appLocale.languageCode, 'ko');
+      expect(await repository.getPreference('app_locale_v1'), 'ko_KR');
+    },
+  );
 }

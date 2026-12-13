@@ -17,7 +17,9 @@
 //    asked for, or a path the peer was never entitled to name;
 //  * and the same rule on the *serving* side: the published map is written from
 //    a peer's manifest too, so a digest a peer named is not evidence about the
-//    bytes at the path it named — a `GET` for it must not hand them over.
+//    bytes at the path it named — a `GET` for it must not hand them over. The
+//    durable asset registry carries the same kind of claim, so the rule holds
+//    there as well, including across a relaunch.
 //
 // The harness is the one `sync_engine_integration_test.dart` uses: two real
 // databases, two engines, real loopback sockets, and only the tailcat tunnel
@@ -950,6 +952,95 @@ void main() {
       hash: privateHash!,
     );
     expect(trueStatus, HttpStatus.ok, reason: 'the true digest still serves');
+    expect(trueBody, private);
+  });
+
+  test('a poisoned registry entry is not a read primitive after a relaunch', () async {
+    // The durable variant of the case above. `registerLandedAssets` writes
+    // `asset_<peer hash> → peer URI` from the peer's advertisement alone, and
+    // that row is on disk, so unlike the published map it outlives a relaunch:
+    // the map is cleared by `stop()` and the registry is not. That is what made
+    // this the exfiltration path that survives a restart.
+    final victim = _Side('a');
+    final attacker = _Side('b');
+    File? attackerBlob;
+    await victim.start(root);
+    await attacker.start(
+      root,
+      vanishBlob: () async {
+        final target = attackerBlob;
+        if (target != null && await target.exists()) await target.delete();
+      },
+    );
+    sides.addAll([victim, attacker]);
+    await victim.engine.pairWithAddress(
+      address: attacker.fakeAddress,
+      pin: attacker.engine.openPairing(),
+    );
+    const uri = 'kelivo-file:///images/private.png';
+
+    // The victim's file, and this device's own registration for it — the row the
+    // app writes when it stores content it hashed. It is the control for the GET
+    // below, which runs after the published map is gone.
+    final private = _blobContent(byte: 42);
+    await _writeBlob(victim, 'images/private.png', private);
+    final privateHash = (await _blobHash(victim, 'images/private.png'))!;
+    await victim.repository.registerAsset(
+      id: 'asset_$privateHash',
+      contentHash: privateHash,
+      path: uri,
+      byteSize: private.length,
+    );
+
+    // The attacker's copy at the same relative path, referenced by a message
+    // part (which is what the registration reads) and then removed, so the
+    // victim's pull 404s and its own file is never overwritten.
+    attackerBlob = File('${attacker.dir.path}/images/private.png');
+    await attackerBlob.parent.create(recursive: true);
+    await attackerBlob.writeAsBytes(_blobContent(), flush: true);
+    final claimedHash = (await _blobHash(attacker, 'images/private.png'))!;
+    expect(claimedHash, isNot(privateHash));
+    await _seedConversationWithImage(attacker, id: 'c1', uri: uri);
+
+    final session = await victim.engine.syncWithPeer(
+      await victim.peer(attacker),
+    );
+    expect(session.success, isTrue, reason: session.summary);
+
+    // The trigger, before the claim: the peer's digest is now in the durable
+    // registry pointing at this device's URI, and the victim's file is intact.
+    expect(
+      await victim.repository.assetPathForContentHash(claimedHash),
+      uri,
+      reason: 'the peer wrote its own digest into the durable registry',
+    );
+    expect(await _blobBytes(victim, 'images/private.png'), private);
+
+    // A relaunch: the published map is gone, the registry row is not.
+    await victim.restartEngine();
+
+    final (claimedStatus, claimedBody) = await _getBlob(
+      victim,
+      from: attacker,
+      hash: claimedHash,
+    );
+    expect(
+      claimedStatus,
+      HttpStatus.notFound,
+      reason:
+          'the registry maps a hash to a path; it does not prove the path holds '
+          'that content, so the claim is verified like every other one',
+    );
+    expect(claimedBody, isNot(private));
+
+    // The control: this device's own registration still serves, so the 404 is
+    // the verification and not a registry that stopped answering.
+    final (trueStatus, trueBody) = await _getBlob(
+      victim,
+      from: attacker,
+      hash: privateHash,
+    );
+    expect(trueStatus, HttpStatus.ok, reason: 'its own content still serves');
     expect(trueBody, private);
   });
 }

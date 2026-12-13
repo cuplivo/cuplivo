@@ -4375,8 +4375,12 @@ class SyncEngine implements SyncServerHandler {
   ///
   /// The entries come off the wire, so a file entry is only remembered when it
   /// names a managed blob root — the same allowlist the manifest builder and
-  /// the placement path enforce. Without it a paired peer could name any
-  /// readable local file and fetch it back by a hash it chose.
+  /// the placement path enforce. That bounds *where* a peer may name a file
+  /// from; it is not content verification, and it never was — the peer supplies
+  /// the digest together with the path, so the digest is checked when the file
+  /// is served (see [_servableBlob]), not when it is remembered. Without the
+  /// allowlist a peer could name paths under roots this build does not manage at
+  /// all, which is a different (and wider) defect.
   void _rememberPublished(List<SyncBlobEntry> entries) {
     for (final entry in entries) {
       if (entry.kind == SyncBlobEntry.kindFile) {
@@ -4428,10 +4432,14 @@ class SyncEngine implements SyncServerHandler {
   /// here, gated by the managed-root allowlist, and it is the reason a retry
   /// after a relaunch resolves at all.
   ///
-  /// Every branch that can return a file proves its bytes are the content
-  /// [contentHash] names (see [_isContent]). None of them may return on a path
+  /// Every branch that returns a *file* proves the file's bytes are the content
+  /// [contentHash] names (see [_isContent]). None of those may return on a path
   /// check alone: each is a memory of what a path *was*, and the published map
-  /// is written from peer-supplied manifests as well as this device's own.
+  /// is written from peer-supplied manifests as well as this device's own. The
+  /// two skill branches are exempt by nature, not by oversight: what they serve
+  /// is a zip of a directory, no zip hashes to the directory's hash, and they
+  /// prove the directory instead — do not put [_isContent] there, it would 404
+  /// every skill.
   Future<File?> _servableBlob(String contentHash, {String? key}) async {
     final published = _publishedBlobs[contentHash];
     // The peer-writable branch: `_rememberPublished` runs over an incoming

@@ -754,9 +754,12 @@ class SyncServer {
   /// `GET` streams the content this device published for the hash. `PUT` is the
   /// other direction (slice 24): the initiator pushing a blob this device asked
   /// for because it could not fetch it. The handler resolves which local file
-  /// (if any) backs a served hash, and a peer-supplied file entry is only ever
-  /// remembered for a managed blob root, so a request can never read an
-  /// arbitrary path off this device.
+  /// (if any) backs a served hash. A peer-supplied file entry is only ever
+  /// remembered for a managed blob root — that bounds *where* a request may name
+  /// a file from, not *what* the file is: the peer supplies the digest with the
+  /// path, so the resolution also proves the bytes hash to the requested value.
+  /// A managed root is not content verification (ADR-0003, the read-scope
+  /// amendment).
   Future<void> _handleBlob(
     HttpRequest request,
     String peerDeviceId,

@@ -21098,6 +21098,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
 
   @override
+  String get pluginCreatorPromptNavTitle => '创作提示词';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle => '编辑助手写插件时收到的规则';
+
+  @override
+  String get pluginCreatorPromptReset => '恢复默认';
+
+  @override
+  String get pluginCreatorPromptSave => '保存';
+
+  @override
   String get pluginConsentGeneratedBasic =>
       '每次回复结束时，会把这一轮的 token 用量、供应商/模型/助手名称与会话标题发给它；不含消息正文。';
 
@@ -42197,6 +42209,18 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginCreatorRowSubtitle => '让助手写、模拟、安装插件';
+
+  @override
+  String get pluginCreatorPromptNavTitle => '创作提示词';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle => '编辑助手写插件时收到的规则';
+
+  @override
+  String get pluginCreatorPromptReset => '恢复默认';
+
+  @override
+  String get pluginCreatorPromptSave => '保存';
 
   @override
   String get pluginConsentGeneratedBasic =>
@@ -63366,6 +63390,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginCreatorRowSubtitle => '讓助手撰寫、模擬並安裝外掛';
+
+  @override
+  String get pluginCreatorPromptNavTitle => '創作提示詞';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle => '編輯助手寫外掛時收到的規則';
+
+  @override
+  String get pluginCreatorPromptReset => '恢復預設';
+
+  @override
+  String get pluginCreatorPromptSave => '儲存';
 
   @override
   String get pluginConsentGeneratedBasic =>

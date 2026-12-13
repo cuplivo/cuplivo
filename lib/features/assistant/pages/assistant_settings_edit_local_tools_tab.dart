@@ -168,6 +168,53 @@ class _LocalToolsTab extends StatelessWidget {
                 onChanged: (value) =>
                     toggleTool(LocalToolNames.pluginCreator, value),
               ),
+              _iosDivider(context),
+              // Same shape as Memory's prompt rows: a navigation row, not a
+              // text field inside the switch list.
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => showPluginCreatorPromptEditor(context),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.pluginCreatorPromptNavTitle,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: AppFontWeights.semibold,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              l10n.pluginCreatorPromptNavSubtitle,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.35,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Lucide.ChevronRight,
+                        size: 17,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.35),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
             if (DeviceLocalTools.calendarSupported) ...[
               _iosDivider(context),

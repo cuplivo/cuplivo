@@ -28939,6 +28939,22 @@
   "@pluginCreatorRowSubtitle": {
     "description": "Subtitle of the plugin creator switch: it writes a plugin, simulates it and installs it after approval."
   },
+  "pluginCreatorPromptNavTitle": "Creator prompt",
+  "@pluginCreatorPromptNavTitle": {
+    "description": "Navigation row under the plugin creator switch that opens the editable creator prompt."
+  },
+  "pluginCreatorPromptNavSubtitle": "Rules the assistant receives when writing plugins",
+  "@pluginCreatorPromptNavSubtitle": {
+    "description": "Subtitle of the navigation row that opens the plugin creator prompt editor."
+  },
+  "pluginCreatorPromptReset": "Reset to default",
+  "@pluginCreatorPromptReset": {
+    "description": "Button that clears the user's plugin creator prompt and restores this version's default."
+  },
+  "pluginCreatorPromptSave": "Save",
+  "@pluginCreatorPromptSave": {
+    "description": "Button that saves the edited plugin creator prompt."
+  },
   "pluginConsentGeneratedBasic": "At the end of each reply it receives this round's token counts, provider/model/assistant names and conversation title; never the message text.",
   "@pluginConsentGeneratedBasic": {
     "description": "Consent line when a plugin asks for events and usage: what a generated event carries, and that it has no message text."

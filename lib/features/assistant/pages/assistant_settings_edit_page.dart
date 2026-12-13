@@ -77,6 +77,7 @@ import '../widgets/proactive_care_datetime_picker.dart';
 import '../widgets/assistant_default_workspace_row.dart';
 import 'health_data_settings_page.dart';
 import '../../settings/pages/phone_control_settings_page.dart';
+import '../../plugins/creator/plugin_creator_prompt_page.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
 

@@ -60,33 +60,42 @@ void main() {
   );
 
   test('the prompt names only the three tools and the switch boundary', () {
-    expect(pluginCreatorPrompt, contains('<plugin_creator>'));
-    expect(pluginCreatorPrompt, contains('</plugin_creator>'));
+    expect(defaultPluginCreatorPrompt, contains('<plugin_creator>'));
+    expect(defaultPluginCreatorPrompt, contains('</plugin_creator>'));
     for (final name in PluginCreatorToolNames.all) {
-      expect(pluginCreatorPrompt, contains(name));
+      expect(defaultPluginCreatorPrompt, contains(name));
     }
-    expect(pluginCreatorPrompt, contains('/plugins/.drafts/<draftId>'));
-    expect(pluginCreatorPrompt, contains('/plugins/<id>'));
+    expect(defaultPluginCreatorPrompt, contains('/plugins/.drafts/<draftId>'));
+    expect(defaultPluginCreatorPrompt, contains('/plugins/<id>'));
     expect(
-      pluginCreatorPrompt,
+      defaultPluginCreatorPrompt,
       contains('installed code needs no approval; writing it asks'),
     );
-    expect(pluginCreatorPrompt, isNot(contains('plugin_write')));
+    expect(
+      defaultPluginCreatorPrompt,
+      contains('Editing installed code does not take effect'),
+    );
+    expect(defaultPluginCreatorPrompt, contains('tap Reload on that plugin'));
+    expect(
+      defaultPluginCreatorPrompt,
+      contains('Never say a change is already live'),
+    );
+    expect(defaultPluginCreatorPrompt, isNot(contains('plugin_write')));
     // The list of things this build does not serve is the reason the block
     // exists: a model that is told they work writes them.
-    expect(pluginCreatorPrompt, contains('Never use'));
-    expect(pluginCreatorPrompt, contains('http'));
+    expect(defaultPluginCreatorPrompt, contains('Never use'));
+    expect(defaultPluginCreatorPrompt, contains('http'));
     expect(
-      pluginCreatorPrompt,
+      defaultPluginCreatorPrompt,
       contains('This build does not offer chat.read or events.'),
     );
-    expect(pluginCreatorPrompt, isNot(contains('selection.actions')));
+    expect(defaultPluginCreatorPrompt, isNot(contains('selection.actions')));
   });
 
   test('the prompt stays within a footer-sized budget', () {
     // ~3 100 chars today; the ceiling is a guard against quietly growing it into
     // the GenUI skill (which is ten times this).
-    expect(pluginCreatorPrompt.length, lessThan(4000));
+    expect(defaultPluginCreatorPrompt.length, lessThan(4000));
   });
 
   test('the prompt occupies its own context source', () {

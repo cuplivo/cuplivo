@@ -22754,6 +22754,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Позволить ассистенту писать, симулировать и устанавливать плагины';
 
   @override
+  String get pluginCreatorPromptNavTitle => 'Промпт создания';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle =>
+      'Правила, которые получает ассистент при создании плагинов';
+
+  @override
+  String get pluginCreatorPromptReset => 'Сбросить к умолчанию';
+
+  @override
+  String get pluginCreatorPromptSave => 'Сохранить';
+
+  @override
   String get pluginConsentGeneratedBasic =>
       'В конце каждого ответа плагин получает расход токенов, имена провайдера, модели и помощника и название беседы; текст сообщений — нет.';
 

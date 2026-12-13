@@ -21698,6 +21698,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCreatorRowSubtitle => '어시스턴트가 플러그인을 작성, 시뮬레이션 및 설치하도록 허용';
 
   @override
+  String get pluginCreatorPromptNavTitle => '제작 프롬프트';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle => '어시스턴트가 플러그인을 작성할 때 받는 규칙';
+
+  @override
+  String get pluginCreatorPromptReset => '기본값으로 복원';
+
+  @override
+  String get pluginCreatorPromptSave => '저장';
+
+  @override
   String get pluginConsentGeneratedBasic =>
       '매 응답이 끝날 때 이번 토큰 사용량, 공급자/모델/도우미 이름과 대화 제목을 받습니다. 메시지 본문은 받지 않습니다.';
 

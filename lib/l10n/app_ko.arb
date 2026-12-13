@@ -6448,6 +6448,10 @@
   "pluginCreatorHttpHosts": "접속 대상: {hosts}",
   "pluginCreatorRowTitle": "플러그인 제작",
   "pluginCreatorRowSubtitle": "어시스턴트가 플러그인을 작성, 시뮬레이션 및 설치하도록 허용",
+  "pluginCreatorPromptNavTitle": "제작 프롬프트",
+  "pluginCreatorPromptNavSubtitle": "어시스턴트가 플러그인을 작성할 때 받는 규칙",
+  "pluginCreatorPromptReset": "기본값으로 복원",
+  "pluginCreatorPromptSave": "저장",
   "pluginConsentGeneratedBasic": "매 응답이 끝날 때 이번 토큰 사용량, 공급자/모델/도우미 이름과 대화 제목을 받습니다. 메시지 본문은 받지 않습니다.",
   "pluginConsentGeneratedContent": "채팅 읽기 권한도 있으므로 이번 사용자 메시지와 응답 본문도 함께 받습니다."
 }

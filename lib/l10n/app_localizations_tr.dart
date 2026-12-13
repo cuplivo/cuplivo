@@ -22492,6 +22492,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'Asistanın eklenti yazmasına, simüle etmesine ve yüklemesine izin ver';
 
   @override
+  String get pluginCreatorPromptNavTitle => 'Oluşturma istemi';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle =>
+      'Asistanın eklenti yazarken aldığı kurallar';
+
+  @override
+  String get pluginCreatorPromptReset => 'Varsayılana sıfırla';
+
+  @override
+  String get pluginCreatorPromptSave => 'Kaydet';
+
+  @override
   String get pluginConsentGeneratedBasic =>
       'Her yanıtın sonunda bu turun token sayıları, sağlayıcı/model/asistan adları ve sohbet başlığı iletilir; mesaj metni iletilmez.';
 

@@ -1,4 +1,10 @@
+import '../../../core/providers/settings_provider.dart';
+
 /// The one system-prompt block that teaches the model to write a plugin.
+///
+/// This is the default for the current build. The user may replace it with
+/// [SettingsProvider.pluginCreatorPromptOverride]; an empty override means this
+/// default again. The default moves with the version, a user's text does not.
 ///
 /// It lives in code rather than `assets/`: an asset would need a `pubspec.yaml`
 /// entry and a `builtin/index.json` row, and a prompt is not a bundled plugin.
@@ -11,7 +17,7 @@
 /// magnitude below the GenUI skill, and deliberate: the protocol header, the
 /// expression grammar and the full component table are not needed to write one
 /// footer line, and pasting them would tax every request.
-const String pluginCreatorPrompt = r'''
+const String defaultPluginCreatorPrompt = r'''
 <plugin_creator>
 You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
 app. Make one small thing work, test it, then install it.
@@ -19,7 +25,9 @@ app. Make one small thing work, test it, then install it.
 Workflow: plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install.
 The draft folder is /plugins/.drafts/<draftId>; installed code is /plugins/<id>. Reading
 installed code needs no approval; writing it asks the user, just like plugin_install. Fix
-only what plugin_try reports, then try again. plugin_install shows every capability you
+only what plugin_try reports, then try again. Editing installed code does not take effect
+by itself: tell the user to tap Reload on that plugin's row, or close and reopen its
+panel/page. Never say a change is already live. plugin_install shows every capability you
 declared, so declare only what you use.
 
 What works in this build (do not promise more):
@@ -74,3 +82,13 @@ Rules:
 - After install, tell the user where it appears and how to remove it.
 </plugin_creator>
 ''';
+
+/// The prompt this request should carry: the user's text when there is one,
+/// otherwise the default for this build.
+String resolvedPluginCreatorPrompt(SettingsProvider settings) {
+  final custom = settings.pluginCreatorPromptOverride;
+  if (custom == null || custom.trim().isEmpty) {
+    return defaultPluginCreatorPrompt;
+  }
+  return custom;
+}

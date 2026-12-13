@@ -22378,6 +22378,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Let the assistant write, simulate and install plugins';
 
   @override
+  String get pluginCreatorPromptNavTitle => 'Creator prompt';
+
+  @override
+  String get pluginCreatorPromptNavSubtitle =>
+      'Rules the assistant receives when writing plugins';
+
+  @override
+  String get pluginCreatorPromptReset => 'Reset to default';
+
+  @override
+  String get pluginCreatorPromptSave => 'Save';
+
+  @override
   String get pluginConsentGeneratedBasic =>
       'At the end of each reply it receives this round\'s token counts, provider/model/assistant names and conversation title; never the message text.';
 

@@ -2395,9 +2395,13 @@ class MessageBuilderService {
     Assistant? assistant,
   ) async {
     if (!LocalToolsService.pluginCreatorEnabled(assistant)) return false;
+    final settings = contextProvider.read<SettingsProvider?>();
+    final prompt = settings == null
+        ? defaultPluginCreatorPrompt
+        : resolvedPluginCreatorPrompt(settings);
     _appendToSystemMessage(
       apiMessages,
-      pluginCreatorPrompt,
+      prompt,
       source: ContextSource.pluginCreator,
     );
     return true;

@@ -38820,6 +38820,30 @@ abstract class AppLocalizations {
   /// **'Let the assistant write, simulate and install plugins'**
   String get pluginCreatorRowSubtitle;
 
+  /// Navigation row under the plugin creator switch that opens the editable creator prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator prompt'**
+  String get pluginCreatorPromptNavTitle;
+
+  /// Subtitle of the navigation row that opens the plugin creator prompt editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules the assistant receives when writing plugins'**
+  String get pluginCreatorPromptNavSubtitle;
+
+  /// Button that clears the user's plugin creator prompt and restores this version's default.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get pluginCreatorPromptReset;
+
+  /// Button that saves the edited plugin creator prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pluginCreatorPromptSave;
+
   /// Consent line when a plugin asks for events and usage: what a generated event carries, and that it has no message text.
   ///
   /// In en, this message translates to:

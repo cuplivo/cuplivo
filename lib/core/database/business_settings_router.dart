@@ -400,6 +400,11 @@ final class BusinessKeyRegistry {
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
     ),
+    // The user wrote this prompt; it should follow them to a new device.
+    'plugin_creator_prompt_v1': KeyRule(
+      KeyPolicy.synced,
+      PolicyReason.newDeviceConfiguration,
+    ),
     'pinned_models_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,

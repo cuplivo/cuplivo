@@ -79,6 +79,7 @@ void main() {
       'ocr_model_v1',
       'ocr_prompt_v1',
       'pinned_models_v1',
+      'plugin_creator_prompt_v1',
       'prompt_enhance_model_v1',
       'prompt_enhance_prompt_v1',
       'provider_group_map_v1',

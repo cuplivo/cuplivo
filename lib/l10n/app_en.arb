@@ -28539,6 +28539,10 @@
   "@pluginStateBroken": {
     "description": "Status line on a plugin card whose manifest on disk cannot be used."
   },
+  "pluginStateModified": "Modified",
+  "@pluginStateModified": {
+    "description": "Status word inserted after the plugin's running/disabled state when its code no longer matches the installed baseline."
+  },
   "pluginActionEnable": "Enable",
   "@pluginActionEnable": {
     "description": "Menu action that switches an installed plugin back on."
@@ -28680,6 +28684,10 @@
   "pluginUpdateAction": "Update",
   "@pluginUpdateAction": {
     "description": "Button on a plugin row that installs the newer version bundled with the app."
+  },
+  "pluginReloadAction": "Reload",
+  "@pluginReloadAction": {
+    "description": "Small button on an edited plugin row; stops the old page and reloads the code from disk."
   },
   "pluginUpdateAvailable": "Update to {version}",
   "@pluginUpdateAvailable": {

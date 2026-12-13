@@ -22457,6 +22457,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginStateBroken => 'Требует внимания';
 
   @override
+  String get pluginStateModified => 'Изменён';
+
+  @override
   String get pluginActionEnable => 'Включить';
 
   @override
@@ -22560,6 +22563,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginUpdateAction => 'Обновить';
+
+  @override
+  String get pluginReloadAction => 'Перезагрузить';
 
   @override
   String pluginUpdateAvailable(String version) {

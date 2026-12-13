@@ -311,6 +311,15 @@
 | 验收 | 点更新弹卡且列出新能力；取消后版本停在 0.2.1；同意后才变 0.2.2。不弹卡就是回归，按 `confirmPluginUpdate` 查 |
 | 出处 | `6fac27c20`；`rounds/decisions.md` 验收矩阵「升级插件」那行 |
 
+### D6. 更新对话框真机验证（`f97e19c64`）
+
+| | |
+|---|---|
+| 状态 | **验不了 / 未验证**（2026-12-13）：样例已更新到 0.2.6 且是最新版，没有「更新」可点，更新路径触发不了。widget 测试已覆盖嵌套 Navigator 的 pop |
+| 下一步 | 下次任意样例版本号 +1 后：① 让插件处于**停用**状态点「更新」，应**不**弹「你改过这个插件」；② 先改已装 `main.js` 再点更新，应弹窗、正常关闭，背后的插件面板不消失 |
+| 验收 | 停用不算改过；改过才弹；确认/取消都只关对话框，设置面板仍在 |
+| 出处 | `f97e19c64`；`plugin_consent_card.dart` 的 `confirmPluginOverwrite`；`plugin_catalog.dart` 的 `.disabled` 标记 |
+
 ## 经验：加样例要过两道资产清单
 
 新样例的 `ui/`（或任何新文件）漏一道就是"页面一片空白"，而两道都不会报错：
@@ -356,10 +365,10 @@
 
 | | |
 |---|---|
-| 状态 | 部分完成（2026-12-12）：install 后的 `stop` 已在 `_afterInstall`；**改已装代码 + 显式重载 + 列表显示已改过**（原 Step 5）未做 |
-| 下一步 | ① 改已装代码后让运行时重新加载（`PluginWebClient.reloadCode` / `onPluginCodeChanged`）；② 列表/详情显示「已改过」（`PluginCatalog.isModified` 已有，UI 只用于更新横幅）；③ 显式「重载」入口，不等下次 render 或重启 |
-| 验收 | 改 `main.js` → 面板里立刻是新行为；新增一个文件 → 列表里出现 |
-| 出处 | `plugin_provider.dart` 的 `refresh`；`plugin_catalog.dart` 的 `scan` |
+| 状态 | 已完成（2026-12-13）：`_afterInstall` 停运行时 + 清主题；`onPluginCodeChanged` 在文件工具写成功后标 `modified`；`reloadCode(id)` = stop + 清主题 + refresh；列表状态行加「已改过」，行上出现「重新加载」。待 build 真机验收 |
+| 下一步 | 无。验收：改已装 `main.js` 后行显示「已改过」和「重新加载」；点它再打开面板是新行为；install 后旧页面已停 |
+| 验收 | 改 `main.js` → 行出现「已改过」；点「重新加载」→ 面板读到新内容；install 后运行时已停；新增一个文件 → 列表里出现 |
+| 出处 | `plugin_provider.dart` 的 `_afterInstall`/`markCodeChanged`/`reloadCode`；`workspace_tools_service.dart` 的 `onPluginCodeChanged`；`plugin_list.dart` 的 `pluginStateModified`/`pluginReloadAction` |
 
 ## 下一步做哪一件
 

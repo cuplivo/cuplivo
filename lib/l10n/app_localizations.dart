@@ -38292,6 +38292,12 @@ abstract class AppLocalizations {
   /// **'Needs attention'**
   String get pluginStateBroken;
 
+  /// Status word inserted after the plugin's running/disabled state when its code no longer matches the installed baseline.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get pluginStateModified;
+
   /// Menu action that switches an installed plugin back on.
   ///
   /// In en, this message translates to:
@@ -38477,6 +38483,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update'**
   String get pluginUpdateAction;
+
+  /// Small button on an edited plugin row; stops the old page and reloads the code from disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get pluginReloadAction;
 
   /// Detail-page row that installs a newer bundled version of the plugin. The placeholder is the version number.
   ///

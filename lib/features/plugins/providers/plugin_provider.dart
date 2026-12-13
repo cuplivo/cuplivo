@@ -40,7 +40,13 @@ class PluginProvider extends ChangeNotifier {
     this.assistantNameOf,
     this.modelNameOf,
     this.localeOf,
+    this.onRuntimeStopped,
   }) : _assets = assets ?? rootBundle.load;
+
+  /// Test hook: counts the runtimes a lifecycle step stopped, without needing
+  /// a mounted WebView. Production leaves it null.
+  @visibleForTesting
+  final void Function(String pluginId)? onRuntimeStopped;
 
   /// The language the app is showing right now, read at the moment a page asks
   /// rather than copied once: the user can switch language while a plugin page
@@ -85,6 +91,10 @@ class PluginProvider extends ChangeNotifier {
   /// bubbles can rebuild without watching the whole provider.
   int get themeRevision => _themeRevision;
   int _themeRevision = 0;
+
+  /// Plugins whose current code was reloaded into the runtime. They stay
+  /// "clean" until the next edit changes the folder again.
+  final Set<String> _reloaded = <String>{};
   Future<void>? _preparing;
   bool _disposed = false;
 
@@ -141,6 +151,11 @@ class PluginProvider extends ChangeNotifier {
   /// A selection action sets it for the duration of one tap, because a page
   /// push needs a context and the provider has none.
   void Function(String pluginId)? openPanel;
+
+  /// Closes an open panel/workspace for [pluginId], when the surface that owns
+  /// it can. [reloadCode] calls this before replacing the document, so the user
+  /// never watches old and new code mix in one frame.
+  void Function(String pluginId)? closePanel;
 
   /// Resolves a plugin's model role and asks it. Null in a test, which the
   /// gate then reports as "no model".
@@ -427,9 +442,12 @@ class PluginProvider extends ChangeNotifier {
             locale: locale,
             version: version,
             updateVersion: update,
-            // Only asked when there *is* an update: an edit alone is not
-            // news, and hashing every folder on every refresh is not free.
-            modified: update != null && await catalog.isModified(entry.id),
+            // An edit matters even without an update now: the list has to say
+            // the running code is no longer what was installed. A successful
+            // reload acknowledges the current copy until the next edit.
+            modified:
+                !_reloaded.contains(entry.id) &&
+                await catalog.isModified(entry.id),
           ),
         );
       }
@@ -495,6 +513,7 @@ class PluginProvider extends ChangeNotifier {
   /// this method does not prompt.
   Future<Directory?> update(PluginSummary summary) async {
     await _prepare();
+    _reloaded.remove(summary.id);
     await _client?.stop(summary.id);
     // A new version submits its own theme; the old submission described a
     // plugin that is no longer installed.
@@ -574,11 +593,56 @@ class PluginProvider extends ChangeNotifier {
     return (manifest: manifest, modified: await catalog.isModified(id));
   }
 
-  /// After an install: re-read the list and tell a peer this plugin exists.
+  /// After an install: stop the old page before its files are replaced, then
+  /// re-read the list and tell a peer this plugin exists.
   Future<void> _afterInstall(String id) async {
+    _reloaded.remove(id);
+    await _invalidateRuntime(id);
     await refresh();
     final published = installed.where((entry) => entry.id == id);
     if (published.isNotEmpty) await _publishRow(published.first);
+  }
+
+  /// Drops the page and its submitted colours, then tells the UI to redraw.
+  ///
+  /// Used whenever the code behind a page changed: a runtime keeps the document
+  /// it loaded, so replacing files without this leaves the old code running.
+  Future<void> _invalidateRuntime(String id) async {
+    await _stopRuntime(id);
+    _themeStore.remove(id);
+    _themeRevision++;
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _stopRuntime(String id) async {
+    await _client?.stop(id);
+    onRuntimeStopped?.call(id);
+  }
+
+  /// Replaces the running page with the code on disk.
+  Future<void> reloadCode(String id) async {
+    await _prepare();
+    // Close first: replacing a document under a visible panel would show a
+    // frame of mixed old/new state, and the user asked for the new copy.
+    closePanel?.call(id);
+    PluginWebHostState.instance?.dropPanel(id);
+    await _invalidateRuntime(id);
+    _reloaded.add(id);
+    await refresh();
+  }
+
+  /// Marks a plugin's on-disk code as changed without hashing the folder again.
+  ///
+  /// The file tools call this after a successful write under `/plugins/<id>/`;
+  /// the next [refresh] confirms it with [PluginCatalog.isModified].
+  void markCodeChanged(String id) {
+    _reloaded.remove(id);
+    final index = installed.indexWhere((entry) => entry.id == id);
+    if (index < 0 || installed[index].modified) return;
+    final updated = List<PluginSummary>.of(installed);
+    updated[index] = updated[index].copyWith(modified: true);
+    installed = updated;
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> setEnabled(PluginSummary summary, bool enabled) async {

@@ -78,6 +78,8 @@ class PluginPanelPage extends StatefulWidget {
 class _PluginPanelPageState extends State<PluginPanelPage> {
   final _frameKey = GlobalKey();
   bool _started = false;
+  PluginProvider? _panelProvider;
+  void Function(String pluginId)? _closeCallback;
   bool _ready = false;
   bool _failed = false;
 
@@ -118,12 +120,28 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   @override
   void dispose() {
     _dropped?.cancel();
+    final provider = _panelProvider;
+    if (provider != null && identical(provider.closePanel, _closeCallback)) {
+      provider.closePanel = null;
+    }
     // Close now, not from a callback. The host is the only place that knows a
     // page is on screen, and a close that waits for the next frame is one that
     // never happens when the pane is replaced mid-build: the WebView then stays
     // over the chat with whatever state it was showing.
     PluginWebHostState.instance?.dropPanel(widget.pluginId);
     super.dispose();
+  }
+
+  /// Lets the provider close this surface before it swaps the code behind it.
+  /// Absent in the host-only widget tests, where nothing can reload.
+  void _registerClosePanel() {
+    final provider = context.read<PluginProvider?>();
+    if (provider == null || identical(_panelProvider, provider)) return;
+    _closeCallback ??= (pluginId) {
+      if (pluginId == widget.pluginId) widget.onClose();
+    };
+    provider.closePanel = _closeCallback;
+    _panelProvider = provider;
   }
 
   Future<void> _start() async {
@@ -155,6 +173,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _registerClosePanel();
     final route = ModalRoute.of(context);
     final visible =
         TickerMode.valuesOf(context).enabled && (route?.isCurrent ?? true);

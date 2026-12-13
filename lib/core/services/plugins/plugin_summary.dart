@@ -67,8 +67,8 @@ class PluginSummary {
   final String? updateVersion;
 
   /// The folder no longer matches what was installed — the user edited it.
-  /// Only ever consulted when [updateVersion] is set: an edit is not news by
-  /// itself, and saying so on a plugin that will never update is noise.
+  /// Refreshed from disk, and marked immediately after a successful file-tool
+  /// write; a row can therefore say "already changed" before the next update.
   final bool modified;
 
   /// The slots this plugin declares, by name — what a host surface asks before
@@ -80,6 +80,26 @@ class PluginSummary {
 
   bool get broken => error != null;
   bool get canUpdate => updateVersion != null;
+
+  /// A copy with one row-level fact changed; the rest stays resolved.
+  PluginSummary copyWith({bool? modified}) => PluginSummary(
+    id: id,
+    name: name,
+    description: description,
+    installed: installed,
+    enabled: enabled,
+    availableBuiltin: availableBuiltin,
+    iconPath: iconPath,
+    error: error,
+    slotCount: slotCount,
+    hasPanel: hasPanel,
+    slotRefreshSeconds: slotRefreshSeconds,
+    capabilities: capabilities,
+    slots: slots,
+    version: version,
+    updateVersion: updateVersion,
+    modified: modified ?? this.modified,
+  );
 
   static PluginSummary fromEntry(
     PluginEntry entry, {

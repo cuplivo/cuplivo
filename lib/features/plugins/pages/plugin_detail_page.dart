@@ -82,11 +82,13 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
   /// The list row asks the same question; this is the same decision reached
   /// from the page, so it goes through the same words.
   Future<void> _applyUpdate(PluginSummary summary) async {
-    if (summary.modified) {
+    final provider = context.read<PluginProvider>();
+    final modified = await provider.catalog.isModified(summary.id);
+    if (!mounted) return;
+    if (modified) {
       final go = await confirmPluginOverwrite(context);
       if (!go || !mounted) return;
     }
-    final provider = context.read<PluginProvider>();
     final bundled = await provider.bundledManifest(summary.id);
     if (!mounted) return;
     if (bundled != null) {

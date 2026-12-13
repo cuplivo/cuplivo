@@ -20813,6 +20813,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginStateBroken => '有问题';
 
   @override
+  String get pluginStateModified => '已改过';
+
+  @override
   String get pluginActionEnable => '启用';
 
   @override
@@ -20911,6 +20914,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginUpdateAction => '更新';
+
+  @override
+  String get pluginReloadAction => '重新加载';
 
   @override
   String pluginUpdateAvailable(String version) {
@@ -41908,6 +41914,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get pluginStateBroken => '有问题';
 
   @override
+  String get pluginStateModified => '已改过';
+
+  @override
   String get pluginActionEnable => '启用';
 
   @override
@@ -42006,6 +42015,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginUpdateAction => '更新';
+
+  @override
+  String get pluginReloadAction => '重新加载';
 
   @override
   String pluginUpdateAvailable(String version) {
@@ -63071,6 +63083,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginStateBroken => '有問題';
 
   @override
+  String get pluginStateModified => '已改過';
+
+  @override
   String get pluginActionEnable => '啟用';
 
   @override
@@ -63169,6 +63184,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginUpdateAction => '更新';
+
+  @override
+  String get pluginReloadAction => '重新載入';
 
   @override
   String pluginUpdateAvailable(String version) {

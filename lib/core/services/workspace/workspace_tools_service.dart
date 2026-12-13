@@ -18,6 +18,7 @@ import '../../models/environment_variable.dart';
 import '../../providers/external_mounts_provider.dart';
 import '../../providers/workspace_provider.dart';
 import '../chat/chat_service.dart';
+import '../plugins/plugin_catalog.dart';
 import '../plugins/plugin_drafts.dart';
 import 'conversation_files.dart';
 import 'environment_output_redactor.dart';
@@ -62,6 +63,7 @@ class WorkspaceToolsService {
     this.isLinkedSkillEntrypoint,
     this.isToolEnabled,
     this.loadEnvironment,
+    this.onPluginCodeChanged,
   }) : registry = registry ?? ToolRunRegistry(),
        runtimeProvider = runtimeProvider ?? WorkspaceRuntimeProvider();
 
@@ -117,6 +119,11 @@ class WorkspaceToolsService {
   final bool Function(String resolvedHostPath)? isLinkedSkillEntrypoint;
   final bool Function(String workspaceId, String tool)? isToolEnabled;
   final Future<EnvironmentExecutionConfig> Function()? loadEnvironment;
+
+  /// Called after a successful write/edit under an installed plugin's folder.
+  /// The plugin provider uses it to mark that row "already changed" without
+  /// waiting for the next full refresh.
+  final Future<void> Function(String pluginId)? onPluginCodeChanged;
 
   static const Set<String> _pluginsOnlyToolNames = {
     'read_file',
@@ -673,6 +680,31 @@ class WorkspaceToolsService {
         error: 'tool_failed',
         message: e.toString(),
       );
+    }
+  }
+
+  /// Tells the plugin layer that a write landed in an installed plugin's code.
+  ///
+  /// `data/` is the plugin's own storage and dot-folders are bookkeeping or
+  /// drafts; neither makes the installed code "already changed".
+  Future<void> _notifyPluginCodeChanged(
+    ResolvedPath resolved,
+    WorkspacePaths paths,
+  ) async {
+    final callback = onPluginCodeChanged;
+    if (callback == null || resolved.zone != WorkspaceZone.plugins) return;
+    final root = paths.pluginsHostDir;
+    if (root == null) return;
+    final relative = WorkspacePaths.relativeToHostRoot(root, resolved.hostPath);
+    if (relative == null) return;
+    final segments = relative.split(RegExp(r'[/\\]'));
+    if (segments.length < 2) return;
+    final id = segments.first;
+    if (id.startsWith('.') || id == PluginCatalog.dataDirName) return;
+    try {
+      await callback(id);
+    } catch (error) {
+      debugPrint('plugin $id: code-change callback failed: $error');
     }
   }
 
@@ -1268,6 +1300,7 @@ class WorkspaceToolsService {
         checkCancelled: ToolCallCancellation.current?.throwIfCancelled,
       ).writeFile(path, content, cwd: ctx.cwd);
       await _refreshSkillsAfterWrite(resolved, changesSkillEntrypoint);
+      await _notifyPluginCodeChanged(resolved, ctx.paths);
       final link = linkFor(resolved, paths: ctx.paths);
       final body = <String, Object?>{
         'ok': true,
@@ -1354,6 +1387,7 @@ class WorkspaceToolsService {
           );
       if (result.changed) {
         await _refreshSkillsAfterWrite(resolved, changesSkillEntrypoint);
+        await _notifyPluginCodeChanged(resolved, ctx.paths);
       }
       final link = linkFor(resolved, paths: ctx.paths);
       final body = <String, Object?>{

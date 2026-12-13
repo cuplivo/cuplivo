@@ -7846,6 +7846,7 @@
   "pluginStateDisabled": "已停用",
   "pluginStateNotInstalled": "未安装",
   "pluginStateBroken": "有问题",
+  "pluginStateModified": "已改过",
   "pluginActionEnable": "启用",
   "pluginActionDisable": "停用",
   "pluginActionUninstall": "卸载",
@@ -7883,6 +7884,7 @@
   "@pluginUpdateAction": {
     "description": "按钮：把随应用一起提供的新版插件装上。"
   },
+  "pluginReloadAction": "重新加载",
   "pluginUpdateAvailable": "更新到 {version}",
   "pluginUpdateModifiedTitle": "你改过这个插件",
   "@pluginUpdateModifiedTitle": {

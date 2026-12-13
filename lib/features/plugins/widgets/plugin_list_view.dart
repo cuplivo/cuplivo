@@ -55,7 +55,9 @@ class _PluginListViewState extends State<PluginListView> {
   /// about first — the update replaces the folder, and their copy moves to
   /// `.trash` rather than disappearing (U-Versioning B).
   Future<void> _update(PluginProvider provider, PluginSummary summary) async {
-    if (summary.modified) {
+    final modified = await provider.catalog.isModified(summary.id);
+    if (!mounted) return;
+    if (modified) {
       final go = await confirmPluginOverwrite(context);
       if (!go || !mounted) return;
     }
@@ -168,6 +170,7 @@ class _PluginListViewState extends State<PluginListView> {
           onToggle: (tile, enabled) =>
               _report(provider.setEnabled(tile.summary, enabled)),
           onUpdate: (tile) => _update(provider, tile.summary),
+          onReload: (tile) => _report(provider.reloadCode(tile.summary.id)),
         );
       },
     );

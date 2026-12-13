@@ -22194,6 +22194,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginStateBroken => 'İlgi gerekiyor';
 
   @override
+  String get pluginStateModified => 'Değiştirildi';
+
+  @override
   String get pluginActionEnable => 'Etkinleştir';
 
   @override
@@ -22297,6 +22300,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginUpdateAction => 'Güncelle';
+
+  @override
+  String get pluginReloadAction => 'Yeniden yükle';
 
   @override
   String pluginUpdateAvailable(String version) {

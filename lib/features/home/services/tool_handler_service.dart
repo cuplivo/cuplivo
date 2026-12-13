@@ -92,6 +92,15 @@ class ToolHandlerService {
             ?.loadExecutionConfig,
         isToolEnabled: (id, name) =>
             workspaces.byId(id)?.isToolEnabled(name) ?? false,
+        // A file-tool write under `/plugins/<id>/` is how the creator edits
+        // installed code; tell the list immediately, not on the next refresh.
+        onPluginCodeChanged: (id) async {
+          try {
+            contextProvider.read<PluginProvider>().markCodeChanged(id);
+          } catch (_) {
+            // No plugin provider in this surface: the write still succeeded.
+          }
+        },
       );
     } catch (_) {
       // Fail closed on the escalation policy: without the provider tree the

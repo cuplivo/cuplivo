@@ -22080,6 +22080,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginStateBroken => 'Needs attention';
 
   @override
+  String get pluginStateModified => 'Modified';
+
+  @override
   String get pluginActionEnable => 'Enable';
 
   @override
@@ -22183,6 +22186,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginUpdateAction => 'Update';
+
+  @override
+  String get pluginReloadAction => 'Reload';
 
   @override
   String pluginUpdateAvailable(String version) {

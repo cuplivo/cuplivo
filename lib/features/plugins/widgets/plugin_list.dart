@@ -38,6 +38,7 @@ class PluginsList extends StatelessWidget {
     this.onInstall,
     this.onToggle,
     this.onUpdate,
+    this.onReload,
   });
 
   final List<PluginTileData> installed;
@@ -53,6 +54,9 @@ class PluginsList extends StatelessWidget {
   /// Applies a newer bundled version. Present only while one is available,
   /// so the row shows the button exactly when it can do something.
   final void Function(PluginTileData tile)? onUpdate;
+
+  /// Stops the old page and reloads code the user edited in place.
+  final void Function(PluginTileData tile)? onReload;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +88,9 @@ class PluginsList extends StatelessWidget {
                 onUpdate: onUpdate == null || !tile.summary.canUpdate
                     ? null
                     : () => onUpdate!(tile),
+                onReload: onReload == null || !tile.summary.modified
+                    ? null
+                    : () => onReload!(tile),
               ),
             ),
         ],
@@ -143,6 +150,7 @@ class PluginCard extends StatelessWidget {
     this.onInstall,
     this.onToggle,
     this.onUpdate,
+    this.onReload,
   });
 
   final PluginTileData tile;
@@ -150,6 +158,7 @@ class PluginCard extends StatelessWidget {
   final VoidCallback? onManage;
   final VoidCallback? onInstall;
   final VoidCallback? onUpdate;
+  final VoidCallback? onReload;
   final ValueChanged<bool>? onToggle;
 
   @override
@@ -218,6 +227,14 @@ class PluginCard extends StatelessWidget {
                                 text: statusText,
                                 style: TextStyle(color: stateColor),
                               ),
+                              if (summary.modified)
+                                TextSpan(
+                                  text: ' · ${l10n.pluginStateModified}',
+                                  style: TextStyle(
+                                    color: cs.tertiary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               if (summary.description.isNotEmpty)
                                 TextSpan(text: ' · ${summary.description}'),
                             ],
@@ -238,6 +255,13 @@ class PluginCard extends StatelessWidget {
               if (onInstall != null) ...[
                 const SizedBox(width: 8),
                 _InstallButton(onPressed: onInstall!),
+              ],
+              if (onReload != null) ...[
+                const SizedBox(width: 8),
+                _UpdateButton(
+                  label: AppLocalizations.of(context)!.pluginReloadAction,
+                  onPressed: onReload!,
+                ),
               ],
               if (onUpdate != null && summary.canUpdate) ...[
                 const SizedBox(width: 8),

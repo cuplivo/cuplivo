@@ -21412,6 +21412,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginStateBroken => '확인 필요';
 
   @override
+  String get pluginStateModified => '수정됨';
+
+  @override
   String get pluginActionEnable => '사용';
 
   @override
@@ -21510,6 +21513,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginUpdateAction => '업데이트';
+
+  @override
+  String get pluginReloadAction => '다시 로드';
 
   @override
   String pluginUpdateAvailable(String version) {

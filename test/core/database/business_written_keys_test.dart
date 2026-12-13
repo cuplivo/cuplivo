@@ -299,6 +299,108 @@ void main() {
         syncBusinessKey(BusinessEntityKind.provider.wireName, 'Gemini'),
       }, reason: 'the preserved placeholder is still factory state');
     });
+
+    /// One provider row the way a build leaves it: a config, or the order-only
+    /// placeholder.
+    Future<void> putProvider(String id, Map<String, Object?> payload) =>
+        database.customStatement(
+          'INSERT INTO provider_rows (provider_key, sort_order, payload, '
+          'updated_at) VALUES (?, ?, ?, ?);',
+          <Object?>[
+            id,
+            0,
+            jsonEncode(payload),
+            DateTime.utc(2025, 1, 1).microsecondsSinceEpoch,
+          ],
+        );
+
+    Map<String, Object?> config(String id) => <String, Object?>{
+      'id': id,
+      'name': id,
+      'enabled': true,
+      'apiKey': 'sk-configured',
+      'models': <String>['$id-model'],
+    };
+
+    const placeholder = <String, Object?>{
+      'enabled': '__kelivo_provider_order_only__',
+    };
+
+    String keyOf(String id) =>
+        syncBusinessKey(BusinessEntityKind.provider.wireName, id);
+
+    test('a restore that demotes a written provider puts the row back to '
+        'factory state', () async {
+      // The user wrote Gemini, so the ledger knows the key. A restore from an
+      // archive that carries the order but no config re-creates the order-only
+      // placeholder. The key has to go with it: the offer face decides by key
+      // alone, so keeping it would offer the blank row and let its restore clock
+      // win over a peer's real configuration.
+      await putProvider('Gemini', config('Gemini'));
+      await repository.markUserWritten(BusinessEntityKind.provider, ['Gemini']);
+      expect((await repository.syncEntityRefs()).map((ref) => ref.id), [
+        'Gemini',
+      ]);
+
+      await BusinessRestoreService(repository).overwrite({
+        'assistants_v1': '[]',
+        'provider_configs_v1': '{}',
+        'providers_order_v1': jsonEncode(['Gemini']),
+      });
+
+      final rows = await repository.readEntities(BusinessEntityKind.provider);
+      expect(
+        (jsonDecode(rows.single.payload) as Map)['enabled'],
+        '__kelivo_provider_order_only__',
+      );
+      expect(
+        await repository.readUserWrittenKeys(),
+        isNot(contains(keyOf('Gemini'))),
+      );
+      expect((await repository.syncEntityRefs()).map((ref) => ref.id), isEmpty);
+      expect(await repository.syncWithheldBusinessKeys(), {keyOf('Gemini')});
+
+      // The peer's real config can land now — even stamped older, because a
+      // factory row does not take part in last-write-wins.
+      final outcome = await repository.syncApplyBusinessRows(
+        entities: {
+          'provider_rows': [
+            {
+              'provider_key': 'Gemini',
+              'sort_order': 0,
+              'payload': jsonEncode({...config('Gemini'), 'apiKey': 'sk-peer'}),
+              'updated_at': DateTime.utc(2024, 1, 1).microsecondsSinceEpoch,
+            },
+          ],
+        },
+        preferences: const [],
+        myDeviceId: 'device-a',
+        peerDeviceId: 'device-b',
+      );
+      expect(outcome.entityRowsWritten, 1);
+      final after = await repository.readEntities(BusinessEntityKind.provider);
+      expect((jsonDecode(after.single.payload) as Map)['apiKey'], 'sk-peer');
+    });
+
+    test('a clear keeps its key, so the cleared row keeps competing', () async {
+      // The counterpart the restore rule must not break: a user's clear writes
+      // exactly the same placeholder shape, but it *is* a user write. The key
+      // stays, the row is offered, and last-write-wins carries the clear to the
+      // peer (the end-to-end case is
+      // `a written provider travels, and a later clear propagates`).
+      await putProvider('Gemini', config('Gemini'));
+      await repository.markUserWritten(BusinessEntityKind.provider, ['Gemini']);
+      await database.customStatement(
+        'UPDATE provider_rows SET payload = ? WHERE provider_key = ?;',
+        [jsonEncode(placeholder), 'Gemini'],
+      );
+
+      expect(await repository.readUserWrittenKeys(), contains(keyOf('Gemini')));
+      expect((await repository.syncEntityRefs()).map((ref) => ref.id), [
+        'Gemini',
+      ]);
+      expect(await repository.syncWithheldBusinessKeys(), isEmpty);
+    });
   });
 
   test('every provider write site records the fact', () {

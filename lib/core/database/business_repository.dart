@@ -813,6 +813,17 @@ WHERE id IN ($placeholders);
           if (id.isNotEmpty) syncBusinessKey(kind.wireName, id),
       });
 
+  /// Forgets that the user wrote [kind]'s rows [ids]. See
+  /// [BusinessWrittenKeys.remove]: only a restore that leaves a covered row
+  /// factory-shaped uses it, and a user's clear must never take this path.
+  Future<void> forgetUserWritten(
+    BusinessEntityKind kind,
+    Iterable<String> ids,
+  ) => _written.remove(<String>{
+    for (final id in ids)
+      if (id.isNotEmpty) syncBusinessKey(kind.wireName, id),
+  });
+
   /// Whether this device offers one row: true for every kind the written-key
   /// fact does not cover, and for a covered row the user has written.
   ///

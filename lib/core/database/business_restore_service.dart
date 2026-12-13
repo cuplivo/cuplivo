@@ -5,6 +5,7 @@ import 'business_data.dart';
 import 'business_repository.dart';
 import 'business_settings_merger.dart';
 import 'business_settings_router.dart';
+import 'business_written_keys.dart';
 
 final class BusinessRestoreService {
   BusinessRestoreService(this._repository);
@@ -91,6 +92,7 @@ final class BusinessRestoreService {
         ),
       );
     }
+    await _withholdRestoredFactoryRows();
   }
 
   Future<void> merge(
@@ -123,6 +125,7 @@ final class BusinessRestoreService {
       );
     }, writeReceipt: true);
     await _recordRestoredProviders(incoming);
+    await _withholdRestoredFactoryRows();
   }
 
   /// The provider rows the archive itself carried, recorded as the user's own.
@@ -136,6 +139,31 @@ final class BusinessRestoreService {
   /// is recorded and the local copy keeps its own history.
   Future<void> _recordRestoredProviders(BusinessSnapshot restored) =>
       _repository.markSnapshotUserWritten(restored);
+
+  /// Withholds the covered rows a restore left factory-shaped.
+  ///
+  /// The written-key fact is about **provenance**: a key records that the user
+  /// wrote the row. A restore whose archive carries the order but no config
+  /// re-creates the order-only placeholder, and that restored state is the
+  /// archive's statement, not the user's write. Keeping a key from before the
+  /// restore would offer the placeholder — and the offer face decides by key
+  /// alone, so it would let a blank row win last-write-wins over a peer's real
+  /// configuration, with the peer's config counted lost and staged in the bin.
+  /// Dropping the key puts the row back to factory state, so it is withheld and
+  /// the peer's real config can arrive.
+  ///
+  /// A user's **clear** is not this and never comes through here: a clear is an
+  /// edit that must keep competing, and its key stays.
+  Future<void> _withholdRestoredFactoryRows() async {
+    for (final kind in BusinessEntityKind.values) {
+      if (!BusinessWrittenKeys.covers(kind.wireName)) continue;
+      final rows = await _repository.readEntities(kind);
+      await _repository.forgetUserWritten(kind, <String>[
+        for (final row in rows)
+          if (BusinessWrittenKeys.isFactoryRow(kind, row.payload)) row.id,
+      ]);
+    }
+  }
 
   static Map<String, Object?> _portablePreferences(
     Map<String, Object?> values,

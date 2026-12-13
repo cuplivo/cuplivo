@@ -25,12 +25,15 @@ import 'business_settings_router.dart';
 /// is why the merge itself stays untouched — only the manifest (what this
 /// device offers) and the hello (what it holds back) read this set.
 ///
-/// Keys are **never removed**. A row the user clears still has to travel as the
-/// user's clear, which is exactly what last-write-wins does once the row is
-/// offered; and a row deleted and restored from the recycle bin has to come
-/// back offered. Keeping the key costs one string and decides nothing on its
-/// own: coverage ([coveredKindWires]) is what decides whether the fact is
-/// consulted at all.
+/// Keys are **kept** when a row is cleared or deleted: a clear still has to
+/// travel as the user's clear, which is exactly what last-write-wins does once
+/// the cleared row is offered, and a row that comes back from the recycle bin
+/// has to come back offered. The one exception is a **restore** that leaves a
+/// covered row factory-shaped: the restored state says "no config for this key",
+/// which is the archive's statement rather than a user write, so the key is
+/// dropped and the row is withheld again ([remove]). Keeping the key costs one
+/// string and decides nothing on its own: coverage ([coveredKindWires]) is what
+/// decides whether the fact is consulted at all.
 final class BusinessWrittenKeys {
   BusinessWrittenKeys(this._database);
 
@@ -43,6 +46,15 @@ final class BusinessWrittenKeys {
   /// write sites: the row filter in `BusinessRepository` (manifest, id list and
   /// fetch read), the hello announcement and the apply-side recorder all read
   /// this one set, so nothing else has to be replumbed.
+  ///
+  /// Enrolling a kind also enrols its **history**: the one-time seed
+  /// ([BusinessRepository.seedUserWrittenKeys]) records every existing row of a
+  /// covered kind that carries content, so on the upgrade that adds the kind
+  /// every such row becomes "user-written" — offered to a peer — without the
+  /// user touching it. That is the intended reading for a kind whose existing
+  /// rows are user content, and the reason a kind whose factory rows carry
+  /// content (rather than a recognisable placeholder) needs a filter of its own
+  /// before it may be covered.
   static final Set<String> coveredKindWires = <String>{
     BusinessEntityKind.provider.wireName,
   };
@@ -104,6 +116,31 @@ final class BusinessWrittenKeys {
         'INSERT INTO chat_storage_meta_rows (key, value) VALUES (?, ?) '
         'ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
         <Object?>[storageKey, jsonEncode(merged)],
+      );
+    });
+  }
+
+  /// Drops [keys] from the set.
+  ///
+  /// Called only by a restore that leaves a covered row factory-shaped: the
+  /// archive carried no config for the key, so the restored state is not a user
+  /// write (see the class doc). A user's clear does not come through here — the
+  /// clear keeps its key, which is what makes the cleared row compete.
+  Future<void> remove(Iterable<String> keys) async {
+    final outgoing = <String>{
+      for (final key in keys)
+        if (key.isNotEmpty) key,
+    };
+    if (outgoing.isEmpty) return;
+    await _database.transaction(() async {
+      final current = await read();
+      final next = current.difference(outgoing);
+      if (next.length == current.length) return;
+      final sorted = next.toList()..sort();
+      await _database.customStatement(
+        'INSERT INTO chat_storage_meta_rows (key, value) VALUES (?, ?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
+        <Object?>[storageKey, jsonEncode(sorted)],
       );
     });
   }

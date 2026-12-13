@@ -159,7 +159,9 @@ What the implementation settled:
 - **The server serves only what it published.** `handleFetchBlob` resolves a hash from the
   manifest this device advertised, then from the content-addressed asset registry, then from a
   live skill-directory hash scan; a request never names a path. The receiver's own writes are
-  root-allowlisted (`upload`, `images`, `avatars`, `fonts`) — `skills` is a directory blob, and
+  root-allowlisted (`upload`, `images`, `avatars`, `fonts`, `generations`) — `generations` is
+  there because the chat's own image parts reference a file under `generations/<batch>/`, while
+  the create records that own it do not travel yet. `skills` is a directory blob; `drafts`,
   workspaces and sessions are device-local.
 - **GC needs no lease.** A landed blob is registered against the revisions that reference it
   (`message_asset_rows`), which is exactly what protects it from the sweep and what makes the

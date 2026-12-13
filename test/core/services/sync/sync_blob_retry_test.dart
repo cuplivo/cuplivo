@@ -1018,11 +1018,21 @@ void main() {
 
     // A relaunch: the published map is gone, the registry row is not.
     await victim.restartEngine();
+    victim.registryLookups.clear();
 
     final (claimedStatus, claimedBody) = await _getBlob(
       victim,
       from: attacker,
       hash: claimedHash,
+    );
+    // The mechanism, before the verdict: the request reached the durable
+    // registry — so what answers below is that branch, not a published entry
+    // that survived the relaunch (which would make this case pass on the wrong
+    // mechanism, or, before the fix, serve the file).
+    expect(
+      victim.registryLookups,
+      contains(claimedHash),
+      reason: 'the poisoned hash was resolved out of the durable registry',
     );
     expect(
       claimedStatus,

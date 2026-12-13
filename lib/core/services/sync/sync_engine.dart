@@ -4450,11 +4450,14 @@ class SyncEngine implements SyncServerHandler {
     if (published != null && await _isContent(published, contentHash)) {
       return published;
     }
-    // A pending retry from a previous launch. Resolution stays inside the
-    // managed roots (the same allowlist the manifest builder and the placement
-    // path enforce), so a peer cannot name a readable file of its choosing —
-    // and the file has to still hash to what was requested, because the entry
-    // is a request for content, not for whatever now sits at that path.
+    // A pending retry from a previous launch, resolved through the URI it
+    // carries. The allowlist bounds *where* a peer may name a file from — the
+    // same roots the manifest builder and the placement path enforce — and it is
+    // not content verification: a peer can still name any file this device holds
+    // under those roots. What proves the bytes are the requested content is the
+    // digest check below, which is therefore not redundant with the allowlist and
+    // must not be dropped: the entry is a request for content, not for whatever
+    // now sits at that path.
     if (key != null && isAllowedFileBlobUri(key)) {
       final resolved = dataPlane.blobPathResolver(key);
       if (resolved != null) {
@@ -4466,10 +4469,11 @@ class SyncEngine implements SyncServerHandler {
     if (skillId != null) {
       return dataPlane.skillBlobForHash(skillId: skillId, dirHash: contentHash);
     }
-    // A pending retry from a previous launch: the content-addressed asset
-    // registry is the durable authority for what this device holds. It is keyed
-    // by hash, but the path it names can have been replaced since, so it is
-    // verified like every other branch.
+    // A pending retry from a previous launch. The content-addressed asset
+    // registry is the durable *claim* about what this device holds — a row the
+    // peer's own advertisement can write — not an authority on the content: it
+    // is keyed by hash, but the path it names can have been replaced since, so
+    // it is verified like every other branch.
     final registered = await dataPlane.assetFileForContentHash(contentHash);
     if (registered != null && await _isContent(registered, contentHash)) {
       return registered;

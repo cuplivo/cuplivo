@@ -111,6 +111,12 @@ class PluginInstallRecord {
     final segments = relative.split('/');
     if (segments.isEmpty) return true;
     if (segments.first == 'data') return true;
+    // `disabled` is the old enable marker; `.disabled` is the current one.
+    // Neither is code, and hashing either made "disable this plugin" look like
+    // a user edit of it.
+    if (segments.first == 'disabled' || segments.first == '.disabled') {
+      return true;
+    }
     return segments.any((segment) => segment.startsWith('.'));
   }
 }

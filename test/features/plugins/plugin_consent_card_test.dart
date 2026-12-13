@@ -190,4 +190,42 @@ void main() {
       );
     }
   });
+
+  testWidgets('the overwrite dialog closes itself, not the settings route', (
+    tester,
+  ) async {
+    bool? answer;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => Builder(
+              builder: (pageContext) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    answer = await confirmPluginOverwrite(pageContext);
+                  },
+                  child: const Text('ask'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ask'));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.text('ask')))!;
+
+    expect(find.text(l10n.pluginUpdateModifiedTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.pluginUpdateOverwrite));
+    await tester.pumpAndSettle();
+
+    expect(answer, isTrue);
+    expect(find.text('ask'), findsOneWidget);
+    expect(find.text(l10n.pluginUpdateModifiedTitle), findsNothing);
+  });
 }

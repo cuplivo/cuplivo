@@ -33,16 +33,21 @@ class PluginEntry {
 /// <id>/main.js          the entry (path from the manifest)
 /// <id>/ui/*.html        optional workspace surface
 /// <id>/data/**          the plugin's own storage (PluginDataStore)
-/// <id>/disabled         marker: present means "installed but not running"
+/// <id>/.disabled      marker: present means "installed but not running"
 /// ```
-/// Nothing here ever appears in a Kelivo-compatible export (bottom line 1).
+/// The marker is dot-prefixed so it is not part of the code hash or a
+/// Kelivo-compatible export; the old unprefixed name is read once and renamed.
 class PluginCatalog {
   PluginCatalog({required this.directory});
 
   final Directory directory;
 
   static const String manifestName = 'plugin.json';
-  static const String disabledMarker = 'disabled';
+  static const String disabledMarker = '.disabled';
+
+  /// The marker shipped before the dot rename. Read once, migrated in place;
+  /// never written again.
+  static const String legacyDisabledMarker = 'disabled';
   static const String dataDirName = 'data';
 
   Future<List<PluginEntry>> scan() async {
@@ -117,19 +122,34 @@ class PluginCatalog {
     return file.readAsString();
   }
 
-  Future<bool> isEnabled(String id) async {
-    final marker = File(p.join(_dir(id).path, disabledMarker));
-    return !await marker.exists();
-  }
+  Future<bool> isEnabled(String id) async =>
+      await _disabledMarkerFor(id) == null;
 
   Future<void> setEnabled(String id, bool enabled) async {
     final marker = File(p.join(_dir(id).path, disabledMarker));
+    await _disabledMarkerFor(id);
     if (enabled) {
       if (await marker.exists()) await marker.delete();
       return;
     }
     await marker.parent.create(recursive: true);
     await marker.writeAsString('');
+  }
+
+  /// The disabled marker for [id], preferring the dot name and migrating the
+  /// old unprefixed one once, in place.
+  Future<File?> _disabledMarkerFor(String id) async {
+    final dir = _dir(id);
+    final current = File(p.join(dir.path, disabledMarker));
+    final legacy = File(p.join(dir.path, legacyDisabledMarker));
+    if (await current.exists()) {
+      // A half-migrated folder must not keep the old marker as a second gate.
+      if (await legacy.exists()) await legacy.delete();
+      return current;
+    }
+    if (!await legacy.exists()) return null;
+    await legacy.rename(current.path);
+    return current;
   }
 
   /// Copies a plugin folder in, replacing any previous install of the same id.
@@ -409,6 +429,9 @@ class PluginCatalog {
   Future<bool> isModified(String id) async {
     final dir = _dir(id);
     if (!await dir.exists()) return false;
+    // Migrate before hashing: a legacy `disabled` file must not count as a
+    // user edit, and after this line it is a dot-entry either way.
+    await _disabledMarkerFor(id);
     final record = await PluginInstallRecord.read(dir);
     if (record == null) return false;
     final current = await PluginInstallRecord.codeHashOf(dir);

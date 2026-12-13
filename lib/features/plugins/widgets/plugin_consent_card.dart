@@ -213,19 +213,52 @@ Future<bool> confirmPluginOverwrite(BuildContext context) async {
   final l10n = AppLocalizations.of(context)!;
   final go = await showAppDialog<bool>(
     context,
-    child: AlertDialog(
-      title: Text(l10n.pluginUpdateModifiedTitle),
-      content: Text(l10n.pluginUpdateModifiedBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.pluginUpdateKeepMine),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.pluginUpdateOverwrite),
-        ),
-      ],
+    child: Builder(
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.pluginUpdateModifiedTitle,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l10n.pluginUpdateModifiedBody,
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(
+                        dialogContext,
+                        rootNavigator: true,
+                      ).pop(false),
+                      child: Text(l10n.pluginUpdateKeepMine),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(
+                        dialogContext,
+                        rootNavigator: true,
+                      ).pop(true),
+                      child: Text(l10n.pluginUpdateOverwrite),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     ),
   );
   return go ?? false;
@@ -239,11 +272,6 @@ Future<bool> showPluginConsent(
   required List<String> capabilities,
   List<PluginModelRole> modelRoles = const <PluginModelRole>[],
 }) async {
-  final card = PluginConsentCard(
-    summary: summary,
-    capabilities: capabilities,
-    modelRoles: modelRoles,
-  );
   // Same predicate the app's own action menus use: platform, not width.
   const desktopPlatforms = {
     TargetPlatform.macOS,
@@ -251,10 +279,20 @@ Future<bool> showPluginConsent(
     TargetPlatform.linux,
   };
   if (desktopPlatforms.contains(defaultTargetPlatform)) {
-    final agreed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) =>
-          AlertDialog(content: SizedBox(width: 380, child: card)),
+    final agreed = await showAppDialog<bool>(
+      context,
+      maxWidth: 380,
+      child: Builder(
+        builder: (dialogContext) => PluginConsentCard(
+          summary: summary,
+          capabilities: capabilities,
+          modelRoles: modelRoles,
+          onCancel: () =>
+              Navigator.of(dialogContext, rootNavigator: true).pop(false),
+          onInstall: () =>
+              Navigator.of(dialogContext, rootNavigator: true).pop(true),
+        ),
+      ),
     );
     return agreed ?? false;
   }
@@ -269,7 +307,13 @@ Future<bool> showPluginConsent(
         16,
         16 + MediaQuery.of(sheetContext).viewInsets.bottom,
       ),
-      child: card,
+      child: PluginConsentCard(
+        summary: summary,
+        capabilities: capabilities,
+        modelRoles: modelRoles,
+        onCancel: () => Navigator.of(sheetContext).pop(false),
+        onInstall: () => Navigator.of(sheetContext).pop(true),
+      ),
     ),
   );
   return agreed ?? false;

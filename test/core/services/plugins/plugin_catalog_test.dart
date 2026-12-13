@@ -98,11 +98,52 @@ void main() {
     await catalog.setEnabled('cpl-good', false);
     expect(await catalog.isEnabled('cpl-good'), isFalse);
     expect(
-      await File(p.join(plugins.path, 'cpl-good', 'disabled')).exists(),
+      await File(p.join(plugins.path, 'cpl-good', '.disabled')).exists(),
       isTrue,
     );
     await catalog.setEnabled('cpl-good', true);
     expect(await catalog.isEnabled('cpl-good'), isTrue);
+  });
+
+  test(
+    'the old disabled marker still disables and is migrated in place',
+    () async {
+      await writePlugin(plugins, 'cpl-good');
+      final legacy = File(p.join(plugins.path, 'cpl-good', 'disabled'));
+      await legacy.writeAsString('');
+
+      expect(await catalog.isEnabled('cpl-good'), isFalse);
+      expect(await legacy.exists(), isFalse);
+      expect(
+        await File(p.join(plugins.path, 'cpl-good', '.disabled')).exists(),
+        isTrue,
+      );
+
+      await catalog.setEnabled('cpl-good', true);
+      expect(await catalog.isEnabled('cpl-good'), isTrue);
+    },
+  );
+
+  test('disabling or enabling does not count as editing the plugin', () async {
+    await writePlugin(plugins, 'cpl-good');
+    final dir = Directory(p.join(plugins.path, 'cpl-good'));
+    final hash = await PluginInstallRecord.codeHashOf(dir);
+    expect(hash, isNotNull);
+    await PluginInstallRecord.write(
+      dir,
+      PluginInstallRecord(
+        source: 'folder',
+        version: '0.1.0',
+        installedAt: DateTime(2026),
+        codeHash: hash!,
+      ),
+    );
+
+    expect(await catalog.isModified('cpl-good'), isFalse);
+    await catalog.setEnabled('cpl-good', false);
+    expect(await catalog.isModified('cpl-good'), isFalse);
+    await catalog.setEnabled('cpl-good', true);
+    expect(await catalog.isModified('cpl-good'), isFalse);
   });
 
   test(

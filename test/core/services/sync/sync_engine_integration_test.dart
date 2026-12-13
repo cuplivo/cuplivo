@@ -3900,6 +3900,194 @@ void main() {
     });
   });
 
+  group('a provider row no user has written (#1152)', () {
+    // A first launch seeds provider rows for the whole built-in list and stamps
+    // them now; the reported defect is a fresh device's first sync letting one
+    // of them win last-write-wins against the peer that had configured the same
+    // provider. The rows are withheld here instead, and the hello announces
+    // them so the peer does not read their absence as a deletion.
+    const deepSeek = <String, Object?>{
+      'id': 'DeepSeek',
+      'name': 'DeepSeek',
+      'enabled': true,
+      'apiKey': 'sk-live',
+      'models': <String>['deepseek-chat'],
+    };
+    const acme = <String, Object?>{
+      'id': 'Acme',
+      'name': 'Acme',
+      'enabled': true,
+      'apiKey': 'sk-acme',
+      'models': <String>['acme-1'],
+    };
+
+    Future<Map<String, String>> providerRows(_Side side) async => {
+      for (final row in await side.businessRepository.readEntities(
+        BusinessEntityKind.provider,
+      ))
+        row.id: row.payload,
+    };
+
+    Map<String, dynamic> payloadOf(Map<String, String> rows, String id) =>
+        jsonDecode(rows[id]!) as Map<String, dynamic>;
+
+    String keyOf(String id) =>
+        syncBusinessKey(BusinessEntityKind.provider.wireName, id);
+
+    test('a fresh device never blanks the configured peer', () async {
+      final (a, b) = await pair();
+      // The configured peer: one provider the user saved by hand.
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      final configuredAt = (await a.businessRepository.syncEntityRefs())
+          .singleWhere((ref) => ref.id == 'DeepSeek')
+          .updatedAtUs;
+
+      // The fresh device's first launch, running after the peer was configured:
+      // its factory rows carry the newer clock, which is the order that made the
+      // report's loss happen.
+      await b.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek', 'Gemini']),
+      );
+      await _forceUpdatedAt(
+        b,
+        table: 'provider_rows',
+        idColumn: 'provider_key',
+        id: 'DeepSeek',
+        updatedAtUs: configuredAt + 1000,
+      );
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+
+      final onPeer = payloadOf(await providerRows(a), 'DeepSeek');
+      expect(
+        onPeer['apiKey'],
+        'sk-live',
+        reason:
+            'the reported bug: a factory row must not win LWW over content the '
+            'user configured',
+      );
+      expect(onPeer['enabled'], isTrue);
+
+      // The fresh device keeps its own row: withholding is announced, not a
+      // deletion of either side's copy.
+      final fresh = payloadOf(await providerRows(b), 'DeepSeek');
+      expect(fresh['apiKey'], isNull);
+      expect((await providerRows(b)).keys, containsAll(['DeepSeek', 'Gemini']));
+    });
+
+    test('a written provider travels, and a later clear propagates', () async {
+      final (a, b) = await pair();
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'Acme': acme}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'Acme',
+      ]);
+      var report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(payloadOf(await providerRows(b), 'Acme')['apiKey'], 'sk-acme');
+
+      // The receiver learned it is user content because the sender offered it,
+      // which is what keeps it offered from this device from now on.
+      expect(
+        await b.businessRepository.readUserWrittenKeys(),
+        contains(keyOf('Acme')),
+      );
+
+      // The user clears the provider: the config goes, the order keeps the key,
+      // so the router writes its order-only placeholder. The key stays in the
+      // ledger, so the cleared row is still offered and LWW carries the clear —
+      // a payload-based rule would withhold it as factory state and the clear
+      // would never arrive.
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode(const <String, Object?>{}),
+      );
+      expect(
+        payloadOf(await providerRows(a), 'Acme')['enabled'],
+        '__kelivo_provider_order_only__',
+        reason: 'the fixture must build the placeholder the clear produces',
+      );
+      report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(b), 'Acme')['enabled'],
+        '__kelivo_provider_order_only__',
+        reason: 'a user clear has to propagate, or the row cannot be cleared',
+      );
+      expect(
+        await b.businessRepository.readUserWrittenKeys(),
+        contains(keyOf('Acme')),
+      );
+    });
+
+    test('a held factory row is not read as a deletion', () async {
+      final (a, b) = await pair();
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek']),
+      );
+
+      // The agreement a pair from before this fix already holds. B's factory
+      // row is now absent from its manifest, and without the hello announcement
+      // A plans `iDelete` for the only copy of a row it wrote — the trap the
+      // announcement exists for.
+      final agreed = (await a.businessRepository.syncEntityRefs()).singleWhere(
+        (ref) => ref.id == 'DeepSeek',
+      );
+      // The fresh device launched after the peer was configured, so its factory
+      // row is the newer one: without the announcement the plan settles on the
+      // peer's placeholder rather than on a deletion, and the row is blanked
+      // instead of kept.
+      await _forceUpdatedAt(
+        b,
+        table: 'provider_rows',
+        idColumn: 'provider_key',
+        id: 'DeepSeek',
+        updatedAtUs: agreed.updatedAtUs + 1000,
+      );
+      await a.store.saveCheckpoint(
+        b.identity.deviceId,
+        SyncCheckpoint(
+          const {},
+          entities: {
+            'provider_rows': {
+              'DeepSeek': SyncCheckpointEntry(
+                updatedAtUs: agreed.updatedAtUs,
+                digest: agreed.digest,
+              ),
+            },
+          },
+        ),
+      );
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(a), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the absence is a held row, not a deletion',
+      );
+      expect((await providerRows(b)).keys, contains('DeepSeek'));
+    });
+  });
+
   test(
     'a deferred receive never makes the sender delete its own message',
     () async {

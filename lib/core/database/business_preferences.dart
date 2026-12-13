@@ -185,6 +185,15 @@ final class BusinessPreferences {
   Future<bool> setStringList(String key, List<String> value) =>
       _setValue(key, List<String>.unmodifiable(value));
 
+  /// Records that the user has written these rows of [kind] — the device-local
+  /// fact sync reads before offering a covered row
+  /// (`BusinessRepository.syncWithheldBusinessKeys`).
+  ///
+  /// Queued with the local writes, so a sync apply cannot read the fact between
+  /// the record and the write it describes.
+  Future<void> markUserWritten(BusinessEntityKind kind, Iterable<String> ids) =>
+      _serialize(() => _repository.markUserWritten(kind, ids));
+
   Future<bool> remove(String key) async {
     await load();
     return _serialize(() async {

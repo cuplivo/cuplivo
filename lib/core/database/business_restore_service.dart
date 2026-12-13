@@ -72,6 +72,7 @@ final class BusinessRestoreService {
       ),
       writeReceipt: true,
     );
+    await _recordRestoredProviders(replacement);
   }
 
   Future<void> merge(
@@ -103,7 +104,20 @@ final class BusinessRestoreService {
         incomingKeys: BackupContentFilter.select(imported, scope).keys.toSet(),
       );
     }, writeReceipt: true);
+    await _recordRestoredProviders(incoming);
   }
+
+  /// The provider rows the archive itself carried, recorded as the user's own.
+  ///
+  /// A restore writes the user's state, so every provider config in the archive
+  /// is content this device now holds for them — and without the record it
+  /// would stay on this device forever. The order-only placeholder is not: a
+  /// restore re-creates one for every provider key the archive's order names,
+  /// which is factory state and must not be offered back over a peer's config.
+  /// A scope that excludes providers leaves the archive without any, so nothing
+  /// is recorded and the local copy keeps its own history.
+  Future<void> _recordRestoredProviders(BusinessSnapshot restored) =>
+      _repository.markSnapshotUserWritten(restored);
 
   static Map<String, Object?> _portablePreferences(
     Map<String, Object?> values,

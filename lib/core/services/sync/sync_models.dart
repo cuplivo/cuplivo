@@ -532,6 +532,13 @@ class SyncHello {
   /// The business keys (`syncBusinessKey`) this device holds but does not
   /// offer — rows kept to this machine.
   ///
+  /// Two sources make up the list: a row the user chose to keep here (an MCP
+  /// server whose command exists only on this machine), and a covered row no
+  /// user has written yet — factory state, such as the provider placeholders a
+  /// first launch seeds (#1152). The second is withheld by the sender because
+  /// the fact behind it is device-local: the receiver cannot know whether a row
+  /// it is offered is the user's choice or the app's default.
+  ///
   /// The plan cannot tell a withheld row from a deleted one: both are absent
   /// from a manifest. Without this list the peer plans `peerDeletes` for the
   /// key and removes its own copy, then does it again every session — the

@@ -1956,7 +1956,13 @@ final class BusinessSettingsRouter {
   }
 
   static bool isProviderOrderOnlyRow(BusinessEntityValue row) =>
-      row.payload == _providerOrderOnlyPayload;
+      isProviderOrderOnlyPayload(row.payload);
+
+  /// The placeholder itself, for a caller that has the payload rather than the
+  /// row — a restore reads the archive's rows, and the ledger asks "is this row
+  /// factory state" without constructing one.
+  static bool isProviderOrderOnlyPayload(String payload) =>
+      payload == _providerOrderOnlyPayload;
 
   static List<BusinessEntityValue> _routeList(
     BusinessEntityKind kind,

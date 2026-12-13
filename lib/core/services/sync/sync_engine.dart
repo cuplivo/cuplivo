@@ -1077,6 +1077,20 @@ class SyncEngine implements SyncServerHandler {
     );
   }
 
+  /// The business keys this device holds without offering, announced in the
+  /// hello as `localOnly`.
+  ///
+  /// Two sources, one answer, because the hello's list and the manifest's
+  /// subtraction have to agree on every key: the rows the user chose to keep on
+  /// this machine (`SyncStore.readLocalOnlyKeys`), and the covered rows no user
+  /// has written — factory state that must not overwrite a peer's real settings
+  /// and must not be read as deleted when it is absent from the manifest
+  /// (`SyncDataPlane.withheldBusinessKeys`).
+  Future<Set<String>> _heldBusinessKeys() async => <String>{
+    ...await store.readLocalOnlyKeys(),
+    ...await dataPlane.withheldBusinessKeys(),
+  };
+
   /// Runs the session body against the peer's tailcat address. Returns the
   /// report, or null when the tunnel never carried the hello — the caller then
   /// records the peer as unreachable.
@@ -1114,7 +1128,7 @@ class SyncEngine implements SyncServerHandler {
       // subtracts: a row this device withholds is not offered at all, and the
       // hello's `localOnly` list is what stops the peer reading that absence as
       // a deletion.
-      final myLocalOnly = await store.readLocalOnlyKeys();
+      final myLocalOnly = await _heldBusinessKeys();
       final myManifest = await dataPlane.buildManifest(
         withheldKeys: myLocalOnly,
       );
@@ -2155,7 +2169,7 @@ class SyncEngine implements SyncServerHandler {
     // Read before the manifest: the rows this device withholds are what the
     // manifest leaves out, and what the response hello has to announce so the
     // caller does not read their absence as a deletion.
-    final myLocalOnly = await store.readLocalOnlyKeys();
+    final myLocalOnly = await _heldBusinessKeys();
     final myManifest = await dataPlane.buildManifest(withheldKeys: myLocalOnly);
     // One pair, epoch first: see [SyncStore.loadSession].
     final opened = await store.loadSession(initiatorHello.deviceId);

@@ -57,6 +57,7 @@ import '../services/model_spec/ollama_model_service.dart';
 import '../../utils/provider_grouping_logic.dart';
 import '../../utils/brand_assets.dart';
 import '../../utils/image_compressor.dart';
+import '../database/business_data.dart';
 import '../database/business_preferences.dart';
 import '../database/business_settings_router.dart';
 import '../services/backup/backup_secure_password_store.dart';
@@ -3772,6 +3773,14 @@ class SettingsProvider extends ChangeNotifier {
     _providerConfigs[key] = config;
     notifyListeners();
     final prefs = _preferences;
+    // This row is the user's choice, and recording it is what lets sync offer
+    // it: a provider row no user has written is factory state and stays on this
+    // device (#1152). Recorded before the write — a session reading between the
+    // two sees the key written against the unchanged row, never a written row
+    // the fact does not know about. The clear path needs nothing here: the key
+    // stays in the set, so the cleared row is offered and last-write-wins
+    // carries the clear.
+    await prefs.markUserWritten(BusinessEntityKind.provider, <String>[key]);
     final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
     await prefs.setString(_providerConfigsKey, jsonEncode(map));
   }

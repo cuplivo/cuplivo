@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/business_data.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/business_settings_router.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/asr/asr_service_options.dart';
 import 'package:Cuplivo/core/services/search/search_service.dart';
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -365,4 +367,33 @@ void main() {
       expect(settings.selectedAsrServiceId, isNull);
     },
   );
+
+  test('a provider save records the key; the first-launch seeds do not', () async {
+    // #1152: the first launch seeds four provider configs and the order for the
+    // rest, and every one of those rows used to travel as if the user had chosen
+    // it. The device-local ledger is what tells the two apart.
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+
+    expect(
+      settings.providerConfigs.keys,
+      contains('Sean AI'),
+      reason: 'the fresh install must have seeded providers to withhold',
+    );
+    expect(
+      await repository.readUserWrittenKeys(),
+      isEmpty,
+      reason: 'a seeded default is not a user write',
+    );
+
+    await settings.setProviderConfig(
+      'OpenAI',
+      ProviderConfig.defaultsFor('OpenAI'),
+    );
+
+    expect(await repository.readUserWrittenKeys(), {
+      syncBusinessKey(BusinessEntityKind.provider.wireName, 'OpenAI'),
+    });
+  });
 }

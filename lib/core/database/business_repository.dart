@@ -12,6 +12,7 @@ import '../services/sync/sync_models.dart';
 import 'app_database.dart';
 import 'business_data.dart';
 import 'business_settings_router.dart';
+import 'business_written_keys.dart';
 import 'media_repository.dart';
 import 'schema_columns.dart';
 
@@ -21,6 +22,11 @@ final class BusinessRepository {
   static const migrationReceiptKey = 'business_migration_complete_v1';
 
   final AppDatabase _database;
+
+  /// The device-local record of the covered rows a user has written; see
+  /// [BusinessWrittenKeys]. One instance per repository, all backed by the same
+  /// database, so every reader of the fact reads the same table.
+  late final BusinessWrittenKeys _written = BusinessWrittenKeys(_database);
 
   /// The device-local recycle bin, when this repository was opened by the
   /// gateway. Null in tests and one-shot opens, where nothing stages.
@@ -250,6 +256,11 @@ final class BusinessRepository {
         writeReceipt: false,
       );
       validatePersisted(await _readSnapshot());
+      // The legacy store is the user's own state, so every row it carried is
+      // content this device now holds on the user's behalf — never factory
+      // state. Without this an upgraded device would withhold every provider it
+      // has, and none of them would ever reach a peer.
+      await markSnapshotUserWritten(snapshot);
       await _writeMigrationReceipt();
     });
   }
@@ -711,8 +722,90 @@ WHERE id IN ($placeholders);
     return isLinkedWorkspace(payload) || !workspacePayloadNamesId(decoded, id);
   }
 
-  /// Ids per `IN (...)` batch, well under SQLite's bound-variable limit.
+  /// Records the covered rows of [snapshot] that carry content as user-written.
+  ///
+  /// An import, a restore and the legacy migration each write the user's own
+  /// rows wholesale, so the archive is the statement of what the user owns. The
+  /// router's order-only placeholder is the exception: a restore re-creates one
+  /// for every provider key the archive's order names, and that row is factory
+  /// state, not content the user chose. A restored device that recorded it would
+  /// offer the placeholder back over a peer's real config.
+  Future<void> markSnapshotUserWritten(BusinessSnapshot snapshot) async {
+    for (final kind in BusinessEntityKind.values) {
+      if (!BusinessWrittenKeys.covers(kind.wireName)) continue;
+      await markUserWritten(kind, <String>[
+        for (final row in snapshot.entities[kind]!)
+          if (!BusinessWrittenKeys.isFactoryRow(kind, row.payload)) row.id,
+      ]);
+    }
+  }
+
+  /// Rows per `IN (...)` batch. [syncReadEntityRows] names its rows, and the
+  /// batch size keeps the statement well under SQLite's bound-variable limit.
   static const _syncIdBatch = 200;
+
+  /// The business keys a user has written on this device, as
+  /// `syncBusinessKey` strings. See [BusinessWrittenKeys].
+  Future<Set<String>> readUserWrittenKeys() => _written.read();
+
+  /// Records that the user wrote [kind]'s rows [ids] — the settings save path,
+  /// an import or a restore.
+  ///
+  /// This is the only writer of the fact, and it exists at the points where a
+  /// *user action* writes a business row. Seeding a default, projecting an order
+  /// or repairing a retired host is not one, which is why those sites do not
+  /// call it.
+  Future<void> markUserWritten(BusinessEntityKind kind, Iterable<String> ids) =>
+      _written.add(<String>{
+        for (final id in ids)
+          if (id.isNotEmpty) syncBusinessKey(kind.wireName, id),
+      });
+
+  /// Whether this device offers one row: true for every kind the written-key
+  /// fact does not cover, and for a covered row the user has written.
+  ///
+  /// This is the one predicate behind all three read faces — the manifest
+  /// ([syncEntityRefs]), the id list a fetch names ([syncEntityIds]) and the
+  /// rows that fetch is served ([syncReadEntityRows]) — so a withheld row
+  /// cannot be offered on one face and served on another.
+  static bool _offersCoveredRow(
+    BusinessEntityKind kind,
+    String id,
+    Set<String> written,
+  ) {
+    if (!BusinessWrittenKeys.covers(kind.wireName)) return true;
+    return written.contains(syncBusinessKey(kind.wireName, id));
+  }
+
+  /// The keys of covered rows this device holds without offering because no
+  /// user has written them — factory state.
+  ///
+  /// The manifest omits exactly these rows, and `SyncHello.localOnly` announces
+  /// exactly these keys, so the two can never disagree about which key is held.
+  /// The announcement is not optional: a row that is missing from the manifest
+  /// is otherwise indistinguishable from a row this device deleted, and the
+  /// peer would delete its own copy of it.
+  Future<Set<String>> syncWithheldBusinessKeys() async {
+    final written = await _written.read();
+    final withheld = <String>{};
+    for (final kind in _syncKinds) {
+      if (!BusinessWrittenKeys.covers(kind.wireName)) continue;
+      final extensionFilter = kind.extensionKind == null
+          ? ''
+          : " WHERE kind = '${kind.extensionKind}'";
+      final rows = await _database
+          .customSelect(
+            'SELECT ${kind.idColumn} FROM ${kind.tableName}$extensionFilter;',
+          )
+          .get();
+      for (final row in rows) {
+        final id = row.read<String>(kind.idColumn);
+        final key = syncBusinessKey(kind.wireName, id);
+        if (!written.contains(key)) withheld.add(key);
+      }
+    }
+    return withheld;
+  }
 
   static final Map<String, BusinessEntityKind> _syncKindByWire = {
     for (final kind in BusinessEntityKind.values) kind.wireName: kind,
@@ -740,6 +833,7 @@ WHERE id IN ($placeholders);
   /// separately: an absence is otherwise indistinguishable from a deletion.
   Future<List<({String kindWire, String id, int updatedAtUs, String digest})>>
   syncEntityRefs({Set<String> skipKeys = const {}}) async {
+    final written = await _written.read();
     final refs =
         <({String kindWire, String id, int updatedAtUs, String digest})>[];
     for (final kind in _syncKinds) {
@@ -757,6 +851,7 @@ WHERE id IN ($placeholders);
         final id = row.read<String>(kind.idColumn);
         if (_syncSkipsRow(kind, id, payload)) continue;
         if (skipKeys.contains(syncBusinessKey(kind.wireName, id))) continue;
+        if (!_offersCoveredRow(kind, id, written)) continue;
         refs.add((
           kindWire: kind.wireName,
           id: id,
@@ -789,8 +884,9 @@ WHERE id IN ($placeholders);
 
   /// The row ids of one syncable kind (empty for a kind this build does not
   /// sync). Extension kinds share a table, so the kind column filters — and a
-  /// row [_syncSkipsRow] rejects is not an id this device has, which is what
-  /// keeps the id set equal to the announced manifest.
+  /// row [_syncSkipsRow] rejects, or a covered row no user has written, is not
+  /// an id this device has, which is what keeps the id set equal to the
+  /// announced manifest.
   Future<Set<String>> syncEntityIds(String kindWire) async {
     final kind = syncKindForWire(kindWire);
     if (kind == null) return const {};
@@ -803,10 +899,14 @@ WHERE id IN ($placeholders);
           '${kind.tableName}$extensionFilter;',
         )
         .get();
+    final written = BusinessWrittenKeys.covers(kind.wireName)
+        ? await _written.read()
+        : const <String>{};
     final ids = <String>{};
     for (final row in rows) {
       final id = row.read<String>(kind.idColumn);
       if (_syncSkipsRow(kind, id, row.data['payload'])) continue;
+      if (!_offersCoveredRow(kind, id, written)) continue;
       ids.add(id);
     }
     return ids;
@@ -815,14 +915,18 @@ WHERE id IN ($placeholders);
   /// The named entity rows, as raw column maps ready to travel. A row this
   /// device does not offer is not served either, however it was named: the id
   /// list can arrive from the wire (a fetch request names what a peer wants),
-  /// and a linked workspace's row must not leave the device even then — the
-  /// same filter the manifest and the apply path already apply.
+  /// and a linked workspace's row — or a covered row no user has written — must
+  /// not leave the device even then. The same filter the manifest, the id list
+  /// and the apply path already apply.
   Future<List<Map<String, dynamic>>> syncReadEntityRows(
     String kindWire,
     Set<String> ids,
   ) async {
     final kind = syncKindForWire(kindWire);
     if (kind == null || ids.isEmpty) return const [];
+    final written = BusinessWrittenKeys.covers(kind.wireName)
+        ? await _written.read()
+        : const <String>{};
     final rows = <Map<String, dynamic>>[];
     for (final batch in _batched(ids)) {
       final extensionFilter = kind.extensionKind == null
@@ -839,6 +943,7 @@ WHERE id IN ($placeholders);
       for (final row in result) {
         final id = row.read<String>(kind.idColumn);
         if (_syncSkipsRow(kind, id, row.data['payload'])) continue;
+        if (!_offersCoveredRow(kind, id, written)) continue;
         rows.add(Map<String, dynamic>.from(row.data));
       }
     }
@@ -888,6 +993,13 @@ WHERE id IN ($placeholders);
     var preferencesWritten = 0;
     var preferencesLost = 0;
     final acceptedKeys = <String>{};
+    // Rows that become this device's copy from the wire. The fact that the
+    // sender offered a covered row is what tells this device the row is user
+    // content: a factory row is withheld there, so it never arrives. Recording
+    // it keeps the row offered from here on — otherwise this device would
+    // announce the peer's own content as held, and the peer would stop sending
+    // updates for it.
+    final userWritten = <String>{};
     await _database.transaction(() async {
       for (final entry in entities.entries) {
         final kind = syncKindForWire(entry.key);
@@ -975,6 +1087,9 @@ WHERE id IN ($placeholders);
             row,
             kind.extensionKind == null ? [kind.idColumn] : const ['kind', 'id'],
           );
+          if (BusinessWrittenKeys.covers(entry.key)) {
+            userWritten.add(syncBusinessKey(entry.key, id));
+          }
           entityRowsWritten++;
         }
       }
@@ -1017,8 +1132,12 @@ WHERE id IN ($placeholders);
           row,
           const ['key'],
         );
+        if (BusinessWrittenKeys.covers(kSyncPreferenceWire)) {
+          userWritten.add(syncBusinessKey(kSyncPreferenceWire, key));
+        }
         preferencesWritten++;
       }
+      if (userWritten.isNotEmpty) await _written.add(userWritten);
     });
     return SyncBusinessApplyOutcome(
       entityRowsWritten: entityRowsWritten,
@@ -1068,6 +1187,15 @@ WHERE id IN ($placeholders);
       if (!isSafeWorkspaceId(id)) return false;
       final local = await _syncEntityRow(kind, id);
       if (local != null && _syncSkipsRow(kind, id, local.payload)) return false;
+    }
+    // The same promise for a factory row this device holds back: it was never
+    // offered, so a peer's removal of it says nothing about the user's copy.
+    if (BusinessWrittenKeys.covers(kind.wireName)) {
+      final local = await _syncEntityRow(kind, id);
+      if (local != null &&
+          !_offersCoveredRow(kind, id, await _written.read())) {
+        return false;
+      }
     }
     if (stageRow) {
       await recycle?.stageEntityRow(

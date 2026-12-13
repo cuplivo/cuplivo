@@ -95,13 +95,25 @@ class SyncDataPlane {
 
   int get schemaVersion => repository.syncSchemaVersion;
 
+  /// The covered business rows this device holds without offering because no
+  /// user has written them — factory state (`provider_rows` today).
+  ///
+  /// The manifest omits exactly these rows and the hello announces exactly
+  /// these keys: a row missing from a manifest is otherwise the same statement
+  /// as a row this device deleted, and the peer would remove its own copy. The
+  /// set is read from the business store on every session rather than cached:
+  /// a user edit must be able to start offering a row without a restart.
+  Future<Set<String>> withheldBusinessKeys() =>
+      businessRepository.syncWithheldBusinessKeys();
+
   /// Conversation, entity and preference state of this device, as a manifest.
   ///
-  /// [withheldKeys] are the business keys this device holds without offering
-  /// (`SyncStore.readLocalOnlyKeys`): their rows are left out of the manifest,
-  /// so they can neither be requested by a peer nor planned into a send. The
-  /// hello announces them separately, which is what stops a peer reading the
-  /// absence as a deletion.
+  /// [withheldKeys] are the business keys this device holds without offering —
+  /// the user's own choices (`SyncStore.readLocalOnlyKeys`) and the factory
+  /// rows no user has written ([withheldBusinessKeys]). Their rows are left out
+  /// of the manifest, so they can neither be requested by a peer nor planned
+  /// into a send. The hello announces them separately, which is what stops a
+  /// peer reading the absence as a deletion.
   Future<SyncManifest> buildManifest({
     Set<String> withheldKeys = const {},
   }) async {

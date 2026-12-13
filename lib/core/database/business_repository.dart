@@ -780,11 +780,13 @@ WHERE id IN ($placeholders);
   /// The keys of covered rows this device holds without offering because no
   /// user has written them — factory state.
   ///
-  /// The manifest omits exactly these rows, and `SyncHello.localOnly` announces
-  /// exactly these keys, so the two can never disagree about which key is held.
-  /// The announcement is not optional: a row that is missing from the manifest
-  /// is otherwise indistinguishable from a row this device deleted, and the
-  /// peer would delete its own copy of it.
+  /// The manifest omits exactly these rows, and `SyncHello.heldNotOffered`
+  /// announces exactly these keys, so the two can never disagree about which key
+  /// is held. The announcement is not optional: a row that is missing from the
+  /// manifest is otherwise indistinguishable from a row this device deleted, and
+  /// the peer would delete its own copy of it. It is **not** a manual hold: this
+  /// device still accepts the peer's version of the row, which is what lets a
+  /// fresh device inherit a configured peer's providers (#1152).
   Future<Set<String>> syncWithheldBusinessKeys() async {
     final written = await _written.read();
     final withheld = <String>{};
@@ -1001,6 +1003,10 @@ WHERE id IN ($placeholders);
     // updates for it.
     final userWritten = <String>{};
     await _database.transaction(() async {
+      // The rows the user has written, read inside the apply's own transaction:
+      // a row outside this set is factory state and loses the comparison below
+      // regardless of its clock (#1152).
+      final written = await _written.read();
       for (final entry in entities.entries) {
         final kind = syncKindForWire(entry.key);
         if (kind == null) continue;
@@ -1054,21 +1060,34 @@ WHERE id IN ($placeholders);
             continue;
           }
           acceptedKeys.add(syncBusinessKey(entry.key, id));
+          // A covered row no user has written is factory state: it does not
+          // participate in last-write-wins, so the peer's real row replaces it
+          // whatever the clocks say. That is the local half of "a factory row
+          // neither wins nor is offered" (#1152) — without it a fresh device's
+          // placeholder, stamped later than the peer's config, would keep
+          // winning the comparison the plan just decided to carry.
+          final localIsFactory =
+              BusinessWrittenKeys.covers(entry.key) &&
+              !written.contains(syncBusinessKey(entry.key, id));
           if (local != null) {
-            if (!incomingBusinessRowWins(
-              localUpdatedAtUs: local.updatedAtUs,
-              incomingUpdatedAtUs: incomingAt,
-              myDeviceId: myDeviceId,
-              peerDeviceId: peerDeviceId,
-            )) {
+            if (!localIsFactory &&
+                !incomingBusinessRowWins(
+                  localUpdatedAtUs: local.updatedAtUs,
+                  incomingUpdatedAtUs: incomingAt,
+                  myDeviceId: myDeviceId,
+                  peerDeviceId: peerDeviceId,
+                )) {
               continue;
             }
             // The row is written either way — adopting the peer's clock is what
             // makes the next session's digests agree. It is only a *loss* when
             // the local content actually changed: a bothSend echoes this
             // device's own row back at a tied clock, and reporting "your edit
-            // was replaced" for an identical row would be false.
-            if (!_sameEntityContent(local.payload, row['payload'])) {
+            // was replaced" for an identical row would be false. Factory state
+            // is not an edit either, so replacing a placeholder is not a loss
+            // and does not put the placeholder in the bin.
+            if (!localIsFactory &&
+                !_sameEntityContent(local.payload, row['payload'])) {
               entityRowsLost++;
               // This is the only point where a losing local edit still exists:
               // the upsert below replaces it. Staging here is what makes an

@@ -2,20 +2,23 @@ import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The wire shapes that changed with the tailcat takeover (protocol 12), and
-/// the failure vocabulary that lost its endpoint member.
+/// The wire shapes that changed with the tailcat takeover (protocol 12) and with
+/// the held-row split (protocol 13), and the failure vocabulary that lost its
+/// endpoint member.
 ///
-/// Only the connection-layer shapes moved: the hello no longer advertises a
-/// listener port or candidate network addresses, and the pairing request
-/// carries the initiator's tailcat address instead of its certificate. The
+/// Only the connection-layer shapes moved in v12: the hello no longer advertises
+/// a listener port or candidate network addresses, and the pairing request
+/// carries the initiator's tailcat address instead of its certificate. v13 adds
+/// `heldNotOffered` beside `localOnly`: factory rows are withheld from the
+/// manifest but still accepted, so they cannot ride the bilateral list. The
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 12', () {
+    test('is 13', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices
       // are the same promise.
-      expect(kSyncProtocolVersion, 12);
+      expect(kSyncProtocolVersion, 13);
     });
   });
 
@@ -56,6 +59,7 @@ void main() {
       unappliedBusiness: true,
       epoch: 3,
       localOnly: const ['mcp_server_rows\u0000m1'],
+      heldNotOffered: const ['provider_rows\u0000DeepSeek'],
       deletedConversations: const {
         'conv-9': SyncAnnouncedDeletion(digest: 'digest-9', updatedAtUs: 9),
       },
@@ -81,6 +85,7 @@ void main() {
         'deleted',
         'epoch',
         'localOnly',
+        'heldNotOffered',
       });
     });
 
@@ -99,6 +104,11 @@ void main() {
       expect(decoded.unappliedBusiness, isTrue);
       expect(decoded.epoch, original.epoch);
       expect(decoded.localOnly, original.localOnly);
+      expect(
+        decoded.heldNotOffered,
+        original.heldNotOffered,
+        reason: 'the two held lists stay separate across the wire',
+      );
       expect(decoded.deletedConversations, original.deletedConversations);
       expect(decoded.toJson(), json);
       expect(

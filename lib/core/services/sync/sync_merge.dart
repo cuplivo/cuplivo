@@ -226,11 +226,22 @@ class SyncBusinessPlanItem {
   /// winner rather than only the traffic.
   final bool withheld;
 
+  /// Whether this key is held back because no user has written it — factory
+  /// state on this device, on the peer, or on both (#1152).
+  ///
+  /// Unlike [withheld] this is **send side only**, so the action is not forced
+  /// to `none`: the side without a real row never sends its own, and the side
+  /// with a real row sends it so the other adopts it. The flag marks the key as
+  /// one the *absence* reading must never turn into a deletion, and tells the
+  /// checkpoint that a `none` here is no agreement (nobody sent anything).
+  final bool notOffered;
+
   const SyncBusinessPlanItem(
     this.kindWire,
     this.id,
     this.action, {
     this.withheld = false,
+    this.notOffered = false,
   });
 }
 
@@ -238,19 +249,34 @@ class SyncBusinessPlanItem {
 /// the checkpoint. Entity kinds and preference keys go through the same table:
 /// they are rows on the same clock.
 ///
-/// [localOnly] is the union of both devices' withheld keys — this device's own
-/// set and the peer's hello announcement — and every key in it plans `none`
-/// with [SyncBusinessPlanItem.withheld] set. Both halves belong here for
-/// different reasons. A key *this* device withholds must not leave and must not
-/// come back: the row is the user's, on this machine. A key the *peer*
+/// [localOnly] is the union of both devices' **manual** withheld keys — this
+/// device's own set and the peer's hello announcement — and every key in it
+/// plans `none` with [SyncBusinessPlanItem.withheld] set. Both halves belong
+/// here for different reasons. A key *this* device withholds must not leave and
+/// must not come back: the row is the user's, on this machine. A key the *peer*
 /// withholds must not leave either — the peer's copy is its own, and sending
 /// this device's version would overwrite it through the apply — and must not be
 /// read as deleted, which is exactly what the peer's announcement protests.
+///
+/// [mineNotOffered] and [peersNotOffered] are the **factory** sets, passed
+/// separately and deliberately not folded into [localOnly], because they are
+/// not bilateral (#1152):
+///
+/// * a key only in [mineNotOffered] is one this device holds as factory state:
+///   it is absent from this manifest by construction, and if the peer has a real
+///   row the plan is `peerSends` — this device fetches and adopts it.
+/// * a key only in [peersNotOffered] is factory state on the peer: it is absent
+///   from the peer's manifest, and if this device has a real row (which is the
+///   only way it can be in this manifest) the plan is `iSend` so the peer adopts
+///   it.
+/// * in both, neither side has anything to send: `none`, and no deletion.
 List<SyncBusinessPlanItem> planBusinessSync({
   required SyncManifest mine,
   required SyncManifest peers,
   required SyncCheckpoint checkpoint,
   Set<String> localOnly = const {},
+  Set<String> mineNotOffered = const {},
+  Set<String> peersNotOffered = const {},
 }) {
   final plans = <SyncBusinessPlanItem>[];
 
@@ -271,28 +297,21 @@ List<SyncBusinessPlanItem> planBusinessSync({
       ...checkpointRows.keys,
     };
     for (final id in ids) {
-      final withheld = localOnly.contains(syncBusinessKey(kind, id));
+      final decision = _planBusinessKey(
+        mineRow: mineRows[id],
+        peerRow: peerRows[id],
+        checkpointRow: checkpointRows[id],
+        manual: localOnly.contains(syncBusinessKey(kind, id)),
+        mineNotOffered: mineNotOffered.contains(syncBusinessKey(kind, id)),
+        peerNotOffered: peersNotOffered.contains(syncBusinessKey(kind, id)),
+      );
       plans.add(
         SyncBusinessPlanItem(
           kind,
           id,
-          withheld
-              ? SyncConvAction.none
-              : planRowSync(
-                  mineDigest: mineRows[id]?.digest,
-                  peerDigest: peerRows[id]?.digest,
-                  checkpointDigest: checkpointRows[id]?.digest,
-                  // A business row's digest is its content, and a restore
-                  // writes the same content back with a fresh clock — so the
-                  // delete branch cannot see a restore from the digest alone
-                  // any more than the conversation face can. The clocks are
-                  // already in both manifests and the checkpoint, so the same
-                  // rule applies. [peerClock] stays out on purpose; see
-                  // [planRowSync].
-                  mineClock: mineRows[id]?.updatedAtUs,
-                  checkpointClock: checkpointRows[id]?.updatedAtUs,
-                ),
-          withheld: withheld,
+          decision.action,
+          withheld: decision.withheld,
+          notOffered: decision.notOffered,
         ),
       );
     }
@@ -304,29 +323,82 @@ List<SyncBusinessPlanItem> planBusinessSync({
     ...checkpoint.preferences.keys,
   };
   for (final key in keys) {
-    final withheld = localOnly.contains(
-      syncBusinessKey(kSyncPreferenceWire, key),
+    final wireKey = syncBusinessKey(kSyncPreferenceWire, key);
+    final decision = _planBusinessKey(
+      mineRow: mine.preferences[key],
+      peerRow: peers.preferences[key],
+      checkpointRow: checkpoint.preferences[key],
+      manual: localOnly.contains(wireKey),
+      mineNotOffered: mineNotOffered.contains(wireKey),
+      peerNotOffered: peersNotOffered.contains(wireKey),
     );
     plans.add(
       SyncBusinessPlanItem(
         kSyncPreferenceWire,
         key,
-        withheld
-            ? SyncConvAction.none
-            : planRowSync(
-                mineDigest: mine.preferences[key]?.digest,
-                peerDigest: peers.preferences[key]?.digest,
-                checkpointDigest: checkpoint.preferences[key]?.digest,
-                // Same as the entity loop: a synced preference's digest is its
-                // value.
-                mineClock: mine.preferences[key]?.updatedAtUs,
-                checkpointClock: checkpoint.preferences[key]?.updatedAtUs,
-              ),
-        withheld: withheld,
+        decision.action,
+        withheld: decision.withheld,
+        notOffered: decision.notOffered,
       ),
     );
   }
   return plans;
+}
+
+/// One business key's plan, with the two kinds of withholding applied.
+///
+/// [mineRow] / [peerRow] are the manifests' entries for the key; a withheld or
+/// factory-held side has no entry there *by construction* (its manifest omits
+/// the row), which is exactly what makes "the peer is factory-held" and "this
+/// device has a real row to offer" readable from the manifests alone.
+///
+/// The order is: a manual hold is bilateral and wins over everything; then a
+/// factory hold on either side is send-side only — the side that has a real row
+/// sends it and the factory side adopts it; otherwise the ordinary table. A
+/// factory-held key is never planned `iDelete`/`peerDeletes`: the absence is a
+/// held row, not a deletion.
+({SyncConvAction action, bool withheld, bool notOffered}) _planBusinessKey({
+  required SyncManifestEntry? mineRow,
+  required SyncManifestEntry? peerRow,
+  required SyncCheckpointEntry? checkpointRow,
+  required bool manual,
+  required bool mineNotOffered,
+  required bool peerNotOffered,
+}) {
+  if (manual) {
+    return (action: SyncConvAction.none, withheld: true, notOffered: false);
+  }
+  if (mineNotOffered || peerNotOffered) {
+    // The peer's factory row cannot be sent, and neither can this device's: the
+    // only exchange left is the real row crossing to the side that lacks one.
+    final sendMine = !mineNotOffered && mineRow != null;
+    final peerSends = !peerNotOffered && peerRow != null;
+    return (
+      action: sendMine
+          ? SyncConvAction.iSend
+          : peerSends
+          ? SyncConvAction.peerSends
+          : SyncConvAction.none,
+      withheld: false,
+      notOffered: true,
+    );
+  }
+  return (
+    action: planRowSync(
+      mineDigest: mineRow?.digest,
+      peerDigest: peerRow?.digest,
+      checkpointDigest: checkpointRow?.digest,
+      // A business row's digest is its content, and a restore writes the same
+      // content back with a fresh clock — so the delete branch cannot see a
+      // restore from the digest alone any more than the conversation face can.
+      // The clocks are already in both manifests and the checkpoint, so the same
+      // rule applies. [peerClock] stays out on purpose; see [planRowSync].
+      mineClock: mineRow?.updatedAtUs,
+      checkpointClock: checkpointRow?.updatedAtUs,
+    ),
+    withheld: false,
+    notOffered: false,
+  );
 }
 
 /// LWW for one business row: the newer `updated_at` wins; an exact tie falls

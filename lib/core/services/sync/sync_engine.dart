@@ -1077,19 +1077,19 @@ class SyncEngine implements SyncServerHandler {
     );
   }
 
-  /// The business keys this device holds without offering, announced in the
-  /// hello as `localOnly`.
+  /// The business keys this device holds without offering, split by *why*,
+  /// announced in the hello as `localOnly` and `heldNotOffered`.
   ///
-  /// Two sources, one answer, because the hello's list and the manifest's
-  /// subtraction have to agree on every key: the rows the user chose to keep on
-  /// this machine (`SyncStore.readLocalOnlyKeys`), and the covered rows no user
-  /// has written — factory state that must not overwrite a peer's real settings
-  /// and must not be read as deleted when it is absent from the manifest
-  /// (`SyncDataPlane.withheldBusinessKeys`).
-  Future<Set<String>> _heldBusinessKeys() async => <String>{
-    ...await store.readLocalOnlyKeys(),
-    ...await dataPlane.withheldBusinessKeys(),
-  };
+  /// The split is the whole of #1152's second half: a row the user chose to keep
+  /// here is bilateral (neither offered nor accepted), while a row no user has
+  /// written yet is send-side only — this device does not offer it, but it must
+  /// still adopt the peer's copy. The manifest subtracts both; only the manual
+  /// set is subtracted from an incoming payload.
+  Future<({Set<String> manual, Set<String> factory})>
+  _heldBusinessKeys() async => (
+    manual: await store.readLocalOnlyKeys(),
+    factory: await dataPlane.withheldBusinessKeys(),
+  );
 
   /// Runs the session body against the peer's tailcat address. Returns the
   /// report, or null when the tunnel never carried the hello — the caller then
@@ -1124,13 +1124,14 @@ class SyncEngine implements SyncServerHandler {
     // checkpoint write alive behind the session that superseded it.
     round.session = session;
     try {
-      // Read before the manifest, because the manifest is what the set
-      // subtracts: a row this device withholds is not offered at all, and the
-      // hello's `localOnly` list is what stops the peer reading that absence as
-      // a deletion.
-      final myLocalOnly = await _heldBusinessKeys();
+      // Read before the manifest, because the manifest is what the sets
+      // subtract: a row this device holds without offering is not offered at
+      // all, and the hello's two lists are what stop the peer reading that
+      // absence as a deletion. They stay separate because only the manual set is
+      // bilateral.
+      final myHeld = await _heldBusinessKeys();
       final myManifest = await dataPlane.buildManifest(
-        withheldKeys: myLocalOnly,
+        withheldKeys: {...myHeld.manual, ...myHeld.factory},
       );
       if (round.cancelled) return null;
       final myClockUs = clockUs();
@@ -1164,8 +1165,11 @@ class SyncEngine implements SyncServerHandler {
             epoch: myEpoch,
             // ...and the rows it holds without offering, which the peer must
             // not read as deletions either. Sorted, because the store writes it
-            // that way and a stable list is one less thing to diff.
-            localOnly: myLocalOnly.toList(growable: false),
+            // that way and a stable list is one less thing to diff. Two lists:
+            // the user's own held rows are bilateral, the factory ones are only
+            // ever withheld on this side.
+            localOnly: myHeld.manual.toList(growable: false),
+            heldNotOffered: myHeld.factory.toList(growable: false),
           ),
         );
       } on TimeoutException catch (error) {
@@ -1246,12 +1250,12 @@ class SyncEngine implements SyncServerHandler {
       // lacks were dropped by that replacement, not deleted, so no absence of
       // its may justify a deletion here.
       final peerReplaced = peerHello.epoch != previous.peerEpoch;
-      // The rows either side holds without offering: this device's own set and
-      // the peer's announcement. One set, because every reader needs both
-      // halves — the plan (do not send, do not delete), the apply (do not
-      // write over the peer's copy) and the checkpoint (do not record an
-      // agreement nobody reached).
-      final businessSkipKeys = {...myLocalOnly, ...peerHello.localOnly};
+      // The rows either side holds without offering. Only the *manual* holds
+      // are bilateral — neither offered nor accepted — so only they are
+      // subtracted from what arrives here. The two factory sets go to the plan
+      // separately: this device's factory row may still be replaced by the
+      // peer's real one, and the peer's factory row by this device's.
+      final manualSkipKeys = {...myHeld.manual, ...peerHello.localOnly};
       var plan = composeConversationPlan(
         mine: myManifest,
         peers: peerHello.manifest,
@@ -1265,7 +1269,9 @@ class SyncEngine implements SyncServerHandler {
           mine: myManifest,
           peers: peerHello.manifest,
           checkpoint: previous,
-          localOnly: businessSkipKeys,
+          localOnly: manualSkipKeys,
+          mineNotOffered: myHeld.factory,
+          peersNotOffered: peerHello.heldNotOffered.toSet(),
         ),
         peerHello.unappliedBusiness,
       );
@@ -1788,10 +1794,11 @@ class SyncEngine implements SyncServerHandler {
           applicableBusiness,
           myDeviceId: identity.deviceId,
           peerDeviceId: peer.deviceId,
-          // A row either side holds without offering is never written here: the
-          // peer's plan does not send it, and this is the last gate in case some
-          // later path ever does.
-          skipKeys: businessSkipKeys,
+          // A *manually* held row is never written here: the peer's plan does
+          // not send it, and this is the last gate in case some later path ever
+          // does. A factory-held row is not in this set — the apply's LWW is what
+          // lets the peer's real row replace it.
+          skipKeys: manualSkipKeys,
         );
         round.progress.receivedBusiness = applicableBusiness;
         round.progress.appliedBusiness = businessOutcome;
@@ -2169,8 +2176,10 @@ class SyncEngine implements SyncServerHandler {
     // Read before the manifest: the rows this device withholds are what the
     // manifest leaves out, and what the response hello has to announce so the
     // caller does not read their absence as a deletion.
-    final myLocalOnly = await _heldBusinessKeys();
-    final myManifest = await dataPlane.buildManifest(withheldKeys: myLocalOnly);
+    final myHeld = await _heldBusinessKeys();
+    final myManifest = await dataPlane.buildManifest(
+      withheldKeys: {...myHeld.manual, ...myHeld.factory},
+    );
     // One pair, epoch first: see [SyncStore.loadSession].
     final opened = await store.loadSession(initiatorHello.deviceId);
     final checkpoint = opened.previous;
@@ -2184,10 +2193,12 @@ class SyncEngine implements SyncServerHandler {
     // missing rows were dropped, not deleted, so none of its absences may
     // justify a deletion here.
     final peerReplaced = initiatorHello.epoch != checkpoint.peerEpoch;
-    // Both halves: this device's own set and the caller's announcement. The
-    // session keeps it, because the fetch beat and the skill pairing apply rows
-    // long after this plan was made.
-    final businessSkipKeys = {...myLocalOnly, ...initiatorHello.localOnly};
+    // The manual holds of both sides: bilateral, so the session keeps them —
+    // the fetch beat and the skill pairing apply rows long after this plan was
+    // made, and an incoming row for one of these keys is never written. The
+    // factory sets are not kept this way: they are send side only, and the
+    // apply's LWW is what lets a real row replace one.
+    final manualSkipKeys = {...myHeld.manual, ...initiatorHello.localOnly};
     var plan = composeConversationPlan(
       mine: myManifest,
       peers: initiatorHello.manifest,
@@ -2201,7 +2212,9 @@ class SyncEngine implements SyncServerHandler {
         mine: myManifest,
         peers: initiatorHello.manifest,
         checkpoint: checkpoint,
-        localOnly: businessSkipKeys,
+        localOnly: manualSkipKeys,
+        mineNotOffered: myHeld.factory,
+        peersNotOffered: initiatorHello.heldNotOffered.toSet(),
       ),
       initiatorHello.unappliedBusiness,
     );
@@ -2219,7 +2232,7 @@ class SyncEngine implements SyncServerHandler {
       myManifest: myManifest,
       checkpoint: checkpoint,
       epochAtHello: myEpoch,
-      businessSkipKeys: businessSkipKeys,
+      businessSkipKeys: manualSkipKeys,
       startedAt: now(),
       clockSkewMs: _clockSkewMs(myClockUs, initiatorHello.clockUs),
       peerReplaced: peerReplaced,
@@ -2269,8 +2282,10 @@ class SyncEngine implements SyncServerHandler {
       epoch: myEpoch,
       // The caller has to know which of this device's rows are held rather
       // than deleted: it plans from this hello, and one of its absences here is
-      // a row this device chose to keep.
-      localOnly: myLocalOnly.toList(growable: false),
+      // a row this device chose to keep. The factory rows are announced
+      // separately because they are only send-side withheld.
+      localOnly: myHeld.manual.toList(growable: false),
+      heldNotOffered: myHeld.factory.toList(growable: false),
     );
   }
 
@@ -2760,9 +2775,10 @@ class SyncEngine implements SyncServerHandler {
           entry.key: entry.value.toSet(),
       },
       preferenceKeys: request.preferenceKeys.toSet(),
-      // A row this device withholds is not served, however it was asked for:
-      // the request names what the peer wants, and the peer is not the one
-      // deciding what leaves this machine.
+      // A row the *user* holds is not served, however it was asked for: the
+      // request names what the peer wants, and the peer is not the one deciding
+      // what leaves this machine. A factory-held row is not served either — the
+      // business store's own read filter keeps it back.
       skipKeys: session.businessSkipKeys,
     );
 
@@ -3653,7 +3669,13 @@ class SyncEngine implements SyncServerHandler {
     return [
       for (final item in plan)
         item.action == SyncConvAction.iDelete
-            ? SyncBusinessPlanItem(item.kindWire, item.id, SyncConvAction.none)
+            ? SyncBusinessPlanItem(
+                item.kindWire,
+                item.id,
+                SyncConvAction.none,
+                withheld: item.withheld,
+                notOffered: item.notOffered,
+              )
             : item,
     ];
   }
@@ -3751,7 +3773,13 @@ class SyncEngine implements SyncServerHandler {
     return [
       for (final item in plan)
         item.action == SyncConvAction.iDelete
-            ? SyncBusinessPlanItem(item.kindWire, item.id, SyncConvAction.iSend)
+            ? SyncBusinessPlanItem(
+                item.kindWire,
+                item.id,
+                SyncConvAction.iSend,
+                withheld: item.withheld,
+                notOffered: item.notOffered,
+              )
             : item,
     ];
   }
@@ -3903,7 +3931,15 @@ class SyncEngine implements SyncServerHandler {
       // holds this version, which turns the first session after the user
       // un-withholds the row from "the table's last-write-wins settles it" into
       // "this device's copy wins", silently.
-      if (item.withheld) {
+      //
+      // The same holds for a factory-held `none`: neither side sent anything,
+      // so there is no agreement to record, and the local row is not even one
+      // this device offers — reading it back would name a placeholder as the
+      // shared state. A factory key that *did* move is not affected: it plans
+      // `iSend`/`peerSends` and records through the normal arms, by which point
+      // the apply has made the received row this device's own.
+      if (item.withheld ||
+          (item.notOffered && item.action == SyncConvAction.none)) {
         keepPrior();
         continue;
       }
@@ -5594,10 +5630,12 @@ class _ResponderSession extends _ProgressOwner {
   final SyncManifest myManifest;
   final SyncCheckpoint checkpoint;
 
-  /// The rows either side holds without offering, as `syncBusinessKey`
+  /// The rows **the user** holds without offering, as `syncBusinessKey`
   /// strings, fixed at the hello: this device's own set joined with the
   /// caller's announcement. The fetch beat and the skill pairing apply rows
-  /// beats later, when only the session can answer this.
+  /// beats later, when only the session can answer this. Factory-held rows are
+  /// deliberately not in it — they are send-side only, and the apply's LWW is
+  /// what lets the peer's real row replace one (#1152).
   final Set<String> businessSkipKeys;
 
   /// This device's data epoch as the session read it, before any beat ran. The

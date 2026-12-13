@@ -3934,7 +3934,7 @@ void main() {
     String keyOf(String id) =>
         syncBusinessKey(BusinessEntityKind.provider.wireName, id);
 
-    test('a fresh device never blanks the configured peer', () async {
+    test('a fresh device inherits the configured peer\'s providers', () async {
       final (a, b) = await pair();
       // The configured peer: one provider the user saved by hand.
       await a.businessPreferences.setString(
@@ -3966,6 +3966,8 @@ void main() {
       final report = await a.engine.syncWithPeer(await a.peer(b));
       expect(report.success, isTrue, reason: report.summary);
 
+      // The reported bug, fixed on both sides: the configured row survives
+      // here...
       final onPeer = payloadOf(await providerRows(a), 'DeepSeek');
       expect(
         onPeer['apiKey'],
@@ -3976,11 +3978,43 @@ void main() {
       );
       expect(onPeer['enabled'], isTrue);
 
-      // The fresh device keeps its own row: withholding is announced, not a
-      // deletion of either side's copy.
-      final fresh = payloadOf(await providerRows(b), 'DeepSeek');
-      expect(fresh['apiKey'], isNull);
-      expect((await providerRows(b)).keys, containsAll(['DeepSeek', 'Gemini']));
+      // ...and the fresh device adopts it, although its own placeholder is the
+      // newer row: factory state does not participate in last-write-wins.
+      final inherited = payloadOf(await providerRows(b), 'DeepSeek');
+      expect(inherited['apiKey'], 'sk-live');
+      expect(inherited['models'], ['deepseek-chat']);
+      expect(
+        payloadOf(await providerRows(b), 'Gemini')['enabled'],
+        '__kelivo_provider_order_only__',
+        reason: 'the key the peer does not configure stays factory state here',
+      );
+      expect(
+        await b.businessRepository.readUserWrittenKeys(),
+        contains(keyOf('DeepSeek')),
+        reason: 'the inherited row is this device\'s content from now on',
+      );
+    });
+
+    test('the fresh device inherits when it is the one that dials', () async {
+      // The mirror role: the factory side is the initiator, so its plan is
+      // `peerSends` and the peer serves the real row in the fetch beat.
+      final (a, b) = await pair();
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek']),
+      );
+
+      final report = await b.engine.syncWithPeer(await b.peer(a));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(payloadOf(await providerRows(b), 'DeepSeek')['apiKey'], 'sk-live');
+      expect(payloadOf(await providerRows(a), 'DeepSeek')['apiKey'], 'sk-live');
     });
 
     test('a written provider travels, and a later clear propagates', () async {
@@ -4084,7 +4118,84 @@ void main() {
         'sk-live',
         reason: 'the absence is a held row, not a deletion',
       );
-      expect((await providerRows(b)).keys, contains('DeepSeek'));
+      expect(
+        payloadOf(await providerRows(b), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the held side still adopts the real row it was missing',
+      );
+    });
+
+    test('a manual hold on the same key stays bilateral', () async {
+      // The MCP toggle's semantics, on a provider key: a row the user chose to
+      // keep here is neither sent nor accepted. The split must not turn that
+      // into the send-side rule, or "keep this server on this machine" would
+      // start letting the peer overwrite it.
+      final (a, b) = await pair();
+      const brand = <String, Object?>{
+        'id': 'DeepSeek',
+        'name': 'DeepSeek',
+        'enabled': true,
+        'apiKey': 'sk-brand',
+        'models': <String>['deepseek-chat'],
+      };
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': brand}),
+      );
+      await b.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.store.mutateLocalOnlyKeys((keys) => keys.add(keyOf('DeepSeek')));
+      // The held copy is the older row, so a split that let the peer's push
+      // through would overwrite it — with the natural order the held copy would
+      // win on the clock and the test could not see the defect.
+      final aAt = (await a.businessRepository.syncEntityRefs())
+          .singleWhere((ref) => ref.id == 'DeepSeek')
+          .updatedAtUs;
+      await _forceUpdatedAt(
+        b,
+        table: 'provider_rows',
+        idColumn: 'provider_key',
+        id: 'DeepSeek',
+        updatedAtUs: aAt - 1000,
+      );
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(a), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the peer\'s held row is not sent, so this copy survives',
+      );
+      expect(
+        payloadOf(await providerRows(b), 'DeepSeek')['apiKey'],
+        'sk-brand',
+        reason: 'a held row is not accepted either: the hold is bilateral',
+      );
+    });
+
+    test('a v12 peer is refused, not half-spoken to', () async {
+      // Factory withholding is a hello shape change: a v12 peer announces its
+      // factory rows in `localOnly`, so every one of them would plan `none` and
+      // a fresh device would never inherit the peer's providers.
+      final (a, b) = await pair();
+      final refusal = await a.engine.handleHello(
+        b.identity.deviceId,
+        b.hello(protocolVersion: 12),
+        admission: a.gate(),
+      );
+      expect(refusal, isA<SyncHelloRefusal>());
+      expect(
+        (refusal as SyncHelloRefusal).reason,
+        SyncRefusalReason.protocolUnknown,
+      );
     });
   });
 

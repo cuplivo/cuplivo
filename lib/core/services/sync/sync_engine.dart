@@ -1422,7 +1422,7 @@ class SyncEngine implements SyncServerHandler {
               break;
             }
             final payload = page.payload;
-            final assets = await dataPlane.buildBlobManifest(
+            final assets = await _advertiseBlobs(
               subtrees: [payload],
               business: firstPush
                   ? outgoingBusiness
@@ -1466,7 +1466,6 @@ class SyncEngine implements SyncServerHandler {
               }
               return true;
             }());
-            _rememberPublished(assets);
             // The page's own wire size, measured before it is sent: the number
             // the card shows while the peer is applying it. Waiting for the
             // acknowledgement is what made a healthy push read "Sending 0 B"
@@ -1545,7 +1544,7 @@ class SyncEngine implements SyncServerHandler {
           // conversation: a skill's body is a blob, and the receiver registers the
           // reference from this advertisement — without it the record arrives and
           // the body is never planned.
-          final assets = await dataPlane.buildBlobManifest(
+          final assets = await _advertiseBlobs(
             subtrees: const [],
             business: outgoingBusiness,
           );
@@ -4335,7 +4334,35 @@ class SyncEngine implements SyncServerHandler {
     return file;
   }
 
-  /// Remembers what this device can serve for a manifest it just published.
+  /// Builds the blob manifest a push is about to advertise, and records what it
+  /// names — one step, because the two are one promise.
+  ///
+  /// A push advertises a hash the peer is then expected to pull from this
+  /// device, and the pull is answered out of [_publishedBlobs]. Building the
+  /// manifest without remembering it is therefore a 404 the sender itself
+  /// caused: the peer records the miss and asks again next session, by which
+  /// time the advertisement is gone. Both push paths go through here — the page
+  /// loop and the empty-push first beat — so the second one cannot be written
+  /// without the call again.
+  ///
+  /// The empty-push branch is where that defect cost a file outright: a push
+  /// whose only payload is a business row (a chat background is one) has no
+  /// conversation page, so it advertised its blob from that branch, forgot it,
+  /// and lost the file for good — the row had already been acknowledged, so
+  /// nothing on either side ever asked again.
+  Future<List<SyncBlobEntry>> _advertiseBlobs({
+    required List<SyncSubtreePayload> subtrees,
+    required SyncBusinessPayload business,
+  }) async {
+    final assets = await dataPlane.buildBlobManifest(
+      subtrees: subtrees,
+      business: business,
+    );
+    _rememberPublished(assets);
+    return assets;
+  }
+
+  /// Remembers what this device can serve for a manifest it just advertised.
   /// The server resolves a blob hash from here first (the common case), then
   /// falls back to the asset registry and a live skill hash scan — which is
   /// what lets a blob pending from an *earlier* session still be served.

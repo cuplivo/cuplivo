@@ -740,6 +740,58 @@ WHERE id IN ($placeholders);
     }
   }
 
+  /// The `chat_storage_meta_rows` marker that makes [seedUserWrittenKeys]
+  /// one-time.
+  static const userWrittenKeysSeedKey = 'business_user_written_keys_seeded_v1';
+
+  /// Records, once, the covered rows an install already held before this build.
+  ///
+  /// `markSnapshotUserWritten` hangs off the legacy migration, and that only
+  /// runs while [migrationReceiptKey] is absent — but every install that ever
+  /// launched the business store (a fresh install included) has already written
+  /// that receipt. Without this seed an upgraded install's existing provider
+  /// rows would all count as factory state: withheld from the manifest,
+  /// announced as held, and replaced by any peer's row whatever the clocks say,
+  /// with no loss counted and nothing in the recycle bin.
+  ///
+  /// Only rows that carry content are recorded. A provider row holding the
+  /// router's order-only placeholder is factory state, and recording it would
+  /// bring the reported overwrite back for existing installs.
+  ///
+  /// The marker is written in the same transaction, so the seed happens exactly
+  /// once: later launches must not record the defaults a first launch writes
+  /// (the four seeded provider configs are factory state too). It runs at the
+  /// business store's startup, before any manifest, hello or apply can read the
+  /// ledger — never lazily per read.
+  Future<void> seedUserWrittenKeys() async {
+    await _database.transaction(() async {
+      final seeded = await _database
+          .customSelect(
+            'SELECT value FROM chat_storage_meta_rows WHERE key = ?;',
+            variables: <Variable<Object>>[
+              const Variable<String>(userWrittenKeysSeedKey),
+            ],
+            readsFrom: {_database.chatStorageMetaRows},
+          )
+          .getSingleOrNull();
+      if (seeded != null) return;
+      final keys = <String>{};
+      for (final kind in BusinessEntityKind.values) {
+        if (!BusinessWrittenKeys.covers(kind.wireName)) continue;
+        for (final row in await _readEntities(kind)) {
+          if (BusinessWrittenKeys.isFactoryRow(kind, row.payload)) continue;
+          keys.add(syncBusinessKey(kind.wireName, row.id));
+        }
+      }
+      if (keys.isNotEmpty) await _written.add(keys);
+      await _database.customStatement(
+        'INSERT INTO chat_storage_meta_rows (key, value) VALUES (?, ?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
+        <Object?>[userWrittenKeysSeedKey, 'true'],
+      );
+    });
+  }
+
   /// Rows per `IN (...)` batch. [syncReadEntityRows] names its rows, and the
   /// batch size keeps the statement well under SQLite's bound-variable limit.
   static const _syncIdBatch = 200;
@@ -797,11 +849,18 @@ WHERE id IN ($placeholders);
           : " WHERE kind = '${kind.extensionKind}'";
       final rows = await _database
           .customSelect(
-            'SELECT ${kind.idColumn} FROM ${kind.tableName}$extensionFilter;',
+            'SELECT ${kind.idColumn}, payload FROM '
+            '${kind.tableName}$extensionFilter;',
           )
           .get();
       for (final row in rows) {
         final id = row.read<String>(kind.idColumn);
+        // The same row-level skip the three read faces apply: a row that is
+        // never offered is never announced either, whatever the written-key
+        // fact says about its key. (Providers have no row-level skips today;
+        // a covered kind that gains one would otherwise announce a row it would
+        // not serve.)
+        if (_syncSkipsRow(kind, id, row.data['payload'])) continue;
         final key = syncBusinessKey(kind.wireName, id);
         if (!written.contains(key)) withheld.add(key);
       }

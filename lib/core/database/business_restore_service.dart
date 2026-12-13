@@ -60,6 +60,16 @@ final class BusinessRestoreService {
             assumePreV3EmbeddingMigrationWhenVersionMissing,
       ),
     );
+    // A scope that excludes providers leaves the local rows in place
+    // (`preserveUnselected`). They are this device's own state — the archive
+    // said nothing about them — so they have to be recorded like the archive's
+    // own configs, or an unmarked local row would be withheld afterwards and a
+    // peer's older row could replace it with no loss reported and nothing in the
+    // bin. The payload filter inside [BusinessRepository.markSnapshotUserWritten]
+    // keeps the order-only placeholders factory state.
+    final preservedProviders = scope.includes(BackupCategory.providers)
+        ? const <BusinessEntityValue>[]
+        : await _repository.readEntities(BusinessEntityKind.provider);
     await _repository.transformSnapshot(
       (current) => BackupPortability.preserveDeviceState(
         BackupContentFilter.preserveUnselected(
@@ -73,6 +83,14 @@ final class BusinessRestoreService {
       writeReceipt: true,
     );
     await _recordRestoredProviders(replacement);
+    if (preservedProviders.isNotEmpty) {
+      await _repository.markSnapshotUserWritten(
+        BusinessSnapshot(
+          entities: {BusinessEntityKind.provider: preservedProviders},
+          preferences: const {},
+        ),
+      );
+    }
   }
 
   Future<void> merge(

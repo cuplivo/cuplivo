@@ -4181,6 +4181,42 @@ void main() {
       );
     });
 
+    test('a deleted factory row is not a tombstone, so the real row still '
+        'arrives', () async {
+      // Removing a provider the user never configured is not a decision about
+      // the peer's configuration, and no tombstone is written for it. The
+      // factory row's absence therefore plans nothing, and the peer's real row
+      // is inherited — the intended half of #1152.
+      final (a, b) = await pair();
+      await b.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await b.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      // A's first launch wrote the placeholder; the user then removed the
+      // provider (a custom provider's row is deleted, not degraded to a
+      // placeholder by the settings path).
+      await a.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek']),
+      );
+      await a.businessRepository.deleteEntity(
+        BusinessEntityKind.provider,
+        'DeepSeek',
+      );
+      expect((await providerRows(a)).keys, isNot(contains('DeepSeek')));
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(a), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the peer\'s real row is inherited, not read as deleted here',
+      );
+    });
+
     test('a v12 peer is refused, not half-spoken to', () async {
       // Factory withholding is a hello shape change: a v12 peer announces its
       // factory rows in `localOnly`, so every one of them would plan `none` and

@@ -128,10 +128,16 @@ final class BackupPortability {
       // not ride an archive: a restored device records the rows the archive
       // restores (`BusinessRestoreService`), and carrying the source's history
       // would tell every device that restores the archive what the *other*
-      // device's user had touched.
+      // device's user had touched. The seed marker goes with it, so the restored
+      // database takes the first-run seed again on its next startup — that is
+      // what records the provider rows the archive itself carried that the
+      // restore service's own pass may not reach.
       await database.customStatement(
-        'DELETE FROM chat_storage_meta_rows WHERE key = ?;',
-        [BusinessWrittenKeys.storageKey],
+        'DELETE FROM chat_storage_meta_rows WHERE key IN (?, ?);',
+        [
+          BusinessWrittenKeys.storageKey,
+          BusinessRepository.userWrittenKeysSeedKey,
+        ],
       );
       await database.customStatement(
         "DELETE FROM extension_entity_rows WHERE kind IN ('externalMounts', 'composerDraft', 'composerNewEntry', 'composerShareReceipt', 'composerPrivateFile');",

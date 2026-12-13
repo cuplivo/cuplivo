@@ -671,14 +671,17 @@ void main() {
 
   test('a requested URI outside the managed roots is never served', () async {
     // The new resolution turns a peer-supplied URI into a local path, so its
-    // allowlist has to be load-bearing. `drafts/` is not a root the blob plane
-    // may serve, and the entry asks for content whose hash really is the
-    // file's — so nothing but the root check can refuse it. The allowed entry
-    // beside it is the control: same push, same hash condition, only the root
-    // differs.
+    // allowlist has to be load-bearing. `drafts/` is the shape the review
+    // asked for: a managed root the app writes and sync must not carry —
+    // `KelivoFileUri` decodes it, `kSyncBlobAllowedRoots` excludes it — so a
+    // file entry naming it must never resolve, even though the hash really is
+    // the file's. `skills/` is the other shape: not a managed root at all, so
+    // the URI does not even decode. The allowed entry beside them is the
+    // control: same push, same hash condition, only the key differs.
     final (a, b) = await pair();
     await _writeBlob(a, 'images/ok.png', _blobContent());
     await _writeBlob(a, 'drafts/scratch.png', _blobContent(byte: 9));
+    await _writeBlob(a, 'skills/scratch.md', _blobContent(byte: 11));
 
     final allowed = SyncBlobEntry(
       kind: SyncBlobEntry.kindFile,
@@ -686,10 +689,16 @@ void main() {
       contentHash: (await _blobHash(a, 'images/ok.png'))!,
       byteSize: _blobContent().length,
     );
-    final refused = SyncBlobEntry(
+    final excludedRoot = SyncBlobEntry(
       kind: SyncBlobEntry.kindFile,
       key: 'kelivo-file:///drafts/scratch.png',
       contentHash: (await _blobHash(a, 'drafts/scratch.png'))!,
+      byteSize: _blobContent().length,
+    );
+    final unknownRoot = SyncBlobEntry(
+      kind: SyncBlobEntry.kindFile,
+      key: 'kelivo-file:///skills/scratch.md',
+      contentHash: (await _blobHash(a, 'skills/scratch.md'))!,
       byteSize: _blobContent().length,
     );
 
@@ -703,7 +712,11 @@ void main() {
         checkpoint.conversations,
         entities: checkpoint.entities,
         preferences: checkpoint.preferences,
-        pendingBlobs: {allowed.target: allowed, refused.target: refused},
+        pendingBlobs: {
+          allowed.target: allowed,
+          excludedRoot.target: excludedRoot,
+          unknownRoot.target: unknownRoot,
+        },
         skillHashes: checkpoint.skillHashes,
         workspaceFiles: checkpoint.workspaceFiles,
         unappliedConversations: checkpoint.unappliedConversations,
@@ -722,20 +735,29 @@ void main() {
     );
     expect(
       report.summary,
-      contains('blob pushes failed 1'),
-      reason: 'the entry outside the managed roots was refused',
+      contains('blob pushes failed 2'),
+      reason:
+          'the entry outside the sync roots and the one that is not a '
+          'managed root at all were both refused',
     );
     // The refusal is this device's, and not only the receiver's placement rule
     // — that is the half that matters: a root it may not serve must never
     // become a path it reads. Each pending entry is pulled once, and a keyless
-    // resolution reaches the registry; only the refused entry's own push
-    // reached it again, because the allowed one returned at its key.
+    // resolution reaches the registry; both refused entries' own pushes reached
+    // it again, because the allowed one returned at its key.
     expect(
-      a.registryLookups.where((h) => h == refused.contentHash).length,
+      a.registryLookups.where((h) => h == excludedRoot.contentHash).length,
       2,
       reason:
-          'the peer pulled the refused hash and this device then fell back '
-          'past its own root check for it',
+          'the peer pulled the excluded-root hash and this device then fell '
+          'back past its own root check for it',
+    );
+    expect(
+      a.registryLookups.where((h) => h == unknownRoot.contentHash).length,
+      2,
+      reason:
+          'the same for the URI that does not decode: the key never became a '
+          'path, so the resolution fell through',
     );
     expect(
       a.registryLookups.where((h) => h == allowed.contentHash).length,
@@ -749,16 +771,20 @@ void main() {
       _blobContent(),
       reason: 'the allowed sibling landed',
     );
-    expect(
-      await _blobBytes(b, 'drafts/scratch.png'),
-      isNull,
-      reason: 'a root the blob plane may not serve is never resolved',
-    );
-    expect(
-      await _owed(b, a.identity.deviceId, refused.key),
-      isNotNull,
-      reason: 'refused, not settled: the entry stays owed',
-    );
+    for (final rel in ['drafts/scratch.png', 'skills/scratch.md']) {
+      expect(
+        await _blobBytes(b, rel),
+        isNull,
+        reason: 'a root the blob plane may not serve is never resolved',
+      );
+    }
+    for (final entry in [excludedRoot, unknownRoot]) {
+      expect(
+        await _owed(b, a.identity.deviceId, entry.key),
+        isNotNull,
+        reason: 'refused, not settled: the entry stays owed',
+      );
+    }
     expect(await _owed(b, a.identity.deviceId, allowed.key), isNull);
   });
 }

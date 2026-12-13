@@ -4714,6 +4714,7 @@
   "selectionQuote": "인용",
   "selectionQuoteMarker": "[인용 {index}]",
   "selectionTranslate": "번역",
+  "selectionMore": "더 보기",
   "selectionAiTranslateIos": "AI 번역",
   "selectionCopyMarkdown": "Markdown으로 복사",
   "selectionCopyRich": "서식 있는 텍스트로 복사",

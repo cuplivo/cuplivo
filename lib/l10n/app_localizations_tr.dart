@@ -16267,6 +16267,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get selectionTranslate => 'Çevir';
 
   @override
+  String get selectionMore => 'Daha fazla';
+
+  @override
   String get selectionAiTranslateIos => 'AI Çeviri';
 
   @override

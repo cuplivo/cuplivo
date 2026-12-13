@@ -15315,6 +15315,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectionTranslate => '翻译';
 
   @override
+  String get selectionMore => '更多';
+
+  @override
   String get selectionAiTranslateIos => 'AI翻译';
 
   @override
@@ -36426,6 +36429,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get selectionTranslate => '翻译';
+
+  @override
+  String get selectionMore => '更多';
 
   @override
   String get selectionAiTranslateIos => 'AI翻译';
@@ -57560,6 +57566,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get selectionTranslate => '翻譯';
+
+  @override
+  String get selectionMore => '更多';
 
   @override
   String get selectionAiTranslateIos => 'AI翻譯';

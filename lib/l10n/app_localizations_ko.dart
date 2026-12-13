@@ -15672,6 +15672,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get selectionTranslate => '번역';
 
   @override
+  String get selectionMore => '더 보기';
+
+  @override
   String get selectionAiTranslateIos => 'AI 번역';
 
   @override

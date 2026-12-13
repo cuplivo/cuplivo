@@ -141,10 +141,10 @@
 
 | | |
 |---|---|
-| 状态 | 部分实现：槽位挂了，但 20 个选择区只有 1 个传入插件动作（`chat_message_widget.dart:3097`） |
-| 下一步 | ① `PluginSummary` 透出 `PluginActionSpec`（`plugin_manifest.dart:138-149` 已解析、无消费者）；② 补其余选择区 |
-| 验收 | 用户消息正文选中也能看到插件项；一个插件能出两项动作 |
-| 出处 | `rounds/slot-readiness.md` 一；`plugin_summary.dart:71,94` |
+| 状态 | 已完成（2026-12-13）：`PluginSummary.actions` 带 id/title/icon；`inputs.action` 把动作 id 送进页面；选择工具栏主位 ≤2、其余进「更多」；挂 6 个读面：聊天消息、`workspace_tool_detail`、`markdown_file_preview`、`skill_detail`、`genui_source_selection`、`translation_output` |
+| 下一步 | 无。**产品决定**：导出/复制对话框（`select_copy_*`、`message_export_sheet`、`markdown_export_preview`、`markdown_playground_page`、`genui_expansion`、`genui_surface`）不挂插件动作——那里用户只做“选定范围然后复制”；`focusedSelection` 与 7 处原生 `SelectionArea` 不管 |
+| 验收 | 同一个插件的两个动作能分别显示并收到不同 `inputs.action`；清单顺序即按钮顺序；360px 下第 3 项起进「更多」 |
+| 出处 | `rounds/a15-selection-actions.html`；`plugin_selection_action.dart`；`selection_quick_toolbar.dart`；`plugin_summary.dart` |
 
 ### A16. `follow-ups.md` §14 的七条技术债
 

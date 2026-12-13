@@ -15,6 +15,7 @@ import 'package:Cuplivo/features/workspace/workspace_layout.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/widgets/app_selection_area.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_selection_action.dart';
 import 'package:Cuplivo/shared/widgets/custom_bottom_sheet.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/ios_tile_button.dart';
@@ -593,6 +594,7 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
               quoteTextOnly: true,
               onQuoteSelected: () => Navigator.of(context).pop(),
             ),
+            pluginActions: pluginSelectionActions(context),
             child: scrollView,
           )
         : SelectionArea(child: scrollView);

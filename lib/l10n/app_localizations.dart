@@ -28416,6 +28416,12 @@ abstract class AppLocalizations {
   /// **'Translate'**
   String get selectionTranslate;
 
+  /// Button that opens the overflow list of plugin selection actions when more than two are available.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get selectionMore;
+
   /// iOS-specific context menu label for AI translation, used instead of 'Translate' on iOS.
   ///
   /// In en, this message translates to:

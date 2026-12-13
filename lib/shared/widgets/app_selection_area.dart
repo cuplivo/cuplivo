@@ -807,7 +807,9 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
                     pluginActions: [
                       for (final action in widget.pluginActions)
                         SelectionPluginAction(
+                          id: action.id,
                           label: action.label,
+                          iconPath: action.iconPath,
                           onTap: () => _runQuickAction((snapshot) {
                             _hideQuickToolbar();
                             action.onTap(snapshot.text);

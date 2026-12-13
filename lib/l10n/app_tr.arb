@@ -4714,6 +4714,7 @@
   "selectionQuote": "Alıntıla",
   "selectionQuoteMarker": "[Alıntı {index}]",
   "selectionTranslate": "Çevir",
+  "selectionMore": "Daha fazla",
   "selectionAiTranslateIos": "AI Çeviri",
   "selectionCopyMarkdown": "Markdown olarak kopyala",
   "selectionCopyRich": "Zengin metin olarak kopyala",

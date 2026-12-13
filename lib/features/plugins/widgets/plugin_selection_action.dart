@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../shared/widgets/app_selection_area.dart';
 import '../../../shared/widgets/custom_bottom_sheet.dart';
 import '../../../utils/platform_utils.dart';
 import '../providers/plugin_provider.dart';
@@ -14,6 +15,36 @@ import 'plugin_slot_view.dart';
 /// renders it — the plugin decides what the answer looks like, which is the
 /// whole point of the slot. Desktop shows it in a dialog because a desktop never
 /// opens a sheet; mobile shows a sheet.
+/// The selection actions every selection surface can offer, in manifest order.
+///
+/// Read surfaces attach this (chat message, tool detail, Markdown preview,
+/// skill detail, GenUI source, translation output). Export/copy dialogs
+/// deliberately do not: there the user's only task is choosing a range to
+/// copy, and plugin actions would compete with it.
+/// Empty when there is no plugin provider (a widget test, the playground), so
+/// a caller can pass this unconditionally. A plugin with no declared actions
+/// contributes nothing; one plugin with three contributes three entries.
+List<AppSelectionPluginAction> pluginSelectionActions(BuildContext context) {
+  final provider = context.read<PluginProvider?>();
+  if (provider == null) return const <AppSelectionPluginAction>[];
+  final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en';
+  return <AppSelectionPluginAction>[
+    for (final plugin in provider.selectionActions)
+      for (final action in plugin.actions)
+        AppSelectionPluginAction(
+          id: action.id,
+          label: action.title(locale),
+          iconPath: provider.actionIconPath(plugin.id, action.icon),
+          onTap: (text) => showPluginSelectionAction(
+            context,
+            pluginId: plugin.id,
+            actionId: action.id,
+            text: text,
+          ),
+        ),
+  ];
+}
+
 /// What a selection action page receives as `config.inputs`.
 ///
 /// `action` is the manifest action id. Two actions of one plugin are otherwise

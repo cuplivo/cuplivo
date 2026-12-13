@@ -16446,6 +16446,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get selectionTranslate => 'Перевести';
 
   @override
+  String get selectionMore => 'Ещё';
+
+  @override
   String get selectionAiTranslateIos => 'ИИ-перевод';
 
   @override

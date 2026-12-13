@@ -4714,6 +4714,7 @@
   "selectionQuote": "Цитировать",
   "selectionQuoteMarker": "[Цитата {index}]",
   "selectionTranslate": "Перевести",
+  "selectionMore": "Ещё",
   "selectionAiTranslateIos": "ИИ-перевод",
   "selectionCopyMarkdown": "Копировать как Markdown",
   "selectionCopyRich": "Копировать форматированный текст",

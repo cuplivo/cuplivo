@@ -4714,6 +4714,7 @@
   "selectionQuote": "引用",
   "selectionQuoteMarker": "[引用{index}]",
   "selectionTranslate": "翻譯",
+  "selectionMore": "更多",
   "selectionAiTranslateIos": "AI翻譯",
   "selectionCopyMarkdown": "複製為 Markdown",
   "selectionCopyRich": "複製富文字",

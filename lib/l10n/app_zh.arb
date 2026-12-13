@@ -5871,6 +5871,7 @@
   "selectionQuote": "引用",
   "selectionQuoteMarker": "[引用{index}]",
   "selectionTranslate": "翻译",
+  "selectionMore": "更多",
   "selectionAiTranslateIos": "AI翻译",
   "selectionCopyMarkdown": "复制为 Markdown",
   "selectionCopyRich": "复制富文本",

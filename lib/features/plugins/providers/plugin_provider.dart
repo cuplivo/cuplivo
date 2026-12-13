@@ -143,6 +143,13 @@ class PluginProvider extends ChangeNotifier {
 
   PluginWebClient? get client => _client;
 
+  /// Absolute path to an action's declared SVG, or null when it has none.
+  String? actionIconPath(String pluginId, String icon) {
+    final directory = _directory;
+    if (directory == null || icon.isEmpty) return null;
+    return p.join(directory.path, pluginId, icon);
+  }
+
   /// Whether this build can run a plugin at all: a plugin is a page, and a
   /// page needs an embedded WebView.
   bool get supported => PlatformUtils.hasEmbeddedWebView;

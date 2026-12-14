@@ -451,6 +451,43 @@ void main() {
       expect(dropped, ['draft:d-1234abcd']);
     });
 
+    test('a text-scale/theme update is one evaluate, not a reload', () async {
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-page'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-page',
+          'name': 'Page',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': <String>['theme'],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"ok\\")"; }',
+      );
+
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final client = clientFor(view);
+      await client.render('cpl-page');
+      final scriptsBefore = view.scripts.length;
+      expect(view.documents, hasLength(1));
+
+      await client.updateTheme(<String, String>{
+        '--cpl-bg': '#ffffff',
+        '--cpl-text-scale': '1.250',
+      });
+
+      expect(view.documents, hasLength(1), reason: 'no loadDocument');
+      expect(view.scripts, hasLength(scriptsBefore + 1));
+      expect(view.scripts.last, contains('--cpl-text-scale:1.250'));
+    });
+
     test('a capability the dry run did not grant is refused', () async {
       final view = FakeWebView();
       answerWith(view, 'root = Text(text="ok")');

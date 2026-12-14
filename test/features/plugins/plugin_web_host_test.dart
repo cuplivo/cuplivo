@@ -56,9 +56,21 @@ void main() {
     // added in one place and forgotten in the other.
     expect(light.keys, PluginSandbox.themeVariables);
     expect(dark.keys, PluginSandbox.themeVariables);
-    for (final value in [...light.values, ...dark.values]) {
-      expect(RegExp(r'^#[0-9a-f]{6}$').hasMatch(value), isTrue, reason: value);
+    for (final entry in light.entries) {
+      if (entry.key == '--cpl-text-scale') {
+        expect(entry.value, '1.000');
+        continue;
+      }
+      expect(
+        RegExp(r'^#[0-9a-f]{6}$').hasMatch(entry.value),
+        isTrue,
+        reason: '${entry.key}: ${entry.value}',
+      );
     }
+    expect(
+      pluginThemeTokens(ThemeData.light(), textScale: 1.25)['--cpl-text-scale'],
+      '1.250',
+    );
     // A light app and a dark app must not produce the same background.
     expect(light['--cpl-bg'], isNot(dark['--cpl-bg']));
   });

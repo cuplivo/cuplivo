@@ -14,7 +14,7 @@ import 'plugin_manifest.dart';
 abstract final class PluginSandbox {
   PluginSandbox._();
 
-  /// The nine colours a plugin's own page may read, and where each comes from.
+  /// The nine colours a plugin's own page may read, plus the host text scale.
   ///
   /// One table, because a tenth value added by guesswork is how a page ends up
   /// with a colour the app never had:
@@ -30,6 +30,7 @@ abstract final class PluginSandbox {
   /// | `--cpl-warn` | `AppSemanticColors.warning`, else `ColorScheme.error` |
   /// | `--cpl-error` | `ColorScheme.error` |
   /// | `--cpl-primary` | `ColorScheme.primary` |
+  /// | `--cpl-text-scale` | `MediaQuery.textScaler.scale(1)`; a number, not a colour |
   ///
   /// The producer is `pluginThemeTokens` in `plugin_web_host.dart`, which is
   /// the only place that can see the app's theme.
@@ -43,6 +44,7 @@ abstract final class PluginSandbox {
     '--cpl-warn',
     '--cpl-error',
     '--cpl-primary',
+    '--cpl-text-scale',
   ];
 
   /// The id of the one style block the host owns. Rewritten by

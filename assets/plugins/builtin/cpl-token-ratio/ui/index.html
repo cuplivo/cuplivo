@@ -11,41 +11,48 @@
     --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
     --sec:var(--cpl-sec,#a9b2c5);--mut:var(--cpl-sec,#8b94a8);--line:var(--cpl-line,#1d2330);
     --ok:var(--cpl-ok,#34d399);--blue:var(--cpl-primary,#4f8cff);--violet:var(--cpl-error,#a78bfa);
-    --warn:var(--cpl-warn,#fbbf24);
+    --warn:var(--cpl-warn,#fbbf24);--scale:var(--cpl-text-scale,1);
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--fg);
     font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
     padding:12px 12px 24px;-webkit-text-size-adjust:100%}
   .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
-  .tot .k{font-size:12px;color:var(--mut)}
-  .tot .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  .tot .k{font-size:calc(12px * var(--scale));color:var(--mut)}
+  .tot .v{font-size:calc(18px * var(--scale));font-weight:600;font-variant-numeric:tabular-nums}
+  .refresh{margin-left:auto;border:0;background:transparent;color:var(--blue);
+    font-size:calc(15px * var(--scale));cursor:pointer;padding:0 3px}
+  .ticker{font-size:calc(11px * var(--scale));color:var(--mut);margin:-4px 0 8px}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
+  .chip{font-size:calc(12px * var(--scale));padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
   .chip.on{background:transparent;border-color:var(--blue);color:var(--blue)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
   .r1{display:flex;align-items:baseline;gap:8px}
-  .nm{font-size:13.5px;font-weight:600;min-width:0;overflow:hidden;
+  .nm{font-size:calc(13.5px * var(--scale));font-weight:600;min-width:0;overflow:hidden;
       text-overflow:ellipsis;white-space:nowrap}
-  .pv{font-size:11px;color:var(--mut);flex:none}
-  .amt{margin-left:auto;font-size:12.5px;color:var(--sec);font-variant-numeric:tabular-nums;flex:none}
+  .pv{font-size:calc(11px * var(--scale));color:var(--mut);flex:none}
+  .amt{margin-left:auto;font-size:calc(12.5px * var(--scale));color:var(--sec);font-variant-numeric:tabular-nums;flex:none}
   .ratio{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;
-    font-size:11.5px;color:var(--sec);font-variant-numeric:tabular-nums}
+    font-size:calc(11.5px * var(--scale));color:var(--sec);font-variant-numeric:tabular-nums}
   .ratio span{display:inline-flex;align-items:center;gap:5px}
-  .ratio b{font-size:12.5px;font-weight:600}
+  .ratio b{font-size:calc(12.5px * var(--scale));font-weight:600}
   .sw{width:7px;height:7px;border-radius:2px;display:inline-block;flex:none}
   .hit{color:var(--ok)}.miss{color:var(--blue)}.out{color:var(--violet)}
-  .season{margin-top:8px;font-size:11px;color:var(--mut)}
+  .peak{margin-top:8px;font-size:calc(11px * var(--scale));color:var(--mut);
+    font-variant-numeric:tabular-nums}
+  .peak b{color:var(--warn);font-weight:650}
   .sub{margin:2px 0 9px 12px;border-left:1px solid var(--line);padding-left:10px}
-  .sub .row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sec);padding:4px 0}
+  .sub .row{display:flex;align-items:center;gap:8px;font-size:calc(12px * var(--scale));color:var(--sec);padding:4px 0}
   .sub .row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sub .row .amt{font-size:11.5px}
-  .empty{color:var(--mut);font-size:12.5px;padding:16px 2px;line-height:1.6}
-  .empty .detail{display:block;margin-top:4px;font-size:11px;opacity:.75;word-break:break-word}
+  .sub .row .amt{font-size:calc(11.5px * var(--scale))}
+  .empty{color:var(--mut);font-size:calc(12.5px * var(--scale));padding:16px 2px;line-height:1.6}
+  .empty .detail{display:block;margin-top:4px;font-size:calc(11px * var(--scale));opacity:.75;word-break:break-word}
 </style>
 </head>
 <body>
-<div class="tot"><span class="k" id="rangeLabel">—</span><span class="v" id="total">—</span><span class="k">tokens</span></div>
+<div class="tot"><span class="k" id="rangeLabel">—</span><span class="v" id="total">—</span><span class="k">tokens</span>
+  <button class="refresh" id="refresh" aria-label="refresh">⟳</button></div>
+<div class="ticker" id="ticker"></div>
 <div class="chips" id="ranges">
   <span class="chip" data-range="today" id="rToday">—</span>
   <span class="chip" data-range="7" id="r7">—</span>
@@ -72,6 +79,7 @@
   var dim = 'provider';
   var selected = null;
   var loaded = false;
+  var loadError = false;
   var todayRecords = [];
   // Past days are append-only: once a date is read it cannot change, so it is
   // read once per session and reused by every range.
@@ -83,9 +91,10 @@
       today: '今日', range7: '7 天', range30: '30 天',
       byProvider: '按供应商', byAssistant: '按助手',
       hit: '命中', miss: '未命中', out: '输出',
-      peak: '峰价', valley: '谷价', switchIn: function (c) { return c + ' 后切换'; },
+      peak: '峰价', valley: '谷价', peakShort: '峰', valleyShort: '谷',
+      switchIn: function (c) { return c + ' 后切换'; },
       loading: '正在读取…',
-      empty: '这段时间还没有记录。产生一次回复后这里就会有数字。',
+      empty: '产生一次回复后这里就有数字。',
       readFailed: '读不到账本',
       unknownProvider: '未知供应商', unknownAssistant: '未知助手',
       unnamedConversation: '未命名会话', noModel: '未标注模型'
@@ -94,9 +103,10 @@
       today: 'Today', range7: '7 days', range30: '30 days',
       byProvider: 'By provider', byAssistant: 'By assistant',
       hit: 'Cache hits', miss: 'Misses', out: 'Output',
-      peak: 'Peak', valley: 'Off-peak', switchIn: function (c) { return 'switches in ' + c; },
+      peak: 'Peak', valley: 'Off-peak', peakShort: 'Peak', valleyShort: 'Off-peak',
+      switchIn: function (c) { return 'switches in ' + c; },
       loading: 'Reading…',
-      empty: 'No usage in this range yet. Send a message and the numbers appear here.',
+      empty: 'Send a message once and the numbers will appear here.',
       readFailed: 'Could not read the ledger',
       unknownProvider: 'Unknown provider', unknownAssistant: 'Unknown assistant',
       unnamedConversation: 'Untitled chat', noModel: 'No model recorded'
@@ -150,6 +160,25 @@
     var b = beijing(ms);
     if (b.wd >= 6) return false;
     return (b.min >= 540 && b.min < 720) || (b.min >= 840 && b.min < 1080);
+  }
+
+  // Weight each record by its own tokens and bucket it by `at`; no extra field
+  // is written and no day file is re-read for this. Missing `at` simply does
+  // not contribute.
+  function peakSplit(records) {
+    var peak = 0, valley = 0;
+    records.forEach(function (r) {
+      var at = Number(r.at);
+      if (!isFinite(at)) at = Date.parse(r.at);
+      var value = Number(r.total) || 0;
+      if (!isFinite(at) || value <= 0) return;
+      if (isPeak(at)) peak += value;
+      else valley += value;
+    });
+    var total = peak + valley;
+    if (total <= 0) return null;
+    var p = Math.round(peak / total * 100);
+    return { peak: p, valley: 100 - p };
   }
   function nextFlip(ms) {
     var start = isPeak(ms);
@@ -213,10 +242,44 @@
     document.getElementById('dAssistant').textContent = text.byAssistant;
   }
 
+  function setChipsVisible(visible) {
+    var display = visible ? '' : 'none';
+    document.getElementById('ranges').style.display = display;
+    document.getElementById('dims').style.display = display;
+  }
+
   function render() {
     var all = sum(records);
     labels();
-    document.getElementById('total').textContent = loaded ? fmt(all.total) : '—';
+    if (loadError) {
+      setChipsVisible(false);
+      document.getElementById('ticker').textContent = '';
+      document.getElementById('total').textContent = '—';
+      listPlaceholder(text.readFailed, '');
+      return;
+    }
+    if (!loaded) {
+      setChipsVisible(false);
+      document.getElementById('ticker').textContent = '';
+      document.getElementById('total').textContent = '—';
+      listPlaceholder(text.loading, '');
+      return;
+    }
+    document.getElementById('total').textContent = fmt(all.total);
+    if (!records.length) {
+      setChipsVisible(false);
+      document.getElementById('ticker').textContent = '';
+      listPlaceholder(text.empty, '');
+      return;
+    }
+    setChipsVisible(true);
+
+    // One countdown at the top, not one per card: the season belongs to the
+    // whole page, while each card owns its own peak/valley split.
+    var peakNow = isPeak(now);
+    document.getElementById('ticker').textContent =
+      (peakNow ? text.peak : text.valley) + ' · ' +
+      text.switchIn(countdown(nextFlip(now)));
 
     var filtered = records.filter(function (r) {
       return !(selected && dim === 'assistant' && assistantName(r) !== selected);
@@ -234,22 +297,25 @@
 
     var list = document.getElementById('list');
     if (!keys.length) {
-      listPlaceholder(loaded ? text.empty : text.loading, '');
+      listPlaceholder(text.empty, '');
       return;
     }
 
-    // The season line is about *now*; the range only aggregates the numbers.
-    var peak = isPeak(now);
     var html = keys.map(function (k) {
       var rs = groups[k], t = sum(rs), p = parts(t);
       var name = k.split('\u0000')[0];
       var share = all.total > 0 ? Math.round(t.total / all.total * 100) : 0;
+      var split = peakSplit(rs);
       var sub = {};
       rs.forEach(function (r) {
         var sk = dim === 'provider' ? (r.model || text.noModel) : conversationName(r);
         sub[sk] = (sub[sk] || 0) + (Number(r.total) || 0);
       });
       var subKeys = Object.keys(sub).sort(function (a, b) { return sub[b] - sub[a]; });
+      var peakLine = split
+        ? text.peakShort + ' <b>' + split.peak + '</b> : ' +
+          text.valleyShort + ' <b>' + split.valley + '</b>'
+        : '—';
       return '<div class="card" data-key="' + esc(name) + '">' +
         '<div class="r1"><span class="nm">' + esc(name) + '</span>' +
         (share > 0 ? '<span class="pv">' + share + '%</span>' : '') +
@@ -267,8 +333,7 @@
                 '<span class="amt">' + fmt(sub[sk]) + '</span></div>';
             }).join('') + '</div>'
           : '') +
-        '<div class="season">' + esc(peak ? text.peak : text.valley) + ' · ' +
-        esc(text.switchIn(countdown(nextFlip(now)))) + '</div>' +
+        '<div class="peak">' + peakLine + '</div>' +
         '</div>';
     }).join('');
 
@@ -342,6 +407,7 @@
     await ensurePast(rangeDays());
     todayRecords = await loadDay(day);
     aggregate();
+    loadError = false;
     loaded = true;
     cuplivo
       .log('panel: refresh done (' + records.length + ' records)')
@@ -351,9 +417,16 @@
 
   function fail(error) {
     var message = String(error && error.message ? error.message : error);
+    loadError = true;
+    loaded = false;
     cuplivo.log('panel: refresh failed: ' + message).catch(function () {});
+    render();
     listPlaceholder(text.readFailed, message);
   }
+
+  document.getElementById('refresh').addEventListener('click', function () {
+    refresh().catch(fail);
+  });
 
   // The panel can stay open across a price boundary, so the clock is re-read
   // on a timer instead of once at open: a countdown frozen at "2h 14m" is a

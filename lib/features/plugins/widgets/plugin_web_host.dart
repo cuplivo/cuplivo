@@ -4,18 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../core/services/plugins/plugin_display_metrics.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../utils/platform_utils.dart';
 import '../../../core/services/plugins/plugin_web_runtime.dart';
 
-/// The nine colours a plugin's own page reads, taken from the app's theme.
+/// The nine colours and the text scale a plugin's own page reads.
 ///
 /// The table in `PluginSandbox.themeVariables` says where each name comes from;
 /// this is the only place that can see the theme. Semantic colours win over the
 /// generated scheme so a panel and the GenUI beside it are the same green.
-Map<String, String> pluginThemeTokens(ThemeData theme) {
+Map<String, String> pluginThemeTokens(
+  ThemeData theme, {
+  double textScale = 1.0,
+}) {
   final scheme = theme.colorScheme;
   final semantic = theme.extension<AppSemanticColors>();
   String css(Color color) {
@@ -33,6 +37,7 @@ Map<String, String> pluginThemeTokens(ThemeData theme) {
     '--cpl-warn': css(semantic?.warning ?? scheme.error),
     '--cpl-error': css(scheme.error),
     '--cpl-primary': css(scheme.primary),
+    '--cpl-text-scale': textScale.toStringAsFixed(3),
   };
 }
 
@@ -265,7 +270,9 @@ class PluginWebHostState extends State<PluginWebHost> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tokens = pluginThemeTokens(Theme.of(context));
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    PluginDisplayMetrics.textScale = textScale;
+    final tokens = pluginThemeTokens(Theme.of(context), textScale: textScale);
     if (mapEquals(tokens, _themeTokens)) return;
     _themeTokens = tokens;
     // A page that is already loaded hears about it through one `evaluate`;

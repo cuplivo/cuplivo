@@ -73,6 +73,7 @@ async function render(slot, inputs) {
 Page plugins: the entry is inlined into ui/index.html; draw your own HTML and CSS, and colour
 it with var(--cpl-bg), --cpl-card, --cpl-fg, --cpl-sec, --cpl-line, --cpl-ok, --cpl-warn,
 --cpl-error, --cpl-primary. Inline every script and style: external scripts are blocked.
+--cpl-text-scale is the host's text scale; multiply font sizes by it, do not compute it.
 Listen for the "cuplivo:panel-open" event to refresh when the panel becomes visible.
 
 Rules:

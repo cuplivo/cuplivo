@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_display_metrics.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +112,11 @@ void main() {
     locale = 'ru';
     final second = await gate.call('clock', const {});
     expect((second['result']! as Map)['locale'], 'ru');
+
+    PluginDisplayMetrics.textScale = 1.3;
+    addTearDown(() => PluginDisplayMetrics.textScale = 1.0);
+    final scaled = await gate.call('clock', const {});
+    expect((scaled['result']! as Map)['textScale'], 1.3);
   });
 
   test(

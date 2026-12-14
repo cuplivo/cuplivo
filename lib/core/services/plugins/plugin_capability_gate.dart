@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'plugin_data_store.dart';
+import 'plugin_display_metrics.dart';
 import 'plugin_manifest.dart';
 
 /// One host call a plugin may make.
@@ -107,6 +108,9 @@ class PluginCapabilityGate {
               '${now.month.toString().padLeft(2, '0')}-'
               '${now.day.toString().padLeft(2, '0')}',
           'localOffsetMinutes': now.timeZoneOffset.inMinutes,
+          // The host already knows the system text scale; a page that guesses
+          // it from a CSS breakpoint gets it wrong on accessibility sizes.
+          'textScale': PluginDisplayMetrics.textScale,
           'beijingHour': beijing.hour,
           'beijingMinute': beijing.minute,
           'beijingWeekday': beijing.weekday,

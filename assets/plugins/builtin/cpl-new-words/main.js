@@ -14,7 +14,7 @@ var STORE = 'words.json';
 var GAPS = [0, 1, 3, 7, 21];
 
 function nextGap(reviews) {
-  return GAPS[reviews + 1];
+  return GAPS[reviews];
 }
 
 async function loadAll() {
@@ -225,6 +225,19 @@ async function rememberOrigin(text, today, epochMs, hint) {
   return { word: word };
 }
 
+// The panel reads meaning/origin from the same record; a word saved by the
+// first action must carry the model's answer too, not only its confirmation.
+async function attachHint(word, hint) {
+  if (!hint || (!hint.meaning && !hint.origin)) return;
+  var records = await loadAll();
+  var index = findWord(records, word);
+  if (index === -1) return;
+  if (hint.meaning) records[index].meaning = hint.meaning;
+  if (hint.origin) records[index].origin = hint.origin;
+  records[index].updatedAt = Date.now();
+  await cuplivo.store('set', STORE, records);
+}
+
 async function render(slot, inputs) {
   var clock = await cuplivo.clock();
   var today = clock.localDate || '';
@@ -243,6 +256,7 @@ async function render(slot, inputs) {
     }
     var stored = await remember(inputs.text, today, clock.epochMs);
     var hint = await defineWithModel(stored.word, inputs.text || '');
+    await attachHint(stored.word, hint);
     return confirmSurface(stored.word, stored.reviews, hint);
   }
 

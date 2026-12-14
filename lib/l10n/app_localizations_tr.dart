@@ -22050,6 +22050,264 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantHarnessRemoteSubtitle => 'Uzak DeepSeek Harness';
 
   @override
+  String get codingAgentHostDefaultName => 'Coding agent ana makinesi';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Coding agent ana makinesi';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => 'Uzak Paseo arka plan programı';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => 'Bağlantı yöntemi';
+
+  @override
+  String get codingAgentHostMethodLink => 'Eşleştirme bağlantısı';
+
+  @override
+  String get codingAgentHostMethodDirect => 'Doğrudan adres';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'tailcat tüneli';
+
+  @override
+  String get codingAgentHostMethodLocal => 'Bu makine';
+
+  @override
+  String get codingAgentHostLinkLabel => 'Eşleştirme bağlantısını yapıştırın';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      'Paseo uygulamasında Ayarlar\'ı açıp bir eşleştirme bağlantısı veya QR kodu oluşturun, sonra buraya yapıştırın ya da tarayın.';
+
+  @override
+  String get codingAgentHostDirectLabel => 'Arka plan programı adresi';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      'Ağınızdaki arka plan programı için host:port kullanın veya ws:// ya da wss:// URL\'si girin. Arka plan programına bu cihazdan ulaşılabilmelidir.';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'tailcat adresi';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      'Arka plan programının tailcat adresi (eşleştirme sayfasında veya forward komutunda gösterilir). Arka plan programı bağlantı noktası bu cihazın döngü arabirimine iletilir.';
+
+  @override
+  String get codingAgentHostLocalLabel =>
+      'Bu bilgisayarda çalışan arka plan programı';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return 'Bu bilgisayarda çalışan bir arka plan programı bulundu: $listen.';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      'Bu bilgisayarda çalışan bir Paseo arka plan programı yok. paseo CLI ile arka plan programını başlatıp tekrar kontrol edin.';
+
+  @override
+  String get codingAgentHostLocalChecking =>
+      'Bu bilgisayarda çalışan arka plan programı aranıyor…';
+
+  @override
+  String get codingAgentHostLocalRecheck => 'Tekrar kontrol et';
+
+  @override
+  String get codingAgentHostPasswordLabel =>
+      'Arka plan programı parolası (varsa)';
+
+  @override
+  String get codingAgentHostPasswordHint => 'Arka plan programı parolası';
+
+  @override
+  String get codingAgentHostPasswordHelper =>
+      'Yalnızca bu cihazda saklanır. Eşitlenmez ve yedeklenmez.';
+
+  @override
+  String get codingAgentHostConnected => 'Bağlandı';
+
+  @override
+  String get codingAgentHostConfirm => 'Bağlan ve kaydet';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus =>
+      'Parola gerekli — bağlanmak için arka plan programı parolasını girin.';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      'Bu arka plan programı bu uygulama sürümü için çok eski. Arka plan programını yükseltip yeniden bağlanın.';
+
+  @override
+  String get codingAgentHostConnectionFailed =>
+      'Bağlantı başarısız oldu. Adresi ve ağınızı kontrol edip tekrar deneyin.';
+
+  @override
+  String get codingAgentHostInvalidInput =>
+      'Bu, kullanılabilir bir eşleştirme girişi gibi görünmüyor. Metni kontrol edip tekrar deneyin.';
+
+  @override
+  String get codingAgentHostInvalidLink =>
+      'Paseo uygulamasından geçerli bir eşleştirme bağlantısı girin (veya QR kodunu tarayın).';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      '192.168.1.10:6767 veya wss://example.com:6767/ws gibi geçerli bir arka plan programı adresi girin.';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      'Geçerli bir tailcat adresi veya forward komutu girin.';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      'Arka plan programına ulaşılamadı. Adresi ve arka plan programının çalıştığını kontrol edip tekrar deneyin.';
+
+  @override
+  String get codingAgentHostNeedsPassword =>
+      'Bu arka plan programında parola ayarlı. Yukarıya girip yeniden bağlanın.';
+
+  @override
+  String get codingAgentHostIncorrectPassword =>
+      'Arka plan programı bu parolayı reddetti. Kontrol edip tekrar deneyin.';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      'Bu arka plan programı, bu uygulama sürümünün kullanamayacağı bir protokol konuşuyor. Uygulamayı veya arka plan programını güncelleyip tekrar deneyin.';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      'Bu arka plan programında bu uygulamanın gerektirdiği özellikler eksik. Arka plan programını yükseltip yeniden bağlanın.';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      'Güvenli aracı el sıkışması başarısız oldu. Zayıflatmak yerine bağlantı kapatıldı; eşleştirme bağlantısını kontrol edip tekrar deneyin.';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      'Bu adreste yanıt veren, eşleştirilen arka plan programı değil. İstediğiniz arka plan programıyla yeniden eşleştirin.';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      'Bu aracı ana makinesinde arka plan programı parolası ayarlı değil: eşleştirme bağlantısına sahip olan herkes kontrol edebilir. Arka plan programına parola ayarlayın.';
+
+  @override
+  String get codingAgentWorkbenchAgentsTitle => 'Ajanlar';
+
+  @override
+  String get codingAgentWorkbenchNoAgents =>
+      'Bu daemon üzerinde henüz ajan yok.';
+
+  @override
+  String get codingAgentWorkbenchSelectAgent =>
+      'Zaman çizelgesini görmek için bir ajan seçin.';
+
+  @override
+  String get codingAgentWorkbenchTimelineEmpty => 'Bu ajanda henüz mesaj yok.';
+
+  @override
+  String get codingAgentWorkbenchLoading => 'Yükleniyor…';
+
+  @override
+  String get codingAgentWorkbenchLoadFailed => 'Yüklenemedi.';
+
+  @override
+  String get codingAgentWorkbenchRetry => 'Yeniden dene';
+
+  @override
+  String get codingAgentWorkbenchDisconnected =>
+      'Bağlantı koptu — son yüklenen zaman çizelgesi gösteriliyor.';
+
+  @override
+  String get codingAgentWorkbenchConnecting => 'Bağlanıyor…';
+
+  @override
+  String get codingAgentWorkbenchReasoning => 'Akıl yürütme';
+
+  @override
+  String get codingAgentWorkbenchToolRunning => 'Çalışıyor';
+
+  @override
+  String get codingAgentWorkbenchToolCompleted => 'Tamamlandı';
+
+  @override
+  String get codingAgentWorkbenchToolFailed => 'Başarısız';
+
+  @override
+  String get codingAgentWorkbenchToolCanceled => 'İptal edildi';
+
+  @override
+  String get codingAgentWorkbenchCompaction => 'Bağlam sıkıştırıldı';
+
+  @override
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  ) {
+    return '$fromProvider → $toProvider';
+  }
+
+  @override
+  String codingAgentWorkbenchUnknownItem(String type) {
+    return 'Desteklenmeyen öğe ($type)';
+  }
+
+  @override
+  String codingAgentWorkbenchImages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count görsel',
+      one: '1 görsel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchLoadOlder => 'Daha eski mesajları yükle';
+
+  @override
+  String get codingAgentWorkbenchArchived => 'Arşivlendi';
+
+  @override
+  String codingAgentWorkbenchPendingPermissions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count izin onayı bekliyor',
+      one: '1 izin onayı bekliyor',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchConnectionSettings => 'Bağlantı ayarları';
+
+  @override
+  String get codingAgentWorkbenchStatusInitializing => 'Başlatılıyor';
+
+  @override
+  String get codingAgentWorkbenchStatusIdle => 'Boşta';
+
+  @override
+  String get codingAgentWorkbenchStatusRunning => 'Çalışıyor';
+
+  @override
+  String get codingAgentWorkbenchStatusError => 'Hata';
+
+  @override
+  String get codingAgentWorkbenchStatusClosed => 'Kapalı';
+
+  @override
   String get assistantHarnessRetry => 'Yeniden dene';
 
   @override

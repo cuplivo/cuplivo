@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../../utils/utf16_safe_cut.dart';
 import 'assistant_regex.dart';
+import 'coding_agent_host.dart';
 import 'harness_tailcat_endpoint.dart';
 import 'health_data_type.dart';
 import 'memory_entry.dart';
@@ -32,7 +33,10 @@ enum SubagentEscalation { ask, deny, allow }
 /// [deepSeekHarness] assistant is a pointer to a remote DeepSeek Harness
 /// instance: the app embeds that instance's own WebUI instead of using the
 /// assistant as a chat model, so the chat settings do not apply to it.
-enum AssistantKind { local, deepSeekHarness }
+/// A [codingAgentHost] assistant is likewise a pointer — to a Paseo daemon
+/// the app speaks the native protocol to (plan §3.5) — and likewise owns no
+/// chat configuration; [local] is the only kind that can own a conversation.
+enum AssistantKind { local, deepSeekHarness, codingAgentHost }
 
 /// How a [AssistantKind.deepSeekHarness] assistant reaches its instance.
 ///
@@ -97,7 +101,24 @@ class Assistant {
   /// that maps another port overrides it.
   final int harnessTailcatPort;
 
+  /// The stored connection facts of a [AssistantKind.codingAgentHost]
+  /// assistant: daemon identity, transports and trust anchors (plan §3.5).
+  ///
+  /// `null` until paired and for every other kind. The daemon password is
+  /// deliberately absent — it lives in the device-local secrets store
+  /// (ADR-0023 D2); this object carries only the `passwordRequired` flag.
+  final CodingAgentHost? codingAgentHost;
+
   bool get isDeepSeekHarness => kind == AssistantKind.deepSeekHarness;
+
+  bool get isCodingAgentHost => kind == AssistantKind.codingAgentHost;
+
+  /// Whether this assistant is a pointer to a remote agent host rather than
+  /// a chat configuration: a DeepSeek Harness, or a Paseo daemon. The
+  /// chat-ownership guards (current assistant, conversation resolution,
+  /// delete-last protection) ask this one predicate; presentation asks the
+  /// kind-specific ones.
+  bool get isRemoteAgentHost => isDeepSeekHarness || isCodingAgentHost;
 
   /// Whether this harness has the credential its [harnessConnectionMode]
   /// needs. A harness assistant may exist before it is connected: it is a card
@@ -246,6 +267,7 @@ class Assistant {
     this.harnessConnectionMode = HarnessConnectionMode.publicLink,
     this.harnessTailcatAddress,
     this.harnessTailcatPort = kHarnessTailcatDefaultPort,
+    this.codingAgentHost,
     this.avatar,
     this.useAssistantAvatar = false,
     this.useAssistantName = false,
@@ -331,6 +353,23 @@ class Assistant {
     limitContextMessages: false,
   );
 
+  /// A Paseo daemon this install has paired with, before (or after) the
+  /// pairing proves out. Like [Assistant.harness] it owns a name and its
+  /// connection facts and nothing else; the daemon brings its own agents.
+  factory Assistant.codingAgentHostAssistant({
+    required String id,
+    required String name,
+    CodingAgentHost? codingAgentHost,
+  }) => Assistant(
+    id: id,
+    name: name,
+    kind: AssistantKind.codingAgentHost,
+    codingAgentHost: codingAgentHost,
+    temperature: null,
+    topP: null,
+    limitContextMessages: false,
+  );
+
   Assistant copyWith({
     String? id,
     String? name,
@@ -341,6 +380,8 @@ class Assistant {
     String? harnessTailcatAddress,
     bool clearHarnessTailcatAddress = false,
     int? harnessTailcatPort,
+    CodingAgentHost? codingAgentHost,
+    bool clearCodingAgentHost = false,
     String? avatar,
     bool? useAssistantAvatar,
     bool? useAssistantName,
@@ -422,6 +463,9 @@ class Assistant {
           ? null
           : (harnessTailcatAddress ?? this.harnessTailcatAddress),
       harnessTailcatPort: harnessTailcatPort ?? this.harnessTailcatPort,
+      codingAgentHost: clearCodingAgentHost
+          ? null
+          : (codingAgentHost ?? this.codingAgentHost),
       avatar: clearAvatar ? null : (avatar ?? this.avatar),
       useAssistantAvatar: useAssistantAvatar ?? this.useAssistantAvatar,
       useAssistantName: useAssistantName ?? this.useAssistantName,
@@ -533,6 +577,7 @@ class Assistant {
     'harnessConnectionMode': harnessConnectionMode.name,
     'harnessTailcatAddress': harnessTailcatAddress,
     'harnessTailcatPort': harnessTailcatPort,
+    'codingAgentHost': codingAgentHost?.toJson(),
     'avatar': avatar,
     'useAssistantAvatar': useAssistantAvatar,
     'useAssistantName': useAssistantName,
@@ -637,6 +682,7 @@ class Assistant {
         HarnessConnectionMode.publicLink,
     harnessTailcatAddress: _nonEmptyHarnessUrl(json['harnessTailcatAddress']),
     harnessTailcatPort: _readHarnessTailcatPort(json['harnessTailcatPort']),
+    codingAgentHost: CodingAgentHost.tryFromJson(json['codingAgentHost']),
     avatar: json['avatar'] as String?,
     useAssistantAvatar: json['useAssistantAvatar'] as bool? ?? false,
     useAssistantName: json['useAssistantName'] as bool? ?? false,

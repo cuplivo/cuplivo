@@ -28357,6 +28357,310 @@
   "@assistantHarnessRemoteSubtitle": {
     "description": "Subtitle under the DeepSeek Harness assistant kind explaining that it connects to a remote DeepSeek Harness WebUI instead of a model provider."
   },
+  "codingAgentHostDefaultName": "Coding agent host",
+  "@codingAgentHostDefaultName": {
+    "description": "Default display name of the coding-agent host assistant kind, shown in assistant lists and its settings page. A coding-agent host is a Paseo daemon this app speaks to natively instead of a model provider."
+  },
+  "codingAgentHostCreateMenuLabel": "Coding agent host",
+  "@codingAgentHostCreateMenuLabel": {
+    "description": "Label of the fourth item in the create-assistant menu, which starts pairing this app with a Paseo daemon as a new assistant."
+  },
+  "codingAgentHostRemoteSubtitle": "Remote Paseo daemon",
+  "@codingAgentHostRemoteSubtitle": {
+    "description": "Subtitle under the coding-agent host assistant kind explaining that it connects to a remote Paseo daemon instead of a model provider."
+  },
+  "codingAgentHostConnectionMethodLabel": "Connection method",
+  "@codingAgentHostConnectionMethodLabel": {
+    "description": "Title above the method selector on the coding-agent host pairing page; chooses how the app reaches the daemon."
+  },
+  "codingAgentHostMethodLink": "Pairing link",
+  "@codingAgentHostMethodLink": {
+    "description": "Selector option for reaching the daemon through a pairing link or QR code from the Paseo app; the link routes through the relay with end-to-end encryption."
+  },
+  "codingAgentHostMethodDirect": "Direct address",
+  "@codingAgentHostMethodDirect": {
+    "description": "Selector option for reaching the daemon at a direct network address, for example on the same Wi-Fi, a VPN, or Tailscale."
+  },
+  "codingAgentHostMethodTailcat": "Tailcat tunnel",
+  "@codingAgentHostMethodTailcat": {
+    "description": "Selector option for reaching the daemon through a tailcat tunnel address, reusing this install's tailcat identity."
+  },
+  "codingAgentHostMethodLocal": "This machine",
+  "@codingAgentHostMethodLocal": {
+    "description": "Selector option for connecting to a Paseo daemon already running on this computer; offered on desktop builds only."
+  },
+  "codingAgentHostLinkLabel": "Pairing link",
+  "@codingAgentHostLinkLabel": {
+    "description": "Label of the field where the user pastes or scans the pairing link from the Paseo app."
+  },
+  "codingAgentHostLinkHint": "https://app.paseo.sh/#offer=…",
+  "@codingAgentHostLinkHint": {
+    "description": "Sample placeholder inside the pairing link field; an example pairing link shape. It is a URL fragment example and must be kept unchanged."
+  },
+  "codingAgentHostLinkHelper": "In the Paseo app, open Settings and create a pairing link or QR code, then paste it here or scan it.",
+  "@codingAgentHostLinkHelper": {
+    "description": "Helper text below the pairing link field explaining where the user finds the pairing link in the Paseo app."
+  },
+  "codingAgentHostDirectLabel": "Daemon address",
+  "@codingAgentHostDirectLabel": {
+    "description": "Label of the field where the user enters the daemon's network address for a direct connection."
+  },
+  "codingAgentHostDirectHint": "192.168.1.10:6767",
+  "@codingAgentHostDirectHint": {
+    "description": "Sample placeholder inside the direct address field; an example LAN address and port. It is a technical example and must be kept unchanged."
+  },
+  "codingAgentHostDirectHelper": "Use host:port for a daemon on your network, or a ws:// or wss:// URL. The daemon must be reachable from this device.",
+  "@codingAgentHostDirectHelper": {
+    "description": "Helper text below the direct address field explaining the accepted address shapes."
+  },
+  "codingAgentHostTailcatLabel": "Tailcat address",
+  "@codingAgentHostTailcatLabel": {
+    "description": "Label of the field where the user pastes the daemon's tailcat address or its forward command."
+  },
+  "codingAgentHostTailcatHint": "tailcat forward tc… 6767:6767",
+  "@codingAgentHostTailcatHint": {
+    "description": "Sample placeholder inside the tailcat address field; an example pairing command. It is a command with an abbreviated address and must be kept unchanged."
+  },
+  "codingAgentHostTailcatHelper": "The daemon's tailcat address, as shown by its pairing page or forward command. The daemon port is forwarded to this device's loopback.",
+  "@codingAgentHostTailcatHelper": {
+    "description": "Helper text below the tailcat address field explaining what to paste and how the connection is routed."
+  },
+  "codingAgentHostLocalLabel": "Daemon on this machine",
+  "@codingAgentHostLocalLabel": {
+    "description": "Label of the section that reports whether a Paseo daemon is already running on this computer."
+  },
+  "codingAgentHostLocalFound": "Found a running daemon at {listen}.",
+  "@codingAgentHostLocalFound": {
+    "description": "Status line shown when a local daemon was detected on this machine; {listen} is the daemon's listen target (host:port or socket path), a technical address that is never translated.",
+    "placeholders": {
+      "listen": {
+        "type": "String"
+      }
+    }
+  },
+  "codingAgentHostLocalNotRunning": "No Paseo daemon is running on this machine. Start one with the paseo CLI, then check again.",
+  "@codingAgentHostLocalNotRunning": {
+    "description": "Message shown when no local daemon was detected; tells the user to start the daemon with its own CLI and re-check. paseo is a product name and is not translated."
+  },
+  "codingAgentHostLocalChecking": "Looking for a running daemon on this machine…",
+  "@codingAgentHostLocalChecking": {
+    "description": "Status line shown while the local daemon probe is running."
+  },
+  "codingAgentHostLocalRecheck": "Check again",
+  "@codingAgentHostLocalRecheck": {
+    "description": "Button that re-runs local daemon detection on the pairing page."
+  },
+  "codingAgentHostPasswordLabel": "Daemon password (if set)",
+  "@codingAgentHostPasswordLabel": {
+    "description": "Label of the optional password field on the pairing page; the daemon password is entered only when the daemon has one configured."
+  },
+  "codingAgentHostPasswordHint": "Daemon password",
+  "@codingAgentHostPasswordHint": {
+    "description": "Placeholder inside the daemon password field."
+  },
+  "codingAgentHostPasswordHelper": "Stored only on this device. It never syncs and is never backed up.",
+  "@codingAgentHostPasswordHelper": {
+    "description": "Helper text below the password field explaining that the password stays on this device and is not synced or backed up."
+  },
+  "codingAgentHostConnected": "Connected",
+  "@codingAgentHostConnected": {
+    "description": "Connection status shown when the coding-agent host has been verified and the daemon answered."
+  },
+  "codingAgentHostConfirm": "Connect and save",
+  "@codingAgentHostConfirm": {
+    "description": "Button on the pairing page that proves the connection and, only on success, saves the host."
+  },
+  "codingAgentHostNeedsAuthStatus": "Password needed — enter the daemon password to connect.",
+  "@codingAgentHostNeedsAuthStatus": {
+    "description": "Status shown when the daemon requires a password this device does not have stored."
+  },
+  "codingAgentHostNeedsUpgradeStatus": "This daemon is too old for this app version. Upgrade the daemon, then reconnect.",
+  "@codingAgentHostNeedsUpgradeStatus": {
+    "description": "Status shown when the daemon lacks required features and must be upgraded."
+  },
+  "codingAgentHostConnectionFailed": "Connection failed. Check the address and your network, then try again.",
+  "@codingAgentHostConnectionFailed": {
+    "description": "Error shown when connecting to the daemon fails for an unspecified reason; asks the user to check the address and network."
+  },
+  "codingAgentHostInvalidInput": "That doesn't look like a usable pairing input. Check the text and try again.",
+  "@codingAgentHostInvalidInput": {
+    "description": "Validation error shown when the entered text cannot be read as a pairing link, direct address, or tailcat address."
+  },
+  "codingAgentHostInvalidLink": "Enter a valid pairing link from the Paseo app (or scan its QR code).",
+  "@codingAgentHostInvalidLink": {
+    "description": "Validation error shown when the link field does not contain a usable pairing link."
+  },
+  "codingAgentHostInvalidDirect": "Enter a valid daemon address, such as 192.168.1.10:6767 or wss://example.com:6767/ws.",
+  "@codingAgentHostInvalidDirect": {
+    "description": "Validation error shown when the direct field does not contain a usable daemon address."
+  },
+  "codingAgentHostInvalidTailcat": "Enter a valid tailcat address or forward command.",
+  "@codingAgentHostInvalidTailcat": {
+    "description": "Validation error shown when the tailcat field does not contain a usable tailcat address."
+  },
+  "codingAgentHostUnreachable": "The daemon could not be reached. Check the address and that the daemon is running, then try again.",
+  "@codingAgentHostUnreachable": {
+    "description": "Error shown when nothing answered at the daemon address."
+  },
+  "codingAgentHostNeedsPassword": "This daemon has a password set. Enter it above, then connect again.",
+  "@codingAgentHostNeedsPassword": {
+    "description": "Error shown when the daemon requires a password and none was entered or stored on this device."
+  },
+  "codingAgentHostIncorrectPassword": "The daemon refused that password. Check it and try again.",
+  "@codingAgentHostIncorrectPassword": {
+    "description": "Error shown when the daemon refused the entered password."
+  },
+  "codingAgentHostIncompatible": "This daemon speaks a protocol this app version cannot use. Update the app or the daemon, then try again.",
+  "@codingAgentHostIncompatible": {
+    "description": "Error shown when the daemon rejected the handshake as protocol-incompatible."
+  },
+  "codingAgentHostNeedsUpgrade": "This daemon is missing features this app requires. Upgrade the daemon, then reconnect.",
+  "@codingAgentHostNeedsUpgrade": {
+    "description": "Error shown when the daemon answered but lacks required features."
+  },
+  "codingAgentHostProtectedFailed": "The secure relay handshake failed. The connection was closed rather than downgraded; check the pairing link and try again.",
+  "@codingAgentHostProtectedFailed": {
+    "description": "Error shown when the relay's end-to-end encrypted handshake failed closed instead of falling back to a weaker mode."
+  },
+  "codingAgentHostIdentityMismatch": "A different daemon answered at this address. Re-pair with the intended daemon.",
+  "@codingAgentHostIdentityMismatch": {
+    "description": "Error shown when the answering daemon's identity does not match the paired host."
+  },
+  "codingAgentHostRelayNoPasswordWarning": "This relay host has no daemon password set: anyone holding the pairing link can control it. Set a password on the daemon.",
+  "@codingAgentHostRelayNoPasswordWarning": {
+    "description": "Persistent warning shown on the connection section when a relay-reachable host has no daemon password configured; the pairing offer travels with the assistant, so holding it is owner-equivalent."
+  },
+  "codingAgentWorkbenchAgentsTitle": "Agents",
+  "@codingAgentWorkbenchAgentsTitle": {
+    "description": "Heading of the agents list in the coding-agent workbench."
+  },
+  "codingAgentWorkbenchNoAgents": "No agents on this daemon yet.",
+  "@codingAgentWorkbenchNoAgents": {
+    "description": "Empty state shown in the workbench agents list when the daemon reports no agents."
+  },
+  "codingAgentWorkbenchSelectAgent": "Select an agent to view its timeline.",
+  "@codingAgentWorkbenchSelectAgent": {
+    "description": "Placeholder shown in the workbench timeline pane before an agent is selected."
+  },
+  "codingAgentWorkbenchTimelineEmpty": "This agent has no messages yet.",
+  "@codingAgentWorkbenchTimelineEmpty": {
+    "description": "Empty state shown when the selected agent's timeline has no entries."
+  },
+  "codingAgentWorkbenchLoading": "Loading…",
+  "@codingAgentWorkbenchLoading": {
+    "description": "Short loading indicator in the coding-agent workbench."
+  },
+  "codingAgentWorkbenchLoadFailed": "Failed to load.",
+  "@codingAgentWorkbenchLoadFailed": {
+    "description": "Error text shown in the workbench when the directory or timeline fails to load."
+  },
+  "codingAgentWorkbenchRetry": "Retry",
+  "@codingAgentWorkbenchRetry": {
+    "description": "Button that retries a failed workbench load."
+  },
+  "codingAgentWorkbenchDisconnected": "Disconnected — showing the last loaded timeline.",
+  "@codingAgentWorkbenchDisconnected": {
+    "description": "Banner shown in the workbench while the daemon connection is down; already-loaded rows stay visible."
+  },
+  "codingAgentWorkbenchConnecting": "Connecting…",
+  "@codingAgentWorkbenchConnecting": {
+    "description": "Status shown in the workbench while the first connection to the daemon is being established."
+  },
+  "codingAgentWorkbenchReasoning": "Reasoning",
+  "@codingAgentWorkbenchReasoning": {
+    "description": "Header of a collapsed reasoning entry in the coding-agent timeline."
+  },
+  "codingAgentWorkbenchToolRunning": "Running",
+  "@codingAgentWorkbenchToolRunning": {
+    "description": "Status label for a tool call that is still executing in the coding-agent timeline."
+  },
+  "codingAgentWorkbenchToolCompleted": "Completed",
+  "@codingAgentWorkbenchToolCompleted": {
+    "description": "Status label for a finished tool call in the coding-agent timeline."
+  },
+  "codingAgentWorkbenchToolFailed": "Failed",
+  "@codingAgentWorkbenchToolFailed": {
+    "description": "Status label for a tool call that ended in an error in the coding-agent timeline."
+  },
+  "codingAgentWorkbenchToolCanceled": "Canceled",
+  "@codingAgentWorkbenchToolCanceled": {
+    "description": "Status label for a canceled tool call in the coding-agent timeline."
+  },
+  "codingAgentWorkbenchCompaction": "Context compacted",
+  "@codingAgentWorkbenchCompaction": {
+    "description": "Divider label shown where the daemon compacted the agent's context."
+  },
+  "codingAgentWorkbenchProviderSwitch": "{fromProvider} → {toProvider}",
+  "@codingAgentWorkbenchProviderSwitch": {
+    "description": "Divider showing a provider switch in the coding-agent timeline, from the old provider to the new one.",
+    "placeholders": {
+      "fromProvider": {
+        "type": "String"
+      },
+      "toProvider": {
+        "type": "String"
+      }
+    }
+  },
+  "codingAgentWorkbenchUnknownItem": "Unsupported entry ({type})",
+  "@codingAgentWorkbenchUnknownItem": {
+    "description": "Placeholder shown for a timeline entry type this app version does not know yet.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "codingAgentWorkbenchImages": "{count, plural, =1{1 image} other{{count} images}}",
+  "@codingAgentWorkbenchImages": {
+    "description": "Caption under a user message listing how many attached images it carries.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codingAgentWorkbenchLoadOlder": "Load earlier messages",
+  "@codingAgentWorkbenchLoadOlder": {
+    "description": "Button at the top of the workbench timeline that fetches older entries."
+  },
+  "codingAgentWorkbenchArchived": "Archived",
+  "@codingAgentWorkbenchArchived": {
+    "description": "Chip shown on archived agents in the workbench agents list."
+  },
+  "codingAgentWorkbenchPendingPermissions": "{count, plural, =1{1 permission pending} other{{count} permissions pending}}",
+  "@codingAgentWorkbenchPendingPermissions": {
+    "description": "Badge on an agent row in the workbench list showing how many permission requests wait for an answer (answers land in P4).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "codingAgentWorkbenchConnectionSettings": "Connection settings",
+  "@codingAgentWorkbenchConnectionSettings": {
+    "description": "Tooltip for the button that opens the coding-agent host connection settings from the workbench."
+  },
+  "codingAgentWorkbenchStatusInitializing": "Starting",
+  "@codingAgentWorkbenchStatusInitializing": {
+    "description": "Status label for an agent that is still initializing on the daemon."
+  },
+  "codingAgentWorkbenchStatusIdle": "Idle",
+  "@codingAgentWorkbenchStatusIdle": {
+    "description": "Status label for an idle agent on the daemon."
+  },
+  "codingAgentWorkbenchStatusRunning": "Running",
+  "@codingAgentWorkbenchStatusRunning": {
+    "description": "Status label for an agent currently executing a turn on the daemon."
+  },
+  "codingAgentWorkbenchStatusError": "Error",
+  "@codingAgentWorkbenchStatusError": {
+    "description": "Status label for an agent that ended in an error on the daemon."
+  },
+  "codingAgentWorkbenchStatusClosed": "Closed",
+  "@codingAgentWorkbenchStatusClosed": {
+    "description": "Status label for a closed agent on the daemon."
+  },
   "assistantHarnessRetry": "Retry",
   "@assistantHarnessRetry": {
     "description": "Button that retries loading or connecting to DeepSeek Harness after a failure."

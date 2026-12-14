@@ -1,0 +1,157 @@
+name: Cupaseo Daemon E2E
+
+# Real-daemon integration for the Cupaseo protocol layer: starts a
+# pinned @getpaseo/cli@0.20.2 daemon in an isolated PASEO_HOME with a
+# fake ACP provider, then runs the Dart suite against it over loopback.
+# Design: docs/design/cupaseo/p0-daemon-integration.md. Deliberately a
+# separate workflow from pr-check.yml (path-filtered, non-required at
+# first) so daemon-version drift fails here without blocking unrelated
+# PRs, and so the Actions-minute cost only lands when the protocol
+# layer or its suite actually changes.
+
+env:
+  FLUTTER_VERSION: '3.47.6' # keep in sync with pr-check.yml
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'lib/core/services/paseo_client/**'
+      - 'integration_test/cupaseo/**'
+      - 'test/core/services/paseo_client/daemon_e2e/**'
+      - '.github/workflows/cupaseo-daemon-e2e.yml'
+      - 'docs/design/cupaseo/**'
+  push:
+    branches: [master]
+    paths:
+      - 'lib/core/services/paseo_client/**'
+      - 'integration_test/cupaseo/**'
+      - 'test/core/services/paseo_client/daemon_e2e/**'
+      - '.github/workflows/cupaseo-daemon-e2e.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cupaseo-daemon-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  daemon-e2e:
+    name: Real daemon integration (fake ACP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Never let ambient routing vars leak into the isolated daemon.
+      PASEO_HOST: ''
+      PASEO_LISTEN: ''
+      PORT: ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Install pinned Paseo CLI
+        run: |
+          node --version
+          npm install -g @getpaseo/cli@0.20.2
+          paseo --version
+
+      - name: Prepare isolated PASEO_HOME + fake provider
+        env:
+          FIXTURE: ${{ github.workspace }}/integration_test/cupaseo/fixtures/fake_acp_agent.cjs
+        run: |
+          export PASEO_HOME="$RUNNER_TEMP/paseo-home"
+          mkdir -p "$PASEO_HOME" "$RUNNER_TEMP/ws"
+          echo "PASEO_HOME=$PASEO_HOME" >> "$GITHUB_ENV"
+          echo "CUPASEO_TEST_WORKSPACE=$RUNNER_TEMP/ws" >> "$GITHUB_ENV"
+          # Five daemon config items first (official lifecycle e2e set), then
+          # merged into the config.json they saved (never overwritten).
+          paseo daemon config set daemon.listen "127.0.0.1:0" --home "$PASEO_HOME"
+          paseo daemon config set daemon.relay.enabled "false" --home "$PASEO_HOME"
+          paseo daemon config set features.webUi.enabled "false" --home "$PASEO_HOME"
+          paseo daemon config set features.dictation.enabled "false" --home "$PASEO_HOME"
+          paseo daemon config set features.voiceMode.enabled "false" --home "$PASEO_HOME"
+          # Merge providers into the config.json that config set just
+          # wrote (daemon.* / features.* already saved there).
+          python3 - "$PASEO_HOME" "$FIXTURE" <<'PY'
+          import json, os, sys
+          home, fixture = sys.argv[1], sys.argv[2]
+          path = os.path.join(home, "config.json")
+          cfg = json.load(open(path)) if os.path.exists(path) else {}
+          cfg.setdefault("version", 1)
+          providers = cfg.setdefault("agents", {}).setdefault("providers", {})
+          providers.update({
+            "fake-acp": {
+              "extends": "acp",
+              "label": "Fake ACP (CI)",
+              "command": ["node", fixture],
+              "options": {"supportsMcpServers": False},
+              "models": [{"id": "fake-model", "label": "Fake Model", "isDefault": True}],
+            },
+            "claude": {"enabled": False},
+            "codex": {"enabled": False},
+            "copilot": {"enabled": False},
+            "opencode": {"enabled": False},
+            "pi": {"enabled": False},
+          })
+          json.dump(cfg, open(path, "w"), indent=2)
+          print("config.json merged:", json.dumps(cfg, indent=2))
+          PY
+
+      - name: Start daemon
+        run: paseo daemon start --home "$PASEO_HOME" --timeout 30
+
+      - name: Wait ready and export endpoint
+        run: |
+          ready=""
+          for i in $(seq 1 30); do
+            if paseo --json status --home "$PASEO_HOME" 2>/dev/null \
+                | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["connectedDaemon"]=="reachable" and s.get("workerPid")'; then
+              ready="yes"
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            echo "daemon never became reachable within 30s"
+            paseo --json status --home "$PASEO_HOME" || true
+            exit 1
+          fi
+          LISTEN=$(python3 -c 'import json;print(json.load(open("'"$PASEO_HOME"'/paseo.pid"))["listen"])')
+          echo "daemon listen: $LISTEN"
+          echo "CUPASEO_TEST_WS_URL=ws://$LISTEN/ws" >> "$GITHUB_ENV"
+
+      - name: List flutter devices (diagnostic)
+        run: flutter devices
+
+      - name: Dart integration test
+        # On a bare runner both linux and chrome appear as devices
+          # and `flutter test` refuses to pick (runs 48839349031 and
+          # 48839651957 — --platform tester still asks for a device).
+          # The suite is pure Dart protocol code (dart:io WebSocket +
+          # flutter_test expectations, no widgets), so move it under
+          # test/ and run it as a host unit test exactly like
+          # pr-check.yml's `flutter test` — no device, no app build.
+        run: CUPASEO_DAEMON_E2E=1 flutter test test/core/services/paseo_client/daemon_e2e/real_daemon_test.dart
+
+      - if: always()
+        name: Stop daemon
+        run: paseo daemon stop --home "$PASEO_HOME" --force --timeout 10 || true
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paseo-daemon-log
+          path: ${{ env.PASEO_HOME }}/daemon.log

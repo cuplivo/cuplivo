@@ -106,6 +106,7 @@ import '../utils/model_display_helper.dart';
 import '../utils/chat_layout_constants.dart';
 import '../../../core/models/chat_owner.dart';
 import '../../harness/harness_navigation.dart';
+import '../../coding_agent/coding_agent_navigation.dart';
 import '../controllers/home_page_controller.dart';
 import '../controllers/scroll_controller.dart' as scroll_ctrl;
 import '../../subagent/services/subagent_coordinator.dart';
@@ -1158,12 +1159,13 @@ class _HomePageState extends State<HomePage>
   }
 
   /// A sidebar row tap. A local assistant or a group opens its conversation; a
-  /// DeepSeek Harness is a remote application, so it opens its own page instead
-  /// — its connection settings first when no link was saved yet.
+  /// remote host pointer (DeepSeek Harness, coding-agent host) is a remote
+  /// application, so it opens its own page instead — its connection settings
+  /// first when nothing is paired yet.
   Future<void> _handleOpenOwner(ChatOwner owner) async {
     if (!owner.isGroup) {
       final assistant = context.read<AssistantProvider>().getById(owner.id);
-      if (assistant != null && assistant.isDeepSeekHarness) {
+      if (assistant != null && assistant.isRemoteAgentHost) {
         // The remote page is an opaque route, and the sidebar below it stops
         // animating the moment the page covers it. Let the sidebar finish
         // closing first: otherwise it is left half-open under the page and
@@ -1172,7 +1174,11 @@ class _HomePageState extends State<HomePage>
           await _drawerController.close();
           if (!mounted) return;
         }
-        await openHarnessForAssistant(context, assistant);
+        if (assistant.isCodingAgentHost) {
+          await openCodingAgentForAssistant(context, assistant);
+        } else {
+          await openHarnessForAssistant(context, assistant);
+        }
         return;
       }
     }

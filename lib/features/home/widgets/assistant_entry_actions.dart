@@ -18,6 +18,7 @@ import '../../assistant/pages/tags_manager_page.dart';
 import '../../assistant/widgets/tags_manager_dialog.dart';
 import '../../assistant/widgets/assistant_copy_dialog.dart';
 import '../../harness/harness_navigation.dart';
+import '../../coding_agent/coding_agent_navigation.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
@@ -35,11 +36,16 @@ class AssistantEntryActions {
     VoidCallback? beforeAction,
   }) {
     beforeAction?.call();
-    // A harness assistant has no chat configuration to edit; its "edit" is the
-    // connection page, on every platform (there is no desktop dialog for it).
+    // A remote host pointer has no chat configuration to edit; its "edit" is
+    // the connection page, on every platform (there is no desktop dialog
+    // for either kind).
     final assistant = context.read<AssistantProvider>().getById(assistantId);
     if (assistant?.isDeepSeekHarness == true) {
       openHarnessSettings(context, assistantId);
+      return;
+    }
+    if (assistant?.isCodingAgentHost == true) {
+      openCodingAgentSettings(context, assistantId);
       return;
     }
     if (_isDesktopPlatform) {
@@ -106,14 +112,20 @@ class AssistantEntryActions {
             beforeAction: beforeAction,
           ),
         ),
-        DesktopContextMenuItem(
-          icon: Lucide.Copy,
-          label: l10n.assistantSettingsCopyButton,
-          onTap: () async {
-            beforeAction?.call();
-            await _duplicateAssistantFromMenu(context, assistant);
-          },
-        ),
+        // A remote host pointer cannot be duplicated into a second chat
+        // assistant (the same reason the settings lists hide copy there):
+        // it is a pointer at one remote instance, not a configuration to
+        // clone. The gate uses the unified predicate so a future pointer
+        // kind inherits it instead of leaking a copy action.
+        if (!assistant.isRemoteAgentHost)
+          DesktopContextMenuItem(
+            icon: Lucide.Copy,
+            label: l10n.assistantSettingsCopyButton,
+            onTap: () async {
+              beforeAction?.call();
+              await _duplicateAssistantFromMenu(context, assistant);
+            },
+          ),
         if (hasTag)
           DesktopContextMenuItem(
             icon: Lucide.Eraser,
@@ -221,10 +233,11 @@ class AssistantEntryActions {
                     beforeAction: beforeAction,
                   ),
                 ),
-                row(l10n.assistantSettingsCopyButton, Lucide.Copy, () async {
-                  beforeAction?.call();
-                  await _duplicateAssistantFromMenu(context, assistant);
-                }),
+                if (!assistant.isRemoteAgentHost)
+                  row(l10n.assistantSettingsCopyButton, Lucide.Copy, () async {
+                    beforeAction?.call();
+                    await _duplicateAssistantFromMenu(context, assistant);
+                  }),
                 if (hasTag)
                   row(l10n.assistantTagsClearTag, Lucide.Eraser, () async {
                     beforeAction?.call();

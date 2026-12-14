@@ -1,0 +1,79 @@
+{
+  "source": "Hand-derived from ref/paseo/packages/protocol/src/messages.ts zod shapes (0.20.3): FetchAgentTimelineResponseMessageSchema (:5643), AgentTimelineEntryPayloadSchema (:5624), AgentTimelineItemPayloadSchema (:875), ToolCallDetailPayloadSchema (:726), WorktreeSetupDetailPayloadSchema (:717), AgentSnapshotPayloadSchema (:1055). Field names/types verbatim from those schemas; validate with zod before trusting (see contract test header).",
+  "page": {
+    "requestId": "req-page-1",
+    "agentId": "agent-1",
+    "agent": null,
+    "direction": "after",
+    "projection": "projected",
+    "epoch": "e1",
+    "reset": false,
+    "staleCursor": false,
+    "gap": false,
+    "window": {"minSeq": 1, "maxSeq": 6, "nextSeq": 7},
+    "startCursor": {"epoch": "e1", "seq": 1},
+    "endCursor": {"epoch": "e1", "seq": 6},
+    "hasOlder": false,
+    "hasNewer": false,
+    "mergeWindow": false,
+    "entries": [
+      {
+        "provider": "claude",
+        "item": {"type": "user_message", "text": "hi", "messageId": "m1", "clientMessageId": "c1", "images": [{"id": "i1", "fileName": "a.png", "mimeType": "image/png", "size": 42, "path": "/tmp/a.png"}]},
+        "timestamp": "2026-01-01T00:00:00Z",
+        "seqStart": 1,
+        "seqEnd": 1,
+        "sourceSeqRanges": [{"startSeq": 1, "endSeq": 1}],
+        "collapsed": []
+      },
+      {
+        "provider": "claude",
+        "item": {"type": "assistant_message", "text": "yo", "messageId": "m2"},
+        "turnId": "t1",
+        "timestamp": "2026-01-01T00:00:01Z",
+        "seqStart": 2,
+        "seqEnd": 3,
+        "sourceSeqRanges": [{"startSeq": 2, "endSeq": 3}],
+        "collapsed": ["assistant_merge"]
+      },
+      {
+        "provider": "claude",
+        "item": {"type": "tool_call", "callId": "c9", "name": "Bash", "status": "completed", "error": null, "detail": {"type": "shell", "command": "ls", "cwd": "/work", "output": "a.txt", "exitCode": 0}, "metadata": {"k": "v"}},
+        "timestamp": "2026-01-01T00:00:02Z",
+        "seqStart": 4,
+        "seqEnd": 4,
+        "sourceSeqRanges": [{"startSeq": 4, "endSeq": 4}],
+        "collapsed": ["tool_lifecycle"]
+      },
+      {
+        "provider": "claude",
+        "item": {"type": "tool_call", "callId": "c10", "name": "Read", "status": "failed", "error": "boom", "detail": {"type": "read", "filePath": "/work/a.dart", "content": "hello", "offset": 0, "limit": 10}},
+        "timestamp": "2026-01-01T00:00:03Z",
+        "seqStart": 5,
+        "seqEnd": 5,
+        "sourceSeqRanges": [{"startSeq": 5, "endSeq": 5}],
+        "collapsed": []
+      },
+      {
+        "provider": "claude",
+        "item": {"type": "todo", "items": [{"text": "t1", "completed": true, "status": "completed", "id": "todo1", "activeForm": "doing"}, {"text": "t2", "completed": false, "status": "pending"}]},
+        "timestamp": "2026-01-01T00:00:04Z",
+        "seqStart": 6,
+        "seqEnd": 6,
+        "sourceSeqRanges": [{"startSeq": 6, "endSeq": 6}],
+        "collapsed": []
+      }
+    ],
+    "retirements": [{"seq": 7, "retireFromSeq": 4}],
+    "activeSegmentStartSeq": 6,
+    "error": null
+  },
+  "expect": {
+    "entryCount": 5,
+    "itemTypes": ["user_message", "assistant_message", "tool_call", "tool_call", "todo"],
+    "detailTypes": ["shell", "read"],
+    "retirements": 1,
+    "hasRetirementsField": true,
+    "statsUnknowns": 0
+  }
+}

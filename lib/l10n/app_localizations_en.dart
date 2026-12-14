@@ -21936,6 +21936,262 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantHarnessRemoteSubtitle => 'Remote DeepSeek Harness';
 
   @override
+  String get codingAgentHostDefaultName => 'Coding agent host';
+
+  @override
+  String get codingAgentHostCreateMenuLabel => 'Coding agent host';
+
+  @override
+  String get codingAgentHostRemoteSubtitle => 'Remote Paseo daemon';
+
+  @override
+  String get codingAgentHostConnectionMethodLabel => 'Connection method';
+
+  @override
+  String get codingAgentHostMethodLink => 'Pairing link';
+
+  @override
+  String get codingAgentHostMethodDirect => 'Direct address';
+
+  @override
+  String get codingAgentHostMethodTailcat => 'Tailcat tunnel';
+
+  @override
+  String get codingAgentHostMethodLocal => 'This machine';
+
+  @override
+  String get codingAgentHostLinkLabel => 'Pairing link';
+
+  @override
+  String get codingAgentHostLinkHint => 'https://app.paseo.sh/#offer=…';
+
+  @override
+  String get codingAgentHostLinkHelper =>
+      'In the Paseo app, open Settings and create a pairing link or QR code, then paste it here or scan it.';
+
+  @override
+  String get codingAgentHostDirectLabel => 'Daemon address';
+
+  @override
+  String get codingAgentHostDirectHint => '192.168.1.10:6767';
+
+  @override
+  String get codingAgentHostDirectHelper =>
+      'Use host:port for a daemon on your network, or a ws:// or wss:// URL. The daemon must be reachable from this device.';
+
+  @override
+  String get codingAgentHostTailcatLabel => 'Tailcat address';
+
+  @override
+  String get codingAgentHostTailcatHint => 'tailcat forward tc… 6767:6767';
+
+  @override
+  String get codingAgentHostTailcatHelper =>
+      'The daemon\'s tailcat address, as shown by its pairing page or forward command. The daemon port is forwarded to this device\'s loopback.';
+
+  @override
+  String get codingAgentHostLocalLabel => 'Daemon on this machine';
+
+  @override
+  String codingAgentHostLocalFound(String listen) {
+    return 'Found a running daemon at $listen.';
+  }
+
+  @override
+  String get codingAgentHostLocalNotRunning =>
+      'No Paseo daemon is running on this machine. Start one with the paseo CLI, then check again.';
+
+  @override
+  String get codingAgentHostLocalChecking =>
+      'Looking for a running daemon on this machine…';
+
+  @override
+  String get codingAgentHostLocalRecheck => 'Check again';
+
+  @override
+  String get codingAgentHostPasswordLabel => 'Daemon password (if set)';
+
+  @override
+  String get codingAgentHostPasswordHint => 'Daemon password';
+
+  @override
+  String get codingAgentHostPasswordHelper =>
+      'Stored only on this device. It never syncs and is never backed up.';
+
+  @override
+  String get codingAgentHostConnected => 'Connected';
+
+  @override
+  String get codingAgentHostConfirm => 'Connect and save';
+
+  @override
+  String get codingAgentHostNeedsAuthStatus =>
+      'Password needed — enter the daemon password to connect.';
+
+  @override
+  String get codingAgentHostNeedsUpgradeStatus =>
+      'This daemon is too old for this app version. Upgrade the daemon, then reconnect.';
+
+  @override
+  String get codingAgentHostConnectionFailed =>
+      'Connection failed. Check the address and your network, then try again.';
+
+  @override
+  String get codingAgentHostInvalidInput =>
+      'That doesn\'t look like a usable pairing input. Check the text and try again.';
+
+  @override
+  String get codingAgentHostInvalidLink =>
+      'Enter a valid pairing link from the Paseo app (or scan its QR code).';
+
+  @override
+  String get codingAgentHostInvalidDirect =>
+      'Enter a valid daemon address, such as 192.168.1.10:6767 or wss://example.com:6767/ws.';
+
+  @override
+  String get codingAgentHostInvalidTailcat =>
+      'Enter a valid tailcat address or forward command.';
+
+  @override
+  String get codingAgentHostUnreachable =>
+      'The daemon could not be reached. Check the address and that the daemon is running, then try again.';
+
+  @override
+  String get codingAgentHostNeedsPassword =>
+      'This daemon has a password set. Enter it above, then connect again.';
+
+  @override
+  String get codingAgentHostIncorrectPassword =>
+      'The daemon refused that password. Check it and try again.';
+
+  @override
+  String get codingAgentHostIncompatible =>
+      'This daemon speaks a protocol this app version cannot use. Update the app or the daemon, then try again.';
+
+  @override
+  String get codingAgentHostNeedsUpgrade =>
+      'This daemon is missing features this app requires. Upgrade the daemon, then reconnect.';
+
+  @override
+  String get codingAgentHostProtectedFailed =>
+      'The secure relay handshake failed. The connection was closed rather than downgraded; check the pairing link and try again.';
+
+  @override
+  String get codingAgentHostIdentityMismatch =>
+      'A different daemon answered at this address. Re-pair with the intended daemon.';
+
+  @override
+  String get codingAgentHostRelayNoPasswordWarning =>
+      'This relay host has no daemon password set: anyone holding the pairing link can control it. Set a password on the daemon.';
+
+  @override
+  String get codingAgentWorkbenchAgentsTitle => 'Agents';
+
+  @override
+  String get codingAgentWorkbenchNoAgents => 'No agents on this daemon yet.';
+
+  @override
+  String get codingAgentWorkbenchSelectAgent =>
+      'Select an agent to view its timeline.';
+
+  @override
+  String get codingAgentWorkbenchTimelineEmpty =>
+      'This agent has no messages yet.';
+
+  @override
+  String get codingAgentWorkbenchLoading => 'Loading…';
+
+  @override
+  String get codingAgentWorkbenchLoadFailed => 'Failed to load.';
+
+  @override
+  String get codingAgentWorkbenchRetry => 'Retry';
+
+  @override
+  String get codingAgentWorkbenchDisconnected =>
+      'Disconnected — showing the last loaded timeline.';
+
+  @override
+  String get codingAgentWorkbenchConnecting => 'Connecting…';
+
+  @override
+  String get codingAgentWorkbenchReasoning => 'Reasoning';
+
+  @override
+  String get codingAgentWorkbenchToolRunning => 'Running';
+
+  @override
+  String get codingAgentWorkbenchToolCompleted => 'Completed';
+
+  @override
+  String get codingAgentWorkbenchToolFailed => 'Failed';
+
+  @override
+  String get codingAgentWorkbenchToolCanceled => 'Canceled';
+
+  @override
+  String get codingAgentWorkbenchCompaction => 'Context compacted';
+
+  @override
+  String codingAgentWorkbenchProviderSwitch(
+    String fromProvider,
+    String toProvider,
+  ) {
+    return '$fromProvider → $toProvider';
+  }
+
+  @override
+  String codingAgentWorkbenchUnknownItem(String type) {
+    return 'Unsupported entry ($type)';
+  }
+
+  @override
+  String codingAgentWorkbenchImages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '1 image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchLoadOlder => 'Load earlier messages';
+
+  @override
+  String get codingAgentWorkbenchArchived => 'Archived';
+
+  @override
+  String codingAgentWorkbenchPendingPermissions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count permissions pending',
+      one: '1 permission pending',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get codingAgentWorkbenchConnectionSettings => 'Connection settings';
+
+  @override
+  String get codingAgentWorkbenchStatusInitializing => 'Starting';
+
+  @override
+  String get codingAgentWorkbenchStatusIdle => 'Idle';
+
+  @override
+  String get codingAgentWorkbenchStatusRunning => 'Running';
+
+  @override
+  String get codingAgentWorkbenchStatusError => 'Error';
+
+  @override
+  String get codingAgentWorkbenchStatusClosed => 'Closed';
+
+  @override
   String get assistantHarnessRetry => 'Retry';
 
   @override

@@ -66,7 +66,7 @@ class _InMemoryAssistantProvider extends AssistantProvider {
 
   @override
   List<Assistant> get chatAssistants => List<Assistant>.unmodifiable(
-    _rows.where((assistant) => !assistant.isDeepSeekHarness),
+    _rows.where((assistant) => !assistant.isRemoteAgentHost),
   );
 
   @override

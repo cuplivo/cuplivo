@@ -281,6 +281,10 @@ final class BusinessKeyRegistry {
     'compress_prompt_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
+      // Read-only legacy: this build has no writer for the key. It only feeds
+      // the computed compression default's `templateId`, and a device that
+      // still holds a stored value keeps being read.
+      'The legacy compression prompt; read-only in this build.',
     ),
     'custom_theme_selected_v1': KeyRule(
       KeyPolicy.synced,

@@ -1047,6 +1047,12 @@ class SettingsProvider extends ChangeNotifier {
         Map<String, dynamic>.from(jsonDecode(compressionDefaults) as Map),
       );
     } else {
+      // A read-time default, never a write. This key is synced
+      // (`KeyPolicy.synced`, `newDeviceConfiguration`), so materialising the
+      // default here stamps it `now` on a fresh device and last-write-wins
+      // replaces the configured peer's real value — the gate's #1152 report.
+      // Absent means "the user has not saved one"; the getter returns this
+      // computed value and `setCompressionDefaults` is the only writer.
       _compressionDefaults = CompressionConfig(
         templateId: _compressPrompt == defaultCompressPrompt
             ? 'general'
@@ -1054,10 +1060,6 @@ class SettingsProvider extends ChangeNotifier {
         keepRecentUserTurns: _compressKeepUserMessages ?? 6,
         providerId: _compressModelProvider,
         modelId: _compressModelId,
-      );
-      await prefs.setString(
-        _compressionDefaultsKey,
-        jsonEncode(_compressionDefaults.toJson()),
       );
     }
     // learning mode
@@ -1331,14 +1333,12 @@ class SettingsProvider extends ChangeNotifier {
     _newChatOnAssistantSwitch =
         prefs.getBool(_displayNewChatOnAssistantSwitchKey) ?? false;
     _newChatAfterDelete = prefs.getBool(_displayNewChatAfterDeleteKey) ?? false;
-    // Enter to send on mobile: iOS defaults to true, Android defaults to false
-    final enterToSendPref = prefs.getBool(_displayEnterToSendOnMobileKey);
-    if (enterToSendPref == null) {
-      _enterToSendOnMobile = Platform.isIOS;
-      await prefs.setBool(_displayEnterToSendOnMobileKey, _enterToSendOnMobile);
-    } else {
-      _enterToSendOnMobile = enterToSendPref;
-    }
+    // Enter to send on mobile: iOS defaults to true, Android defaults to false.
+    // The default is read-time (`backupOnly`): materialising it here would ride
+    // the next archive as if the user had chosen it, and a cross-platform
+    // restore would inherit another platform's default.
+    _enterToSendOnMobile =
+        prefs.getBool(_displayEnterToSendOnMobileKey) ?? Platform.isIOS;
     _longPasteAsFile = prefs.getBool(_displayLongPasteAsFileKey) ?? true;
     final limitMiB = prefs.get(_textAttachmentLimitMiBKey);
     _textAttachmentLimitMiB =
@@ -1372,15 +1372,11 @@ class SettingsProvider extends ChangeNotifier {
         (prefs.getDouble(_displayChatInputBackgroundOpacityDarkKey) ??
                 defaultChatInputBackgroundOpacityDark)
             .clamp(0.0, 1.0);
-    final pureBgPref = prefs.getBool(_displayUsePureBackgroundKey);
-    if (pureBgPref == null) {
-      final isDesktop =
-          Platform.isMacOS || Platform.isWindows || Platform.isLinux;
-      _usePureBackground = isDesktop;
-      await prefs.setBool(_displayUsePureBackgroundKey, _usePureBackground);
-    } else {
-      _usePureBackground = pureBgPref;
-    }
+    // Read-time default (`backupOnly`), never a write: an absent row means the
+    // user has not chosen, and the archive carries choices only.
+    _usePureBackground =
+        prefs.getBool(_displayUsePureBackgroundKey) ??
+        (Platform.isMacOS || Platform.isWindows || Platform.isLinux);
     _useLayeredSurfaces = prefs.getBool(_displayUseLayeredSurfacesKey) ?? false;
     _useLayeredSheetTiles =
         prefs.getBool(_displayUseLayeredSheetTilesKey) ?? false;
@@ -1455,34 +1451,25 @@ class SettingsProvider extends ChangeNotifier {
 
     _desktopAutostartHidden = await DesktopStartupService.readHidden();
 
-    // Desktop: tray settings (default enabled on desktop platforms)
-    final trayPref = prefs.getBool(_displayDesktopShowTrayKey);
-    if (trayPref == null) {
-      final isDesktop =
-          Platform.isMacOS || Platform.isWindows || Platform.isLinux;
-      _desktopShowTray = isDesktop;
-      await prefs.setBool(_displayDesktopShowTrayKey, _desktopShowTray);
-    } else {
-      _desktopShowTray = trayPref;
-    }
+    // Desktop: tray settings default enabled on desktop platforms. Both
+    // defaults are read-time (`backupOnly`); only the stored-but-inconsistent
+    // combination is repaired, which is the migration class rather than a
+    // default.
+    final isDesktop =
+        Platform.isMacOS || Platform.isWindows || Platform.isLinux;
+    _desktopShowTray = prefs.getBool(_displayDesktopShowTrayKey) ?? isDesktop;
     final minimizeTrayPref = prefs.getBool(
       _displayDesktopMinimizeToTrayOnCloseKey,
     );
-    if (minimizeTrayPref == null) {
-      _desktopMinimizeToTrayOnClose = _desktopShowTray;
+    _desktopMinimizeToTrayOnClose = minimizeTrayPref == null
+        ? _desktopShowTray
+        : minimizeTrayPref && _desktopShowTray;
+    if (minimizeTrayPref == true && !_desktopShowTray) {
+      // Enforce invariant: cannot minimize to tray if tray is hidden.
       await prefs.setBool(
         _displayDesktopMinimizeToTrayOnCloseKey,
         _desktopMinimizeToTrayOnClose,
       );
-    } else {
-      // Enforce invariant: cannot minimize to tray if tray is hidden.
-      _desktopMinimizeToTrayOnClose = minimizeTrayPref && _desktopShowTray;
-      if (minimizeTrayPref && !_desktopShowTray) {
-        await prefs.setBool(
-          _displayDesktopMinimizeToTrayOnCloseKey,
-          _desktopMinimizeToTrayOnClose,
-        );
-      }
     }
     // desktop: topic panel placement + right sidebar open state
     final topicPos = prefs.getString(_desktopTopicPositionKey);
@@ -1637,12 +1624,9 @@ class SettingsProvider extends ChangeNotifier {
     _globalProxyUsername = prefs.getString(_globalProxyUsernameKey) ?? '';
     _globalProxyPassword = prefs.getString(_globalProxyPasswordKey) ?? '';
     final bypass = prefs.getString(_globalProxyBypassKey);
-    if (bypass == null) {
-      _globalProxyBypass = _defaultGlobalProxyBypassRules;
-      await prefs.setString(_globalProxyBypassKey, _globalProxyBypass);
-    } else {
-      _globalProxyBypass = bypass;
-    }
+    // Read-time default (`backupOnly`): absent means the user never chose the
+    // list, and a materialised default would ride the archive as a choice.
+    _globalProxyBypass = bypass ?? _defaultGlobalProxyBypassRules;
 
     _autoRetry = const AutoRetryOptions.defaults();
     final autoRetryStr = prefs.getString(_autoRetryOptionsKey);
@@ -1728,15 +1712,20 @@ class SettingsProvider extends ChangeNotifier {
     } catch (_) {}
     _asrServices = List<AsrServiceOptions>.unmodifiable(decodedAsrServices);
     final storedAsrId = prefs.getString(_asrSelectedServiceIdKey);
-    _selectedAsrServiceId =
+    final selectedAsrId =
         decodedAsrServices.any((service) => service.id == storedAsrId)
         ? storedAsrId
         : (decodedAsrServices.isEmpty ? null : decodedAsrServices.first.id);
-    if (_selectedAsrServiceId != storedAsrId) {
-      if (_selectedAsrServiceId == null) {
+    _selectedAsrServiceId = selectedAsrId;
+    // The "first service" fallback is a read-time default and is never written;
+    // only a *stored* selection that names a service the list no longer holds
+    // is repaired (the migration class, not a default).
+    if (storedAsrId != null &&
+        !decodedAsrServices.any((service) => service.id == storedAsrId)) {
+      if (selectedAsrId == null) {
         await prefs.remove(_asrSelectedServiceIdKey);
       } else {
-        await prefs.setString(_asrSelectedServiceIdKey, _selectedAsrServiceId!);
+        await prefs.setString(_asrSelectedServiceIdKey, selectedAsrId);
       }
     }
     _backupEncryptionEnabled =
@@ -1794,15 +1783,13 @@ class SettingsProvider extends ChangeNotifier {
     }
     if (_cleanupProviderOrderAndGrouping()) {
       try {
+        // Only the order projection is persisted: it produces `provider_rows`
+        // placeholders, which the written-key ledger already withholds. The
+        // group map is a `synced` companion and the collapsed map `backupOnly`,
+        // and both are written by `_persistProviderGrouping` from a user action;
+        // a first launch's empty maps must not be stamped `now` and travel over
+        // a configured peer's real assignment (#1152).
         await prefs.setStringList(_providersOrderKey, _providersOrder);
-        await prefs.setString(
-          _providerGroupMapKey,
-          jsonEncode(_providerGroupMap),
-        );
-        await prefs.setString(
-          _providerGroupCollapsedKey,
-          jsonEncode(_providerGroupCollapsed),
-        );
       } catch (_) {}
     }
 

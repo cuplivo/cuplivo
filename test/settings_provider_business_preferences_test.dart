@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -368,6 +367,57 @@ void main() {
     },
   );
 
+  test(
+    'a synced ASR list without a selection keeps the default in memory',
+    () async {
+      // #1152: the list can arrive from a peer while this device never chose,
+      // and the "first service" fallback is a read-time default. Writing it from
+      // the load stamped a synced key `now`, which then beat the peer's real
+      // selection in last-write-wins.
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final system = SystemAsrOptions(id: 'system-asr', localeId: 'en_US');
+      await settings.setAsrServices(<AsrServiceOptions>[system]);
+      expect(settings.selectedAsrServiceId, system.id);
+
+      // Back to the state a delivered list without a selection leaves.
+      await database.customStatement(
+        'DELETE FROM preference_rows WHERE key = ?;',
+        ['asr_selected_service_id_v1'],
+      );
+      final reloaded = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(reloaded.dispose);
+      await reloaded.loaded;
+
+      expect(reloaded.selectedAsrServiceId, system.id);
+      expect(
+        await repository.getPreference('asr_selected_service_id_v1'),
+        isNull,
+        reason: 'a default is not a write',
+      );
+
+      // The stored-but-stale repair still runs: a selection naming a service
+      // the list no longer holds is rewritten to the fallback.
+      // A stored selection naming a service the list no longer holds is the
+      // state a removed service leaves. The setter refuses an unknown id, so
+      // the row is written directly to model that stored state.
+      await database.customStatement(
+        'INSERT INTO preference_rows (key, value, updated_at) VALUES (?, ?, ?);',
+        <Object?>['asr_selected_service_id_v1', jsonEncode('ghost-service'), 1],
+      );
+      final repaired = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(repaired.dispose);
+      await repaired.loaded;
+      expect(repaired.selectedAsrServiceId, system.id);
+      expect(
+        await repository.getPreference('asr_selected_service_id_v1'),
+        system.id,
+        reason: 'a stale stored selection is repaired, not left dangling',
+      );
+    },
+  );
+
   test('a provider save records the key; the first-launch seeds do not', () async {
     // #1152: the first launch seeds four provider configs and the order for the
     // rest, and every one of those rows used to travel as if the user had chosen
@@ -414,6 +464,46 @@ void main() {
 
       expect(settings.appLocale.languageCode, 'ko');
       expect(await repository.getPreference('app_locale_v1'), 'ko_KR');
+    },
+  );
+
+  test(
+    'compression defaults are a read-time default, not a first-launch row',
+    () async {
+      // #1152, the test gate's second report: this key is synced
+      // (`KeyPolicy.synced`, `newDeviceConfiguration`). Persisting the default on
+      // first launch stamped it `now`, so a fresh device's first sync replaced
+      // the configured peer's real value by last-write-wins — the fresh default
+      // is the row that must not exist.
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+
+      expect(
+        await repository.getPreference('compression_defaults_v1'),
+        isNull,
+        reason: 'absent means the user has not saved one',
+      );
+      final defaults = settings.compressionDefaults;
+      expect(defaults.templateId, 'general');
+      expect(defaults.keepRecentUserTurns, 6);
+      expect(defaults.providerId, isNull);
+      expect(defaults.modelId, isNull);
+
+      // The user's own save is still the only writer, and the getter reads it
+      // back after the write.
+      await settings.setCompressionDefaults(
+        defaults.withOverrides(<String, dynamic>{
+          'templateId': 'original',
+          'keepRecentUserTurns': 3,
+        }),
+      );
+      final stored = await repository.getPreference('compression_defaults_v1');
+      expect(stored, isA<String>());
+      final decoded = jsonDecode(stored! as String) as Map<String, dynamic>;
+      expect(decoded['templateId'], 'original');
+      expect(decoded['keepRecentUserTurns'], 3);
+      expect(settings.compressionDefaults.templateId, 'original');
     },
   );
 }

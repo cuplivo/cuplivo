@@ -11,6 +11,8 @@ import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/models/compression_config.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/skills/skill_directory_sync.dart';
@@ -34,6 +36,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/sync_payload.dart';
 import 'sync_test_support.dart' show waitUntil;
@@ -4233,6 +4237,73 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
     });
+  });
+
+  group("a fresh install's compression defaults (#1152)", () {
+    // The test gate's second report: pairing a fresh Android device with a
+    // configured Windows one replaced `compression_defaults_v1` on Windows. The
+    // fresh device's load materialised the default with a `now` stamp, both
+    // sides then planned `bothSend`, and the newer default replaced the real row
+    // (with a recycle-bin entry). The default is read-time now, so the fresh
+    // device has nothing to offer and the configured side's value is the one
+    // that travels.
+    Future<CompressionConfig> storedCompression(_Side side) async {
+      final raw = await side.businessRepository.getPreference(
+        'compression_defaults_v1',
+      );
+      return CompressionConfig.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw! as String) as Map),
+      );
+    }
+
+    test(
+      'the configured side keeps its value and the fresh side adopts it',
+      () async {
+        SharedPreferences.setMockInitialValues(const {});
+        final (a, b) = await pair();
+
+        // The configured device: the user saved a compression default by hand.
+        final configured = SettingsProvider(a.businessPreferences);
+        addTearDown(configured.dispose);
+        await configured.loaded;
+        await configured.setCompressionDefaults(
+          configured.compressionDefaults.withOverrides(<String, dynamic>{
+            'templateId': 'original',
+            'keepRecentUserTurns': 3,
+          }),
+        );
+
+        // The fresh device's first launch, running after that save. Its load must
+        // not write a default row — that row would be stamped now and would win
+        // last-write-wins against the saved value on the configured side.
+        final fresh = SettingsProvider(b.businessPreferences);
+        addTearDown(fresh.dispose);
+        await fresh.loaded;
+        final freshRowAfterLoad = await b.businessRepository.getPreference(
+          'compression_defaults_v1',
+        );
+
+        final report = await a.engine.syncWithPeer(await a.peer(b));
+        expect(report.success, isTrue, reason: report.summary);
+
+        final onConfigured = await storedCompression(a);
+        expect(
+          onConfigured.templateId,
+          'original',
+          reason: "the reported bug: the fresh default must not replace it",
+        );
+        expect(onConfigured.keepRecentUserTurns, 3);
+        final onFresh = await storedCompression(b);
+        expect(onFresh.templateId, 'original');
+        expect(onFresh.keepRecentUserTurns, 3);
+        expect(
+          freshRowAfterLoad,
+          isNull,
+          reason:
+              'the cause: the load itself must not materialise a synced default',
+        );
+      },
+    );
   });
 
   test(

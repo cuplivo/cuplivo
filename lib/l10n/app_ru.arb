@@ -6396,7 +6396,7 @@
   "pluginReloadAction": "Перезагрузить",
   "pluginUpdateAvailable": "Обновить до {version}",
   "pluginUpdateModifiedTitle": "Вы изменили этот плагин",
-  "pluginUpdateModifiedBody": "Обновление заменит ваши файлы новой версией. Ваша копия переместится в `.trash` в папке плагинов и не потеряется.",
+  "pluginUpdateModifiedBody": "Обновление заменит ваши файлы новой версией. Ваша копия переместится в корзину в папке плагинов.",
   "pluginUpdateKeepMine": "Оставить моё",
   "pluginUpdateOverwrite": "Взять новую версию",
   "pluginCapChatRead": "Читать счётчики",

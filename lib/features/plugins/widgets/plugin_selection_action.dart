@@ -18,9 +18,10 @@ import 'plugin_slot_view.dart';
 /// The selection actions every selection surface can offer, in manifest order.
 ///
 /// Read surfaces attach this (chat message, tool detail, Markdown preview,
-/// skill detail, GenUI source, translation output). Export/copy dialogs
-/// deliberately do not: there the user's only task is choosing a range to
-/// copy, and plugin actions would compete with it.
+/// skill detail, GenUI source, translation output, Markdown export preview and
+/// the playground). Copy-only surfaces deliberately do not: `select_copy_dialog`,
+/// `select_copy_page`, `select_copy_sheet` and `message_export_sheet` exist to
+/// choose a range and copy it; plugin actions would compete with that one job.
 /// Empty when there is no plugin provider (a widget test, the playground), so
 /// a caller can pass this unconditionally. A plugin with no declared actions
 /// contributes nothing; one plugin with three contributes three entries.

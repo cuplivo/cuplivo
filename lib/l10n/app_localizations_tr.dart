@@ -22317,7 +22317,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginUpdateModifiedBody =>
-      'Güncelleme dosyalarınızı yeni sürümle değiştirir. Sizin kopyanız eklenti klasöründeki `.trash` içine taşınır, kaybolmaz.';
+      'Güncelleme dosyalarınızı yeni sürümle değiştirir. Sizin kopyanız eklenti klasöründeki geri dönüşüm kutusuna taşınır.';
 
   @override
   String get pluginUpdateKeepMine => 'Benimki kalsın';

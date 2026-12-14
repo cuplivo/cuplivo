@@ -7891,7 +7891,7 @@
   "@pluginUpdateModifiedTitle": {
     "description": "你改过这个插件"
   },
-  "pluginUpdateModifiedBody": "更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。",
+  "pluginUpdateModifiedBody": "更新会用新版替换你的文件。你的那份会移到插件目录的回收站里。",
   "@pluginUpdateModifiedBody": {
     "description": "对话框正文：说明更新会替换用户改过的文件，以及那份副本去了哪里。"
   },

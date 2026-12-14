@@ -141,8 +141,8 @@
 
 | | |
 |---|---|
-| 状态 | 已完成（2026-12-13）：`PluginSummary.actions` 带 id/title/icon；`inputs.action` 把动作 id 送进页面；选择工具栏主位 ≤2、其余进「更多」；挂 6 个读面：聊天消息、`workspace_tool_detail`、`markdown_file_preview`、`skill_detail`、`genui_source_selection`、`translation_output` |
-| 下一步 | 无。**产品决定**：导出/复制对话框（`select_copy_*`、`message_export_sheet`、`markdown_export_preview`、`markdown_playground_page`、`genui_expansion`、`genui_surface`）不挂插件动作——那里用户只做“选定范围然后复制”；`focusedSelection` 与 7 处原生 `SelectionArea` 不管 |
+| 状态 | 已完成（2026-12-13/14）：`PluginSummary.actions` 带 id/title/icon；`inputs.action` 把动作 id 送进页面；选择工具栏主位 ≤2、其余进「更多」；挂 8 个读面：聊天消息、`workspace_tool_detail`、`markdown_file_preview`、`skill_detail`、`genui_source_selection`、`translation_output`、`markdown_export_preview`、`markdown_playground_page` |
+| 下一步 | 无。**产品决定**：读面接，复制/导出动作面不接——`select_copy_dialog`、`select_copy_page`、`select_copy_sheet`、`message_export_sheet` 的目标是选定范围然后复制，插件动作会跟它抢位置；`focusedSelection` 与 7 处原生 `SelectionArea` 不管 |
 | 验收 | 同一个插件的两个动作能分别显示并收到不同 `inputs.action`；清单顺序即按钮顺序；360px 下第 3 项起进「更多」 |
 | 出处 | `rounds/a15-selection-actions.html`；`plugin_selection_action.dart`；`selection_quick_toolbar.dart`；`plugin_summary.dart` |
 
@@ -319,6 +319,15 @@
 | 下一步 | 下次任意样例版本号 +1 后：① 让插件处于**停用**状态点「更新」，应**不**弹「你改过这个插件」；② 先改已装 `main.js` 再点更新，应弹窗、正常关闭，背后的插件面板不消失 |
 | 验收 | 停用不算改过；改过才弹；确认/取消都只关对话框，设置面板仍在 |
 | 出处 | `f97e19c64`；`plugin_consent_card.dart` 的 `confirmPluginOverwrite`；`plugin_catalog.dart` 的 `.disabled` 标记 |
+
+### D7. 插件目录的回收站没有入口
+
+| | |
+|---|---|
+| 状态 | 未开始（2026-12-14）：更新/覆盖会把改过的副本移到插件目录的回收站（旧文案写 `.trash`），但设置里没有打开它的入口，用户找不回来 |
+| 下一步 | 二选一：给「打开回收站」入口；或把更新文案说成“保留在插件目录里”而不承诺可恢复。先记录，不做 |
+| 验收 | 用户读到文案后知道副本在哪、是否还能拿回；不会把内部目录名当成用户功能 |
+| 出处 | `plugin_catalog.dart` 的 `.trash`；`pluginUpdateModifiedBody` |
 
 ## 经验：加样例要过两道资产清单
 

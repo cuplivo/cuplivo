@@ -21530,7 +21530,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginUpdateModifiedBody =>
-      '업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 `.trash`로 옮겨집니다.';
+      '업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 휴지통으로 옮겨집니다.';
 
   @override
   String get pluginUpdateKeepMine => '내 것 유지';

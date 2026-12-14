@@ -22580,7 +22580,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginUpdateModifiedBody =>
-      'Обновление заменит ваши файлы новой версией. Ваша копия переместится в `.trash` в папке плагинов и не потеряется.';
+      'Обновление заменит ваши файлы новой версией. Ваша копия переместится в корзину в папке плагинов.';
 
   @override
   String get pluginUpdateKeepMine => 'Оставить моё';

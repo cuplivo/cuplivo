@@ -6396,7 +6396,7 @@
   "pluginReloadAction": "다시 로드",
   "pluginUpdateAvailable": "{version}(으)로 업데이트",
   "pluginUpdateModifiedTitle": "이 플러그인을 수정했습니다",
-  "pluginUpdateModifiedBody": "업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 `.trash`로 옮겨집니다.",
+  "pluginUpdateModifiedBody": "업데이트하면 새 버전이 파일을 대체합니다. 원본은 플러그인 폴더의 휴지통으로 옮겨집니다.",
   "pluginUpdateKeepMine": "내 것 유지",
   "pluginUpdateOverwrite": "새 버전 사용",
   "pluginCapChatRead": "사용량 집계 읽기",

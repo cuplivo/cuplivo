@@ -22203,7 +22203,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginUpdateModifiedBody =>
-      'Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.';
+      'Updating replaces your files with the new version. Your copy moves to the recycle bin in the plugins folder.';
 
   @override
   String get pluginUpdateKeepMine => 'Keep mine';

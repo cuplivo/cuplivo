@@ -38511,7 +38511,7 @@ abstract class AppLocalizations {
   /// Dialog body explaining that updating replaces the user's edited files, and where their copy goes. Keep it concrete.
   ///
   /// In en, this message translates to:
-  /// **'Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.'**
+  /// **'Updating replaces your files with the new version. Your copy moves to the recycle bin in the plugins folder.'**
   String get pluginUpdateModifiedBody;
 
   /// Dialog button that cancels the update and keeps the user's version.

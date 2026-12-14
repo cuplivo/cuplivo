@@ -28706,7 +28706,7 @@
   "@pluginUpdateModifiedTitle": {
     "description": "You changed this plugin"
   },
-  "pluginUpdateModifiedBody": "Updating replaces your files with the new version. Your copy moves to `.trash` in the plugins folder, so nothing is lost.",
+  "pluginUpdateModifiedBody": "Updating replaces your files with the new version. Your copy moves to the recycle bin in the plugins folder.",
   "@pluginUpdateModifiedBody": {
     "description": "Dialog body explaining that updating replaces the user's edited files, and where their copy goes. Keep it concrete."
   },

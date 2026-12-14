@@ -20930,8 +20930,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginUpdateModifiedTitle => '你改过这个插件';
 
   @override
-  String get pluginUpdateModifiedBody =>
-      '更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。';
+  String get pluginUpdateModifiedBody => '更新会用新版替换你的文件。你的那份会移到插件目录的回收站里。';
 
   @override
   String get pluginUpdateKeepMine => '保留我的';
@@ -42046,8 +42045,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get pluginUpdateModifiedTitle => '你改过这个插件';
 
   @override
-  String get pluginUpdateModifiedBody =>
-      '更新会用新版替换你的文件。你的那份会移到插件目录的 `.trash` 里，不会丢。';
+  String get pluginUpdateModifiedBody => '更新会用新版替换你的文件。你的那份会移到插件目录的回收站里。';
 
   @override
   String get pluginUpdateKeepMine => '保留我的';
@@ -63230,8 +63228,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginUpdateModifiedTitle => '你改過這個外掛';
 
   @override
-  String get pluginUpdateModifiedBody =>
-      '更新會用新版取代你的檔案。你那份會移到外掛目錄的 `.trash` 裡，不會丟。';
+  String get pluginUpdateModifiedBody => '更新會用新版取代你的檔案。你那份會移到外掛目錄的回收站裡。';
 
   @override
   String get pluginUpdateKeepMine => '保留我的';

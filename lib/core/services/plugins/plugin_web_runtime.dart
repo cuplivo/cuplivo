@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'plugin_capability_gate.dart';
 import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
@@ -55,6 +57,8 @@ class PluginWebRuntime implements DisposableRuntime {
 
   var _nextRender = 1;
   final _renders = <int, Completer<PluginRenderMessage>>{};
+  var _nextTool = 1;
+  final _tools = <String, Completer<Map<String, Object?>>>{};
   bool _loaded = false;
 
   /// Loads the plugin's page once. The shim goes in first so the page's own code
@@ -110,6 +114,65 @@ class PluginWebRuntime implements DisposableRuntime {
     }
   }
 
+  /// Runs one of the page's tools and returns its structured JSON result.
+  ///
+  /// The page answers over a host call (`tool.reply`) instead of an evaluate
+  /// result, so an async handler works on every engine. A missing handler or a
+  /// non-object return is an error the model can read, never an empty object.
+  Future<Map<String, Object?>> invokeTool(
+    String name,
+    Map<String, Object?> args,
+  ) async {
+    final token = 'tool-${_nextTool++}';
+    final completer = Completer<Map<String, Object?>>();
+    _tools[token] = completer;
+    try {
+      await view.ready;
+      try {
+        await view.evaluate(
+          invokeToolScript(token: token, name: name, args: args),
+        );
+      } catch (error) {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId could not run tool "$name": $error',
+        );
+      }
+      final response = await completer.future.timeout(
+        timeout,
+        onTimeout: () => throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId did not answer tool "$name" within '
+          '${timeout.inSeconds}s',
+        ),
+      );
+      if (response['ok'] != true) {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          response['error']?.toString() ?? 'tool "$name" failed',
+        );
+      }
+      final value = response['value'];
+      Object? decoded = value;
+      if (value is String) {
+        try {
+          decoded = jsonDecode(value);
+        } on FormatException {
+          decoded = null;
+        }
+      }
+      if (decoded is! Map) {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'tool "$name" returned a non-object result',
+        );
+      }
+      return Map<String, Object?>.from(decoded);
+    } finally {
+      _tools.remove(token);
+    }
+  }
+
   /// One message from the page. Every host call goes through the gate first; the
   /// page cannot reach an op the manifest did not grant, whatever its code says.
   ///
@@ -118,6 +181,19 @@ class PluginWebRuntime implements DisposableRuntime {
   Future<Object?> _onMessage(Object? raw) async {
     final message = PluginWebMessage.decode(raw);
     if (message == null) return null;
+    if (message is PluginHostCallMessage && message.op == 'tool.reply') {
+      final token = message.payload['token']?.toString() ?? '';
+      final response = message.payload['payload'];
+      final completer = _tools[token];
+      if (completer != null && !completer.isCompleted) {
+        completer.complete(
+          response is Map
+              ? Map<String, Object?>.from(response)
+              : <String, Object?>{'ok': false, 'error': 'malformed tool reply'},
+        );
+      }
+      return <String, Object?>{'ok': true};
+    }
     switch (message) {
       case PluginHostCallMessage():
         return gate.call(message.op, message.payload);

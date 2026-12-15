@@ -160,6 +160,9 @@ const String pluginWebShim = r'''
     http: function (url, options) { return call('http', { url: url, options: options || {} }); },
     clock: function () { return call('clock', {}); },
     context: function () { return call('context', {}); },
+    toolReply: function (token, payload) {
+      return call('tool.reply', { token: token, payload: payload });
+    },
     llm: function (prompt, role) { return call('llm.generate', { prompt: prompt, role: role }); },
     providers: function (op) { return call('providers.list', { op: op }); },
     usage: function () { return call('usage.summary', {}); },
@@ -318,4 +321,37 @@ String renderScript({
   final slotLiteral = jsonEncode(slot);
   final inputsLiteral = jsonEncode(jsonEncode(inputs));
   return '__cuplivo.render($id, $slotLiteral, $inputsLiteral)';
+}
+
+/// The script that runs the page's `window.cuplivoTool(name, args)` handler.
+///
+/// The result travels back over the host-call channel (`tool.reply`) rather
+/// than as an evaluate return value, so an async handler works on every engine.
+String invokeToolScript({
+  required String token,
+  required String name,
+  required Map<String, Object?> args,
+}) {
+  final tokenLiteral = jsonEncode(token);
+  final nameLiteral = jsonEncode(name);
+  final argsLiteral = jsonEncode(args);
+  return '''(function(){
+    var token = $tokenLiteral, name = $nameLiteral, args = $argsLiteral;
+    function reply(payload) {
+      try { cuplivo.toolReply(token, payload); } catch (e) {}
+    }
+    var handler = window.cuplivoTool;
+    if (typeof handler !== 'function') {
+      reply({ ok: false, missing: true, error: 'The plugin does not implement tool "' + name + '".' });
+      return;
+    }
+    try {
+      Promise.resolve(handler(name, args)).then(
+        function (value) { reply({ ok: true, value: value }); },
+        function (error) { reply({ ok: false, error: String(error) }); }
+      );
+    } catch (error) {
+      reply({ ok: false, error: String(error) });
+    }
+  })();''';
 }

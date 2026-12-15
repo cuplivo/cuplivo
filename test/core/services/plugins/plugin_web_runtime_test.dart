@@ -104,6 +104,92 @@ void main() {
     expect(view.scripts, isEmpty);
   });
 
+  test(
+    'a tool call returns the page JSON, and a missing handler is an error',
+    () async {
+      await runtime.load(html: '<html></html>', baseUrl: 'about:blank');
+      view.onEvaluate = (script) {
+        if (!script.contains('cuplivo.toolReply')) return;
+        final token = RegExp(
+          r'var token = "([^"]+)"',
+        ).firstMatch(script)!.group(1)!;
+        unawaited(
+          view.callFromPage(<String, Object?>{
+            'kind': 'call',
+            'op': 'tool.reply',
+            'payload': <String, Object?>{
+              'token': token,
+              'payload': <String, Object?>{
+                'ok': true,
+                'value': {'black': 34, 'white': 30, 'turn': 'black'},
+              },
+            },
+          }),
+        );
+      };
+      expect(await runtime.invokeTool('board', const {}), {
+        'black': 34,
+        'white': 30,
+        'turn': 'black',
+      });
+
+      view.onEvaluate = (script) {
+        if (!script.contains('cuplivo.toolReply')) return;
+        final token = RegExp(
+          r'var token = "([^"]+)"',
+        ).firstMatch(script)!.group(1)!;
+        unawaited(
+          view.callFromPage(<String, Object?>{
+            'kind': 'call',
+            'op': 'tool.reply',
+            'payload': <String, Object?>{
+              'token': token,
+              'payload': <String, Object?>{
+                'ok': false,
+                'missing': true,
+                'error': 'The plugin does not implement tool "board".',
+              },
+            },
+          }),
+        );
+      };
+      await expectLater(
+        runtime.invokeTool('board', const {}),
+        throwsA(
+          isA<PluginHostException>().having(
+            (error) => error.toString(),
+            'message',
+            contains('does not implement'),
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'a tool call that never answers times out with a readable error',
+    () async {
+      final timed = PluginWebRuntime(
+        pluginId: 'cpl-web',
+        manifest: manifestWith(<String>['storage']),
+        gate: gate,
+        view: view,
+        timeout: const Duration(milliseconds: 40),
+      );
+      await timed.load(html: '<html></html>', baseUrl: 'about:blank');
+      await expectLater(
+        timed.invokeTool('board', const {}),
+        throwsA(
+          isA<PluginHostException>().having(
+            (error) => error.toString(),
+            'message',
+            contains('did not answer tool'),
+          ),
+        ),
+      );
+    },
+  );
+
   test('a theme update never reloads the page', () async {
     await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
     expect(view.documents, hasLength(1));

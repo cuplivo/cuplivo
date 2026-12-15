@@ -281,6 +281,28 @@ class PluginWebClient implements PluginRenderer {
   Future<void> prepare(String pluginId) =>
       prepareInstance(PluginRuntimeKey.plugin(pluginId));
 
+  /// Runs one tool on an already-prepared page and returns its JSON result.
+  /// The default instance is what a model tool call uses; the page's handler is
+  /// the plugin's code, not a host table.
+  Future<String> invokeTool(
+    PluginRuntimeKey key,
+    String name,
+    Map<String, Object?> args,
+  ) async {
+    final runtime = _runtimes[key];
+    if (runtime == null) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        '${key.id} has no page to run "$name"',
+      );
+    }
+    final result = await _pool.during(
+      key,
+      () => runtime.invokeTool(name, args),
+    );
+    return jsonEncode(result);
+  }
+
   Future<void> prepareInstance(
     PluginRuntimeKey key, {
     PluginPageContext? context,

@@ -217,6 +217,47 @@ class PluginProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Tools a model request may see: enabled plugins that hold `tools`. The
+  /// model gets the qualified name; the description names the plugin so a
+  /// model can tell two samples apart.
+  List<Map<String, dynamic>> pluginToolDefinitions() {
+    final out = <Map<String, dynamic>>[];
+    for (final summary in installed) {
+      if (!summary.enabled ||
+          !summary.capabilities.contains(PluginCapabilities.tools)) {
+        continue;
+      }
+      for (final tool in summary.tools) {
+        out.add(tool.toModelDefinition(summary.id, pluginName: summary.name));
+      }
+    }
+    return out;
+  }
+
+  /// Runs one plugin tool on its default page instance. The page must exist;
+  /// a call never invents a runtime just to make a model happy.
+  Future<String> invokeTool(
+    String pluginId,
+    String toolName,
+    Map<String, Object?> args,
+  ) async {
+    final key = PluginRuntimeKey.plugin(pluginId);
+    if (!await preparePageInstance(key)) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'plugin $pluginId has no page to run "$toolName"',
+      );
+    }
+    final client = _client;
+    if (client == null) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'plugin runtime is not wired',
+      );
+    }
+    return client.invokeTool(key, toolName, args);
+  }
+
   /// The host, prepared — a slot that renders on first tap cannot wait for
   /// a page to have warmed it up.
   Future<PluginRenderer> renderer() async {

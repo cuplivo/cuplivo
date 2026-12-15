@@ -94,11 +94,18 @@ class PluginToolSpec {
   /// Plugin-relative page path opened by [card]. Required when [card] is set.
   final String? page;
 
-  Map<String, dynamic> toModelDefinition(String pluginId) => {
+  Map<String, dynamic> toModelDefinition(
+    String pluginId, {
+    String? pluginName,
+  }) => {
     'type': 'function',
     'function': {
       'name': pluginFunctionName(pluginId, name),
-      'description': description,
+      'description': [
+        if (pluginName != null && pluginName.isNotEmpty)
+          '[plugin: $pluginName]',
+        description,
+      ].join(' '),
       'parameters': parameters,
     },
   };

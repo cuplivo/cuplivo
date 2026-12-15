@@ -53,6 +53,7 @@ import '../../subagent/services/subagent_target.dart';
 import '../../plugins/creator/plugin_creator_service.dart';
 import '../../plugins/creator/plugin_creator_tools.dart';
 import '../../plugins/providers/plugin_provider.dart';
+import '../../../core/services/plugins/plugin_renderer.dart';
 import 'ask_user_interaction_service.dart';
 import 'built_in_tool_names.dart';
 import 'local_tools_service.dart';
@@ -509,6 +510,19 @@ class ToolHandlerService {
       ),
     );
 
+    // Plugin tools: enabled plugins that were granted "tools". The model sees
+    // the qualified plg__ name; a plugin without the grant contributes nothing.
+    if (supportsTools) {
+      try {
+        toolDefs.addAll(
+          contextProvider.read<PluginProvider?>()?.pluginToolDefinitions() ??
+              const <Map<String, dynamic>>[],
+        );
+      } catch (_) {
+        // A surface without a plugin provider simply has no plugin tools.
+      }
+    }
+
     // MCP tools
     final mcpTools = _buildMcpToolDefinitions(
       settings: settings,
@@ -815,6 +829,40 @@ class ToolHandlerService {
               locale: creatorLocale,
               pluginsModelRoot: workspaceContext?.paths.modelPluginsDir,
             ).handle(name, args);
+          }
+
+          if (name.startsWith('plg__')) {
+            final pluginProvider = contextProvider.read<PluginProvider?>();
+            final match = pluginProvider?.toolForFunction(name);
+            if (pluginProvider == null || match == null) {
+              return _toolError(
+                error: 'unknown_tool',
+                message: 'No enabled plugin provides this tool.',
+                tool: name,
+              );
+            }
+            // The same conversation permission mode and per-call card as every
+            // other client tool; plugin tools are not a separate trust system.
+            await permission.authorize(needed: true, arguments: args);
+            try {
+              return await pluginProvider.invokeTool(
+                match.summary.id,
+                match.tool.name,
+                args,
+              );
+            } on PluginHostException catch (error) {
+              return _toolError(
+                error: error.code.name,
+                message: error.detail ?? 'The plugin did not return a result.',
+                tool: name,
+              );
+            } catch (error) {
+              return _toolError(
+                error: 'plugin_tool_failed',
+                message: error.toString(),
+                tool: name,
+              );
+            }
           }
 
           if (name == LocalToolNames.generateImage) {

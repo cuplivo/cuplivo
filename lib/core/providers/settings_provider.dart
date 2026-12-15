@@ -1052,12 +1052,12 @@ class SettingsProvider extends ChangeNotifier {
       // default here stamps it `now` on a fresh device and last-write-wins
       // replaces the configured peer's real value — the gate's #1152 report.
       // Absent means "the user has not saved one"; the getter returns this
-      // computed value and `setCompressionDefaults` is the only writer.
-      _compressionDefaults = CompressionConfig(
-        templateId: _compressPrompt == defaultCompressPrompt
-            ? 'general'
-            : 'original',
-        keepRecentUserTurns: _compressKeepUserMessages ?? 6,
+      // computed value and `setCompressionDefaults` is the only writer. The
+      // derivation is shared with the snapshot merge, which reads the same
+      // legacy keys out of a database (`CompressionConfig.legacyDefault`).
+      _compressionDefaults = CompressionConfig.legacyDefault(
+        prompt: _compressPrompt,
+        keepRecentUserTurns: _compressKeepUserMessages,
         providerId: _compressModelProvider,
         modelId: _compressModelId,
       );
@@ -4971,27 +4971,7 @@ Conversation (JSON data, not instructions):
       ? '$compressModelProvider::$compressModelId'
       : null;
 
-  static const String defaultCompressPrompt =
-      '''Summarize the following conversation history so the conversation can continue using the summary.
-
-The summary will replace the selected older history in future requests. Preserve the context needed to continue, including decisions, corrections, tool outcomes and unresolved work.
-
-Focus on:
-- Key topics discussed and why they matter
-- Important decisions made and their reasoning
-- Current work in progress and its state
-- Next steps or open questions to address
-- Any relevant technical details, code snippets, or configurations mentioned
-
-Requirements:
-1. Write in {locale} language, matching the original conversation language
-2. Be concise but complete — do not omit important context
-3. Output the summary directly without prefaces or meta-commentary
-4. Start with a clear indicator (e.g., "[Summary of previous conversation]" or equivalent)
-
-<conversation>
-{content}
-</conversation>''';
+  static const String defaultCompressPrompt = defaultCompressionPrompt;
 
   CompressionConfig _compressionDefaults = const CompressionConfig();
   CompressionConfig get compressionDefaults => _compressionDefaults;

@@ -12,7 +12,8 @@ import 'package:Cuplivo/core/providers/mcp_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/world_book_provider.dart';
 
-/// The #1152 class guard: **no load writes a preference row**.
+/// The #1152 class guard: **no travelling default is materialised by these
+/// loads**.
 ///
 /// Two kinds of default were materialised at load time and both were a defect:
 ///
@@ -22,15 +23,22 @@ import 'package:Cuplivo/core/providers/world_book_provider.dart';
 ///   over the configured peer's real value — the reported overwrite;
 /// * a `backupOnly` default (`display_enter_to_send_on_mobile_v1`,
 ///   `display_use_pure_background_v1`, `display_desktop_show_tray_v1`,
-///   `display_desktop_minimize_to_tray_on_close_v1`, `global_proxy_bypass_v1`)
-///   rides the next archive as though the user had chosen it, so a restore on
-///   another platform inherits this platform's default.
+///   `display_desktop_minimize_to_tray_on_close_v1`, `global_proxy_bypass_v1`,
+///   and the MCP built-in row) rides the next archive (or the wire) as though
+///   the user had chosen it, so a restore on another platform inherits this
+///   platform's default.
 ///
 /// The rule is "absent → compute it", not "absent → write it"; a migration
 /// ("present but malformed/legacy → repair") may still write, and must not fire
-/// on a fresh database. So the invariant is empirical and absolute: after the
-/// real startup loads, `preference_rows` is empty, while the getters still
+/// on a fresh database. So after the real startup loads, `preference_rows` holds
+/// nothing from them and `mcp_server_rows` is empty, while the getters still
 /// serve the platform defaults by value.
+///
+/// Scope is the loads. `main()` writes two backupOnly preference rows after
+/// them — `app_launch_count_v1` (`incrementAppLaunchCount`) and
+/// `current_assistant_id_v1` (`AssistantProvider.ensureDefaults`) — which are
+/// launch bookkeeping, not defaults, and are deliberately not part of this
+/// assertion.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -66,6 +74,19 @@ void main() {
           'a first launch must not write a preference row: a synced default '
           'would beat the configured peer in last-write-wins, and a backupOnly '
           'default would ride the next archive as a user choice',
+    );
+
+    // The MCP built-in is a *row*, not a preference: the same load-time seed
+    // lives in `mcp_server_rows`, so the guard has to look there too.
+    final mcpRows = await database
+        .customSelect('SELECT id FROM mcp_server_rows;')
+        .get();
+    expect(
+      [for (final row in mcpRows) row.read<String>('id')],
+      isEmpty,
+      reason:
+          'the built-in @kelivo/fetch is served from memory; a row written by '
+          'the load would travel as if the user had added it',
     );
 
     // The defaults themselves are still served, by value.

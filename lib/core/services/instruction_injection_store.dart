@@ -225,6 +225,17 @@ class InstructionInjectionStore extends JsonBlobStore<InstructionInjection> {
 
   Future<Map<String, List<String>>> _loadActiveIdsMap() async {
     await preferences.load();
+    return computedActiveIds();
+  }
+
+  /// The effective active-id map, including the read-time default.
+  ///
+  /// Synchronous and side-effect free: [preferences] must already be loaded
+  /// (every caller here is under the store's serialized queue). Exposed because
+  /// a synchronous reader — the assistant copy (`AssistantCopyService`) — has to
+  /// snapshot the same map the store serves; reading the raw row would see `{}`
+  /// where the source device's default is `__global__` + the seeded item (#1152).
+  Map<String, List<String>> computedActiveIds() {
     final raw = preferences.getString(_activeIdsByAssistantKey);
     if (raw == null || raw.isEmpty) return _defaultActiveIds();
     try {
@@ -247,7 +258,7 @@ class InstructionInjectionStore extends JsonBlobStore<InstructionInjection> {
   /// `synced` preference with `now` — the #1152 class — so an absent map is
   /// answered in memory, and the user's own toggle (or any later write) is what
   /// persists it. Once a map exists it is the only answer.
-  Future<Map<String, List<String>>> _defaultActiveIds() async {
+  Map<String, List<String>> _defaultActiveIds() {
     if (preferences.getBool(_learningModeEnabledKey) != true) {
       return <String, List<String>>{};
     }

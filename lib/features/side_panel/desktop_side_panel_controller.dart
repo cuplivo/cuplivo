@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/database/business_preferences.dart';
 import '../../core/models/workspace_file_owner.dart';
 import '../../core/services/browser/browser_service.dart';
+import '../../core/services/plugins/plugin_page_context.dart';
 import '../browser/models/browser_agent_activity.dart';
 import 'models/side_panel_tab.dart';
 
@@ -166,6 +167,20 @@ class DesktopSidePanelController extends ChangeNotifier {
         row['instanceId'] is String &&
         row['page'] is String) {
       final params = row['params'];
+      PluginPageContext? context;
+      if (row['context'] case final Map raw) {
+        final anchor = raw['anchor'];
+        context = PluginPageContext(
+          conversationId: raw['conversationId'] as String? ?? '',
+          conversationTitle: raw['conversationTitle'] as String? ?? '',
+          callId: anchor is Map ? anchor['callId'] as String? : null,
+          messageIndex: anchor is Map ? anchor['messageIndex'] as int? : null,
+          params: raw['params'] is Map
+              ? Map<String, Object?>.from(raw['params'] as Map)
+              : const <String, Object?>{},
+          locale: raw['locale'] as String? ?? 'en',
+        );
+      }
       return PluginTab(
         pluginId: row['pluginId'] as String,
         instanceId: row['instanceId'] as String,
@@ -179,6 +194,7 @@ class DesktopSidePanelController extends ChangeNotifier {
         params: params is Map
             ? Map<String, Object?>.from(params)
             : const <String, Object?>{},
+        context: context,
       );
     }
     if (row['kind'] == 'preview' &&

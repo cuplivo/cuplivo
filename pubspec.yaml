@@ -281,6 +281,8 @@ flutter:
     - assets/plugins/builtin/cpl-mini-phone/ui/
     - assets/plugins/builtin/cpl-new-words/
     - assets/plugins/builtin/cpl-new-words/ui/
+    - assets/plugins/builtin/cpl-othello/
+    - assets/plugins/builtin/cpl-othello/ui/
     - assets/plugins/builtin/cpl-token-ratio/
     - assets/plugins/builtin/cpl-token-ratio/ui/
   #   - images/a_dot_ham.jpeg

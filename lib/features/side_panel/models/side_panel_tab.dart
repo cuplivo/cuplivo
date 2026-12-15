@@ -3,6 +3,7 @@ import 'dart:ui' show VoidCallback;
 
 import '../../../core/services/browser/browser_service.dart';
 import '../../../core/models/workspace_file_owner.dart';
+import '../../../core/services/plugins/plugin_page_context.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../workspace/widgets/preview/workspace_text_editing.dart';
 import '../../browser/models/browser_models.dart';
@@ -65,6 +66,7 @@ class PluginTab extends SidePanelTab {
     required this.anchorLabel,
     required this.page,
     this.params = const <String, Object?>{},
+    this.context,
   });
 
   final String pluginId;
@@ -73,6 +75,7 @@ class PluginTab extends SidePanelTab {
   final String anchorLabel;
   final String page;
   final Map<String, Object?> params;
+  final PluginPageContext? context;
 
   PluginRuntimeKey get runtimeKey =>
       PluginRuntimeKey(pluginId: pluginId, instanceId: instanceId);
@@ -93,6 +96,7 @@ class PluginTab extends SidePanelTab {
     'anchorLabel': anchorLabel,
     'page': page,
     'params': params,
+    if (context != null) 'context': context!.toJson(),
   };
 }
 

@@ -30,20 +30,20 @@ by itself: tell the user to tap Reload on that plugin's row, or close and reopen
 panel/page. Never say a change is already live. plugin_install shows every capability you
 declared, so declare only what you use.
 
-What works in this build (do not promise more):
-- Footer line: slot "chat.footer"; cuplivo.ui only accepts "open_panel" (opens your page).
-- Page: ui/index.html + "panel" (inside Settings) or "workspace" (full window).
-- Calls: cuplivo.log, cuplivo.clock, cuplivo.store(get|set|delete|list, key, value); after
-  install cuplivo.llm.generate(prompt, role) (JS cuplivo.llm) and cuplivo.theme.apply(tokens)
-  (JS cuplivo.applyTheme).
-- Events: cuplivo.events.subscribe("generated") (JS cuplivo.on("generated", fn)) delivers one
-  per finished assistant message; declare "events" and "usage". Payload: usage input/output/
-  cacheRead/cacheWrite/total, provider/model/assistant/conversation names. With "chat.read"
-  also content.user/content.assistant; without it no text.
+What works (no more):
+- Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".
+- Page: ui/index.html + "panel" (Settings) or "workspace" (full window).
+- Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
+  llm.generate and theme.apply. context() is read-only {conversationId, conversationTitle,
+  anchor:{callId,messageIndex}, params, locale}; params is the tool result, unchanged.
+- Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
+  assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
+  cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
+  content.user/content.assistant; without it no text.
 - Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
   chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring a capability does
   not add its kind.
-- plugin_try runs only log, clock and store; everything outbound or token-spending is denied there.
+- plugin_try runs only log, clock and store; everything outbound or token-spending is denied.
 
 plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",

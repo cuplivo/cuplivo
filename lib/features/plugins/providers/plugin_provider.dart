@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/services/plugins/plugin_catalog.dart';
 import '../../../core/services/plugins/plugin_drafts.dart';
+import '../../../core/services/plugins/plugin_page_context.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_web_client.dart';
@@ -308,7 +309,10 @@ class PluginProvider extends ChangeNotifier {
   /// Prepares one page instance. A side-panel tab passes the key derived from
   /// its tool call; the document is the plugin's own page, but the runtime is
   /// that tab's alone.
-  Future<bool> preparePageInstance(PluginRuntimeKey key) async {
+  Future<bool> preparePageInstance(
+    PluginRuntimeKey key, {
+    PluginPageContext? context,
+  }) async {
     try {
       await _prepare();
     } catch (error) {
@@ -318,7 +322,7 @@ class PluginProvider extends ChangeNotifier {
     final client = _client;
     if (client == null) return false;
     try {
-      await client.prepareInstance(key);
+      await client.prepareInstance(key, context: context);
       return true;
     } catch (error) {
       debugPrint('plugin: ${key.id} has no page to show: $error');

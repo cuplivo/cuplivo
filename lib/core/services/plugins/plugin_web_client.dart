@@ -10,6 +10,7 @@ import 'plugin_capability_gate.dart';
 import 'plugin_data_store.dart';
 import 'plugin_events.dart';
 import 'plugin_manifest.dart';
+import 'plugin_page_context.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
 import 'plugin_web_bridge.dart';
@@ -280,7 +281,11 @@ class PluginWebClient implements PluginRenderer {
   Future<void> prepare(String pluginId) =>
       prepareInstance(PluginRuntimeKey.plugin(pluginId));
 
-  Future<void> prepareInstance(PluginRuntimeKey key) async {
+  Future<void> prepareInstance(
+    PluginRuntimeKey key, {
+    PluginPageContext? context,
+  }) async {
+    if (context != null) _contexts[key] = context;
     await _pool.acquire(key);
   }
 
@@ -380,6 +385,7 @@ class PluginWebClient implements PluginRenderer {
     _droppedEvents.remove(key);
     _eventFailures.remove(key);
     _rendering.remove(key);
+    _contexts.remove(key);
   }
 
   /// One plugin's page is going away: dropped by the pool, disabled, or
@@ -417,6 +423,7 @@ class PluginWebClient implements PluginRenderer {
   }
 
   final _runtimes = <PluginRuntimeKey, PluginWebRuntime>{};
+  final _contexts = <PluginRuntimeKey, PluginPageContext>{};
   final _eventQueues = <PluginRuntimeKey, List<Map<String, Object?>>>{};
   final _eventTimers = <PluginRuntimeKey, Timer>{};
   final _droppedEvents = <PluginRuntimeKey, int>{};
@@ -442,6 +449,7 @@ class PluginWebClient implements PluginRenderer {
         complete: complete,
         openPanel: openPanel == null ? null : () => openPanel!(pluginId),
         locale: locale,
+        pageContext: () => _contexts[key],
         applyTheme: applyTheme == null
             ? null
             : (tokens) => applyTheme!(pluginId, tokens),

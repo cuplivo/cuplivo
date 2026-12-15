@@ -4,6 +4,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_display_metrics.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,6 +96,34 @@ void main() {
     ).call('log', {'level': 'info', 'message': 'hi'});
     expect(result['ok'], isTrue);
   });
+
+  test(
+    'context returns only the read-only page anchor and raw params',
+    () async {
+      final gate = PluginCapabilityGate(
+        pluginId: 'dev.test.gate',
+        manifest: manifestWith(const []),
+        store: PluginDataStore(root: root.path),
+        log: (_) {},
+        pageContext: () => const PluginPageContext(
+          conversationId: 'c1',
+          conversationTitle: '周末下棋',
+          callId: 'call-42',
+          messageIndex: 12,
+          params: {'black': 34, 'white': 30, 'line': 'hi'},
+          locale: 'zh-Hans',
+        ),
+      );
+      final result = await gate.call('context', const {});
+      final value = result['result']! as Map;
+      expect(value['conversationId'], 'c1');
+      expect(value['conversationTitle'], '周末下棋');
+      expect(value['anchor'], {'callId': 'call-42', 'messageIndex': 12});
+      expect(value['params'], {'black': 34, 'white': 30, 'line': 'hi'});
+      expect(value['locale'], 'zh-Hans');
+      expect(value.containsKey('content'), isFalse);
+    },
+  );
 
   test('the clock says which language the app is showing', () async {
     // A plugin page writes its own copy; only the host knows the language, and

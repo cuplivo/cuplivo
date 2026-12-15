@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../core/services/plugins/plugin_page_context.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../icons/lucide_adapter.dart';
@@ -10,6 +12,7 @@ import '../../../shared/responsive/screen_type_helper.dart';
 import '../../side_panel/desktop_side_panel_controller.dart';
 import '../pages/plugin_panel_page.dart';
 import '../providers/plugin_provider.dart';
+import 'plugin_tool_context.dart';
 
 /// The one-line entry under a plugin tool result that declared a `card`.
 ///
@@ -20,11 +23,15 @@ class PluginToolResultEntry extends StatelessWidget {
     super.key,
     required this.toolName,
     required this.callId,
+    required this.conversationId,
+    required this.rawResult,
     required this.loading,
   });
 
   final String toolName;
   final String callId;
+  final String conversationId;
+  final String? rawResult;
   final bool loading;
 
   @override
@@ -37,11 +44,33 @@ class PluginToolResultEntry extends StatelessWidget {
     final tool = match.tool;
     final l = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
+    final chat = context.read<ChatService?>();
+    final index = pluginMessageIndexForCall(
+      chat?.getMessages(conversationId) ?? const [],
+      callId,
+    );
+    final params = pluginParamsFromResult(rawResult);
+    final pageContext = PluginPageContext(
+      conversationId: conversationId,
+      conversationTitle: chat?.getConversation(conversationId)?.title ?? '',
+      callId: callId,
+      messageIndex: index,
+      params: params,
+      locale: Localizations.localeOf(context).toLanguageTag(),
+    );
+    final anchorLabel = pluginAnchorLabel(index);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () => _open(context, provider!, summary: summary, tool: tool),
+        onTap: () => _open(
+          context,
+          provider!,
+          summary: summary,
+          tool: tool,
+          pageContext: pageContext,
+          anchorLabel: anchorLabel,
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
           child: Row(
@@ -78,6 +107,8 @@ class PluginToolResultEntry extends StatelessWidget {
     PluginProvider provider, {
     required PluginSummary summary,
     required PluginToolSpec tool,
+    required PluginPageContext pageContext,
+    required String anchorLabel,
   }) async {
     final page = tool.page;
     if (page == null || page.isEmpty) return;
@@ -88,13 +119,15 @@ class PluginToolResultEntry extends StatelessWidget {
           pluginId: summary.id,
           instanceId: callId,
           pluginName: summary.name,
-          anchorLabel: '工具调用',
+          anchorLabel: anchorLabel,
           page: page,
+          params: pageContext.params,
+          context: pageContext,
         ),
       );
       return;
     }
-    final ready = await provider.preparePageInstance(key);
+    final ready = await provider.preparePageInstance(key, context: pageContext);
     if (!context.mounted || !ready) return;
     await Navigator.of(context).push<void>(
       pluginWorkspaceRoute(
@@ -103,7 +136,7 @@ class PluginToolResultEntry extends StatelessWidget {
         title: (tool.card?.title.isNotEmpty ?? false)
             ? tool.card!.title
             : summary.name,
-        prepare: () => provider.preparePageInstance(key),
+        prepare: () => provider.preparePageInstance(key, context: pageContext),
       ),
     );
   }

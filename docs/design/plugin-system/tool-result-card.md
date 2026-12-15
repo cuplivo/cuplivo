@@ -43,7 +43,27 @@
 **宿主不计算黑/白数量，不拼对局文案，不改轮到谁**；任何在宿主里现算的展示数字都算越界。
 `line` 也是工具返回的字段，不是宿主写的。
 
+## 页面上下文
+
+页面用 `cuplivo.context()` 读取这次结果，返回：
+
+```json
+{
+  "conversationId": "c1",
+  "conversationTitle": "周末下棋",
+  "anchor": {"callId": "call-42", "messageIndex": 12},
+  "params": {"black": 34, "white": 30, "turn": "black", "line": "这步我压住了你的右翼。"},
+  "locale": "zh-Hans"
+}
+```
+
+- `params` 就是工具结果的 JSON 原文，宿主不裁剪、不加工。
+- `conversationTitle` 是标签，不是聊天正文；本能力不提供消息正文。
+- `messageIndex` 是宿主从会话消息列表里查到的 1-based 序号；查不到时 `anchor` 里不放这个字段，入口标题回退“工具调用”。
+- 页面只读；这一版不提供落子或其他写操作。
+
 ## 实例与生命周期
+
 
 - 一个 `callId` 一个页面实例：`plugin:<pluginId>:<callId>`。同一插件多次调用互不共享 runtime。
 - 工具结果被折叠、被历史分页移出构建窗口：卡片可以不在，页面不因此释放；关闭侧栏 tab/全屏页才释放。

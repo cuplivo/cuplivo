@@ -159,6 +159,7 @@ const String pluginWebShim = r'''
     },
     http: function (url, options) { return call('http', { url: url, options: options || {} }); },
     clock: function () { return call('clock', {}); },
+    context: function () { return call('context', {}); },
     llm: function (prompt, role) { return call('llm.generate', { prompt: prompt, role: role }); },
     providers: function (op) { return call('providers.list', { op: op }); },
     usage: function () { return call('usage.summary', {}); },

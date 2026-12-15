@@ -7208,6 +7208,8 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               PluginToolResultEntry(
                 toolName: widget.part.toolName,
                 callId: widget.part.id,
+                conversationId: widget.conversationId,
+                rawResult: widget.part.content,
                 loading: widget.part.loading,
               ),
             ],
@@ -7666,6 +7668,8 @@ class _ToolCallItemState extends State<_ToolCallItem> {
             PluginToolResultEntry(
               toolName: widget.part.toolName,
               callId: widget.part.id,
+              conversationId: widget.conversationId,
+              rawResult: widget.part.content,
               loading: widget.part.loading || isPendingApproval,
             ),
             // Show image thumbnails if available

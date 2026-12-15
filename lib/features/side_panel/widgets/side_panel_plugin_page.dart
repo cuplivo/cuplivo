@@ -64,7 +64,10 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
       setState(() => _failed = true);
       return;
     }
-    final ok = await provider.preparePageInstance(_key);
+    final ok = await provider.preparePageInstance(
+      _key,
+      context: widget.tab.context,
+    );
     if (!mounted) return;
     if (!ok) {
       setState(() => _failed = true);

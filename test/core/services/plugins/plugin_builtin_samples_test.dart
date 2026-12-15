@@ -31,6 +31,7 @@ void main() {
     'cpl-hello',
     'cpl-mini-phone',
     'cpl-new-words',
+    'cpl-othello',
     'cpl-token-ratio',
   ]) {
     group(id, () {
@@ -103,8 +104,18 @@ void main() {
     });
   }
 
-  test('the token-ratio page asks the host instead of being fed globals', () {
-    // The Lua-era panel was handed `__CUPLIVO_LEDGER__` in the HTML. Under the
+  test('the Othello page reads its score and line from context, not constants', () {
+    final page = File(
+      p.join(root.path, 'cpl-othello', 'ui', 'index.html'),
+    ).readAsStringSync();
+    expect(page, contains('cuplivo.context()'));
+    // The mock's 34/30 and line are tool-result data, not page literals.
+    expect(page, isNot(contains('"black":34')));
+    expect(page, isNot(contains('"white":30')));
+    expect(page, isNot(contains('这步我压住了你的右翼')));
+  });
+
+  test('the token-ratio page asks the host instead of being fed globals', () {    // The Lua-era panel was handed `__CUPLIVO_LEDGER__` in the HTML. Under the
     // web runtime the page reads through the bridge, which is the whole point of
     // the pivot — a page that still expects injected globals would show zeroes.
     final page = File(

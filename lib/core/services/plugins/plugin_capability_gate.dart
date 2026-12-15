@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'plugin_data_store.dart';
 import 'plugin_display_metrics.dart';
 import 'plugin_manifest.dart';
+import 'plugin_page_context.dart';
 
 /// One host call a plugin may make.
 typedef PluginCallHandler =
@@ -43,6 +44,7 @@ class PluginCapabilityGate {
     this.openPanel,
     this.locale,
     this.applyTheme,
+    this.pageContext,
     this.grantedCapabilities,
   }) : _log = log ?? debugPrint;
 
@@ -64,6 +66,11 @@ class PluginCapabilityGate {
   final PluginManifest manifest;
   final PluginDataStore store;
   final void Function(String message) _log;
+
+  /// The page's own read-only context. Null for a page that is not anchored to
+  /// a conversation/tool call; `cuplivo.context()` then returns an empty map
+  /// rather than invented values.
+  final PluginPageContext? Function()? pageContext;
 
   /// Asks the model behind one of the plugin's declared roles. Injected
   /// because the gate must not know how a request is made — and because a test
@@ -119,6 +126,12 @@ class PluginCapabilityGate {
           // page that draws text needs both at the same moment.
           'locale': locale?.call() ?? 'en',
         },
+      };
+    }),
+    'context': PluginOperation(null, (payload) async {
+      return <String, Object?>{
+        'ok': true,
+        'result': pageContext?.call()?.toJson() ?? const <String, Object?>{},
       };
     }),
     'store': PluginOperation(PluginCapabilities.storage, _storeCall),

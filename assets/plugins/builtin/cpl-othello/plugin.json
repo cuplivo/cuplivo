@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "cpl-othello",
+  "name": {
+    "zh": "黑白棋",
+    "en": "Othello"
+  },
+  "description": {
+    "zh": "工具结果里的黑白棋比分与台词，在侧栏或全屏页里只读展示",
+    "en": "Show the Othello score and line from a tool result, read-only"
+  },
+  "version": "0.1.0",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "ui": "ui/index.html",
+  "icon": "icon.svg",
+  "capabilities": [
+    "tools",
+    "panel"
+  ],
+  "tools": [
+    {
+      "name": "board",
+      "description": "Open the current black-and-white board.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "card": {
+        "title": "打开棋盘",
+        "subtitle": "查看这一局的比分",
+        "open": "side-panel"
+      },
+      "page": "ui/index.html"
+    }
+  ]
+}

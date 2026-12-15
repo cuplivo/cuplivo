@@ -813,7 +813,7 @@ class PluginProvider extends ChangeNotifier {
       // the panel is the moment its numbers have to be current.
       if (open) unawaited(_client?.panelOpened(pluginId));
     };
-    PluginWebHostState.onPageDropped = (pluginId) => _client?.stop(pluginId);
+    PluginWebHostState.onPageDropped = (key) => _client?.stopInstance(key);
     PluginThemeStore.instance = _themeStore;
     PluginWebHostState.onThemeChanged = (tokens) {
       _themeTokens = tokens;
@@ -824,21 +824,21 @@ class PluginProvider extends ChangeNotifier {
       catalog: catalog,
       storeRoot: (pluginId) =>
           p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
-      mountView: (pluginId) async {
+      mountView: (key) async {
         final host = PluginWebHostState.instance;
         if (host == null) {
           // ignore: avoid_print
-          debugPrint('plugin: no host attached when $pluginId asked');
+          debugPrint('plugin: no host attached when ${key.id} asked');
           throw PluginHostException(
             PluginHostErrorCode.failed,
             'plugin pages need a mounted host',
           );
         }
-        return host.viewFor(pluginId);
+        return host.viewForInstance(key);
       },
       // Drafts never enter the pool, so the host that mounted their throwaway
       // page is also the one that must forget it when the run ends.
-      unmountView: (pluginId) => PluginWebHostState.instance?.unmount(pluginId),
+      unmountView: (key) => PluginWebHostState.instance?.unmountInstance(key),
       complete: (pluginId, prompt, role) {
         final service = llm;
         if (service == null || role == null) return Future<String?>.value();

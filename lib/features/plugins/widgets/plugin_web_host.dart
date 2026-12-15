@@ -6,10 +6,11 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../../core/services/plugins/plugin_display_metrics.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../core/services/plugins/plugin_runtime_pool.dart';
+import '../../../core/services/plugins/plugin_web_runtime.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../utils/platform_utils.dart';
-import '../../../core/services/plugins/plugin_web_runtime.dart';
 
 /// The nine colours and the text scale a plugin's own page reads.
 ///
@@ -204,7 +205,10 @@ class PluginWebHost extends StatefulWidget {
 }
 
 class PluginWebHostState extends State<PluginWebHost> {
-  final _mounted = <String, _MountedPlugin>{};
+  /// The host owns the live page per instance. One plugin may have several
+  /// (sidebar tabs anchored to different messages); dropping one instance leaves
+  /// the sibling's page and runtime alone.
+  final _mounted = <PluginRuntimeKey, _MountedPlugin>{};
 
   /// The plugin whose page fills the window, or null.
   ///
@@ -230,10 +234,9 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// the user is looking at. Set by `PluginProvider`; null everywhere else.
   static void Function(String pluginId, bool open)? onPanelChanged;
 
-  /// Told when the platform took a page away, so the owner can forget the
-  /// runtime behind it. A dead engine cannot be revived in place, and asking
-  /// the pool for it again would hand back a page that answers nothing.
-  static void Function(String pluginId)? onPageDropped;
+  /// Told when one page instance is gone, so the owner can forget that runtime
+  /// and no other instance of the same plugin.
+  static void Function(PluginRuntimeKey key)? onPageDropped;
 
   /// Told when the app's colours changed, with the new values.
   ///
@@ -299,7 +302,7 @@ class PluginWebHostState extends State<PluginWebHost> {
     }
     // Mount now so the panel has something to show; a mount that fails shows
     // up in the slot, and the panel still needs a way back out.
-    final existed = _mounted.containsKey(pluginId);
+    final existed = _mounted.containsKey(PluginRuntimeKey.plugin(pluginId));
     if (kDebugMode) {
       debugPrint(
         'plugin host: opening panel $pluginId '
@@ -377,28 +380,36 @@ class PluginWebHostState extends State<PluginWebHost> {
     setState(() => _panelFrame = frame);
   }
 
-  /// The page for [pluginId], mounting one if there is none.
-  Future<PluginWebView> viewFor(String pluginId) async {
+  /// The page for [pluginId]'s default instance, mounting one if there is none.
+  Future<PluginWebView> viewFor(String pluginId) =>
+      viewForInstance(PluginRuntimeKey.plugin(pluginId));
+
+  /// The page for one instance. A side-panel tab passes a key whose instanceId
+  /// is its anchor; two keys of one plugin are two pages, not one.
+  Future<PluginWebView> viewForInstance(PluginRuntimeKey key) async {
     if (!widget._canMount) {
       throw PluginHostException(
         PluginHostErrorCode.failed,
         'this build has no plugin engine',
       );
     }
-    final existing = _mounted[pluginId];
-    if (existing != null) return _awaitReady(pluginId, existing);
+    final existing = _mounted[key];
+    if (existing != null) return _awaitReady(key, existing);
     final mounted = _MountedPlugin();
-    _mounted[pluginId] = mounted;
-    if (kDebugMode) debugPrint('plugin host: mounting $pluginId');
+    _mounted[key] = mounted;
+    if (kDebugMode) debugPrint('plugin host: mounting ${key.id}');
     setState(() {});
-    return _awaitReady(pluginId, mounted);
+    return _awaitReady(key, mounted);
   }
 
-  Future<PluginWebView> _awaitReady(String pluginId, _MountedPlugin mounted) {
+  Future<PluginWebView> _awaitReady(
+    PluginRuntimeKey key,
+    _MountedPlugin mounted,
+  ) {
     return mounted.ready.future.timeout(
       widget.mountTimeout,
       onTimeout: () {
-        unmount(pluginId);
+        unmountInstance(key);
         throw PluginHostException(
           PluginHostErrorCode.failed,
           'the plugin engine did not start within '
@@ -408,10 +419,13 @@ class PluginWebHostState extends State<PluginWebHost> {
     );
   }
 
-  /// The page died or the pool evicted it: drop it, so the next request mounts a
-  /// fresh engine rather than handing back a corpse.
-  void unmount(String pluginId) {
-    final mounted = _mounted.remove(pluginId);
+  /// The default instance for [pluginId], dropped when its page died.
+  void unmount(String pluginId) =>
+      unmountInstance(PluginRuntimeKey.plugin(pluginId));
+
+  /// Drops one page instance, leaving every other instance of the plugin alive.
+  void unmountInstance(PluginRuntimeKey key) {
+    final mounted = _mounted.remove(key);
     if (mounted == null) return;
     if (!mounted.ready.isCompleted) {
       // Anyone already waiting must hear about it; a dropped page that leaves
@@ -427,36 +441,45 @@ class PluginWebHostState extends State<PluginWebHost> {
     // The runtime behind this page is dead even though the panel may still be
     // open: forget it, then tell whoever is showing it. A panel that keeps
     // drawing this page would stay transparent forever.
-    _notifyDropped(pluginId);
+    _notifyDropped(key);
     // A pool that is shutting down disposes runtimes after the tree is gone;
     // there is nothing left to rebuild then, and setState would assert.
     // (`this.mounted`, because the local `mounted` above is the page.)
     if (this.mounted) setState(() {});
   }
 
-  /// Tells the two owners that the page behind [pluginId] is gone: the client,
-  /// which must forget the runtime, and a panel, which must ask for another.
-  void _notifyDropped(String pluginId) {
-    onPageDropped?.call(pluginId);
-    if (!_dropped.isClosed) _dropped.add(pluginId);
+  /// Tells the two owners that the page behind [key] is gone: the client, which
+  /// must forget that instance, and a panel, which must ask for another.
+  void _notifyDropped(PluginRuntimeKey key) {
+    onPageDropped?.call(key);
+    if (!_dropped.isClosed) _dropped.add(key.pluginId);
   }
 
   /// The same drop, from a test. The platform's own callbacks need an engine,
   /// and a widget test has none; what the panel does afterwards is the part
   /// worth pinning.
   @visibleForTesting
-  void debugDropPage(String pluginId) {
-    _mounted.remove(pluginId)?.view?.dispose();
-    _notifyDropped(pluginId);
+  void debugDropPage(String pluginId) =>
+      debugDropInstance(PluginRuntimeKey.plugin(pluginId));
+
+  @visibleForTesting
+  void debugDropInstance(PluginRuntimeKey key) {
+    _mounted.remove(key)?.view?.dispose();
+    _notifyDropped(key);
     if (mounted) setState(() {});
   }
 
+  /// Plugin ids with at least one mounted page.
   @visibleForTesting
-  Set<String> get mountedIds => _mounted.keys.toSet();
+  Set<String> get mountedIds =>
+      _mounted.keys.map((key) => key.pluginId).toSet();
+
+  @visibleForTesting
+  Set<PluginRuntimeKey> get mountedKeys => _mounted.keys.toSet();
 
   @override
   Widget build(BuildContext context) {
-    final panel = _panelId;
+    final panel = _panelId == null ? null : PluginRuntimeKey.plugin(_panelId!);
     // Chrome only while the panel fills the window: a confined panel sits
     // inside a page that draws its own app bar and its own way back.
     final chrome = panel != null && _panelFrame == null;
@@ -536,8 +559,8 @@ class PluginWebHostState extends State<PluginWebHost> {
 
   /// One plugin's page: one pixel while hidden, the panel's box while open.
   Widget _positionedPage(
-    MapEntry<String, _MountedPlugin> entry, {
-    required String? panel,
+    MapEntry<PluginRuntimeKey, _MountedPlugin> entry, {
+    required PluginRuntimeKey? panel,
   }) {
     final open = entry.key == panel;
     final frame = open ? _panelFrame : null;
@@ -568,37 +591,36 @@ class PluginWebHostState extends State<PluginWebHost> {
       onWebViewCreated: (controller) {
         final view = InAppWebViewPluginView(
           controller: controller,
-          onTerminated: () => unmount(entry.key),
-          onLog: (line) => debugPrint('plugin ${entry.key}: $line'),
+          onTerminated: () => unmountInstance(entry.key),
+          onLog: (line) => debugPrint('${entry.key.id}: $line'),
         );
         entry.value.markReady = view.markReady;
         entry.value.view = view;
         if (kDebugMode) {
-          debugPrint('plugin host: created ${entry.key}');
+          debugPrint('plugin host: created ${entry.key.id}');
         }
         if (entry.value.ready.isCompleted) {
           // The platform built a second view under us. The newest controller is
           // the live one, but completing `ready` twice is a crash — and whoever
           // is waiting already holds the old view.
-          debugPrint('plugin host: recreated ${entry.key}');
+          debugPrint('plugin host: recreated ${entry.key.id}');
           return;
         }
         entry.value.ready.complete(view);
       },
-      onWebContentProcessDidTerminate: (_) => unmount(entry.key),
+      onWebContentProcessDidTerminate: (_) => unmountInstance(entry.key),
       // The document is in place and its scripts have run: this is the only
       // safe moment to ask it to draw.
       onLoadStop: (_, url) {
         if (kDebugMode) {
-          debugPrint('plugin host: loaded ${entry.key} ($url)');
+          debugPrint('plugin host: loaded ${entry.key.id} ($url)');
         }
         entry.value.markReady?.call();
       },
       onConsoleMessage: (_, message) =>
-          debugPrint('plugin ${entry.key} console: ${message.message}'),
-      onReceivedError: (_, request, error) => debugPrint(
-        'plugin ${entry.key}: ${error.description} (${request.url})',
-      ),
+          debugPrint('${entry.key.id} console: ${message.message}'),
+      onReceivedError: (_, request, error) =>
+          debugPrint('${entry.key.id}: ${error.description} (${request.url})'),
     );
     // One wrapper chain in every state — 1 px, the panel's frame, or the whole
     // window. Only `Positioned`'s numbers change, so Flutter updates the

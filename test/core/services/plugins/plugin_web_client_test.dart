@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_events.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -365,14 +366,14 @@ void main() {
     }) => PluginWebClient(
       catalog: PluginCatalog(directory: catalogRoot),
       storeRoot: (_) => storeRoot.path,
-      mountView: (id) async {
-        mounted?.add(id);
+      mountView: (key) async {
+        mounted?.add(key.id);
         return view;
       },
       unmountView: dropped == null
           ? null
-          : (id) {
-              dropped.add(id);
+          : (key) {
+              dropped.add(key.id);
               view.disposed = true;
             },
     );
@@ -399,8 +400,8 @@ void main() {
 
       expect(source, 'root = Text(text="ok")');
       expect(view.documents.single, contains("connect-src 'none'"));
-      expect(mounted, ['draft:d-1234abcd']);
-      expect(dropped, ['draft:d-1234abcd']);
+      expect(mounted, ['plugin:draft:d-1234abcd:draft']);
+      expect(dropped, ['plugin:draft:d-1234abcd:draft']);
       expect(view.disposed, isTrue);
     });
 
@@ -424,7 +425,7 @@ void main() {
       );
 
       // The kill, not just the wait: the page went away with the future.
-      expect(dropped, ['draft:d-1234abcd']);
+      expect(dropped, ['plugin:draft:d-1234abcd:draft']);
       expect(view.disposed, isTrue);
     });
 
@@ -448,7 +449,7 @@ void main() {
       expect(source, isEmpty);
       expect(view.scripts, isEmpty, reason: 'a page draws itself');
       expect(view.documents.single, contains('<p>hi</p>'));
-      expect(dropped, ['draft:d-1234abcd']);
+      expect(dropped, ['plugin:draft:d-1234abcd:draft']);
     });
 
     test('a text-scale/theme update is one evaluate, not a reload', () async {
@@ -486,6 +487,80 @@ void main() {
       expect(view.documents, hasLength(1), reason: 'no loadDocument');
       expect(view.scripts, hasLength(scriptsBefore + 1));
       expect(view.scripts.last, contains('--cpl-text-scale:1.250'));
+    });
+
+    test('two instances of one plugin are independent', () async {
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-pair'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-pair',
+          'name': 'Pair',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': <String>[],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"ok\\")"; }',
+      );
+
+      final views = <PluginRuntimeKey, FakeWebView>{};
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => storeRoot.path,
+        mountView: (key) async {
+          final view = FakeWebView();
+          answerWith(view, 'root = Text(text="ok")');
+          views[key] = view;
+          return view;
+        },
+      );
+      final first = PluginRuntimeKey(
+        pluginId: 'cpl-pair',
+        instanceId: 'message:m1',
+      );
+      final second = PluginRuntimeKey(
+        pluginId: 'cpl-pair',
+        instanceId: 'message:m2',
+      );
+
+      await client.renderInstance(first);
+      await client.renderInstance(second);
+      expect(views, hasLength(2));
+      expect(views[first]!.documents, hasLength(1));
+      expect(views[second]!.documents, hasLength(1));
+
+      // Theme is a broadcast: both pages get one evaluate, neither reloads.
+      final firstScripts = views[first]!.scripts.length;
+      final secondScripts = views[second]!.scripts.length;
+      await client.updateTheme(<String, String>{'--cpl-bg': '#ffffff'});
+      expect(views[first]!.scripts, hasLength(firstScripts + 1));
+      expect(views[second]!.scripts, hasLength(secondScripts + 1));
+      expect(views[first]!.documents, hasLength(1));
+      expect(views[second]!.documents, hasLength(1));
+
+      // Panel visibility is instance-scoped: opening A must not evaluate B.
+      final firstBefore = views[first]!.scripts.length;
+      final secondBefore = views[second]!.scripts.length;
+      await client.panelOpenedInstance(first);
+      expect(views[first]!.scripts, hasLength(firstBefore + 1));
+      expect(views[second]!.scripts, hasLength(secondBefore));
+
+      // Closing A releases A only; B still renders without a reload.
+      await client.stopInstance(first);
+      expect(client.runtimeForKey(first), isNull);
+      expect(client.runtimeForKey(second), isNotNull);
+      expect(views[first]!.disposed, isTrue);
+      expect(views[second]!.disposed, isFalse);
+      final secondAfter = views[second]!.scripts.length;
+      await client.renderInstance(second);
+      expect(views[second]!.scripts.length, greaterThan(secondAfter));
+      expect(views[second]!.documents, hasLength(1));
     });
 
     test('a capability the dry run did not grant is refused', () async {

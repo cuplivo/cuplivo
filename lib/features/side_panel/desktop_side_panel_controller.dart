@@ -45,6 +45,10 @@ class DesktopSidePanelController extends ChangeNotifier {
   FocusScopeNode? _focusScope;
   String? persistenceError;
   Future<void> _writes = Future<void>.value();
+
+  /// Called when a plugin tab is closed, so its page instance — and no sibling
+  /// instance — is released.
+  void Function(PluginTab tab)? onPluginTabClosed;
   Future<void> _closingPreviews = Future<void>.value();
   final _pendingClose = <PreviewTab>{};
   String? _lastSavedTabs;
@@ -155,6 +159,26 @@ class DesktopSidePanelController extends ChangeNotifier {
       return WebTab(
         browserTabId: row['browserTabId'] as String,
         browser: browser,
+      );
+    }
+    if (row['kind'] == 'plugin' &&
+        row['pluginId'] is String &&
+        row['instanceId'] is String &&
+        row['page'] is String) {
+      final params = row['params'];
+      return PluginTab(
+        pluginId: row['pluginId'] as String,
+        instanceId: row['instanceId'] as String,
+        pluginName: row['pluginName'] is String
+            ? row['pluginName'] as String
+            : '',
+        anchorLabel: row['anchorLabel'] is String
+            ? row['anchorLabel'] as String
+            : '',
+        page: row['page'] as String,
+        params: params is Map
+            ? Map<String, Object?>.from(params)
+            : const <String, Object?>{},
       );
     }
     if (row['kind'] == 'preview' &&
@@ -304,6 +328,19 @@ class DesktopSidePanelController extends ChangeNotifier {
     open(tabId: tab.id);
   }
 
+  /// Opens one plugin page as a side-panel tab. A second call for the same
+  /// instance focuses it; a different [PluginTab.instanceId] is a new tab.
+  void openPluginTab(PluginTab tab) {
+    final list = _resources.putIfAbsent(_conversationId, () => []);
+    final index = list.indexWhere((item) => item.id == tab.id);
+    if (index < 0) {
+      list.add(tab);
+    } else {
+      list[index] = tab;
+    }
+    open(tabId: tab.id);
+  }
+
   void openPreview(
     String path, {
     String source = 'workspace',
@@ -394,6 +431,9 @@ class DesktopSidePanelController extends ChangeNotifier {
     if (history.length > 10) history.removeAt(0);
     final selected = activeTabId(_conversationId) == id;
     list.removeAt(index);
+    if (tab is PluginTab) {
+      onPluginTabClosed?.call(tab);
+    }
     if (selected || list.isEmpty) {
       _activate(index > 0 && list.isNotEmpty ? list[index - 1].id : 'files');
     }

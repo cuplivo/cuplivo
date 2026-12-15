@@ -215,7 +215,12 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// A panel is the same document as the slot runtime, made visible
   /// (round U-Panel-Surface): nothing reloads, nothing is evaluated twice, and
   /// state the user built up in the panel is still there when it closes.
-  String? _panelId;
+  /// The page that fills the window, or null.
+  ///
+  /// A panel is the same document as the slot runtime, made visible
+  /// (round U-Panel-Surface): nothing reloads, nothing is evaluated twice, and
+  /// state the user built up in the panel is still there when it closes.
+  PluginRuntimeKey? _panelKey;
 
   /// What the bar above a full-window panel says. The desktop pane draws its
   /// own app bar, so this is only read where the host draws chrome.
@@ -233,6 +238,10 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// Told when a panel opens or closes, so the runtime pool can pin the page
   /// the user is looking at. Set by `PluginProvider`; null everywhere else.
   static void Function(String pluginId, bool open)? onPanelChanged;
+
+  /// The instance-scoped version of [onPanelChanged]. A side-panel tab pins its
+  /// own page, not every page of the plugin.
+  static void Function(PluginRuntimeKey key, bool open)? onInstancePanelChanged;
 
   /// Told when one page instance is gone, so the owner can forget that runtime
   /// and no other instance of the same plugin.
@@ -290,41 +299,57 @@ class PluginWebHostState extends State<PluginWebHost> {
     super.dispose();
   }
 
-  /// Shows [pluginId]'s page full screen. The page is mounted if needed.
-  Future<void> openPanel(String pluginId, {String? title}) async {
+  /// Shows [pluginId]'s default page full screen. The page is mounted if needed.
+  Future<void> openPanel(String pluginId, {String? title}) =>
+      openPanelInstance(PluginRuntimeKey.plugin(pluginId), title: title);
+
+  /// Shows one page instance full screen (or in a measured frame). A side-panel
+  /// tab passes its own key; the page is the same document, pinned per instance.
+  Future<void> openPanelInstance(PluginRuntimeKey key, {String? title}) async {
     if (!widget._canMount) {
       // Still a panel state change, so the pool pin and the way back are
       // exercised even where no engine exists.
-      setState(() => _panelId = pluginId);
-      setState(() => _panelTitle = title);
-      onPanelChanged?.call(pluginId, true);
+      setState(() {
+        _panelKey = key;
+        _panelTitle = title;
+      });
+      if (key.instanceId == 'default') {
+        onPanelChanged?.call(key.pluginId, true);
+      }
+      onInstancePanelChanged?.call(key, true);
       return;
     }
     // Mount now so the panel has something to show; a mount that fails shows
     // up in the slot, and the panel still needs a way back out.
-    final existed = _mounted.containsKey(PluginRuntimeKey.plugin(pluginId));
+    final existed = _mounted.containsKey(key);
     if (kDebugMode) {
       debugPrint(
-        'plugin host: opening panel $pluginId '
+        'plugin host: opening panel ${key.id} '
         '(${existed ? 'already mounted' : 'first open'})',
       );
     }
-    unawaited(viewFor(pluginId).then<void>((_) {}, onError: (Object _) {}));
+    unawaited(viewForInstance(key).then<void>((_) {}, onError: (Object _) {}));
     setState(() {
-      _panelId = pluginId;
+      _panelKey = key;
       _panelTitle = title;
     });
-    onPanelChanged?.call(pluginId, true);
+    if (key.instanceId == 'default') {
+      onPanelChanged?.call(key.pluginId, true);
+    }
+    onInstancePanelChanged?.call(key, true);
   }
 
   void closePanel() {
-    final id = _panelId;
-    if (id == null) return;
+    final key = _panelKey;
+    if (key == null) return;
     setState(() {
-      _panelId = null;
+      _panelKey = null;
       _panelTitle = null;
     });
-    onPanelChanged?.call(id, false);
+    if (key.instanceId == 'default') {
+      onPanelChanged?.call(key.pluginId, false);
+    }
+    onInstancePanelChanged?.call(key, false);
   }
 
   /// Closes the panel from a page that is being torn down.
@@ -335,15 +360,19 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// the host keeps a panel id and a frame — the plugin's WebView then stays on
   /// top of whatever screen replaced the settings.
   void dropPanel(String pluginId) {
-    if (_panelId != pluginId) {
+    final key = _panelKey;
+    if (key == null || key.pluginId != pluginId) {
       if (_panelFrame != null) _panelFrame = null;
       _scheduleRebuild();
       return;
     }
-    _panelId = null;
+    _panelKey = null;
     _panelTitle = null;
     _panelFrame = null;
-    onPanelChanged?.call(pluginId, false);
+    if (key.instanceId == 'default') {
+      onPanelChanged?.call(pluginId, false);
+    }
+    onInstancePanelChanged?.call(key, false);
     _scheduleRebuild();
   }
 
@@ -360,10 +389,13 @@ class PluginWebHostState extends State<PluginWebHost> {
     });
   }
 
-  bool get panelOpen => _panelId != null;
+  bool get panelOpen => _panelKey != null;
 
   /// The plugin whose page is showing, if any.
-  String? get panelId => _panelId;
+  String? get panelId => _panelKey?.pluginId;
+
+  /// The exact page instance on screen, if any.
+  PluginRuntimeKey? get panelKey => _panelKey;
 
   /// The box the panel is confined to, in this stack's coordinates; null when
   /// it fills the window.
@@ -479,7 +511,7 @@ class PluginWebHostState extends State<PluginWebHost> {
 
   @override
   Widget build(BuildContext context) {
-    final panel = _panelId == null ? null : PluginRuntimeKey.plugin(_panelId!);
+    final panel = _panelKey;
     // Chrome only while the panel fills the window: a confined panel sits
     // inside a page that draws its own app bar and its own way back.
     final chrome = panel != null && _panelFrame == null;

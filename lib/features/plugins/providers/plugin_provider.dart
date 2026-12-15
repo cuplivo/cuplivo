@@ -9,8 +9,10 @@ import 'package:path/path.dart' as p;
 import '../../../core/services/plugins/plugin_catalog.dart';
 import '../../../core/services/plugins/plugin_drafts.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_web_client.dart';
 import '../widgets/plugin_web_host.dart';
+import '../../side_panel/desktop_side_panel_controller.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_data_store.dart';
 import '../../../core/services/plugins/plugin_events.dart';
@@ -284,7 +286,13 @@ class PluginProvider extends ChangeNotifier {
   /// the list before any slot drew would otherwise show an empty document.
   /// False means the page could not start; the caller says so instead of
   /// leaving a black rectangle on screen.
-  Future<bool> preparePage(String pluginId) async {
+  Future<bool> preparePage(String pluginId) =>
+      preparePageInstance(PluginRuntimeKey.plugin(pluginId));
+
+  /// Prepares one page instance. A side-panel tab passes the key derived from
+  /// its tool call; the document is the plugin's own page, but the runtime is
+  /// that tab's alone.
+  Future<bool> preparePageInstance(PluginRuntimeKey key) async {
     try {
       await _prepare();
     } catch (error) {
@@ -294,13 +302,18 @@ class PluginProvider extends ChangeNotifier {
     final client = _client;
     if (client == null) return false;
     try {
-      await client.prepare(pluginId);
+      await client.prepareInstance(key);
       return true;
     } catch (error) {
-      debugPrint('plugin: $pluginId has no page to show: $error');
+      debugPrint('plugin: ${key.id} has no page to show: $error');
       return false;
     }
   }
+
+  /// Whether this exact page instance still has a runtime. A side-panel body
+  /// uses it to tell "loading" apart from "released".
+  bool isPageLive(PluginRuntimeKey key) =>
+      _client?.isLiveInstance(key) ?? false;
 
   /// Opens [pluginId]'s page in the host overlay, preparing it first. This is
   /// the mobile path; the desktop settings pane frames the same page instead
@@ -813,7 +826,13 @@ class PluginProvider extends ChangeNotifier {
       // the panel is the moment its numbers have to be current.
       if (open) unawaited(_client?.panelOpened(pluginId));
     };
+    PluginWebHostState.onInstancePanelChanged = (key, open) {
+      _client?.setPanelOpenInstance(key, open);
+      if (open) unawaited(_client?.panelOpenedInstance(key));
+    };
     PluginWebHostState.onPageDropped = (key) => _client?.stopInstance(key);
+    DesktopSidePanelController.instance.onPluginTabClosed = (tab) =>
+        _client?.stopInstance(tab.runtimeKey);
     PluginThemeStore.instance = _themeStore;
     PluginWebHostState.onThemeChanged = (tokens) {
       _themeTokens = tokens;

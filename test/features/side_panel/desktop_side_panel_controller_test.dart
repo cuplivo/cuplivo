@@ -89,6 +89,39 @@ void main() {
     panel.dispose();
     service.dispose();
   });
+  test('a plugin tab is a closable resource bound to one call', () {
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..setContext(conversationId: 'c1', topicsOnRight: false);
+    final tab = PluginTab(
+      pluginId: 'cpl-checkers',
+      instanceId: 'call-42',
+      pluginName: '黑白棋',
+      anchorLabel: '第 12 条消息',
+      page: 'ui/index.html',
+    );
+    PluginTab? closed;
+    panel.onPluginTabClosed = (value) => closed = value;
+
+    panel.openPluginTab(tab);
+
+    expect(panel.isOpen, isTrue);
+    expect(panel.activeTab, isA<PluginTab>());
+    expect(panel.activeTab.id, 'plugin:cpl-checkers:call-42');
+    expect(panel.activeTab.kind, SidePanelTabKind.plugin);
+    expect((panel.activeTab as PluginTab).anchorLabel, '第 12 条消息');
+
+    expect(panel.closeTab(tab.id), isTrue);
+    expect(closed, tab);
+    expect(panel.tabs.whereType<PluginTab>(), isEmpty);
+
+    panel.dispose();
+    service.dispose();
+  });
+
   test(
     'closing during a pending new web request does not reopen the panel',
     () async {

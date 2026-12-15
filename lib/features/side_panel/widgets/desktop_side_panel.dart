@@ -28,6 +28,7 @@ import '../../workspace/widgets/desktop_workspace_bar.dart';
 import '../desktop_side_panel_controller.dart';
 import 'side_panel_browser.dart';
 import 'side_panel_file_preview.dart';
+import 'side_panel_plugin_page.dart';
 import 'side_panel_menu.dart';
 import 'side_panel_tab_bar.dart';
 
@@ -514,6 +515,8 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
                 tab: active,
                 controller: _controller,
               ),
+        if (active is PluginTab)
+          SidePanelPluginPage(key: ValueKey(active.id), tab: active),
       ],
     );
   }

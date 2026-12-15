@@ -9,7 +9,7 @@
     "zh": "工具结果里的黑白棋比分与台词，在侧栏或全屏页里只读展示",
     "en": "Show the Othello score and line from a tool result, read-only"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -17,7 +17,8 @@
   "icon": "icon.svg",
   "capabilities": [
     "tools",
-    "panel"
+    "panel",
+    "storage"
   ],
   "tools": [
     {

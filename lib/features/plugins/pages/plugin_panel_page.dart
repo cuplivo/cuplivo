@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
@@ -18,10 +19,12 @@ Route<void> pluginWorkspaceRoute({
   required String pluginId,
   required String title,
   required Future<bool> Function() prepare,
+  PluginRuntimeKey? instanceKey,
 }) {
   return MaterialPageRoute<void>(
     builder: (routeContext) => PluginPanelPage(
       pluginId: pluginId,
+      instanceKey: instanceKey,
       title: title,
       onClose: () => Navigator.of(routeContext).pop(),
       prepare: prepare,
@@ -52,12 +55,14 @@ class PluginPanelPage extends StatefulWidget {
   const PluginPanelPage({
     super.key,
     required this.pluginId,
+    this.instanceKey,
     required this.title,
     required this.onClose,
     required this.prepare,
   });
 
   final String pluginId;
+  final PluginRuntimeKey? instanceKey;
   final String title;
 
   /// Back. The pane that owns this page decides how it goes away, because on
@@ -77,6 +82,8 @@ class PluginPanelPage extends StatefulWidget {
 
 class _PluginPanelPageState extends State<PluginPanelPage> {
   final _frameKey = GlobalKey();
+  PluginRuntimeKey get _key =>
+      widget.instanceKey ?? PluginRuntimeKey.plugin(widget.pluginId);
   bool _started = false;
   PluginProvider? _panelProvider;
   void Function(String pluginId)? _closeCallback;
@@ -128,7 +135,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     // page is on screen, and a close that waits for the next frame is one that
     // never happens when the pane is replaced mid-build: the WebView then stays
     // over the chat with whatever state it was showing.
-    PluginWebHostState.instance?.dropPanel(widget.pluginId);
+    PluginWebHostState.instance?.dropPanelInstance(_key);
     super.dispose();
   }
 
@@ -154,7 +161,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
       return;
     }
     if (_visible) {
-      PluginWebHostState.instance?.openPanel(widget.pluginId);
+      PluginWebHostState.instance?.openPanelInstance(_key);
     }
     if (mounted) setState(() => _ready = true);
   }
@@ -181,7 +188,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     _visible = visible;
     final host = PluginWebHostState.instance;
     if (!visible) {
-      host?.dropPanel(widget.pluginId);
+      host?.dropPanelInstance(_key);
       return;
     }
     if (!_ready) return;
@@ -190,7 +197,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _reportFrame();
-      PluginWebHostState.instance?.openPanel(widget.pluginId);
+      PluginWebHostState.instance?.openPanelInstance(_key);
     });
   }
 

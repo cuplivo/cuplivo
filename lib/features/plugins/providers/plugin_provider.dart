@@ -200,6 +200,22 @@ class PluginProvider extends ChangeNotifier {
     return null;
   }
 
+  /// The plugin tool whose qualified function name is [functionName], and the
+  /// summary that owns it. A tool without a `card` is still returned: the
+  /// caller decides whether it draws an entry.
+  ({PluginSummary summary, PluginToolSpec tool})? toolForFunction(
+    String functionName,
+  ) {
+    for (final summary in installed) {
+      for (final tool in summary.tools) {
+        if (pluginFunctionName(summary.id, tool.name) == functionName) {
+          return (summary: summary, tool: tool);
+        }
+      }
+    }
+    return null;
+  }
+
   /// The host, prepared — a slot that renders on first tap cannot wait for
   /// a page to have warmed it up.
   Future<PluginRenderer> renderer() async {

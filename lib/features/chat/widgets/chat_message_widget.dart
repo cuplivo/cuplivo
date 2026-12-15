@@ -135,7 +135,9 @@ import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
 import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../plugins/providers/plugin_provider.dart';
 import '../../plugins/widgets/plugin_install_tool_card.dart';
+import '../../plugins/widgets/plugin_tool_result_entry.dart';
 import '../../plugins/widgets/plugin_selection_action.dart';
 
 @visibleForTesting
@@ -7185,7 +7187,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     final Widget? content =
         (summaryContent == null &&
             imageThumbnails == null &&
-            !(isPendingApproval && !isWorkspace))
+            !(isPendingApproval && !isWorkspace) &&
+            (widget.part.loading ||
+                context
+                        .watch<PluginProvider?>()
+                        ?.toolForFunction(widget.part.toolName)
+                        ?.tool
+                        .card ==
+                    null))
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7196,6 +7205,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               if (summaryContent != null && imageThumbnails != null)
                 const SizedBox(height: 8),
               if (imageThumbnails != null) imageThumbnails,
+              PluginToolResultEntry(
+                toolName: widget.part.toolName,
+                callId: widget.part.id,
+                loading: widget.part.loading,
+              ),
             ],
           );
 
@@ -7649,6 +7663,11 @@ class _ToolCallItemState extends State<_ToolCallItem> {
             ],
             if (!isWorkspace && isPendingApproval)
               SwitchToFullAccess(conversationId: widget.conversationId),
+            PluginToolResultEntry(
+              toolName: widget.part.toolName,
+              callId: widget.part.id,
+              loading: widget.part.loading || isPendingApproval,
+            ),
             // Show image thumbnails if available
             if (hasImages) ...[
               const SizedBox(height: 10),

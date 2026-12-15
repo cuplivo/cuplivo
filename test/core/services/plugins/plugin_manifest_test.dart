@@ -37,6 +37,47 @@ void main() {
     );
   });
 
+  test('a tool card needs a page and only opens a side panel', () {
+    final json = validJson();
+    json['tools'] = [
+      {
+        'name': 'new_game',
+        'description': 'Start a game',
+        'parameters': {'type': 'object', 'properties': {}},
+        'card': {'title': '黑白棋', 'subtitle': '轮到你', 'open': 'side-panel'},
+        'page': 'ui/index.html',
+      },
+    ];
+    final manifest = PluginManifest.fromJson(json);
+    final tool = manifest.tools.single;
+    expect(tool.card?.title, '黑白棋');
+    expect(tool.card?.subtitle, '轮到你');
+    expect(tool.page, 'ui/index.html');
+
+    final noPage = validJson();
+    noPage['tools'] = [
+      {
+        'name': 'new_game',
+        'description': 'Start a game',
+        'parameters': {'type': 'object', 'properties': {}},
+        'card': {'title': '黑白棋', 'open': 'side-panel'},
+      },
+    ];
+    expect(() => PluginManifest.fromJson(noPage), throwsFormatException);
+
+    final badOpen = validJson();
+    badOpen['tools'] = [
+      {
+        'name': 'new_game',
+        'description': 'Start a game',
+        'parameters': {'type': 'object', 'properties': {}},
+        'card': {'title': '黑白棋', 'open': 'window'},
+        'page': 'ui/index.html',
+      },
+    ];
+    expect(() => PluginManifest.fromJson(badOpen), throwsFormatException);
+  });
+
   test('rejects dot-dot ids and unsafe entries', () {
     final badId = validJson()..['id'] = 'dev..evil';
     expect(() => PluginManifest.fromJson(badId), throwsFormatException);

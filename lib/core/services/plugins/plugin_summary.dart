@@ -25,6 +25,7 @@ class PluginSummary {
     this.capabilities = const <String>[],
     this.slots = const <String>[],
     this.actions = const <PluginActionSpec>[],
+    this.tools = const <PluginToolSpec>[],
     this.version,
     this.updateVersion,
     this.modified = false,
@@ -83,6 +84,9 @@ class PluginSummary {
   /// reading the manifest again.
   final List<PluginActionSpec> actions;
 
+  /// Tools the manifest declares, including the optional result-card shape.
+  final List<PluginToolSpec> tools;
+
   /// The version this device has, as the install record knows it.
   final String? version;
 
@@ -113,6 +117,7 @@ class PluginSummary {
     capabilities: capabilities,
     slots: slots,
     actions: actions,
+    tools: tools,
     version: version,
     updateVersion: updateVersion,
     modified: modified ?? this.modified,
@@ -135,6 +140,7 @@ class PluginSummary {
     return PluginSummary(
       slots: manifest?.slots.map((spec) => spec.slot).toList() ?? const [],
       actions: _selectionActionsOf(manifest),
+      tools: manifest?.tools ?? const <PluginToolSpec>[],
       version: version ?? manifest?.version,
       updateVersion: updateVersion,
       modified: modified,
@@ -181,6 +187,7 @@ class PluginSummary {
       hasPanel: manifest.ui.isNotEmpty,
       capabilities: manifest.capabilities.toList(),
       actions: _selectionActionsOf(manifest),
+      tools: manifest.tools,
       slotRefreshSeconds: {
         for (final slot in manifest.slots)
           if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,

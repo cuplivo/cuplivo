@@ -359,9 +359,13 @@ class PluginWebHostState extends State<PluginWebHost> {
   /// pane hosting the page is replaced mid-build, the callback never runs and
   /// the host keeps a panel id and a frame — the plugin's WebView then stays on
   /// top of whatever screen replaced the settings.
-  void dropPanel(String pluginId) {
-    final key = _panelKey;
-    if (key == null || key.pluginId != pluginId) {
+  void dropPanel(String pluginId) =>
+      dropPanelInstance(PluginRuntimeKey.plugin(pluginId));
+
+  /// Closes the panel only when the exact instance is the one showing.
+  void dropPanelInstance(PluginRuntimeKey key) {
+    final current = _panelKey;
+    if (current != key) {
       if (_panelFrame != null) _panelFrame = null;
       _scheduleRebuild();
       return;
@@ -370,7 +374,7 @@ class PluginWebHostState extends State<PluginWebHost> {
     _panelTitle = null;
     _panelFrame = null;
     if (key.instanceId == 'default') {
-      onPanelChanged?.call(pluginId, false);
+      onPanelChanged?.call(key.pluginId, false);
     }
     onInstancePanelChanged?.call(key, false);
     _scheduleRebuild();

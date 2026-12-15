@@ -30,6 +30,7 @@ U2（安装授权卡）与 U4（面板/WebView 页面）只是过目，没有选
 | [`implementation-plan.md`](implementation-plan.md) | P0 移植计划：逐文件处置、`desktop_tab` 陷阱、依赖与二进制、7 处自相矛盾、测试缺口、顺序 | 待批 |
 | [`events-and-refresh.md`](events-and-refresh.md) | 事件白名单、攒批投递、invalidate 节流、丢失语义（issue 第 8 条） | 待批 |
 | [`creator-mode.md`](creator-mode.md) | 四个 Creator 工具的契约与安全边界（issue 第 6 条） | 待批 |
+| [`tool-result-card.md`](tool-result-card.md) | 工具结果的入口声明、结果 JSON、宿主只渲染的边界 | 已定 |
 | [`follow-ups.md`](follow-ups.md) | 11 条推迟项，每条写清接缝在哪个文件/类型、什么信号说明该做了 | 已定（你要求的） |
 | [`runtime-measurements.md`](runtime-measurements.md) | 本机 AOT 实测：ABI、每 KB 成本、甲/乙两案对照（249 vs 95 ms）、前置库验证 | 输入（证据） |
 

@@ -78,12 +78,21 @@ class PluginToolSpec {
     required this.description,
     required this.parameters,
     this.approval = false,
+    this.card,
+    this.page,
   });
 
   final String name;
   final String description;
   final Map<String, dynamic> parameters;
   final bool approval;
+
+  /// Present when this tool's result gets a "open page" entry. The host draws
+  /// the entry; the plugin declares its copy and where it opens.
+  final PluginToolCardSpec? card;
+
+  /// Plugin-relative page path opened by [card]. Required when [card] is set.
+  final String? page;
 
   Map<String, dynamic> toModelDefinition(String pluginId) => {
     'type': 'function',
@@ -93,6 +102,22 @@ class PluginToolSpec {
       'parameters': parameters,
     },
   };
+}
+
+/// The optional tool-result card declaration.
+class PluginToolCardSpec {
+  const PluginToolCardSpec({
+    required this.title,
+    required this.subtitle,
+    required this.open,
+  });
+
+  final String title;
+  final String subtitle;
+
+  /// Only `side-panel` today. The phone maps it to a full-screen route; the
+  /// declaration does not get to invent a third presentation.
+  final String open;
 }
 
 /// The eleven slots a plugin may contribute to (frozen in round 4+5).
@@ -612,12 +637,41 @@ class PluginManifest {
         final schemaMap = parameters is Map
             ? Map<String, dynamic>.from(parameters)
             : <String, dynamic>{'type': 'object', 'properties': {}};
+        final rawCard = t['card'];
+        PluginToolCardSpec? card;
+        String? page;
+        if (rawCard != null) {
+          if (rawCard is! Map) {
+            errors.add('tool $name card must be an object');
+          } else {
+            final title = _string(rawCard['title']).trim();
+            final subtitle = _string(rawCard['subtitle']).trim();
+            final open = _string(rawCard['open']).trim();
+            page = _string(t['page']).trim();
+            if (title.isEmpty) {
+              errors.add('tool $name card needs a title');
+            }
+            if (open != 'side-panel') {
+              errors.add('tool $name card.open must be "side-panel"');
+            }
+            if (page.isEmpty) {
+              errors.add('tool $name card needs a page');
+            }
+            card = PluginToolCardSpec(
+              title: title,
+              subtitle: subtitle,
+              open: open,
+            );
+          }
+        }
         tools.add(
           PluginToolSpec(
             name: name,
             description: description,
             parameters: schemaMap,
             approval: t['approval'] == true,
+            card: card,
+            page: page,
           ),
         );
       }

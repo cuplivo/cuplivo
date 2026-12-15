@@ -12,8 +12,8 @@ import 'package:Cuplivo/core/providers/mcp_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/world_book_provider.dart';
 
-/// The #1152 class guard: **no travelling default is materialised by these
-/// loads**.
+/// The #1152 class guard: **the startup loads materialise no travelling default
+/// in the two places this test asserts**.
 ///
 /// Two kinds of default were materialised at load time and both were a defect:
 ///
@@ -23,22 +23,33 @@ import 'package:Cuplivo/core/providers/world_book_provider.dart';
 ///   over the configured peer's real value — the reported overwrite;
 /// * a `backupOnly` default (`display_enter_to_send_on_mobile_v1`,
 ///   `display_use_pure_background_v1`, `display_desktop_show_tray_v1`,
-///   `display_desktop_minimize_to_tray_on_close_v1`, `global_proxy_bypass_v1`,
-///   and the MCP built-in row) rides the next archive (or the wire) as though
-///   the user had chosen it, so a restore on another platform inherits this
-///   platform's default.
+///   `display_desktop_minimize_to_tray_on_close_v1`, `global_proxy_bypass_v1`)
+///   rides the next archive as though the user had chosen it, so a restore on
+///   another platform inherits this platform's default.
+///
+/// The MCP built-in is the row-level analogue, not a `backupOnly` case:
+/// `mcp_servers_v1` is a **synced** kind, so a row written by the load would win
+/// last-write-wins over the peer's real server list.
 ///
 /// The rule is "absent → compute it", not "absent → write it"; a migration
 /// ("present but malformed/legacy → repair") may still write, and must not fire
-/// on a fresh database. So after the real startup loads, `preference_rows` holds
-/// nothing from them and `mcp_server_rows` is empty, while the getters still
-/// serve the platform defaults by value.
+/// on a fresh database.
 ///
-/// Scope is the loads. `main()` writes two backupOnly preference rows after
-/// them — `app_launch_count_v1` (`incrementAppLaunchCount`) and
-/// `current_assistant_id_v1` (`AssistantProvider.ensureDefaults`) — which are
-/// launch bookkeeping, not defaults, and are deliberately not part of this
-/// assertion.
+/// What is asserted, and what is not:
+///
+/// * asserted: after these loads `preference_rows` is empty and
+///   `mcp_server_rows` holds no built-in row, while the getters serve the
+///   platform defaults by value.
+/// * not asserted, though the same loads also materialise them: the provider
+///   bundle (`provider_rows`: four default configs plus the order-only
+///   placeholders — withheld by the written-key ledger and covered by the
+///   ledger and inheritance tests) and the instruction-injection seed (one
+///   entity row; the kind is not enrolled in the written-key ledger, the
+///   deliberately deferred half of this class).
+/// * not in scope: `main()` writes two `backupOnly` preference rows after these
+///   loads — `app_launch_count_v1` (`incrementAppLaunchCount`) and
+///   `current_assistant_id_v1` (`AssistantProvider.ensureDefaults`) — which are
+///   launch bookkeeping, not defaults.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -51,7 +62,7 @@ void main() {
 
   tearDown(() => database.close());
 
-  test('a first launch materialises no preference row at all', () async {
+  test('the startup loads materialise no travelling default', () async {
     final preferences = BusinessPreferences(BusinessRepository(database));
     final settings = SettingsProvider(preferences);
     addTearDown(settings.dispose);
@@ -71,9 +82,11 @@ void main() {
       [for (final row in rows) row.read<String>('key')]..sort(),
       isEmpty,
       reason:
-          'a first launch must not write a preference row: a synced default '
-          'would beat the configured peer in last-write-wins, and a backupOnly '
-          'default would ride the next archive as a user choice',
+          'these loads must not write a preference row: a synced default would '
+          'beat the configured peer in last-write-wins, and a backupOnly '
+          'default would ride the next archive as a user choice. `main()` '
+          'writes app_launch_count_v1 and current_assistant_id_v1 after the '
+          'loads; those are bookkeeping and not this assertion\'s scope',
     );
 
     // The MCP built-in is a *row*, not a preference: the same load-time seed
@@ -85,8 +98,9 @@ void main() {
       [for (final row in mcpRows) row.read<String>('id')],
       isEmpty,
       reason:
-          'the built-in @kelivo/fetch is served from memory; a row written by '
-          'the load would travel as if the user had added it',
+          'the built-in @kelivo/fetch is served from memory; `mcp_servers_v1` '
+          'is a synced kind, so a row written by the load would win '
+          'last-write-wins over the peer\'s real server list',
     );
 
     // The defaults themselves are still served, by value.

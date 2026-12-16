@@ -13,6 +13,7 @@ import 'app_database.dart';
 import 'business_data.dart';
 import 'business_settings_router.dart';
 import 'business_written_keys.dart';
+import 'generation_sync.dart';
 import 'media_repository.dart';
 import 'schema_columns.dart';
 
@@ -27,6 +28,10 @@ final class BusinessRepository {
   /// [BusinessWrittenKeys]. One instance per repository, all backed by the same
   /// database, so every reader of the fact reads the same table.
   late final BusinessWrittenKeys _written = BusinessWrittenKeys(_database);
+
+  /// The Create tables, which travel on the same business face but with a
+  /// synthesized wire row (see [GenerationSyncStore]).
+  late final GenerationSyncStore _generation = GenerationSyncStore(_database);
 
   /// The device-local recycle bin, when this repository was opened by the
   /// gateway. Null in tests and one-shot opens, where nothing stages.
@@ -890,6 +895,18 @@ WHERE id IN ($placeholders);
   static BusinessEntityKind? syncKindForWire(String wire) =>
       _syncKindByWire[wire];
 
+  /// The primary-key column of any synced entity kind — a business kind or one
+  /// of the Create tables — or null for a wire name this build does not sync.
+  static String? syncedEntityIdColumn(String kindWire) =>
+      GenerationSyncKind.forWire(kindWire)?.idColumn ??
+      syncKindForWire(kindWire)?.idColumn;
+
+  /// Whether [kindWire] names an entity kind this build syncs on the business
+  /// face, whichever registry owns it.
+  static bool isSyncedEntityWire(String kindWire) =>
+      GenerationSyncKind.forWire(kindWire) != null ||
+      syncKindForWire(kindWire) != null;
+
   /// Every syncable entity row as a manifest ref: wire kind, row id, the row's
   /// mutation clock and a content hash of its payload. The hash is what makes
   /// "same clock, different content" visible, so a clock tie still exchanges
@@ -932,6 +949,9 @@ WHERE id IN ($placeholders);
         ));
       }
     }
+    // The Create library travels on the same face: its rows have no payload
+    // column of their own, so the store synthesizes the row the plan reads.
+    refs.addAll(await _generation.refs(skipKeys: skipKeys));
     return refs;
   }
 
@@ -960,6 +980,8 @@ WHERE id IN ($placeholders);
   /// an id this device has, which is what keeps the id set equal to the
   /// announced manifest.
   Future<Set<String>> syncEntityIds(String kindWire) async {
+    final generation = GenerationSyncKind.forWire(kindWire);
+    if (generation != null) return _generation.ids(generation);
     final kind = syncKindForWire(kindWire);
     if (kind == null) return const {};
     final extensionFilter = kind.extensionKind == null
@@ -994,6 +1016,8 @@ WHERE id IN ($placeholders);
     String kindWire,
     Set<String> ids,
   ) async {
+    final generation = GenerationSyncKind.forWire(kindWire);
+    if (generation != null) return _generation.readRows(generation, ids);
     final kind = syncKindForWire(kindWire);
     if (kind == null || ids.isEmpty) return const [];
     final written = BusinessWrittenKeys.covers(kind.wireName)
@@ -1072,11 +1096,21 @@ WHERE id IN ($placeholders);
     // announce the peer's own content as held, and the peer would stop sending
     // updates for it.
     final userWritten = <String>{};
+    var generationOutcome = GenerationSyncApplyOutcome.nothing;
     await _database.transaction(() async {
       // The rows the user has written, read inside the apply's own transaction:
       // a row outside this set is factory state and loses the comparison below
       // regardless of its clock (#1152).
       final written = await _written.read();
+      // The Create library first, in its own dependency order (topic, batch,
+      // item): a batch that arrived in this payload must find its topic, and an
+      // item its batch. A child that still has no parent is dropped without a
+      // receipt, so the peer offers it again on the next session.
+      generationOutcome = await _generation.apply(
+        entities,
+        myDeviceId: myDeviceId,
+        peerDeviceId: peerDeviceId,
+      );
       for (final entry in entities.entries) {
         final kind = syncKindForWire(entry.key);
         if (kind == null) continue;
@@ -1229,12 +1263,15 @@ WHERE id IN ($placeholders);
       if (userWritten.isNotEmpty) await _written.add(userWritten);
     });
     return SyncBusinessApplyOutcome(
-      entityRowsWritten: entityRowsWritten,
+      entityRowsWritten: entityRowsWritten + generationOutcome.rowsWritten,
       preferencesWritten: preferencesWritten,
-      changed: entityRowsWritten > 0 || preferencesWritten > 0,
-      entityRowsLost: entityRowsLost,
+      changed:
+          entityRowsWritten > 0 ||
+          generationOutcome.rowsWritten > 0 ||
+          preferencesWritten > 0,
+      entityRowsLost: entityRowsLost + generationOutcome.rowsLost,
       preferencesLost: preferencesLost,
-      acceptedKeys: acceptedKeys,
+      acceptedKeys: {...acceptedKeys, ...generationOutcome.acceptedKeys},
     );
   }
 
@@ -1262,6 +1299,12 @@ WHERE id IN ($placeholders);
     String id, {
     bool stageRow = true,
   }) async {
+    // A Create row has no bin entry of its own: the pictures are its durable
+    // artifact, and the topic/batch/item rows are the index. The delete still
+    // returns true for a row already gone — the caller asked for its absence and
+    // has it.
+    final generation = GenerationSyncKind.forWire(kindWire);
+    if (generation != null) return _generation.delete(generation, id);
     final kind = syncKindForWire(kindWire);
     if (kind == null || id.isEmpty) return false;
     // A row this device never offers is not deletable through sync either. The

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:Cuplivo/core/database/business_data.dart';
 import 'package:Cuplivo/core/database/conversation_owned_kinds.dart';
+import 'package:Cuplivo/core/database/generation_sync.dart';
 import 'package:Cuplivo/core/services/sync/sync_family_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -65,7 +66,8 @@ void main() {
     expect(
       {
         for (final family in syncedBusinessFamilies)
-          if (family.table != 'preference_rows') family.kind ?? family.table,
+          if (family.table != 'preference_rows' && !family.synthesizesPayload)
+            family.kind ?? family.table,
       },
       {for (final kind in BusinessEntityKind.values) kind.wireName},
       reason:
@@ -73,6 +75,31 @@ void main() {
           'would travel to nobody and a family with no kind would be read from '
           'nothing',
     );
+  });
+
+  test('the Create families are the generation sync kinds, one for one', () {
+    final creationFamilies = [
+      for (final family in syncedBusinessFamilies)
+        if (family.synthesizesPayload) family,
+    ];
+    expect(
+      {for (final family in creationFamilies) family.table},
+      {for (final kind in GenerationSyncKind.values) kind.wireName},
+      reason:
+          'the Create tables travel through their own kind registry; a table '
+          'with no family would never have its payload scanned for blob URIs',
+    );
+    for (final family in creationFamilies) {
+      expect(
+        family.blobColumns,
+        contains('payload'),
+        reason: '${family.table} stores its generation URIs in the payload',
+      );
+    }
+  });
+
+  test('the Create sync columns match the schema the writer trusts', () {
+    expect(generationSyncColumnProblems(), isEmpty);
   });
 
   test('the kind scan claims declarations and camelCase uses only', () {

@@ -149,6 +149,12 @@ class MediaRepository {
       )..where((row) => row.id.equals(id))).getSingleOrNull() !=
       null;
 
+  /// Renames a topic and moves its clock.
+  ///
+  /// `updated_at` is the topic's edit clock as well as its gallery order, and it
+  /// is what sync compares: a rename that left the clock alone would reach a
+  /// peer whose copy has the same clock, and last-write-wins could keep the old
+  /// title. Moving it is what makes "renamed on A" mean "renamed everywhere".
   Future<void> renameTopic(
     String id,
     String title,
@@ -161,10 +167,14 @@ class MediaRepository {
       GenerationTopicRowsCompanion(
         title: Value(title),
         titleSource: Value(source),
+        updatedAt: Value(DateTime.now()),
       ),
     );
   }
 
+  /// The auto-title pass is a title edit too, and moves the same clock for the
+  /// same reason: a peer that already received the prompt-derived title must
+  /// take the generated one.
   Future<void> finishAutoTitle(
     String id,
     String title,
@@ -180,6 +190,7 @@ class MediaRepository {
           GenerationTopicRowsCompanion(
             title: Value(title),
             titleSource: Value(source),
+            updatedAt: Value(DateTime.now()),
           ),
         );
   }

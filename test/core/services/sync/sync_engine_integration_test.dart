@@ -8,7 +8,10 @@ import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
+import 'package:Cuplivo/core/database/generation_sync.dart';
+import 'package:Cuplivo/core/database/media_repository.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/compression_config.dart';
@@ -8189,5 +8192,317 @@ void main() {
     );
     expect(recorder.ends, isEmpty);
     expect(recorder.failures, [SyncLogResult.refused]);
+  });
+
+  // ---- the Create library (issue #1150) -------------------------------------
+
+  group('the Create library', () {
+    Future<void> putTopic(
+      _Side side,
+      String id, {
+      String title = 'A topic',
+      int at = 1000,
+    }) => side.database.customStatement(
+      'INSERT INTO generation_topic_rows '
+      '(id, title, title_source, created_at, updated_at) VALUES (?,?,?,?,?);',
+      [id, title, 'manual', at, at],
+    );
+
+    Future<void> putBatch(
+      _Side side,
+      String id, {
+      String? topicId = 'topic-1',
+      String status = 'succeeded',
+      int createdAt = 2000,
+      int? finishedAt = 3000,
+      String source = 'workbench',
+      String? conversationId,
+      String? messageId,
+    }) => side.database.customStatement(
+      'INSERT INTO generation_batch_rows '
+      '(id, topic_id, provider_id, model_id, mode, prompt, negative_prompt, '
+      'params_json, references_json, status, error_json, source, '
+      'parent_item_id, conversation_id, message_id, created_at, started_at, '
+      'finished_at) '
+      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);',
+      [
+        id,
+        topicId,
+        'provider-1',
+        'model-1',
+        'image',
+        'a prompt',
+        null,
+        '{"size":"1024"}',
+        '[]',
+        status,
+        null,
+        source,
+        null,
+        conversationId,
+        messageId,
+        createdAt,
+        createdAt,
+        finishedAt,
+      ],
+    );
+
+    Future<void> putItem(
+      _Side side,
+      String id, {
+      String batchId = 'batch-1',
+      int ordinal = 0,
+      String status = 'ready',
+      String? path,
+      int createdAt = 4000,
+      bool favorite = false,
+    }) => side.database.customStatement(
+      'INSERT INTO generation_item_rows '
+      '(id, batch_id, ordinal, mode, path, thumbnail_path, width, height, '
+      'duration_ms, mime, byte_size, revised_prompt, favorite, status, '
+      'created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);',
+      [
+        id,
+        batchId,
+        ordinal,
+        'image',
+        path ?? 'kelivo-file:///generations/batch-1/$id.png',
+        null,
+        512,
+        512,
+        null,
+        'image/png',
+        4,
+        null,
+        favorite ? 1 : 0,
+        status,
+        createdAt,
+      ],
+    );
+
+    Future<String?> topicTitle(_Side side, String id) async {
+      final row = await (side.database.select(
+        side.database.generationTopicRows,
+      )..where((row) => row.id.equals(id))).getSingleOrNull();
+      return row?.title;
+    }
+
+    Future<File> putGenerationFile(
+      _Side side,
+      String uri,
+      List<int> bytes,
+    ) async {
+      final path = side.resolveBlob(uri)!;
+      final file = File(path);
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes, flush: true);
+      return file;
+    }
+
+    test('a finished picture reaches the peer with its bytes', () async {
+      final (a, b) = await pair();
+      const uri = 'kelivo-file:///generations/batch-1/gen-1.png';
+      final bytes = utf8.encode('generated-png-bytes');
+      await putGenerationFile(a, uri, bytes);
+      await putTopic(a, 'topic-1', title: 'Cats');
+      await putBatch(
+        a,
+        'batch-1',
+        source: 'chat',
+        conversationId: 'conv-1',
+        messageId: 'message-1',
+      );
+      await putItem(a, 'gen-1', path: uri);
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+
+      expect(await topicTitle(b, 'topic-1'), 'Cats');
+      final receivedBatch = await MediaRepository(b.database).batch('batch-1');
+      expect(receivedBatch, isNotNull);
+      expect(receivedBatch!.topicId, 'topic-1');
+      expect(receivedBatch.prompt, 'a prompt');
+      expect(receivedBatch.paramsJson, '{"size":"1024"}');
+      expect(
+        receivedBatch.source,
+        GenerationSource.chat,
+        reason: 'the chat slot reads the batch off its message',
+      );
+      expect(receivedBatch.messageId, 'message-1');
+      expect(receivedBatch.conversationId, 'conv-1');
+
+      final receivedItem = await MediaRepository(b.database).item('gen-1');
+      expect(receivedItem, isNotNull);
+      expect(receivedItem!.path, uri);
+      expect(receivedItem.mode, MediaMode.image);
+      expect(receivedItem.status, GenerationItemStatus.ready);
+      // The bytes crossed because the item's payload named them, and they landed
+      // at the path the URI names on this device.
+      expect(
+        await File('${b.dir.path}/generations/batch-1/gen-1.png').readAsBytes(),
+        bytes,
+      );
+    });
+
+    test('a job still running here is not sent as work', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1');
+      await putBatch(a, 'batch-running', status: 'running', finishedAt: null);
+
+      final first = await a.engine.syncWithPeer(await a.peer(b));
+      expect(first.success, isTrue, reason: first.summary);
+      expect(await MediaRepository(b.database).batch('batch-running'), isNull);
+
+      // Once it finishes, the terminal row and its picture travel.
+      await a.database.customStatement(
+        "UPDATE generation_batch_rows SET status='succeeded', finished_at=9000 "
+        "WHERE id='batch-running';",
+      );
+      await putItem(a, 'gen-running', batchId: 'batch-running');
+      final second = await a.engine.syncWithPeer(await a.peer(b));
+      expect(second.success, isTrue, reason: second.summary);
+      expect(
+        await MediaRepository(b.database).batch('batch-running'),
+        isNotNull,
+      );
+      expect(await MediaRepository(b.database).item('gen-running'), isNotNull);
+    });
+
+    test("a retry in place does not delete the peer's picture", () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1');
+      await putBatch(a, 'batch-1');
+      await putItem(a, 'gen-1');
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
+
+      // A chat-image retry re-queues the same batch id and clears its finish
+      // time. The row must stay published: withdrawing it would read on the peer
+      // as a deletion, and the picture it already has would vanish until (or
+      // unless) the retry finished.
+      await a.database.customStatement(
+        "UPDATE generation_batch_rows SET status='queued', finished_at=NULL "
+        "WHERE id='batch-1';",
+      );
+      final during = await a.engine.syncWithPeer(await a.peer(b));
+      expect(during.success, isTrue, reason: during.summary);
+      expect(
+        await MediaRepository(b.database).batch('batch-1'),
+        isNotNull,
+        reason: 'withdrawing a published row would read as a deletion',
+      );
+      expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
+
+      // The finished retry replaces the published face.
+      await a.database.customStatement(
+        "UPDATE generation_batch_rows SET status='succeeded', finished_at=99000 "
+        "WHERE id='batch-1';",
+      );
+      final after = await a.engine.syncWithPeer(await a.peer(b));
+      expect(after.success, isTrue, reason: after.summary);
+      final batch = await MediaRepository(b.database).batch('batch-1');
+      expect(batch!.status, GenerationStatus.succeeded);
+      expect(batch.finishedAt!.microsecondsSinceEpoch, 99000);
+    });
+
+    test('a renamed topic carries the new title', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1', title: 'Before');
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await topicTitle(b, 'topic-1'), 'Before');
+
+      await MediaRepository(
+        a.database,
+      ).renameTopic('topic-1', 'After', GenerationTitleSource.manual);
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await topicTitle(b, 'topic-1'), 'After');
+    });
+
+    test('deleting a topic removes its rows on the peer', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1');
+      await putBatch(a, 'batch-1');
+      await putItem(a, 'gen-1');
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await MediaRepository(b.database).batch('batch-1'), isNotNull);
+
+      await MediaRepository(a.database).deleteTopic('topic-1');
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await topicTitle(b, 'topic-1'), isNull);
+      expect(await MediaRepository(b.database).batch('batch-1'), isNull);
+      expect(await MediaRepository(b.database).item('gen-1'), isNull);
+    });
+
+    test('a favourite never crosses and survives an incoming apply', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1');
+      await putBatch(a, 'batch-1');
+      await putItem(a, 'gen-1', favorite: true);
+      await a.engine.syncWithPeer(await a.peer(b));
+
+      // A per-device taste: A favourited it, B did not.
+      expect(
+        (await MediaRepository(b.database).item('gen-1'))!.favorite,
+        isFalse,
+      );
+
+      // B favourites it, then A republishes the row with a newer clock.
+      await MediaRepository(b.database).setFavorite('gen-1', true);
+      await a.database.customStatement(
+        "UPDATE generation_item_rows SET revised_prompt='re-published', "
+        "created_at=9000000 WHERE id='gen-1';",
+      );
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      final received = await MediaRepository(b.database).item('gen-1');
+      expect(received!.revisedPrompt, 're-published');
+      expect(
+        received.favorite,
+        isTrue,
+        reason: 'an incoming row must not clear a local favourite',
+      );
+    });
+
+    test('an apply that names the child first still lands it', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1', title: 'Peer topic');
+      await putBatch(a, 'batch-1');
+      await putItem(a, 'gen-1');
+
+      // Read the real wire rows from A, then hand them to B's own apply with the
+      // map ordered child-first: a page boundary may deliver a kind before its
+      // parent, and that must not abort the session.
+      final read = await a.dataPlane.readBusinessRows(
+        entityIds: {
+          GenerationSyncKind.item.wireName: {'gen-1'},
+          GenerationSyncKind.batch.wireName: {'batch-1'},
+          GenerationSyncKind.topic.wireName: {'topic-1'},
+        },
+        preferenceKeys: const {},
+      );
+      final childFirst = SyncBusinessPayload(
+        entities: {
+          for (final kind in [
+            GenerationSyncKind.item,
+            GenerationSyncKind.batch,
+            GenerationSyncKind.topic,
+          ])
+            kind.wireName: read.payload.entities[kind.wireName]!,
+        },
+      );
+      final outcome = await b.dataPlane.applyBusiness(
+        childFirst,
+        myDeviceId: b.identity.deviceId,
+        peerDeviceId: a.identity.deviceId,
+      );
+
+      expect(outcome.changed, isTrue);
+      expect(outcome.acceptedKeys, hasLength(3));
+      expect(await topicTitle(b, 'topic-1'), 'Peer topic');
+      expect(await MediaRepository(b.database).batch('batch-1'), isNotNull);
+      expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
+    });
   });
 }

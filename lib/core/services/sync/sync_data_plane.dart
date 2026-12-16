@@ -648,9 +648,9 @@ class SyncDataPlane {
   }
 
   /// The primary-key column of a wire kind, or null when this build does not
-  /// sync that kind.
+  /// sync that kind — business or Create.
   static String? _entityIdColumn(String kindWire) =>
-      BusinessRepository.syncKindForWire(kindWire)?.idColumn;
+      BusinessRepository.syncedEntityIdColumn(kindWire);
 
   /// Applies an incoming business payload, then refreshes the in-memory view
   /// and the providers that read it — once, and only when something changed.
@@ -825,7 +825,7 @@ class SyncDataPlane {
     }
     final rows = await businessRepository.syncReadEntityRows(kindWire, {id});
     if (rows.isEmpty) return null;
-    if (BusinessRepository.syncKindForWire(kindWire) == null) return null;
+    if (!BusinessRepository.isSyncedEntityWire(kindWire)) return null;
     return _businessEntryFromRow(
       kindWire: kindWire,
       row: rows.first,

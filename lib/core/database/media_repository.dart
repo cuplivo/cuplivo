@@ -99,6 +99,29 @@ class MediaRepository {
     )..where((row) => row.id.equals(id))).write(values);
   }
 
+  /// Re-queues a finished batch for another attempt **without moving its clock**.
+  ///
+  /// Sync reads `finished_at` as the batch's clock. Clearing it here — which the
+  /// retry used to do — makes a published batch's clock fall back to
+  /// `created_at`, so the peer's copy always wins last-write-wins and the
+  /// retry's result can never replace it. The old finish time is the last state
+  /// both sides agreed on; it stays until `_finish` writes the new one, and then
+  /// the retry's newer clock replaces the published face.
+  Future<void> requeueForRetry(String id, {String? paramsJson}) async {
+    _requireWritable();
+    await updateBatch(
+      id,
+      GenerationBatchRowsCompanion(
+        status: const Value(GenerationStatus.queued),
+        startedAt: const Value(null),
+        errorJson: const Value(null),
+        paramsJson: paramsJson == null
+            ? const Value.absent()
+            : Value(paramsJson),
+      ),
+    );
+  }
+
   Future<void> addItem(GenerationItemRow item) async {
     _requireWritable();
     await _db.into(_db.generationItemRows).insert(item);
@@ -149,6 +172,12 @@ class MediaRepository {
       )..where((row) => row.id.equals(id))).getSingleOrNull() !=
       null;
 
+  /// Renames a topic and moves its clock.
+  ///
+  /// `updated_at` is the topic's edit clock as well as its gallery order, and it
+  /// is what sync compares: a rename that left the clock alone would reach a
+  /// peer whose copy has the same clock, and last-write-wins could keep the old
+  /// title. Moving it is what makes "renamed on A" mean "renamed everywhere".
   Future<void> renameTopic(
     String id,
     String title,
@@ -161,10 +190,14 @@ class MediaRepository {
       GenerationTopicRowsCompanion(
         title: Value(title),
         titleSource: Value(source),
+        updatedAt: Value(DateTime.now()),
       ),
     );
   }
 
+  /// The auto-title pass is a title edit too, and moves the same clock for the
+  /// same reason: a peer that already received the prompt-derived title must
+  /// take the generated one.
   Future<void> finishAutoTitle(
     String id,
     String title,
@@ -180,12 +213,24 @@ class MediaRepository {
           GenerationTopicRowsCompanion(
             title: Value(title),
             titleSource: Value(source),
+            updatedAt: Value(DateTime.now()),
           ),
         );
   }
 
   Future<void> deleteTopic(String id) => _db.transaction(() async {
     _requireWritable();
+    // The batches go with the topic through the cascade; their device-local
+    // origin marks are not rows of that table and have to go by hand.
+    final batchIds = await _db
+        .customSelect(
+          'SELECT id FROM generation_batch_rows WHERE topic_id = ?;',
+          variables: [Variable.withString(id)],
+        )
+        .get();
+    for (final row in batchIds) {
+      await clearBatchReceived(row.read<String>('id'));
+    }
     await _retireImages(
       await _db
           .customSelect(
@@ -221,10 +266,67 @@ class MediaRepository {
         .write(GenerationItemRowsCompanion(favorite: Value(favorite)));
   }
 
+  /// The `chat_storage_meta_rows` prefix of the **device-local** record of the
+  /// batches this device received from a peer.
+  ///
+  /// The Create tables have no origin column and the schema is upstream's, so
+  /// "who ran this job" is a fact this device keeps for itself. It is what hides
+  /// Retry on a received batch and what refuses a retry in the runner: a peer's
+  /// `partial` batch must not ask this device's provider for a call it never
+  /// made. A batch created here is never marked, and a delete drops the mark.
+  static const String receivedBatchPrefix = 'creation_received_batch_v1:';
+
+  /// Chunk size for id lists asked of SQLite, whose variable cap is far below a
+  /// library's batch count.
+  static const int _existingIdBatch = 200;
+
+  Future<void> markBatchReceived(
+    String id, {
+    required String originDeviceId,
+  }) async {
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO chat_storage_meta_rows (key, value) '
+      'VALUES (?, ?);',
+      ['$receivedBatchPrefix$id', originDeviceId],
+    );
+  }
+
+  Future<bool> isBatchReceived(String id) async {
+    final row = await _db
+        .customSelect(
+          'SELECT 1 FROM chat_storage_meta_rows WHERE key = ?;',
+          variables: [Variable.withString('$receivedBatchPrefix$id')],
+        )
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  /// Every received batch id this device holds.
+  Future<Set<String>> receivedBatchIds() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT key FROM chat_storage_meta_rows WHERE key LIKE ?;',
+          variables: [Variable.withString('$receivedBatchPrefix%')],
+        )
+        .get();
+    return {
+      for (final row in rows)
+        row.read<String>('key').substring(receivedBatchPrefix.length),
+    };
+  }
+
+  Future<void> clearBatchReceived(String id) async {
+    await _db.customStatement(
+      'DELETE FROM chat_storage_meta_rows WHERE key = ?;',
+      ['$receivedBatchPrefix$id'],
+    );
+  }
+
   Future<void> deleteBatch(String id) => _db.transaction(() async {
     _requireWritable();
     final existing = await batch(id);
     if (existing == null) return;
+    await clearBatchReceived(id);
     await _retireImages(
       await _db
           .customSelect(
@@ -247,15 +349,18 @@ class MediaRepository {
     final topic = await (_db.select(
       _db.generationTopicRows,
     )..where((row) => row.id.equals(topicId))).getSingleOrNull();
-    if (topic != null) {
-      await (_db.update(
-        _db.generationTopicRows,
-      )..where((row) => row.id.equals(topicId))).write(
-        GenerationTopicRowsCompanion(
-          updatedAt: Value(newest?.createdAt ?? topic.createdAt),
-        ),
-      );
-    }
+    if (topic == null) return;
+    // The topic's `updated_at` is its **edit clock** for sync as well as its
+    // gallery order. A delete may move it forward to the newest remaining work,
+    // but never backwards: a rename that happened after the remaining batches
+    // were created would otherwise be stamped older than the peer's copy, lose
+    // last-write-wins, and stall the session in peerSends. Deleting the newest
+    // batch leaves the edit clock where it was.
+    final stamp = newest?.createdAt;
+    if (stamp == null || !stamp.isAfter(topic.updatedAt)) return;
+    await (_db.update(_db.generationTopicRows)
+          ..where((row) => row.id.equals(topicId)))
+        .write(GenerationTopicRowsCompanion(updatedAt: Value(stamp)));
   });
 
   Future<void> _retireImages(List<QueryRow> items) async {
@@ -498,6 +603,7 @@ class MediaRepository {
     Map<String, String> restoredPaths = const {},
     Map<String, String> remappedConversations = const {},
     Map<String, String>? mergedMessages,
+    bool carryReceivedMarks = false,
   }) async {
     _requireWritable();
     if (source == null) {
@@ -526,6 +632,14 @@ class MediaRepository {
     await _db.transaction(() async {
       if (overwrite) await clear();
       await invalidateChatOriginals();
+      // Only a row this import actually inserts carries provenance. A batch the
+      // destination already holds is its own — `insertOrIgnore` keeps it — and
+      // the source's mark must not turn it into "received".
+      final insertedBatchIds = carryReceivedMarks
+          ? {for (final row in batches) row.id}.difference(
+              await _existingBatchIds([for (final row in batches) row.id]),
+            )
+          : const <String>{};
       await _db.batch((batch) {
         batch.insertAll(
           _db.generationTopicRows,
@@ -570,8 +684,54 @@ class MediaRepository {
             ),
         ], mode: InsertMode.insertOrIgnore);
       });
+      // A batch's provenance travels with its row only when the caller asks for
+      // it: the one caller is the restore that preserves the live Creation
+      // library. An archive import never carries marks — an archive must not
+      // hold device-local provenance at all.
+      if (insertedBatchIds.isEmpty) return;
+      final marks = await source._db
+          .customSelect(
+            'SELECT key, value FROM chat_storage_meta_rows WHERE key LIKE ?;',
+            variables: [Variable.withString('$receivedBatchPrefix%')],
+          )
+          .get();
+      for (final row in marks) {
+        final key = row.read<String>('key');
+        if (!insertedBatchIds.contains(
+          key.substring(receivedBatchPrefix.length),
+        )) {
+          continue;
+        }
+        await _db.customStatement(
+          'INSERT OR REPLACE INTO chat_storage_meta_rows (key, value) '
+          'VALUES (?, ?);',
+          [key, row.read<String>('value')],
+        );
+      }
     });
     if (overwrite) _replacementVersion++;
+  }
+
+  /// The batch ids among [ids] that this database already holds, asked in chunks
+  /// below SQLite's variable cap.
+  Future<Set<String>> _existingBatchIds(Iterable<String> ids) async {
+    final all = ids.toList();
+    final existing = <String>{};
+    for (var offset = 0; offset < all.length; offset += _existingIdBatch) {
+      final end = offset + _existingIdBatch < all.length
+          ? offset + _existingIdBatch
+          : all.length;
+      final chunk = all.sublist(offset, end);
+      final rows = await _db
+          .customSelect(
+            'SELECT id FROM generation_batch_rows '
+            'WHERE id IN (${List.filled(chunk.length, '?').join(', ')});',
+            variables: [for (final id in chunk) Variable.withString(id)],
+          )
+          .get();
+      existing.addAll(rows.map((row) => row.read<String>('id')));
+    }
+    return existing;
   }
 
   static List<Object?> _references(String json) {

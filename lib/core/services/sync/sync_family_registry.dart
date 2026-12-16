@@ -90,6 +90,7 @@ class SyncFamily {
     this.fallbackClockColumn,
     this.blobColumns = const [],
     this.isWholeDocument = false,
+    this.synthesizesPayload = false,
   });
 
   /// Stable name, used in failure messages and tests. Not a wire value.
@@ -189,6 +190,17 @@ class SyncFamily {
   /// plane scans. Declared rather than guessed, so "which strings can reference
   /// a file" is answered once.
   final List<String> blobColumns;
+
+  /// Whether this family's business wire row carries a `payload` the sync layer
+  /// **synthesizes** from the table's columns rather than reading a column the
+  /// table owns.
+  ///
+  /// The Create tables are upstream's and have no payload column, but their wire
+  /// row is the ordinary business one (`id` / `payload` / `updated_at` /
+  /// `sort_order`, built by `GenerationSyncStore`). Declaring it here is what
+  /// lets `blobColumns` name `payload` for a table the schema map does not have
+  /// one for, while the guard still checks every other declared column.
+  final bool synthesizesPayload;
 
   bool get isSynced => ownership == SyncFamilyOwnership.synced;
 
@@ -479,15 +491,36 @@ const List<SyncFamily> kSyncFamilies = [
         'It names work this device owes itself, not state a peer could use.',
     scope: SyncFamilyScope.conversation,
   ),
+  // ---- the Create library --------------------------------------------------
+  // The Create tables travel through the dedicated kind registry in
+  // `generation_sync.dart`, not through `BusinessEntityKind`: they carry no
+  // payload/sort_order/updated_at, and that enum is also the archive's settings
+  // vocabulary. One family per table anyway, because these declarations are what
+  // the blob plane reads — `synthesizesPayload` says the row's `payload` is
+  // built by the sync layer rather than stored in the table.
+  SyncFamily(
+    name: 'generationTopics',
+    table: 'generation_topic_rows',
+    ownership: SyncFamilyOwnership.synced,
+    scope: SyncFamilyScope.business,
+    synthesizesPayload: true,
+    blobColumns: ['payload'],
+  ),
   SyncFamily(
     name: 'generationBatches',
     table: 'generation_batch_rows',
-    ownership: SyncFamilyOwnership.deviceLocal,
-    deviceLocalReason:
-        'A batch of media this device asked its own provider for. The pictures it '
-        'produces land on messages and assets, which travel; adopting the job '
-        'would ask the peer to repeat a call it never made.',
+    ownership: SyncFamilyOwnership.synced,
     scope: SyncFamilyScope.business,
+    synthesizesPayload: true,
+    blobColumns: ['payload'],
+  ),
+  SyncFamily(
+    name: 'generationItems',
+    table: 'generation_item_rows',
+    ownership: SyncFamilyOwnership.synced,
+    scope: SyncFamilyScope.business,
+    synthesizesPayload: true,
+    blobColumns: ['payload'],
   ),
   SyncFamily(
     name: 'usageEvents',
@@ -876,6 +909,12 @@ List<String> syncFamilyProblems(
         } else if (family.identity == SyncIdentityContribution.none) {
           problems.add('$where: synced but contributes nothing to an identity');
         }
+        if (family.synthesizesPayload &&
+            family.scope != SyncFamilyScope.business) {
+          problems.add(
+            '$where: synthesizes a payload, but only the business face has one',
+          );
+        }
         if (family.scope == SyncFamilyScope.conversation) {
           // The applier writes a conversation family's rows through this target.
           // A family that does not name one is registered, read, sent and
@@ -932,6 +971,10 @@ List<String> syncFamilyProblems(
       ...family.blobColumns,
       if (family.messageRevisionColumn != null) family.messageRevisionColumn!,
     ]) {
+      // A synthesized payload is a wire column, not one the table owns: the
+      // Create tables have none, and the sync layer builds it from the row's
+      // travelling columns.
+      if (family.synthesizesPayload && column == 'payload') continue;
       if (!columns.contains(column)) {
         problems.add('$where: column $column is not in ${family.table}');
       }

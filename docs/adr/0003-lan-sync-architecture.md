@@ -2802,3 +2802,122 @@ a new device.
   now describes the user's own holds only; `heldNotOffered` is the second, send-only list.
 * `BusinessKeyRegistry` is unchanged: this is not a new preference key, and a covered kind is a
   ledger enrolment (`BusinessWrittenKeys.coveredKindWires`) rather than a `KeyPolicy`.
+
+## Amendment (2026-12, #1150): the Create library travels as terminal state
+
+### Context
+
+The Create section came in with the 1.3.8 baseline: three upstream tables (`generation_topic_rows`,
+`generation_batch_rows`, `generation_item_rows`) plus the pictures under `generations/`. Neither the
+blob allowlist nor the sync registration knew about them, so a paired device's gallery was empty and
+a chat part that showed a generated picture on one device said "Image deleted from Creation" on the
+other. The blob half (#1157) made `generations` a placeable root; this is the record half.
+
+The tables are schema-owned by upstream and carry no `payload`, `sort_order` or `updated_at` — the
+exact shape the business face reads and writes. `generation_batch_rows` was registered `deviceLocal`
+with the reason "adopting the job would ask the peer to repeat a call it never made". That reason is
+true of a **running** job and says nothing about a finished one.
+
+### Decision
+
+* **The Create tables are their own kind registry, not `BusinessEntityKind`s.** The business wire
+  row is synthesized (`GenerationSyncKind` / `GenerationSyncStore`): the payload is a JSON object of
+  the row's travelling columns, the clock is one of the row's own timestamps, `sort_order` is 0. The
+  plan, the checkpoint, the reports and the delete loop therefore stay the generic ones — one
+  `entities` map, one kind→id→clock/digest table, no new struct and no new route.
+  `BusinessEntityKind` is also the archive's settings vocabulary, and its rows are read through
+  `id/payload/sort_order/updated_at`; a table-backed member would fail that read and make a
+  Kelivo-target export throw in `droppableExtensionKind` — the #1052 failure one layer down. The
+  three `SyncFamily` entries exist for one reason: the blob plane scans `blobColumns`, and
+  `synthesizesPayload` tells the registry guard that `payload` is a wire column, not a table column.
+* **Only a batch that succeeded or still holds a picture is offered, with a normalised face.** A
+  batch is published as `succeeded` only when it finished cleanly; every other state that still has a
+  `ready` item — a retry in flight, or a retry that ended `failed`/`cancelled`/`interrupted` — is
+  published as `partial`. A batch that did not succeed and holds no ready picture is not offered at
+  all, and neither is an item of a batch that is not offered (it would arrive with no parent to hang
+  off). A **succeeded** batch travels even with no pictures: it is a finished job, not work. The peer
+  therefore never adopts a job and never sees a retry affordance for a call it did not make; what it
+  shares is the durable result set. The old `deviceLocalReason` is not deleted, it is re-expressed:
+  the family is now `synced` and this rule carries the reason.
+* **A received batch shows pictures and no Retry, and its failure is not published.** The Create
+  tables have no origin column and the schema is upstream's, so "this job ran elsewhere" is a
+  **device-local** fact: the apply records a batch it *inserted* (not one it already held) in
+  `chat_storage_meta_rows` under `creation_received_batch_v1:<id>`. `error_json` does not travel, so
+  the other side's failure diagnostics never render here. Every retry surface consults the mark — the
+  failure card, the missing-slot tiles, the request-details dialog and the chat failure card — and
+  `MediaCreationController.retry` refuses a marked batch as the single gate behind them, returning
+  `false`; the surfaces report that false with the same failure notice they use for a thrown error,
+  so a refusal is never a silent no-op, and the runner refuses it too.
+  The mark is device-local provenance, and where it may travel is explicit: **an archive never
+  carries it** (a chats-excluded export rebuilds the archive from the Creation tables and copies no
+  marks), and sanitization strips it from a restore candidate, so a restored device owns its
+  creations and may retry them. It follows the row in exactly one direction: a restore that
+  **preserves the live Creation library** carries the marks for the rows it inserts, because the
+  device that ran those jobs is still this device. A direct creations restore into a live database
+  replaces the rows but leaves the destination's existing marks alone — the device really did receive
+  those batches, and a copied row does not change who ran it; rows the device never had arrive
+  unmarked.
+* **A batch may have no topic.** Chat-image batches are enqueued with a NULL `topic_id`, so the
+  apply requires a parent only for an **item**; a batch's topic is optional, and an empty or
+  non-string parent id is malformed either way.
+* **A published picture is never withdrawn because a retry failed.** A chat-image retry re-queues the
+  same batch id, and a row that stops being offered reads on the peer as a deletion — the picture it
+  already has would vanish for good, since a failed retry never re-offers it. So the batch stays
+  offered for as long as it holds a ready item, whatever its latest attempt did; only deleting the
+  last picture withdraws it. Two supporting rules make that monotone: the retry **keeps**
+  `finished_at` (the last agreed clock) until `_finish` writes the new one, and `deleteBatch` never
+  moves a topic's edit clock backwards.
+* **Two devices retrying the same batch do not collide.** Both compute `existing.last.ordinal + 1`,
+  so both new items can name the same `(batch_id, ordinal)`. The apply gives that slot one owner —
+  the newer item (by `created_at`, ties to the higher id) — and moves the older one to a deterministic
+  ordinal derived from its id alone (a large value outside the natural ordinals). Both devices reach
+  the same assignment whatever order they apply in, so the pair converges in one exchange instead of
+  aborting on the unique index and retrying the same row forever. The resolution runs only for a row
+  that actually wins last-write-wins: a losing incoming row mutates nothing, including a slot it
+  would otherwise have contested. A row whose enum columns or parent ids are malformed is refused
+  with the rest of the malformed rows rather than thrown; the entity read chunks id lists at 200 so
+  a large library cannot hit SQLite's variable cap, and it parenthesises the offer predicate before
+  appending the id filter so one requested id returns one row.
+* **`favorite` is device-local.** It is absent from the payload and the upsert never names the
+  column, so an incoming apply cannot clear a local favourite — the same rule as a device-local
+  business column, applied to a device-local taste.
+* **Clocks are the row's own.** A topic's is `updated_at`; a rename and the auto-title pass now move
+  it, which is what makes a rename deterministically reach a peer whose copy carries the old clock.
+  A batch's is `COALESCE(finished_at, created_at)`; an item's is `created_at`, the moment it became
+  ready. A topic rename therefore also moves the topic in the gallery's `updated_at` order; that is
+  the price of having one clock for both, and it matches what a rename means.
+* **Parent before child, and a child without a parent is held, not written.** The apply runs topics,
+  then batches, then items in one transaction. A child whose parent is neither held nor in the same
+  payload is dropped **without a receipt**: the peer keeps offering it and it lands on the session
+  after the parent does. That is the hold-and-retry answer, and it keeps a page boundary from
+  becoming a foreign-key failure that would poison the session.
+* **Deletion is the business face's rule, with the schema's cascade.** There is no tombstone: absence
+  in the manifest plus a checkpoint entry plans `iDelete`, and `syncDeleteEntity` deletes the row; a
+  topic's delete takes its batches, and a batch's takes its items, through `ON DELETE CASCADE`. No
+  recycle-bin entry is staged for these rows — the pictures are the durable artifact and the records'
+  half is where a delete path can be attached.
+* **The blob plane serves the pictures.** The item's payload carries `path` and `thumbnail_path`, so
+  the manifest advertises both `kelivo-file:///generations/...` URIs and the receiver fetches them;
+  #1157's allowlist is what lets them land. The create rows themselves no longer need to be absent
+  for the bytes to be useful.
+* **Export needs no new vocabulary.** The rows ride the archive's SQLite snapshot, as they already
+  did; the pinned Kelivo release (v1.3.8) declares the `creations` category and opens schema 8, so a
+  Kelivo-target archive keeps them too, and no settings entity key is written for them. Sanitization
+  stamps an in-flight batch `interrupted`, so no archive carries a job. "Dropped without throwing"
+  is satisfied by there being nothing to drop: no settings key exists to reach
+  `droppableExtensionKind`.
+* **No wire or protocol change.** The kinds are new values in the existing `entities` map, so
+  `kSyncProtocolVersion` stays 13 — unreleased at the time of writing (6.0.0 shipped 12), which is
+  what makes absorbing a new kind safe. There is no shipped v13 peer whose plan would keep offering
+  a kind it cannot apply.
+
+### Consequences for earlier claims
+
+* The 1.3.8 `deviceLocal` registration was right about the job and wrong about the finished state.
+  It is now a `synced` business family; the running-job reasoning lives in the status gate and in
+  this amendment rather than in a `deviceLocalReason`.
+* "Blobs follow URIs" now covers a library's own files, not only attachments, avatars and skill
+  bodies: a picture whose row travels is served even when no message references it.
+* The business row face gains no new column and the archive vocabulary gains no new key, so the
+  schema-ownership rule and the #1052 reverse-import rule both hold unchanged.
+

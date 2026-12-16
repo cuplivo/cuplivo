@@ -1206,9 +1206,13 @@ final class RestoreBundleStaging {
         final localDatabase = AppDatabase.open(file: File(devicePath));
         try {
           if (!args.scope.includes(BackupCategory.creations)) {
-            await MediaRepository(
-              database,
-            ).importFrom(MediaRepository(localDatabase), overwrite: true);
+            await MediaRepository(database).importFrom(
+              MediaRepository(localDatabase),
+              overwrite: true,
+              // The live Creation library is preserved with its provenance: the
+              // mark belongs to the batch row this device already had.
+              carryReceivedMarks: true,
+            );
           }
           final local = await BusinessRepository(localDatabase).readSnapshot();
           await BusinessRepository(database).transformSnapshot(

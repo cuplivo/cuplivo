@@ -360,6 +360,10 @@ class MediaGenerationRunner extends ChangeNotifier {
             }.contains(batch.status)) {
           return null;
         }
+        // A batch received from a peer was never run here: retrying it would ask
+        // *this* device's provider for a call it did not make, and the timeline
+        // hides the action for the same reason.
+        if (await repository.isBatchReceived(id)) return null;
         final existing = await repository.itemsForBatch(id);
         final saved = MediaRequest.fromBatch(batch);
         final falState = FalBatchState.fromParameters(batch.paramsJson);
@@ -387,17 +391,11 @@ class MediaGenerationRunner extends ChangeNotifier {
         }
         final firstOrdinal = existing.isEmpty ? 0 : existing.last.ordinal + 1;
         _requireOpen();
-        await repository.updateBatch(
+        await repository.requeueForRetry(
           id,
-          GenerationBatchRowsCompanion(
-            status: const Value(GenerationStatus.queued),
-            startedAt: const Value(null),
-            finishedAt: const Value(null),
-            errorJson: const Value(null),
-            paramsJson: identical(request, saved)
-                ? const Value.absent()
-                : Value(jsonEncode(request.storedParameters)),
-          ),
+          paramsJson: identical(request, saved)
+              ? null
+              : jsonEncode(request.storedParameters),
         );
         final job = _MediaJob(
           id: id,

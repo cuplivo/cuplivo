@@ -101,14 +101,19 @@
 | 验收 | 点「小手机」整窗打开、标题栏正确、返回后文档不重载；点「深渊」行不进任何页面；桌面与移动各一次 |
 | 出处 | `rounds/decisions.md` U-Workspace-Entry；`rounds/u-workspace-entry-a2.html`；`plugin_web_host.dart:203`；`plugin_summary.dart:107`（`hasPanel`） |
 
-### A11. 槽位 `chat.webview`（`cpl-chinese-checkers`）
+### A11. 槽位 `chat.webview`（`cpl-othello`）
 
-| | |
-|---|---|
-| 状态 | 未开始；**最大**，先要归属模型 |
-| 下一步 | 先定「哪条消息挂哪份页面」（消息行 extras 还是插件自己的账本），再谈渲染；渲染可复用 `genui_web_card.dart:16` |
-| 验收 | 一条消息里出现一张插件页面卡片；滚动与重建不重载文档 |
-| 出处 | `rounds/slot-readiness.md` 一；`ui-inventory.md` 标「待画」 |
+**状态：整条链已实现，待 build 验收（2026-12-16）。** 发布 → 执行 → 入口 → 侧栏/全屏 → 开关连成一条：
+
+- **发布**：助手 `localToolIds` 里有该插件的 `plg__<id>__<tool>`，且插件仍启用、仍有 `tools` 授权时，schema 才进模型请求；缺一个就不发。
+- **执行**：`plg__` 调用落到插件默认实例，页面 `window.cuplivoTool(name,args)` 返回 JSON；超时/缺处理器/非对象都是可读 `tool_error`，不假装成功。
+- **入口**：结果写进工具调用 part；结果下方出现入口卡，卡片标题取自插件 `card`。
+- **侧栏/全屏**：入口用 `instanceId = callId` 打开独立实例，桌面侧栏、手机全屏；页面用 `cuplivo.context()` 拿 `params`、`conversationTitle`、`messageIndex`，只读、不重算比分。
+- **开关**：助手设置 → 本地工具，每个“已装 + 已授权 tools + 声明工具”的插件一行；总开关一次写入/移除全部当前工具 id，齿轮逐项勾选，默认关闭，新装工具保持关。
+
+验收：只在助手 A 打开 `cpl-othello`，助手 A 的请求里有 `plg__cpl_othello__board`，助手 B 没有；在 A 里让模型调用后入口出现，点开侧栏/全屏显示同一份 34:30 与同一句台词；关掉总开关后下一次请求立刻不含该工具。
+
+出处：`plugin_provider.dart`（发布过滤）、`tool_handler_service.dart`（执行/审批）、`plugin_web_runtime.dart`（页面 JSON）、`plugin_tool_result_entry.dart`（入口）、`side_panel_plugin_page.dart`（侧栏/全屏）、`assistant_settings_edit_local_tools_tab.dart`（开关）；round `clarity-mxpnm4af-14190f`。
 
 ### A12. 槽位 `chat.message.actions`
 

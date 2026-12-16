@@ -2842,11 +2842,13 @@ true of a **running** job and says nothing about a finished one.
 * **A received batch shows pictures and no Retry, and its failure is not published.** The Create
   tables have no origin column and the schema is upstream's, so "this job ran elsewhere" is a
   **device-local** fact: the apply records a batch it *inserted* (not one it already held) in
-  `chat_storage_meta_rows` under `creation_received_batch_v1:<id>`, and the mark is dropped when the
-  batch is. The Create timeline hides Retry for a marked batch, and `MediaGenerationRunner.retry`
-  refuses it — a peer's `partial` batch must not ask this device's provider for a call it never made.
-  `error_json` does not travel, so the other side's failure diagnostics never render here. The marks
-  are device-local in the archive sense too: sanitization strips them, so a restored device owns its
+  `chat_storage_meta_rows` under `creation_received_batch_v1:<id>`, and the mark belongs to the row —
+  it moves with the row when a restore preserves the live Creation library, and is dropped when the
+  rows are replaced. `error_json` does not travel, so the other side's failure diagnostics never
+  render here. Every retry surface consults the mark — the failure card, the missing-slot tiles, the
+  request-details dialog and the chat failure card — and `MediaCreationController.retry` refuses a
+  marked batch as the single gate behind them, returning false rather than a silent no-op; the
+  runner refuses it too. The marks are stripped from an archive, so a restored device owns its
   batches and may retry them.
 * **A batch may have no topic.** Chat-image batches are enqueued with a NULL `topic_id`, so the
   apply requires a parent only for an **item**; a batch's topic is optional, and an empty or

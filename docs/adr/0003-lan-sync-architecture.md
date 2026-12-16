@@ -2830,20 +2830,29 @@ true of a **running** job and says nothing about a finished one.
   Kelivo-target export throw in `droppableExtensionKind` — the #1052 failure one layer down. The
   three `SyncFamily` entries exist for one reason: the blob plane scans `blobColumns`, and
   `synthesizesPayload` tells the registry guard that `payload` is a wire column, not a table column.
-* **Only terminal state travels.** A batch travels when it is `succeeded` or `partial`; an item
-  travels only when it is `ready` **and** its batch is offered — an item of a batch with no terminal
-  face would arrive with no parent to hang off. `queued`, `running` and `downloading` that have
-  produced nothing are work on the device that asked its own provider. `failed`, `cancelled` and
-  `interrupted` produced no picture, and their retry affordance belongs to the user whose provider
-  call failed; they stay device-local too. The old `deviceLocalReason` is not deleted, it is
-  re-expressed: the family is now `synced` and the status gate carries the reason.
-* **A retry in place keeps the published face.** A chat-image retry re-queues the same batch id and
-  clears its `finished_at`. Withdrawing the row then would read on the peer as a deletion — the
-  picture it already has would vanish until, or unless, the retry finished, and a failed retry would
-  lose it for good. So a batch that is active **and already has a ready item** stays offered, with
-  its status published as `partial` (it did produce pictures; its terminal face is what the peer
-  already holds), and its ready items stay offered with it. The finished retry's newer clock then
-  replaces that face. A batch that is active with no picture is still not offered at all.
+* **Only a batch that succeeded or still holds a picture is offered, with a normalised face.** A
+  batch is published as `succeeded` only when it finished cleanly; every other state that still has a
+  `ready` item — a retry in flight, or a retry that ended `failed`/`cancelled`/`interrupted` — is
+  published as `partial`. A batch with no ready picture is not offered at all, and neither is an item
+  of a batch that is not offered (it would arrive with no parent to hang off). The peer therefore
+  never adopts a job and never sees a retry affordance for a call it did not make; what it shares is
+  the durable result set. The old `deviceLocalReason` is not deleted, it is re-expressed: the family
+  is now `synced` and this rule carries the reason.
+* **A published picture is never withdrawn because a retry failed.** A chat-image retry re-queues the
+  same batch id, and a row that stops being offered reads on the peer as a deletion — the picture it
+  already has would vanish for good, since a failed retry never re-offers it. So the batch stays
+  offered for as long as it holds a ready item, whatever its latest attempt did; only deleting the
+  last picture withdraws it. Two supporting rules make that monotone: the retry **keeps**
+  `finished_at` (the last agreed clock) until `_finish` writes the new one, and `deleteBatch` never
+  moves a topic's edit clock backwards.
+* **Two devices retrying the same batch do not collide.** Both compute `existing.last.ordinal + 1`,
+  so both new items can name the same `(batch_id, ordinal)`. The apply gives that slot one owner —
+  the newer item (by `created_at`, ties to the higher id) — and moves the older one to a deterministic
+  ordinal derived from its id alone (a large value outside the natural ordinals). Both devices reach
+  the same assignment whatever order they apply in, so the pair converges in one exchange instead of
+  aborting on the unique index and retrying the same row forever. A row whose enum columns or parent
+  ids are malformed is refused with the rest of the malformed rows rather than thrown; the entity
+  read chunks id lists at 200 so a large library cannot hit SQLite's variable cap.
 * **`favorite` is device-local.** It is absent from the payload and the upsert never names the
   column, so an incoming apply cannot clear a local favourite — the same rule as a device-local
   business column, applied to a device-local taste.

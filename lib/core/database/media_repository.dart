@@ -671,6 +671,31 @@ class MediaRepository {
             ),
         ], mode: InsertMode.insertOrIgnore);
       });
+      // A batch's provenance travels with its row. This is used two ways: a
+      // restore that keeps the live Creation library (the source is the device
+      // database, which carries the marks) and an archive restore (the source is
+      // a sanitized snapshot, which has none). Copying only the marks of the
+      // batches actually imported keeps both honest.
+      final importedBatchIds = {for (final row in batches) row.id};
+      final marks = await source._db
+          .customSelect(
+            'SELECT key, value FROM chat_storage_meta_rows WHERE key LIKE ?;',
+            variables: [Variable.withString('$receivedBatchPrefix%')],
+          )
+          .get();
+      for (final row in marks) {
+        final key = row.read<String>('key');
+        if (!importedBatchIds.contains(
+          key.substring(receivedBatchPrefix.length),
+        )) {
+          continue;
+        }
+        await _db.customStatement(
+          'INSERT OR REPLACE INTO chat_storage_meta_rows (key, value) '
+          'VALUES (?, ?);',
+          [key, row.read<String>('value')],
+        );
+      }
     });
     if (overwrite) _replacementVersion++;
   }

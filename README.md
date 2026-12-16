@@ -36,17 +36,15 @@ Cuplivo goes beyond chat. Models can search the web, call MCP servers, follow sk
 
 Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
 
-## ✨ What's new in 6.0
+## ✨ What's new in 6.1
 
-- **Sync has one transport now: tailcat** — every device syncs through the embedded tailcat WireGuard tunnel, on the same network or not: direct peer-to-peer when NAT traversal succeeds, Tailscale's public DERP relays otherwise, with no account and no port forwarding. The LAN Sync / Remote Sync split, the mode selector and the experimental label are gone.
-- **Upgrading is breaking: protocol 12, and every device pairs again** — both ends must be on this build before syncing, and existing pairings do not carry over, because the old LAN transport never stored a tailcat address. A device's tailcat address is shown only in the pairing dialog.
-- **Sync is visible while it runs** — a resident row under the conversation list names one paired device, shows the tunnel's measured path latency, and offers sync now or cancel; either side can stop a session without the other reporting a failure; and every session records a start and an end in the log viewer's Sync tab.
-- **A group chat runs a round instead of a roll call** — the director picks any member at any step, the reply cap is the group's own setting, and a message sent during a round interrupts it at the reply boundary and opens the next one.
-- **The remote DeepSeek Harness behaves like an assistant** — its status surfaces show link quality and path, the WebUI stays alive across visits, and DSH new-window actions open in-app.
+- **The Create studio travels with you** — topics, batches and results (prompts, models, parameters, pictures and videos) sync to your other device, and a generated picture a chat message shows appears there too.
+- **A fresh device inherits your configuration instead of overwriting it** — provider configurations follow you to a new device; factory defaults are no longer recorded as your own choices, so they cannot win last-write-wins against a configured peer.
+- **Sync fixes** — a chat background no longer arrives blank, files still owed after a restart are caught up, and the sync server verifies a file's hash before serving it.
 
-> **The iOS build is back.** v5.1.0 shipped without one. See the [changelog](CHANGELOG.md) and [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
+> **Protocol 13.** Upgrade every device before syncing; pairings made on 6.0.0 are kept, while a pre-tailcat v5 pairing pairs again. See the [changelog](CHANGELOG.md) and [ADR-0003](docs/adr/0003-lan-sync-architecture.md).
 
-The [changelog](CHANGELOG.md) carries 5.1 and everything before it.
+The [changelog](CHANGELOG.md) carries 6.0 and everything before it.
 
 ## ✨ Since 4.0
 

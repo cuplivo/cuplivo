@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.1.0] - 2026-12-16
+
+> ⚠️ Sync protocol 13: every device must be **upgraded together** before it can sync again (because the tailcat transport reworked the network, devices upgrading from v5 must pair again; pairings made on v6.0.0 are kept).
+
+### Added
+
+- **Create works across devices**: the image studio's records sync, and generated pictures a chat message refers to now show on the other device (#1157, #1162 by @cup113)
+
+### Changed
+
+- **Sync protocol 13**: both ends must be on this build before they can sync (#1159 by @cup113)
+
+### Fixed
+
+- **A fresh device no longer wrongly overwrites an existing device's provider configuration** (#1159 by @cup113)
+- **Chat backgrounds did not sync**: a push whose only payload is business settings (a background) now includes the files it references; earlier cases of the same kind are caught up too (#1158 by @cup113)
+- The quick-sync “Sync” button in the sidebar had a different tint from the row beside it (#1155 by @cup113)
+- The device rename dialog was stretched to full height (#1155 by @cup113)
+
 ## [6.0.0] - 2026-12-12
 
 > ⚠️ Breaking change: local and remote sync are now one, so every device must be **upgraded together and paired again**.

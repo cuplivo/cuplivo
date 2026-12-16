@@ -7292,6 +7292,42 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get assistantLocalPluginToolsSectionTitle => 'Инструменты плагинов';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count инструмента',
+      many: '$count инструментов',
+      few: '$count инструмента',
+      one: '$count инструмент',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => 'Выбрать инструменты';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return 'Инструменты $name';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp =>
+      'Эти инструменты появятся в диалогах этого ассистента.';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      'Если плагин не указывает иное, не отключайте отдельные инструменты ниже; используйте главный переключатель выше.';
+
+  @override
+  String get assistantLocalPluginToolsNewOff =>
+      'Новые инструменты по умолчанию отключены.';
+
+  @override
   String get healthDataSettingsTitle => 'Данные здоровья';
 
   @override

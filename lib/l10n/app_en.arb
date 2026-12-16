@@ -3435,6 +3435,44 @@
     },
     "description": "Status text in the Health tool row showing how many health data types are selected out of the total; {selected} and {total} are counts."
   },
+  "assistantLocalPluginToolsSectionTitle": "Plugin tools",
+  "assistantLocalPluginToolsCount": "{count, plural, one{1 tool} other{{count} tools}}",
+  "assistantLocalPluginToolsGear": "Choose tools",
+  "assistantLocalPluginToolsSheetTitle": "{name} tools",
+  "assistantLocalPluginToolsHelp": "These tools appear in this assistant's conversations.",
+  "assistantLocalPluginToolsCaution": "Unless the plugin says otherwise, don't turn off individual tools below; use the main switch above to disable them.",
+  "assistantLocalPluginToolsNewOff": "Newly installed tools are off by default.",
+  "@assistantLocalPluginToolsSectionTitle": {
+    "description": "Section heading above plugin-provided local tool rows."
+  },
+  "@assistantLocalPluginToolsCount": {
+    "description": "Row subtitle: how many tools one plugin contributes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@assistantLocalPluginToolsGear": {
+    "description": "Tooltip for the gear that opens one plugin's tool list."
+  },
+  "@assistantLocalPluginToolsSheetTitle": {
+    "description": "Title of the per-plugin tool list dialog.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@assistantLocalPluginToolsHelp": {
+    "description": "Explanation above the per-plugin tool switches."
+  },
+  "@assistantLocalPluginToolsCaution": {
+    "description": "Advice about using the whole-suite switch instead of individual tool switches."
+  },
+  "@assistantLocalPluginToolsNewOff": {
+    "description": "One-line note that tools added by a later plugin update start disabled."
+  },
   "healthDataSettingsTitle": "Health Data",
   "healthDataSettingsDescription": "HealthKit signals available to the current assistant in daily conversation. Switches control what Cuplivo may try to read; iOS still manages actual Health access.",
   "healthDataSettingsBadge": "{selected}/{total} on",

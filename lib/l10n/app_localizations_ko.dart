@@ -6998,6 +6998,32 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get assistantLocalPluginToolsSectionTitle => '플러그인 도구';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    return '$count개 도구';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => '도구 선택';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return '$name 도구';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp => '이 도구들은 이 어시스턴트의 대화에 표시됩니다.';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      '플러그인이 별도로 안내하지 않는 한 아래 도구를 개별적으로 끄지 마세요. 비활성화하려면 위의 전체 스위치를 사용하세요.';
+
+  @override
+  String get assistantLocalPluginToolsNewOff => '새로 설치된 도구는 기본적으로 꺼져 있습니다.';
+
+  @override
   String get healthDataSettingsTitle => '건강 데이터';
 
   @override

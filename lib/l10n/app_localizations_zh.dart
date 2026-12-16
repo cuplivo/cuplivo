@@ -6874,6 +6874,32 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get assistantLocalPluginToolsSectionTitle => '插件工具';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    return '$count 个工具';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => '选择工具';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return '$name工具';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp => '这些工具会出现在该助手的对话里。';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      '除非插件有特别说明，否则请不要单独关闭下面的工具，若要禁用请点击上方总开关';
+
+  @override
+  String get assistantLocalPluginToolsNewOff => '新装的工具默认关闭';
+
+  @override
   String get healthDataSettingsTitle => '健康数据';
 
   @override
@@ -27987,6 +28013,32 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String assistantEditLocalToolHealthSelectedCount(int selected, int total) {
     return '已选择 $selected/$total 项';
   }
+
+  @override
+  String get assistantLocalPluginToolsSectionTitle => '插件工具';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    return '$count 个工具';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => '选择工具';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return '$name工具';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp => '这些工具会出现在该助手的对话里。';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      '除非插件有特别说明，否则请不要单独关闭下面的工具，若要禁用请点击上方总开关';
+
+  @override
+  String get assistantLocalPluginToolsNewOff => '新装的工具默认关闭';
 
   @override
   String get healthDataSettingsTitle => '健康数据';
@@ -49118,6 +49170,32 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String assistantEditLocalToolHealthSelectedCount(int selected, int total) {
     return '已選擇 $selected/$total 項';
   }
+
+  @override
+  String get assistantLocalPluginToolsSectionTitle => '外掛工具';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    return '$count 個工具';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => '選擇工具';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return '$name工具';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp => '這些工具會出現在該助手的對話裡。';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      '除非外掛有特別說明，否則請不要單獨關閉下面的工具，若要停用請點擊上方總開關';
+
+  @override
+  String get assistantLocalPluginToolsNewOff => '新裝的工具預設關閉';
 
   @override
   String get healthDataSettingsTitle => '健康資料';

@@ -7181,6 +7181,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get assistantLocalPluginToolsSectionTitle => 'Plugin tools';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => 'Choose tools';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return '$name tools';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp =>
+      'These tools appear in this assistant\'s conversations.';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      'Unless the plugin says otherwise, don\'t turn off individual tools below; use the main switch above to disable them.';
+
+  @override
+  String get assistantLocalPluginToolsNewOff =>
+      'Newly installed tools are off by default.';
+
+  @override
   String get healthDataSettingsTitle => 'Health Data';
 
   @override

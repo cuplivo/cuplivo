@@ -7247,6 +7247,34 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get assistantLocalPluginToolsSectionTitle => 'Eklenti araçları';
+
+  @override
+  String assistantLocalPluginToolsCount(int count) {
+    return '$count araç';
+  }
+
+  @override
+  String get assistantLocalPluginToolsGear => 'Araçları seç';
+
+  @override
+  String assistantLocalPluginToolsSheetTitle(String name) {
+    return '$name araçları';
+  }
+
+  @override
+  String get assistantLocalPluginToolsHelp =>
+      'Bu araçlar bu asistanın sohbetlerinde görünür.';
+
+  @override
+  String get assistantLocalPluginToolsCaution =>
+      'Eklenti aksini belirtmiyorsa aşağıdaki araçları tek tek kapatmayın; devre dışı bırakmak için yukarıdaki ana anahtarı kullanın.';
+
+  @override
+  String get assistantLocalPluginToolsNewOff =>
+      'Yeni yüklenen araçlar varsayılan olarak kapalıdır.';
+
+  @override
   String get healthDataSettingsTitle => 'Sağlık Verileri';
 
   @override

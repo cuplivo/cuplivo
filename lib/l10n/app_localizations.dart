@@ -12943,6 +12943,48 @@ abstract class AppLocalizations {
   /// **'{selected}/{total} selected'**
   String assistantEditLocalToolHealthSelectedCount(int selected, int total);
 
+  /// Section heading above plugin-provided local tool rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin tools'**
+  String get assistantLocalPluginToolsSectionTitle;
+
+  /// Row subtitle: how many tools one plugin contributes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 tool} other{{count} tools}}'**
+  String assistantLocalPluginToolsCount(int count);
+
+  /// Tooltip for the gear that opens one plugin's tool list.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose tools'**
+  String get assistantLocalPluginToolsGear;
+
+  /// Title of the per-plugin tool list dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} tools'**
+  String assistantLocalPluginToolsSheetTitle(String name);
+
+  /// Explanation above the per-plugin tool switches.
+  ///
+  /// In en, this message translates to:
+  /// **'These tools appear in this assistant\'s conversations.'**
+  String get assistantLocalPluginToolsHelp;
+
+  /// Advice about using the whole-suite switch instead of individual tool switches.
+  ///
+  /// In en, this message translates to:
+  /// **'Unless the plugin says otherwise, don\'t turn off individual tools below; use the main switch above to disable them.'**
+  String get assistantLocalPluginToolsCaution;
+
+  /// One-line note that tools added by a later plugin update start disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Newly installed tools are off by default.'**
+  String get assistantLocalPluginToolsNewOff;
+
   /// App bar title of the Health Data settings page for an assistant.
   ///
   /// In en, this message translates to:

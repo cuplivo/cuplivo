@@ -22,6 +22,7 @@ import 'package:Cuplivo/features/settings/widgets/storage_contents_list.dart';
 import 'package:Cuplivo/core/services/storage/storage_usage_service.dart';
 import 'package:Cuplivo/features/workspace/widgets/files/file_browser.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
+import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:Cuplivo/features/media/pages/media_creation_page.dart';
 import 'package:Cuplivo/features/media/providers/media_creation_controller.dart';
 import 'package:Cuplivo/features/media/widgets/creation_composer.dart';
@@ -2295,6 +2296,51 @@ void main() {
       findsNothing,
       reason: 'the chat card must not offer a call this device never made',
     );
+  });
+
+  testWidgets('a refused retry reports the failure notice', (tester) async {
+    var accepted = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => reportRetryOutcome(
+                context,
+                () async => accepted,
+                AppLocalizations.of(context)!,
+              ),
+              child: const Text('retry'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // A refused retry — the controller returned false — is reported with the
+    // same notice the surfaces use for a thrown failure.
+    await tester.tap(find.text('retry'));
+    await tester.pump();
+    expect(
+      AppSnackBarManager().activeToasts.map(
+        (toast) => toast.notification.message,
+      ),
+      contains('Could not complete the action'),
+    );
+    AppSnackBarManager().dismissAll();
+    await tester.pumpAndSettle();
+
+    // An accepted retry stays quiet.
+    accepted = true;
+    await tester.tap(find.text('retry'));
+    await tester.pump();
+    expect(AppSnackBarManager().activeToasts, isEmpty);
+
+    // The notice's auto-dismiss timer must fire before the tree is disposed.
+    await tester.pump(const Duration(seconds: 4));
   });
 }
 

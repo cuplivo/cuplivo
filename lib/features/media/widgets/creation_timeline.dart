@@ -1094,12 +1094,12 @@ Future<void> showCreationRequestDetails(
           tone: CreationActionTone.tonal,
           onPressed: () async {
             Navigator.of(dialog).pop();
+            if (retry == null) {
+              await reportRetryOutcome(context, () => media.retry(batch), l10n);
+              return;
+            }
             try {
-              if (retry == null) {
-                await media.retry(batch);
-              } else {
-                await retry();
-              }
+              await retry();
             } catch (_) {
               if (context.mounted) {
                 showAppSnackBar(
@@ -1384,6 +1384,32 @@ String creationRetryLabel(AppLocalizations l10n, GenerationBatchRow batch) =>
     ? l10n.creationChatRegenerate
     : l10n.creationRetry;
 
+/// Runs a retry and reports a refusal with the existing failure notice.
+///
+/// The controller returns false when it refuses the batch — a received batch
+/// whose mark landed after this frame was built, a batch being deleted, or a
+/// second tap while one is in flight. None of that is an exception, so
+/// `await media.retry(batch)` used to discard it and leave the button doing
+/// nothing.
+Future<void> reportRetryOutcome(
+  BuildContext context,
+  Future<bool> Function() retry,
+  AppLocalizations l10n,
+) async {
+  var accepted = false;
+  try {
+    accepted = await retry();
+  } catch (_) {
+    accepted = false;
+  }
+  if (accepted || !context.mounted) return;
+  showAppSnackBar(
+    context,
+    type: NotificationType.error,
+    message: l10n.creationActionFailed,
+  );
+}
+
 class _DownloadFailure extends StatelessWidget {
   const _DownloadFailure({required this.batch});
 
@@ -1418,19 +1444,11 @@ class _DownloadFailure extends StatelessWidget {
                 ),
                 if (!media.isReceivedBatch(batch.id))
                   CreationAction(
-                    onPressed: () async {
-                      try {
-                        await media.retry(batch);
-                      } catch (_) {
-                        if (context.mounted) {
-                          showAppSnackBar(
-                            context,
-                            type: NotificationType.error,
-                            message: l10n.creationActionFailed,
-                          );
-                        }
-                      }
-                    },
+                    onPressed: () => reportRetryOutcome(
+                      context,
+                      () => media.retry(batch),
+                      l10n,
+                    ),
                     child: Text(creationRetryLabel(l10n, batch)),
                   ),
               ],
@@ -1533,19 +1551,11 @@ class _BatchFailure extends StatelessWidget {
                         small: true,
                         icon: const Icon(Lucide.RotateCcw, size: 14),
                         child: Text(creationRetryLabel(l10n, batch)),
-                        onPressed: () async {
-                          try {
-                            await media.retry(batch);
-                          } catch (_) {
-                            if (context.mounted) {
-                              showAppSnackBar(
-                                context,
-                                type: NotificationType.error,
-                                message: l10n.creationActionFailed,
-                              );
-                            }
-                          }
-                        },
+                        onPressed: () => reportRetryOutcome(
+                          context,
+                          () => media.retry(batch),
+                          l10n,
+                        ),
                       ),
                       if (danger)
                         CreationAction(

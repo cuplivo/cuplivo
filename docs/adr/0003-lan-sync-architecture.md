@@ -2833,11 +2833,24 @@ true of a **running** job and says nothing about a finished one.
 * **Only a batch that succeeded or still holds a picture is offered, with a normalised face.** A
   batch is published as `succeeded` only when it finished cleanly; every other state that still has a
   `ready` item — a retry in flight, or a retry that ended `failed`/`cancelled`/`interrupted` — is
-  published as `partial`. A batch with no ready picture is not offered at all, and neither is an item
-  of a batch that is not offered (it would arrive with no parent to hang off). The peer therefore
-  never adopts a job and never sees a retry affordance for a call it did not make; what it shares is
-  the durable result set. The old `deviceLocalReason` is not deleted, it is re-expressed: the family
-  is now `synced` and this rule carries the reason.
+  published as `partial`. A batch that did not succeed and holds no ready picture is not offered at
+  all, and neither is an item of a batch that is not offered (it would arrive with no parent to hang
+  off). A **succeeded** batch travels even with no pictures: it is a finished job, not work. The peer
+  therefore never adopts a job and never sees a retry affordance for a call it did not make; what it
+  shares is the durable result set. The old `deviceLocalReason` is not deleted, it is re-expressed:
+  the family is now `synced` and this rule carries the reason.
+* **A received batch shows pictures and no Retry, and its failure is not published.** The Create
+  tables have no origin column and the schema is upstream's, so "this job ran elsewhere" is a
+  **device-local** fact: the apply records a batch it *inserted* (not one it already held) in
+  `chat_storage_meta_rows` under `creation_received_batch_v1:<id>`, and the mark is dropped when the
+  batch is. The Create timeline hides Retry for a marked batch, and `MediaGenerationRunner.retry`
+  refuses it — a peer's `partial` batch must not ask this device's provider for a call it never made.
+  `error_json` does not travel, so the other side's failure diagnostics never render here. The marks
+  are device-local in the archive sense too: sanitization strips them, so a restored device owns its
+  batches and may retry them.
+* **A batch may have no topic.** Chat-image batches are enqueued with a NULL `topic_id`, so the
+  apply requires a parent only for an **item**; a batch's topic is optional, and an empty or
+  non-string parent id is malformed either way.
 * **A published picture is never withdrawn because a retry failed.** A chat-image retry re-queues the
   same batch id, and a row that stops being offered reads on the peer as a deletion — the picture it
   already has would vanish for good, since a failed retry never re-offers it. So the batch stays
@@ -2850,9 +2863,12 @@ true of a **running** job and says nothing about a finished one.
   the newer item (by `created_at`, ties to the higher id) — and moves the older one to a deterministic
   ordinal derived from its id alone (a large value outside the natural ordinals). Both devices reach
   the same assignment whatever order they apply in, so the pair converges in one exchange instead of
-  aborting on the unique index and retrying the same row forever. A row whose enum columns or parent
-  ids are malformed is refused with the rest of the malformed rows rather than thrown; the entity
-  read chunks id lists at 200 so a large library cannot hit SQLite's variable cap.
+  aborting on the unique index and retrying the same row forever. The resolution runs only for a row
+  that actually wins last-write-wins: a losing incoming row mutates nothing, including a slot it
+  would otherwise have contested. A row whose enum columns or parent ids are malformed is refused
+  with the rest of the malformed rows rather than thrown; the entity read chunks id lists at 200 so
+  a large library cannot hit SQLite's variable cap, and it parenthesises the offer predicate before
+  appending the id filter so one requested id returns one row.
 * **`favorite` is device-local.** It is absent from the payload and the upsert never names the
   column, so an incoming apply cannot clear a local favourite — the same rule as a device-local
   business column, applied to a device-local taste.

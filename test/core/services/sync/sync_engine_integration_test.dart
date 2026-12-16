@@ -8376,14 +8376,10 @@ void main() {
       await a.engine.syncWithPeer(await a.peer(b));
       expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
 
-      // A chat-image retry re-queues the same batch id and clears its finish
-      // time. The row must stay published: withdrawing it would read on the peer
-      // as a deletion, and the picture it already has would vanish until (or
-      // unless) the retry finished.
-      await a.database.customStatement(
-        "UPDATE generation_batch_rows SET status='queued', finished_at=NULL "
-        "WHERE id='batch-1';",
-      );
+      // A chat-image retry re-queues the same batch id, and it keeps the last
+      // agreed clock: a clock that fell would hand the peer's copy the win
+      // forever. The row must stay published either way.
+      await MediaRepository(a.database).requeueForRetry('batch-1');
       final during = await a.engine.syncWithPeer(await a.peer(b));
       expect(during.success, isTrue, reason: during.summary);
       expect(
@@ -8392,6 +8388,25 @@ void main() {
         reason: 'withdrawing a published row would read as a deletion',
       );
       expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
+
+      // A retry that ends badly must keep the picture too: the reviewer's probe
+      // showed the batch and its item vanishing from the manifest here, which
+      // the peer reads as a deletion.
+      for (final failure in ['failed', 'cancelled', 'interrupted']) {
+        await a.database.customStatement(
+          "UPDATE generation_batch_rows SET status=?, finished_at=50000 "
+          "WHERE id='batch-1';",
+          [failure],
+        );
+        final bad = await a.engine.syncWithPeer(await a.peer(b));
+        expect(bad.success, isTrue, reason: bad.summary);
+        expect(
+          await MediaRepository(b.database).batch('batch-1'),
+          isNotNull,
+          reason: '$failure must not withdraw a published picture',
+        );
+        expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
+      }
 
       // The finished retry replaces the published face.
       await a.database.customStatement(
@@ -8403,6 +8418,95 @@ void main() {
       final batch = await MediaRepository(b.database).batch('batch-1');
       expect(batch!.status, GenerationStatus.succeeded);
       expect(batch.finishedAt!.microsecondsSinceEpoch, 99000);
+    });
+
+    test('concurrent retries converge without a unique violation', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1');
+      await putBatch(a, 'batch-1');
+      await putItem(a, 'gen-1');
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await MediaRepository(b.database).item('gen-1'), isNotNull);
+
+      // Both devices retry the partial batch and both compute the same next
+      // ordinal. Different ids, same (batch_id, ordinal): the unique index used
+      // to abort the apply and poison every later session.
+      await putItem(
+        a,
+        'gen-a',
+        batchId: 'batch-1',
+        ordinal: 1,
+        createdAt: 5000,
+      );
+      await putItem(
+        b,
+        'gen-b',
+        batchId: 'batch-1',
+        ordinal: 1,
+        createdAt: 5001,
+      );
+
+      final first = await a.engine.syncWithPeer(await a.peer(b));
+      expect(first.success, isTrue, reason: first.summary);
+      final back = await b.engine.syncWithPeer(await b.peer(a));
+      expect(back.success, isTrue, reason: back.summary);
+      final settle = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settle.success, isTrue, reason: settle.summary);
+
+      Future<Map<String, int>> ordinalsOf(_Side side) async => {
+        for (final row in await (side.database.select(
+          side.database.generationItemRows,
+        )).get())
+          row.id: row.ordinal,
+      };
+      final aItems = await ordinalsOf(a);
+      final bItems = await ordinalsOf(b);
+      expect(aItems.keys.toSet(), {'gen-1', 'gen-a', 'gen-b'});
+      expect(
+        bItems,
+        aItems,
+        reason: 'both devices must settle on the same ordinal assignment',
+      );
+
+      // A following session moves nothing: the assignment is stable, not a
+      // perpetual both-send of two different ordinals.
+      final idle = await a.engine.syncWithPeer(await a.peer(b));
+      expect(idle.success, isTrue, reason: idle.summary);
+      expect(idle.entityRows, 0);
+      expect(idle.entityRowsReceived, 0);
+    });
+
+    test('a rename survives a later batch delete', () async {
+      final (a, b) = await pair();
+      await putTopic(a, 'topic-1', title: 'First');
+      await putBatch(a, 'batch-1', createdAt: 2000);
+      await a.engine.syncWithPeer(await a.peer(b));
+
+      // A first rename the peer has seen gives B a strictly newer copy than the
+      // batch's creation time.
+      await MediaRepository(
+        a.database,
+      ).renameTopic('topic-1', 'Second', GenerationTitleSource.manual);
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await topicTitle(b, 'topic-1'), 'Second');
+
+      // Rename again at t6, then delete the batch created at t2. The delete must
+      // not stamp the topic's edit clock back to t2: the peer would keep
+      // "Second" and the session would stall in peerSends.
+      await MediaRepository(
+        a.database,
+      ).renameTopic('topic-1', 'Third', GenerationTitleSource.manual);
+      await MediaRepository(a.database).deleteBatch('batch-1');
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await topicTitle(b, 'topic-1'), 'Third');
+      expect(await MediaRepository(b.database).batch('batch-1'), isNull);
+
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.success, isTrue, reason: settled.summary);
+      expect(settled.entityRows, 0);
+      expect(settled.entityRowsReceived, 0);
     });
 
     test('a renamed topic carries the new title', () async {

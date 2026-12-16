@@ -199,36 +199,85 @@ void main() {
     expect(byKind[GenerationSyncKind.item.wireName], {'i1'});
   });
 
-  test('a batch retried in place keeps its pictures offered', () async {
+  test('a batch retried in place keeps its pictures and its clock', () async {
     await putTopic('t1');
     await putBatch('b1');
     await putItem('i1');
-
-    // A chat-image retry re-queues the same batch id and clears its finish time.
-    // Withdrawing the row now would read to the peer as a deletion, and the
-    // picture it already has would vanish until (or unless) the retry finished.
-    await db.customStatement(
-      "UPDATE generation_batch_rows SET status='queued', finished_at=NULL "
-      "WHERE id='b1';",
+    final before = (await store.refs()).firstWhere(
+      (ref) => ref.kindWire == GenerationSyncKind.batch.wireName,
     );
+
+    // The real retry path: a chat-image retry re-queues the same batch id. It
+    // must not clear `finished_at` — that is the clock the peer already agreed
+    // on, and a clock that falls can never win last-write-wins.
+    await media.requeueForRetry('b1');
 
     final refs = await store.refs();
     expect(refs.map((ref) => ref.id), containsAll(<String>['b1', 'i1']));
+    final during = refs.firstWhere(
+      (ref) => ref.kindWire == GenerationSyncKind.batch.wireName,
+    );
+    expect(
+      during.updatedAtUs,
+      before.updatedAtUs,
+      reason: 'a retry is not a clock event',
+    );
     final rows = await store.readRows(GenerationSyncKind.batch, {'b1'});
     final payload = jsonDecode(rows.single['payload'] as String) as Map;
     expect(
       payload['status'],
       'partial',
-      reason: 'a retried batch is published with the terminal face it had',
+      reason: 'the peer must not be offered the retry as work',
     );
     expect(await store.ids(GenerationSyncKind.item), {'i1'});
   });
 
-  test('a finished batch that produced nothing still travels', () async {
-    await putTopic('t1');
-    await putBatch('b1', status: 'partial');
-    expect(await store.ids(GenerationSyncKind.batch), {'b1'});
+  test('a retry that ends badly keeps the published picture', () async {
+    for (final failure in ['failed', 'cancelled', 'interrupted']) {
+      await putTopic('t1');
+      await putBatch('b1', status: 'partial');
+      await putItem('i1');
+
+      await db.customStatement(
+        "UPDATE generation_batch_rows SET status=?, finished_at=5000 "
+        "WHERE id='b1';",
+        [failure],
+      );
+
+      final refs = await store.refs();
+      expect(
+        refs.map((ref) => ref.id),
+        containsAll(<String>['b1', 'i1']),
+        reason:
+            'a batch that still holds a picture must not be withdrawn on '
+            '$failure, or the peer reads it as a deletion',
+      );
+      final batchRef = refs.firstWhere(
+        (ref) => ref.kindWire == GenerationSyncKind.batch.wireName,
+      );
+      expect(batchRef.updatedAtUs, 5000);
+      final rows = await store.readRows(GenerationSyncKind.batch, {'b1'});
+      final payload = jsonDecode(rows.single['payload'] as String) as Map;
+      expect(payload['status'], 'partial');
+
+      // A retry of a batch with no picture is still not offered: nothing to
+      // show, and the failure is this device's business.
+      await db.customStatement('DELETE FROM generation_item_rows;');
+      expect(await store.ids(GenerationSyncKind.batch), isEmpty);
+
+      await db.customStatement('DELETE FROM generation_batch_rows;');
+      await db.customStatement('DELETE FROM generation_topic_rows;');
+    }
   });
+
+  test(
+    'a failed batch that never produced a picture does not travel',
+    () async {
+      await putTopic('t1');
+      await putBatch('b1', status: 'failed');
+      expect(await store.ids(GenerationSyncKind.batch), isEmpty);
+    },
+  );
 
   test('favorite stays device-local and survives an incoming apply', () async {
     await putTopic('t1');
@@ -385,5 +434,239 @@ void main() {
       'kelivo-file:///generations/b1/i1.png',
       'kelivo-file:///generations/b1/thumbs/i1.png',
     });
+  });
+
+  test('two retries on the same ordinal settle on one owner', () async {
+    await putTopic('t1');
+    await putBatch('b1');
+    // The local retry won the race first and took ordinal 1.
+    await putItem('local', ordinal: 1, createdAt: 4000);
+
+    // The peer's retry is newer and also names ordinal 1. A unique
+    // (batch_id, ordinal) violation here used to abort the whole session.
+    final newer = await store.apply(
+      {
+        GenerationSyncKind.item.wireName: [
+          itemWire('peer-newer', batchId: 'b1', updatedAt: 9000)
+            ..['payload'] = jsonEncode({
+              'id': 'peer-newer',
+              'batch_id': 'b1',
+              'ordinal': 1,
+              'mode': 'image',
+              'path': 'kelivo-file:///generations/b1/peer-newer.png',
+              'thumbnail_path': null,
+              'width': 1,
+              'height': 1,
+              'duration_ms': null,
+              'mime': 'image/png',
+              'byte_size': 4,
+              'revised_prompt': null,
+              'status': 'ready',
+              'created_at': 9000,
+            }),
+        ],
+      },
+      myDeviceId: 'device-a',
+      peerDeviceId: 'device-b',
+    );
+    expect(newer.rowsWritten, 1);
+    // The newer row owns the slot; the older one moved to its deterministic
+    // ordinal, which both devices compute from the id alone.
+    final rows = await (db.select(db.generationItemRows)).get();
+    final ordinals = {for (final row in rows) row.id: row.ordinal};
+    expect(ordinals['peer-newer'], 1);
+    expect(ordinals['local'], greaterThan(1000000));
+
+    // The same verdict on the other device, expressed from the other side: an
+    // older incoming row at the slot loses it and takes its own ordinal.
+    final older = await store.apply(
+      {
+        GenerationSyncKind.item.wireName: [
+          itemWire('peer-older', batchId: 'b1', updatedAt: 8000)
+            ..['payload'] = jsonEncode({
+              'id': 'peer-older',
+              'batch_id': 'b1',
+              'ordinal': 1,
+              'mode': 'image',
+              'path': 'kelivo-file:///generations/b1/peer-older.png',
+              'thumbnail_path': null,
+              'width': 1,
+              'height': 1,
+              'duration_ms': null,
+              'mime': 'image/png',
+              'byte_size': 4,
+              'revised_prompt': null,
+              'status': 'ready',
+              'created_at': 3000,
+            }),
+        ],
+      },
+      myDeviceId: 'device-a',
+      peerDeviceId: 'device-b',
+    );
+    expect(older.rowsWritten, 1);
+    expect(
+      await store
+          .readRows(GenerationSyncKind.item, {'peer-older'})
+          .then(
+            (rows) =>
+                (jsonDecode(rows.single['payload'] as String)
+                    as Map)['ordinal'],
+          ),
+      greaterThan(1000000),
+    );
+  });
+
+  test('malformed rows are refused without aborting the apply', () async {
+    await putTopic('t1');
+    await putBatch('b1');
+    final goodTopic = topicWire('t9')
+      ..['payload'] = jsonEncode({
+        'id': 't9',
+        'title': 'Good',
+        'title_source': 'manual',
+        'created_at': 7000,
+      });
+    final malformed = <String, List<Map<String, dynamic>>>{
+      GenerationSyncKind.topic.wireName: [
+        // Unknown enum value: SQLite would accept the text, the app would throw.
+        topicWire('t-bad-source')
+          ..['payload'] = jsonEncode({
+            'id': 't-bad-source',
+            'title': 'x',
+            'title_source': 'not-a-source',
+            'created_at': 7000,
+          }),
+      ],
+      GenerationSyncKind.batch.wireName: [
+        batchWire('b-empty-topic', topicId: ''),
+        batchWire('b-bad-mode')
+          ..['payload'] = jsonEncode({
+            'id': 'b-bad-mode',
+            'topic_id': 't1',
+            'provider_id': 'p',
+            'model_id': 'm',
+            'mode': 'not-a-mode',
+            'prompt': 'x',
+            'negative_prompt': null,
+            'params_json': '{}',
+            'references_json': '[]',
+            'status': 'succeeded',
+            'error_json': null,
+            'source': 'workbench',
+            'parent_item_id': null,
+            'conversation_id': null,
+            'message_id': null,
+            'created_at': 7000,
+            'started_at': null,
+            'finished_at': 7000,
+          }),
+        batchWire('b-bad-source')
+          ..['payload'] = jsonEncode({
+            'id': 'b-bad-source',
+            'topic_id': 't1',
+            'provider_id': 'p',
+            'model_id': 'm',
+            'mode': 'image',
+            'prompt': 'x',
+            'negative_prompt': null,
+            'params_json': '{}',
+            'references_json': '[]',
+            'status': 'succeeded',
+            'error_json': null,
+            'source': 'not-a-source',
+            'parent_item_id': null,
+            'conversation_id': null,
+            'message_id': null,
+            'created_at': 7000,
+            'started_at': null,
+            'finished_at': 7000,
+          }),
+        // A crafted active row is refused too.
+        batchWire('b-running', status: 'running'),
+      ],
+      GenerationSyncKind.item.wireName: [
+        // Its batch does not exist (and an empty id must not bypass that).
+        itemWire('i-ghost', batchId: 'ghost'),
+        itemWire('i-empty-batch', batchId: ''),
+        itemWire('i-pending')
+          ..['payload'] = jsonEncode({
+            'id': 'i-pending',
+            'batch_id': 'b1',
+            'ordinal': 7,
+            'mode': 'image',
+            'path': 'kelivo-file:///generations/b1/i-pending.png',
+            'thumbnail_path': null,
+            'width': 1,
+            'height': 1,
+            'duration_ms': null,
+            'mime': 'image/png',
+            'byte_size': 4,
+            'revised_prompt': null,
+            'status': 'pending',
+            'created_at': 7000,
+          }),
+      ],
+    };
+
+    final outcome = await store.apply(
+      {
+        ...malformed,
+        // A good row in the same payload proves the transaction was not
+        // poisoned by the refused ones.
+        GenerationSyncKind.topic.wireName: [
+          ...malformed[GenerationSyncKind.topic.wireName]!,
+          goodTopic,
+        ],
+      },
+      myDeviceId: 'device-a',
+      peerDeviceId: 'device-b',
+    );
+    expect(outcome.rowsWritten, 1, reason: 'only the good topic may land');
+    expect(outcome.acceptedKeys, hasLength(1));
+    expect(await store.ids(GenerationSyncKind.topic), contains('t9'));
+    expect(await store.ids(GenerationSyncKind.batch), {'b1'});
+    expect(await store.ids(GenerationSyncKind.item), isEmpty);
+  });
+
+  test('an id list is chunked below SQLite\'s variable cap', () async {
+    for (var i = 0; i < 250; i++) {
+      await putTopic('t$i', createdAt: 1000 + i);
+    }
+    final ids = {for (var i = 0; i < 250; i++) 't$i'};
+    final rows = await store.readRows(GenerationSyncKind.topic, ids);
+    expect(rows, hasLength(250));
+    expect((await store.refs()).length, 250);
+  });
+
+  test('deleting a batch never rewinds the topic edit clock', () async {
+    await putTopic('t1', title: 'Old', updatedAt: 1000);
+    await putBatch('b1', createdAt: 2000);
+    await media.renameTopic('t1', 'Renamed', GenerationTitleSource.manual);
+    final renamed = (await store.refs()).firstWhere(
+      (ref) => ref.kindWire == GenerationSyncKind.topic.wireName,
+    );
+
+    await media.deleteBatch('b1');
+
+    final after = (await store.refs()).firstWhere(
+      (ref) => ref.kindWire == GenerationSyncKind.topic.wireName,
+    );
+    expect(
+      after.updatedAtUs,
+      renamed.updatedAtUs,
+      reason:
+          'a gallery-only delete must not stamp the topic older than the '
+          'rename the peer has not seen yet',
+    );
+    expect(
+      jsonDecode(
+        (await store.readRows(GenerationSyncKind.topic, {
+              't1',
+            })).single['payload']
+            as String,
+      )['title'],
+      'Renamed',
+    );
   });
 }

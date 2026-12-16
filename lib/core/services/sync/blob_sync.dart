@@ -42,14 +42,13 @@ final RegExp _trailingProse = RegExp(r'''[.,;:!(]''');
 /// (the composer's device-local state) and workspace/session roots
 /// (device-local by decision).
 ///
-/// `generations` is here because the Create section stores its output under
-/// `generations/<batch>/`, and the message part that shows it references the
-/// file by its `kelivo-file:///generations/...` URI. This root changes no pixel
-/// on the peer: the chat draws a part's slot only from a live Create item
-/// (`ChatCreationImages` reads `generation_item_rows`, which do not travel) and
-/// falls back to "Image deleted from Creation" when there is none. What it buys
-/// is that the bytes are already in place when the create records travel, and
-/// that a managed root the plane *can* place is not silently dropped.
+/// `generations` is here because a generated picture is the chat's picture: the
+/// Create section stores its output under `generations/<batch>/`, the message
+/// part that shows it references the file by that URI, and since 6.1.0 the
+/// Create records themselves travel (`lib/core/database/generation_sync.dart`),
+/// so `ChatCreationImages` resolves the slot on the peer from a live Create item.
+/// The bytes have to cross for that slot to draw: without this root the record
+/// would arrive and the picture would still read "Image deleted from Creation".
 const Set<String> kSyncBlobAllowedRoots = {
   'upload',
   'images',

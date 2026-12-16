@@ -99,6 +99,29 @@ class MediaRepository {
     )..where((row) => row.id.equals(id))).write(values);
   }
 
+  /// Re-queues a finished batch for another attempt **without moving its clock**.
+  ///
+  /// Sync reads `finished_at` as the batch's clock. Clearing it here — which the
+  /// retry used to do — makes a published batch's clock fall back to
+  /// `created_at`, so the peer's copy always wins last-write-wins and the
+  /// retry's result can never replace it. The old finish time is the last state
+  /// both sides agreed on; it stays until `_finish` writes the new one, and then
+  /// the retry's newer clock replaces the published face.
+  Future<void> requeueForRetry(String id, {String? paramsJson}) async {
+    _requireWritable();
+    await updateBatch(
+      id,
+      GenerationBatchRowsCompanion(
+        status: const Value(GenerationStatus.queued),
+        startedAt: const Value(null),
+        errorJson: const Value(null),
+        paramsJson: paramsJson == null
+            ? const Value.absent()
+            : Value(paramsJson),
+      ),
+    );
+  }
+
   Future<void> addItem(GenerationItemRow item) async {
     _requireWritable();
     await _db.into(_db.generationItemRows).insert(item);
@@ -258,15 +281,18 @@ class MediaRepository {
     final topic = await (_db.select(
       _db.generationTopicRows,
     )..where((row) => row.id.equals(topicId))).getSingleOrNull();
-    if (topic != null) {
-      await (_db.update(
-        _db.generationTopicRows,
-      )..where((row) => row.id.equals(topicId))).write(
-        GenerationTopicRowsCompanion(
-          updatedAt: Value(newest?.createdAt ?? topic.createdAt),
-        ),
-      );
-    }
+    if (topic == null) return;
+    // The topic's `updated_at` is its **edit clock** for sync as well as its
+    // gallery order. A delete may move it forward to the newest remaining work,
+    // but never backwards: a rename that happened after the remaining batches
+    // were created would otherwise be stamped older than the peer's copy, lose
+    // last-write-wins, and stall the session in peerSends. Deleting the newest
+    // batch leaves the edit clock where it was.
+    final stamp = newest?.createdAt;
+    if (stamp == null || !stamp.isAfter(topic.updatedAt)) return;
+    await (_db.update(_db.generationTopicRows)
+          ..where((row) => row.id.equals(topicId)))
+        .write(GenerationTopicRowsCompanion(updatedAt: Value(stamp)));
   });
 
   Future<void> _retireImages(List<QueryRow> items) async {

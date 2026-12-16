@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:drift/drift.dart' show TableInfo, Variable;
 
 import '../models/media_creation.dart';
@@ -111,14 +112,11 @@ enum GenerationSyncKind {
   int clockOf(Map<String, dynamic> row) =>
       (row[clockColumn] ?? row[fallbackClockColumn]) as int;
 
-  /// Whether a row of this kind may travel at all.
+  /// Whether the wire payload carries a face this build accepts.
   ///
-  /// Only terminal state crosses. A batch that is still `queued`, `running` or
-  /// `downloading` on the sender is work on *that* device; sending it would ask
-  /// the peer to adopt a job it never made, or to retry one that failed there.
-  /// The batch statuses that travel are the ones that produced pictures, and an
-  /// item travels only when it is ready and its batch is travelling too — an
-  /// item of a running batch would arrive with no parent to hang off.
+  /// The read normalises every batch that still holds pictures to one of these
+  /// two ([wireStatusOf]), so a crafted `queued`/`failed` row is refused here
+  /// rather than installed.
   bool travels(Map<String, dynamic> row) {
     switch (this) {
       case GenerationSyncKind.topic:
@@ -130,15 +128,30 @@ enum GenerationSyncKind {
     }
   }
 
+  /// The status a batch is published under: `succeeded` only when it finished
+  /// cleanly, `partial` for everything else that still holds a picture.
+  ///
+  /// The peer must not adopt a job (a `running` row would be work it never
+  /// asked for) and must not be offered a retry for a call it did not make (a
+  /// `failed` row would). What is durable and shareable is the result set: some
+  /// pictures exist, and the next successful attempt will replace the face with
+  /// its newer clock. A batch with no ready picture is not offered at all.
+  String wireStatusOf(Map<String, dynamic> row) =>
+      row['status'] == kCreationSyncedSucceededStatus
+      ? kCreationSyncedSucceededStatus
+      : GenerationStatus.partial.name;
+
   /// The `WHERE` clause for rows this device offers, for the one query [reads]
-  /// as a set rather than a row at a time. Items need their batch's status, so
+  /// as a set rather than a row at a time. Items need their batch's face, so
   /// the clause is expressed over the joined table.
   ///
-  /// A batch that already has a ready picture stays offered while it is
-  /// **retried**: a chat-image retry re-queues the same batch id, and a row that
-  /// stopped being offered reads to the peer as a deletion — the picture would
-  /// vanish there until (or unless) the retry finished. Withdrawing a published
-  /// row is the one thing an in-place retry must not do.
+  /// A batch that still holds a ready picture stays offered whatever its latest
+  /// attempt did: a retry re-queues the same batch and can end `failed`,
+  /// `cancelled` or `interrupted`, and a row that stopped being offered reads
+  /// to the peer as a deletion — the picture would vanish there for good, since
+  /// a failed retry never re-offers it. The face it carries is [wireStatusOf],
+  /// not its raw status. Deleting the last picture is the intentional way to
+  /// withdraw it; that is the one case where the peer deletes too.
   String get offersWhere => switch (this) {
     GenerationSyncKind.topic => '1 = 1',
     GenerationSyncKind.batch => _batchOfferedSql(
@@ -152,19 +165,17 @@ enum GenerationSyncKind {
           ' AND (${_batchOfferedSql(statusColumn: 'b.status', idExpression: 'b.id')}))',
   };
 
-  /// A batch is offered when it is terminal, or when it is active again but
-  /// already produced at least one ready picture (a retry).
+  /// A batch is offered when it succeeded, or when it still holds at least one
+  /// ready picture (a finished batch, a retry in flight, or a retry that ended
+  /// badly).
   String _batchOfferedSql({
     required String statusColumn,
     required String idExpression,
   }) =>
-      '$statusColumn IN '
-      '(${kCreationSyncedBatchStatuses.map(_sqlLiteral).join(', ')}) '
-      'OR ($statusColumn IN '
-      '(${kCreationActiveBatchStatuses.map(_sqlLiteral).join(', ')}) '
-      'AND EXISTS (SELECT 1 FROM generation_item_rows i '
+      '$statusColumn = ${_sqlLiteral(kCreationSyncedSucceededStatus)} '
+      'OR EXISTS (SELECT 1 FROM generation_item_rows i '
       'WHERE i.batch_id = $idExpression '
-      'AND i.status = ${_sqlLiteral(kCreationSyncedItemStatus)}))';
+      'AND i.status = ${_sqlLiteral(kCreationSyncedItemStatus)})';
 
   /// The id of the parent row a travelling child needs, or null for a root.
   String? get parentColumn => switch (this) {
@@ -181,16 +192,20 @@ enum GenerationSyncKind {
   };
 }
 
-/// The batch statuses that travel. `failed`, `cancelled` and `interrupted` stay
-/// on the device that ran the job: they produced no picture, and their retry
-/// affordance belongs to the user whose provider call produced the failure.
+/// The clean-finish face. Every other status that still holds a picture is
+/// published as `partial` (see [GenerationSyncKind.wireStatusOf]).
+const String kCreationSyncedSucceededStatus = 'succeeded';
+
+/// The batch faces the wire may carry: this build's read normalises to them and
+/// the apply accepts only them.
 ///
 /// Written as the enum's wire names, because a const set cannot call
 /// `GenerationStatus.succeeded.name` (an extension member); the guard test
 /// checks every member is a real status.
 const Set<String> kCreationSyncedBatchStatuses = {'succeeded', 'partial'};
 
-/// The batch statuses that mean "work in progress on this device".
+/// The batch statuses that mean "work in progress on this device". Their raw
+/// value is never published; a retrying batch with pictures is normalised.
 const Set<String> kCreationActiveBatchStatuses = {
   'queued',
   'running',
@@ -342,11 +357,35 @@ final class GenerationSyncStore {
     _database.generationItemRows,
   };
 
+  /// How many ids one `IN (...)` may name. SQLite's default bind-variable cap is
+  /// 999; the business read chunks at 200 for the same reason, so a large library
+  /// cannot make this query fail on the variable limit.
+  static const int _syncIdBatch = 200;
+
   /// The offered rows of [kind], ordered by id so both sides read one order.
   Future<List<Map<String, dynamic>>> _read(
     GenerationSyncKind kind, {
     Set<String>? ids,
   }) async {
+    if (ids == null) return _select(kind, null);
+    final all = ids.toList(growable: false);
+    final rows = <Map<String, dynamic>>[];
+    for (var start = 0; start < all.length; start += _syncIdBatch) {
+      final end = start + _syncIdBatch;
+      rows.addAll(
+        await _select(
+          kind,
+          all.sublist(start, end > all.length ? all.length : end),
+        ),
+      );
+    }
+    return rows;
+  }
+
+  Future<List<Map<String, dynamic>>> _select(
+    GenerationSyncKind kind,
+    List<String>? ids,
+  ) async {
     final idFilter = ids == null || ids.isEmpty
         ? ''
         : ' AND id IN (${List.filled(ids.length, '?').join(', ')})';
@@ -366,13 +405,11 @@ final class GenerationSyncStore {
     final values = {
       for (final column in kind.payloadColumns) column: row[column],
     };
-    if (kind == GenerationSyncKind.batch &&
-        kCreationActiveBatchStatuses.contains(values['status'])) {
-      // A batch that is retried in place keeps the terminal face it already had
-      // on the peer: it did produce pictures, and publishing `queued` would both
-      // be refused by the receiver's gate and withdraw a row that is already out
-      // there. When the retry finishes, its newer clock replaces this.
-      values['status'] = GenerationStatus.partial.name;
+    if (kind == GenerationSyncKind.batch) {
+      // Only a clean finish keeps its own name; a retry in flight and a retry
+      // that ended badly are both published as the durable fact the peer can
+      // use — pictures exist, and nothing here is work for it.
+      values['status'] = kind.wireStatusOf(values);
     }
     return jsonEncode(values);
   }
@@ -402,27 +439,37 @@ final class GenerationSyncStore {
     // content under another id.
     if (incoming['id'] != wireId) return null;
     if (!_requiredColumnsValid(kind, incoming)) return null;
+    // Enum-valued columns are checked here, not left to SQLite: an unknown
+    // `mode`/`source`/`title_source` would otherwise abort the whole apply
+    // transaction, and the checkpoint would never advance past it.
+    if (!_fieldsReadable(kind, incoming)) return null;
     // Re-gate the status here as well as on the read: a crafted or stale row
     // must not install work this device would never have offered.
     if (!kind.travels(incoming)) return null;
     // A child with no parent here yet is held, not written: the peer keeps
     // offering it and the next session lands it once the parent has arrived.
+    // An empty id is malformed, not "no parent": it would bypass this check and
+    // then break the foreign key inside the transaction.
     final parentTable = kind.parentTable;
     final parentColumn = kind.parentColumn;
     if (parentTable != null && parentColumn != null) {
       final parentId = incoming[parentColumn];
-      if (parentId is String && parentId.isNotEmpty) {
-        final exists = await _database
-            .customSelect(
-              'SELECT 1 FROM $parentTable WHERE id = ?;',
-              variables: [Variable<String>(parentId)],
-            )
-            .getSingleOrNull();
-        if (exists == null) return null;
-      } else if (kind == GenerationSyncKind.item) {
-        return null;
-      }
+      if (parentId is! String || parentId.isEmpty) return null;
+      final exists = await _database
+          .customSelect(
+            'SELECT 1 FROM $parentTable WHERE id = ?;',
+            variables: [Variable<String>(parentId)],
+          )
+          .getSingleOrNull();
+      if (exists == null) return null;
     }
+    // Two devices that retried the same batch both compute the next ordinal, so
+    // an incoming item can collide with a local one on the unique
+    // `(batch_id, ordinal)` index. Resolve it into a deterministic assignment
+    // instead of letting SQLite abort the session.
+    final values = kind == GenerationSyncKind.item
+        ? await _resolveItemOrdinal(incoming)
+        : incoming;
     final local = await _readRow(kind, wireId);
     if (local != null) {
       if (!incomingBusinessRowWins(
@@ -433,12 +480,72 @@ final class GenerationSyncStore {
       )) {
         return (written: false, lost: false);
       }
-      final lost = _payloadOf(kind, local) != _canonical(kind, incoming);
-      await _upsert(kind, incoming, clock: incomingClock);
+      final lost = _payloadOf(kind, local) != _canonical(kind, values);
+      await _upsert(kind, values, clock: incomingClock);
       return (written: true, lost: lost);
     }
-    await _upsert(kind, incoming, clock: incomingClock);
+    await _upsert(kind, values, clock: incomingClock);
     return (written: true, lost: false);
+  }
+
+  /// A free ordinal that both devices compute for the same item, whatever order
+  /// they apply in: a large value derived from the id alone.
+  ///
+  /// Natural ordinals are small (`existing.last.ordinal + 1`), so the offset
+  /// keeps renumbered rows out of their way; a collision would need two ids with
+  /// the same first six sha256 bytes. Renumbered rows sort after the natural
+  /// ones in the gallery, which is what "a late arrival" means.
+  static int _renumberedOrdinal(String id) {
+    final digest = crypto.sha256.convert(utf8.encode(id)).bytes;
+    var value = 0;
+    for (var i = 0; i < 6; i++) {
+      value = (value << 8) | digest[i];
+    }
+    return 1000000 + value;
+  }
+
+  /// Gives `(batch_id, ordinal)` one owner. The **newer** item (by
+  /// `created_at`, ties to the higher id) keeps the contested ordinal; the
+  /// older one moves to its [_renumberedOrdinal]. Both devices reach the same
+  /// verdict from the two rows alone, so a concurrent retry converges instead
+  /// of trading the slot forever.
+  Future<Map<String, dynamic>> _resolveItemOrdinal(
+    Map<String, dynamic> incoming,
+  ) async {
+    final id = incoming['id'] as String;
+    final batchId = incoming['batch_id'] as String;
+    final ordinal = incoming['ordinal'] as int;
+    final occupant = await _database
+        .customSelect(
+          'SELECT id, created_at FROM generation_item_rows '
+          'WHERE batch_id = ? AND ordinal = ? AND id <> ? LIMIT 1;',
+          variables: [
+            Variable<String>(batchId),
+            Variable<int>(ordinal),
+            Variable<String>(id),
+          ],
+        )
+        .getSingleOrNull();
+    if (occupant == null) return incoming;
+    final occupantId = occupant.read<String>('id');
+    final occupantCreated = occupant.read<int>('created_at');
+    final incomingCreated = incoming['created_at'] as int;
+    final incomingOwnsSlot =
+        incomingCreated > occupantCreated ||
+        (incomingCreated == occupantCreated && id.compareTo(occupantId) > 0);
+    if (!incomingOwnsSlot) {
+      return {...incoming, 'ordinal': _renumberedOrdinal(id)};
+    }
+    await _renumber(occupantId, _renumberedOrdinal(occupantId));
+    return incoming;
+  }
+
+  Future<void> _renumber(String id, int ordinal) async {
+    await _database.customStatement(
+      'UPDATE generation_item_rows SET ordinal = ? WHERE id = ?;',
+      <Object?>[ordinal, id],
+    );
+    _database.markTablesUpdated(_generationTables);
   }
 
   Future<Map<String, dynamic>?> _readRow(
@@ -529,6 +636,29 @@ final class GenerationSyncStore {
             integer('created_at');
     }
   }
+
+  /// The enum-valued columns the table stores by name. A value outside the enum
+  /// would make SQLite abort the transaction (the column is a text enum with no
+  /// CHECK constraint, but the app reads it as an enum and throws), so it is
+  /// refused here with the rest of the malformed rows.
+  static bool _fieldsReadable(
+    GenerationSyncKind kind,
+    Map<String, dynamic> values,
+  ) {
+    bool isName<T extends Enum>(List<T> valuesOf, Object? value) =>
+        value is String && valuesOf.any((member) => member.name == value);
+    switch (kind) {
+      case GenerationSyncKind.topic:
+        return isName(GenerationTitleSource.values, values['title_source']);
+      case GenerationSyncKind.batch:
+        return isName(MediaMode.values, values['mode']) &&
+            isName(GenerationSource.values, values['source']) &&
+            kCreationSyncedBatchStatuses.contains(values['status']);
+      case GenerationSyncKind.item:
+        return isName(MediaMode.values, values['mode']) &&
+            values['status'] == kCreationSyncedItemStatus;
+    }
+  }
 }
 
 /// The travelling columns of a Create table, checked against the schema map the
@@ -596,8 +726,9 @@ List<String> generationSyncColumnProblems() {
   };
   final unclassified = terminal.difference({
     ...kCreationSyncedBatchStatuses,
-    // These are terminal and intentionally device-local: they produced no
-    // picture, and their retry belongs to the device that made the call.
+    // Terminal, and never published under their own name: when such a batch
+    // still holds pictures it is published as `partial` (wireStatusOf), and when
+    // it holds none it is not offered at all.
     'failed',
     'cancelled',
     'interrupted',

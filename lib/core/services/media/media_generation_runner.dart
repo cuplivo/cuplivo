@@ -387,17 +387,11 @@ class MediaGenerationRunner extends ChangeNotifier {
         }
         final firstOrdinal = existing.isEmpty ? 0 : existing.last.ordinal + 1;
         _requireOpen();
-        await repository.updateBatch(
+        await repository.requeueForRetry(
           id,
-          GenerationBatchRowsCompanion(
-            status: const Value(GenerationStatus.queued),
-            startedAt: const Value(null),
-            finishedAt: const Value(null),
-            errorJson: const Value(null),
-            paramsJson: identical(request, saved)
-                ? const Value.absent()
-                : Value(jsonEncode(request.storedParameters)),
-          ),
+          paramsJson: identical(request, saved)
+              ? null
+              : jsonEncode(request.storedParameters),
         );
         final job = _MediaJob(
           id: id,

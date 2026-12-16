@@ -1151,18 +1151,28 @@ class MediaCreationController extends ChangeNotifier {
     return ticket;
   }
 
-  Future<void> retry(GenerationBatchRow batch) async {
-    if (_deletingTopics.contains(batch.topicId) ||
+  /// Retries a batch **this device ran**, and says whether the retry was
+  /// accepted.
+  ///
+  /// A batch received from a peer is refused here as the one gate every surface
+  /// shares: the timeline and the chat card hide their buttons for the same
+  /// mark, so a false can only come from a race (the mark landed after the
+  /// frame) — and it is reported rather than swallowed, which is what made the
+  /// old void return a silent no-op.
+  Future<bool> retry(GenerationBatchRow batch) async {
+    if (isReceivedBatch(batch.id) ||
+        _deletingTopics.contains(batch.topicId) ||
         _deletingBatches.contains(batch.id)) {
-      return;
+      return false;
     }
-    await runner.retry(
+    final ticket = await runner.retry(
       batch.id,
       settings.getProviderConfig(batch.providerId),
       canRetry: () =>
           !_deletingTopics.contains(batch.topicId) &&
           !_deletingBatches.contains(batch.id),
     );
+    return ticket != null;
   }
 
   GenerationBatchRow? batch(String id) => _batchesById[id];

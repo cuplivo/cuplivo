@@ -1086,29 +1086,32 @@ Future<void> showCreationRequestDetails(
         },
         child: Text(MaterialLocalizations.of(dialog).copyButtonLabel),
       ),
-      CreationAction(
-        minHeight: desktop ? null : 44,
-        tone: CreationActionTone.tonal,
-        onPressed: () async {
-          Navigator.of(dialog).pop();
-          try {
-            if (retry == null) {
-              await media.retry(batch);
-            } else {
-              await retry();
+      // The dialog is reachable from the menu of a received batch too; a Retry
+      // here would ask this device's provider for a call it never made.
+      if (!media.isReceivedBatch(batch.id))
+        CreationAction(
+          minHeight: desktop ? null : 44,
+          tone: CreationActionTone.tonal,
+          onPressed: () async {
+            Navigator.of(dialog).pop();
+            try {
+              if (retry == null) {
+                await media.retry(batch);
+              } else {
+                await retry();
+              }
+            } catch (_) {
+              if (context.mounted) {
+                showAppSnackBar(
+                  context,
+                  type: NotificationType.error,
+                  message: l10n.creationActionFailed,
+                );
+              }
             }
-          } catch (_) {
-            if (context.mounted) {
-              showAppSnackBar(
-                context,
-                type: NotificationType.error,
-                message: l10n.creationActionFailed,
-              );
-            }
-          }
-        },
-        child: Text(creationRetryLabel(l10n, batch)),
-      ),
+          },
+          child: Text(creationRetryLabel(l10n, batch)),
+        ),
     ],
   );
   if (!desktop) {
@@ -1413,22 +1416,23 @@ class _DownloadFailure extends StatelessWidget {
                       : l10n.creationPartial,
                   style: const TextStyle(fontSize: 12),
                 ),
-                CreationAction(
-                  onPressed: () async {
-                    try {
-                      await media.retry(batch);
-                    } catch (_) {
-                      if (context.mounted) {
-                        showAppSnackBar(
-                          context,
-                          type: NotificationType.error,
-                          message: l10n.creationActionFailed,
-                        );
+                if (!media.isReceivedBatch(batch.id))
+                  CreationAction(
+                    onPressed: () async {
+                      try {
+                        await media.retry(batch);
+                      } catch (_) {
+                        if (context.mounted) {
+                          showAppSnackBar(
+                            context,
+                            type: NotificationType.error,
+                            message: l10n.creationActionFailed,
+                          );
+                        }
                       }
-                    }
-                  },
-                  child: Text(creationRetryLabel(l10n, batch)),
-                ),
+                    },
+                    child: Text(creationRetryLabel(l10n, batch)),
+                  ),
               ],
             ),
           ),

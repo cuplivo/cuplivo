@@ -531,15 +531,18 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
               alignment: WrapAlignment.center,
               spacing: 8,
               children: [
-                CreationAction(
-                  small: true,
-                  tone: CreationActionTone.tonal,
-                  icon: const Icon(Lucide.RotateCcw, size: 13),
-                  onPressed: widget.streaming || _retrying != null
-                      ? null
-                      : () => _retry(batch, media),
-                  child: Text(creationRetryLabel(l10n, batch)),
-                ),
+                // A batch received from a peer shows its picture state but no
+                // Retry: the job ran on the other device.
+                if (!media.isReceivedBatch(batch.id))
+                  CreationAction(
+                    small: true,
+                    tone: CreationActionTone.tonal,
+                    icon: const Icon(Lucide.RotateCcw, size: 13),
+                    onPressed: widget.streaming || _retrying != null
+                        ? null
+                        : () => _retry(batch, media),
+                    child: Text(creationRetryLabel(l10n, batch)),
+                  ),
                 if (batch.errorJson != null)
                   CreationAction(
                     small: true,

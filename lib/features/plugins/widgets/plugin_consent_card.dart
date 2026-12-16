@@ -38,144 +38,153 @@ class PluginConsentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            PluginIcon(summary: summary, size: 44),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              PluginIcon(summary: summary, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(summary.name, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      summary.id,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.hintColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          for (final capability in capabilities.toList()..sort())
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(summary.name, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 2),
-                  Text(
-                    summary.id,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.hintColor,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 9),
+                    child: SizedBox(
+                      width: 5,
+                      height: 5,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      pluginCapabilityLabel(l10n, capability),
+                      style: theme.textTheme.bodyMedium,
                     ),
                   ),
                 ],
               ),
             ),
+          if (capabilities.contains(PluginCapabilities.events) &&
+              capabilities.contains(PluginCapabilities.usage)) ...[
+            const SizedBox(height: 10),
+            Text(
+              l10n.pluginConsentGeneratedBasic,
+              style: theme.textTheme.bodySmall,
+            ),
+            if (capabilities.contains(PluginCapabilities.chatRead)) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.pluginConsentGeneratedContent,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ],
-        ),
-        const SizedBox(height: 14),
-        for (final capability in capabilities.toList()..sort())
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
+          if (modelRoles.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, right: 9),
-                  child: SizedBox(
-                    width: 5,
-                    height: 5,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
+                Icon(
+                  Lucide.Sparkles,
+                  size: 15,
+                  color: theme.colorScheme.primary,
                 ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    pluginCapabilityLabel(l10n, capability),
-                    style: theme.textTheme.bodyMedium,
+                    l10n.pluginConsentModels(
+                      modelRoles
+                          .map(
+                            (role) => role.title(
+                              Localizations.localeOf(context).toLanguageTag(),
+                            ),
+                          )
+                          .join('、'),
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.tertiaryContainer.withValues(
+                alpha: 0.35,
+              ),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Lucide.info,
+                  size: 14,
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.pluginConsentFootnote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onTertiaryContainer,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        if (capabilities.contains(PluginCapabilities.events) &&
-            capabilities.contains(PluginCapabilities.usage)) ...[
-          const SizedBox(height: 10),
-          Text(
-            l10n.pluginConsentGeneratedBasic,
-            style: theme.textTheme.bodySmall,
-          ),
-          if (capabilities.contains(PluginCapabilities.chatRead)) ...[
-            const SizedBox(height: 4),
-            Text(
-              l10n.pluginConsentGeneratedContent,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ],
-        if (modelRoles.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Lucide.Sparkles, size: 15, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  l10n.pluginConsentModels(
-                    modelRoles
-                        .map(
-                          (role) => role.title(
-                            Localizations.localeOf(context).toLanguageTag(),
-                          ),
-                        )
-                        .join('、'),
-                  ),
-                  style: theme.textTheme.bodySmall,
+                child: OutlinedButton(
+                  onPressed: onCancel ?? () => Navigator.of(context).pop(false),
+                  child: Text(l10n.pluginCancel),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onInstall ?? () => Navigator.of(context).pop(true),
+                  child: Text(l10n.pluginsInstall),
                 ),
               ),
             ],
           ),
         ],
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Lucide.info,
-                size: 14,
-                color: theme.colorScheme.onTertiaryContainer,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l10n.pluginConsentFootnote,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onTertiaryContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: onCancel ?? () => Navigator.of(context).pop(false),
-                child: Text(l10n.pluginCancel),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton(
-                onPressed: onInstall ?? () => Navigator.of(context).pop(true),
-                child: Text(l10n.pluginsInstall),
-              ),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }
@@ -301,11 +310,8 @@ Future<bool> showPluginConsent(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (sheetContext) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.of(sheetContext).viewInsets.bottom,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
       ),
       child: PluginConsentCard(
         summary: summary,

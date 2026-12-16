@@ -77,6 +77,36 @@ void main() {
     expect(find.textContaining('含供应商'), findsNothing);
   });
 
+  testWidgets('the consent card keeps its own horizontal inset', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 380,
+              child: const PluginConsentCard(
+                summary: summary,
+                capabilities: ['storage', 'footer'],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final card = tester.getRect(find.byType(PluginConsentCard));
+    final title = tester.getRect(find.text(summary.name));
+    final install = tester.getRect(find.byType(FilledButton));
+    expect(title.left - card.left, greaterThanOrEqualTo(16));
+    expect(card.right - install.right, greaterThanOrEqualTo(16));
+  });
+
   testWidgets('cancelling reports false, installing reports true', (
     tester,
   ) async {

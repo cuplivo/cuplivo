@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/backup_portability.dart';
 import 'package:Cuplivo/core/database/business_data.dart';
+import 'package:Cuplivo/core/database/generation_sync.dart';
 import 'package:Cuplivo/core/database/kelivo_vocabulary.dart';
 import 'package:Cuplivo/core/models/backup.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/services/backup/backup_archive_format.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 
 /// Holds the reverse-import contract still true.
 ///
@@ -21,6 +25,7 @@ import 'package:Cuplivo/core/services/backup/backup_archive_format.dart';
 /// which readers the archive is for. These tests make that decision unavoidable:
 /// a new kind fails here until someone writes down what happens to it.
 void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final pinned = KelivoVocabulary.v1_3_8;
 
   test('every business kind is readable by the pinned release or dispositioned', () {
@@ -227,4 +232,93 @@ void main() {
       containsAll(keys),
     );
   });
+
+  test(
+    'the Create tables travel in the snapshot, not in the entity vocabulary',
+    () async {
+      // The Create rows are upstream tables, not `BusinessEntityKind`s. That enum
+      // is also the settings vocabulary, and its rows are read through
+      // id/payload/sort_order/updated_at — a table-backed member fails that read
+      // and, on a Kelivo-target export, reaches `droppableExtensionKind`, which
+      // throws for exactly this shape (the #1052 class of failure, one layer
+      // down). They need no entity key because the snapshot carries them whole,
+      // and the pinned release opens the schema that has them.
+      final entityWires = {
+        for (final kind in BusinessEntityKind.values) kind.wireName,
+      };
+      for (final kind in GenerationSyncKind.values) {
+        expect(entityWires, isNot(contains(kind.wireName)));
+        expect(
+          unreadableEntitySourceKeys(BackupTarget.kelivo),
+          isNot(contains(kind.wireName)),
+          reason: 'a Create table must never become a settings key',
+        );
+      }
+      expect(pinned.categories, contains('creations'));
+      expect(
+        pinned.schemaVersion,
+        AppDatabase.currentSchemaVersion,
+        reason: 'the pinned reader opens the schema the Create tables live in',
+      );
+
+      Future<void> seed(AppDatabase db, {required String batchStatus}) async {
+        await db.customStatement(
+          'INSERT INTO generation_topic_rows '
+          '(id, title, title_source, created_at, updated_at) '
+          "VALUES ('t1', 'Topic', 'manual', 1, 1);",
+        );
+        await db.customStatement(
+          'INSERT INTO generation_batch_rows '
+          '(id, topic_id, provider_id, model_id, mode, prompt, negative_prompt, '
+          'params_json, references_json, status, error_json, source, '
+          'parent_item_id, conversation_id, message_id, created_at, started_at, '
+          'finished_at) '
+          "VALUES ('b1', 't1', 'p', 'm', 'image', 'prompt', NULL, '{}', '[]', ?, "
+          "NULL, 'workbench', NULL, NULL, NULL, 2, 2, 3);",
+          [batchStatus],
+        );
+        await db.customStatement(
+          'INSERT INTO generation_item_rows '
+          '(id, batch_id, ordinal, mode, path, thumbnail_path, width, height, '
+          'duration_ms, mime, byte_size, revised_prompt, favorite, status, '
+          'created_at) '
+          "VALUES ('i1', 'b1', 0, 'image', "
+          "'kelivo-file:///generations/b1/i1.png', NULL, 1, 1, NULL, "
+          "'image/png', 4, NULL, 0, 'ready', 4);",
+        );
+      }
+
+      Future<int> count(AppDatabase db, String table) async =>
+          (await db
+                  .customSelect('SELECT COUNT(*) AS c FROM $table;')
+                  .getSingle())
+              .read<int>('c');
+
+      for (final target in BackupTarget.values) {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        // A job still running when the archive is written is not work for the
+        // reader: sanitization stamps it interrupted, which is terminal.
+        await seed(db, batchStatus: 'running');
+
+        await BackupPortability.sanitizeDatabase(
+          db,
+          scope: const BackupScope(),
+          target: target,
+        );
+
+        expect(await count(db, 'generation_topic_rows'), 1);
+        expect(await count(db, 'generation_batch_rows'), 1);
+        expect(await count(db, 'generation_item_rows'), 1);
+        expect(
+          (await db
+                  .customSelect('SELECT status FROM generation_batch_rows;')
+                  .getSingle())
+              .read<String>('status'),
+          'interrupted',
+          reason: 'no archive may carry a job in flight',
+        );
+      }
+    },
+  );
 }

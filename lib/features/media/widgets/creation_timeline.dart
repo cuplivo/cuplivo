@@ -757,7 +757,13 @@ class _BatchGroupState extends State<_BatchGroup> {
             CreationReferenceStrip(batch: batch),
             widget.results,
             if (!batch.status.isActive &&
-                batch.status != GenerationStatus.succeeded)
+                batch.status != GenerationStatus.succeeded &&
+                // A batch received from a peer shows its pictures but no Retry:
+                // its job ran on the other device, and this one must not offer
+                // to run it again.
+                !context.watch<MediaCreationController>().isReceivedBatch(
+                  batch.id,
+                ))
               _BatchFailure(batch: batch, desktop: widget.desktop),
           ],
         ),

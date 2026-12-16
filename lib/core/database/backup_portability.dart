@@ -139,6 +139,13 @@ final class BackupPortability {
           BusinessRepository.userWrittenKeysSeedKey,
         ],
       );
+      // Which batches this device received from a peer is device-local too. A
+      // restored device owns every batch in the archive, so it may retry them
+      // all; carrying the source's marks would hide Retry on its own work.
+      await database.customStatement(
+        'DELETE FROM chat_storage_meta_rows WHERE key LIKE ?;',
+        ['${MediaRepository.receivedBatchPrefix}%'],
+      );
       await database.customStatement(
         "DELETE FROM extension_entity_rows WHERE kind IN ('externalMounts', 'composerDraft', 'composerNewEntry', 'composerShareReceipt', 'composerPrivateFile');",
       );

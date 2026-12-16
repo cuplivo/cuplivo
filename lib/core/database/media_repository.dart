@@ -220,6 +220,17 @@ class MediaRepository {
 
   Future<void> deleteTopic(String id) => _db.transaction(() async {
     _requireWritable();
+    // The batches go with the topic through the cascade; their device-local
+    // origin marks are not rows of that table and have to go by hand.
+    final batchIds = await _db
+        .customSelect(
+          'SELECT id FROM generation_batch_rows WHERE topic_id = ?;',
+          variables: [Variable.withString(id)],
+        )
+        .get();
+    for (final row in batchIds) {
+      await clearBatchReceived(row.read<String>('id'));
+    }
     await _retireImages(
       await _db
           .customSelect(
@@ -255,10 +266,63 @@ class MediaRepository {
         .write(GenerationItemRowsCompanion(favorite: Value(favorite)));
   }
 
+  /// The `chat_storage_meta_rows` prefix of the **device-local** record of the
+  /// batches this device received from a peer.
+  ///
+  /// The Create tables have no origin column and the schema is upstream's, so
+  /// "who ran this job" is a fact this device keeps for itself. It is what hides
+  /// Retry on a received batch and what refuses a retry in the runner: a peer's
+  /// `partial` batch must not ask this device's provider for a call it never
+  /// made. A batch created here is never marked, and a delete drops the mark.
+  static const String receivedBatchPrefix = 'creation_received_batch_v1:';
+
+  Future<void> markBatchReceived(
+    String id, {
+    required String originDeviceId,
+  }) async {
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO chat_storage_meta_rows (key, value) '
+      'VALUES (?, ?);',
+      ['$receivedBatchPrefix$id', originDeviceId],
+    );
+  }
+
+  Future<bool> isBatchReceived(String id) async {
+    final row = await _db
+        .customSelect(
+          'SELECT 1 FROM chat_storage_meta_rows WHERE key = ?;',
+          variables: [Variable.withString('$receivedBatchPrefix$id')],
+        )
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  /// Every received batch id this device holds.
+  Future<Set<String>> receivedBatchIds() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT key FROM chat_storage_meta_rows WHERE key LIKE ?;',
+          variables: [Variable.withString('$receivedBatchPrefix%')],
+        )
+        .get();
+    return {
+      for (final row in rows)
+        row.read<String>('key').substring(receivedBatchPrefix.length),
+    };
+  }
+
+  Future<void> clearBatchReceived(String id) async {
+    await _db.customStatement(
+      'DELETE FROM chat_storage_meta_rows WHERE key = ?;',
+      ['$receivedBatchPrefix$id'],
+    );
+  }
+
   Future<void> deleteBatch(String id) => _db.transaction(() async {
     _requireWritable();
     final existing = await batch(id);
     if (existing == null) return;
+    await clearBatchReceived(id);
     await _retireImages(
       await _db
           .customSelect(

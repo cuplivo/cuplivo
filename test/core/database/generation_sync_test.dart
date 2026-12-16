@@ -669,4 +669,105 @@ void main() {
       'Renamed',
     );
   });
+
+  test('a chat-image batch with no topic crosses', () async {
+    // The chat image service enqueues without a topicId; its topic_id is NULL.
+    final outcome = await store.apply(
+      {
+        GenerationSyncKind.batch.wireName: [
+          batchWire('chat-batch', topicId: null, status: 'succeeded'),
+        ],
+        GenerationSyncKind.item.wireName: [
+          itemWire('chat-item', batchId: 'chat-batch'),
+        ],
+      },
+      myDeviceId: 'device-b',
+      peerDeviceId: 'device-a',
+    );
+
+    expect(outcome.rowsWritten, 2);
+    final batch = await media.batch('chat-batch');
+    expect(batch, isNotNull);
+    expect(batch!.topicId, isNull);
+    expect(await media.item('chat-item'), isNotNull);
+  });
+
+  test('reading one batch id returns only that batch', () async {
+    await putTopic('t1');
+    await putBatch('b1');
+    await putBatch('b2', topicId: 't1');
+
+    final rows = await store.readRows(GenerationSyncKind.batch, {'b1'});
+    expect(rows.map((row) => row['id']).toList(), [
+      'b1',
+    ], reason: 'the id filter must bind to the whole offer predicate');
+  });
+
+  test(
+    'a received batch is marked; a local one is not; a delete clears it',
+    () async {
+      await putTopic('t1');
+      await putBatch('b1');
+      expect(await media.isBatchReceived('b1'), isFalse);
+
+      await store.apply(
+        {
+          GenerationSyncKind.batch.wireName: [
+            batchWire('chat-batch', topicId: null),
+          ],
+        },
+        myDeviceId: 'device-b',
+        peerDeviceId: 'device-a',
+      );
+      expect(await media.isBatchReceived('chat-batch'), isTrue);
+      expect(await media.receivedBatchIds(), {'chat-batch'});
+
+      await media.deleteBatch('chat-batch');
+      expect(await media.isBatchReceived('chat-batch'), isFalse);
+    },
+  );
+
+  test('a losing incoming item does not move the slot owner', () async {
+    await putTopic('t1');
+    await putBatch('b1');
+    // The local copy of x is newer (created_at 9000) and sits at ordinal 2;
+    // y owns ordinal 1.
+    await putItem('x', ordinal: 2, createdAt: 9000);
+    await putItem('y', ordinal: 1, createdAt: 5000);
+
+    // The peer's copy of x is older (8000) and names ordinal 1. It loses
+    // last-write-wins, so it must not touch y's slot on its way out.
+    final losing = itemWire('x', batchId: 'b1', updatedAt: 8000);
+    losing['payload'] = jsonEncode({
+      'id': 'x',
+      'batch_id': 'b1',
+      'ordinal': 1,
+      'mode': 'image',
+      'path': 'kelivo-file:///generations/b1/x.png',
+      'thumbnail_path': null,
+      'width': 1,
+      'height': 1,
+      'duration_ms': null,
+      'mime': 'image/png',
+      'byte_size': 4,
+      'revised_prompt': null,
+      'status': 'ready',
+      'created_at': 8000,
+    });
+    final outcome = await store.apply(
+      {
+        GenerationSyncKind.item.wireName: [losing],
+      },
+      myDeviceId: 'device-a',
+      peerDeviceId: 'device-b',
+    );
+
+    expect(outcome.rowsWritten, 0);
+    expect((await media.item('x'))!.ordinal, 2);
+    expect(
+      (await media.item('y'))!.ordinal,
+      1,
+      reason: 'a refused row must not renumber anything',
+    );
+  });
 }

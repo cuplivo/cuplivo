@@ -8344,6 +8344,42 @@ void main() {
       );
     });
 
+    test('a chat-image batch with no topic reaches the peer', () async {
+      final (a, b) = await pair();
+      // The chat image service enqueues no topic: its batch has a NULL
+      // topic_id. Requiring a parent for a batch would refuse every chat image
+      // on the peer and the slot would fall back to "deleted".
+      await putBatch(
+        a,
+        'batch-chat',
+        topicId: null,
+        source: 'chat',
+        conversationId: 'conv-1',
+        messageId: 'message-1',
+      );
+      await putItem(a, 'gen-chat', batchId: 'batch-chat');
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+
+      final batch = await MediaRepository(b.database).batch('batch-chat');
+      expect(batch, isNotNull);
+      expect(batch!.topicId, isNull);
+      expect(batch.source, GenerationSource.chat);
+      expect(batch.messageId, 'message-1');
+      expect(await MediaRepository(b.database).item('gen-chat'), isNotNull);
+      // B knows the job ran elsewhere: the timeline hides Retry and the runner
+      // refuses it there. A ran it, so A may still retry.
+      expect(
+        await MediaRepository(b.database).isBatchReceived('batch-chat'),
+        isTrue,
+      );
+      expect(
+        await MediaRepository(a.database).isBatchReceived('batch-chat'),
+        isFalse,
+      );
+    });
+
     test('a job still running here is not sent as work', () async {
       final (a, b) = await pair();
       await putTopic(a, 'topic-1');

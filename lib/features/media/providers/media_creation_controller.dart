@@ -125,6 +125,9 @@ class MediaCreationController extends ChangeNotifier {
           (_batchesByMessage[message] ??= []).add(batch);
         }
       }
+      // A batch arriving from a peer is a *received* batch: its pictures show,
+      // but this device did not run the job and must not offer Retry for it.
+      unawaited(_refreshReceivedBatches());
       notifyListeners();
     }, onError: _storageError);
     _itemsSubscription = runner.repository.watchItems().listen((items) {
@@ -153,6 +156,7 @@ class MediaCreationController extends ChangeNotifier {
       notifyListeners();
     }, onError: _storageError);
     settings.addListener(_settingsChanged);
+    unawaited(_refreshReceivedBatches());
     ModelListMetadataCache.instance.addListener(_settingsChanged);
   }
 
@@ -178,6 +182,10 @@ class MediaCreationController extends ChangeNotifier {
   final _batchesByTopic = <String, List<GenerationBatchRow>>{};
   final _batchesByMessage = <String, List<GenerationBatchRow>>{};
   final _itemsByBatch = <String, List<GenerationItemRow>>{};
+
+  /// The batches that arrived from a peer: their pictures render here, but the
+  /// job was run elsewhere, so nothing here may retry them.
+  Set<String> _receivedBatchIds = const {};
   final _drafts = <String?, CreationDraft>{};
   final _options = <MediaMode, _ComposerOptions>{};
   final _choices = <MediaMode, List<MediaModelChoice>>{};
@@ -254,6 +262,10 @@ class MediaCreationController extends ChangeNotifier {
 
   int get galleryCount => _readyItems.length;
   GenerationItemRow? item(String id) => _itemsById[id];
+
+  /// Whether [id] names a batch received from a peer. The timeline hides Retry
+  /// for one; its pictures still render.
+  bool isReceivedBatch(String id) => _receivedBatchIds.contains(id);
 
   List<GenerationItemRow> galleryItems(
     CreationGalleryFilter filter,
@@ -1245,6 +1257,22 @@ class MediaCreationController extends ChangeNotifier {
           library: 'creation history',
         ),
       );
+
+  /// Refreshes the device-local set of batches received from a peer. The Create
+  /// timeline reads it to hide Retry, and the runner refuses those ids too.
+  Future<void> _refreshReceivedBatches() async {
+    try {
+      final ids = await runner.repository.receivedBatchIds();
+      if (ids.length == _receivedBatchIds.length &&
+          _receivedBatchIds.containsAll(ids)) {
+        return;
+      }
+      _receivedBatchIds = ids;
+      if (!_disposed) notifyListeners();
+    } catch (error, stack) {
+      _storageError(error, stack);
+    }
+  }
 
   @override
   void dispose() {

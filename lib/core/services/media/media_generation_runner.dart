@@ -360,6 +360,10 @@ class MediaGenerationRunner extends ChangeNotifier {
             }.contains(batch.status)) {
           return null;
         }
+        // A batch received from a peer was never run here: retrying it would ask
+        // *this* device's provider for a call it did not make, and the timeline
+        // hides the action for the same reason.
+        if (await repository.isBatchReceived(id)) return null;
         final existing = await repository.itemsForBatch(id);
         final saved = MediaRequest.fromBatch(batch);
         final falState = FalBatchState.fromParameters(batch.paramsJson);

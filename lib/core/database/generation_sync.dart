@@ -7,6 +7,7 @@ import '../models/media_creation.dart';
 import '../services/sync/sync_merge.dart';
 import '../services/sync/sync_models.dart';
 import 'app_database.dart';
+import 'media_repository.dart';
 import 'schema_columns.dart';
 
 /// The Create tables as sync entities.
@@ -69,7 +70,9 @@ enum GenerationSyncKind {
       'params_json',
       'references_json',
       'status',
-      'error_json',
+      // `error_json` is deliberately absent: the failure belongs to the device
+      // that ran the job, and a received batch must not show the peer's
+      // diagnostics or offer its retry.
       'source',
       'parent_item_id',
       'conversation_id',
@@ -340,6 +343,22 @@ final class GenerationSyncStore {
   /// is simply gone, which is the answer the caller asked for.
   Future<bool> delete(GenerationSyncKind kind, String id) async {
     if (id.isEmpty) return false;
+    // A deleted batch's device-local origin mark is not a row the schema's
+    // cascade can reach; a topic's go with its batches.
+    final media = MediaRepository(_database);
+    if (kind == GenerationSyncKind.batch) {
+      await media.clearBatchReceived(id);
+    } else if (kind == GenerationSyncKind.topic) {
+      final batchIds = await _database
+          .customSelect(
+            'SELECT id FROM generation_batch_rows WHERE topic_id = ?;',
+            variables: [Variable<String>(id)],
+          )
+          .get();
+      for (final row in batchIds) {
+        await media.clearBatchReceived(row.read<String>('id'));
+      }
+    }
     await _database.customStatement(
       'DELETE FROM ${kind.table} WHERE id = ?;',
       <Object?>[id],
@@ -391,8 +410,10 @@ final class GenerationSyncStore {
         : ' AND id IN (${List.filled(ids.length, '?').join(', ')})';
     final rows = await _database
         .customSelect(
+          // The offer predicate is an OR; the id filter must bind to the whole
+          // of it, not to its last arm only.
           'SELECT * FROM ${kind.table} '
-          'WHERE ${kind.offersWhere}$idFilter ORDER BY id;',
+          'WHERE (${kind.offersWhere})$idFilter ORDER BY id;',
           variables: [
             for (final id in ids ?? const <String>[]) Variable<String>(id),
           ],
@@ -448,43 +469,60 @@ final class GenerationSyncStore {
     if (!kind.travels(incoming)) return null;
     // A child with no parent here yet is held, not written: the peer keeps
     // offering it and the next session lands it once the parent has arrived.
-    // An empty id is malformed, not "no parent": it would bypass this check and
-    // then break the foreign key inside the transaction.
+    //
+    // A **batch** may legitimately have no topic — a chat-image batch is
+    // enqueued with a NULL `topic_id` — so only an item must name one. An empty
+    // or non-string id is malformed for either kind: it would bypass this check
+    // and then break the foreign key inside the transaction.
     final parentTable = kind.parentTable;
     final parentColumn = kind.parentColumn;
     if (parentTable != null && parentColumn != null) {
       final parentId = incoming[parentColumn];
-      if (parentId is! String || parentId.isEmpty) return null;
-      final exists = await _database
-          .customSelect(
-            'SELECT 1 FROM $parentTable WHERE id = ?;',
-            variables: [Variable<String>(parentId)],
-          )
-          .getSingleOrNull();
-      if (exists == null) return null;
+      final optional = kind == GenerationSyncKind.batch;
+      if (parentId != null || !optional) {
+        if (parentId is! String || parentId.isEmpty) return null;
+        final exists = await _database
+            .customSelect(
+              'SELECT 1 FROM $parentTable WHERE id = ?;',
+              variables: [Variable<String>(parentId)],
+            )
+            .getSingleOrNull();
+        if (exists == null) return null;
+      }
+    }
+    // Last-write-wins first: a row this device's newer copy beats must not
+    // mutate anything — including the ordinal slot it would otherwise contest.
+    final local = await _readRow(kind, wireId);
+    if (local != null &&
+        !incomingBusinessRowWins(
+          localUpdatedAtUs: kind.clockOf(local),
+          incomingUpdatedAtUs: incomingClock,
+          myDeviceId: myDeviceId,
+          peerDeviceId: peerDeviceId,
+        )) {
+      return (written: false, lost: false);
     }
     // Two devices that retried the same batch both compute the next ordinal, so
     // an incoming item can collide with a local one on the unique
     // `(batch_id, ordinal)` index. Resolve it into a deterministic assignment
-    // instead of letting SQLite abort the session.
+    // instead of letting SQLite abort the session — but only now that the row is
+    // known to be written.
     final values = kind == GenerationSyncKind.item
         ? await _resolveItemOrdinal(incoming)
         : incoming;
-    final local = await _readRow(kind, wireId);
     if (local != null) {
-      if (!incomingBusinessRowWins(
-        localUpdatedAtUs: kind.clockOf(local),
-        incomingUpdatedAtUs: incomingClock,
-        myDeviceId: myDeviceId,
-        peerDeviceId: peerDeviceId,
-      )) {
-        return (written: false, lost: false);
-      }
       final lost = _payloadOf(kind, local) != _canonical(kind, values);
       await _upsert(kind, values, clock: incomingClock);
       return (written: true, lost: lost);
     }
     await _upsert(kind, values, clock: incomingClock);
+    if (kind == GenerationSyncKind.batch) {
+      // Device-local origin: this batch came from the peer, so the Create
+      // timeline here must not offer Retry for a call this device never made.
+      await MediaRepository(
+        _database,
+      ).markBatchReceived(wireId, originDeviceId: peerDeviceId);
+    }
     return (written: true, lost: false);
   }
 

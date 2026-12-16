@@ -62,6 +62,10 @@ abstract final class PluginCapabilities {
   };
 }
 
+/// The prefix every model-facing plugin tool id starts with. Export code uses
+/// it to keep plugin ids out of a Kelivo assistant payload.
+const String pluginToolPrefix = 'plg__';
+
 /// The id/tool subset the host publishes to a model.
 ///
 /// `plg__` is deliberately not a valid built-in/MCP prefix, and the plugin id
@@ -69,7 +73,14 @@ abstract final class PluginCapabilities {
 String pluginFunctionName(String pluginId, String toolName) {
   final id = pluginId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
   final tool = toolName.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
-  return 'plg__${id}__$tool';
+  return '$pluginToolPrefix${id}__$tool';
+}
+
+/// Every tool id belonging to one plugin, including one the manifest no longer
+/// declares. A whole-suite switch uses this to remove stale ids too.
+String pluginToolFamily(String pluginId) {
+  final id = pluginId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+  return '$pluginToolPrefix${id}__';
 }
 
 class PluginToolSpec {

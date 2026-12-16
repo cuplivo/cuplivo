@@ -60,6 +60,24 @@ class _LocalToolsTab extends StatelessWidget {
     final pluginCreatorEnabled = assistant.localToolIds.contains(
       LocalToolNames.pluginCreator,
     );
+    final pluginProvider = context.watch<PluginProvider?>();
+    final pluginTools = _pluginsWithTools(pluginProvider);
+
+    Future<void> writeToolIds({
+      Iterable<String> add = const <String>[],
+      Iterable<String> remove = const <String>[],
+    }) async {
+      if (!context.mounted) return;
+      final provider = context.read<AssistantProvider>();
+      final current = provider.getById(assistantId);
+      if (current == null) return;
+      final ids = current.localToolIds.toSet()
+        ..addAll(add)
+        ..removeAll(remove);
+      await provider.updateAssistant(
+        current.copyWith(localToolIds: ids.toList(growable: false)),
+      );
+    }
 
     Future<void> toggleTool(String toolId, bool value) {
       return setLocalToolEnabled(
@@ -302,7 +320,345 @@ class _LocalToolsTab extends StatelessWidget {
               ),
           ],
         ),
+        if (pluginTools.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              l10n.assistantLocalPluginToolsSectionTitle,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: AppFontWeights.semibold,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.62),
+              ),
+            ),
+          ),
+          SectionCard(
+            children: [
+              for (var i = 0; i < pluginTools.length; i++) ...[
+                if (i > 0) _iosDivider(context),
+                _PluginToolRow(
+                  summary: pluginTools[i],
+                  enabled: _pluginToolIds(
+                    pluginTools[i],
+                  ).any(assistant.localToolIds.contains),
+                  onOpenTools: () => _openPluginTools(
+                    context,
+                    assistantId: assistantId,
+                    summary: pluginTools[i],
+                  ),
+                  onChanged: (value) {
+                    final ids = _pluginToolIds(pluginTools[i]);
+                    final family = pluginToolFamily(pluginTools[i].id);
+                    final current = context.read<AssistantProvider>().getById(
+                      assistantId,
+                    );
+                    final stale = current == null
+                        ? const <String>[]
+                        : [
+                            for (final id in current.localToolIds)
+                              if (id.startsWith(family)) id,
+                          ];
+                    unawaited(
+                      writeToolIds(
+                        add: value ? ids : const <String>[],
+                        remove: value
+                            ? const <String>[]
+                            : {...ids, ...stale}.toList(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ],
       ],
+    );
+  }
+}
+
+List<PluginSummary> _pluginsWithTools(PluginProvider? provider) {
+  if (provider == null) return const <PluginSummary>[];
+  return [
+    for (final summary in provider.installed)
+      if (summary.installed &&
+          summary.enabled &&
+          summary.capabilities.contains(PluginCapabilities.tools) &&
+          summary.tools.isNotEmpty)
+        summary,
+  ];
+}
+
+List<String> _pluginToolIds(PluginSummary summary) => [
+  for (final tool in summary.tools) pluginFunctionName(summary.id, tool.name),
+];
+
+Future<void> _openPluginTools(
+  BuildContext context, {
+  required String assistantId,
+  required PluginSummary summary,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) =>
+        _PluginToolsDialog(assistantId: assistantId, summary: summary),
+  );
+}
+
+class _PluginToolsDialog extends StatelessWidget {
+  const _PluginToolsDialog({required this.assistantId, required this.summary});
+
+  final String assistantId;
+  final PluginSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final assistant = context.watch<AssistantProvider>().getById(assistantId);
+    if (assistant == null) return const SizedBox.shrink();
+    final ids = assistant.localToolIds;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: Material(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.assistantLocalPluginToolsSheetTitle(
+                              summary.name,
+                            ),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: AppFontWeights.semibold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.assistantLocalPluginToolsHelp,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: cs.onSurface.withValues(alpha: 0.62),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Lucide.X, size: 18),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final tool in summary.tools)
+                        _PluginToolDialogRow(
+                          title: (tool.card?.title.isNotEmpty ?? false)
+                              ? tool.card!.title
+                              : tool.name,
+                          description: tool.description,
+                          enabled: ids.contains(
+                            pluginFunctionName(summary.id, tool.name),
+                          ),
+                          onChanged: (value) {
+                            final ap = context.read<AssistantProvider>();
+                            final current = ap.getById(assistantId);
+                            if (current == null) return;
+                            final next = current.localToolIds.toSet();
+                            final id = pluginFunctionName(
+                              summary.id,
+                              tool.name,
+                            );
+                            if (value) {
+                              next.add(id);
+                            } else {
+                              next.remove(id);
+                            }
+                            ap.updateAssistant(
+                              current.copyWith(
+                                localToolIds: next.toList(growable: false),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.assistantLocalPluginToolsCaution,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.45,
+                        color: cs.onSurface.withValues(alpha: 0.62),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.assistantLocalPluginToolsNewOff,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: cs.onSurface.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PluginToolDialogRow extends StatelessWidget {
+  const _PluginToolDialogRow({
+    required this.title,
+    required this.description,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String description;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => onChanged(!enabled),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: AppFontWeights.medium,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
+                      color: cs.onSurface.withValues(alpha: 0.55),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            IosSwitch(value: enabled, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PluginToolRow extends StatelessWidget {
+  const _PluginToolRow({
+    required this.summary,
+    required this.enabled,
+    required this.onOpenTools,
+    required this.onChanged,
+  });
+
+  final PluginSummary summary;
+  final bool enabled;
+  final VoidCallback onOpenTools;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => onChanged(!enabled),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            PluginIcon(summary: summary, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    summary.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: AppFontWeights.semibold,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    l10n.assistantLocalPluginToolsCount(summary.tools.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurface.withValues(alpha: 0.62),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              icon: const Icon(Lucide.Settings, size: 18),
+              tooltip: l10n.assistantLocalPluginToolsGear,
+              onPressed: onOpenTools,
+            ),
+            IosSwitch(value: enabled, onChanged: onChanged),
+          ],
+        ),
+      ),
     );
   }
 }

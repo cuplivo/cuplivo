@@ -515,7 +515,9 @@ class ToolHandlerService {
     if (supportsTools) {
       try {
         toolDefs.addAll(
-          contextProvider.read<PluginProvider?>()?.pluginToolDefinitions() ??
+          contextProvider.read<PluginProvider?>()?.pluginToolDefinitions(
+                enabledToolIds: assistant?.localToolIds ?? const <String>[],
+              ) ??
               const <Map<String, dynamic>>[],
         );
       } catch (_) {
@@ -834,7 +836,10 @@ class ToolHandlerService {
           if (name.startsWith('plg__')) {
             final pluginProvider = contextProvider.read<PluginProvider?>();
             final match = pluginProvider?.toolForFunction(name);
-            if (pluginProvider == null || match == null) {
+            if (pluginProvider == null ||
+                match == null ||
+                assistant == null ||
+                !assistant.localToolIds.contains(name)) {
               return _toolError(
                 error: 'unknown_tool',
                 message: 'No enabled plugin provides this tool.',

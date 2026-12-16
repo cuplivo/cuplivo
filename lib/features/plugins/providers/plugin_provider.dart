@@ -217,10 +217,13 @@ class PluginProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Tools a model request may see: enabled plugins that hold `tools`. The
-  /// model gets the qualified name; the description names the plugin so a
-  /// model can tell two samples apart.
-  List<Map<String, dynamic>> pluginToolDefinitions() {
+  /// Tools a model request may see: enabled plugins that hold `tools` and
+  /// whose function id this assistant has switched on. A missing id means off;
+  /// an id whose plugin is gone is ignored, never an error.
+  List<Map<String, dynamic>> pluginToolDefinitions({
+    Iterable<String> enabledToolIds = const <String>[],
+  }) {
+    final enabled = enabledToolIds.toSet();
     final out = <Map<String, dynamic>>[];
     for (final summary in installed) {
       if (!summary.enabled ||
@@ -228,6 +231,9 @@ class PluginProvider extends ChangeNotifier {
         continue;
       }
       for (final tool in summary.tools) {
+        if (!enabled.contains(pluginFunctionName(summary.id, tool.name))) {
+          continue;
+        }
         out.add(tool.toModelDefinition(summary.id, pluginName: summary.name));
       }
     }

@@ -2802,3 +2802,88 @@ a new device.
   now describes the user's own holds only; `heldNotOffered` is the second, send-only list.
 * `BusinessKeyRegistry` is unchanged: this is not a new preference key, and a covered kind is a
   ledger enrolment (`BusinessWrittenKeys.coveredKindWires`) rather than a `KeyPolicy`.
+
+## Amendment (2026-12, #1150): the Create library travels as terminal state
+
+### Context
+
+The Create section came in with the 1.3.8 baseline: three upstream tables (`generation_topic_rows`,
+`generation_batch_rows`, `generation_item_rows`) plus the pictures under `generations/`. Neither the
+blob allowlist nor the sync registration knew about them, so a paired device's gallery was empty and
+a chat part that showed a generated picture on one device said "Image deleted from Creation" on the
+other. The blob half (#1157) made `generations` a placeable root; this is the record half.
+
+The tables are schema-owned by upstream and carry no `payload`, `sort_order` or `updated_at` — the
+exact shape the business face reads and writes. `generation_batch_rows` was registered `deviceLocal`
+with the reason "adopting the job would ask the peer to repeat a call it never made". That reason is
+true of a **running** job and says nothing about a finished one.
+
+### Decision
+
+* **The Create tables are their own kind registry, not `BusinessEntityKind`s.** The business wire
+  row is synthesized (`GenerationSyncKind` / `GenerationSyncStore`): the payload is a JSON object of
+  the row's travelling columns, the clock is one of the row's own timestamps, `sort_order` is 0. The
+  plan, the checkpoint, the reports and the delete loop therefore stay the generic ones — one
+  `entities` map, one kind→id→clock/digest table, no new struct and no new route.
+  `BusinessEntityKind` is also the archive's settings vocabulary, and its rows are read through
+  `id/payload/sort_order/updated_at`; a table-backed member would fail that read and make a
+  Kelivo-target export throw in `droppableExtensionKind` — the #1052 failure one layer down. The
+  three `SyncFamily` entries exist for one reason: the blob plane scans `blobColumns`, and
+  `synthesizesPayload` tells the registry guard that `payload` is a wire column, not a table column.
+* **Only terminal state travels.** A batch travels when it is `succeeded` or `partial`; an item
+  travels only when it is `ready` **and** its batch is offered — an item of a batch with no terminal
+  face would arrive with no parent to hang off. `queued`, `running` and `downloading` that have
+  produced nothing are work on the device that asked its own provider. `failed`, `cancelled` and
+  `interrupted` produced no picture, and their retry affordance belongs to the user whose provider
+  call failed; they stay device-local too. The old `deviceLocalReason` is not deleted, it is
+  re-expressed: the family is now `synced` and the status gate carries the reason.
+* **A retry in place keeps the published face.** A chat-image retry re-queues the same batch id and
+  clears its `finished_at`. Withdrawing the row then would read on the peer as a deletion — the
+  picture it already has would vanish until, or unless, the retry finished, and a failed retry would
+  lose it for good. So a batch that is active **and already has a ready item** stays offered, with
+  its status published as `partial` (it did produce pictures; its terminal face is what the peer
+  already holds), and its ready items stay offered with it. The finished retry's newer clock then
+  replaces that face. A batch that is active with no picture is still not offered at all.
+* **`favorite` is device-local.** It is absent from the payload and the upsert never names the
+  column, so an incoming apply cannot clear a local favourite — the same rule as a device-local
+  business column, applied to a device-local taste.
+* **Clocks are the row's own.** A topic's is `updated_at`; a rename and the auto-title pass now move
+  it, which is what makes a rename deterministically reach a peer whose copy carries the old clock.
+  A batch's is `COALESCE(finished_at, created_at)`; an item's is `created_at`, the moment it became
+  ready. A topic rename therefore also moves the topic in the gallery's `updated_at` order; that is
+  the price of having one clock for both, and it matches what a rename means.
+* **Parent before child, and a child without a parent is held, not written.** The apply runs topics,
+  then batches, then items in one transaction. A child whose parent is neither held nor in the same
+  payload is dropped **without a receipt**: the peer keeps offering it and it lands on the session
+  after the parent does. That is the hold-and-retry answer, and it keeps a page boundary from
+  becoming a foreign-key failure that would poison the session.
+* **Deletion is the business face's rule, with the schema's cascade.** There is no tombstone: absence
+  in the manifest plus a checkpoint entry plans `iDelete`, and `syncDeleteEntity` deletes the row; a
+  topic's delete takes its batches, and a batch's takes its items, through `ON DELETE CASCADE`. No
+  recycle-bin entry is staged for these rows — the pictures are the durable artifact and the records'
+  half is where a delete path can be attached.
+* **The blob plane serves the pictures.** The item's payload carries `path` and `thumbnail_path`, so
+  the manifest advertises both `kelivo-file:///generations/...` URIs and the receiver fetches them;
+  #1157's allowlist is what lets them land. The create rows themselves no longer need to be absent
+  for the bytes to be useful.
+* **Export needs no new vocabulary.** The rows ride the archive's SQLite snapshot, as they already
+  did; the pinned Kelivo release (v1.3.8) declares the `creations` category and opens schema 8, so a
+  Kelivo-target archive keeps them too, and no settings entity key is written for them. Sanitization
+  stamps an in-flight batch `interrupted`, so no archive carries a job. "Dropped without throwing"
+  is satisfied by there being nothing to drop: no settings key exists to reach
+  `droppableExtensionKind`.
+* **No wire or protocol change.** The kinds are new values in the existing `entities` map, so
+  `kSyncProtocolVersion` stays 13 — unreleased at the time of writing (6.0.0 shipped 12), which is
+  what makes absorbing a new kind safe. There is no shipped v13 peer whose plan would keep offering
+  a kind it cannot apply.
+
+### Consequences for earlier claims
+
+* The 1.3.8 `deviceLocal` registration was right about the job and wrong about the finished state.
+  It is now a `synced` business family; the running-job reasoning lives in the status gate and in
+  this amendment rather than in a `deviceLocalReason`.
+* "Blobs follow URIs" now covers a library's own files, not only attachments, avatars and skill
+  bodies: a picture whose row travels is served even when no message references it.
+* The business row face gains no new column and the archive vocabulary gains no new key, so the
+  schema-ownership rule and the #1052 reverse-import rule both hold unchanged.
+

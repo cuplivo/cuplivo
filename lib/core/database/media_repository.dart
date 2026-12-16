@@ -276,6 +276,10 @@ class MediaRepository {
   /// made. A batch created here is never marked, and a delete drops the mark.
   static const String receivedBatchPrefix = 'creation_received_batch_v1:';
 
+  /// Chunk size for id lists asked of SQLite, whose variable cap is far below a
+  /// library's batch count.
+  static const int _existingIdBatch = 200;
+
   Future<void> markBatchReceived(
     String id, {
     required String originDeviceId,
@@ -599,6 +603,7 @@ class MediaRepository {
     Map<String, String> restoredPaths = const {},
     Map<String, String> remappedConversations = const {},
     Map<String, String>? mergedMessages,
+    bool carryReceivedMarks = false,
   }) async {
     _requireWritable();
     if (source == null) {
@@ -627,6 +632,14 @@ class MediaRepository {
     await _db.transaction(() async {
       if (overwrite) await clear();
       await invalidateChatOriginals();
+      // Only a row this import actually inserts carries provenance. A batch the
+      // destination already holds is its own — `insertOrIgnore` keeps it — and
+      // the source's mark must not turn it into "received".
+      final insertedBatchIds = carryReceivedMarks
+          ? {for (final row in batches) row.id}.difference(
+              await _existingBatchIds([for (final row in batches) row.id]),
+            )
+          : const <String>{};
       await _db.batch((batch) {
         batch.insertAll(
           _db.generationTopicRows,
@@ -671,12 +684,11 @@ class MediaRepository {
             ),
         ], mode: InsertMode.insertOrIgnore);
       });
-      // A batch's provenance travels with its row. This is used two ways: a
-      // restore that keeps the live Creation library (the source is the device
-      // database, which carries the marks) and an archive restore (the source is
-      // a sanitized snapshot, which has none). Copying only the marks of the
-      // batches actually imported keeps both honest.
-      final importedBatchIds = {for (final row in batches) row.id};
+      // A batch's provenance travels with its row only when the caller asks for
+      // it: the one caller is the restore that preserves the live Creation
+      // library. An archive import never carries marks — an archive must not
+      // hold device-local provenance at all.
+      if (insertedBatchIds.isEmpty) return;
       final marks = await source._db
           .customSelect(
             'SELECT key, value FROM chat_storage_meta_rows WHERE key LIKE ?;',
@@ -685,7 +697,7 @@ class MediaRepository {
           .get();
       for (final row in marks) {
         final key = row.read<String>('key');
-        if (!importedBatchIds.contains(
+        if (!insertedBatchIds.contains(
           key.substring(receivedBatchPrefix.length),
         )) {
           continue;
@@ -698,6 +710,28 @@ class MediaRepository {
       }
     });
     if (overwrite) _replacementVersion++;
+  }
+
+  /// The batch ids among [ids] that this database already holds, asked in chunks
+  /// below SQLite's variable cap.
+  Future<Set<String>> _existingBatchIds(Iterable<String> ids) async {
+    final all = ids.toList();
+    final existing = <String>{};
+    for (var offset = 0; offset < all.length; offset += _existingIdBatch) {
+      final end = offset + _existingIdBatch < all.length
+          ? offset + _existingIdBatch
+          : all.length;
+      final chunk = all.sublist(offset, end);
+      final rows = await _db
+          .customSelect(
+            'SELECT id FROM generation_batch_rows '
+            'WHERE id IN (${List.filled(chunk.length, '?').join(', ')});',
+            variables: [for (final id in chunk) Variable.withString(id)],
+          )
+          .get();
+      existing.addAll(rows.map((row) => row.read<String>('id')));
+    }
+    return existing;
   }
 
   static List<Object?> _references(String json) {

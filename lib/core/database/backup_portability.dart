@@ -12,6 +12,7 @@ import 'backup_content_filter.dart';
 import 'business_data.dart';
 import 'business_repository.dart';
 import 'business_settings_router.dart';
+import 'business_written_keys.dart';
 import 'chat_database_repository.dart' show ChatStorageMetaKeys;
 import 'kelivo_vocabulary.dart';
 import 'media_repository.dart';
@@ -122,6 +123,21 @@ final class BackupPortability {
       await BusinessRepository(database).transformSnapshot(
         (snapshot) =>
             portable(BackupContentFilter.selectSnapshot(snapshot, scope)),
+      );
+      // The ledger of rows this device's user wrote is device-local and does
+      // not ride an archive: a restored device records the rows the archive
+      // restores (`BusinessRestoreService`), and carrying the source's history
+      // would tell every device that restores the archive what the *other*
+      // device's user had touched. The seed marker goes with it, so the restored
+      // database takes the first-run seed again on its next startup — that is
+      // what records the provider rows the archive itself carried that the
+      // restore service's own pass may not reach.
+      await database.customStatement(
+        'DELETE FROM chat_storage_meta_rows WHERE key IN (?, ?);',
+        [
+          BusinessWrittenKeys.storageKey,
+          BusinessRepository.userWrittenKeysSeedKey,
+        ],
       );
       await database.customStatement(
         "DELETE FROM extension_entity_rows WHERE kind IN ('externalMounts', 'composerDraft', 'composerNewEntry', 'composerShareReceipt', 'composerPrivateFile');",

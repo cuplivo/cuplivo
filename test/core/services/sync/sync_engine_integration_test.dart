@@ -11,6 +11,8 @@ import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/models/compression_config.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/skills/skill_directory_sync.dart';
@@ -34,6 +36,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/sync_payload.dart';
 import 'sync_test_support.dart' show waitUntil;
@@ -3898,6 +3902,408 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
     });
+  });
+
+  group('a provider row no user has written (#1152)', () {
+    // A first launch seeds provider rows for the whole built-in list and stamps
+    // them now; the reported defect is a fresh device's first sync letting one
+    // of them win last-write-wins against the peer that had configured the same
+    // provider. The rows are withheld here instead, and the hello announces
+    // them so the peer does not read their absence as a deletion.
+    const deepSeek = <String, Object?>{
+      'id': 'DeepSeek',
+      'name': 'DeepSeek',
+      'enabled': true,
+      'apiKey': 'sk-live',
+      'models': <String>['deepseek-chat'],
+    };
+    const acme = <String, Object?>{
+      'id': 'Acme',
+      'name': 'Acme',
+      'enabled': true,
+      'apiKey': 'sk-acme',
+      'models': <String>['acme-1'],
+    };
+
+    Future<Map<String, String>> providerRows(_Side side) async => {
+      for (final row in await side.businessRepository.readEntities(
+        BusinessEntityKind.provider,
+      ))
+        row.id: row.payload,
+    };
+
+    Map<String, dynamic> payloadOf(Map<String, String> rows, String id) =>
+        jsonDecode(rows[id]!) as Map<String, dynamic>;
+
+    String keyOf(String id) =>
+        syncBusinessKey(BusinessEntityKind.provider.wireName, id);
+
+    test('a fresh device inherits the configured peer\'s providers', () async {
+      final (a, b) = await pair();
+      // The configured peer: one provider the user saved by hand.
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      final configuredAt = (await a.businessRepository.syncEntityRefs())
+          .singleWhere((ref) => ref.id == 'DeepSeek')
+          .updatedAtUs;
+
+      // The fresh device's first launch, running after the peer was configured:
+      // its factory rows carry the newer clock, which is the order that made the
+      // report's loss happen.
+      await b.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek', 'Gemini']),
+      );
+      await _forceUpdatedAt(
+        b,
+        table: 'provider_rows',
+        idColumn: 'provider_key',
+        id: 'DeepSeek',
+        updatedAtUs: configuredAt + 1000,
+      );
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+
+      // The reported bug, fixed on both sides: the configured row survives
+      // here...
+      final onPeer = payloadOf(await providerRows(a), 'DeepSeek');
+      expect(
+        onPeer['apiKey'],
+        'sk-live',
+        reason:
+            'the reported bug: a factory row must not win LWW over content the '
+            'user configured',
+      );
+      expect(onPeer['enabled'], isTrue);
+
+      // ...and the fresh device adopts it, although its own placeholder is the
+      // newer row: factory state does not participate in last-write-wins.
+      final inherited = payloadOf(await providerRows(b), 'DeepSeek');
+      expect(inherited['apiKey'], 'sk-live');
+      expect(inherited['models'], ['deepseek-chat']);
+      expect(
+        payloadOf(await providerRows(b), 'Gemini')['enabled'],
+        '__kelivo_provider_order_only__',
+        reason: 'the key the peer does not configure stays factory state here',
+      );
+      expect(
+        await b.businessRepository.readUserWrittenKeys(),
+        contains(keyOf('DeepSeek')),
+        reason: 'the inherited row is this device\'s content from now on',
+      );
+    });
+
+    test('the fresh device inherits when it is the one that dials', () async {
+      // The mirror role: the factory side is the initiator, so its plan is
+      // `peerSends` and the peer serves the real row in the fetch beat.
+      final (a, b) = await pair();
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek']),
+      );
+
+      final report = await b.engine.syncWithPeer(await b.peer(a));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(payloadOf(await providerRows(b), 'DeepSeek')['apiKey'], 'sk-live');
+      expect(payloadOf(await providerRows(a), 'DeepSeek')['apiKey'], 'sk-live');
+    });
+
+    test('a written provider travels, and a later clear propagates', () async {
+      final (a, b) = await pair();
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'Acme': acme}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'Acme',
+      ]);
+      var report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(payloadOf(await providerRows(b), 'Acme')['apiKey'], 'sk-acme');
+
+      // The receiver learned it is user content because the sender offered it,
+      // which is what keeps it offered from this device from now on.
+      expect(
+        await b.businessRepository.readUserWrittenKeys(),
+        contains(keyOf('Acme')),
+      );
+
+      // The user clears the provider: the config goes, the order keeps the key,
+      // so the router writes its order-only placeholder. The key stays in the
+      // ledger, so the cleared row is still offered and LWW carries the clear —
+      // a payload-based rule would withhold it as factory state and the clear
+      // would never arrive.
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode(const <String, Object?>{}),
+      );
+      expect(
+        payloadOf(await providerRows(a), 'Acme')['enabled'],
+        '__kelivo_provider_order_only__',
+        reason: 'the fixture must build the placeholder the clear produces',
+      );
+      report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(b), 'Acme')['enabled'],
+        '__kelivo_provider_order_only__',
+        reason: 'a user clear has to propagate, or the row cannot be cleared',
+      );
+      expect(
+        await b.businessRepository.readUserWrittenKeys(),
+        contains(keyOf('Acme')),
+      );
+    });
+
+    test('a held factory row is not read as a deletion', () async {
+      final (a, b) = await pair();
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek']),
+      );
+
+      // The agreement a pair from before this fix already holds. B's factory
+      // row is now absent from its manifest, and without the hello announcement
+      // A plans `iDelete` for the only copy of a row it wrote — the trap the
+      // announcement exists for.
+      final agreed = (await a.businessRepository.syncEntityRefs()).singleWhere(
+        (ref) => ref.id == 'DeepSeek',
+      );
+      // The fresh device launched after the peer was configured, so its factory
+      // row is the newer one: without the announcement the plan settles on the
+      // peer's placeholder rather than on a deletion, and the row is blanked
+      // instead of kept.
+      await _forceUpdatedAt(
+        b,
+        table: 'provider_rows',
+        idColumn: 'provider_key',
+        id: 'DeepSeek',
+        updatedAtUs: agreed.updatedAtUs + 1000,
+      );
+      await a.store.saveCheckpoint(
+        b.identity.deviceId,
+        SyncCheckpoint(
+          const {},
+          entities: {
+            'provider_rows': {
+              'DeepSeek': SyncCheckpointEntry(
+                updatedAtUs: agreed.updatedAtUs,
+                digest: agreed.digest,
+              ),
+            },
+          },
+        ),
+      );
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(a), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the absence is a held row, not a deletion',
+      );
+      expect(
+        payloadOf(await providerRows(b), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the held side still adopts the real row it was missing',
+      );
+    });
+
+    test('a manual hold on the same key stays bilateral', () async {
+      // The MCP toggle's semantics, on a provider key: a row the user chose to
+      // keep here is neither sent nor accepted. The split must not turn that
+      // into the send-side rule, or "keep this server on this machine" would
+      // start letting the peer overwrite it.
+      final (a, b) = await pair();
+      const brand = <String, Object?>{
+        'id': 'DeepSeek',
+        'name': 'DeepSeek',
+        'enabled': true,
+        'apiKey': 'sk-brand',
+        'models': <String>['deepseek-chat'],
+      };
+      await a.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await a.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': brand}),
+      );
+      await b.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      await b.store.mutateLocalOnlyKeys((keys) => keys.add(keyOf('DeepSeek')));
+      // The held copy is the older row, so a split that let the peer's push
+      // through would overwrite it — with the natural order the held copy would
+      // win on the clock and the test could not see the defect.
+      final aAt = (await a.businessRepository.syncEntityRefs())
+          .singleWhere((ref) => ref.id == 'DeepSeek')
+          .updatedAtUs;
+      await _forceUpdatedAt(
+        b,
+        table: 'provider_rows',
+        idColumn: 'provider_key',
+        id: 'DeepSeek',
+        updatedAtUs: aAt - 1000,
+      );
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(a), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the peer\'s held row is not sent, so this copy survives',
+      );
+      expect(
+        payloadOf(await providerRows(b), 'DeepSeek')['apiKey'],
+        'sk-brand',
+        reason: 'a held row is not accepted either: the hold is bilateral',
+      );
+    });
+
+    test('a deleted factory row is not a tombstone, so the real row still '
+        'arrives', () async {
+      // Removing a provider the user never configured is not a decision about
+      // the peer's configuration, and no tombstone is written for it. The
+      // factory row's absence therefore plans nothing, and the peer's real row
+      // is inherited — the intended half of #1152.
+      final (a, b) = await pair();
+      await b.businessPreferences.setString(
+        'provider_configs_v1',
+        jsonEncode({'DeepSeek': deepSeek}),
+      );
+      await b.businessRepository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      // A's first launch wrote the placeholder; the user then removed the
+      // provider (a custom provider's row is deleted, not degraded to a
+      // placeholder by the settings path).
+      await a.businessPreferences.setString(
+        'providers_order_v1',
+        jsonEncode(['DeepSeek']),
+      );
+      await a.businessRepository.deleteEntity(
+        BusinessEntityKind.provider,
+        'DeepSeek',
+      );
+      expect((await providerRows(a)).keys, isNot(contains('DeepSeek')));
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        payloadOf(await providerRows(a), 'DeepSeek')['apiKey'],
+        'sk-live',
+        reason: 'the peer\'s real row is inherited, not read as deleted here',
+      );
+    });
+
+    test('a v12 peer is refused, not half-spoken to', () async {
+      // Factory withholding is a hello shape change: a v12 peer announces its
+      // factory rows in `localOnly`, so every one of them would plan `none` and
+      // a fresh device would never inherit the peer's providers.
+      final (a, b) = await pair();
+      final refusal = await a.engine.handleHello(
+        b.identity.deviceId,
+        b.hello(protocolVersion: 12),
+        admission: a.gate(),
+      );
+      expect(refusal, isA<SyncHelloRefusal>());
+      expect(
+        (refusal as SyncHelloRefusal).reason,
+        SyncRefusalReason.protocolUnknown,
+      );
+    });
+  });
+
+  group("a fresh install's compression defaults (#1152)", () {
+    // The test gate's second report: pairing a fresh Android device with a
+    // configured Windows one replaced `compression_defaults_v1` on Windows. The
+    // fresh device's load materialised the default with a `now` stamp, both
+    // sides then planned `bothSend`, and the newer default replaced the real row
+    // (with a recycle-bin entry). The default is read-time now, so the fresh
+    // device has nothing to offer and the configured side's value is the one
+    // that travels.
+    Future<CompressionConfig> storedCompression(_Side side) async {
+      final raw = await side.businessRepository.getPreference(
+        'compression_defaults_v1',
+      );
+      return CompressionConfig.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw! as String) as Map),
+      );
+    }
+
+    test(
+      'the configured side keeps its value and the fresh side adopts it',
+      () async {
+        SharedPreferences.setMockInitialValues(const {});
+        final (a, b) = await pair();
+
+        // The configured device: the user saved a compression default by hand.
+        final configured = SettingsProvider(a.businessPreferences);
+        addTearDown(configured.dispose);
+        await configured.loaded;
+        await configured.setCompressionDefaults(
+          configured.compressionDefaults.withOverrides(<String, dynamic>{
+            'templateId': 'original',
+            'keepRecentUserTurns': 3,
+          }),
+        );
+
+        // The fresh device's first launch, running after that save. Its load must
+        // not write a default row — that row would be stamped now and would win
+        // last-write-wins against the saved value on the configured side.
+        final fresh = SettingsProvider(b.businessPreferences);
+        addTearDown(fresh.dispose);
+        await fresh.loaded;
+        final freshRowAfterLoad = await b.businessRepository.getPreference(
+          'compression_defaults_v1',
+        );
+
+        final report = await a.engine.syncWithPeer(await a.peer(b));
+        expect(report.success, isTrue, reason: report.summary);
+
+        final onConfigured = await storedCompression(a);
+        expect(
+          onConfigured.templateId,
+          'original',
+          reason: "the reported bug: the fresh default must not replace it",
+        );
+        expect(onConfigured.keepRecentUserTurns, 3);
+        final onFresh = await storedCompression(b);
+        expect(onFresh.templateId, 'original');
+        expect(onFresh.keepRecentUserTurns, 3);
+        expect(
+          freshRowAfterLoad,
+          isNull,
+          reason:
+              'the cause: the load itself must not materialise a synced default',
+        );
+      },
+    );
   });
 
   test(

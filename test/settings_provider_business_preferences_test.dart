@@ -1,17 +1,18 @@
 import 'dart:convert';
-
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/business_data.dart';
 import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/business_settings_router.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/asr/asr_service_options.dart';
 import 'package:Cuplivo/core/services/search/search_service.dart';
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -363,6 +364,146 @@ void main() {
       expect(settings.selectedAsrServiceId, first.id);
       await settings.setAsrServices(const <AsrServiceOptions>[]);
       expect(settings.selectedAsrServiceId, isNull);
+    },
+  );
+
+  test(
+    'a synced ASR list without a selection keeps the default in memory',
+    () async {
+      // #1152: the list can arrive from a peer while this device never chose,
+      // and the "first service" fallback is a read-time default. Writing it from
+      // the load stamped a synced key `now`, which then beat the peer's real
+      // selection in last-write-wins.
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final system = SystemAsrOptions(id: 'system-asr', localeId: 'en_US');
+      await settings.setAsrServices(<AsrServiceOptions>[system]);
+      expect(settings.selectedAsrServiceId, system.id);
+
+      // Back to the state a delivered list without a selection leaves.
+      await database.customStatement(
+        'DELETE FROM preference_rows WHERE key = ?;',
+        ['asr_selected_service_id_v1'],
+      );
+      final reloaded = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(reloaded.dispose);
+      await reloaded.loaded;
+
+      expect(reloaded.selectedAsrServiceId, system.id);
+      expect(
+        await repository.getPreference('asr_selected_service_id_v1'),
+        isNull,
+        reason: 'a default is not a write',
+      );
+
+      // The stored-but-stale repair still runs: a selection naming a service
+      // the list no longer holds is rewritten to the fallback.
+      // A stored selection naming a service the list no longer holds is the
+      // state a removed service leaves. The setter refuses an unknown id, so
+      // the row is written directly to model that stored state.
+      await database.customStatement(
+        'INSERT INTO preference_rows (key, value, updated_at) VALUES (?, ?, ?);',
+        <Object?>['asr_selected_service_id_v1', jsonEncode('ghost-service'), 1],
+      );
+      final repaired = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(repaired.dispose);
+      await repaired.loaded;
+      expect(repaired.selectedAsrServiceId, system.id);
+      expect(
+        await repository.getPreference('asr_selected_service_id_v1'),
+        system.id,
+        reason: 'a stale stored selection is repaired, not left dangling',
+      );
+    },
+  );
+
+  test('a provider save records the key; the first-launch seeds do not', () async {
+    // #1152: the first launch seeds four provider configs and the order for the
+    // rest, and every one of those rows used to travel as if the user had chosen
+    // it. The device-local ledger is what tells the two apart.
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+
+    expect(
+      settings.providerConfigs.keys,
+      contains('Sean AI'),
+      reason: 'the fresh install must have seeded providers to withhold',
+    );
+    expect(
+      await repository.readUserWrittenKeys(),
+      isEmpty,
+      reason: 'a seeded default is not a user write',
+    );
+
+    await settings.setProviderConfig(
+      'OpenAI',
+      ProviderConfig.defaultsFor('OpenAI'),
+    );
+
+    expect(await repository.readUserWrittenKeys(), {
+      syncBusinessKey(BusinessEntityKind.provider.wireName, 'OpenAI'),
+    });
+  });
+
+  test(
+    'follow-system locale is a read-time default, not a first-launch row',
+    () async {
+      // #1152: persisting "follow system" on first launch stamped the app's
+      // default with `now`, and last-write-wins then beat the peer's chosen
+      // language.
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+
+      expect(settings.isFollowingSystemLocale, isTrue);
+      expect(await repository.getPreference('app_locale_v1'), isNull);
+
+      await settings.setAppLocale(const Locale('ko', 'KR'));
+
+      expect(settings.appLocale.languageCode, 'ko');
+      expect(await repository.getPreference('app_locale_v1'), 'ko_KR');
+    },
+  );
+
+  test(
+    'compression defaults are a read-time default, not a first-launch row',
+    () async {
+      // #1152, the test gate's second report: this key is synced
+      // (`KeyPolicy.synced`, `newDeviceConfiguration`). Persisting the default on
+      // first launch stamped it `now`, so a fresh device's first sync replaced
+      // the configured peer's real value by last-write-wins — the fresh default
+      // is the row that must not exist.
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+
+      expect(
+        await repository.getPreference('compression_defaults_v1'),
+        isNull,
+        reason: 'absent means the user has not saved one',
+      );
+      final defaults = settings.compressionDefaults;
+      expect(defaults.templateId, 'general');
+      expect(defaults.keepRecentUserTurns, 6);
+      expect(defaults.providerId, isNull);
+      expect(defaults.modelId, isNull);
+
+      // The user's own save is still the only writer, and the getter reads it
+      // back after the write.
+      await settings.setCompressionDefaults(
+        defaults.withOverrides(<String, dynamic>{
+          'templateId': 'original',
+          'keepRecentUserTurns': 3,
+        }),
+      );
+      final stored = await repository.getPreference('compression_defaults_v1');
+      expect(stored, isA<String>());
+      final decoded = jsonDecode(stored! as String) as Map<String, dynamic>;
+      expect(decoded['templateId'], 'original');
+      expect(decoded['keepRecentUserTurns'], 3);
+      expect(settings.compressionDefaults.templateId, 'original');
     },
   );
 }

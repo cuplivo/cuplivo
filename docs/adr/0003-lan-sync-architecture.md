@@ -2752,3 +2752,53 @@ a relaunch between the poisoning and the request.
   bounds the roots a request may name, the digest check bounds the content it receives.
 * The registry is not a durable *authority* on what this device serves; it is a durable **claim**,
   verified like every other one.
+
+## Amendment (2026-12, #1152): a factory row is held back, not withheld
+
+### Context
+
+A first launch seeds provider rows for the whole built-in list — eighteen carrying the order only
+(`{"enabled":"__kelivo_provider_order_only__"}`) and four carrying a default config — and stamps all
+of them with `DateTime.now()`. The first sync then let that factory state win last-write-wins
+against a peer that had configured the same provider months earlier: the configured row was blanked,
+and no loss was reported because nothing was staged. The same write path seeded `app_locale_v1` and
+`chat_owner_order_v1` as if the user had chosen the system default and the app's own assistant
+order.
+
+The fix records the fact a payload cannot carry — the business keys the user has written — in a
+device-local set in `chat_storage_meta_rows` (never on the wire, never in a payload, never in an
+archive), and enforces it at the manifest: a covered row whose key is not in the set is not offered.
+Two things then have to be true at once. The peer must not read the absence as a deletion, and a
+fresh device must still be able to inherit the peer's real row — the product expectation of pairing
+a new device.
+
+### Decision
+
+* `SyncHello.localOnly` keeps its meaning: the rows the **user** chose to keep to this device (the
+  MCP toggle). It is bilateral — neither offered nor accepted — and its tests are unchanged.
+* `SyncHello.heldNotOffered` (v13) carries the factory rows: this device does not offer them, the
+  peer must not read their absence as a deletion, but this device still **accepts** the peer's
+  version. The plan is asymmetric for that set: a key this device holds as factory plans
+  `peerSends` when the peer has a real row, a key the peer holds as factory plans `iSend` when this
+  device has one, both factory plans `none`, and a factory key is never planned as a deletion.
+* The apply is the local half: a covered row outside the written-key set does not take part in
+  last-write-wins, so the peer's real row replaces it whatever the clocks say, and replacing a
+  placeholder is neither a loss nor a recycle-bin entry.
+* A hello shape change is refused, not ignored: `kSyncProtocolVersion` 12 → 13, and a v12 peer is
+  refused at hello. A v12 peer announces its factory rows in `localOnly`, plans every one of them
+  `none`, and a fresh device would never inherit the peer's providers.
+* Clearing keeps the key — a clear is an edit and must compete. A **restore** that leaves a covered
+  row factory-shaped drops it: the restored state is the archive's statement, not a user write, so
+  the row is withheld again and the peer's real config can arrive.
+* Provenance is per device and per install. A one-time seed records the rows an upgrading install
+  already held (the legacy migration's own pass only ever runs once), with its marker written in the
+  same transaction so a later first launch's defaults stay factory.
+
+### Consequences for earlier claims
+
+* "Merge is deterministic and symmetric" holds for every row both sides offer. A factory row is not
+  a participant, which is what makes the inheritance one-way: the side with the real row wins.
+* The v10 paragraph that describes `localOnly` as "the rows this device holds but does not offer"
+  now describes the user's own holds only; `heldNotOffered` is the second, send-only list.
+* `BusinessKeyRegistry` is unchanged: this is not a new preference key, and a covered kind is a
+  ledger enrolment (`BusinessWrittenKeys.coveredKindWires`) rather than a `KeyPolicy`.

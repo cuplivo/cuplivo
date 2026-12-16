@@ -115,7 +115,18 @@ import 'sync_limits.dart';
 /// fall back to the push path forever, and its own hello would name addresses
 /// this device must not use; both ends move together, so this is refused like
 /// every other shape change.
-const int kSyncProtocolVersion = 12;
+///
+/// v13 splits the hello's one "held" list into two, because the two kinds of
+/// withheld row have opposite halves. `localOnly` stays the user's own choice —
+/// a row this device keeps to itself, neither offered nor accepted — while the
+/// new `heldNotOffered` names the rows no user has written yet (factory state,
+/// #1152): this device does not offer them, but it does accept the peer's copy,
+/// and the peer must not read their absence as a deletion. A v12 peer reads
+/// `heldNotOffered` as nothing, announces its own factory rows in `localOnly`
+/// instead, and would then plan every one of them `none` — a fresh device would
+/// keep its placeholders and never inherit the peer's providers — so this is
+/// refused at hello like every other shape change.
+const int kSyncProtocolVersion = 13;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons
@@ -530,7 +541,15 @@ class SyncHello {
   final int epoch;
 
   /// The business keys (`syncBusinessKey`) this device holds but does not
-  /// offer — rows kept to this machine.
+  /// offer because the user chose to keep them here — an MCP server whose
+  /// command exists only on this machine.
+  ///
+  /// This set is **bilateral**: both sides plan it `none`, so it is neither
+  /// offered nor accepted. The peer must neither read the absence as a deletion
+  /// nor write its own version over it — the copy is the user's, on this
+  /// machine. Factory rows a user has not written are *not* this: they are sent
+  /// side only and travel in [heldNotOffered], because the peer's real row may
+  /// replace them.
   ///
   /// The plan cannot tell a withheld row from a deleted one: both are absent
   /// from a manifest. Without this list the peer plans `peerDeletes` for the
@@ -543,6 +562,21 @@ class SyncHello {
   /// Absent from the JSON when empty, the shape [epoch] already uses: a pair
   /// that withholds nothing pays no bytes for the mechanism.
   final List<String> localOnly;
+
+  /// The business keys of rows no user has written yet that this device holds
+  /// and does not offer — factory state, such as the provider placeholders a
+  /// first launch seeds (#1152).
+  ///
+  /// Unlike [localOnly] this is **send side only**. This device omits the rows
+  /// from its manifest and a peer must not read that absence as a deletion, but
+  /// it may still write the peer's version over them: the fact behind the set is
+  /// device-local (the receiver cannot know whether a row it is offered is the
+  /// user's choice), so the only safe rule is "never offer mine, always accept
+  /// theirs". The apply's LWW gives them up against a real row on the clock, and
+  /// the plan never reads the key as deleted in either direction.
+  ///
+  /// Absent from the JSON when empty, the same shape [localOnly] uses.
+  final List<String> heldNotOffered;
 
   /// Conversations this device shared with the peer and no longer holds — a
   /// deletion the peer has not confirmed yet — with the digest *and the row
@@ -569,6 +603,7 @@ class SyncHello {
     this.deletedConversations = const {},
     this.epoch = 0,
     this.localOnly = const [],
+    this.heldNotOffered = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -588,6 +623,7 @@ class SyncHello {
       },
     if (epoch != 0) 'epoch': epoch,
     if (localOnly.isNotEmpty) 'localOnly': localOnly,
+    if (heldNotOffered.isNotEmpty) 'heldNotOffered': heldNotOffered,
   };
 
   static SyncHello fromJson(Map<String, dynamic> json) => SyncHello(
@@ -615,6 +651,10 @@ class SyncHello {
     epoch: (json['epoch'] as num?)?.toInt() ?? 0,
     localOnly: [
       for (final key in (json['localOnly'] as List? ?? const []))
+        if (key is String && key.isNotEmpty) key,
+    ],
+    heldNotOffered: [
+      for (final key in (json['heldNotOffered'] as List? ?? const []))
         if (key is String && key.isNotEmpty) key,
     ],
   );

@@ -7,6 +7,7 @@ import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/compression_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/models/compression_config.dart';
+import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -731,5 +732,171 @@ void main() {
     // The refusal is what keeps the library listable: the row never landed.
     final templates = await CompressionRepository(store).templates();
     expect(templates.map((template) => template.id), isNot(contains('bad2')));
+  });
+
+  group('a provider row no user has written (#1152)', () {
+    // The first launch seeds provider rows for the whole built-in list and
+    // stamps them now. They are the app's arrangement, not a choice the user
+    // made, and a first sync must not offer them: the peer's configured row is
+    // newer content-wise only in the sense that it is real.
+    const deepSeek = {
+      'id': 'DeepSeek',
+      'name': 'DeepSeek',
+      'enabled': true,
+      'apiKey': 'sk-live',
+      'models': ['deepseek-chat'],
+    };
+
+    Future<void> seedOrder(List<String> order) =>
+        preferences.setString('providers_order_v1', jsonEncode(order));
+
+    Future<void> seedConfigs(Map<String, Object?> configs) =>
+        preferences.setString('provider_configs_v1', jsonEncode(configs));
+
+    String keyOf(String id) =>
+        syncBusinessKey(BusinessEntityKind.provider.wireName, id);
+
+    test('is held back on every face and announced as withheld', () async {
+      await seedOrder(['DeepSeek', 'Gemini']);
+
+      expect(
+        (await repository.syncEntityRefs()).map((ref) => ref.id),
+        isEmpty,
+        reason: 'the manifest must not offer factory rows',
+      );
+      expect(
+        await repository.syncEntityIds(BusinessEntityKind.provider.wireName),
+        isEmpty,
+        reason: 'the id list a fetch reads must agree with the manifest',
+      );
+      expect(
+        await repository.syncReadEntityRows(
+          BusinessEntityKind.provider.wireName,
+          {'DeepSeek', 'Gemini'},
+        ),
+        isEmpty,
+        reason: 'a fetch that names the id must not be served either',
+      );
+      expect(await repository.syncWithheldBusinessKeys(), {
+        keyOf('DeepSeek'),
+        keyOf('Gemini'),
+      }, reason: 'the absence from the manifest has to be announced');
+    });
+
+    test('is offered once the user writes it', () async {
+      await seedOrder(['DeepSeek', 'Gemini']);
+      await seedConfigs({'DeepSeek': deepSeek});
+      await repository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+
+      expect((await repository.syncEntityRefs()).map((ref) => ref.id), [
+        'DeepSeek',
+      ], reason: 'the written row is offered; the untouched order row is not');
+      expect(
+        await repository.syncEntityIds(BusinessEntityKind.provider.wireName),
+        {'DeepSeek'},
+      );
+      expect(
+        (await repository.syncReadEntityRows(
+          BusinessEntityKind.provider.wireName,
+          {'DeepSeek', 'Gemini'},
+        )).map((row) => row['provider_key']),
+        ['DeepSeek'],
+      );
+      expect(await repository.syncWithheldBusinessKeys(), {
+        keyOf('Gemini'),
+      }, reason: 'only the row no user has written stays held');
+    });
+
+    test('is recorded when it arrives over the wire', () async {
+      // The sender offered it, which is how this device learns the row is user
+      // content: a factory row is withheld there and never arrives. Recording it
+      // keeps it offered from here on instead of announcing the peer's own
+      // content back as held.
+      final at = DateTime.now().microsecondsSinceEpoch;
+      await repository.syncApplyBusinessRows(
+        entities: {
+          BusinessEntityKind.provider.wireName: [
+            {
+              'provider_key': 'DeepSeek',
+              'sort_order': 0,
+              'payload': jsonEncode(deepSeek),
+              'updated_at': at,
+            },
+          ],
+        },
+        preferences: const [],
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+      );
+
+      expect(await repository.readUserWrittenKeys(), {
+        keyOf('DeepSeek'),
+      }, reason: 'the applied row must not be withheld by its new owner');
+      expect(await repository.syncWithheldBusinessKeys(), isEmpty);
+    });
+
+    test('is not deletable through sync while it is held back', () async {
+      await seedOrder(['DeepSeek']);
+
+      expect(
+        await repository.syncDeleteEntity(
+          BusinessEntityKind.provider.wireName,
+          'DeepSeek',
+        ),
+        isFalse,
+        reason: 'a row this device never offered is not a peer removal target',
+      );
+      expect(
+        (await repository.readEntities(
+          BusinessEntityKind.provider,
+        )).map((row) => row.id),
+        ['DeepSeek'],
+      );
+
+      await repository.markUserWritten(BusinessEntityKind.provider, [
+        'DeepSeek',
+      ]);
+      expect(
+        await repository.syncDeleteEntity(
+          BusinessEntityKind.provider.wireName,
+          'DeepSeek',
+        ),
+        isTrue,
+        reason: 'an offered row is the peer\'s to have agreed to',
+      );
+    });
+
+    test(
+      'a restored archive records configs, never order placeholders',
+      () async {
+        // A restore re-creates an order row for every provider key the archive's
+        // order names, including the ones it carries no config for. Those are
+        // factory state; only the configs the archive actually carried are the
+        // user's.
+        await repository.markSnapshotUserWritten(
+          BusinessSnapshot(
+            entities: {
+              BusinessEntityKind.provider: [
+                BusinessEntityValue(
+                  id: 'DeepSeek',
+                  sortOrder: 0,
+                  payload: jsonEncode(deepSeek),
+                ),
+                const BusinessEntityValue(
+                  id: 'Gemini',
+                  sortOrder: 1,
+                  payload: '{"enabled":"__kelivo_provider_order_only__"}',
+                ),
+              ],
+            },
+            preferences: const {},
+          ),
+        );
+
+        expect(await repository.readUserWrittenKeys(), {keyOf('DeepSeek')});
+      },
+    );
   });
 }

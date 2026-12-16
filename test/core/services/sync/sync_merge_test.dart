@@ -880,6 +880,118 @@ void main() {
     });
   });
 
+  group('a factory row no user has written', () {
+    // #1152's second half: a factory-held row is send side only, so the plan is
+    // asymmetric. The side that holds one does not offer it, but it still
+    // adopts the peer's real row; the side with a real row sends it.
+    final key = syncBusinessKey('provider_rows', 'DeepSeek');
+    SyncManifestEntry row(String digest) =>
+        SyncManifestEntry(updatedAtUs: 5, messageCount: 0, digest: digest);
+
+    test(
+      'this side holds it: not sent, and the peer\'s row is still taken',
+      () {
+        final plan = planBusinessSync(
+          mine: const SyncManifest({}),
+          peers: SyncManifest(
+            const {},
+            entities: {
+              'provider_rows': {'DeepSeek': row('theirs')},
+            },
+          ),
+          checkpoint: SyncCheckpoint.empty,
+          mineNotOffered: {key},
+        );
+        final item = plan.single;
+        expect(item.action, SyncConvAction.peerSends);
+        expect(item.notOffered, isTrue);
+        expect(
+          item.withheld,
+          isFalse,
+          reason: 'send side only: the peer\'s row is accepted',
+        );
+      },
+    );
+
+    test(
+      'the peer holds it: this side sends, and the absence is no deletion',
+      () {
+        // The peer's manifest lacks the row and this device has a real one — the
+        // factory side adopts it. Without the not-offered set this is `iSend`
+        // anyway in the first session, but with a checkpoint entry it would be
+        // `iDelete`, which is the whole reason the key is announced.
+        final plan = planBusinessSync(
+          mine: SyncManifest(
+            const {},
+            entities: {
+              'provider_rows': {'DeepSeek': row('mine')},
+            },
+          ),
+          peers: const SyncManifest({}),
+          checkpoint: SyncCheckpoint(
+            const {},
+            entities: {
+              'provider_rows': {
+                'DeepSeek': const SyncCheckpointEntry(
+                  updatedAtUs: 5,
+                  digest: 'mine',
+                ),
+              },
+            },
+          ),
+          peersNotOffered: {key},
+        );
+        final item = plan.single;
+        expect(item.action, SyncConvAction.iSend);
+        expect(item.notOffered, isTrue);
+        expect(item.withheld, isFalse);
+      },
+    );
+
+    test('both sides hold it: nothing moves and nothing is deleted', () {
+      final plan = planBusinessSync(
+        mine: const SyncManifest({}),
+        peers: const SyncManifest({}),
+        checkpoint: SyncCheckpoint(
+          const {},
+          entities: {
+            'provider_rows': {
+              'DeepSeek': const SyncCheckpointEntry(
+                updatedAtUs: 1,
+                digest: 'agreed',
+              ),
+            },
+          },
+        ),
+        mineNotOffered: {key},
+        peersNotOffered: {key},
+      );
+      expect(plan.single.action, SyncConvAction.none);
+      expect(plan.single.notOffered, isTrue);
+      expect(plan.single.withheld, isFalse);
+    });
+
+    test('a manual hold still wins over a factory hold', () {
+      // The user's own hold is bilateral and must never be weakened into the
+      // send-side rule by a factory announcement for the same key.
+      final plan = planBusinessSync(
+        mine: SyncManifest(
+          const {},
+          entities: {
+            'provider_rows': {'DeepSeek': row('mine')},
+          },
+        ),
+        peers: const SyncManifest({}),
+        checkpoint: SyncCheckpoint.empty,
+        localOnly: {key},
+        peersNotOffered: {key},
+      );
+      expect(plan.single.action, SyncConvAction.none);
+      expect(plan.single.withheld, isTrue);
+      expect(plan.single.notOffered, isFalse);
+    });
+  });
+
   group('incomingBusinessRowWins', () {
     test('the newer clock wins', () {
       expect(
@@ -1107,7 +1219,9 @@ void main() {
     test('hello no longer advertises a listener port or candidates', () {
       // Protocol 12: a session crosses the tailcat tunnel to the one address
       // pairing stored, so there is no LAN listener to dial back and no
-      // candidate set to advertise. The hello carries content only.
+      // candidate set to advertise. The hello carries content only — protocol
+      // 13 added `heldNotOffered` beside `localOnly`, and nothing on the
+      // connection layer came back with it.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
         schemaVersion: 7,
@@ -1122,7 +1236,7 @@ void main() {
 
       final decoded = SyncHello.fromJson(json);
       expect(decoded.protocolVersion, kSyncProtocolVersion);
-      expect(decoded.protocolVersion, 12);
+      expect(decoded.protocolVersion, 13);
       expect(decoded.deviceName, 'laptop');
       expect(decoded.manifest.conversations, isEmpty);
     });

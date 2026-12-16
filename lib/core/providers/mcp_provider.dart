@@ -676,12 +676,15 @@ class McpProvider extends ChangeNotifier {
         _servers = list;
       } catch (_) {}
     }
-    // Ensure built-in @kelivo/fetch is present by default
+    // Ensure the built-in @kelivo/fetch is present by default — in memory only.
+    // Persisting it here would write a row stamped `now` on a fresh install, and
+    // `mcp_servers_v1` is a synced kind: the peer's real list (or an edited
+    // built-in) would lose last-write-wins to a server the user never added.
+    // The first user save — `_persistServers` from an add/edit/toggle — writes
+    // the list, built-in included.
     final builtin = _builtinFetchServerIfMissing();
     if (builtin != null) {
-      final next = <McpServerConfig>[..._servers, builtin];
-      await _persistServers(next);
-      _servers = next;
+      _servers = <McpServerConfig>[..._servers, builtin];
     }
     // initialize statuses
     for (final s in _servers) {

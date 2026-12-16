@@ -179,6 +179,16 @@ class CherryImporter {
         writeReceipt: true,
       );
     }
+    // The provider configs this import wrote are the user's own state: record
+    // them so sync offers them (see `BusinessWrittenKeys`). An import that
+    // excludes providers leaves the local rows alone, and those are not this
+    // import's to claim.
+    if (scope.includes(BackupCategory.providers)) {
+      await businessRepository.markUserWritten(
+        BusinessEntityKind.provider,
+        importedProviders.keys,
+      );
+    }
 
     return CherryImportResult(
       providers: scope.includes(BackupCategory.providers)

@@ -594,6 +594,12 @@ Future<FocusNode> _pumpTimeline(
   });
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final settings = SettingsProvider(createBusinessTestPreferences());
+  // The constructor starts `_load()`; the setters below write to the store the
+  // load is about to read, and `_load` assigns each field from that read. Wait
+  // for the load to finish, or a setter's value can be overwritten by the read
+  // (the #1152 sweep removed awaited default writes from `_load`, which made
+  // this pre-existing race deterministic).
+  await settings.loaded;
   if (collapseLongUserText) await settings.setCollapseLongUserMessages(true);
   if (!iosNativeSelectionMenuEnabled) {
     await settings.setIosNativeSelectionMenuEnabled(false);

@@ -166,6 +166,7 @@ void main() {
       final harness = await createBusinessTestHarness();
       final settings = SettingsProvider(harness.preferences);
       addTearDown(settings.dispose);
+      await settings.loaded;
       final custom = LanguageOption.custom('Portuguese');
       await settings.setTranslationLanguages(
         visibleCodes: ['en', 'bn', custom.code],
@@ -218,6 +219,7 @@ void main() {
     final harness = await createBusinessTestHarness();
     final settings = SettingsProvider(harness.preferences);
     addTearDown(settings.dispose);
+    await settings.loaded;
     final custom = LanguageOption.custom('俄语');
     await settings.setTranslationLanguages(
       visibleCodes: ['en', custom.code],

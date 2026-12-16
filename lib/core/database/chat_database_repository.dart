@@ -8169,7 +8169,7 @@ FROM conversation_rows;
       targetConversationId: targetId,
     );
     await _sealGenUiSearch(messageIdMap.values);
-    final importedCompression = await _compressionSettingsFrom(
+    final importedCompression = await compressionSettingsFrom(
       'merge_source',
       sourceId,
     );

@@ -95,13 +95,27 @@ class SyncDataPlane {
 
   int get schemaVersion => repository.syncSchemaVersion;
 
+  /// The covered business rows this device holds without offering because no
+  /// user has written them — factory state (`provider_rows` today).
+  ///
+  /// The manifest omits exactly these rows and the hello announces exactly
+  /// these keys (`SyncHello.heldNotOffered`): a row missing from a manifest is
+  /// otherwise the same statement as a row this device deleted, and the peer
+  /// would remove its own copy. The set is read from the business store on every
+  /// session rather than cached: a user edit must be able to start offering a
+  /// row without a restart.
+  Future<Set<String>> withheldBusinessKeys() =>
+      businessRepository.syncWithheldBusinessKeys();
+
   /// Conversation, entity and preference state of this device, as a manifest.
   ///
-  /// [withheldKeys] are the business keys this device holds without offering
-  /// (`SyncStore.readLocalOnlyKeys`): their rows are left out of the manifest,
-  /// so they can neither be requested by a peer nor planned into a send. The
-  /// hello announces them separately, which is what stops a peer reading the
-  /// absence as a deletion.
+  /// [withheldKeys] are the business keys this device holds without offering —
+  /// the user's own choices (`SyncStore.readLocalOnlyKeys`) and the factory
+  /// rows no user has written ([withheldBusinessKeys]). Their rows are left out
+  /// of the manifest, so they can neither be requested by a peer nor planned
+  /// into a send. The hello announces them separately, in `localOnly` and
+  /// `heldNotOffered`: the first is bilateral, the second only tells the peer
+  /// not to read the absence as a deletion.
   Future<SyncManifest> buildManifest({
     Set<String> withheldKeys = const {},
   }) async {
@@ -556,11 +570,13 @@ class SyncDataPlane {
   /// actually included: a row deleted between planning and reading is in
   /// neither, so the caller can tell what was truly sent.
   ///
-  /// [skipKeys] are the keys held on one of the two devices without being
-  /// offered. The plan already leaves them out of the outgoing set, and the
-  /// fetch request can name anything the peer likes, so this is the one gate
-  /// that answers the request itself: what this machine keeps does not leave
-  /// because a peer asked for it by name.
+  /// [skipKeys] are the **manual** holds on one of the two devices: a row the
+  /// user chose to keep. The plan already leaves them out of the outgoing set,
+  /// and the fetch request can name anything the peer likes, so this is the one
+  /// gate that answers the request itself: what this machine keeps does not
+  /// leave because a peer asked for it by name. Factory-held rows do not need
+  /// this gate — the repository never serves one (`syncReadEntityRows`), and a
+  /// row this device withholds as factory is one it may still be given.
   Future<({SyncBusinessPayload payload, Set<String> keys})> readBusinessRows({
     required Map<String, Set<String>> entityIds,
     required Set<String> preferenceKeys,
@@ -639,10 +655,12 @@ class SyncDataPlane {
   /// Applies an incoming business payload, then refreshes the in-memory view
   /// and the providers that read it — once, and only when something changed.
   ///
-  /// [skipKeys] filters the payload first: a key one of the two devices holds
-  /// without offering is never written here. The plan already keeps such rows
-  /// out of both directions, so this is the boundary that holds the promise on
-  /// its own — a row kept to this device stays this device's, whatever arrives.
+  /// [skipKeys] filters the payload first: a **manually** held key — one the
+  /// user chose to keep on one of the two devices — is never written here. The
+  /// plan already keeps such rows out of both directions, so this is the
+  /// boundary that holds the promise on its own. A factory-held row is not in
+  /// this set: it is only send-side withheld, and the repository's apply makes
+  /// it lose the comparison so the peer's real row replaces it (#1152).
   Future<SyncBusinessApplyOutcome> applyBusiness(
     SyncBusinessPayload payload, {
     required String myDeviceId,

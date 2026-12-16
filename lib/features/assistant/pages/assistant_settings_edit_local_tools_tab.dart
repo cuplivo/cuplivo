@@ -61,23 +61,7 @@ class _LocalToolsTab extends StatelessWidget {
       LocalToolNames.pluginCreator,
     );
     final pluginProvider = context.watch<PluginProvider?>();
-    final pluginTools = _pluginsWithTools(pluginProvider);
-
-    Future<void> writeToolIds({
-      Iterable<String> add = const <String>[],
-      Iterable<String> remove = const <String>[],
-    }) async {
-      if (!context.mounted) return;
-      final provider = context.read<AssistantProvider>();
-      final current = provider.getById(assistantId);
-      if (current == null) return;
-      final ids = current.localToolIds.toSet()
-        ..addAll(add)
-        ..removeAll(remove);
-      await provider.updateAssistant(
-        current.copyWith(localToolIds: ids.toList(growable: false)),
-      );
-    }
+    final pluginTools = pluginsWithTools(pluginProvider);
 
     Future<void> toggleTool(String toolId, bool value) {
       return setLocalToolEnabled(
@@ -341,7 +325,7 @@ class _LocalToolsTab extends StatelessWidget {
                 if (i > 0) _iosDivider(context),
                 _PluginToolRow(
                   summary: pluginTools[i],
-                  enabled: _pluginToolIds(
+                  enabled: pluginToolIds(
                     pluginTools[i],
                   ).any(assistant.localToolIds.contains),
                   onOpenTools: () => _openPluginTools(
@@ -350,23 +334,12 @@ class _LocalToolsTab extends StatelessWidget {
                     summary: pluginTools[i],
                   ),
                   onChanged: (value) {
-                    final ids = _pluginToolIds(pluginTools[i]);
-                    final family = pluginToolFamily(pluginTools[i].id);
-                    final current = context.read<AssistantProvider>().getById(
-                      assistantId,
-                    );
-                    final stale = current == null
-                        ? const <String>[]
-                        : [
-                            for (final id in current.localToolIds)
-                              if (id.startsWith(family)) id,
-                          ];
                     unawaited(
-                      writeToolIds(
-                        add: value ? ids : const <String>[],
-                        remove: value
-                            ? const <String>[]
-                            : {...ids, ...stale}.toList(),
+                      setPluginToolsEnabled(
+                        context,
+                        assistantId: assistantId,
+                        summary: pluginTools[i],
+                        value: value,
                       ),
                     );
                   },
@@ -379,22 +352,6 @@ class _LocalToolsTab extends StatelessWidget {
     );
   }
 }
-
-List<PluginSummary> _pluginsWithTools(PluginProvider? provider) {
-  if (provider == null) return const <PluginSummary>[];
-  return [
-    for (final summary in provider.installed)
-      if (summary.installed &&
-          summary.enabled &&
-          summary.capabilities.contains(PluginCapabilities.tools) &&
-          summary.tools.isNotEmpty)
-        summary,
-  ];
-}
-
-List<String> _pluginToolIds(PluginSummary summary) => [
-  for (final tool in summary.tools) pluginFunctionName(summary.id, tool.name),
-];
 
 Future<void> _openPluginTools(
   BuildContext context, {
@@ -485,22 +442,16 @@ class _PluginToolsDialog extends StatelessWidget {
                             pluginFunctionName(summary.id, tool.name),
                           ),
                           onChanged: (value) {
-                            final ap = context.read<AssistantProvider>();
-                            final current = ap.getById(assistantId);
-                            if (current == null) return;
-                            final next = current.localToolIds.toSet();
                             final id = pluginFunctionName(
                               summary.id,
                               tool.name,
                             );
-                            if (value) {
-                              next.add(id);
-                            } else {
-                              next.remove(id);
-                            }
-                            ap.updateAssistant(
-                              current.copyWith(
-                                localToolIds: next.toList(growable: false),
+                            unawaited(
+                              setPluginToolEnabled(
+                                context,
+                                assistantId: assistantId,
+                                toolId: id,
+                                value: value,
                               ),
                             );
                           },

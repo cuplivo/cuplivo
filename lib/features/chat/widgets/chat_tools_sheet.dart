@@ -19,6 +19,9 @@ import 'package:Cuplivo/core/services/haptics.dart';
 import 'package:Cuplivo/features/home/services/local_tool_labels.dart';
 import 'package:Cuplivo/features/home/services/local_tool_toggle.dart';
 import 'package:Cuplivo/features/home/services/local_tools_service.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:Cuplivo/features/plugins/utils/plugin_tool_selection.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_list.dart';
 import 'package:Cuplivo/features/workspace/widgets/workspace_section.dart';
 import '../utils/tools_summary.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
@@ -100,6 +103,7 @@ class ChatToolsSheet extends StatefulWidget {
   final bool Function(String providerKey, String modelId)? modelSupportsTools;
 
   static const Key localGroupKey = ValueKey<String>('chat-tools-group-local');
+  static const Key pluginGroupKey = ValueKey<String>('chat-tools-group-plugin');
   static const Key mcpGroupKey = ValueKey<String>('chat-tools-group-mcp');
   static const Key workspaceGroupKey = ValueKey<String>(
     'chat-tools-group-workspace',
@@ -109,11 +113,13 @@ class ChatToolsSheet extends StatefulWidget {
 
   static Key mcpServerKey(String id) => ValueKey<String>('chat-tools-mcp-$id');
 
+  static Key pluginKey(String id) => ValueKey<String>('chat-tools-plugin-$id');
+
   @override
   State<ChatToolsSheet> createState() => _ChatToolsSheetState();
 }
 
-enum _ToolsGroupId { local, mcp, workspace }
+enum _ToolsGroupId { local, plugins, mcp, workspace }
 
 /// Which groups are open, remembered across sheets and restarts.
 const String _expandedGroupsKey = 'display_chat_tools_expanded_groups_v1';
@@ -122,6 +128,7 @@ const String _expandedGroupsKey = 'display_chat_tools_expanded_groups_v1';
 /// list, so they start folded; the two groups the sheet is usually opened for
 /// start open.
 const Set<_ToolsGroupId> _defaultExpandedGroups = <_ToolsGroupId>{
+  _ToolsGroupId.plugins,
   _ToolsGroupId.mcp,
   _ToolsGroupId.workspace,
 };
@@ -196,8 +203,10 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     final cs = Theme.of(context).colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
     final toolsAllowed = _toolsAllowed();
+    final pluginTools = pluginsWithTools(context.watch<PluginProvider?>());
     final hasToolRows =
         availableLocalToolIds().isNotEmpty ||
+        pluginTools.isNotEmpty ||
         context.watch<McpProvider>().connectedServers.isNotEmpty;
 
     return SafeArea(
@@ -296,6 +305,17 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
                                     _toggleGroup(_ToolsGroupId.local),
                               ),
                             ),
+                            if (pluginTools.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: _PluginToolsGroup(
+                                  assistantId: _targetId,
+                                  expanded: _expanded.contains(
+                                    _ToolsGroupId.plugins,
+                                  ),
+                                  onToggle: () =>
+                                      _toggleGroup(_ToolsGroupId.plugins),
+                                ),
+                              ),
                             _McpGroup(
                               assistantId: _targetId,
                               conversationId: widget.conversationId,
@@ -611,6 +631,76 @@ class _LocalToolsGroup extends StatelessWidget {
                 ),
               ),
             ),
+      ],
+    );
+  }
+}
+
+class _PluginToolsGroup extends StatelessWidget {
+  const _PluginToolsGroup({
+    required this.assistantId,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String assistantId;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final assistant = context.select<AssistantProvider, Assistant?>(
+      (provider) => provider.getById(assistantId),
+    );
+    if (assistant == null) return const SizedBox.shrink();
+    final plugins = pluginsWithTools(context.watch<PluginProvider?>());
+    if (plugins.isEmpty) return const SizedBox.shrink();
+
+    final enabled = assistant.localToolIds.toSet();
+    var enabledCount = 0;
+    var total = 0;
+    for (final plugin in plugins) {
+      final ids = pluginToolIds(plugin);
+      total += ids.length;
+      enabledCount += ids.where(enabled.contains).length;
+    }
+
+    return _ToolsGroup(
+      key: ChatToolsSheet.pluginGroupKey,
+      title: l10n.assistantLocalPluginToolsSectionTitle,
+      summary: '$enabledCount/$total',
+      expanded: expanded,
+      onToggle: onToggle,
+      children: [
+        for (final plugin in plugins)
+          ToolsSheetRow(
+            key: ChatToolsSheet.pluginKey(plugin.id),
+            leading: PluginIcon(summary: plugin, size: 20),
+            label: plugin.name,
+            subtitle: l10n.assistantLocalPluginToolsCount(plugin.tools.length),
+            selected: pluginToolIds(plugin).any(enabled.contains),
+            trailing: IosSwitch(
+              value: pluginToolIds(plugin).any(enabled.contains),
+              semanticLabel: plugin.name,
+              onChanged: (value) => unawaited(
+                setPluginToolsEnabled(
+                  context,
+                  assistantId: assistantId,
+                  summary: plugin,
+                  value: value,
+                ),
+              ),
+            ),
+            onTap: () => unawaited(
+              setPluginToolsEnabled(
+                context,
+                assistantId: assistantId,
+                summary: plugin,
+                value: !pluginToolIds(plugin).any(enabled.contains),
+              ),
+            ),
+          ),
       ],
     );
   }

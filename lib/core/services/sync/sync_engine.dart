@@ -854,6 +854,12 @@ class SyncEngine implements SyncServerHandler {
   /// [_endSession] rather than discarded, so its log line and its counters are
   /// not lost; everything else is dropped outright, because a pairing that no
   /// longer exists owns no state.
+  ///
+  /// That live session is a race, not a misuse: [unpair] awaits the cancel's own
+  /// peer-record write, and the peer — which does not know yet that the pairing
+  /// is going — can land a fresh hello inside that window, installing a session
+  /// for the same device id. It ends here exactly as a cancel would have ended
+  /// it, because by this point the pairing it belongs to no longer exists.
   void forgetPeer(String deviceId) {
     final session = _sessions[deviceId];
     if (session != null) {
@@ -1079,12 +1085,12 @@ class SyncEngine implements SyncServerHandler {
     // true while the live session ran on.
     final session = _sessions[deviceId];
     if (session != null) {
-      if (session.cancelling) return true;
       session.cancelling = true;
-      session.cancellingSince = now();
       // Not "until the last beat ends": a beat inside an apply can run for as
       // long as the peer keeps one transaction open, and the user's cancel is
-      // not about that beat. See [_endSession].
+      // not about that beat. The session leaves [_sessions] in this call, which
+      // is also why there is no cancel deadline to sweep: the only thing left to
+      // unwind is the beat's own body, and it holds its own reference.
       await _finalizeCancelledSession(deviceId, session);
       return true;
     }
@@ -1134,8 +1140,8 @@ class SyncEngine implements SyncServerHandler {
   ///
   /// Returns the report it wrote, or null when this session had already ended
   /// ([_ResponderSession.ended]). A beat that unwinds after its session was
-  /// cancelled therefore produces no second report, and a reaped session is not
-  /// ended twice by the two reapers that can reach it in one sweep.
+  /// cancelled therefore produces no second report, and an unpair that clears a
+  /// pairing the cancel had already ended does not record it twice.
   SyncSessionReport? _endSession(
     String deviceId,
     _ResponderSession session, {
@@ -1181,16 +1187,12 @@ class SyncEngine implements SyncServerHandler {
   ///
   /// The tombstone is checked before the generic miss: a peer whose session this
   /// side cancelled is told *that*, so its report says "cancelled by the other
-  /// device" instead of a generic failure. A session already marked cancelling
-  /// takes no new beat either.
+  /// device" instead of a generic failure. The cancelled session itself is
+  /// already out of [_sessions] by then ([_endSession] removes it in the call),
+  /// so there is no "marked cancelling" state to test for here.
   _ResponderSession _liveSession(String peerDeviceId) {
     final session = _sessions[peerDeviceId];
-    if (session != null) {
-      if (session.cancelling) {
-        throw const SyncRequestRefusal.sessionCancelled();
-      }
-      return session;
-    }
+    if (session != null) return session;
     if (_cancelledPeers.remove(peerDeviceId) != null) {
       throw const SyncRequestRefusal.sessionCancelled();
     }
@@ -4821,9 +4823,10 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     final session = _sessions[peerDeviceId];
-    // A session on its way out takes no more bodies: the upload would land on a
-    // session already written off, and the peer is told why by its own next beat.
-    if (session == null || session.cancelling) {
+    // A cancelled session takes no more bodies: [cancelSession] removed it from
+    // the map in the call, so the lookup alone refuses an upload that arrives
+    // after the user stopped it — and the peer is told why by its own next beat.
+    if (session == null) {
       await _discard(body, size);
       return false;
     }
@@ -5033,7 +5036,9 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     final session = _sessions[peerDeviceId];
-    if (session == null || session.cancelling) {
+    // Same refusal as the file plane's: the map is the session, and a cancelled
+    // one is already gone.
+    if (session == null) {
       await _discard(body, size);
       return false;
     }
@@ -5565,14 +5570,7 @@ class SyncEngine implements SyncServerHandler {
 
   /// Drops the responder sessions that cannot be running any more.
   ///
-  /// Four rules, four states, and they must not be confused with each other:
-  ///
-  /// * [_dropCancellingSessions] — the user cancelled the session and it still
-  ///   has not unwound after [kSyncCancelGrace]. Unlike every other rule this one
-  ///   does **not** spare a beat in flight: the cancel already wrote the session
-  ///   off locally, and the beat is only the request that has not noticed yet.
-  ///   The grace is what keeps that from killing a beat inside a transaction
-  ///   that is legitimately finishing.
+  /// Three rules, three states, and they must not be confused with each other:
   ///
   /// * [_dropIdleSessions] — nothing has happened on this session for
   ///   [kSessionIdleTtl]. The clock starts at the peer's last beat, so a session
@@ -5598,7 +5596,7 @@ class SyncEngine implements SyncServerHandler {
   ///   yielding its own dial which the peer never came back to drive, after the
   ///   short [yieldedSessionTtl].
   ///
-  /// A stopped initiator round is reaped on the same deadline by
+  /// A stopped initiator round is reaped on a deadline of its own by
   /// [_dropExpiredRounds]: an entry in [_initiatorRounds] is the pair's
   /// single-flight lock, and its own `finally` is the only thing that used to
   /// release it. A round whose socket never returns held the pair for the rest
@@ -5614,7 +5612,6 @@ class SyncEngine implements SyncServerHandler {
   /// "syncing" on the tick after the session actually ended.
   void _sweepSessions() {
     final before = Map<String, _ResponderSession>.of(_sessions);
-    _dropCancellingSessions();
     _dropIdleSessions();
     _dropStalledSessions();
     _dropAbandonedYieldedSessions();
@@ -5630,14 +5627,15 @@ class SyncEngine implements SyncServerHandler {
       // release by identity, so a newer session for the same peer — or a round
       // still owning the key — keeps its entry. The beat still running for the
       // dropped session will publish more frames; they are dropped at
-      // [_setProgress] because the owner is gone. A session the user had already
-      // cancelled ends as a cancellation, with its counters, exactly as the
-      // cancel itself would have ended it.
+      // [_setProgress] because the owner is gone.
       for (final entry in dropped.entries) {
         _endSession(
           entry.key,
           entry.value,
-          cancelled: entry.value.cancelling,
+          // A cancelled session never reaches this loop: [cancelSession] ends it
+          // in the call that marks it, so what a sweep drops is always a session
+          // nobody stopped by hand.
+          cancelled: false,
           summary: 'stalled',
         );
       }
@@ -5650,22 +5648,6 @@ class SyncEngine implements SyncServerHandler {
 
   /// Runs the session sweep. Called by the provider's presence tick.
   void sweepSessions() => _sweepSessions();
-
-  /// Drops a session the user cancelled that has still not unwound.
-  ///
-  /// The one rule that ignores [_ResponderSession.beatsInFlight]: a cancel is
-  /// local, and the beat it left behind is a request that has not noticed, not
-  /// evidence the session is alive. Without this, a peer that keeps one apply
-  /// transaction open holds the pair's slot (and the card's busy line) for as
-  /// long as it likes.
-  void _dropCancellingSessions() {
-    final now = this.now();
-    _sessions.removeWhere((_, session) {
-      final since = session.cancellingSince;
-      if (since == null) return false;
-      return syncCancelGraceExpired(stoppedAt: since, now: now);
-    });
-  }
 
   void _dropIdleSessions() {
     final now = this.now();
@@ -5848,47 +5830,6 @@ class SyncEngine implements SyncServerHandler {
     session.beatsInFlight--;
     session.lastBeatAt = now();
     _assertSessionInvariants();
-    // The cancel no longer waits for this beat ([cancelSession] ends the session
-    // itself), so this branch is the backstop: a session marked cancelling
-    // without having been ended is written off as its last beat unwinds.
-    if (session.cancelling && session.beatsInFlight == 0) {
-      unawaited(
-        _finalizeCancelledSessionInBackground(
-          session.initiatorHello.deviceId,
-          session,
-        ),
-      );
-    }
-  }
-
-  /// [_finalizeCancelledSession] as the fire-and-forget tail [_endBeat] owns.
-  ///
-  /// Nothing awaits this future: the beat's `finally` is already returning, and
-  /// the caller is done with the session. A failure would therefore land in the
-  /// zone as an *unhandled* async error, attributed to whatever test or frame
-  /// happens to run next — the CI failure this method exists for, where the
-  /// chain's last step (the peer-record write) threw because a test's teardown
-  /// had removed the store's temporary directory underneath it. The store now
-  /// drops that particular case itself (see `SyncStore._writeAtomic`), and this
-  /// is the backstop for every other failure: the record write is best-effort
-  /// at this point — the report is already in memory and the log has its
-  /// `ended` line — so one debug line is the right record.
-  ///
-  /// [cancelSession] keeps awaiting [_finalizeCancelledSession] directly: its
-  /// caller asked for the cancel and still sees its failures, which is why the
-  /// catch lives on this wrapper rather than inside the session method.
-  Future<void> _finalizeCancelledSessionInBackground(
-    String deviceId,
-    _ResponderSession session,
-  ) async {
-    try {
-      await _finalizeCancelledSession(deviceId, session);
-    } catch (error) {
-      debugPrint(
-        'sync: the cancelled session for $deviceId could not be recorded: '
-        '${redactSyncText('$error')}',
-      );
-    }
   }
 
   static String platformTag() {
@@ -6068,21 +6009,15 @@ class _ResponderSession extends _ProgressOwner {
   /// alive to drive it — see [SyncEngine.kYieldedSessionTtl].
   final bool yielded;
 
-  /// The user stopped this session: no new beat is accepted, no body this
-  /// session advertised is written, and the session itself is written off by
-  /// [SyncEngine._endSession]. A beat already running keeps running against a
-  /// dead session — it holds its own reference and cannot be interrupted inside
-  /// a transaction — and its late frames are dropped at [SyncEngine._setProgress].
-  ///
-  /// The checks that read this flag are the ones where a cancelled beat could
-  /// still commit something: before the checkpoint write, before a report, and
-  /// at both put routes.
+  /// The user stopped this session. [SyncEngine.cancelSession] writes the
+  /// session off in the same call ([SyncEngine._endSession] removes it from the
+  /// map), so the only reader of a true value is the beat that was already
+  /// running: it holds its own reference and cannot be interrupted inside a
+  /// transaction. Its commit points test the flag — before the checkpoint write
+  /// and before a report — so what it had applied stays but nothing it was told
+  /// to abandon is promised, and its late frames are dropped by ownership at
+  /// [SyncEngine._setProgress].
   bool cancelling = false;
-
-  /// When the user stopped this session, or null while they have not. The
-  /// deadline [SyncEngine._dropCancellingSessions] reads, so a cancel that
-  /// cannot unwind is reaped rather than holding the pair for ever.
-  DateTime? cancellingSince;
 
   /// Whether this session has already been written off by
   /// [SyncEngine._endSession].

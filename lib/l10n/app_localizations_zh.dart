@@ -65966,7 +65966,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String assistantLocalPluginToolsCount(int count) {
-    return '$count 個工具';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個工具',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -65974,18 +65979,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String assistantLocalPluginToolsSheetTitle(String name) {
-    return '$name工具';
+    return '$name 工具';
   }
 
   @override
-  String get assistantLocalPluginToolsHelp => '這些工具會出現在該助手的對話裡。';
+  String get assistantLocalPluginToolsHelp => '這些工具會出現在此助手的對話中。';
 
   @override
   String get assistantLocalPluginToolsCaution =>
-      '除非外掛有特別說明，否則請不要單獨關閉下面的工具，若要停用請點擊上方總開關';
+      '除非外掛另有說明，否則請勿個別關閉下方工具；若要停用，請使用上方的總開關。';
 
   @override
-  String get assistantLocalPluginToolsNewOff => '新裝的工具預設關閉';
+  String get assistantLocalPluginToolsNewOff => '新安裝的工具預設為關閉。';
 
   @override
   String get selectionMore => '更多';

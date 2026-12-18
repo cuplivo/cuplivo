@@ -82,7 +82,7 @@ void main() {
     final client = PluginWebClient(
       catalog: catalog,
       storeRoot: (id) => p.join(dir.path, PluginCatalog.dataDirName),
-      mountView: (id) => host!.viewFor(id),
+      mountView: host!.viewForInstance,
     );
     addTearDown(client.dispose);
 

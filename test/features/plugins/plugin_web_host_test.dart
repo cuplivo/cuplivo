@@ -1,4 +1,5 @@
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_sandbox.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ void main() {
     // The expectation is attached *before* the clock moves: a future that
     // rejects with nobody listening is an unhandled error, not a passing test.
     final pending = expectLater(
-      host!.viewFor('cpl-stalled'),
+      host!.viewForInstance(PluginRuntimeKey.plugin('cpl-stalled')),
       throwsA(
         isA<PluginHostException>().having(
           (error) => error.toString(),

@@ -142,9 +142,27 @@
 |---|---|
 | 状态 | 已完成（2026-12-18）：round `clarity-mxt0qaxb-dc7442` 的 **A2（邀请编号）** 落地——宿主 `eb8af5f43`、样例 `9ec38ff0f` |
 | 下一步 | 无。`cpl-othello` 0.3.0 起棋盘可点；旧卡片（结果里没有 `pluginTurn`，或没有邀请）只读并写明原因 |
-| 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力。（**真机尚未验证**，host 侧由 `plugin_submit_service_test` 覆盖） |
-| 已知限制 | 后续回复由宿主启动（`regenerateAtMessage`），生成失败只在会话里显示，页面不回报——与子代理报告 `_deliverSubagentReport` 那条既有路径同形 |
+| 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力；**同一会话只有一页**（A11d 之后不再是每手一个 tab）。（**真机尚未验证**，host 侧由 `plugin_submit_service_test` 覆盖） |
+| 已知限制 | 后续回复由宿主启动（`regenerateAtMessage`），生成失败只在会话里显示，页面不回报——与子代理报告 `_deliverSubagentReport` 那条既有路径同形。`pendingUser` 为真时模型只能看盘、不能连下；推送缺失时（页面没开，或宿主没推）打开页面即最新盘面，不显示“正在等这一手” |
 | 出处 | 地址与邀请：`plugin_page_context.dart` 的 `callId`/`invitation`；六步校验与写回：`plugin_submit_service.dart`；网关：`plugin_capability_gate.dart` 的 `chat.submit`；能力文案 `app_en.arb` 的 `pluginCapChatSubmit`；回传通道 `plugin_web_bridge.dart` 的 `submit`；页面 `cpl-othello/ui/index.html`；round `clarity-mxt0qaxb-dc7442`（[`rounds/a11c-submit-a2.html`](rounds/a11c-submit-a2.html)） |
+
+### A11d. 一局一页、一手一回合
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-18）：round `clarity-mxt5m87r-dc1773` 选了 **A（一局一页）**；`d125322c5` |
+| 下一步 | 无。实例身份是 `conv:<conversationId>`；结果落定后宿主推给已打开的页面（`window.cuplivoResult`），页面就地重画，不重载文档 |
+| 验收 | 同会话两次调用只产生一个实例；推送到达后页面收到一次并就地重画；`pendingUser` 时带 move 的调用被拒（`waiting for the user's move`），用户落子后才放行。（**真机尚未验证**） |
+| 出处 | `plugin_runtime_pool.dart` 的 `PluginRuntimeKey.conversation`；`plugin_web_client.dart` 的 `pushResult`；`tool_handler_service.dart` 的插件分支；`main.js` 的 `pendingUser`；`cpl-othello/ui/index.html` 的 `cuplivoResult`；round `clarity-mxt5m87r-dc1773`（[`rounds/a11d-one-page-per-game.html`](rounds/a11d-one-page-per-game.html)） |
+
+### A11e. 插件工具的审批照 MCP
+
+| | |
+|---|---|
+| 状态 | 已完成（2026-12-18）：round `clarity-mxt5m87r-dc1773` 收敛成「照 MCP」——每工具一个「需要审批」、默认关；助手级免审清单与子页两稿作废。`4fae85455` |
+| 下一步 | 无。开关在「助手 → 本地工具」的齿轮里；判定只有一份（`PluginToolApproval.authorizeOnce`），执行处不再写第二份 |
+| 验收 | 开关默认关时不弹卡；打开后弹卡；全权限时仍只问一次；偏好键有 registry 行；工具卡标题不再是 `plg__…`，参数标签优先用 schema 的 `title`。（**真机尚未验证**） |
+| 出处 | `plugin_tool_approval.dart`；`business_settings_router.dart` 的 `plugin_tool_approval_v1` 行；`assistant_settings_edit_local_tools_tab.dart` 的 `_PluginToolsDialog`；`tool_handler_service.dart`；`plugin_tool_context.dart` 的 `pluginToolTitle`/`pluginParameterLabel`；round `rounds/a11e-approval-a5.html` |
 
 ### A12. 槽位 `chat.message.actions`
 

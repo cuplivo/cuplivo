@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11d · 一局一页</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 16px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:22px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul,ol{margin:0;padding-left:20px}li{margin:0 0 6px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .row{margin:0 0 9px}.row:last-child{margin:0}
+  .who{font-size:10px;color:var(--sec);letter-spacing:.04em;margin:0 0 3px}
+  .bub{border-radius:9px;padding:6px 9px;font-size:12.5px}
+  .bub.me{background:var(--soft);color:#16407f}.bub.ai{background:#f3f4f6}
+  .bub.tag{background:#fff8ea;border:1px dashed #e6c98a;color:var(--warn);font-size:11.5px}
+  .tab{margin:0 0 4px;font-size:11px;color:var(--sec)}
+  .pane{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px;background:#fcfcfd;display:flex;gap:8px;align-items:center}
+  .grid{width:56px;height:56px;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#1c3d2c;border-radius:3px;padding:2px}
+  .grid i{background:#2f6b4f;border-radius:1px}
+  .grid i.b{background:#10141d;border-radius:50%}.grid i.w{background:#e8ecf2;border-radius:50%}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11d · 一局一页</p>
+  <h1>棋盘是「这一局」，不是「这一次调用」</h1>
+  <p class="lede">今天每走一手就是一个新的工具调用、一个新的侧栏标签页（实例 id = callId），页面只画打开那一刻的快照。所以：每手一个新 tab、模型能一口气连下几手、它在别处落子时你眼前的盘面不会动。三个症状是同一个原因。</p>
+
+  <h2>改成什么</h2>
+  <div class="card">
+    <p><strong>页面身份换成「会话 + 插件」</strong>：<code>plugin:cpl-othello:conv:&lt;conversationId&gt;</code>。这一局只有一页，第二次调用打开的是同一个页面，不是第二个。</p>
+    <p><strong>一手一回合</strong>：工具执行完，结果里带 <code>waiting: "你"</code>；同一次生成里再次调用同一个工具会被宿主拒（<code>this turn already played</code>），模型这一轮到此为止，等你。</p>
+    <p><strong>页面跟着变</strong>：工具结果落定后，宿主把新盘面推给这个页面的实例（一条 <code>cuplivo.on('turn', …)</code> 事件），页面就地重画——不重载、不新开、不丢你正在看的滚动位置。</p>
+  </div>
+
+  <h2>你应该看到的</h2>
+  <div class="chat">
+    <div class="row"><p class="who">你</p><div class="bub me">陪我下，你执黑。</div></div>
+    <div class="row"><p class="who">助手</p><div class="bub ai">开局。d3——右翼我压住了。</div></div>
+    <div class="row"><p class="who">侧栏 · 一直只有这一页</p>
+      <p class="tab">黑白棋 · 这一局</p>
+      <div class="pane"><div class="grid"><i></i><i class="b"></i><i class="w"></i><i></i><i></i><i class="w"></i><i class="b"></i><i></i><i class="b"></i><i class="w"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <span>黑 4 · 白 1<br><span class="fine">轮到白方（你）</span></span></div>
+    </div>
+    <div class="row"><p class="who">你 · 点 c4</p><div class="bub me">c4</div></div>
+    <div class="row"><p class="who">助手</p><div class="bub ai">c4 我算了。f4——中间让给你。</div></div>
+    <div class="row"><p class="who">同一页 · 没有新 tab</p><div class="pane"><div class="grid"><i class="w"></i><i class="b"></i><i class="b"></i><i class="w"></i><i class="b"></i><i class="w"></i><i class="b"></i><i class="w"></i><i class="w"></i><i class="b"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i><i></i><i></i></div>
+        <span>黑 5 · 白 5<br><span class="fine">轮到白方（你）</span></span></div>
+    </div>
+  </div>
+
+  <h2>三种情况</h2>
+  <table>
+    <tr><th>情况</th><th>这里会怎样</th></tr>
+    <tr><td>页面没开</td><td>工具照常执行并落状态；你点开同一页，看到的是最新盘面。</td></tr>
+    <tr><td>页面开着，模型落子</td><td>页面就地更新（同一次事件里带上新盘面与轮次），不重开。</td></tr>
+    <tr><td>换会话</td><td>每个会话一局；A 会话的页面不会收到 B 会话的盘面。</td></tr>
+  </table>
+
+  <h2>代价</h2>
+  <ul>
+    <li>实例身份从 callId 换成会话键：A11c 的「地址=实例」论据仍然成立（实例=这一局），但邀请要从「哪次调用」里取，宿主得记住这一局最近一次调用。</li>
+    <li>要新增一条宿主→页面的事件（或复用 <code>events</code> 通道）：页面订阅、就地重画；运行时销毁后重开要把最后一份盘面补上。</li>
+    <li>「一手一回合」的拦截要落在工具执行处：同一次生成里对同一插件的第二次调用被拒——这是新增的产品规则，要配一条可读的拒绝文案。</li>
+  </ul>
+
+  <h2>证据（现状）</h2>
+  <p class="fine">页面实例 <code>plugin_tool_result_entry.dart:115</code>（<code>instanceId: callId</code>）；侧栏同 id 只聚焦、不重开 <code>desktop_side_panel_controller.dart:409-418</code>；工具结果作为 params 一次性交给页面 <code>plugin_web_client.dart:306-312</code>；本机实测：每手一个新 tab。</p>
+</main>
+</body>
+</html>

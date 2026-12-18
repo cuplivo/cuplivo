@@ -307,8 +307,9 @@ void main() {
                   invitation: 'call-7#0',
                 )
               : null,
-          submit: (context, invitation, result) async {
+          submit: (pluginId, context, invitation, result) async {
             calls++;
+            expect(pluginId, 'dev.test.gate');
             expect(context.callId, 'call-7');
             expect(invitation, 'call-7#0');
             expect(result['black'], 4);

@@ -144,6 +144,12 @@ const play = async (game, args) => plain(await game.tool('board', args));
   check(after.turn === 'white', 'white moves after d3', 'white', after.turn);
   same(after.last, { move: 'd3', color: 'black', flipped: 1 }, 'the last move is recorded');
   check(after.step === 1, 'the move is step 1', '1', String(after.step));
+  check(
+    after.pendingUser === true,
+    "the model's move leaves the game waiting for the user",
+    'true',
+    String(after.pendingUser),
+  );
   same(
     game.steps(),
     [{ line: '开局。', move: null }, { line: '你抢了左边。', move: 'd3' }],
@@ -155,6 +161,45 @@ const play = async (game, args) => plain(await game.tool('board', args));
     'no "line" key',
     Object.keys(after).join(','),
   );
+}
+
+// ---------------------------------------------------------------------------
+// 2b. One move per turn: after the model plays, only the page may move.
+// ---------------------------------------------------------------------------
+{
+  const game = loadGameFile();
+  await play(game, { line: '开局。' });
+  const played = await play(game, { move: 'd3', line: '我先走。' });
+  check(played.pendingUser === true, 'the model move set pendingUser', 'true', String(played.pendingUser));
+  const before = game.raw();
+
+  const again = await play(game, { move: 'c4', line: '再走一步。' });
+  check(again.ok === false, 'a second model move in the same turn is refused', 'ok: false', JSON.stringify(again));
+  check(
+    /waiting for the user/.test(String(again.error)),
+    'the refusal says it is waiting for the user',
+    'waiting for the user',
+    String(again.error),
+  );
+  check(game.raw() === before, 'the refused move wrote nothing', 'the same bytes', String(game.raw()));
+
+  // Looking is still allowed: the model may read the board it handed over.
+  const look = await play(game, { line: '看盘。' });
+  check(look.ok === true, 'a look-only call is allowed while waiting', 'ok: true', JSON.stringify(look));
+  check(
+    game.steps().length === 3,
+    'the look appended its own line',
+    '3 steps',
+    String(game.steps().length),
+  );
+
+  // The page's move clears the flag; the model may play again after it.
+  const stored = JSON.parse(game.raw());
+  stored.pendingUser = false;
+  game.seed(stored);
+  const nextTurn = await play(game, { move: 'c3', line: '轮到我了。' });
+  check(nextTurn.ok === true, 'the model may move after the user did', 'ok: true', JSON.stringify(nextTurn));
+  check(nextTurn.pendingUser === true, 'and that move waits for the user again', 'true', String(nextTurn.pendingUser));
 }
 
 // ---------------------------------------------------------------------------
@@ -235,6 +280,17 @@ const play = async (game, args) => plain(await game.tool('board', args));
       String(4 + plies),
       String(cells),
     );
+    // The model just moved, so the game waits for the user (A11d). The page is
+    // what clears that flag; this replay plays the user's part the same way, by
+    // writing the document the page would write.
+    if (moved.pendingUser !== true) {
+      assert(false, 'a model move did not leave pendingUser set');
+      break;
+    }
+    const stored = JSON.parse(game.raw());
+    stored.pendingUser = false;
+    game.seed(stored);
+
     if (moved.skipped) {
       passes++;
       check(

@@ -6,10 +6,10 @@ import 'plugin_renderer.dart';
 
 /// Identity of one page, not one plugin.
 ///
-/// A plugin can have several pages alive at once — two sidebar tabs anchored
-/// to different messages are the first case. [pluginId] says which plugin owns
-/// the page; [instanceId] says which page. The default instance keeps the
-/// existing slot/panel behaviour, while a side-panel tab supplies its anchor.
+/// A plugin can have several pages alive at once — two conversations, each
+/// showing the same plugin. [pluginId] says which plugin owns the page;
+/// [instanceId] says which page. The default instance keeps the existing
+/// slot/panel behaviour, while a side-panel tab supplies its anchor.
 @immutable
 final class PluginRuntimeKey {
   const PluginRuntimeKey({required this.pluginId, this.instanceId = 'default'})
@@ -17,6 +17,14 @@ final class PluginRuntimeKey {
       assert(instanceId != '', 'a runtime key needs an instance id');
 
   const PluginRuntimeKey.plugin(this.pluginId) : instanceId = 'default';
+
+  /// The page one conversation shows for this plugin.
+  ///
+  /// A11d: a game is one conversation, not one tool call, so every call in the
+  /// conversation opens (or pushes to) this same page. A second call focuses the
+  /// tab instead of loading another copy of the board.
+  static PluginRuntimeKey conversation(String pluginId, String conversationId) =>
+      PluginRuntimeKey(pluginId: pluginId, instanceId: 'conv:$conversationId');
 
   final String pluginId;
   final String instanceId;

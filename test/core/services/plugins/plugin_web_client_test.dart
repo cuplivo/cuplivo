@@ -171,6 +171,113 @@ void main() {
     expect(html, endsWith('<script>render();</script>'));
   });
 
+  test('one page per conversation, whatever call opened it', () {
+    final first = PluginRuntimeKey.conversation('cpl-page', 'conv-1');
+    expect(first, PluginRuntimeKey.conversation('cpl-page', 'conv-1'));
+    expect(first.instanceId, 'conv:conv-1');
+    expect(
+      PluginRuntimeKey.conversation('cpl-page', 'conv-2'),
+      isNot(first),
+      reason: 'another conversation is another board',
+    );
+    expect(
+      PluginRuntimeKey.plugin('cpl-page'),
+      isNot(first),
+      reason: 'the slot/panel instance is not the conversation page',
+    );
+  });
+
+  test(
+    'a new result pushes into the open page, once, without a reload',
+    () async {
+      final root = await Directory.systemTemp.createTemp('push_result_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-page'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-page',
+          'name': 'Page',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['storage'],
+        }),
+      );
+      await File(
+        p.join(pluginDir.path, 'main.js'),
+      ).writeAsString('var ready = true;');
+
+      final view = FakeWebView();
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async => view,
+      );
+      final key = PluginRuntimeKey.conversation('cpl-page', 'conv-1');
+
+      // Nobody is looking: nothing is started, and there is no page to tell.
+      expect(
+        await client.pushResult(
+          key,
+          conversationId: 'conv-1',
+          callId: 'call-1',
+          invitation: 'call-1#0',
+          params: const <String, Object?>{'black': 2},
+        ),
+        isFalse,
+      );
+      expect(view.scripts, isEmpty);
+
+      await client.prepareInstance(key);
+      expect(view.documents, hasLength(1));
+
+      expect(
+        await client.pushResult(
+          key,
+          conversationId: 'conv-1',
+          callId: 'call-1',
+          invitation: 'call-1#0',
+          params: const <String, Object?>{'black': 2},
+        ),
+        isTrue,
+      );
+      final pushed = view.scripts
+          .where((script) => script.contains('cuplivoResult'))
+          .toList();
+      expect(pushed, hasLength(1));
+      expect(pushed.single, contains('"invitation":"call-1#0"'));
+      expect(pushed.single, contains('"black":2'));
+
+      // A second result is a second push to the same page.
+      expect(
+        await client.pushResult(
+          key,
+          conversationId: 'conv-1',
+          callId: 'call-2',
+          invitation: 'call-2#0',
+          params: const <String, Object?>{'black': 4},
+        ),
+        isTrue,
+      );
+      expect(
+        view.scripts.where((script) => script.contains('cuplivoResult')),
+        hasLength(2),
+      );
+      expect(
+        view.documents,
+        hasLength(1),
+        reason: 'a push repaints the page in place; it never reloads it',
+      );
+    },
+  );
+
   test('a missing entry still produces a document that loads', () async {
     // A broken plugin must fail with a clear render error, not a page that
     // throws on parse. An empty script is admitted by its own hash.

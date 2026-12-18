@@ -48,6 +48,7 @@ import '../../../core/providers/workspace_provider.dart';
 import '../../plugins/creator/plugin_creator_service.dart';
 import '../../plugins/creator/plugin_creator_tools.dart';
 import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/widgets/plugin_tool_context.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import 'ask_user_interaction_service.dart';
 import 'built_in_tool_names.dart';
@@ -912,11 +913,31 @@ class ToolHandlerService {
               );
             }
             try {
-              return await pluginProvider.invokeTool(
+              final result = await pluginProvider.invokeTool(
                 match.summary.id,
                 match.tool.name,
                 args,
               );
+              // A11d: one page per conversation. If that page is open, the new
+              // result repaints it in place; if it is not, nothing is started
+              // and the card's next open loads this result as its params.
+              final conversation = conversationId;
+              final call = toolCallId;
+              if (conversation != null &&
+                  conversation.isNotEmpty &&
+                  call != null &&
+                  call.isNotEmpty) {
+                unawaited(
+                  pluginProvider.pushResult(
+                    pluginId: match.summary.id,
+                    conversationId: conversation,
+                    callId: call,
+                    invitation: '$call#0',
+                    params: pluginParamsFromResult(result),
+                  ),
+                );
+              }
+              return result;
             } on PluginHostException catch (error) {
               return _toolError(
                 error: error.code.name,

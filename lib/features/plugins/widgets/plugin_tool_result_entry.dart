@@ -117,12 +117,14 @@ class PluginToolResultEntry extends StatelessWidget {
   }) async {
     final page = tool.page;
     if (page == null || page.isEmpty) return;
-    final key = PluginRuntimeKey(pluginId: summary.id, instanceId: callId);
+    // One page per conversation (A11d): a second tool call in this conversation
+    // opens the same board instead of a second copy of it.
+    final key = PluginRuntimeKey.conversation(summary.id, conversationId);
     if (ResponsiveHelper.isDesktop(context)) {
       DesktopSidePanelController.instance.openPluginTab(
         PluginTab(
           pluginId: summary.id,
-          instanceId: callId,
+          instanceId: key.instanceId,
           pluginName: summary.name,
           anchorLabel: anchorLabel,
           page: page,

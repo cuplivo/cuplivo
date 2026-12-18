@@ -98,6 +98,7 @@ class PluginWebClient implements PluginRenderer {
   /// One step handed back from a page to the call that opened it. The page's
   /// own context names the call; this callback only writes and answers.
   final Future<Map<String, Object?>> Function(
+    String pluginId,
     PluginPageContext context,
     String invitation,
     Map<String, Object?> result,
@@ -321,6 +322,52 @@ class PluginWebClient implements PluginRenderer {
     await _pool.acquire(key);
   }
 
+  /// Hands a new tool result to the page this conversation already shows.
+  ///
+  /// A page is loaded once for the life of its runtime (round
+  /// U-WebView-Instances), so a newer result cannot arrive as a new document: it
+  /// goes to `window.cuplivoResult` when the page defines one, and a page that
+  /// does not is simply left alone. The stored context moves with it, so the
+  /// page's next `cuplivo.submit` carries the newest call id and invitation.
+  ///
+  /// Returns false when no page is open for the key — a result pushed to nobody
+  /// is the normal case, not an error.
+  Future<bool> pushResult(
+    PluginRuntimeKey key, {
+    required String conversationId,
+    required String callId,
+    required String invitation,
+    required Map<String, Object?> params,
+  }) async {
+    final previous = _contexts[key];
+    _contexts[key] = PluginPageContext(
+      conversationId: conversationId,
+      conversationTitle: previous?.conversationTitle ?? '',
+      callId: callId,
+      messageIndex: previous?.messageIndex,
+      params: params,
+      locale: previous?.locale ?? '',
+      invitation: invitation,
+    );
+    final runtime = _runtimes[key];
+    if (runtime == null) return false;
+    final payload = jsonEncode(<String, Object?>{
+      'conversationId': conversationId,
+      'callId': callId,
+      'invitation': invitation,
+      'params': params,
+    });
+    try {
+      await runtime.view.evaluate(
+        'window.cuplivoResult && window.cuplivoResult($payload);',
+      );
+      return true;
+    } catch (error) {
+      debugPrint('${key.id}: result push failed: $error');
+      return false;
+    }
+  }
+
   /// Delivers one generated event to **every live instance** of [pluginId].
   ///
   /// False means there is no page to deliver to; the caller must not invent a
@@ -485,10 +532,7 @@ class PluginWebClient implements PluginRenderer {
         applyTheme: applyTheme == null
             ? null
             : (tokens) => applyTheme!(pluginId, tokens),
-        submit: submit == null
-            ? null
-            : (context, invitation, result) =>
-                  submit!(context, invitation, result),
+        submit: submit,
       ),
       view: view,
       timeout: timeout,

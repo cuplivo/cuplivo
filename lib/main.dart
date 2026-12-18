@@ -1361,7 +1361,8 @@ class MyApp extends StatelessWidget {
               // app reads; the bindings themselves are device-local.
               modelBindings: bindings,
               llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
-              submit: (context, invitation, result) => submit.submit(
+              submit: (pluginId, context, invitation, result) => submit.submit(
+                pluginId: pluginId,
                 context: context,
                 invitation: invitation,
                 result: result,

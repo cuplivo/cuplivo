@@ -1,8 +1,8 @@
+import 'dart:developer' as developer;
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
-import 'package:flutter/foundation.dart';
 
 /// The one implementation of "this path is private to its owner".
 ///
@@ -138,7 +138,6 @@ abstract final class PrivateFileModes {
   /// mount, an exFAT volume — cannot be built on a normal host. So the refusal
   /// is simulated, and only the refusal: the writes, the renames and the
   /// directory creation around it are the real ones.
-  @visibleForTesting
   static Future<T> runWithRefusedModes<T>(Future<T> Function() body) async {
     _refusedModes++;
     try {
@@ -166,9 +165,10 @@ Future<bool> _tryRestrict(FileSystemEntity entity, _PathKind kind) async {
     // Deliberately only the type: the message of a filesystem exception can
     // carry the path, and the path of the data directory can carry a user name.
     // Nothing here is worth a log line at more than debug.
-    debugPrint(
+    developer.log(
       'sync: could not make a ${kind == _PathKind.directory ? 'directory' : 'file'} '
       'private: ${error.runtimeType}',
+      name: 'sync',
     );
     return false;
   }

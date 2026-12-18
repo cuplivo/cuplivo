@@ -226,12 +226,16 @@ class DesktopSidePanelController extends ChangeNotifier {
         context = PluginPageContext(
           conversationId: raw['conversationId'] as String? ?? '',
           conversationTitle: raw['conversationTitle'] as String? ?? '',
-          callId: anchor is Map ? anchor['callId'] as String? : null,
+          // The address and the invitation travel with the tab: a restored tab
+          // keeps the call it belongs to, and a turn it already answered stays
+          // answered.
+          callId: raw['callId'] as String?,
           messageIndex: anchor is Map ? anchor['messageIndex'] as int? : null,
           params: raw['params'] is Map
               ? Map<String, Object?>.from(raw['params'] as Map)
               : const <String, Object?>{},
           locale: raw['locale'] as String? ?? 'en',
+          invitation: raw['invitation'] as String? ?? '',
         );
       }
       return PluginTab(

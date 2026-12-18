@@ -23489,6 +23489,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginCapLlm => 'Sizin adınıza model çağır';
 
   @override
+  String get pluginCapChatSubmit => 'Bu adımı isteyen çağrıya geri gönder';
+
+  @override
   String get pluginManageLabel => 'Eklentiyi yönet';
 
   @override

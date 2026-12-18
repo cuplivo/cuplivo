@@ -23818,6 +23818,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginCapLlm => 'Использовать модель за вас';
 
   @override
+  String get pluginCapChatSubmit =>
+      'Отправить шаг обратно в вызвавший его запрос';
+
+  @override
   String get pluginManageLabel => 'Управление плагином';
 
   @override

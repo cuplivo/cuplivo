@@ -6,9 +6,11 @@ import 'dart:convert';
 /// be able to choose its own protocol, and a change here is the only way the
 /// wire shape moves.
 ///
-/// The shim does four things and nothing else:
+/// The shim does five things and nothing else:
 ///
 /// - exposes `cuplivo.*` as promises over one string channel (`CuplivoBridge`),
+/// - exposes `cuplivo.submit({invitation, result})` for the one write a page
+///   may make: handing a step back to the call that opened it,
 /// - answers `__cuplivo.render(id, slot, inputsJson)` by calling the page's own
 ///   `render(slot, inputs)` and posting the tree back,
 /// - exposes `cuplivo.on(name, fn)` and `__cuplivo.emitBatch(json)` for the
@@ -19,7 +21,7 @@ import 'dart:convert';
 /// calls (`cuplivo.store`, `cuplivo.http`), and every one of them passes the
 /// capability gate on the Dart side. A page that overwrites `window.cuplivo`
 /// only breaks itself — the host never trusts what the page sends back.
-const int shimVersion = 2;
+const int shimVersion = 3;
 
 /// The event a page hears when its panel becomes visible.
 ///
@@ -162,6 +164,13 @@ const String pluginWebShim = r'''
     context: function () { return call('context', {}); },
     toolReply: function (token, payload) {
       return call('tool.reply', { token: token, payload: payload });
+    },
+    // The only write a page may make. The invitation is the whole authority:
+    // the host compares it with the turn stored in the tool result and never
+    // takes a call id or a conversation from the payload.
+    submit: function (payload) {
+      var body = payload || {};
+      return call('chat.submit', { invitation: body.invitation, result: body.result });
     },
     llm: function (prompt, role) { return call('llm.generate', { prompt: prompt, role: role }); },
     providers: function (op) { return call('providers.list', { op: op }); },

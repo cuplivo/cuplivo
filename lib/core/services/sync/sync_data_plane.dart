@@ -15,7 +15,8 @@ import 'sync_budget.dart';
 import 'sync_family_registry.dart';
 import 'sync_merge.dart';
 import 'sync_models.dart';
-import 'workspace_content_sync.dart';
+import 'sync_file_plane.dart';
+import 'sync_file_root_sources.dart';
 
 /// Everything sync needs from the stores, in one place: manifest building,
 /// subtree and business-row reading, transactional apply, and the reload tail
@@ -31,7 +32,7 @@ class SyncDataPlane {
     this.businessPreferences,
     this.reloader,
     this.skillDirectories,
-    this.workspaceContent,
+    this.filePlanes = const {},
     this.recycle,
     BlobFileHasher? fileHasher,
     this.blobPathResolver = defaultBlobPathResolver,
@@ -55,10 +56,11 @@ class SyncDataPlane {
   /// record still converges on its own but no body is transferred.
   final SkillDirectorySync? skillDirectories;
 
-  /// Managed workspace *content* (slice 18): the folder behind a workspace row.
-  /// Null in conversation-only tests, where the records still travel and no
-  /// file ever moves.
-  final WorkspaceContentSync? workspaceContent;
+  /// The file planes this build attached, one per root kind: the folder behind a
+  /// workspace row (slice 18), and later the outputs folder behind a
+  /// conversation. A kind that is absent moves no files at all — the records
+  /// still travel — which is what a conversation-only test constructs.
+  final Map<SyncFileRootKind, SyncFilePlane> filePlanes;
 
   /// The device-local recycle bin, when the app attached one. A skill's body
   /// travels into it together with the record a peer's deletion removes, so that
@@ -731,7 +733,7 @@ class SyncDataPlane {
       // Read before the delete: the row is what says whether the folder is
       // Cuplivo's to remove (a linked workspace's is the user's own).
       final managesFolder =
-          kindWire == WorkspaceContentSync.workspaceWire &&
+          kindWire == WorkspaceFileRootSource.wire &&
           await _isManagedWorkspace(id);
       // A skill's body leaves this device with its record, in **one** entry: a
       // row staged on its own restores into a skill with no directory, which is
@@ -759,10 +761,9 @@ class SyncDataPlane {
           await skillDirectories?.deleteDirectory(id);
         }
       } else if (managesFolder) {
-        final content = workspaceContent;
+        final content = filePlane(SyncFileRootKind.workspace);
         final off =
-            content != null &&
-            (await content.disabledWorkspaceIds()).contains(id);
+            content != null && (await content.disabledRootIds()).contains(id);
         if (off) {
           return const BusinessRowDeleteOutcome(
             removed: true,
@@ -798,7 +799,7 @@ class SyncDataPlane {
   /// Whether the local row [id] is a workspace Cuplivo owns the directory of.
   Future<bool> _isManagedWorkspace(String id) async {
     final rows = await businessRepository.syncReadEntityRows(
-      WorkspaceContentSync.workspaceWire,
+      WorkspaceFileRootSource.wire,
       {id},
     );
     if (rows.isEmpty) return false;
@@ -945,66 +946,80 @@ class SyncDataPlane {
     await businessPreferences?.reload();
   }
 
-  // ---- workspace content (slice 18) ----
+  // ---- file content, one plane per root kind ----
 
-  /// This device's managed workspaces, with their content indexed (stat-only,
-  /// off the UI isolate). Empty when this build has no workspace content
-  /// support, which is what a conversation-only test constructs.
-  Future<List<WorkspaceContentSnapshot>> workspaceSnapshots() async =>
-      await workspaceContent?.snapshots() ?? const [];
+  /// The plane for one root kind, or null when this build attached none.
+  SyncFilePlane? filePlane(SyncFileRootKind kind) => filePlanes[kind];
 
-  /// The file tables to advertise for [snapshots] — one entry per workspace this
-  /// device shares, none for the rest — and how many shared workspaces the
-  /// session's table cap dropped. The count is what the report needs: a dropped
-  /// workspace is advertised as "not shared", so the peer silently plans nothing
-  /// for it.
-  ({SyncWorkspaceFileTables tables, int droppedWorkspaces}) workspaceTables(
-    List<WorkspaceContentSnapshot> snapshots,
+  /// This device's roots of [kind], with their content indexed (stat-only, off
+  /// the UI isolate). [ledgerRoots] is what this pairing last agreed for the
+  /// kind: a root it has just emptied keeps being advertised while the ledger
+  /// remembers it, so the peer's deletion is visible rather than read as "no
+  /// opinion".
+  Future<List<SyncFileRootSnapshot>> fileSnapshots(
+    SyncFileRootKind kind, {
+    Set<String> ledgerRoots = const {},
+  }) async =>
+      await filePlane(kind)?.snapshots(ledgerRoots: ledgerRoots) ?? const [];
+
+  /// The file tables to advertise for [snapshots] — one entry per root this
+  /// device shares, none for the rest — and how many shared roots the session's
+  /// table cap dropped. The count is what the report needs: a dropped root is
+  /// advertised as "not shared", so the peer silently plans nothing for it.
+  ({SyncWorkspaceFileTables tables, int droppedRoots}) fileTables(
+    SyncFileRootKind kind,
+    List<SyncFileRootSnapshot> snapshots,
   ) =>
-      workspaceContent?.tablesOf(snapshots) ??
-      (tables: const {}, droppedWorkspaces: 0);
+      filePlane(kind)?.tablesOf(snapshots) ??
+      (tables: const {}, droppedRoots: 0);
 
   /// Publishes [snapshots] as the files this device will serve [peerDeviceId]
   /// until the next publish — called before the beat in which that peer may
   /// fetch, so a file it decides it needs is one this device just advertised.
-  void publishWorkspaceContent(
+  void publishFiles(
     String peerDeviceId,
-    List<WorkspaceContentSnapshot> snapshots,
-  ) => workspaceContent?.publish(peerDeviceId, snapshots);
+    SyncFileRootKind kind,
+    List<SyncFileRootSnapshot> snapshots,
+  ) => filePlane(kind)?.publish(peerDeviceId, snapshots);
 
-  /// Drops the table this device advertised to [peerDeviceId]: the session that
-  /// published it is over, so nothing it promised may still be served.
-  void clearWorkspacePublication(String peerDeviceId) =>
-      workspaceContent?.clearServed(peerDeviceId);
+  /// Drops the tables this device advertised to [peerDeviceId]: the session that
+  /// published them is over, so nothing they promised may still be served.
+  void clearFilePublication(String peerDeviceId) {
+    for (final plane in filePlanes.values) {
+      plane.clearServed(peerDeviceId);
+    }
+  }
 
-  /// Plans and applies this device's half of one session's workspace file
-  /// exchange: what to fetch from the peer, what to delete here because the
-  /// peer deleted it, and the ledger that records what both sides now hold.
+  /// Plans and applies this device's half of one session's file exchange for
+  /// one kind: what to fetch from the peer, what to delete here because the peer
+  /// deleted it, and the ledger that records what both sides now hold.
   ///
   /// [allowDeletes] is false when the peer's database was bulk-replaced since
-  /// the last session (a restore): its absences then prove nothing, so a file
-  /// it lacks is re-offered rather than deleted here — the file face of the
-  /// same rule the row plan applies.
+  /// the last session (a restore): its absences then prove nothing, so a file it
+  /// lacks is re-offered rather than deleted here — the file face of the same
+  /// rule the row plan applies.
   ///
-  /// [onProgress] is the walk's per-file frame, forwarded to the content plane:
-  /// a long walk that publishes nothing is indistinguishable from a wedged
-  /// session, and the sweep would drop it mid-landing.
-  Future<WorkspaceContentOutcome> applyWorkspaceContent({
+  /// [onProgress] is the walk's per-file frame, forwarded to the plane: a long
+  /// walk that publishes nothing is indistinguishable from a wedged session, and
+  /// the sweep would drop it mid-landing.
+  Future<SyncFileOutcome> applyFiles({
+    required SyncFileRootKind kind,
     required String myDeviceId,
     required String peerDeviceId,
-    required List<WorkspaceContentSnapshot> mine,
+    required List<SyncFileRootSnapshot> mine,
     required SyncWorkspaceFileTables peerTables,
     required Map<String, Map<String, SyncAgreedFile>> ledger,
     required bool allowDeletes,
-    WorkspaceFileFetcher? fetch,
+    SyncFileFetcher? fetch,
     bool Function()? cancelled,
     void Function(int done, int total, int bytes)? onProgress,
   }) async {
-    final content = workspaceContent;
-    // No content support (conversation-only tests): the ledger is carried
-    // through untouched rather than emptied, so a build without the feature
-    // cannot make a build with it forget what it knew.
-    if (content == null) return WorkspaceContentOutcome(ledger: ledger);
+    final content = filePlane(kind);
+    // No plane for this kind (conversation-only tests, or a build without the
+    // feature): the ledger is carried through untouched rather than emptied, so
+    // a build without the feature cannot make a build with it forget what it
+    // knew.
+    if (content == null) return SyncFileOutcome(ledger: ledger);
     return content.applyIncoming(
       myDeviceId: myDeviceId,
       peerDeviceId: peerDeviceId,

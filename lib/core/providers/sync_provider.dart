@@ -25,7 +25,8 @@ import '../services/sync/sync_session_log.dart';
 import '../services/sync/sync_store.dart';
 import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
-import '../services/sync/workspace_content_sync.dart';
+import '../services/sync/sync_file_plane.dart';
+import '../services/sync/sync_file_root_sources.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `busy`, `unreachable`,
@@ -355,7 +356,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// The workspace content plane: the panel's rows come from here (the index
   /// walk and the device-local switch), and the engine reads the same plane
   /// during a session.
-  WorkspaceContentSync? _workspaceContent;
+  SyncFilePlane? _workspaceContent;
 
   /// Single-flight setup and single-flight listening, for the two reasons a
   /// caller may repeat either: a resume and a panel opening both repair a
@@ -587,10 +588,13 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       final store = await _ensureStore(directory: directory);
       await store.ensureDirectories();
       if (_disposed || generation != _generation) return;
-      _workspaceContent ??= WorkspaceContentSync(
-        businessRepository: _businessRepository,
+      _workspaceContent ??= SyncFilePlane(
+        source: WorkspaceFileRootSource(
+          businessRepository: _businessRepository,
+          store: store,
+          rootOf: AppDirectories.workspaceFilesDir,
+        ),
         store: store,
-        resolveRoot: AppDirectories.workspaceFilesDir,
         recycle: _recycle,
       );
       _service = _serviceFactory(directory);
@@ -804,7 +808,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// two content planes whose roots only the app knows.
   Future<SyncDataPlane> _dataPlaneFor({
     required SyncStore store,
-    required WorkspaceContentSync workspaceContent,
+    required SyncFilePlane workspaceContent,
   }) async {
     final recycle = _recycle;
     return SyncDataPlane(
@@ -830,9 +834,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           return entry != null;
         },
       ),
-      // Managed workspace folders ride as files (slice 18); the root resolver
-      // is the same one the workspace provider hands the tools.
-      workspaceContent: workspaceContent,
+      // Every file root this build has a plane for: the managed workspace
+      // folders today (slice 18), the one root kind the file plane serves. The
+      // root resolver is the same one the workspace provider hands the tools.
+      filePlanes: {SyncFileRootKind.workspace: workspaceContent},
       // A skill record a peer deletes takes its body into the bin with it.
       recycle: recycle,
     );

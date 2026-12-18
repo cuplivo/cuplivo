@@ -36,7 +36,8 @@ import 'package:Cuplivo/core/services/sync/sync_session_log.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
-import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
 import 'package:Cuplivo/features/home/controllers/chat_controller.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
@@ -88,7 +89,7 @@ class _NewerSchemaPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     super.blobPathResolver,
   });
 
@@ -108,7 +109,7 @@ class _MidPushWritePlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     super.blobPathResolver,
     required this.writeInto,
   });
@@ -141,7 +142,7 @@ class _VanishingBlobPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.vanish,
   });
@@ -182,7 +183,7 @@ class _FailApplyPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.counter,
     required this.conversationId,
@@ -229,7 +230,7 @@ class _MidApplyWritePlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.writeBeforeApply,
   });
@@ -271,7 +272,7 @@ class _EveryApplyWritePlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.writeBeforeApply,
   });
@@ -314,7 +315,7 @@ class _MidFetchPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.beforeFirstRead,
   });
@@ -343,7 +344,7 @@ class _WalkFramesPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.onFrame,
   });
@@ -351,17 +352,19 @@ class _WalkFramesPlane extends SyncDataPlane {
   final void Function(int done, int total) onFrame;
 
   @override
-  Future<WorkspaceContentOutcome> applyWorkspaceContent({
+  Future<SyncFileOutcome> applyFiles({
+    required SyncFileRootKind kind,
     required String myDeviceId,
     required String peerDeviceId,
-    required List<WorkspaceContentSnapshot> mine,
+    required List<SyncFileRootSnapshot> mine,
     required SyncWorkspaceFileTables peerTables,
     required Map<String, Map<String, SyncAgreedFile>> ledger,
     required bool allowDeletes,
-    WorkspaceFileFetcher? fetch,
+    SyncFileFetcher? fetch,
     bool Function()? cancelled,
     void Function(int done, int total, int bytes)? onProgress,
-  }) => super.applyWorkspaceContent(
+  }) => super.applyFiles(
+    kind: kind,
     myDeviceId: myDeviceId,
     peerDeviceId: peerDeviceId,
     mine: mine,
@@ -390,7 +393,7 @@ class _GateFirstManifestPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.gate,
   });
@@ -420,7 +423,7 @@ class _CraftedBlobPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.crafted,
   });
@@ -448,7 +451,7 @@ class _CrossReferencingPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.craft,
   });
@@ -488,7 +491,7 @@ class _CountingCheckpointPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
   });
 
@@ -518,7 +521,7 @@ class _LegacyPeerPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.hides,
   });
@@ -806,7 +809,7 @@ class _Side {
   late final SyncDeviceIdentity identity;
   late final SyncStore store;
   late final SkillDirectorySync skillDirectories;
-  late final WorkspaceContentSync workspaceContent;
+  late final SyncFilePlane workspaceContent;
   late final SyncDataPlane dataPlane;
   late final SyncEngine engine;
 
@@ -986,16 +989,19 @@ class _Side {
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = SyncStore(dir);
     skillDirectories = SkillDirectorySync(skillsRoot);
-    workspaceContent = WorkspaceContentSync(
-      businessRepository: businessRepository,
+    workspaceContent = SyncFilePlane(
+      source: WorkspaceFileRootSource(
+        businessRepository: businessRepository,
+        store: store,
+        // Each side owns its own tree: the production resolver would hand both
+        // peers in this process the same global directory.
+        rootOf: (workspaceId) async {
+          final root = workspaceRoot(workspaceId);
+          await root.create(recursive: true);
+          return root;
+        },
+      ),
       store: store,
-      // Each side owns its own tree: the production resolver would hand both
-      // peers in this process the same global directory.
-      resolveRoot: (workspaceId) async {
-        final root = workspaceRoot(workspaceId);
-        await root.create(recursive: true);
-        return root;
-      },
       maxFiles: workspaceMaxFiles,
       maxLedgerEntries: workspaceMaxLedgerEntries,
     );
@@ -1006,7 +1012,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
           )
         : midPushWrite != null
@@ -1016,7 +1022,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             writeInto: midPushWrite,
           )
@@ -1027,7 +1033,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             vanish: vanishBlob,
           )
@@ -1038,7 +1044,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
@@ -1049,7 +1055,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWriteEvery,
           )
@@ -1060,7 +1066,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             beforeFirstRead: midFetchRead,
           )
@@ -1071,7 +1077,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             onFrame: midWalkFrame,
           )
@@ -1082,7 +1088,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             gate: firstManifestGate,
           )
@@ -1093,7 +1099,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             crafted: craftedBlobs,
           )
@@ -1104,7 +1110,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             craft: craftedRows,
           )
@@ -1115,7 +1121,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             counter: failApply,
             conversationId: failApplyConversation!,
@@ -1127,7 +1133,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
           )
         : legacyPeerKeys.isNotEmpty
@@ -1137,7 +1143,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
             hides: legacyPeerKeys,
           )
@@ -1147,7 +1153,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
             blobPathResolver: resolveBlob,
           );
     engine = SyncEngine(
@@ -5843,7 +5849,7 @@ void main() {
     expect(
       await a.workspaceContent.serve(
         peerDeviceId: b.identity.deviceId,
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNull,
@@ -5857,7 +5863,7 @@ void main() {
     expect(
       await b.workspaceContent.serve(
         peerDeviceId: a.identity.deviceId,
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNotNull,
@@ -5874,7 +5880,7 @@ void main() {
     expect(
       await b.workspaceContent.serve(
         peerDeviceId: a.identity.deviceId,
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNull,

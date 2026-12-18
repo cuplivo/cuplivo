@@ -7,7 +7,8 @@ import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/workspace_content_index.dart';
-import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -21,7 +22,7 @@ void main() {
   late AppDatabase database;
   late BusinessRepository businessRepository;
   late ExtensionEntityStore store;
-  late WorkspaceContentSync content;
+  late SyncFilePlane content;
   late RecycleService recycle;
 
   setUp(() async {
@@ -36,14 +37,17 @@ void main() {
       database,
       store: RecycleStore(directory: () async => Directory('${root.path}/bin')),
     );
-    content = WorkspaceContentSync(
-      businessRepository: businessRepository,
+    content = SyncFilePlane(
+      source: WorkspaceFileRootSource(
+        businessRepository: businessRepository,
+        store: SyncStore(Directory('${root.path}/sync')),
+        rootOf: (id) async {
+          final dir = Directory('${root.path}/workspaces/$id/files');
+          await dir.create(recursive: true);
+          return dir;
+        },
+      ),
       store: SyncStore(Directory('${root.path}/sync')),
-      resolveRoot: (id) async {
-        final dir = Directory('${root.path}/workspaces/$id/files');
-        await dir.create(recursive: true);
-        return dir;
-      },
       recycle: recycle,
     );
   });
@@ -95,7 +99,7 @@ void main() {
 
   /// A fetch that writes [data] into the destination and reports its length —
   /// the shape `SyncClientSession.fetchWorkspaceFile` has.
-  WorkspaceFileFetcher fetcher(String data) =>
+  SyncFileFetcher fetcher(String data) =>
       (workspaceId, relPath, destination) async {
         await destination.writeAsString(data, flush: true);
         return data.length;
@@ -136,10 +140,9 @@ void main() {
       await putFile('w1', 'a.txt', 'a');
       await putFile('w1', 'b.txt', 'b');
       await putFile('w1', 'c.txt', 'c');
-      final strict = WorkspaceContentSync(
-        businessRepository: businessRepository,
+      final strict = SyncFilePlane(
+        source: content.source,
         store: SyncStore(Directory('${root.path}/sync')),
-        resolveRoot: content.resolveRoot,
         maxFiles: 2,
       );
 
@@ -165,10 +168,9 @@ void main() {
       await putWorkspace('w2');
       await putFile('w1', 'a.txt', 'a');
       await putFile('w2', 'b.txt', 'b');
-      final capped = WorkspaceContentSync(
-        businessRepository: businessRepository,
+      final capped = SyncFilePlane(
+        source: content.source,
         store: SyncStore(Directory('${root.path}/sync')),
-        resolveRoot: content.resolveRoot,
         maxLedgerEntries: 1,
       );
 
@@ -178,7 +180,7 @@ void main() {
         'w1',
       ], reason: 'sorted by id, the first one fits');
       expect(
-        advertised.droppedWorkspaces,
+        advertised.droppedRoots,
         1,
         reason:
             'what the peer will read as "not shared" is named to the report',
@@ -191,7 +193,8 @@ void main() {
       final walked = (await content.snapshots()).single;
 
       // The same workspace as the walk saw it, minus a file it could not read.
-      final partial = WorkspaceContentSnapshot(
+      final partial = SyncFileRootSnapshot(
+        kind: walked.kind,
         id: walked.id,
         name: walked.name,
         root: walked.root,
@@ -232,10 +235,13 @@ void main() {
       // could not even be resolved (an unwritable app data directory, a full
       // disk) still produces a row — one that shares nothing, and says so.
       await putWorkspace('w1', name: 'Notes');
-      final broken = WorkspaceContentSync(
-        businessRepository: businessRepository,
+      final broken = SyncFilePlane(
+        source: WorkspaceFileRootSource(
+          businessRepository: businessRepository,
+          store: SyncStore(Directory('${root.path}/sync')),
+          rootOf: (id) async => throw const FileSystemException('no room'),
+        ),
         store: SyncStore(Directory('${root.path}/sync')),
-        resolveRoot: (id) async => throw const FileSystemException('no room'),
       );
 
       final snapshot = (await broken.snapshots()).single;
@@ -253,7 +259,7 @@ void main() {
       expect(
         await broken.serve(
           peerDeviceId: 'peer',
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
         ),
         isNull,
@@ -267,7 +273,7 @@ void main() {
         allowDeletes: true,
         fetch: null,
       );
-      expect(outcome.workspacesOmitted, 1);
+      expect(outcome.rootsOmitted, 1);
     });
 
     test(
@@ -322,13 +328,16 @@ void main() {
       // filtered.
       await putWorkspace('..');
       final asked = <String>[];
-      final guarded = WorkspaceContentSync(
-        businessRepository: businessRepository,
+      final guarded = SyncFilePlane(
+        source: WorkspaceFileRootSource(
+          businessRepository: businessRepository,
+          store: SyncStore(Directory('${root.path}/sync')),
+          rootOf: (id) async {
+            asked.add(id);
+            throw StateError('the resolver must not be asked for $id');
+          },
+        ),
         store: SyncStore(Directory('${root.path}/sync')),
-        resolveRoot: (id) async {
-          asked.add(id);
-          throw StateError('the resolver must not be asked for $id');
-        },
       );
 
       expect(await guarded.snapshots(), isEmpty);
@@ -342,14 +351,14 @@ void main() {
       () async {
         await putWorkspace('w1');
 
-        expect(await content.disabledWorkspaceIds(), isEmpty);
+        expect(await content.disabledRootIds(), isEmpty);
         expect((await content.snapshots()).single.enabled, isTrue);
 
         expect(await content.setEnabled('w1', false), isTrue);
         final settings = File('${root.path}/sync/workspaces.json');
         expect(await settings.exists(), isTrue);
         expect(await settings.readAsString(), contains('w1'));
-        expect(await content.disabledWorkspaceIds(), {'w1'});
+        expect(await content.disabledRootIds(), {'w1'});
         expect((await content.snapshots()).single.enabled, isFalse);
 
         expect(
@@ -358,7 +367,7 @@ void main() {
           reason: 'nothing changed, so nothing is written',
         );
         expect(await content.setEnabled('w1', true), isTrue);
-        expect(await content.disabledWorkspaceIds(), isEmpty);
+        expect(await content.disabledRootIds(), isEmpty);
         expect((await content.snapshots()).single.enabled, isTrue);
       },
     );
@@ -378,7 +387,7 @@ void main() {
         content.setEnabled('w2', false),
       ]);
 
-      expect(await content.disabledWorkspaceIds(), {
+      expect(await content.disabledRootIds(), {
         'w1',
         'w2',
       }, reason: 'neither switch may erase the other');
@@ -395,7 +404,7 @@ void main() {
         expect(
           await content.serve(
             peerDeviceId: 'peer-1',
-            workspaceId: 'w1',
+            rootId: 'w1',
             relPath: 'a.txt',
           ),
           isNotNull,
@@ -407,7 +416,7 @@ void main() {
         expect(
           await content.serve(
             peerDeviceId: 'peer-1',
-            workspaceId: 'w1',
+            rootId: 'w1',
             relPath: 'a.txt',
           ),
           isNull,
@@ -425,7 +434,7 @@ void main() {
       expect(
         await content.serve(
           peerDeviceId: 'peer-1',
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
         ),
         isNull,
@@ -434,7 +443,7 @@ void main() {
       expect(
         await content.serve(
           peerDeviceId: 'peer-2',
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
         ),
         isNull,
@@ -471,7 +480,7 @@ void main() {
         reason: 'a workspace the user just switched off is not written to',
       );
       expect(
-        outcome.workspacesOmitted,
+        outcome.rootsOmitted,
         1,
         reason:
             'the workspace shared nothing this session, and that is counted',
@@ -490,7 +499,7 @@ void main() {
 
         final served = await content.serve(
           peerDeviceId: 'peer-1',
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
         );
         expect(served, isNotNull);
@@ -498,7 +507,7 @@ void main() {
         expect(
           await content.serve(
             peerDeviceId: 'peer-1',
-            workspaceId: 'w1',
+            rootId: 'w1',
             relPath: 'b.txt',
           ),
           isNull,
@@ -507,7 +516,7 @@ void main() {
         expect(
           await content.serve(
             peerDeviceId: 'peer-2',
-            workspaceId: 'w1',
+            rootId: 'w1',
             relPath: 'a.txt',
           ),
           isNull,
@@ -518,7 +527,7 @@ void main() {
         expect(
           await content.serve(
             peerDeviceId: 'peer-1',
-            workspaceId: 'w1',
+            rootId: 'w1',
             relPath: 'a.txt',
           ),
           isNull,
@@ -537,7 +546,7 @@ void main() {
       expect(
         await content.serve(
           peerDeviceId: 'peer-1',
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
         ),
         isNull,
@@ -553,7 +562,7 @@ void main() {
 
         final served = await content.serve(
           peerDeviceId: 'peer-1',
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'Bank/C001.md',
         );
 
@@ -562,7 +571,7 @@ void main() {
         expect(
           await content.serve(
             peerDeviceId: 'peer-1',
-            workspaceId: 'w1',
+            rootId: 'w1',
             relPath: 'bank/c001.md',
           ),
           isNull,
@@ -1269,7 +1278,7 @@ void main() {
         const advertised = WorkspaceFileStamp(size: 5, mtimeMs: 1700000000000);
 
         final landed = await content.acceptPushed(
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'deep/a.txt',
           staged: staged,
           advertised: advertised,
@@ -1300,7 +1309,7 @@ void main() {
         await staged.writeAsString('theirs', flush: true);
 
         final landed = await content.acceptPushed(
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
           staged: staged,
           advertised: const WorkspaceFileStamp(size: 6, mtimeMs: 2000),
@@ -1334,7 +1343,7 @@ void main() {
 
       expect(
         await content.acceptPushed(
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
           staged: staged,
           advertised: const WorkspaceFileStamp(size: 2, mtimeMs: 1000),
@@ -1355,7 +1364,7 @@ void main() {
 
       expect(
         await content.acceptPushed(
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: '../escape.txt',
           staged: staged,
           advertised: const WorkspaceFileStamp(size: 4, mtimeMs: 1000),
@@ -1388,7 +1397,7 @@ void main() {
 
       expect(
         await content.acceptPushed(
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
           staged: staged,
           advertised: const WorkspaceFileStamp(size: 2, mtimeMs: 1000),
@@ -1412,7 +1421,7 @@ void main() {
 
       expect(
         await content.acceptPushed(
-          workspaceId: 'w1',
+          rootId: 'w1',
           relPath: 'a.txt',
           staged: staged,
           advertised: const WorkspaceFileStamp(size: 5, mtimeMs: 1000),
@@ -1436,7 +1445,7 @@ void main() {
       await staged.writeAsString('theirs', flush: true);
 
       final landed = await content.acceptPushed(
-        workspaceId: 'w1',
+        rootId: 'w1',
         // The peer's spelling; this device already holds `c001.md`.
         relPath: 'C001.md',
         staged: staged,
@@ -1549,7 +1558,7 @@ void main() {
     expect(
       await content.serve(
         peerDeviceId: 'peer-a',
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNotNull,
@@ -1557,7 +1566,7 @@ void main() {
     expect(
       await content.serve(
         peerDeviceId: 'peer-a',
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'b.txt',
       ),
       isNotNull,
@@ -1570,7 +1579,7 @@ void main() {
     expect(
       await content.serve(
         peerDeviceId: 'peer-a',
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'b.txt',
       ),
       isNull,
@@ -1579,7 +1588,7 @@ void main() {
     expect(
       await content.serve(
         peerDeviceId: 'peer-a',
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNotNull,

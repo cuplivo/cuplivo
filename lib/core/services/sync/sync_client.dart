@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'sync_identity.dart';
 import 'sync_limits.dart';
+import 'sync_file_plane.dart';
 import 'sync_models.dart';
 import 'sync_server.dart';
 import 'sync_store.dart';
@@ -450,28 +451,29 @@ class SyncClientSession {
     } catch (_) {}
   }
 
-  /// Streams one workspace file into [destination] (slice 18).
+  /// Streams one file of [kind] into [destination] (slice 18).
   ///
-  /// [workspaceId] and [relPath] name a file the peer advertised in its table
-  /// for this session; anything else is refused there. There is no content hash
-  /// to verify against — a workspace file's identity is its size and mtime, and
-  /// the caller checks the size after landing (a truncated body throws here,
-  /// because the response carries its length).
-  Future<int> fetchWorkspaceFile({
-    required String workspaceId,
+  /// [rootId] and [relPath] name a file the peer advertised in its table for
+  /// this session; anything else is refused there. There is no content hash to
+  /// verify against — a file's identity is its size and mtime, and the caller
+  /// checks the size after landing (a truncated body throws here, because the
+  /// response carries its length).
+  Future<int> fetchFile({
+    required SyncFileRootKind kind,
+    required String rootId,
     required String relPath,
     required File destination,
   }) async {
     final request = await _client.postUrl(
-      Uri.parse('$_baseUrl${SyncServer.workspaceFilePath}'),
+      Uri.parse('$_baseUrl${SyncServer.filePath}'),
     );
     _authenticate(request);
-    SyncClient._writeJson(request, {'ws': workspaceId, 'path': relPath});
+    SyncClient._writeJson(request, {'ws': rootId, 'path': relPath});
     final response = await request.close().timeout(blobDeadline);
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>().timeout(blobDeadline);
       throw SyncClientException(
-        'workspace_file_unavailable',
+        'file_unavailable',
         statusCode: response.statusCode,
       );
     }
@@ -537,29 +539,30 @@ class SyncClientSession {
     }
   }
 
-  /// Pushes one workspace file the peer asked for (slice 23).
+  /// Pushes one file the peer asked for (slice 23).
   ///
   /// The pair travels base64url in headers and the bytes are the raw body with a
   /// declared length, which is what the receiver checks the file against. No
   /// content hash is involved for the same reason a fetched file has none: a
-  /// workspace file's identity is its size and mtime, and the mtime travels
-  /// beside the bytes so the receiver can stamp what it lands.
-  Future<void> pushWorkspaceFile({
-    required String workspaceId,
+  /// file's identity is its size and mtime, and the mtime travels beside the
+  /// bytes so the receiver can stamp what it lands.
+  Future<void> pushFile({
+    required SyncFileRootKind kind,
+    required String rootId,
     required String relPath,
     required File source,
     required WorkspaceFileStamp advertised,
   }) async {
     final request = await _client.putUrl(
-      Uri.parse('$_baseUrl${SyncServer.workspaceFilePath}'),
+      Uri.parse('$_baseUrl${SyncServer.filePath}'),
     );
     _authenticate(request);
     request.headers.set(
-      SyncServer.workspaceIdHeader,
-      base64Url.encode(utf8.encode(workspaceId)),
+      SyncServer.fileRootHeader,
+      base64Url.encode(utf8.encode(rootId)),
     );
     request.headers.set(
-      SyncServer.workspaceRelPathHeader,
+      SyncServer.fileRelPathHeader,
       base64Url.encode(utf8.encode(relPath)),
     );
     request.headers.contentType = ContentType.binary;
@@ -587,7 +590,7 @@ class SyncClientSession {
           request.abort(const SyncClientException('transfer_timeout'));
         }
         throw SyncClientException(
-          'workspace_push_refused',
+          'file_push_refused',
           statusCode: response.statusCode,
         );
       }

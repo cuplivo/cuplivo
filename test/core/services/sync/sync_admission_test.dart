@@ -146,7 +146,7 @@ void main() {
     int port,
   ) async {
     final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:$port${SyncServer.workspaceFilePath}'),
+      Uri.parse('http://127.0.0.1:$port${SyncServer.filePath}'),
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
@@ -757,17 +757,15 @@ void main() {
     );
     final http = client();
     final request = await http.putUrl(
-      Uri.parse(
-        'http://127.0.0.1:${server.port}${SyncServer.workspaceFilePath}',
-      ),
+      Uri.parse('http://127.0.0.1:${server.port}${SyncServer.filePath}'),
     );
     authenticate(request);
     request.headers.set(
-      SyncServer.workspaceIdHeader,
+      SyncServer.fileRootHeader,
       base64Url.encode(utf8.encode('w1')),
     );
     request.headers.set(
-      SyncServer.workspaceRelPathHeader,
+      SyncServer.fileRelPathHeader,
       base64Url.encode(utf8.encode('a.txt')),
     );
     const chunks = 20;
@@ -872,7 +870,7 @@ void main() {
       ('PUT', '/sync/subtrees', true),
       ('POST', '/sync/subtrees', true),
       ('POST', '/sync/revoke', true),
-      ('PUT', SyncServer.workspaceFilePath, true),
+      ('PUT', SyncServer.filePath, true),
       ('PUT', '${SyncServer.blobPathPrefix}$blobHash', true),
       // A method the route does not serve answers its 405 beside the lanes: it
       // must not queue on the lane the right method would have taken.
@@ -880,7 +878,7 @@ void main() {
       ('DELETE', '/sync/hello', false),
       ('GET', '/sync/subtrees', false),
       ('GET', '/sync/revoke', false),
-      ('POST', SyncServer.workspaceFilePath, false),
+      ('POST', SyncServer.filePath, false),
       ('GET', '${SyncServer.blobPathPrefix}$blobHash', false),
       // Its own lanes, and no path at all.
       ('POST', '/sync/ping', false),

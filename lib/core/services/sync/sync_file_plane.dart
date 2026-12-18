@@ -1,13 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../database/business_data.dart';
-import '../../database/business_repository.dart';
-import '../../models/workspace.dart';
 import '../../../utils/workspace_paths.dart';
 import '../recycle/recycle_service.dart';
 import 'sync_limits.dart';
@@ -17,27 +13,94 @@ import 'sync_store.dart';
 import 'workspace_content_index.dart';
 import 'workspace_path_key.dart';
 
-/// Where one managed workspace's files live on *this* device.
+/// Which file root a plane moves files for.
 ///
-/// Injected rather than read from `AppDirectories` so a two-device test can
-/// host both peers in one process — the same seam `BlobPathResolver` and
-/// `SkillDirectorySync`'s root already provide — and so this class never has to
-/// know how the app lays its data directory out.
-typedef WorkspaceRootResolver = Future<Directory> Function(String workspaceId);
+/// A root kind is a *wire* fact — the peer names it on the file route and the
+/// checkpoint keeps one table per kind — while everything that decides whether a
+/// file travels (the walk, the plan, the landing gates, the ledger, the caps)
+/// is the same implementation for every kind ([SyncFilePlane]). Adding a kind is
+/// adding a source ([SyncFileRootSource]) and a wire table, never a second copy
+/// of the plan.
+enum SyncFileRootKind {
+  /// A managed workspace's `files/` directory.
+  workspace('workspace');
+
+  const SyncFileRootKind(this.wire);
+
+  /// The name that travels on the wire, in the file route's `kind` field.
+  final String wire;
+
+  static SyncFileRootKind? tryParse(Object? raw) {
+    for (final kind in SyncFileRootKind.values) {
+      if (kind.wire == raw) return kind;
+    }
+    return null;
+  }
+}
+
+/// One root a [SyncFileRootSource] says exists on this device, before it is
+/// resolved and walked.
+class SyncFileRootCandidate {
+  const SyncFileRootCandidate({required this.id, this.name});
+
+  /// The root's identity inside its kind: a workspace id, or a
+  /// `Conversation.fileSessionId`.
+  final String id;
+
+  /// The label a panel shows for it, when the kind has one.
+  final String? name;
+}
+
+/// What one root kind contributes to the file plane: which roots exist here, how
+/// a root id becomes a directory, and whether the user has switched any of them
+/// off.
+///
+/// The plane owns every rule about *what happens* to a root's files; a source
+/// only answers "which roots, and where". That split is what lets the workspace
+/// and the session-outputs roots share one plan, one landing path and one
+/// ledger, and it is also the security boundary: a root id off the wire never
+/// becomes a path except through [resolveRoot], which each kind implements with
+/// its own gate (a single safe segment plus a local record).
+abstract class SyncFileRootSource {
+  SyncFileRootKind get kind;
+
+  /// The roots this device may advertise. [ledgerRoots] is what the pairing
+  /// last agreed on for this kind; a kind whose roots only matter while they
+  /// hold something (session outputs) uses it to keep advertising a root the
+  /// user has just emptied, so the peer's deletion of it is visible rather than
+  /// read as "no opinion".
+  Future<List<SyncFileRootCandidate>> roots(Set<String> ledgerRoots);
+
+  /// The directory one root's files live in, or a throw when this device may
+  /// not resolve it — an id that is not a single safe segment, or one with no
+  /// local record behind it.
+  Future<Directory> resolveRoot(String rootId);
+
+  /// The roots the user has switched content sync off for. Only a kind with a
+  /// per-root switch returns anything here; the plane treats the set as a
+  /// refusal to share the root, in either direction.
+  Future<Set<String>> disabledIds();
+
+  /// Changes that switch and answers whether the stored choice changed. A kind
+  /// without a switch answers false — nothing changed, because there is nothing
+  /// to change.
+  Future<bool> setEnabled(String rootId, bool enabled);
+}
 
 /// Fetches one file from the peer into [destination]. Returns the bytes
 /// written. Null (or a throw) means "nothing landed"; the caller keeps the
 /// ledger entry and retries next session.
-typedef WorkspaceFileFetcher =
-    Future<int> Function(String workspaceId, String relPath, File destination);
+typedef SyncFileFetcher =
+    Future<int> Function(String rootId, String relPath, File destination);
 
-/// One managed workspace as this device holds it, with its content index.
+/// One file root as this device holds it, with its content index.
 ///
-/// Built by [WorkspaceContentSync.snapshots] and reused for everything one
-/// session does with workspace content — advertising, planning, serving — so a
-/// session walks each workspace once (per side) instead of once per question.
-class WorkspaceContentSnapshot {
-  const WorkspaceContentSnapshot({
+/// Built by [SyncFilePlane.snapshots] and reused for everything one session does
+/// with that kind's content — advertising, planning, serving — so a session
+/// walks each root once (per side) instead of once per question.
+class SyncFileRootSnapshot {
+  const SyncFileRootSnapshot({
+    required this.kind,
     required this.id,
     required this.name,
     required this.root,
@@ -45,14 +108,18 @@ class WorkspaceContentSnapshot {
     required this.index,
   });
 
+  /// The kind this root belongs to; the plane that built it serves only this
+  /// kind, and the wire table it feeds is the one that carries it.
+  final SyncFileRootKind kind;
+
   final String id;
   final String name;
 
-  /// Where this workspace's files live on this device, or null when even that
-  /// could not be resolved (an unwritable app data directory, a full disk).
-  /// Null is not "empty": the folder cannot be enumerated at all, which is why
-  /// [shared] is false — and the row is still reported, because the panel has
-  /// to be able to say "this one is not syncing".
+  /// Where this root's files live on this device, or null when even that could
+  /// not be resolved (an unwritable app data directory, a full disk, an id the
+  /// source refuses). Null is not "empty": the folder cannot be enumerated at
+  /// all, which is why [shared] is false — and the root is still reported,
+  /// because the panel has to be able to say "this one is not syncing".
   final Directory? root;
 
   /// Whether this device is willing to sync files for it (the panel's switch).
@@ -60,20 +127,20 @@ class WorkspaceContentSnapshot {
 
   final WorkspaceContentIndex index;
 
-  /// Whether this workspace's files may be advertised at all. Every condition
-  /// is device-local and every one is a refusal to share: the folder could not
-  /// be resolved or the walk could not read all of it (a table missing a file
-  /// would tell the peer to delete that file), the user turned it off, or it is
-  /// over the caps.
+  /// Whether this root's files may be advertised at all. Every condition is
+  /// device-local and every one is a refusal to share: the folder could not be
+  /// resolved or the walk could not read all of it (a table missing a file would
+  /// tell the peer to delete that file), the user turned it off, or it is over
+  /// the caps.
   bool get shared =>
       root != null && enabled && !index.truncated && !index.incomplete;
 }
 
-/// What one session's workspace content work did, from this device's own point
-/// of view: what it fetched, what it deleted, what it lost and what it could
-/// not apply.
-class WorkspaceContentOutcome {
-  const WorkspaceContentOutcome({
+/// What one session's file work for one kind did, from this device's own point
+/// of view: what it fetched, what it deleted, what it lost and what it could not
+/// apply.
+class SyncFileOutcome {
+  const SyncFileOutcome({
     this.ledger = const {},
     this.filesLanded = 0,
     this.bytesLanded = 0,
@@ -82,11 +149,11 @@ class WorkspaceContentOutcome {
     this.filesMissing = 0,
     this.unlanded = const {},
     this.replacedUnlanded = const {},
-    this.workspacesOmitted = 0,
+    this.rootsOmitted = 0,
   });
 
-  /// The per-peer ledger for the next checkpoint (see
-  /// [SyncCheckpoint.workspaceFiles]).
+  /// The per-peer ledger for the next checkpoint — this kind's table in
+  /// [SyncCheckpoint.workspaceFiles] or [SyncCheckpoint.sessionFiles].
   final Map<String, Map<String, SyncAgreedFile>> ledger;
 
   final int filesLanded;
@@ -102,8 +169,8 @@ class WorkspaceContentOutcome {
   /// deletion the filesystem refused. Both stay owed and are retried.
   final int filesMissing;
 
-  /// The fetch-planned files behind [filesMissing], by workspace and path, with
-  /// the version the peer advertised for each.
+  /// The fetch-planned files behind [filesMissing], by root and path, with the
+  /// version the peer advertised for each.
   ///
   /// Keyed by the peer's advertised spelling, not by the canonical key: this
   /// map becomes the request set the initiator answers, and a request has to
@@ -126,44 +193,50 @@ class WorkspaceContentOutcome {
   /// other way — would be the one the card did not mention.
   final Set<String> replacedUnlanded;
 
-  /// Workspaces this device shared no content for, and why it could not: turned
-  /// off, over the caps, or dropped by the advertised-table cap at the moment
-  /// the tables were built (that last one is counted by the caller, which is
-  /// where the drop happens).
-  final int workspacesOmitted;
+  /// Roots this device shared no content for, and why it could not: turned off,
+  /// over the caps, or dropped by the advertised-table cap at the moment the
+  /// tables were built (that last one is counted by the caller, which is where
+  /// the drop happens).
+  final int rootsOmitted;
 }
 
-/// The workspace *content* plane for sync (ADR-0003 slice 18).
+/// The *file* plane for sync: one implementation for every file root kind.
 ///
-/// The row side of a workspace is an ordinary business row; this is the folder
-/// behind it, moved file by file. Three properties shape everything here:
+/// The row side of a workspace or a conversation is an ordinary record; this is
+/// the folder behind it, moved file by file. A kind ([SyncFileRootKind]) says
+/// what the roots *are* and where their bytes live ([SyncFileRootSource]); every
+/// decision about whether a file travels is made here, once, for all kinds.
 ///
-/// * **Planning is stat-only.** A workspace's content is described by
+/// Three properties shape everything here:
+///
+/// * **Planning is stat-only.** A root's content is described by
 ///   path → (size, mtime) and nothing else; no byte is read to decide what
 ///   changed, and no hash is computed. The walk aborts the moment the caps are
-///   passed, so a workspace that will not be transferred is never walked far.
-/// * **Only *both* sides' sharing is enough.** A workspace one side did not
-///   advertise is not planned at all — not pulled, not deleted. That is what
-///   keeps "turned off here" and "over the caps there" from reading as "the
-///   other device deleted these files".
+///   passed, so a root that will not be transferred is never walked far.
+/// * **Only *both* sides' sharing is enough.** A root one side did not advertise
+///   is not planned at all — not pulled, not deleted. That is what keeps "turned
+///   off here" and "over the caps there" from reading as "the other device
+///   deleted these files".
 /// * **A ledger entry only ever advances on demonstrated agreement.** An entry
-///   that is missing is conservative in both directions, which is why the
-///   send side never advances one: it cannot know whether the peer's fetch
-///   landed, and claiming it did would turn the peer's next silence into a
-///   deletion.
-class WorkspaceContentSync {
-  WorkspaceContentSync({
-    required this.businessRepository,
+///   that is missing is conservative in both directions, which is why the send
+///   side never advances one: it cannot know whether the peer's fetch landed, and
+///   claiming it did would turn the peer's next silence into a deletion.
+class SyncFilePlane {
+  SyncFilePlane({
+    required this.source,
     required this.store,
-    required this.resolveRoot,
     this.recycle,
     this.maxFiles = kMaxWorkspaceFiles,
     this.maxLedgerEntries = kMaxWorkspaceLedgerEntries,
   });
 
-  final BusinessRepository businessRepository;
+  /// The one kind this plane moves files for, and the only thing that decides
+  /// which roots exist and how a root id becomes a directory.
+  final SyncFileRootSource source;
+
+  /// The sync store: file transfers are staged into its scratch directory, which
+  /// is the one place this plane writes outside a root.
   final SyncStore store;
-  final WorkspaceRootResolver resolveRoot;
 
   /// The device-local recycle bin, when the app attached one.
   ///
@@ -174,60 +247,54 @@ class WorkspaceContentSync {
   /// sites fall back to the plain delete.
   final RecycleService? recycle;
 
-  /// The per-workspace file cap, as a parameter only so a test can prove the
-  /// abort without creating two thousand files. Production never passes it.
+  /// The per-root file cap, as a parameter only so a test can prove the abort
+  /// without creating two thousand files. Production never passes it.
   ///
   /// There is no byte cap beside it: files cross one at a time, staged and
-  /// renamed, so a large workspace costs a long transfer rather than a refusal.
+  /// renamed, so a large root costs a long transfer rather than a refusal.
   final int maxFiles;
 
   /// The advertised-table and ledger cap, a parameter for the same reason: the
   /// drop only happens past twenty thousand file entries, and what a test has to
-  /// prove is that a dropped workspace is *named* rather than silently unsynced.
+  /// prove is that a dropped root is *named* rather than silently unsynced.
   final int maxLedgerEntries;
 
-  /// The wire name of the workspace entity kind — the single authority lives on
-  /// `BusinessEntityKind`.
-  static String get workspaceWire => BusinessEntityKind.workspace.wireName;
+  SyncFileRootKind get kind => source.kind;
 
   /// What this device served, per peer and per file, for the table it last
   /// published to that peer. The route resolves a request through this map and
   /// nowhere else: a request never supplies a path that has not been walked and
   /// advertised first.
-  final Map<String, Map<String, _ServedWorkspaceFile>> _served = {};
+  ///
+  /// Each plane keeps its own map, and the route asks the plane its `kind`
+  /// names, so a workspace path and a session-output path that spell the same
+  /// string are two entries rather than one.
+  final Map<String, Map<String, _ServedFile>> _served = {};
 
   // ---- this device's own content ----
 
-  /// Every managed workspace this device holds, indexed.
+  /// Every root this device holds of this plane's kind, indexed.
   ///
-  /// Linked workspaces are excluded by the same predicate the backup and the
-  /// row face use ([isLinkedWorkspace]) — their folder is a fact about *this*
-  /// machine, so it can neither travel nor be advertised.
+  /// [ledgerRoots] is what this pairing last agreed for the kind, which a source
+  /// uses to keep advertising a root it has just emptied (see
+  /// [SyncFileRootSource.roots]).
   ///
-  /// The index is built off the calling isolate (see
-  /// [indexWorkspaceContent]), and a workspace whose directory cannot be read
-  /// is still reported: the panel has to be able to say "this one is not
-  /// syncing" rather than silently omit a row.
-  Future<List<WorkspaceContentSnapshot>> snapshots() async {
-    final disabled = await store.readWorkspaceContentDisabled();
-    final ids = await businessRepository.syncEntityIds(workspaceWire);
-    if (ids.isEmpty) return const [];
-    final rows = await businessRepository.syncReadEntityRows(
-      workspaceWire,
-      ids,
-    );
-    final snapshots = <WorkspaceContentSnapshot>[];
-    for (final row in rows) {
-      final payload = row['payload'];
-      if (payload is! String) continue;
-      if (isLinkedWorkspace(payload)) continue;
-      final id = row['id'];
-      if (id is! String || id.isEmpty) continue;
+  /// The index is built off the calling isolate (see [indexWorkspaceContent]),
+  /// and a root whose directory cannot be read is still reported: the panel has
+  /// to be able to say "this one is not syncing" rather than silently omit it.
+  Future<List<SyncFileRootSnapshot>> snapshots({
+    Set<String> ledgerRoots = const {},
+  }) async {
+    final disabled = await source.disabledIds();
+    final candidates = await source.roots(ledgerRoots);
+    final snapshots = <SyncFileRootSnapshot>[];
+    for (final candidate in candidates) {
+      final id = candidate.id;
       // A root that cannot be resolved is reported, not dropped: the walk
       // cannot enumerate it, so the index says it is incomplete — which is the
       // same refusal to share a partial tree that an unreadable directory gets,
       // and it is what lets the panel say "this one is not syncing" instead of
-      // omitting the row entirely.
+      // omitting it entirely.
       final root = await _resolveRootOrNull(id);
       final index = root == null
           ? const WorkspaceContentIndex(
@@ -237,9 +304,10 @@ class WorkspaceContentSync {
             )
           : await indexWorkspaceContent(root.path, maxFiles: maxFiles);
       snapshots.add(
-        WorkspaceContentSnapshot(
+        SyncFileRootSnapshot(
+          kind: kind,
           id: id,
-          name: _nameOf(payload, fallback: id),
+          name: candidate.name ?? id,
           root: root,
           enabled: !disabled.contains(id),
           index: index,
@@ -250,18 +318,17 @@ class WorkspaceContentSync {
   }
 
   /// The file tables this device advertises to a peer, and how many shared
-  /// workspaces the session cap dropped.
+  /// roots the session cap dropped.
   ///
   /// The total is bounded ([kMaxWorkspaceLedgerEntries]) by dropping whole
-  /// workspaces, deterministically by id. A dropped workspace is advertised as
-  /// "not shared", which the peer reads as "no opinion" — the same treatment an
-  /// over-cap workspace gets, and for the same reason. The count comes back with
-  /// the tables because that is the only place the drop is known: a shared
-  /// workspace this session advertises nothing for is a workspace the user
-  /// believes is syncing and that no card would otherwise mention (see
-  /// `SyncPeerReport.workspacesOmitted`).
-  ({SyncWorkspaceFileTables tables, int droppedWorkspaces}) tablesOf(
-    List<WorkspaceContentSnapshot> snapshots,
+  /// roots, deterministically by id. A dropped root is advertised as "not
+  /// shared", which the peer reads as "no opinion" — the same treatment an
+  /// over-cap root gets, and for the same reason. The count comes back with the
+  /// tables because that is the only place the drop is known: a shared root this
+  /// session advertises nothing for is a root the user believes is syncing and
+  /// that no card would otherwise mention (see `SyncPeerReport.rootsOmitted`).
+  ({SyncWorkspaceFileTables tables, int droppedRoots}) tablesOf(
+    List<SyncFileRootSnapshot> snapshots,
   ) {
     final shareable = [
       for (final snapshot in snapshots)
@@ -284,7 +351,7 @@ class WorkspaceContentSync {
           snapshot.index.paths[entry.key] ?? entry.key: entry.value,
       };
     }
-    return (tables: tables, droppedWorkspaces: dropped);
+    return (tables: tables, droppedRoots: dropped);
   }
 
   /// Forgets what this device advertised to [peerDeviceId].
@@ -302,14 +369,14 @@ class WorkspaceContentSync {
   /// [peerDeviceId] until the next publish. Called before the beat in which
   /// that peer may fetch, so a file the peer decides it needs is always one
   /// this device just advertised.
-  void publish(String peerDeviceId, List<WorkspaceContentSnapshot> snapshots) {
-    final served = <String, _ServedWorkspaceFile>{};
+  void publish(String peerDeviceId, List<SyncFileRootSnapshot> snapshots) {
+    final served = <String, _ServedFile>{};
     for (final snapshot in snapshots) {
       final root = snapshot.root;
       if (root == null || !snapshot.shared) continue;
       for (final entry in snapshot.index.files.entries) {
         final relPath = snapshot.index.paths[entry.key] ?? entry.key;
-        served[serveKey(snapshot.id, relPath)] = _ServedWorkspaceFile(
+        served[serveKey(snapshot.id, relPath)] = _ServedFile(
           file: File(p.joinAll([root.path, ...p.posix.split(relPath)])),
           stamp: entry.value,
         );
@@ -318,9 +385,8 @@ class WorkspaceContentSync {
     _served[peerDeviceId] = served;
   }
 
-  /// The file behind one advertised `(workspace, path)`, or null when this
-  /// device never advertised it — or advertised a version the file no longer
-  /// is.
+  /// The file behind one advertised `(root, path)`, or null when this device
+  /// never advertised it — or advertised a version the file no longer is.
   ///
   /// The stamp check is the whole integrity story of this route: the bytes a
   /// peer receives are the bytes whose size and mtime it was told, or they are
@@ -329,10 +395,10 @@ class WorkspaceContentSync {
   /// the new stamp has been advertised).
   Future<File?> serve({
     required String peerDeviceId,
-    required String workspaceId,
+    required String rootId,
     required String relPath,
   }) async {
-    final served = _served[peerDeviceId]?[serveKey(workspaceId, relPath)];
+    final served = _served[peerDeviceId]?[serveKey(rootId, relPath)];
     if (served == null) return null;
     try {
       final stat = await served.file.stat();
@@ -343,20 +409,18 @@ class WorkspaceContentSync {
       }
       return served.file;
     } catch (error) {
-      debugPrint(
-        'sync workspace: serving $workspaceId/$relPath failed: $error',
-      );
+      debugPrint('sync ${kind.wire}: serving $rootId/$relPath failed: $error');
       return null;
     }
   }
 
   // ---- one session's transfers ----
 
-  /// Plans and applies this device's half of the workspace content exchange.
+  /// Plans and applies this device's half of the file exchange for one kind.
   ///
   /// [mine] must be this device's snapshots as they stand for the session, and
-  /// [peerTables] the tables the peer advertised. A workspace either side did
-  /// not share produces no work at all.
+  /// [peerTables] the tables the peer advertised for the same kind. A root
+  /// either side did not share produces no work at all.
   ///
   /// [allowDeletes] is false when the peer's database was bulk-replaced since
   /// the last session (a restore): its absences then prove nothing, so a file
@@ -369,14 +433,14 @@ class WorkspaceContentSync {
   /// media-heavy workspace is thousands of files and can outlast the session's
   /// stall window; without a frame per file, that stretch is indistinguishable
   /// from a wedged beat and a sweep kills the session mid-landing.
-  Future<WorkspaceContentOutcome> applyIncoming({
+  Future<SyncFileOutcome> applyIncoming({
     required String myDeviceId,
     required String peerDeviceId,
-    required List<WorkspaceContentSnapshot> mine,
+    required List<SyncFileRootSnapshot> mine,
     required SyncWorkspaceFileTables peerTables,
     required Map<String, Map<String, SyncAgreedFile>> ledger,
     required bool allowDeletes,
-    WorkspaceFileFetcher? fetch,
+    SyncFileFetcher? fetch,
     bool Function()? cancelled,
     void Function(int done, int total, int bytes)? onProgress,
   }) async {
@@ -394,7 +458,7 @@ class WorkspaceContentSync {
     // this walk will attempt; discovered per workspace, it would grow under the
     // user as the walk moved on. Planning reads the snapshot, the peer's table
     // and the ledger — nothing it writes — so the split changes no decision.
-    final walks = <_WorkspaceWalk>[];
+    final walks = <_FileRootWalk>[];
     for (final snapshot in mine) {
       // One file is one commit (stage, then a rename), so this is the boundary a
       // cancelled beat may stop on. What is left unplanned stays in the ledger
@@ -417,12 +481,12 @@ class WorkspaceContentSync {
       // carry below keeps it) so turning it back on resumes from the same place
       // instead of re-downloading the lot.
       //
-      // One read per workspace is the choke point, not one per file:
+      // One read per root is the choke point, not one per file:
       // [acceptPushed] re-reads it for a file arriving over the other direction,
       // and `SyncDataPlane.deleteBusinessRow` for the folder a peer-driven row
       // deletion would take. Those are the only writes this face performs, and
-      // all three ask the same question from the store.
-      if ((await disabledWorkspaceIds()).contains(snapshot.id)) {
+      // all three ask the same question from the source.
+      if ((await source.disabledIds()).contains(snapshot.id)) {
         switchedOff++;
         continue;
       }
@@ -439,7 +503,7 @@ class WorkspaceContentSync {
         snapshot.index.paths,
       );
       walks.add(
-        _WorkspaceWalk(
+        _FileRootWalk(
           snapshot: snapshot,
           peerTable: peerFiles.files,
           baseline: baseline,
@@ -480,10 +544,10 @@ class WorkspaceContentSync {
 
     for (final walk in walks) {
       final snapshot = walk.snapshot;
-      // A workspace turned off while an earlier one's files were moving must
-      // still move nothing: the plan was fixed before the walk started, so the
-      // switch is asked again here, at the workspace's own turn.
-      if ((await disabledWorkspaceIds()).contains(snapshot.id)) {
+      // A root turned off while an earlier one's files were moving must still
+      // move nothing: the plan was fixed before the walk started, so the switch
+      // is asked again here, at the root's own turn.
+      if ((await source.disabledIds()).contains(snapshot.id)) {
         switchedOff++;
         continue;
       }
@@ -625,7 +689,7 @@ class WorkspaceContentSync {
     for (final snapshot in mine) {
       if (!snapshot.shared) omitted++;
     }
-    return WorkspaceContentOutcome(
+    return SyncFileOutcome(
       ledger: capWorkspaceLedger(next, maxEntries: maxLedgerEntries),
       filesLanded: filesLanded,
       bytesLanded: bytesLanded,
@@ -634,7 +698,7 @@ class WorkspaceContentSync {
       filesMissing: filesMissing,
       unlanded: unlanded,
       replacedUnlanded: replacedUnlanded,
-      workspacesOmitted: omitted,
+      rootsOmitted: omitted,
     );
   }
 
@@ -649,11 +713,11 @@ class WorkspaceContentSync {
   /// file, and two landing paths would be two places for a containment rule to
   /// drift.
   ///
-  /// The switch is re-read here rather than trusted from the push beat: a
-  /// workspace the user turns off mid-session must stop being written to, the
-  /// same way it stops being served.
+  /// The switch is re-read here rather than trusted from the push beat: a root
+  /// the user turns off mid-session must stop being written to, the same way it
+  /// stops being served.
   Future<WorkspaceFileStamp?> acceptPushed({
-    required String workspaceId,
+    required String rootId,
     required String relPath,
     required File staged,
     required WorkspaceFileStamp advertised,
@@ -662,14 +726,14 @@ class WorkspaceContentSync {
     required String peerDeviceId,
   }) async {
     try {
-      if ((await disabledWorkspaceIds()).contains(workspaceId)) {
+      if ((await source.disabledIds()).contains(rootId)) {
         debugPrint(
-          'sync workspace: refusing a push for $workspaceId/$relPath: the '
+          'sync ${kind.wire}: refusing a push for $rootId/$relPath: the '
           'switch is off',
         );
         return null;
       }
-      final root = await _resolveRootOrNull(workspaceId);
+      final root = await _resolveRootOrNull(rootId);
       if (root == null) return null;
       // A push names the peer's spelling. Locate this device's spelling for the
       // same canonical key *before* landing, so the rename cannot case-rename a
@@ -678,7 +742,7 @@ class WorkspaceContentSync {
       // change the name the user sees (#1161).
       final localPath = await _localSpelling(root, relPath);
       return (await land(
-        workspaceId: workspaceId,
+        rootId: rootId,
         root: root,
         relPath: workspacePathKey(relPath),
         localPath: localPath,
@@ -691,8 +755,7 @@ class WorkspaceContentSync {
       ))?.stamp;
     } catch (error) {
       debugPrint(
-        'sync workspace: landing the pushed $workspaceId/$relPath failed: '
-        '$error',
+        'sync ${kind.wire}: landing the pushed $rootId/$relPath failed: $error',
       );
       return null;
     }
@@ -757,10 +820,10 @@ class WorkspaceContentSync {
   /// (`RecycleRestoreOutcome.workspaceGone`), so preserving these files means not
   /// deleting them.
   Future<bool> holdsUnagreedContent(
-    String workspaceId,
+    String rootId,
     Map<String, SyncAgreedFile> agreed,
   ) async {
-    final root = await _resolveRootOrNull(workspaceId);
+    final root = await _resolveRootOrNull(rootId);
     if (root == null) return true;
     final rootPath = p.canonicalize(root.path);
     // The ledger is compared by the canonical identity; a checkpoint written
@@ -820,7 +883,7 @@ class WorkspaceContentSync {
       }
       return false;
     } catch (error) {
-      debugPrint('sync workspace $workspaceId: could not walk it: $error');
+      debugPrint('sync ${kind.wire} $rootId: could not walk it: $error');
       return true;
     }
   }
@@ -829,9 +892,10 @@ class WorkspaceContentSync {
   /// sync* owes the disk. The row is what the UI shows, so leaving the folder
   /// behind would make a deletion invisible in the app and very visible in a
   /// file manager.
-  Future<void> deleteContent(String workspaceId) async {
+  Future<void> deleteContent(String rootId) async {
     try {
-      final root = await resolveRoot(workspaceId);
+      final root = await _resolveRootOrNull(rootId);
+      if (root == null) return;
       if (await root.exists()) await root.delete(recursive: true);
       // The workspace's own directory holds nothing but that files root.
       final parent = root.parent;
@@ -840,34 +904,29 @@ class WorkspaceContentSync {
       }
     } catch (error) {
       debugPrint(
-        'sync workspace $workspaceId: deleting its files failed: $error',
+        'sync ${kind.wire} $rootId: deleting its files failed: $error',
       );
     }
   }
 
-  // ---- the panel's switch ----
+  // ---- a kind's own switch ----
 
-  Future<Set<String>> disabledWorkspaceIds() =>
-      store.readWorkspaceContentDisabled();
+  Future<Set<String>> disabledRootIds() => source.disabledIds();
 
-  /// Turns content sync for one workspace on or off. Returns whether the stored
-  /// choice changed. The workspace *row* is untouched by this either way: the
-  /// record always travels, because a row this device stops publishing would be
-  /// read by the peer as a deletion (see `planRowSync`'s `peerDeletes`).
+  /// Turns content sync for one root on or off. Returns whether the stored
+  /// choice changed — and false for a kind with no switch, which is the honest
+  /// answer ("nothing changed") rather than a refusal.
   ///
-  /// The change goes through the store's serialized mutation rather than a read
-  /// and a write here: the set is one file holding every workspace's choice, so
-  /// two toggles landing at once — the panel's switch and a session's own read
-  /// of the same file — must not be able to lose one of them. Turning one
-  /// workspace off also drops the table this device advertised for the peer that
-  /// just synced it: a switch flipped mid-session must not leave the old
+  /// The root's *record* is untouched by this either way: the record always
+  /// travels, because a row this device stops publishing would be read by the
+  /// peer as a deletion (see `planRowSync`'s `peerDeletes`). Only the files stop.
+  ///
+  /// Turning a root off also drops the table this device advertised for the peer
+  /// that just synced it: a switch flipped mid-session must not leave the old
   /// advertisement servable.
-  Future<bool> setEnabled(String workspaceId, bool enabled) async {
-    if (workspaceId.isEmpty) return false;
-    final changed = await store.mutateWorkspaceContentDisabled((disabled) {
-      if (enabled) return disabled.remove(workspaceId);
-      return disabled.add(workspaceId);
-    });
+  Future<bool> setEnabled(String rootId, bool enabled) async {
+    if (rootId.isEmpty) return false;
+    final changed = await source.setEnabled(rootId, enabled);
     if (changed && !enabled) {
       // The advertisement is per session, and this is the one caller that can
       // invalidate it while a session is still open.
@@ -878,13 +937,14 @@ class WorkspaceContentSync {
 
   // ---- internals ----
 
-  /// This workspace's files root, or null when the resolver refused (an
-  /// unwritable app data directory, a full disk, an id the sink rejects).
+  /// This root's files directory, or null when the source refused it (an id
+  /// that is not a single safe segment, no local record behind it, an
+  /// unwritable app data directory).
   Future<Directory?> _resolveRootOrNull(String id) async {
     try {
-      return await resolveRoot(id);
+      return await source.resolveRoot(id);
     } catch (error) {
-      debugPrint('sync workspace $id: could not resolve its root: $error');
+      debugPrint('sync ${kind.wire} $id: could not resolve its root: $error');
       return null;
     }
   }
@@ -907,7 +967,7 @@ class WorkspaceContentSync {
       final prior = paths[key];
       if (prior != null) {
         debugPrint(
-          'sync workspace $workspaceId: the peer advertises "$prior" and '
+          'sync ${kind.wire} $workspaceId: the peer advertises "$prior" and '
           '"${entry.key}", which are one path key on a case-insensitive '
           'filesystem; leaving that workspace alone this session',
         );
@@ -1050,12 +1110,12 @@ class WorkspaceContentSync {
   }
 
   Future<({WorkspaceFileStamp stamp, WorkspaceFileAction decided})?> _fetchOne({
-    required WorkspaceContentSnapshot snapshot,
+    required SyncFileRootSnapshot snapshot,
     required String relPath,
     required String peerPath,
     required String? localPath,
     required WorkspaceFileStamp advertised,
-    required WorkspaceFileFetcher? fetch,
+    required SyncFileFetcher? fetch,
     required SyncAgreedFile? agreed,
     required String myDeviceId,
     required String peerDeviceId,
@@ -1067,7 +1127,7 @@ class WorkspaceContentSync {
       // whose whole file direction was unreachable reads exactly like a peer
       // that refused every file.
       debugPrint(
-        'sync workspace ${snapshot.id}/$relPath: the peer could not be '
+        'sync ${kind.wire} ${snapshot.id}/$relPath: the peer could not be '
         'dialled back, so nothing can be fetched from it',
       );
       return null;
@@ -1079,7 +1139,7 @@ class WorkspaceContentSync {
       // The fetcher names the peer's file, by the spelling the peer advertised.
       await fetcher(snapshot.id, peerPath, temp);
       return await land(
-        workspaceId: snapshot.id,
+        rootId: snapshot.id,
         root: root,
         relPath: relPath,
         localPath: localPath,
@@ -1091,7 +1151,9 @@ class WorkspaceContentSync {
         peerDeviceId: peerDeviceId,
       );
     } catch (error) {
-      debugPrint('sync workspace file ${snapshot.id}/$relPath failed: $error');
+      debugPrint(
+        'sync ${kind.wire} file ${snapshot.id}/$relPath failed: $error',
+      );
       return null;
     } finally {
       try {
@@ -1100,9 +1162,9 @@ class WorkspaceContentSync {
     }
   }
 
-  /// Moves a staged file into the workspace, or returns null when it may not go
+  /// Moves a staged file into one root, or returns null when it may not go
   /// there. The one landing path: a fetched file and a pushed one differ only
-  /// in which side asked for the transfer.
+  /// in which side asked for the transfer, and every root kind uses it.
   ///
   /// The target is named by this device's spelling of the file, never by the
   /// canonical key and never by the peer's spelling when a file is already
@@ -1111,15 +1173,15 @@ class WorkspaceContentSync {
   /// spelling would be a case-only rename of a file that already exists), and
   /// [peerPath] is what to create when this device has no file at that identity.
   ///
-  /// Four gates, in order: the path must be a legal workspace-relative one, it
-  /// must join to a target inside the root, the directory it lands in must
-  /// *really* be inside the root (a symlinked directory in the tree would
-  /// otherwise redirect the write out of it), and the landed size must be the
-  /// advertised one. The mtime is then set from the peer's, best effort: it is
-  /// what the user sees in a file manager, and a filesystem that rounds it does
-  /// not break convergence because the ledger remembers both sides' stamps.
+  /// Four gates, in order: the path must be a legal root-relative one, it must
+  /// join to a target inside the root, the directory it lands in must *really*
+  /// be inside the root (a symlinked directory in the tree would otherwise
+  /// redirect the write out of it), and the landed size must be the advertised
+  /// one. The mtime is then set from the peer's, best effort: it is what the
+  /// user sees in a file manager, and a filesystem that rounds it does not break
+  /// convergence because the ledger remembers both sides' stamps.
   Future<({WorkspaceFileStamp stamp, WorkspaceFileAction decided})?> land({
-    required String workspaceId,
+    required String rootId,
     required Directory root,
     required String relPath,
     required String peerPath,
@@ -1133,7 +1195,7 @@ class WorkspaceContentSync {
     final targetRel = localPath ?? peerPath;
     final target = workspacePathWithin(root.path, targetRel);
     if (target == null) {
-      debugPrint('sync workspace: refusing an unsafe path "$targetRel"');
+      debugPrint('sync ${kind.wire}: refusing an unsafe path "$targetRel"');
       return null;
     }
     final file = File(target);
@@ -1154,7 +1216,8 @@ class WorkspaceContentSync {
       if (again != WorkspaceFileAction.peerSends &&
           again != WorkspaceFileAction.peerWins) {
         debugPrint(
-          'sync workspace: refusing to land "$targetRel" (plan path "$relPath"): '
+          'sync ${kind.wire}: refusing to land "$targetRel" (plan path '
+          '"$relPath"): '
           'it was written here '
           'since the plan was computed',
         );
@@ -1198,7 +1261,7 @@ class WorkspaceContentSync {
         // delete — the path is already free — so the `exists()` check is what
         // keeps the two cases apart rather than a second guess about the failure.
         final preserved = await recycle?.stageWorkspaceFile(
-          workspaceId: workspaceId,
+          workspaceId: rootId,
           relPath: targetRel,
           source: file,
           origin: RecycleOrigin.remote,
@@ -1239,7 +1302,7 @@ class WorkspaceContentSync {
   }
 
   Future<bool> _deleteOne(
-    WorkspaceContentSnapshot snapshot, {
+    SyncFileRootSnapshot snapshot, {
     required String relPath,
     required String? localPath,
     required SyncAgreedFile? agreed,
@@ -1336,50 +1399,40 @@ class WorkspaceContentSync {
     } catch (_) {}
   }
 
-  /// The identity of one `(workspace, path)` pair inside this class's served
-  /// table and inside the engine's per-session upload requests. One authority
-  /// because the two must agree exactly: a key that differed by a byte would
-  /// make a requested file unwritable.
-  static String serveKey(String workspaceId, String relPath) =>
-      '$workspaceId\u0000$relPath';
-
-  /// The workspace's display name from its row payload, falling back to the id
-  /// when the payload cannot be read: a half-written row must not blank the
-  /// panel's row for it.
-  static String _nameOf(String payload, {required String fallback}) {
-    try {
-      final workspace = Workspace.fromJson(
-        jsonDecode(payload) as Map<String, dynamic>,
-      );
-      return workspace.name.isEmpty ? fallback : workspace.name;
-    } catch (_) {
-      return fallback;
-    }
-  }
+  /// The identity of one `(kind, root, path)` inside this class's served table
+  /// and inside the engine's per-session upload requests. One authority because
+  /// the two must agree exactly: a key that differed by a byte would make a
+  /// requested file unwritable.
+  ///
+  /// The kind is part of the key because two kinds can spell the same root id
+  /// and path (an impossible workspace id is still a legal session id), and a
+  /// shared key would serve one root's file to the other root's request.
+  String serveKey(String rootId, String relPath) =>
+      '${kind.wire}\u0000$rootId\u0000$relPath';
 }
 
-/// One workspace's planned work, fixed before the walk starts.
+/// One root's planned work, fixed before the walk starts.
 ///
 /// The plan is what the progress denominator counts, so it is computed for
-/// every workspace first and executed second: a plan discovered per workspace
-/// would make the frame's total grow while the walk is already moving bytes.
-class _WorkspaceWalk {
-  const _WorkspaceWalk({
+/// every root first and executed second: a plan discovered per root would make
+/// the frame's total grow while the walk is already moving bytes.
+class _FileRootWalk {
+  const _FileRootWalk({
     required this.snapshot,
     required this.peerTable,
     required this.baseline,
     required this.plan,
   });
 
-  final WorkspaceContentSnapshot snapshot;
+  final SyncFileRootSnapshot snapshot;
   final Map<String, WorkspaceFileStamp> peerTable;
   final Map<String, SyncAgreedFile> baseline;
   final List<WorkspaceFilePlan> plan;
 }
 
 /// One file this device advertised to one peer, with the stamp it advertised.
-class _ServedWorkspaceFile {
-  const _ServedWorkspaceFile({required this.file, required this.stamp});
+class _ServedFile {
+  const _ServedFile({required this.file, required this.stamp});
 
   final File file;
   final WorkspaceFileStamp stamp;

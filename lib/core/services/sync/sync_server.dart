@@ -199,7 +199,7 @@ enum _Lane { ping, pair, read, write }
 /// Every route this listener serves. One row per route in [_classify], and the
 /// subject of [_route]'s exhaustive switch: adding a route is adding an arm
 /// there, and that arm cannot compile without a lane here.
-enum _Route { ping, pair, hello, subtrees, revoke, workspaceFile, blob }
+enum _Route { ping, pair, hello, subtrees, revoke, file, blob }
 
 /// HTTP server for sync, listening on a tailcat tunneled socket.
 ///
@@ -428,8 +428,8 @@ class SyncServer {
     if (path == '/sync/revoke') {
       return (_Route.revoke, method == 'POST' ? _Lane.write : _Lane.read);
     }
-    if (path == workspaceFilePath) {
-      return (_Route.workspaceFile, method == 'PUT' ? _Lane.write : _Lane.read);
+    if (path == filePath) {
+      return (_Route.file, method == 'PUT' ? _Lane.write : _Lane.read);
     }
     if (path.startsWith(blobPathPrefix)) {
       return (_Route.blob, method == 'PUT' ? _Lane.write : _Lane.read);
@@ -604,8 +604,8 @@ class SyncServer {
         await _handleSubtrees(request, peer, admission);
       case _Route.revoke:
         await _handleRevoke(request, peer, admission);
-      case _Route.workspaceFile:
-        await _handleWorkspaceFile(request, peer, admission);
+      case _Route.file:
+        await _handleFile(request, peer, admission);
       case _Route.blob:
         await _handleBlob(request, peer, admission);
     }
@@ -626,22 +626,21 @@ class SyncServer {
   /// Path prefix of the blob route: `/sync/blob/<sha256>`.
   static const blobPathPrefix = '/sync/blob/';
 
-  /// The workspace file route: one advertised `(workspace, relative path)` per
-  /// request, streamed back as bytes. A POST rather than a GET because the
-  /// request has a body (the pair) and a path that must not be squeezed into a
-  /// URL: workspace paths hold spaces, `#`, `%` and non-ASCII, and every one of
-  /// them would be an encoding question on one side and a decoding bug on the
-  /// other.
-  static const String workspaceFilePath = '/sync/wsfile';
+  /// The file route: one advertised `(root, relative path)` per request,
+  /// streamed back as bytes. A POST rather than a GET because the request has a
+  /// body (the pair) and a path that must not be squeezed into a URL: a file path
+  /// holds spaces, `#`, `%` and non-ASCII, and every one of them would be an
+  /// encoding question on one side and a decoding bug on the other.
+  static const String filePath = '/sync/wsfile';
 
   /// The push direction of the same route (slice 23): the initiator streams the
   /// bytes of one file this device asked for. The pair travels base64url in
-  /// headers — a workspace path holds spaces, `#`, `%` and non-ASCII, and base64
-  /// is the one form that needs no encoding decision on either side — and the
-  /// body is the raw file, so a large one streams through instead of being
-  /// buffered as JSON.
-  static const String workspaceIdHeader = 'x-sync-workspace';
-  static const String workspaceRelPathHeader = 'x-sync-path';
+  /// headers — a file path holds spaces, `#`, `%` and non-ASCII, and base64 is
+  /// the one form that needs no encoding decision on either side — and the body
+  /// is the raw file, so a large one streams through instead of being buffered
+  /// as JSON.
+  static const String fileRootHeader = 'x-sync-workspace';
+  static const String fileRelPathHeader = 'x-sync-path';
 
   /// The push direction of the blob route (slice 24). The hash travels in the
   /// path — it is the request's whole subject — and the entry's kind and key
@@ -846,13 +845,13 @@ class SyncServer {
   ///
   /// `PUT` is the other direction: the initiator pushing a file this device
   /// asked for, because it could not fetch it (slice 23).
-  Future<void> _handleWorkspaceFile(
+  Future<void> _handleFile(
     HttpRequest request,
     String peerDeviceId,
     SyncAdmission admission,
   ) async {
     if (request.method == 'PUT') {
-      await _receiveWorkspaceFile(request, peerDeviceId, admission);
+      await _receiveFile(request, peerDeviceId, admission);
       return;
     }
     if (request.method != 'POST') {
@@ -891,14 +890,14 @@ class SyncServer {
       request,
       file,
       admission: admission,
-      error: 'workspace_file_unavailable',
+      error: 'file_unavailable',
     );
   }
 
   /// Receives one pushed workspace file. The metadata is in the headers and the
   /// bytes are the body, so nothing is buffered and the declared length is what
   /// the handler checks the file against.
-  Future<void> _receiveWorkspaceFile(
+  Future<void> _receiveFile(
     HttpRequest request,
     String peerDeviceId,
     SyncAdmission admission,
@@ -910,8 +909,8 @@ class SyncServer {
       _safeRespond(request, HttpStatus.badRequest, {'error': 'unencoded_only'});
       return;
     }
-    final workspaceId = _decodedHeader(request, workspaceIdHeader);
-    final relPath = _decodedHeader(request, workspaceRelPathHeader);
+    final workspaceId = _decodedHeader(request, fileRootHeader);
+    final relPath = _decodedHeader(request, fileRelPathHeader);
     final size = request.contentLength;
     if (workspaceId == null ||
         workspaceId.isEmpty ||

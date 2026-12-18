@@ -340,6 +340,45 @@ void main() {
     expect(harness.service.startCalls, 2);
   });
 
+  test('opening the panel measures the cards it was opened to show', () async {
+    // The presence probe and the listener repair are one gesture, not two: a
+    // probe fired against a provider whose listener is still down measures
+    // nothing, and the panel then shows grey cards. The probe waits for
+    // [ensureListening] to finish.
+    final harness = SyncProviderHarness(
+      root: root,
+      label: 'panel-probe',
+      hasKeys: true,
+    );
+    await harness.setUp();
+    addTearDown(harness.dispose);
+    final peer = testPeerRecord(
+      deviceId: testDeviceId(21),
+      address: testTailcatAddress('panel'),
+    );
+    await harness.seedPeer(peer);
+    final server = await LoopbackPeerServer.start();
+    addTearDown(server.close);
+    harness.service.reach(peer.address, server.port);
+    await harness.provider.stop();
+    expect(harness.provider.started, isFalse);
+    expect(harness.provider.peerPath(peer.deviceId), isNull);
+    final probesBefore = harness.service.transport.probeCount;
+
+    harness.provider.panelOpened();
+
+    await waitUntil(
+      () async => harness.provider.peerPath(peer.deviceId) != null,
+      what: 'the panel measured the peer whose card it opened to show',
+    );
+    expect(
+      harness.service.transport.probeCount,
+      greaterThan(probesBefore),
+      reason: 'the probe ran, and it ran after the listener came up',
+    );
+    harness.provider.panelClosed();
+  });
+
   test('a store that could not be opened is opened again, not cached', () async {
     // The store is created once and shared, which is what keeps the MCP form and
     // a session on one write queue — but caching the *failure* would make one

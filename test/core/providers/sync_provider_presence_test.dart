@@ -6,8 +6,11 @@
 //   and it takes two consecutive misses to darken a dot that was green, because
 //   a tunnel that is still traversing NAT can lose one race.
 // * the path chip is the tunnel's own `discoPing` — direct or relayed and the
-//   round trip. A failed measurement clears the chip rather than leaving a
-//   stale figure on the card.
+//   round trip. A single failed measurement keeps the last reading while it is
+//   younger than its TTL (`kSyncPathReadingTtl`): a tunnel that loses one
+//   `discoPing` while it re-traverses NAT is not a different path, and a chip
+//   that blinks away every ten seconds reads as "no path at all". Past the TTL
+//   it is dropped, because a figure that old is not a current figure either.
 //
 // The peers are seeded into the store instead of being paired, because pairing
 // is covered by its own file: here the subject is what a tick does with a peer
@@ -17,6 +20,7 @@ import 'dart:io';
 
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/sync_admission.dart';
+import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
@@ -94,19 +98,32 @@ void main() {
   });
 
   test(
-    'a path that could not be measured clears the chip, not the dot',
+    'a failed path probe keeps the last reading until it outlives its TTL',
     () async {
+      var clock = DateTime(2026, 12, 10, 9);
+      harness.now = () => clock;
       await harness.provider.refreshPresence();
       expect(harness.provider.peerPath(peer.deviceId), isNotNull);
 
       // The ping still answers; only the tunnel's own measurement fails.
       harness.service.transport.probeError = StateError('no path');
-      await harness.provider.refreshPresence();
 
+      clock = clock.add(kSyncPathReadingTtl - const Duration(seconds: 5));
+      await harness.provider.refreshPresence();
+      expect(
+        harness.provider.peerPath(peer.deviceId),
+        isNotNull,
+        reason:
+            'one lost measurement inside the TTL is not a different path — '
+            'the chip keeps the reading it had',
+      );
+
+      clock = clock.add(const Duration(seconds: 10));
+      await harness.provider.refreshPresence();
       expect(
         harness.provider.peerPath(peer.deviceId),
         isNull,
-        reason: 'a figure that could not be measured is not a current figure',
+        reason: 'a reading past its TTL is a stale figure, not a current one',
       );
       expect(
         harness.provider.isPeerOnline(peer.deviceId),
@@ -161,7 +178,12 @@ void main() {
       harness.provider.peerPresenceSource(peer.deviceId),
       PresenceSource.unknown,
     );
-    expect(harness.provider.peerPath(peer.deviceId), isNull);
+    expect(
+      harness.provider.peerPath(peer.deviceId),
+      isNotNull,
+      reason:
+          'the dot has its own rule; the chip keeps a reading inside its TTL',
+    );
   });
 
   test('a peer mid-session is not probed', () async {
@@ -208,6 +230,50 @@ void main() {
 
     expect(harness.service.transport.probeCount, before);
   });
+
+  test(
+    'an answered session measures the path at once, not on the next tick',
+    () async {
+      // The answering side starts nothing, so the presence tick is its only
+      // clock — and the tick is ten seconds away. A session that just exchanged
+      // bytes with the peer is the strongest moment there is to measure the path
+      // it crossed on, so the session's own end files the verdict *and* kicks
+      // the probe; waiting for the tick left the chip blank right after a sync.
+      final answering = SyncProviderHarness(
+        root: root,
+        label: 'answering',
+        autoStart: false,
+      );
+      final dialing = SyncProviderHarness(
+        root: root,
+        label: 'dialing',
+        autoStart: false,
+      );
+      await answering.setUp();
+      await dialing.setUp();
+      addTearDown(answering.dispose);
+      addTearDown(dialing.dispose);
+      await answering.provider.ensureListening();
+      await dialing.provider.ensureListening();
+      answering.connect(dialing);
+
+      final pin = answering.provider.openPairing()!;
+      final outcome = await dialing.provider.pairWithAddress(
+        address: answering.service.address!,
+        pin: pin,
+      );
+      expect(outcome.success, isTrue, reason: outcome.errorDetail ?? '');
+      final dialingId = dialing.provider.deviceId!;
+
+      // The pairing kicks the first round; when it ends, the answering side must
+      // already be measuring — well inside one presence tick.
+      await waitUntil(
+        () async => answering.provider.peerPath(dialingId) != null,
+        timeout: const Duration(seconds: 5),
+        what: 'the answering side measured the path when its session ended',
+      );
+    },
+  );
 
   test('unpairing a peer takes its dot and path with it', () async {
     await harness.provider.refreshPresence();

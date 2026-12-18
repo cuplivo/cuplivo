@@ -97,6 +97,50 @@ bool syncSessionStalled({
   required Duration window,
 }) => now.difference(lastActivityAt) > window;
 
+/// How long a cancelled session (or a stopped initiator round) may take to
+/// unwind before it is written off regardless of a beat still in flight.
+///
+/// Cancelling is local: the session ends where the user asked, and the beat it
+/// was inside is left to notice and abandon its own work. This is the backstop
+/// for the beat that cannot notice — a handler inside a transaction, a queue
+/// behind it, a socket that never returns. Past this window the session and the
+/// round are reaped and their progress entry is released, so one unwinding
+/// request cannot hold the pair's single-flight lock for the rest of the
+/// launch.
+///
+/// Thirty seconds: longer than an apply inside one transaction needs to finish
+/// and short enough that the user's next attempt does not look hung. It is
+/// deliberately shorter than the idle window ([SyncEngine.kSessionIdleTtl]), so
+/// a cancel is never the slower of the two ways to end a session.
+const Duration kSyncCancelGrace = Duration(seconds: 30);
+
+/// Whether something cancelled at [stoppedAt] has outlived
+/// [kSyncCancelGrace] at [now].
+///
+/// One predicate for both reapers — the answering side's session and the
+/// initiator's round — because they are the same deadline read of the same
+/// state: "the user stopped this, and it still has not unwound".
+bool syncCancelGraceExpired({
+  required DateTime stoppedAt,
+  required DateTime now,
+  Duration grace = kSyncCancelGrace,
+}) => now.difference(stoppedAt) > grace;
+
+/// How long a measured tunnel path stays on the peer card after a probe that
+/// could not measure it.
+///
+/// The path chip is a live reading, never persisted, and the tunnel can lose a
+/// single `discoPing` while it re-traverses NAT — the same reason the online dot
+/// forgives one ping miss. A chip that disappears on the first miss and returns
+/// on the next tick reads as "there is no path", which is a different and wrong
+/// statement. Past this window the reading is dropped: an old figure is not a
+/// current one either, and the card should say it does not know.
+///
+/// Forty-five seconds — a few presence ticks ([presenceRefreshInterval]), so a
+/// transient miss is invisible and a peer that has genuinely gone dark loses its
+/// chip inside a minute.
+const Duration kSyncPathReadingTtl = Duration(seconds: 45);
+
 /// How many blobs one push acknowledgement may ask the initiator to push
 /// (slice 24).
 ///

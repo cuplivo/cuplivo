@@ -183,4 +183,62 @@ void main() {
       },
     );
   });
+
+  group('cancelling', () {
+    test('the cancel grace is short and positive', () {
+      // A user who cancelled is not a session that stalled: they asked, the
+      // session ends locally, and this bound is only for the beat that cannot
+      // notice. Anything near the idle window would put the stuck card back.
+      expect(kSyncCancelGrace, greaterThan(Duration.zero));
+      expect(
+        kSyncCancelGrace,
+        lessThanOrEqualTo(const Duration(minutes: 1)),
+        reason: 'a cancel must not wait like an abandoned session',
+      );
+    });
+
+    test('the grace expires after it, not at it', () {
+      final t0 = DateTime(2026, 12, 10, 9);
+      expect(
+        syncCancelGraceExpired(stoppedAt: t0, now: t0.add(kSyncCancelGrace)),
+        isFalse,
+        reason: 'the last instant of the grace is still inside it',
+      );
+      expect(
+        syncCancelGraceExpired(
+          stoppedAt: t0,
+          now: t0.add(kSyncCancelGrace).add(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+      // The predicate takes the grace so a caller cannot silently restate it.
+      expect(
+        syncCancelGraceExpired(
+          stoppedAt: t0,
+          now: t0.add(const Duration(seconds: 2)),
+          grace: const Duration(seconds: 1),
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('path readings', () {
+    test('a reading is forgiven for several presence ticks', () {
+      // One lost `discoPing` is the same kind of event as one lost ping, which
+      // the online dot forgives; the chip keeps the reading across a few ticks
+      // and stops being a claim about the present inside a minute or two.
+      expect(kSyncPathReadingTtl, greaterThan(Duration.zero));
+      expect(
+        kSyncPathReadingTtl,
+        greaterThanOrEqualTo(const Duration(seconds: 30)),
+        reason: 'a transient miss must not blink the chip away',
+      );
+      expect(
+        kSyncPathReadingTtl,
+        lessThanOrEqualTo(const Duration(minutes: 2)),
+        reason: 'an old figure is not a current one either',
+      );
+    });
+  });
 }

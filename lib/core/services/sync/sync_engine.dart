@@ -743,6 +743,7 @@ class SyncEngine implements SyncServerHandler {
     // what was acknowledged; an answered session is dropped, which the peer
     // reads as the pairing going away.
     await cancelSession(deviceId);
+    forgetPeer(deviceId);
     final peer = await store.findPeer(deviceId);
     if (peer != null) {
       unawaited(client.revoke(peer: peer).catchError((_) {}));
@@ -770,9 +771,37 @@ class SyncEngine implements SyncServerHandler {
     // session finds it too and revokes again.
     admission.check();
     await cancelSession(peerDeviceId);
+    forgetPeer(peerDeviceId);
     dataPlane.clearWorkspacePublication(peerDeviceId);
     await store.deletePeer(peerDeviceId);
     server.forgetPeer(peerDeviceId);
+    onStateChanged();
+  }
+
+  /// Drops every fact this engine still holds about [deviceId].
+  ///
+  /// A pairing can end while a session or a round for it is still unwinding,
+  /// and those are keyed by the device id — which a re-pair does **not** change.
+  /// Leaving them behind is how the new pairing inherits the old one's state: a
+  /// progress entry nobody owns is the provider's `busyDeviceIds`, so the card
+  /// spins and the button stays disabled until the app is restarted, and a
+  /// tombstone sends the new session's first beat to `session_cancelled`.
+  ///
+  /// Called by [unpair] and [handleRevoke] once the session has been cancelled
+  /// and before the record is deleted. A live answered session is ended through
+  /// [_endSession] rather than discarded, so its log line and its counters are
+  /// not lost; everything else is dropped outright, because a pairing that no
+  /// longer exists owns no state.
+  void forgetPeer(String deviceId) {
+    final session = _sessions[deviceId];
+    if (session != null) {
+      _endSession(deviceId, session, cancelled: true, summary: 'cancelled');
+    }
+    _sessions.remove(deviceId);
+    _initiatorRounds.remove(deviceId);
+    _progressOwners.remove(deviceId);
+    sessionProgress.remove(deviceId);
+    _cancelledPeers.remove(deviceId);
     onStateChanged();
   }
 
@@ -810,7 +839,7 @@ class SyncEngine implements SyncServerHandler {
         peer: peer,
       );
     }
-    final round = _InitiatorRound(startedAt: now());
+    final round = _InitiatorRound(startedAt: now(), now: now);
     // Taken before the first await: Dart's single isolate makes the insertion
     // the whole lock, so a hello arriving during the dial either finds this
     // round or finds nothing.
@@ -972,12 +1001,15 @@ class SyncEngine implements SyncServerHandler {
   /// say "cancelling" during the short unwind.
   ///
   /// The answering half has no round to flag — the peer drives the beats — so it
-  /// is marked instead: no new beat is accepted, the beat already in flight
-  /// finishes (an apply inside a transaction is not interruptible), and the
-  /// session is finalized the moment the last beat ends. The peer's next beat
-  /// is answered `sync_session_cancelled`, which it reports as cancelled rather
-  /// than as a failure — the whole reason this side keeps a short-lived
-  /// tombstone after the session is gone.
+  /// is ended here, locally, in this call. Cancelling is not a verdict about the
+  /// peer and does not wait for it: the session is written off, its progress
+  /// entry is released (that entry *is* the card's "cancelling" line) and its
+  /// tombstone is left so the peer's next beat is answered
+  /// `sync_session_cancelled` — which it reports as cancelled rather than as a
+  /// failure. The beat that was in flight keeps running against a dead session;
+  /// it cannot be interrupted inside a transaction, and every frame it publishes
+  /// afterwards is dropped by ownership ([_setProgress]) while its commit points
+  /// refuse to run ([_ResponderSession.cancelling]).
   Future<bool> cancelSession(String deviceId) async {
     // The live session first, then this device's round. A round the peer's hello
     // superseded can still sit in [_initiatorRounds] for the few milliseconds
@@ -989,10 +1021,11 @@ class SyncEngine implements SyncServerHandler {
     if (session != null) {
       if (session.cancelling) return true;
       session.cancelling = true;
-      _markCancelling(deviceId);
-      if (session.beatsInFlight == 0) {
-        await _finalizeCancelledSession(deviceId, session);
-      }
+      session.cancellingSince = now();
+      // Not "until the last beat ends": a beat inside an apply can run for as
+      // long as the peer keeps one transaction open, and the user's cancel is
+      // not about that beat. See [_endSession].
+      await _finalizeCancelledSession(deviceId, session);
       return true;
     }
     final round = _initiatorRounds[deviceId];
@@ -1006,39 +1039,85 @@ class SyncEngine implements SyncServerHandler {
 
   /// Ends an answering session the user cancelled and records it.
   ///
-  /// Called either immediately (nothing is running) or from [_endBeat] when the
-  /// last beat unwinds. The report has the same shape a finished session writes,
-  /// with `cancelled` set: the card says what the user did, not that the peer
-  /// failed. The tombstone stays for a short window so the peer's next beat is
-  /// told *why* it is refused.
+  /// Called from [cancelSession] in the same call, not from the beat that was in
+  /// flight. The report has the same shape a finished session writes, with
+  /// `cancelled` set: the card says what the user did, not that the peer failed.
+  /// The tombstone stays for a short window so the peer's next beat is told
+  /// *why* it is refused.
   Future<void> _finalizeCancelledSession(
     String deviceId,
     _ResponderSession session,
   ) async {
-    if (!identical(_sessions[deviceId], session)) return;
-    _forgetSession(session);
-    _cancelledPeers[deviceId] = now();
-    onStateChanged();
-    final report = _report(
+    final report = _endSession(
+      deviceId,
+      session,
       cancelled: true,
-      sent: 0,
-      received: session.outcomes.length,
-      outcomes: session.outcomes.values,
-      deferred: session.outcomes.values.where((out) => out.deferred).length,
-      deletedLocally: 0,
-      business: session.pushedBusiness,
-      receivedBusiness: session.receivedBusiness,
-      appliedBusiness: session.businessOutcome,
-      blobPull: session.blobPull,
-      workspace: session.workspaceOutcome,
-      workspacePushed: session.pushedFiles,
-      workspacePushedBytes: session.pushedBytes,
-      workspaceMissesRepaired: session.pushedFiles,
-      workspaceReplacements: session.pushedReplacements,
-      clockSkewMs: session.clockSkewMs,
+      summary: 'cancelled',
     );
-    _closeSessionLog(session, report);
+    if (report == null) return;
     await _finish(report, peer: await store.findPeer(deviceId));
+  }
+
+  /// The one place an answering session ends: a cancel, a sweep, and the
+  /// unpair that clears a pairing all leave through this door.
+  ///
+  /// It writes the terminal report, removes the session and *its own* progress
+  /// entry (by identity — a newer session for the same peer keeps its entry),
+  /// closes the log line, and leaves the cancelled-peer tombstone when the user
+  /// is the reason. One `onStateChanged` follows, because the card's "syncing"
+  /// line and its disabled button are both derived from those two maps.
+  ///
+  /// [cancelled] decides the report: a user stop keeps the counters the session
+  /// actually reached, while a swept session proved nothing and says [summary]
+  /// with a timeout. The tombstone is likewise only for a cancel — that is the
+  /// verdict the peer's next beat has to hear.
+  ///
+  /// Returns the report it wrote, or null when this session had already ended
+  /// ([_ResponderSession.ended]). A beat that unwinds after its session was
+  /// cancelled therefore produces no second report, and a reaped session is not
+  /// ended twice by the two reapers that can reach it in one sweep.
+  SyncSessionReport? _endSession(
+    String deviceId,
+    _ResponderSession session, {
+    required bool cancelled,
+    required String summary,
+  }) {
+    if (session.ended) return null;
+    session.ended = true;
+    final report = cancelled
+        ? _report(
+            cancelled: true,
+            sent: 0,
+            received: session.outcomes.length,
+            outcomes: session.outcomes.values,
+            deferred: session.outcomes.values
+                .where((out) => out.deferred)
+                .length,
+            deletedLocally: 0,
+            business: session.pushedBusiness,
+            receivedBusiness: session.receivedBusiness,
+            appliedBusiness: session.businessOutcome,
+            blobPull: session.blobPull,
+            workspace: session.workspaceOutcome,
+            workspacePushed: session.pushedFiles,
+            workspacePushedBytes: session.pushedBytes,
+            workspaceMissesRepaired: session.pushedFiles,
+            workspaceReplacements: session.pushedReplacements,
+            clockSkewMs: session.clockSkewMs,
+          )
+        : SyncSessionReport(
+            success: false,
+            summary: summary,
+            failure: SyncFailureReason.timeout,
+          );
+    if (identical(_sessions[deviceId], session)) {
+      _sessions.remove(deviceId);
+    }
+    _releaseProgress(deviceId, session);
+    _closeSessionLog(session, report);
+    if (cancelled) _cancelledPeers[deviceId] = now();
+    onStateChanged();
+    return report;
   }
 
   /// The session a beat belongs to, or the refusal that says why it has none.
@@ -5236,7 +5315,14 @@ class SyncEngine implements SyncServerHandler {
 
   /// Drops the responder sessions that cannot be running any more.
   ///
-  /// Three rules, three states, and they must not be confused with each other:
+  /// Four rules, four states, and they must not be confused with each other:
+  ///
+  /// * [_dropCancellingSessions] — the user cancelled the session and it still
+  ///   has not unwound after [kSyncCancelGrace]. Unlike every other rule this one
+  ///   does **not** spare a beat in flight: the cancel already wrote the session
+  ///   off locally, and the beat is only the request that has not noticed yet.
+  ///   The grace is what keeps that from killing a beat inside a transaction
+  ///   that is legitimately finishing.
   ///
   /// * [_dropIdleSessions] — nothing has happened on this session for
   ///   [kSessionIdleTtl]. The clock starts at the peer's last beat, so a session
@@ -5262,6 +5348,12 @@ class SyncEngine implements SyncServerHandler {
   ///   yielding its own dial which the peer never came back to drive, after the
   ///   short [yieldedSessionTtl].
   ///
+  /// A stopped initiator round is reaped on the same deadline by
+  /// [_dropExpiredRounds]: an entry in [_initiatorRounds] is the pair's
+  /// single-flight lock, and its own `finally` is the only thing that used to
+  /// release it. A round whose socket never returns held the pair for the rest
+  /// of the launch.
+  ///
   /// The idle rule used to be the only one and was keyed on `startedAt`, which
   /// is why a twenty-minute first sync was swept out from under its own beat.
   /// Called from the top of [handleHello] and, more importantly, from the top of
@@ -5272,9 +5364,11 @@ class SyncEngine implements SyncServerHandler {
   /// "syncing" on the tick after the session actually ended.
   void _sweepSessions() {
     final before = Map<String, _ResponderSession>.of(_sessions);
+    _dropCancellingSessions();
     _dropIdleSessions();
     _dropStalledSessions();
     _dropAbandonedYieldedSessions();
+    _dropExpiredRounds();
     _assertSessionInvariants();
     final dropped = <String, _ResponderSession>{
       for (final entry in before.entries)
@@ -5286,21 +5380,17 @@ class SyncEngine implements SyncServerHandler {
       // release by identity, so a newer session for the same peer — or a round
       // still owning the key — keeps its entry. The beat still running for the
       // dropped session will publish more frames; they are dropped at
-      // [_setProgress] because the owner is gone.
+      // [_setProgress] because the owner is gone. A session the user had already
+      // cancelled ends as a cancellation, with its counters, exactly as the
+      // cancel itself would have ended it.
       for (final entry in dropped.entries) {
-        // A swept session still gets an ended line: it was not a crash, and a
-        // started-only record is reserved for a process that died.
-        _closeSessionLog(
+        _endSession(
+          entry.key,
           entry.value,
-          const SyncSessionReport(
-            success: false,
-            summary: 'stalled',
-            failure: SyncFailureReason.timeout,
-          ),
+          cancelled: entry.value.cancelling,
+          summary: 'stalled',
         );
-        _releaseProgress(entry.key, entry.value);
       }
-      onStateChanged();
     }
     // A cancelled-session tombstone nobody came back for is just stale state:
     // the peer either started a new session (which clears it) or is gone.
@@ -5310,6 +5400,22 @@ class SyncEngine implements SyncServerHandler {
 
   /// Runs the session sweep. Called by the provider's presence tick.
   void sweepSessions() => _sweepSessions();
+
+  /// Drops a session the user cancelled that has still not unwound.
+  ///
+  /// The one rule that ignores [_ResponderSession.beatsInFlight]: a cancel is
+  /// local, and the beat it left behind is a request that has not noticed, not
+  /// evidence the session is alive. Without this, a peer that keeps one apply
+  /// transaction open holds the pair's slot (and the card's busy line) for as
+  /// long as it likes.
+  void _dropCancellingSessions() {
+    final now = this.now();
+    _sessions.removeWhere((_, session) {
+      final since = session.cancellingSince;
+      if (since == null) return false;
+      return syncCancelGraceExpired(stoppedAt: since, now: now);
+    });
+  }
 
   void _dropIdleSessions() {
     final now = this.now();
@@ -5346,6 +5452,52 @@ class SyncEngine implements SyncServerHandler {
           session.lastBeatAt == null &&
           now.difference(session.startedAt) > yieldedSessionTtl;
     });
+  }
+
+  /// Reaps a stopped initiator round that has outlived [kSyncCancelGrace].
+  ///
+  /// A round is the pair's single-flight lock until its own body returns, and
+  /// the body is what removes it. A round stopped by the user — or by the peer's
+  /// hello, or by the stall backstop — normally returns within milliseconds;
+  /// one that is waiting on a socket nobody closes was never removed by
+  /// anything else, and every later round for that peer was refused `busy`.
+  ///
+  /// The report is the one the round's own exit would have written, so the log
+  /// and the card agree whichever of the two got there first (the round's own
+  /// `finish` sees a cleared trace and writes nothing).
+  void _dropExpiredRounds() {
+    final now = this.now();
+    final reaped = <String, _InitiatorRound>{};
+    _initiatorRounds.removeWhere((deviceId, round) {
+      final stoppedAt = round.stoppedAt;
+      if (stoppedAt == null) return false;
+      if (!syncCancelGraceExpired(stoppedAt: stoppedAt, now: now)) return false;
+      reaped[deviceId] = round;
+      return true;
+    });
+    for (final entry in reaped.entries) {
+      final round = entry.value;
+      round.session?.close();
+      switch (round.stop) {
+        case _RoundStop.cancelled:
+          _closeSessionLog(round, _cancelledInitiatorReport(round));
+        case _RoundStop.expired:
+          _closeSessionLog(
+            round,
+            const SyncSessionReport(
+              success: false,
+              summary: 'timeout',
+              failure: SyncFailureReason.timeout,
+            ),
+          );
+        // A superseded round never became a session and records nothing, just
+        // as its own exit would have.
+        case _RoundStop.superseded || _RoundStop.running:
+          break;
+      }
+      _releaseProgress(entry.key, round);
+      onStateChanged();
+    }
   }
 
   /// Debug-only: the facts every session in [_sessions] has to satisfy,
@@ -5401,6 +5553,12 @@ class SyncEngine implements SyncServerHandler {
       }
       for (final entry in _initiatorRounds.entries) {
         if (_sessions.containsKey(entry.key)) continue;
+        // A round that has already stopped no longer publishes: its frames are
+        // dropped at [_setProgress], and a cancel may legitimately have taken
+        // the entry with the answered session that superseded it while this
+        // round is still unwinding. The invariant is about which session owns
+        // the key, and a stopped round claims nothing.
+        if (entry.value.cancelled) continue;
         assert(
           identical(_progressOwners[entry.key], entry.value),
           'a round without an answered session owns its peer\'s progress entry',
@@ -5439,8 +5597,9 @@ class SyncEngine implements SyncServerHandler {
     session.beatsInFlight--;
     session.lastBeatAt = now();
     _assertSessionInvariants();
-    // The cancel waits for the beat it cannot interrupt. This is where that
-    // wait ends: the session is written off now, not by a timer somewhere else.
+    // The cancel no longer waits for this beat ([cancelSession] ends the session
+    // itself), so this branch is the backstop: a session marked cancelling
+    // without having been ended is written off as its last beat unwinds.
     if (session.cancelling && session.beatsInFlight == 0) {
       unawaited(
         _finalizeCancelledSessionInBackground(
@@ -5658,9 +5817,30 @@ class _ResponderSession extends _ProgressOwner {
   /// alive to drive it — see [SyncEngine.kYieldedSessionTtl].
   final bool yielded;
 
-  /// The user stopped this session: no new beat is accepted, the one in flight
-  /// finishes, and the session is finalized when the last beat ends.
+  /// The user stopped this session: no new beat is accepted, no body this
+  /// session advertised is written, and the session itself is written off by
+  /// [SyncEngine._endSession]. A beat already running keeps running against a
+  /// dead session — it holds its own reference and cannot be interrupted inside
+  /// a transaction — and its late frames are dropped at [SyncEngine._setProgress].
+  ///
+  /// The checks that read this flag are the ones where a cancelled beat could
+  /// still commit something: before the checkpoint write, before a report, and
+  /// at both put routes.
   bool cancelling = false;
+
+  /// When the user stopped this session, or null while they have not. The
+  /// deadline [SyncEngine._dropCancellingSessions] reads, so a cancel that
+  /// cannot unwind is reaped rather than holding the pair for ever.
+  DateTime? cancellingSince;
+
+  /// Whether this session has already been written off by
+  /// [SyncEngine._endSession].
+  ///
+  /// A cancel, a sweep and a beat's own unwind can all reach the end of the same
+  /// session. This is what makes the terminal report, the log line and the
+  /// tombstone happen once; the map lookup is not enough, because the sweep
+  /// drops its sessions before it ends them. [SyncEngine._endSession] reads it.
+  bool ended = false;
 
   @override
   bool get progressCancelling => cancelling;
@@ -5971,7 +6151,12 @@ class _InitiatorProgress {
 }
 
 class _InitiatorRound extends _ProgressOwner {
-  _InitiatorRound({required super.startedAt});
+  _InitiatorRound({required super.startedAt, required this.now});
+
+  /// The engine's clock. The stop deadline is measured by the same clock the
+  /// sweep that compares against it reads, so a test can move time instead of
+  /// waiting it out.
+  final DateTime Function() now;
 
   /// What the round has proved so far, for the report a stop needs while the
   /// body is still unwinding (see [_InitiatorProgress]).
@@ -5980,6 +6165,14 @@ class _InitiatorRound extends _ProgressOwner {
   bool answered = false;
 
   _RoundStop stop = _RoundStop.running;
+
+  /// When this round was stopped — by the user, by the peer's hello, or by the
+  /// stall backstop — or null while it is still running.
+  ///
+  /// The deadline [SyncEngine._dropExpiredRounds] reads: a stopped round is
+  /// supposed to unwind at its next await, and one that never does is holding
+  /// the pair's single-flight lock for nothing.
+  DateTime? stoppedAt;
 
   /// Whether the round must stop at its next await, whatever the reason. The
   /// body's checks read this; which reason it was is [stop]'s answer, and only
@@ -6012,6 +6205,7 @@ class _InitiatorRound extends _ProgressOwner {
     // cancelled must not turn a cancel into a failure.
     if (stop != _RoundStop.running) return;
     stop = reason;
+    stoppedAt = now();
     final open = session;
     session = null;
     open?.close();

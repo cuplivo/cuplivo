@@ -10,6 +10,7 @@ import 'package:Cuplivo/core/services/sync/workspace_content_index.dart';
 import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 /// The workspace content plane's own half of the story: what it advertises,
 /// what it serves, where a landed file may go, and what the ledger records.
@@ -269,6 +270,51 @@ void main() {
       expect(outcome.workspacesOmitted, 1);
     });
 
+    test(
+      'the table advertises the spelling on disk, not the folded key',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'Bank/C001.md', 'x');
+
+        final snapshot = (await content.snapshots()).single;
+
+        expect(snapshot.index.files.keys, ['bank/c001.md']);
+        expect(snapshot.index.paths['bank/c001.md'], 'Bank/C001.md');
+        expect(
+          content.tablesOf([snapshot]).tables['w1']!.keys,
+          ['Bank/C001.md'],
+          reason: 'the wire carries the real name; only the identity is folded',
+        );
+      },
+    );
+
+    test(
+      'a tree holding both spellings of one file is not advertised',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'A.md', 'upper');
+        if (File('${root.path}/workspaces/w1/files/a.md').existsSync()) {
+          markTestSkipped(
+            'this volume folds case, so A.md and a.md are one file',
+          );
+          return;
+        }
+        await putFile('w1', 'a.md', 'lower');
+
+        final snapshot = (await content.snapshots()).single;
+
+        expect(snapshot.index.incomplete, isTrue);
+        expect(snapshot.shared, isFalse);
+        expect(
+          content.tablesOf([snapshot]).tables,
+          isEmpty,
+          reason:
+              'a table would name one spelling and tell the peer the other was '
+              'deleted',
+        );
+      },
+    );
+
     test('an id that is a path never reaches the resolver', () async {
       // Defence in depth on top of the row filter: even a row written straight
       // to the store (bypassing the wire's own guard) never gets a root
@@ -497,6 +543,33 @@ void main() {
         isNull,
       );
     });
+
+    test(
+      'a file is served under the spelling it was advertised with',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'Bank/C001.md', 'x');
+        content.publish('peer-1', await content.snapshots());
+
+        final served = await content.serve(
+          peerDeviceId: 'peer-1',
+          workspaceId: 'w1',
+          relPath: 'Bank/C001.md',
+        );
+
+        expect(served, isNotNull);
+        expect(await served!.readAsString(), 'x');
+        expect(
+          await content.serve(
+            peerDeviceId: 'peer-1',
+            workspaceId: 'w1',
+            relPath: 'bank/c001.md',
+          ),
+          isNull,
+          reason: 'only the advertised spelling names a servable file',
+        );
+      },
+    );
   });
 
   group('applyIncoming', () {
@@ -763,6 +836,143 @@ void main() {
     );
   });
 
+  // One file, two spellings: the case fold is the identity the plan and the
+  // ledger use, and the spelling is only ever a fact about one disk (#1161).
+  group('one file, two spellings', () {
+    test(
+      'a fetch named by the peer spelling lands in the file already here',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'c001.md', 'mine', mtimeMs: 1000);
+        final requested = <String>[];
+
+        final outcome = await content.applyIncoming(
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+          mine: await content.snapshots(),
+          peerTables: const {
+            'w1': {'C001.md': WorkspaceFileStamp(size: 6, mtimeMs: 2000)},
+          },
+          ledger: const {},
+          allowDeletes: true,
+          fetch: (workspaceId, relPath, destination) async {
+            requested.add(relPath);
+            await destination.writeAsString('theirs', flush: true);
+            return 6;
+          },
+        );
+
+        expect(requested, [
+          'C001.md',
+        ], reason: 'the request names the peer\'s real file');
+        expect(outcome.filesLanded, 1);
+        expect(await workspaceFile('w1', 'c001.md').readAsString(), 'theirs');
+        expect(
+          Directory(
+            '${root.path}/workspaces/w1/files',
+          ).listSync().map((entity) => p.basename(entity.path)),
+          ['c001.md'],
+          reason: 'no case-only rename: the file that was here keeps its name',
+        );
+        expect(outcome.ledger['w1']!.keys, [
+          'c001.md',
+        ], reason: 'the ledger records the identity, not the spelling');
+      },
+    );
+
+    test('a legacy ledger key still authorises the deletion', () async {
+      await putWorkspace('w1');
+      await putFile('w1', 'c001.md', 'x', mtimeMs: 5000);
+      final snapshots = await content.snapshots();
+      final mine = snapshots.single.index.files['c001.md']!;
+
+      final outcome = await content.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: snapshots,
+        // The peer shares the workspace and holds no files: that emptiness is
+        // what makes this walk's plan a deletion rather than "no opinion".
+        peerTables: const {'w1': <String, WorkspaceFileStamp>{}},
+        // A checkpoint written before the identity existed, under the other
+        // spelling. Folding it is what lets the delete be recognised at all.
+        ledger: {
+          'w1': {'C001.md': SyncAgreedFile(mine, mine)},
+        },
+        allowDeletes: true,
+      );
+
+      expect(outcome.filesRemoved, 1);
+      expect(workspaceFile('w1', 'c001.md').existsSync(), isFalse);
+    });
+
+    test('a peer table with two spellings of one file is no opinion', () async {
+      await putWorkspace('w1');
+      await putFile('w1', 'c001.md', 'mine', mtimeMs: 1000);
+      final snapshots = await content.snapshots();
+      final mine = snapshots.single.index.files['c001.md']!;
+
+      final outcome = await content.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: snapshots,
+        peerTables: const {
+          'w1': {
+            'c001.md': WorkspaceFileStamp(size: 6, mtimeMs: 2000),
+            'C001.md': WorkspaceFileStamp(size: 6, mtimeMs: 3000),
+          },
+        },
+        ledger: {
+          'w1': {'c001.md': SyncAgreedFile(mine, mine)},
+        },
+        allowDeletes: true,
+        fetch: fetcher('theirs'),
+      );
+
+      expect(
+        outcome.filesLanded,
+        0,
+        reason: 'the two entries are never merged into a version to fetch',
+      );
+      expect(outcome.filesRemoved, 0);
+      expect(await workspaceFile('w1', 'c001.md').readAsString(), 'mine');
+      final carried = outcome.ledger['w1']!['c001.md']!;
+      expect(carried.mine, mine);
+      expect(
+        carried.peer,
+        mine,
+        reason: 'no opinion carries the ledger forward unchanged',
+      );
+    });
+
+    test('a colliding legacy ledger prefers the local spelling entry', () async {
+      await putWorkspace('w1');
+      await putFile('w1', 'a.md', 'local', mtimeMs: 1000);
+      final snapshots = await content.snapshots();
+      final mine = snapshots.single.index.files['a.md']!;
+      const stale = WorkspaceFileStamp(size: 9, mtimeMs: 9000);
+
+      final outcome = await content.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: snapshots,
+        peerTables: const {'w1': <String, WorkspaceFileStamp>{}},
+        // Both spellings in one checkpoint. The local one describes the file
+        // on this disk and is unchanged, so the deletion stands; the uppercase
+        // entry is a stale version that would read as an edit.
+        ledger: {
+          'w1': {
+            'a.md': SyncAgreedFile(mine, mine),
+            'A.md': SyncAgreedFile(stale, stale),
+          },
+        },
+        allowDeletes: true,
+      );
+
+      expect(outcome.filesRemoved, 1);
+      expect(workspaceFile('w1', 'a.md').existsSync(), isFalse);
+    });
+  });
+
   // The plan is computed from the walk, and the write happens later — after a
   // fetch, a push and an apply. These two cases are what that gap costs if
   // nothing re-reads the file: the walk saw the version both sides agreed on,
@@ -951,6 +1161,22 @@ void main() {
         isTrue,
         reason:
             'no ledger entry is "never agreed", which is not "safe to drop"',
+      );
+    });
+
+    test('a legacy ledger spelling still reads as agreed', () async {
+      await putWorkspace('w1');
+      await putFile('w1', 'a.txt', 'aa', mtimeMs: 1000);
+      final stamp = (await content.snapshots()).single.index.files['a.txt']!;
+
+      expect(
+        await content.holdsUnagreedContent('w1', {
+          'A.txt': SyncAgreedFile(stamp, stamp),
+        }),
+        isFalse,
+        reason:
+            'the file is exactly the agreed version; how the ledger spelled it '
+            'is not content',
       );
     });
 
@@ -1202,6 +1428,34 @@ void main() {
         reason: 'the same rule a truncated fetch gets',
       );
     });
+
+    test('a push spelled differently lands in the file already here', () async {
+      await putWorkspace('w1');
+      await putFile('w1', 'c001.md', 'mine', mtimeMs: 1000);
+      final staged = File('${root.path}/staged.bin');
+      await staged.writeAsString('theirs', flush: true);
+
+      final landed = await content.acceptPushed(
+        workspaceId: 'w1',
+        // The peer's spelling; this device already holds `c001.md`.
+        relPath: 'C001.md',
+        staged: staged,
+        advertised: const WorkspaceFileStamp(size: 6, mtimeMs: 2000),
+        agreed: null,
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+      );
+
+      expect(landed, isNotNull);
+      expect(await workspaceFile('w1', 'c001.md').readAsString(), 'theirs');
+      expect(
+        Directory(
+          '${root.path}/workspaces/w1/files',
+        ).listSync().map((entity) => p.basename(entity.path)),
+        ['c001.md'],
+        reason: 'a landing is never a case-only rename of an existing file',
+      );
+    });
   });
 
   group('ledgerWithPushed', () {
@@ -1248,6 +1502,27 @@ void main() {
       };
 
       expect(content.ledgerWithPushed(ledger, const {}), same(ledger));
+    });
+
+    test('a pushed entry is recorded under the canonical key', () {
+      const old = WorkspaceFileStamp(size: 3, mtimeMs: 100);
+      const asked = WorkspaceFileStamp(size: 6, mtimeMs: 2000);
+      const landed = WorkspaceFileStamp(size: 6, mtimeMs: 2000);
+
+      final ledger = content.ledgerWithPushed(
+        const {
+          'w1': {'c001.md': SyncAgreedFile(old, old)},
+        },
+        const {
+          'w1': {'C001.md': SyncAgreedFile(landed, asked)},
+        },
+      );
+
+      expect(ledger['w1']!.keys, [
+        'c001.md',
+      ], reason: 'one file, one ledger entry, whatever the push called it');
+      expect(ledger['w1']!['c001.md']!.mine, landed);
+      expect(ledger['w1']!['c001.md']!.peer, asked);
     });
   });
 

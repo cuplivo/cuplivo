@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'sync_family_registry.dart';
 import 'sync_limits.dart';
+import 'workspace_path_key.dart';
 
 /// Wire vocabulary for sync slice 1 (ADR-0003).
 ///
@@ -1488,10 +1489,15 @@ class SyncCheckpoint {
   final Map<String, String> skillHashes;
 
   /// Per workspace, the file versions both sides last demonstrably held, keyed
-  /// by relative path (slice 18). This is the ledger the workspace content
-  /// plan reads: it is what tells "the peer deleted this file" from "the peer
-  /// never had it", and what keeps a conflict from being re-decided every
-  /// session.
+  /// by the canonical path key (slice 18, [workspacePathKey]). This is the
+  /// ledger the workspace content plan reads: it is what tells "the peer deleted
+  /// this file" from "the peer never had it", and what keeps a conflict from
+  /// being re-decided every session.
+  ///
+  /// A spelling is a fact about one device's filesystem, not about the bytes, so
+  /// the ledger never stores one: `A.md` here and `a.md` there are one entry.
+  /// A checkpoint written before that identity existed is folded as it is read
+  /// ([fromJson]); what this build writes is canonical.
   ///
   /// It lives inside the checkpoint rather than in a file of its own because
   /// it is per-peer state advanced by the same session, saved at the same
@@ -1604,18 +1610,7 @@ class SyncCheckpoint {
             in (json['skillHashes'] as Map).cast<String, dynamic>().entries)
           entry.key.toString(): entry.value.toString(),
     },
-    workspaceFiles: {
-      if (json['workspaceFiles'] is Map)
-        for (final workspace
-            in (json['workspaceFiles'] as Map).cast<String, dynamic>().entries)
-          if (workspace.value is Map)
-            workspace.key.toString(): {
-              for (final file in (workspace.value as Map).entries)
-                if (SyncAgreedFile.tryParse(file.value)
-                    case final SyncAgreedFile agreed)
-                  file.key.toString(): agreed,
-            },
-    },
+    workspaceFiles: _workspaceFilesFromJson(json['workspaceFiles']),
     unappliedConversations: [
       for (final id in (json['unapplied'] as List? ?? const [])) id.toString(),
     ],
@@ -1624,6 +1619,42 @@ class SyncCheckpoint {
   );
 
   static const empty = SyncCheckpoint({});
+
+  /// Reads the workspace ledger, folding a checkpoint written before paths had
+  /// one canonical identity ([workspacePathKey]).
+  ///
+  /// The key used to be the spelling of the day, and one file could appear
+  /// twice under its two spellings — the two devices wrote from disks that
+  /// disagreed. Both entries describe the same bytes, so both cannot be kept:
+  /// the ledger would offer the peer two versions of one file. The
+  /// lexicographically smaller spelling wins here, deterministically and
+  /// without the local spelling this layer does not have; the application-time
+  /// fold, which does have it, prefers the entry that names a file on this
+  /// disk.
+  static Map<String, Map<String, SyncAgreedFile>> _workspaceFilesFromJson(
+    Object? raw,
+  ) {
+    if (raw is! Map) return const {};
+    final tables = <String, Map<String, SyncAgreedFile>>{};
+    for (final workspace in raw.entries) {
+      if (workspace.value is! Map) continue;
+      final table = <String, SyncAgreedFile>{};
+      final spellings = <String, String>{};
+      for (final file in (workspace.value as Map).entries) {
+        if (SyncAgreedFile.tryParse(file.value)
+            case final SyncAgreedFile agreed) {
+          final spelling = file.key.toString();
+          final key = workspacePathKey(spelling);
+          final existing = spellings[key];
+          if (existing != null && spelling.compareTo(existing) >= 0) continue;
+          table[key] = agreed;
+          spellings[key] = spelling;
+        }
+      }
+      tables[workspace.key.toString()] = table;
+    }
+    return tables;
+  }
 }
 
 /// What this peer last had for one business row: its mutation clock and the

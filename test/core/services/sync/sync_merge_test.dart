@@ -1408,6 +1408,54 @@ void main() {
       expect(quiet.unappliedBusiness, isFalse);
     });
 
+    test('a legacy workspace ledger reads back by the canonical key', () {
+      // A checkpoint written before the identity existed spells the path the way
+      // that device's disk did. Reading it raw would miss the ledger entry for
+      // the same file walked as `bank/c001.md` — and a missed entry reads as
+      // "never agreed", which re-transfers instead of deleting (#1161).
+      const legacyJson = {
+        'version': 1,
+        'workspaceFiles': {
+          'w1': {
+            'bank/C001.md': [3, 100, 3, 140],
+          },
+        },
+      };
+
+      final legacy = SyncCheckpoint.fromJson(legacyJson);
+
+      expect(legacy.workspaceFiles['w1']!.keys, ['bank/c001.md']);
+      expect(legacy.workspaceFiles['w1']!['bank/c001.md']!.mine.size, 3);
+      expect(legacy.workspaceFiles['w1']!['bank/c001.md']!.peer.mtimeMs, 140);
+
+      // Writing is canonical from now on, so the folded checkpoint round-trips
+      // unchanged rather than growing the legacy spelling back.
+      final decoded = SyncCheckpoint.fromJson(legacy.toJson());
+      expect(decoded.workspaceFiles['w1']!.keys, ['bank/c001.md']);
+    });
+
+    test('a legacy ledger with both spellings keeps one entry', () {
+      // One file under two spellings: both cannot describe the bytes the ledger
+      // is for. Without a local spelling to prefer at this layer, the choice is
+      // deterministic (the lexicographically smaller spelling), never map order.
+      final collided = SyncCheckpoint.fromJson(const {
+        'version': 1,
+        'workspaceFiles': {
+          'w1': {
+            'a.md': [1, 1, 1, 1],
+            'A.md': [2, 2, 2, 2],
+          },
+        },
+      });
+
+      expect(collided.workspaceFiles['w1']!.keys, ['a.md']);
+      expect(
+        collided.workspaceFiles['w1']!['a.md']!.mine.size,
+        2,
+        reason: 'A.md sorts first, so its entry is the one kept',
+      );
+    });
+
     test('an apply acknowledgement round-trips what it deferred', () {
       final entry = SyncBlobEntry(
         kind: SyncBlobEntry.kindSkillDir,

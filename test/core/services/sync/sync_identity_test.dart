@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cuplivo/core/services/storage/private_file_modes.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/private_modes.dart';
 
 /// The device identity after the tailcat takeover: a stable deviceId and a
 /// name, and nothing else.
@@ -218,5 +221,47 @@ void main() {
     expect(json.keys.toSet(), {'deviceId', 'name', 'createdAtMs'});
     expect(json['deviceId'], identity.deviceId);
     expect(json['name'], 'renamed');
+  });
+
+  test('a first load writes the identity 0600 in a 0700 directory', () async {
+    // The directory as an earlier build left it: created by the app, default
+    // mode. The id is not a secret on its own, but it names the device in every
+    // peer record, and it lives beside the tailcat key and the peer secrets —
+    // the directory is the boundary that keeps the whole set together.
+    await enforceMode(directory, '0755');
+
+    final identity = await SyncDeviceIdentity.loadOrCreate(
+      directory,
+      fallbackName: 'device-a',
+    );
+
+    // The trigger first: the file exists and parses into the identity, so an
+    // absent writer cannot pass the mode assertions below.
+    expect(await identityFile().exists(), isTrue);
+    expect(await readJson(), containsPair('deviceId', identity.deviceId));
+
+    await expectPrivateMode(identityFile(), PrivateFileModes.fileMode);
+    await expectPrivateMode(directory, PrivateFileModes.directoryMode);
+  });
+
+  test('an identity written at the default mode is repaired on load', () async {
+    // What a build without the private-mode primitive left on disk. The
+    // contents are current, so nothing is rewritten — the mode is the whole
+    // repair, which is why it has to happen on the load path and not only on
+    // the write path.
+    final storedId = 'd' * 64;
+    await identityFile().writeAsString(
+      jsonEncode({'deviceId': storedId, 'name': 'laptop'}),
+    );
+    await enforceMode(identityFile(), '0644');
+
+    final identity = await SyncDeviceIdentity.loadOrCreate(
+      directory,
+      fallbackName: 'fallback',
+    );
+
+    expect(identity.deviceId, storedId);
+    expect(identity.name, 'laptop');
+    await expectPrivateMode(identityFile(), PrivateFileModes.fileMode);
   });
 }

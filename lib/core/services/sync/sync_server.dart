@@ -620,7 +620,7 @@ class SyncServer {
     if (deviceId == null || token == null) return null;
     final expected = _peerSecrets[deviceId];
     if (expected == null || expected.isEmpty) return null;
-    return _constantTimeEquals(expected, token) ? deviceId : null;
+    return syncSecretsMatch(expected, token) ? deviceId : null;
   }
 
   /// Path prefix of the blob route: `/sync/blob/<sha256>`.
@@ -659,17 +659,6 @@ class SyncServer {
   /// client error before it reaches any file.
   static bool _isDeviceId(String value) =>
       RegExp(r'^[0-9a-f]{64}$').hasMatch(value);
-
-  static bool _constantTimeEquals(String a, String b) {
-    final left = utf8.encode(a);
-    final right = utf8.encode(b);
-    if (left.length != right.length) return false;
-    var difference = 0;
-    for (var index = 0; index < left.length; index++) {
-      difference |= left[index] ^ right[index];
-    }
-    return difference == 0;
-  }
 
   Future<void> _handlePair(HttpRequest request, SyncAdmission admission) async {
     if (request.method != 'POST') {
@@ -1184,6 +1173,29 @@ class SyncServer {
 /// a 400.
 class _RequestBodyTooLarge implements Exception {
   const _RequestBodyTooLarge();
+}
+
+/// Whether two secrets are equal, in time independent of how much of [a]
+/// matches.
+///
+/// A plain `==` (or a byte comparison that returns on the first mismatch)
+/// finishes sooner the earlier the difference is: an attacker who can time the
+/// answer learns the matching prefix a character at a time, which turns a
+/// 32-byte secret into a sequence of trivial guesses. The whole length is
+/// always read, and the result is the OR of every byte's difference.
+///
+/// One implementation, two callers: the per-peer secret that authenticates
+/// every `/sync/*` request, and the pairing PIN (a 6-digit code is short enough
+/// that a timing oracle would matter far more than for a 32-byte secret).
+bool syncSecretsMatch(String a, String b) {
+  final left = utf8.encode(a);
+  final right = utf8.encode(b);
+  if (left.length != right.length) return false;
+  var difference = 0;
+  for (var index = 0; index < left.length; index++) {
+    difference |= left[index] ^ right[index];
+  }
+  return difference == 0;
 }
 
 /// A request the handler refuses *before* touching any session state, carrying

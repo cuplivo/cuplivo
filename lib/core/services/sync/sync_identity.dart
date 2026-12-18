@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../storage/private_file_modes.dart';
+
 /// Per-install sync identity.
 ///
 /// The identity is deliberately thin now that tailcat owns the connection: the
@@ -19,6 +21,11 @@ import 'dart:math';
 ///
 /// Stored under the app's `sync/` directory, which is outside the backup face:
 /// a deviceId is device-local by definition.
+///
+/// The file is 0600 in a 0700 directory ([PrivateFileModes]): the id itself is
+/// not a secret, but it sits beside the tailcat key and the per-peer secrets,
+/// and a directory only one account can traverse is the boundary that keeps all
+/// of them together.
 class SyncDeviceIdentity {
   final String deviceId;
   String name;
@@ -62,6 +69,10 @@ class SyncDeviceIdentity {
             deviceId: storedId,
             name: _readName(stored, fallbackName),
           );
+          // Repair, not fail: a file an earlier build wrote is 0644 and its
+          // contents are valid, and a filesystem that cannot report a mode is
+          // not a reason to mint a new device id.
+          await PrivateFileModes.tryRestrictFile(file);
           // Rewriting a legacy file is what retires its key material; a
           // current file needs no write at all.
           final legacyKeyMaterial =
@@ -69,7 +80,7 @@ class SyncDeviceIdentity {
               stored.containsKey('keyPem') ||
               stored.containsKey('p12Base64');
           if (legacyKeyMaterial) {
-            await directory.create(recursive: true);
+            await PrivateFileModes.ensurePrivateDirectory(directory.path);
             await identity.persist(file);
           }
           return identity;
@@ -85,7 +96,7 @@ class SyncDeviceIdentity {
       deviceId: _newDeviceId(),
       name: _readName(map, fallbackName),
     );
-    await directory.create(recursive: true);
+    await PrivateFileModes.ensurePrivateDirectory(directory.path);
     await identity.persist(file);
     return identity;
   }
@@ -119,16 +130,16 @@ class SyncDeviceIdentity {
   /// Writes through a sibling temporary file, so a crash mid-write leaves the
   /// previous identity rather than a truncated one: the deviceId names every
   /// peer record and checkpoint, and losing it is losing every pairing.
+  ///
+  /// [PrivateFileModes.writeAtomic] owns the rename and its Windows fallback
+  /// (this platform refuses to rename over an existing file), and makes the
+  /// temporary 0600 *before* the rename, so the identity never exists at the
+  /// 0644 a plain write would leave.
   Future<void> persist(File file) async {
-    final temporary = File('${file.path}.tmp');
-    await temporary.writeAsString(jsonEncode(_toJson()), flush: true);
-    try {
-      await temporary.rename(file.path);
-    } on FileSystemException {
-      // Windows refuses to rename over an existing file.
-      if (await file.exists()) await file.delete();
-      await temporary.rename(file.path);
-    }
+    await PrivateFileModes.writeAtomic(
+      file,
+      utf8.encode(jsonEncode(_toJson())),
+    );
   }
 }
 

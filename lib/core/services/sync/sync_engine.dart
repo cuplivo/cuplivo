@@ -572,9 +572,43 @@ class SyncEngine implements SyncServerHandler {
   String? _pairingPin;
   DateTime? _pairingExpiresAt;
   int _pairingFailures = 0;
+
+  /// Earliest instant the next pairing attempt is answered on its merits.
+  ///
+  /// A wrong PIN costs the next attempt a delay, so a client cannot spend the
+  /// whole five-minute window guessing at wire speed: the five-guess close
+  /// bounds how many guesses a window is worth, and this bounds how fast they
+  /// can arrive. Null means "no wrong attempt has been made in this window".
+  DateTime? _pairingNextAttemptAt;
+
   SyncSessionReport? lastReport;
 
   static const _pairingWindow = Duration(minutes: 5);
+
+  /// Wrong PINs a window tolerates before it closes. Reopening mints a fresh
+  /// PIN and resets the counter.
+  static const _pairingMaxFailures = 5;
+
+  /// The first wrong PIN costs the next attempt half a second, and each further
+  /// one adds the same again.
+  static const _pairingRetryBaseMs = 500;
+
+  /// The delay never exceeds this, whatever the failure count.
+  ///
+  /// It cannot bind while [_pairingMaxFailures] is 5 (five guesses are 2.5 s of
+  /// summed delay), and that is the point of deriving the wait from a count
+  /// whose own limit closes the window: raising the tolerance must not turn a
+  /// legitimate retry after a typo into an unbounded stall.
+  static const _pairingRetryCap = Duration(seconds: 5);
+
+  /// How long the next pairing attempt must wait after [failures] wrong PINs:
+  /// 500 ms x the failures, capped.
+  static Duration pairingRetryDelay(int failures) => Duration(
+    milliseconds: min(
+      _pairingRetryBaseMs * failures,
+      _pairingRetryCap.inMilliseconds,
+    ),
+  );
 
   /// How long an accepted session may go untouched before it is swept. Two
   /// minutes is far longer than any healthy beat, and short enough that a
@@ -629,6 +663,16 @@ class SyncEngine implements SyncServerHandler {
 
   DateTime? get pairingExpiresAt => isPairingOpen ? _pairingExpiresAt : null;
 
+  /// Whether an attempt right now would be refused by the pairing throttle
+  /// rather than judged on its PIN.
+  @visibleForTesting
+  bool get isPairingThrottled {
+    final nextAttemptAt = _pairingNextAttemptAt;
+    return isPairingOpen &&
+        nextAttemptAt != null &&
+        DateTime.now().isBefore(nextAttemptAt);
+  }
+
   /// Starts serving on [listener], the socket the tailcat service opened.
   ///
   /// The listener is created by the transport, not here: the engine has no
@@ -669,6 +713,7 @@ class SyncEngine implements SyncServerHandler {
     _pairingPin = null;
     _pairingExpiresAt = null;
     _pairingFailures = 0;
+    _pairingNextAttemptAt = null;
     await sessionLog?.close();
   }
 
@@ -679,6 +724,7 @@ class SyncEngine implements SyncServerHandler {
     _pairingPin = pin;
     _pairingExpiresAt = DateTime.now().add(_pairingWindow);
     _pairingFailures = 0;
+    _pairingNextAttemptAt = null;
     onStateChanged();
     return pin;
   }
@@ -686,6 +732,7 @@ class SyncEngine implements SyncServerHandler {
   void cancelPairing() {
     _pairingPin = null;
     _pairingExpiresAt = null;
+    _pairingNextAttemptAt = null;
     onStateChanged();
   }
 
@@ -3038,17 +3085,33 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     if (!isPairingOpen) return null;
-    if (request.pin != _pairingPin) {
+    // A wrong PIN just cost the next attempt a delay. The refusal is the one a
+    // wrong PIN already gets — the wire has no "too fast" code, and telling an
+    // attacker that it was throttled (rather than wrong) is free information.
+    // A throttled attempt is not a guess: it does not advance the failure
+    // count, because counting it would let an attacker close the window the
+    // user is standing in front of with five requests it never had to answer.
+    final nextAttemptAt = _pairingNextAttemptAt;
+    if (nextAttemptAt != null && DateTime.now().isBefore(nextAttemptAt)) {
+      return null;
+    }
+    if (!syncSecretsMatch(_pairingPin!, request.pin)) {
       // A 6-digit PIN is brute-forceable inside the window unless wrong
       // guesses cost something: five of them close the window (reopening
-      // resets the counter and mints a fresh PIN).
-      if (++_pairingFailures >= 5) {
+      // resets the counter and mints a fresh PIN), and each one delays the
+      // next attempt so a client cannot spend the window at wire speed.
+      final failures = ++_pairingFailures;
+      if (failures >= _pairingMaxFailures) {
         _pairingPin = null;
         _pairingExpiresAt = null;
+        _pairingNextAttemptAt = null;
         onStateChanged();
+      } else {
+        _pairingNextAttemptAt = DateTime.now().add(pairingRetryDelay(failures));
       }
       return null;
     }
+    _pairingNextAttemptAt = null;
     // Before the PIN is spent: a pairing the deadline abandoned must not close a
     // window the user is standing in front of. (A cancellation that lands after
     // this point but before the write below loses the PIN without installing

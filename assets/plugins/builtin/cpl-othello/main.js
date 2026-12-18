@@ -7,8 +7,9 @@
 // disagree with the board on screen.
 //
 // The line is the model's, not this file's: every call must carry `line`, it is
-// stored beside the step it belongs to, and the page reads it back from there.
-// A line invented here would be dialogue the model never said.
+// appended to `steps` beside the move it belongs to, and the page reads the
+// entry its own result names. A line invented here would be dialogue the model
+// never said.
 
 var SIZE = 8;
 var FILES = 'abcdefgh';
@@ -107,22 +108,54 @@ function isBoard(board) {
   return true;
 }
 
-// The stored document, or a fresh opening. A file that predates the board
-// (0.1.x stored a painted score, `black: 34`) has no cells and is replaced,
-// because a game with no board cannot be played.
+// One entry per successful call, in order: the line it carried and the move it
+// played (null when it only looked). The index is the call's address into this
+// log, which is what a page opened from an older card reads.
+function isSteps(steps) {
+  if (!Array.isArray(steps)) return false;
+  for (var i = 0; i < steps.length; i++) {
+    var step = steps[i];
+    if (!step || typeof step !== 'object') return false;
+    if (typeof step.line !== 'string') return false;
+    if (step.move !== null && typeof step.move !== 'string') return false;
+  }
+  return true;
+}
+
+// The stored document, or a fresh opening.
+//
+// A 0.1.x file stored a painted score and no cells, so it is replaced — a game
+// with no board cannot be played. A 0.2.x file has a board but one shared
+// `line` instead of a `steps` log; its board is kept and the log starts empty,
+// because moving a field is not a reason to throw away a game in progress.
+function normalize(stored) {
+  if (!isBoard(stored.board)) return null;
+  if (stored.turn !== 'black' && stored.turn !== 'white' && stored.turn !== '') {
+    return null;
+  }
+  return {
+    version: 3,
+    board: stored.board,
+    turn: stored.turn,
+    last: stored.last && typeof stored.last === 'object' ? stored.last : null,
+    skipped: stored.skipped === true,
+    steps: isSteps(stored.steps) ? stored.steps : []
+  };
+}
+
 async function loadGame() {
   var stored = await cuplivo.store('get', 'game.json');
-  if (stored && typeof stored === 'object' && isBoard(stored.board) &&
-      (stored.turn === 'black' || stored.turn === 'white' || stored.turn === '')) {
-    return stored;
+  if (stored && typeof stored === 'object') {
+    var normalized = normalize(stored);
+    if (normalized) return normalized;
   }
   var fresh = {
-    version: 2,
+    version: 3,
     board: opening(),
     turn: 'black',
     last: null,
     skipped: false,
-    line: ''
+    steps: []
   };
   await cuplivo.store('set', 'game.json', fresh);
   return fresh;
@@ -130,10 +163,26 @@ async function loadGame() {
 
 var gameReady = null;
 
+// The same game with one more step. The steps array is copied rather than
+// appended to, so the document the handler is caching and the one a caller
+// holds never change under each other.
+function withStep(game, line, move) {
+  var steps = game.steps.slice();
+  steps.push({ line: line, move: move });
+  return {
+    version: 3,
+    board: game.board,
+    turn: game.turn,
+    last: game.last,
+    skipped: game.skipped,
+    steps: steps
+  };
+}
+
 // One move: place the stone, flip the bracketed pieces, then decide who moves
 // next. A side with no legal move passes; when neither side has one, the game
 // is over and `turn` is empty.
-function play(game, index, line) {
+function play(game, index) {
   var flips = flipsFor(game.board, index, game.turn);
   if (!flips) return null;
   var mover = game.turn;
@@ -152,19 +201,20 @@ function play(game, index, line) {
     }
   }
   return {
-    version: 2,
+    version: 3,
     board: board,
     turn: turn,
     last: { move: nameOf(index), color: mover, flipped: flips.length },
     skipped: skipped,
-    line: line
+    steps: game.steps
   };
 }
 
 // What the model and the page see: the cells themselves, the score counted
 // from them, and the moves that are actually available. The line is not here —
-// it travels through the store to the page, so the tool result cannot put words
-// in the model's mouth.
+// `step` names the entry in the store's log that a page reads its own line from,
+// so the result cannot put words in the model's mouth and an older card keeps
+// the line that call actually used.
 function viewOf(game) {
   var score = scoreOf(game.board);
   var over = game.turn === '';
@@ -177,7 +227,8 @@ function viewOf(game) {
     over: over,
     legal: over ? [] : legalMoves(game.board, game.turn),
     last: game.last,
-    skipped: !!game.skipped
+    skipped: !!game.skipped,
+    step: game.steps.length - 1
   };
 }
 
@@ -198,10 +249,10 @@ window.cuplivoTool = async function (name, args) {
   var move = args.move;
   if (move === undefined || move === null || move === '') {
     // Looking only: the board does not move, but the line is still this step's.
-    game.line = line;
-    await cuplivo.store('set', 'game.json', game);
-    gameReady = Promise.resolve(game);
-    return viewOf(game);
+    var looked = withStep(game, line, null);
+    await cuplivo.store('set', 'game.json', looked);
+    gameReady = Promise.resolve(looked);
+    return viewOf(looked);
   }
   if (typeof move !== 'string') {
     return { ok: false, error: '「move」要用坐标写法，例如 d3（列 a–h、行 1–8）。' };
@@ -231,11 +282,12 @@ window.cuplivoTool = async function (name, args) {
         (game.turn === 'black' ? '黑方' : '白方') + '）。'
     };
   }
-  var played = play(game, index, line);
+  var played = play(game, index);
   if (!played) {
     return { ok: false, error: nameOf(index) + ' 不是合法着法。' };
   }
-  await cuplivo.store('set', 'game.json', played);
-  gameReady = Promise.resolve(played);
-  return viewOf(played);
+  var stepped = withStep(played, line, nameOf(index));
+  await cuplivo.store('set', 'game.json', stepped);
+  gameReady = Promise.resolve(stepped);
+  return viewOf(stepped);
 };

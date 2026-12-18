@@ -97,16 +97,17 @@ bool syncSessionStalled({
   required Duration window,
 }) => now.difference(lastActivityAt) > window;
 
-/// How long a cancelled session (or a stopped initiator round) may take to
-/// unwind before it is written off regardless of a beat still in flight.
+/// How long a stopped initiator round may take to unwind before it is written
+/// off.
 ///
-/// Cancelling is local: the session ends where the user asked, and the beat it
-/// was inside is left to notice and abandon its own work. This is the backstop
-/// for the beat that cannot notice — a handler inside a transaction, a queue
-/// behind it, a socket that never returns. Past this window the session and the
-/// round are reaped and their progress entry is released, so one unwinding
-/// request cannot hold the pair's single-flight lock for the rest of the
-/// launch.
+/// The answering side needs no deadline: a cancel there ends the session in the
+/// call that marks it, so there is no half-finished session to reap. A round is
+/// the other half — it is the pair's single-flight lock until its own body
+/// returns, and the body is what removes it. A round stopped by the user, by the
+/// peer's hello or by the stall backstop normally returns within milliseconds;
+/// one waiting on a socket nobody closes is the case this window bounds. Past it
+/// the round is reaped and its progress entry released, so one unwinding request
+/// cannot hold the pair's lock for the rest of the launch.
 ///
 /// Thirty seconds: longer than an apply inside one transaction needs to finish
 /// and short enough that the user's next attempt does not look hung. It is
@@ -114,12 +115,12 @@ bool syncSessionStalled({
 /// a cancel is never the slower of the two ways to end a session.
 const Duration kSyncCancelGrace = Duration(seconds: 30);
 
-/// Whether something cancelled at [stoppedAt] has outlived
-/// [kSyncCancelGrace] at [now].
+/// Whether something stopped at [stoppedAt] has outlived [kSyncCancelGrace] at
+/// [now].
 ///
-/// One predicate for both reapers — the answering side's session and the
-/// initiator's round — because they are the same deadline read of the same
-/// state: "the user stopped this, and it still has not unwound".
+/// The reaper's own predicate rather than an inline comparison, so the boundary
+/// ("past the grace", not "at it") is pinned by a test and the constant stays in
+/// this file with the other bounds.
 bool syncCancelGraceExpired({
   required DateTime stoppedAt,
   required DateTime now,

@@ -184,16 +184,18 @@ void main() {
     );
   });
 
-  group('cancelling', () {
+  group('a stopped round', () {
     test('the cancel grace is short and positive', () {
-      // A user who cancelled is not a session that stalled: they asked, the
-      // session ends locally, and this bound is only for the beat that cannot
-      // notice. Anything near the idle window would put the stuck card back.
+      // This bound is only for the initiator's side: a stop the user asked for
+      // normally unwinds at the round's next await, and this is the ceiling for
+      // the one that does not. It is not a session deadline — the answering side
+      // ends locally in the call — so anything near the idle window would put
+      // the stuck card back.
       expect(kSyncCancelGrace, greaterThan(Duration.zero));
       expect(
         kSyncCancelGrace,
         lessThanOrEqualTo(const Duration(minutes: 1)),
-        reason: 'a cancel must not wait like an abandoned session',
+        reason: 'a stopped round must not wait like an abandoned session',
       );
     });
 

@@ -514,6 +514,51 @@ void main() {
       await expectPrivateMode(file, PrivateFileModes.fileMode);
     });
   });
+
+  /// A sync directory can be writable and still refuse `chmod`: a root-owned
+  /// tree, a CIFS mount, an exFAT card. The mode is defence in depth there; the
+  /// peer records and checkpoints are the feature, so a refusal must narrow the
+  /// exposure and never stop sync from keeping state.
+  group('a filesystem that refuses chmod', () {
+    test('still starts and still saves records and checkpoints', () async {
+      final peer = testPeerRecord(deviceId: deviceId);
+      final checkpointId = testDeviceId(8);
+
+      await PrivateFileModes.runWithRefusedModes(() async {
+        await store.ensureDirectories();
+        await store.savePeer(peer);
+        await store.saveCheckpoint(checkpointId, SyncCheckpoint.empty);
+      });
+
+      // The trigger: the state really is on disk and reads back, so these are
+      // not passing on writes that never happened.
+      expect((await store.readPeer(peer.deviceId))?.secret, peer.secret);
+      expect(
+        await File(
+          '${root.path}${Platform.pathSeparator}checkpoints'
+          '${Platform.pathSeparator}$checkpointId.json.gz',
+        ).exists(),
+        isTrue,
+      );
+      expect((await store.loadCheckpoint(checkpointId)).conversations, isEmpty);
+    });
+
+    test('a write that really fails still reaches the caller', () async {
+      await store.ensureDirectories();
+      final peer = testPeerRecord(deviceId: testDeviceId(9));
+      // The record's own path is a directory: the temporary is written and the
+      // rename cannot land. A real failure, unlike a path that is simply gone.
+      await Directory(
+        '${root.path}${Platform.pathSeparator}peers'
+        '${Platform.pathSeparator}${peer.deviceId}.json',
+      ).create(recursive: true);
+
+      await expectLater(
+        store.savePeer(peer),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+  });
 }
 
 /// Makes the write's temporary file delete the store's tree at the moment the

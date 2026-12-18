@@ -80,7 +80,10 @@ class SyncDeviceIdentity {
               stored.containsKey('keyPem') ||
               stored.containsKey('p12Base64');
           if (legacyKeyMaterial) {
-            await PrivateFileModes.ensurePrivateDirectory(directory.path);
+            // Best effort on the mode: a device id is not a secret on its own,
+            // and a volume that refuses chmod must not turn a readable identity
+            // into a lost one.
+            await PrivateFileModes.tryEnsurePrivateDirectory(directory.path);
             await identity.persist(file);
           }
           return identity;
@@ -96,7 +99,7 @@ class SyncDeviceIdentity {
       deviceId: _newDeviceId(),
       name: _readName(map, fallbackName),
     );
-    await PrivateFileModes.ensurePrivateDirectory(directory.path);
+    await PrivateFileModes.tryEnsurePrivateDirectory(directory.path);
     await identity.persist(file);
     return identity;
   }
@@ -133,8 +136,10 @@ class SyncDeviceIdentity {
   ///
   /// [PrivateFileModes.writeAtomic] owns the rename and its Windows fallback
   /// (this platform refuses to rename over an existing file), and makes the
-  /// temporary 0600 *before* the rename, so the identity never exists at the
-  /// 0644 a plain write would leave.
+  /// temporary 0600 *before* the rename *where the filesystem allows it*, so the
+  /// identity does not sit at the 0644 a plain write would leave. A volume that
+  /// refuses the mode still gets the identity written: losing the device id is
+  /// losing every pairing, and that is the worse failure.
   Future<void> persist(File file) async {
     await PrivateFileModes.writeAtomic(
       file,

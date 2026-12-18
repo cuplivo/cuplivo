@@ -1,5 +1,25 @@
 # Changelog
 
+## [6.2.0] - 2026-12-18
+
+> ⚠️ **Delegation now uses upstream's implementation**: upstream's concurrent assistant delegation replaces Cuplivo's subagent. **Subagents need to be configured again**, old data is not migrated automatically, and the changed tools and prompts may affect prompt-cache hits within a conversation. Cuplivo's asynchronous context injection and collaboration, depth limit, per-assistant model choice and similar features are dropped.
+
+### Changed
+
+- **Delegation now uses upstream's implementation**: concurrent subtasks, a favorite model per task, follow-ups and promotion to a standalone chat replace Cuplivo's own subagent
+- **Re-based on Kelivo v1.3.10**: everything the upstream line has shipped since v1.3.8 (by @Chevey339)
+  - **Message favorites**
+  - **Concurrent assistant delegation**: subtasks can run in parallel, with follow-ups and promotion to a standalone chat
+  - **LaTeX, rebuilt**: a new parser library with broader syntax support
+  - **AI app control**: view and change settings in a conversation, with approvals and undo
+  - **Model picker, rebuilt**: a two-line mobile layout, a scrubbable provider index, and a rebuilt provider details page
+  - **Creation studio**: reuse prompts in the composer, more model-specific options, and image and video usage counted in stats
+  - **Safe Launch on mobile**: avoid endless crash loops and keep data exportable in exceptional situations
+  - **Context and usage**: streamlined context-compression settings, calibrated token estimates
+  - Cumulative conversation cost can be shown
+  - Native GPT-6.3 Astra audio and video inputs
+  - Other upstream features and fixes
+
 ## [6.1.0] - 2026-12-16
 
 > ⚠️ Sync protocol 13: every device must be **upgraded together** before it can sync again (because the tailcat transport reworked the network, devices upgrading from v5 must pair again; pairings made on v6.0.0 are kept).

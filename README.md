@@ -36,13 +36,13 @@ Cuplivo goes beyond chat. Models can search the web, call MCP servers, follow sk
 
 Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
 
-## ✨ What's new in 6.1
+## ✨ What's new in 6.2
 
-- **The Create studio travels with you** — topics, batches and results (prompts, models, parameters, pictures and videos) sync to your other device, and a generated picture a chat message shows appears there too.
-- **A fresh device inherits your configuration instead of overwriting it** — provider configurations follow you to a new device; factory defaults are no longer recorded as your own choices, so they cannot win last-write-wins against a configured peer.
-- **Sync fixes** — a chat background no longer arrives blank, files still owed after a restart are caught up, and the sync server verifies a file's hash before serving it.
+- **Re-based on Kelivo v1.3.10** — everything upstream shipped since v1.3.8: concurrent assistant delegation, AI app control, rebuilt model pickers and LaTeX parser, more Creation options, and many fixes.
+- **Delegation comes from upstream now** — concurrent subtasks, a favorite model per task, follow-ups and promotion to standalone chats replace Cuplivo's own subagent. Subagents need to be configured again, old data does not migrate, and Cuplivo's asynchronous context injection and collaboration, depth limit and per-assistant model choice are dropped; the changed tools and prompts may affect prompt-cache hits within a conversation.
+- **Sync and data stay put** — sync protocol 13, schema 9 and backup format 4 are unchanged, so existing pairings, data and backups carry over.
 
-> **Protocol 13.** Upgrade every device before syncing; pairings made on 6.0.0 are kept, while a pre-tailcat v5 pairing pairs again. See the [changelog](CHANGELOG.md) and [ADR-0003](docs/adr/0003-lan-sync-architecture.md).
+> **Subagents need reconfiguring.** See the [changelog](CHANGELOG.md) for the details.
 
 The [changelog](CHANGELOG.md) carries 6.1 and everything before it.
 

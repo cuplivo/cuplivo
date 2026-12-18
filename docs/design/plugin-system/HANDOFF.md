@@ -30,10 +30,12 @@
 fbb1dfa23  fix(plugin): mount the integration tests through the instance accessor
 ```
 
-**交接时的 CI 与本地闸口状态（未完成，别当通过）**：
+**交接时的 CI 与本地闸口状态**：
 
-- CI run `50290664017`（跑 `fbb1dfa23`）**进行中**；上一次 `50282134308` 在 analyze 步红（§7 第 1 条）。
-- 本地全量 `flutter test` 交接时到 `+8252 ~102`、**0 failed**，仍在跑，结果**未取回**。
+- 本地全量 `flutter test`（Windows，`fbb1dfa23` 的树）：**`+16782 ~114`，`All tests passed!`，30:58**。
+  Windows 跳过的是 Unix-only 那一批；CI 在 ubuntu 上是 `~28` 跳过，**两边数字不可比**。
+- CI：`50290664017`（`fbb1dfa23`）与 `50294294892`（`9a1dfc61b`，纯文档）交接时都还在跑；
+  上一次 `50282134308` 在 analyze 步红（§7 第 1 条）。**CI 结论以 `gh pr view 1156` 为准。**
 - 已确认绿：`dart analyze --fatal-infos lib test integration_test tool` → 0 issues；
   `flutter test test/features/plugins` → 67 passed；l10n gate 四 locale → 0 pending / 6714 条。
   那三个数字是对 `fbb1dfa23` 这棵树量的，改完要重测。
@@ -81,7 +83,7 @@ master 重跑闸口，要么至少在合并后确认 CI 与 changelog 的落点�
 
 ## 5. 接下来的顺序
 
-1. **把 #1156 拉绿**：analyze 已修，等推送后的 CI；再取回本地全量结果。
+1. **把 #1156 拉绿**：analyze 已修、本地全量已绿（见 §1），只剩 CI 的结论没回来。
 2. **A11a/b/c**：先开那一轮决策（§6 的 A 与 B），判完才写码。
 3. **A5 `notify`** → **A7 `http` + A6 `secrets`**（单独做 secrets 无用，它存在的意义是给 http 注入密钥）。
 4. **A3 `chat.write`**（如果 §6 选了 B，这一步提前）。

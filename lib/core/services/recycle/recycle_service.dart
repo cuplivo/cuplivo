@@ -41,11 +41,13 @@ enum RecycleRestoreOutcome {
   /// as an orphan, so recreating it would only lose the file a second time.
   workspaceGone,
 
-  /// A conversation document whose conversation is gone. These rows are keyed by
-  /// the conversation's id and `extension_entity_rows` has no foreign key to
-  /// `conversation_rows`, so writing one back after the delete would leave a row
-  /// no screen can reach — the state [conversationDeletedKinds] exists to
-  /// prevent. The entry is kept rather than consumed: restoring the conversation
+  /// A conversation document whose conversation is gone — or a conversation
+  /// output whose conversation is. A document is keyed by the conversation's id
+  /// and `extension_entity_rows` has no foreign key to `conversation_rows`, so
+  /// writing one back after the delete would leave a row no screen can reach —
+  /// the state [conversationDeletedKinds] exists to prevent. An output's folder
+  /// is described by that row too, and a directory no row lists is one nothing
+  /// opens. The entry is kept rather than consumed: restoring the conversation
   /// brings its documents with it, and this entry is restorable again after.
   conversationGone,
 
@@ -94,11 +96,14 @@ final class RecycleService {
     RecycleStore? store,
     Future<Directory> Function(String workspaceId)? workspaceRoot,
     Future<Directory> Function()? skillsRoot,
+    Future<Directory> Function(String sessionId)? sessionOutputsRoot,
   }) : _store = store ?? RecycleStore(),
        // ignore: prefer_initializing_formals
        _workspaceRoot = workspaceRoot,
        // ignore: prefer_initializing_formals
-       _skillsRoot = skillsRoot;
+       _skillsRoot = skillsRoot,
+       _sessionOutputsRoot =
+           sessionOutputsRoot ?? AppDirectories.sessionOutputsDir;
 
   /// Where one managed workspace's files live, or null when this build has no
   /// workspace content plane wired.
@@ -116,6 +121,15 @@ final class RecycleService {
   /// staging return null (the caller falls back to its own delete) and a body
   /// restore [unsupported], rather than guessing a path.
   final Future<Directory> Function()? _skillsRoot;
+
+  /// Where one file session's outputs live,
+  /// `<appData>/sessions/<sessionId>/outputs`.
+  ///
+  /// Injected for the same reason as [_workspaceRoot] and [_skillsRoot] — a test
+  /// hosts a sessions tree of its own — and defaulted to the app's own layout
+  /// because outputs always exist for a conversation that does: unlike the two
+  /// above there is no build without this plane.
+  final Future<Directory> Function(String sessionId) _sessionOutputsRoot;
 
   /// Tables a conversation snapshot recovers, each with the column that ties its
   /// rows to the conversation — and, for a table that hosts more than one kind
@@ -397,6 +411,65 @@ final class RecycleService {
     }
   }
 
+  /// Stages one conversation output a sync round is about to replace or remove.
+  ///
+  /// Awaited, and with the same null-on-failure contract as
+  /// [stageWorkspaceFile], for the same mechanical reason: staging *moves* the
+  /// file out of the session's `outputs/`, so the caller's rename or delete
+  /// cannot proceed until the old version is on the bin's side.
+  ///
+  /// [sessionId] is the file session the file lives under — a conversation id,
+  /// or the parent's id for a subagent that shares its parent's files — which is
+  /// also what a restore resolves its directory from.
+  Future<RecycleEntry?> stageSessionOutput({
+    required String sessionId,
+    required String relPath,
+    required File source,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+  }) async {
+    final staged = await _stageSessionOutput(
+      sessionId: sessionId,
+      relPath: relPath,
+      source: source,
+      origin: origin,
+      reason: reason,
+    );
+    // Awaited, like the workspace-file path: this path is awaited rather than
+    // detached, so nothing else will notice the burst ended.
+    await _sweepWhenSettled();
+    return staged;
+  }
+
+  /// The move alone: no sweep, for the one caller that has to write something
+  /// *after* the move and before the sweep — a restore, whose own entry the
+  /// sweep may evict.
+  Future<RecycleEntry?> _stageSessionOutput({
+    required String sessionId,
+    required String relPath,
+    required File source,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+  }) async {
+    if (sessionId.isEmpty || relPath.isEmpty) return null;
+    try {
+      return await _store.stageSessionOutput(
+        sessionId: sessionId,
+        relPath: relPath,
+        source: source,
+        origin: origin,
+        reason: reason,
+        title: relPath,
+      );
+    } catch (error) {
+      debugPrint(
+        'recycle: staging the conversation output "$relPath" of '
+        '$sessionId failed: $error',
+      );
+      return null;
+    }
+  }
+
   /// Preserves one skill's body together with the record row that belongs to
   /// it, as **one** entry.
   ///
@@ -668,6 +741,7 @@ final class RecycleService {
         RecycleEntryType.businessEntity => await _restoreEntity(entry),
         RecycleEntryType.preference => await _restorePreference(entry),
         RecycleEntryType.workspaceFile => await _restoreWorkspaceFile(entry),
+        RecycleEntryType.sessionOutput => await _restoreSessionOutput(entry),
         RecycleEntryType.skillBody => await _restoreSkillBody(entry),
       };
       if (outcome == RecycleRestoreOutcome.restored) {
@@ -1079,6 +1153,91 @@ final class RecycleService {
     // After the bytes are back, not inside the staging: this sweep is what could
     // evict the very entry being restored, and it no longer has to be waited for
     // here — the caps hold a moment later either way.
+    await _sweepWhenSettled();
+    return (outcome: RecycleRestoreOutcome.restored, keepEntryId: keepEntryId);
+  }
+
+  /// Puts one staged conversation output back into its session's `outputs/`.
+  ///
+  /// The owner is a file session — a conversation id, or the parent's id for a
+  /// subagent that shares its parent's files — and the row that describes it is
+  /// a conversation. A file put back under a session no row names is one the app
+  /// never lists, and the deletion that removed the conversation would only
+  /// remove it again, so this refuses rather than recreating the folder.
+  ///
+  /// Everything after that is the workspace-file rule, asked of the same
+  /// functions rather than re-spelled: the relative-path gate, the symlink
+  /// containment check *before* anything is created, the fresh mtime (a restore
+  /// is a local write, so it has to beat the comparison that removed it), and
+  /// [RecycleEntry.reason]'s split — an entry staged by a *deletion* is refused
+  /// when the path is occupied again, while one staged by a *losing comparison*
+  /// replaces the live version and stages it first, so the restore is undoable in
+  /// turn.
+  Future<_RestoreResult> _restoreSessionOutput(RecycleEntry entry) async {
+    final sessionId = entry.sessionId;
+    final relPath = entry.relPath;
+    if (sessionId == null || relPath == null) {
+      return _not(RecycleRestoreOutcome.unsupported);
+    }
+    if (!isSafePathSegment(sessionId)) {
+      return _not(RecycleRestoreOutcome.unsupported);
+    }
+    // The conversation is what owns the directory, and the check runs before the
+    // resolver below creates anything: `AppDirectories.sessionOutputsDir` builds
+    // the session's folder on the way to the outputs directory.
+    final conversation = await _database
+        .customSelect(
+          'SELECT 1 FROM conversation_rows WHERE id = ?;',
+          variables: <Variable<Object>>[Variable<String>(sessionId)],
+        )
+        .getSingleOrNull();
+    if (conversation == null) {
+      return _not(RecycleRestoreOutcome.conversationGone);
+    }
+    final Directory root;
+    try {
+      root = await _sessionOutputsRoot(sessionId);
+    } catch (error) {
+      debugPrint(
+        'recycle: resolving the outputs root of $sessionId failed: $error',
+      );
+      return _not(RecycleRestoreOutcome.failed);
+    }
+    final target = workspacePathWithin(root.path, relPath);
+    if (target == null) return _not(RecycleRestoreOutcome.unsupported);
+    final file = File(target);
+    final source = await _store.bodyFile(entry);
+    if (source == null) return _not(RecycleRestoreOutcome.unreadable);
+    // Asked *before* the directory is created, for the same reason the workspace
+    // restore asks it: `create(recursive: true)` follows the links of the
+    // ancestors it finds.
+    final existing = await nearestExistingAncestor(file.parent);
+    if (!await isReallyInsideWorkspace(root, existing)) {
+      return _not(RecycleRestoreOutcome.unsupported);
+    }
+    String? keepEntryId;
+    if (await file.exists()) {
+      if (entry.reason == RecycleReason.deleted) {
+        return _not(RecycleRestoreOutcome.skippedExisting);
+      }
+      // Moved, not copied, and before a byte is written: the version at the path
+      // is the only copy of itself, so a bin that cannot take it stops the
+      // restore instead of being written over.
+      final displaced = await _stageSessionOutput(
+        sessionId: sessionId,
+        relPath: relPath,
+        source: file,
+        origin: RecycleOrigin.local,
+        reason: RecycleReason.overwritten,
+      );
+      if (displaced == null) return _not(RecycleRestoreOutcome.failed);
+      keepEntryId = displaced.id;
+    }
+    await file.parent.create(recursive: true);
+    await source.copy(target);
+    await file.setLastModified(DateTime.now());
+    // After the bytes are back, not inside the staging: this sweep is what could
+    // evict the very entry being restored.
     await _sweepWhenSettled();
     return (outcome: RecycleRestoreOutcome.restored, keepEntryId: keepEntryId);
   }

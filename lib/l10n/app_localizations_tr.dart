@@ -21808,6 +21808,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => 'Çalışma alanı dosyası';
 
   @override
+  String get recycleBinKindSessionOutput => 'Sohbet çıktısı';
+
+  @override
   String get recycleBinKindConfig => 'Yapılandırma';
 
   @override

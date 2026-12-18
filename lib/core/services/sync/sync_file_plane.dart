@@ -63,11 +63,11 @@ abstract class SyncFileRootSource {
 
   /// Whether this kind's files can be staged in the recycle bin.
   ///
-  /// The bin's file entries name a *workspace* and restore into its folder; a
-  /// root of another kind has no restore path there, so staging one would put an
-  /// entry in the bin that can never be put back. Until the bin learns the
-  /// second kind, its files are deleted outright — and the loss is still
-  /// counted, never silent (see `SyncFileOutcome.filesReplaced`).
+  /// Every kind that can stage says so, and the bin owns one restore path per
+  /// kind: a workspace file goes back into its workspace's folder, a conversation
+  /// output into its file session's `outputs/`. A kind that could not be put back
+  /// would leave an entry in the bin that can never be restored, so a new kind
+  /// answers this only once the bin has learned it.
   bool get stagesIntoRecycle;
 }
 
@@ -1320,11 +1320,10 @@ class SyncFilePlane {
         // neither the entry nor the put-back did, there is nothing left to
         // delete — the path is already free — so the `exists()` check is what
         // keeps the two cases apart rather than a second guess about the failure.
-        final preserved = await _bin?.stageWorkspaceFile(
-          workspaceId: rootId,
+        final preserved = await _stagePreserved(
+          rootId: rootId,
           relPath: targetRel,
           source: file,
-          origin: RecycleOrigin.remote,
           reason: RecycleReason.overwritten,
         );
         if (preserved == null && await file.exists()) await file.delete();
@@ -1359,6 +1358,44 @@ class SyncFilePlane {
       debugPrint('sync workspace: landing "$targetRel" failed: $error');
       return null;
     }
+  }
+
+  /// Stages the version at a root's path into the bin, whatever the kind.
+  ///
+  /// The one choke point for both kinds: the bin has one restore path per kind,
+  /// and each names its owner differently — a workspace file by its workspace
+  /// id, a conversation output by its file session (the root id in both cases).
+  /// A second copy of this switch at the two call sites is exactly the drift the
+  /// extraction exists to prevent: a kind added to one call site and not the
+  /// other would delete what it should have preserved on one path only.
+  ///
+  /// Null when the bin is not attached or the kind does not stage (see
+  /// [SyncFileRootSource.stagesIntoRecycle]), and null when the move failed —
+  /// the caller's cue to fall back to its ordinary delete.
+  Future<RecycleEntry?> _stagePreserved({
+    required String rootId,
+    required String relPath,
+    required File source,
+    required RecycleReason reason,
+  }) {
+    final bin = _bin;
+    if (bin == null) return Future<RecycleEntry?>.value();
+    return switch (kind) {
+      SyncFileRootKind.workspace => bin.stageWorkspaceFile(
+        workspaceId: rootId,
+        relPath: relPath,
+        source: source,
+        origin: RecycleOrigin.remote,
+        reason: reason,
+      ),
+      SyncFileRootKind.sessionOutputs => bin.stageSessionOutput(
+        sessionId: rootId,
+        relPath: relPath,
+        source: source,
+        origin: RecycleOrigin.remote,
+        reason: reason,
+      ),
+    };
   }
 
   Future<bool> _deleteOne(
@@ -1413,11 +1450,10 @@ class SyncFilePlane {
       // re-offer the same file next session — and a staging that moved the file
       // but could not publish an entry hands it back, so the `exists()` check is
       // what says whether there is anything left to remove.
-      final preserved = await _bin?.stageWorkspaceFile(
-        workspaceId: snapshot.id,
+      final preserved = await _stagePreserved(
+        rootId: snapshot.id,
         relPath: targetRel,
         source: File(target),
-        origin: RecycleOrigin.remote,
         reason: RecycleReason.deleted,
       );
       if (preserved == null && await File(target).exists()) {

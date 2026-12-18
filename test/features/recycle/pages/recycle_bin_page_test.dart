@@ -247,6 +247,22 @@ void main() {
     });
   }
 
+  /// A conversation output: a file entry of the *other* kind, so the list has to
+  /// name it rather than fall through to the Config fallback.
+  Future<void> stageSessionOutput(WidgetTester tester, String relPath) async {
+    final source = File('${binRoot.parent.path}/${relPath.split('/').last}');
+    await tester.runAsync(() async {
+      await source.writeAsString('report');
+      await store.stageSessionOutput(
+        sessionId: 'conv-1',
+        relPath: relPath,
+        source: source,
+        origin: RecycleOrigin.remote,
+        reason: RecycleReason.deleted,
+      );
+    });
+  }
+
   testWidgets('an entry shows what it is, who removed it and when', (
     tester,
   ) async {
@@ -269,6 +285,7 @@ void main() {
     await stageEntity(tester, 'p1', 'A provider', kindWire: 'provider_rows');
     await stagePreference(tester, 'stream_enabled');
     await stageFile(tester, 'notes/todo.md');
+    await stageSessionOutput(tester, 'reports/weekly.md');
     // A group is an entity with topics under it, not a setting: the bin has to
     // name it and file it where a user looks for a deleted chat.
     await stageEntity(tester, 'g1', 'Reading club', kindWire: 'groupChat');
@@ -311,6 +328,9 @@ void main() {
     await tester.tap(find.text('Files'));
     await tester.pumpAndSettle();
     expect(find.text('notes/todo.md'), findsOneWidget);
+    // A conversation output is a file too, and the list names its own kind.
+    expect(find.text('reports/weekly.md'), findsOneWidget);
+    expect(find.text('Conversation output · Deleted by sync'), findsOneWidget);
     expect(find.text('A chat'), findsNothing);
   });
 

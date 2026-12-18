@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
 import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The conversation-outputs root's own half of the story (#1160): which roots a
@@ -269,5 +272,140 @@ void main() {
       plane.serveKey('w1', 'a.txt'),
       isNot('workspace\u0000w1\u0000a.txt'),
     );
+  });
+
+  /// The bin this kind's losses are staged into: a conversation output keyed by
+  /// its file session, restored into that session's `outputs/` — not a workspace
+  /// entry, which would restore into a folder the output never lived in.
+  group('with the recycle bin attached', () {
+    late AppDatabase database;
+    late RecycleService recycle;
+    late SyncFilePlane withBin;
+
+    setUp(() async {
+      database = AppDatabase(NativeDatabase.memory());
+      // The conversation row is what owns the outputs folder; a restore asks it
+      // before anything is created, the same way a workspace restore asks for its
+      // row.
+      await database.customStatement(
+        'INSERT INTO conversation_rows (id, title, created_at, updated_at) '
+        'VALUES (?, ?, 0, 0);',
+        ['conv-1', 'conv-1'],
+      );
+      recycle = RecycleService(
+        database,
+        store: RecycleStore(
+          directory: () async => Directory('${root.path}/bin'),
+        ),
+        sessionOutputsRoot: (sessionId) async =>
+            Directory('${root.path}/sessions/$sessionId/outputs'),
+      );
+      withBin = SyncFilePlane(
+        source: source(),
+        store: SyncStore(Directory('${root.path}/sync')),
+        recycle: recycle,
+      );
+    });
+
+    tearDown(() async => database.close());
+
+    test('a file the peer deleted is staged as a conversation output', () async {
+      owned.add('conv-1');
+      await putOutput('conv-1', 'x.txt', 'old bytes', mtimeMs: 1000000);
+      final snapshots = await withBin.snapshots(includeRoots: {'conv-1'});
+      final mine = snapshots.single.index.files['x.txt']!;
+
+      final outcome = await withBin.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: snapshots,
+        // The root is present and empty: the peer shares it and holds nothing.
+        peerTables: const {'conv-1': <String, WorkspaceFileStamp>{}},
+        ledger: {
+          'conv-1': {'x.txt': SyncAgreedFile(mine, mine)},
+        },
+        allowDeletes: true,
+      );
+
+      expect(outcome.filesRemoved, 1);
+      await recycle.settle();
+      final entry = (await recycle.list()).single;
+      expect(entry.type, RecycleEntryType.sessionOutput);
+      expect(entry.sessionId, 'conv-1');
+      expect(entry.workspaceId, isNull);
+      expect(entry.relPath, 'x.txt');
+      expect(entry.key, 'conv-1\u0000x.txt');
+      expect(entry.origin, RecycleOrigin.remote);
+      expect(entry.reason, RecycleReason.deleted);
+      expect(
+        await (await recycle.bodyFile(entry))!.readAsString(),
+        'old bytes',
+        reason: 'the bytes the peer removed are the ones the bin keeps',
+      );
+
+      // And the way back: the old bytes return to the session that owned them.
+      expect(await recycle.restore(entry), RecycleRestoreOutcome.restored);
+      expect(await outputOf('conv-1', 'x.txt').readAsString(), 'old bytes');
+    });
+
+    test('a peer version that wins a conflict stages the losing output', () async {
+      owned.add('conv-1');
+      await putOutput('conv-1', 'x.txt', 'mine', mtimeMs: 1000);
+      final walked = await withBin.snapshots();
+      final agreedMine = walked.single.index.files['x.txt']!;
+      // Written after the walk, so the re-read at the point of the write finds a
+      // conflict the plan did not: the peer's version wins, and the local edit is
+      // the one this round replaces.
+      await putOutput('conv-1', 'x.txt', 'mine, edited', mtimeMs: 3000);
+
+      final outcome = await withBin.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: walked,
+        peerTables: const {
+          'conv-1': {'x.txt': WorkspaceFileStamp(size: 6, mtimeMs: 4000)},
+        },
+        ledger: {
+          'conv-1': {
+            'x.txt': SyncAgreedFile(
+              agreedMine,
+              const WorkspaceFileStamp(size: 5, mtimeMs: 1500),
+            ),
+          },
+        },
+        allowDeletes: true,
+        fetch: (rootId, relPath, destination) async {
+          await destination.writeAsString('theirs', flush: true);
+          return 6;
+        },
+      );
+
+      expect(await outputOf('conv-1', 'x.txt').readAsString(), 'theirs');
+      expect(outcome.filesReplaced, 1);
+      await recycle.settle();
+      final entry = (await recycle.list()).single;
+      expect(entry.type, RecycleEntryType.sessionOutput);
+      expect(entry.sessionId, 'conv-1');
+      expect(entry.relPath, 'x.txt');
+      expect(entry.reason, RecycleReason.overwritten);
+      expect(
+        await (await recycle.bodyFile(entry))!.readAsString(),
+        'mine, edited',
+        reason:
+            'the version the peer replaced is the one kept, not the new one',
+      );
+
+      // Restoring the loser puts it back over the winner, and bins the winner in
+      // turn — the rule that makes the restore undoable.
+      expect(await recycle.restore(entry), RecycleRestoreOutcome.restored);
+      expect(await outputOf('conv-1', 'x.txt').readAsString(), 'mine, edited');
+      final displaced = (await recycle.list()).single;
+      expect(displaced.type, RecycleEntryType.sessionOutput);
+      expect(displaced.sessionId, 'conv-1');
+      expect(
+        await (await recycle.bodyFile(displaced))!.readAsString(),
+        'theirs',
+      );
+    });
   });
 }

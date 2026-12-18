@@ -21695,6 +21695,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => 'Workspace file';
 
   @override
+  String get recycleBinKindSessionOutput => 'Conversation output';
+
+  @override
   String get recycleBinKindConfig => 'Configuration';
 
   @override

@@ -20365,6 +20365,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => '工作区文件';
 
   @override
+  String get recycleBinKindSessionOutput => '对话输出';
+
+  @override
   String get recycleBinKindConfig => '配置';
 
   @override
@@ -42076,6 +42079,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get recycleBinKindWorkspaceFile => '工作区文件';
+
+  @override
+  String get recycleBinKindSessionOutput => '对话输出';
 
   @override
   String get recycleBinKindConfig => '配置';
@@ -63915,6 +63921,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recycleBinKindWorkspaceFile => '工作區檔案';
+
+  @override
+  String get recycleBinKindSessionOutput => '對話輸出';
 
   @override
   String get recycleBinKindConfig => '設定';

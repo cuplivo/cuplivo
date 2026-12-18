@@ -22124,6 +22124,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => 'Файл рабочей области';
 
   @override
+  String get recycleBinKindSessionOutput => 'Результат чата';
+
+  @override
   String get recycleBinKindConfig => 'Конфигурация';
 
   @override

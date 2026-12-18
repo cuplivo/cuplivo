@@ -91,9 +91,8 @@ class WorkspaceFileRootSource implements SyncFileRootSource {
   @override
   Future<Set<String>> disabledIds() => store.readWorkspaceContentDisabled();
 
-  /// The bin's file entries are workspace files: it resolves a restore into the
-  /// workspace's own folder. A workspace root is therefore the one kind it can
-  /// take today.
+  /// Yes: the bin's workspace-file kind resolves a restore into the workspace's
+  /// own folder, which is the root this source resolves.
   @override
   bool get stagesIntoRecycle => true;
 
@@ -268,12 +267,11 @@ class SessionOutputFileRootSource implements SyncFileRootSource {
   @override
   Future<bool> setEnabled(String rootId, bool enabled) async => false;
 
-  /// The bin cannot restore a conversation output yet: its file entries carry a
-  /// workspace and restore into the workspace's folder, so an entry for an
-  /// output would be one the user could never put back. A losing output is
-  /// deleted and counted instead (see the field's own contract).
+  /// Yes: the bin has a session-output kind of its own, keyed by this root id —
+  /// the file session — and restores into `<appData>/sessions/<id>/outputs`. The
+  /// root id is therefore exactly what the entry needs to record.
   @override
-  bool get stagesIntoRecycle => false;
+  bool get stagesIntoRecycle => true;
 
   /// Whether the directory holds anything at all. A stat-only question — the
   /// walk that decides *what* rides is the plane's.

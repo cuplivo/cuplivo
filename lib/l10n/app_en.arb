@@ -6214,6 +6214,7 @@
   "recycleBinKindMemory": "Memory",
   "recycleBinKindPreference": "Setting",
   "recycleBinKindWorkspaceFile": "Workspace file",
+  "recycleBinKindSessionOutput": "Conversation output",
   "recycleBinKindConfig": "Configuration",
   "recycleBinOriginLocal": "Deleted here",
   "recycleBinOriginRemote": "Deleted by sync",
@@ -28258,6 +28259,9 @@
   },
   "@recycleBinKindWorkspaceFile": {
     "description": "Kind label on a recycle-bin entry that is a file from a workspace folder."
+  },
+  "@recycleBinKindSessionOutput": {
+    "description": "Kind label on a recycle-bin entry that is a file the assistant produced during a conversation, which lives in that conversation's outputs folder rather than in a workspace."
   },
   "@recycleBinKindConfig": {
     "description": "Fallback kind label for a recycle-bin entry whose stored type is not otherwise recognised."

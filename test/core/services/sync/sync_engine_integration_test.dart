@@ -1025,6 +1025,10 @@ class _Side {
         store: RecycleStore(
           directory: () async => Directory('${dir.path}/bin'),
         ),
+        // This side's own sessions tree: the production resolver would hand both
+        // peers in this process the same global directory.
+        sessionOutputsRoot: (sessionId) async =>
+            Directory('${dir.path}/sessions/$sessionId/outputs'),
       );
     }
     repository = ChatDatabaseRepository(database, recycle: recycle);
@@ -1074,6 +1078,7 @@ class _Side {
       ),
       store: store,
       maxFiles: workspaceMaxFiles,
+      recycle: recycle,
     );
     dataPlane = newerSchema
         ? _NewerSchemaPlane(
@@ -6635,19 +6640,38 @@ void main() {
           1,
           reason: 'the peer’s version landed here',
         );
-        // The losing edit is *deleted*, not staged: the recycle bin's file
-        // entries are workspace files and restore into a workspace folder, so a
-        // conversation output has no restore path there yet (the deferral is
-        // recorded in `SyncFileRootSource.stagesIntoRecycle`). This assertion is
-        // the shape that has to change when the bin learns the second kind.
+        // The losing edit is staged, not deleted: the bin has a second kind now,
+        // keyed by the file session, so a replaced output has a way back like a
+        // replaced workspace file does.
         await a.recycle!.settle();
+        final staged = (await a.recycle!.list()).single;
+        expect(staged.type, RecycleEntryType.sessionOutput);
+        expect(staged.sessionId, 'conv-1');
+        expect(staged.relPath, 'x.txt');
+        expect(staged.reason, RecycleReason.overwritten);
+        expect(staged.origin, RecycleOrigin.remote);
         expect(
-          (await a.recycle!.list()).where((entry) => entry.relPath == 'x.txt'),
-          isEmpty,
+          await (await a.recycle!.bodyFile(staged))!.readAsString(),
+          'from a',
+          reason: 'the version the peer replaced is the one the bin keeps',
         );
 
         final settled = await a.engine.syncWithPeer(await a.peer(b));
         expect(settled.sessionFiles, 0, reason: settled.summary);
+
+        // And it comes back: a restore is a fresh local write that beats the
+        // version it lost to, and the winner goes into the bin in turn.
+        expect(
+          await a.recycle!.restore(staged),
+          RecycleRestoreOutcome.restored,
+        );
+        expect(await a.sessionOutputContent('conv-1', 'x.txt'), 'from a');
+        final displaced = (await a.recycle!.list()).single;
+        expect(displaced.type, RecycleEntryType.sessionOutput);
+        expect(
+          await (await a.recycle!.bodyFile(displaced))!.readAsString(),
+          'from b!!',
+        );
       },
     );
 

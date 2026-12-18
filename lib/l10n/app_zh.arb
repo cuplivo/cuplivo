@@ -6208,6 +6208,7 @@
   "recycleBinKindMemory": "记忆",
   "recycleBinKindPreference": "设置项",
   "recycleBinKindWorkspaceFile": "工作区文件",
+  "recycleBinKindSessionOutput": "对话输出",
   "recycleBinKindConfig": "配置",
   "recycleBinOriginLocal": "本机删除",
   "recycleBinOriginRemote": "同步删除",

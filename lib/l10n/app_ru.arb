@@ -6208,6 +6208,7 @@
   "recycleBinKindMemory": "Воспоминание",
   "recycleBinKindPreference": "Настройка",
   "recycleBinKindWorkspaceFile": "Файл рабочей области",
+  "recycleBinKindSessionOutput": "Результат чата",
   "recycleBinKindConfig": "Конфигурация",
   "recycleBinOriginLocal": "Удалено здесь",
   "recycleBinOriginRemote": "Удалено синхронизацией",

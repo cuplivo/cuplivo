@@ -6208,6 +6208,7 @@
   "recycleBinKindMemory": "기억",
   "recycleBinKindPreference": "설정 항목",
   "recycleBinKindWorkspaceFile": "작업 공간 파일",
+  "recycleBinKindSessionOutput": "대화 출력",
   "recycleBinKindConfig": "구성",
   "recycleBinOriginLocal": "이 기기에서 삭제",
   "recycleBinOriginRemote": "동기화로 삭제",

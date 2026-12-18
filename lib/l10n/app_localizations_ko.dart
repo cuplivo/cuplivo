@@ -21027,6 +21027,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => '작업 공간 파일';
 
   @override
+  String get recycleBinKindSessionOutput => '대화 출력';
+
+  @override
   String get recycleBinKindConfig => '구성';
 
   @override

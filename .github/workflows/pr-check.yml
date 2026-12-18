@@ -91,6 +91,14 @@ jobs:
       - name: Identity tool tests
         run: python3 -m unittest discover -s tool/identity -p 'test_*.py'
 
+      # The bundled Othello sample is shipped JavaScript: the Dart suite can
+      # check that its files ship but cannot run it, and its real runtime is a
+      # WebView. Its rules are what make the board on screen true (the opening,
+      # the flip, the pass, the end, the score counted from the cells), so they
+      # are checked here against the file that ships.
+      - name: Othello sample rules (bundled plugin JavaScript)
+        run: node tool/plugins/othello_rules_test.mjs
+
       - name: dart analyze (app and development tools)
         run: dart analyze --fatal-infos lib test integration_test tool
 

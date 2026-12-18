@@ -1,17 +1,21 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
+import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/workspace_content_index.dart';
-import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
-import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import 'sync_test_support.dart';
 
 /// The workspace content plane's own half of the story: what it advertises,
 /// what it serves, where a landed file may go, and what the ledger records.
@@ -643,13 +647,35 @@ void main() {
         expect(outcome.filesLanded, 2);
         expect(
           frames,
-          [(0, 2, 0), (1, 2, 2), (1, 2, 2), (2, 2, 4)],
+          [(0, 2, 0), (0, 2, 0), (1, 2, 2), (2, 2, 4)],
           reason:
               'an attempt frame and a settled frame per file, with the planned '
-              'total known from the start',
+              'total known from the start — and both attempts first, because '
+              'the pool starts both transfers before either can land',
         );
       },
     );
+
+    test('a root with no planned steps publishes no frame at all', () async {
+      // The denominator is the work this walk owes; a walk that owes nothing
+      // must not divide by zero, and must not pretend a step happened.
+      await putWorkspace('w1');
+      final frames = <(int, int, int)>[];
+
+      final outcome = await content.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: await content.snapshots(),
+        peerTables: const {'w1': <String, WorkspaceFileStamp>{}},
+        ledger: const {},
+        allowDeletes: true,
+        fetch: fetcher('unused'),
+        onProgress: (done, total, bytes) => frames.add((done, total, bytes)),
+      );
+
+      expect(outcome.filesLanded, 0);
+      expect(frames, isEmpty);
+    });
 
     test('a crafted path never reaches the disk', () async {
       await putWorkspace('w1');
@@ -841,6 +867,213 @@ void main() {
           reason: 'a peer that was bulk-replaced proves nothing by its silence',
         );
         expect(outcome.ledger['w1']!['a.txt']!.mine, mine);
+      },
+    );
+  });
+
+  // The file plane issues one request per file, and the relay's round trip is
+  // what made a large workspace look slow: 212 files at 48 ms is ten seconds of
+  // latency before any byte is counted. The fetches of one root therefore run
+  // through a small pool (`kMaxFileTransfersInFlight`). These tests pin the
+  // bound, and what a failed or interrupted transfer costs it.
+  group('fetch concurrency', () {
+    const advertised = WorkspaceFileStamp(size: 2, mtimeMs: 1000);
+    const files = 6;
+
+    Map<String, WorkspaceFileStamp> sixFiles() => {
+      for (var i = 0; i < files; i++) 'f$i.txt': advertised,
+    };
+
+    test('fills the pool to the cap, then lands all six', () async {
+      await putWorkspace('w1');
+      final release = Completer<void>();
+      var inFlight = 0;
+      var maxInFlight = 0;
+      var started = 0;
+
+      final round = content.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: await content.snapshots(),
+        peerTables: {'w1': sixFiles()},
+        ledger: const {},
+        allowDeletes: true,
+        // The first four transfers never come back until the test releases
+        // them, so the pool is provably saturated when the cap is read: a
+        // fifth start would show up as a fifth transfer in flight.
+        fetch: (rootId, relPath, destination) async {
+          started++;
+          inFlight++;
+          if (inFlight > maxInFlight) maxInFlight = inFlight;
+          if (started <= kMaxFileTransfersInFlight) await release.future;
+          try {
+            await destination.writeAsString('xx', flush: true);
+          } finally {
+            inFlight--;
+          }
+          return 2;
+        },
+      );
+
+      await waitUntil(
+        () async => inFlight == kMaxFileTransfersInFlight,
+        what: 'the fetch pool to reach its cap of $kMaxFileTransfersInFlight',
+        timeout: const Duration(seconds: 10),
+      );
+      expect(
+        started,
+        kMaxFileTransfersInFlight,
+        reason: 'a transfer beyond the cap would make the pool unbounded',
+      );
+
+      release.complete();
+      final outcome = await round;
+
+      expect(outcome.filesLanded, files);
+      expect(outcome.filesMissing, 0);
+      expect(
+        maxInFlight,
+        kMaxFileTransfersInFlight,
+        reason: 'the walk never holds more than the cap at once',
+      );
+      for (var i = 0; i < files; i++) {
+        expect(
+          await workspaceFile('w1', 'f$i.txt').readAsString(),
+          'xx',
+          reason: 'file $i rode the pool like the rest',
+        );
+      }
+      expect(
+        outcome.ledger['w1']!.keys.toSet(),
+        sixFiles().keys.toSet(),
+        reason: 'every landed file advances its ledger entry',
+      );
+    });
+
+    test(
+      'a failed fetch is recorded unlanded and does not stop the pool',
+      () async {
+        await putWorkspace('w1');
+
+        final outcome = await content.applyIncoming(
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+          mine: await content.snapshots(),
+          peerTables: {'w1': sixFiles()},
+          ledger: const {},
+          allowDeletes: true,
+          fetch: (rootId, relPath, destination) async {
+            if (relPath == 'f2.txt') {
+              throw Exception('the relay dropped this one');
+            }
+            await destination.writeAsString('xx', flush: true);
+            return 2;
+          },
+        );
+
+        expect(outcome.filesLanded, files - 1);
+        expect(outcome.filesMissing, 1);
+        expect(
+          outcome.unlanded,
+          {
+            'w1': {'f2.txt': advertised},
+          },
+          reason:
+              'a fetch the peer can repair by pushing is named with its version',
+        );
+        expect(outcome.replacedUnlanded, isEmpty);
+        expect(
+          workspaceFile('w1', 'f2.txt').existsSync(),
+          isFalse,
+          reason: 'nothing landed for the one that failed',
+        );
+        for (var i = 0; i < files; i++) {
+          if (i == 2) continue;
+          expect(
+            await workspaceFile('w1', 'f$i.txt').readAsString(),
+            'xx',
+            reason: 'one worker failing does not abort the others',
+          );
+        }
+        expect(
+          outcome.ledger['w1'],
+          hasLength(files - 1),
+          reason: 'the five that landed are agreements; the miss is not',
+        );
+      },
+    );
+
+    test(
+      'a cancel stops new transfers and finishes the ones in flight',
+      () async {
+        await putWorkspace('w1');
+        final release = Completer<void>();
+        final frames = <(int, int, int)>[];
+        var cancelled = false;
+        var inFlight = 0;
+        var started = 0;
+
+        final round = content.applyIncoming(
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+          mine: await content.snapshots(),
+          peerTables: {'w1': sixFiles()},
+          ledger: const {},
+          allowDeletes: true,
+          cancelled: () => cancelled,
+          onProgress: (done, total, bytes) => frames.add((done, total, bytes)),
+          fetch: (rootId, relPath, destination) async {
+            started++;
+            inFlight++;
+            try {
+              await release.future;
+              await destination.writeAsString('xx', flush: true);
+            } finally {
+              inFlight--;
+            }
+            return 2;
+          },
+        );
+
+        await waitUntil(
+          () async => inFlight == kMaxFileTransfersInFlight,
+          what: 'the four transfers in flight when the stop lands',
+          timeout: const Duration(seconds: 10),
+        );
+        // The stop lands while all four are mid-transfer: a staged write is not
+        // interruptible, so they finish — and the fifth and sixth never start.
+        cancelled = true;
+        release.complete();
+
+        final outcome = await round.timeout(const Duration(seconds: 20));
+
+        expect(
+          started,
+          kMaxFileTransfersInFlight,
+          reason: 'the cancel is checked before each new item is scheduled',
+        );
+        expect(outcome.filesLanded, kMaxFileTransfersInFlight);
+        expect(outcome.filesMissing, 0);
+        expect(outcome.ledger['w1'], hasLength(kMaxFileTransfersInFlight));
+        for (var i = 0; i < files; i++) {
+          expect(
+            workspaceFile('w1', 'f$i.txt').existsSync(),
+            i < kMaxFileTransfersInFlight,
+            reason: 'only the transfers that were already running landed',
+          );
+        }
+        expect(
+          frames.last.$1,
+          kMaxFileTransfersInFlight,
+          reason: 'done stops at what completed, not at the denominator',
+        );
+        expect(
+          frames.last.$2,
+          files,
+          reason:
+              'a stopped walk does not shrink the denominator under the user',
+        );
+        expect(frames.last.$3, kMaxFileTransfersInFlight * 2);
       },
     );
   });

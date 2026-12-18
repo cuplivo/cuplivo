@@ -105,6 +105,20 @@ void main() {
         reason: 'the entry that fell off is counted, not silently lost',
       );
     });
+
+    test(
+      'the file plane keeps a small, bounded number of transfers in flight',
+      () {
+        // The bound hides the relay's round trip without multiplying peak
+        // memory: a walk is thousands of files, each staged on disk while it
+        // lands, and this runs on phones. It is a plain number rather than one
+        // derived from another bound, so what is asserted is the shape: more than
+        // the serial walk it replaced, and small enough to keep the staging peak
+        // flat.
+        expect(kMaxFileTransfersInFlight, greaterThan(1));
+        expect(kMaxFileTransfersInFlight, lessThanOrEqualTo(8));
+      },
+    );
   });
 
   group('one session', () {

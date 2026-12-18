@@ -423,6 +423,12 @@ class SyncFilePlane {
   /// media-heavy workspace is thousands of files and can outlast the session's
   /// stall window; without a frame per file, that stretch is indistinguishable
   /// from a wedged beat and a sweep kills the session mid-landing.
+  ///
+  /// Frames interleave: a root's fetches run through a pool
+  /// ([kMaxFileTransfersInFlight]), so a frame for one file can arrive while
+  /// another transfer is in flight. `done` still advances exactly once per
+  /// settled step — a failure included — and the total is the whole walk's
+  /// denominator from the first frame.
   Future<SyncFileOutcome> applyIncoming({
     required String myDeviceId,
     required String peerDeviceId,
@@ -532,6 +538,12 @@ class SyncFilePlane {
       WorkspaceFileAction.iDelete => allowDeletes,
       _ => false,
     };
+    // The pool carries only the fetches. A deletion is not concurrent-safe with
+    // its siblings (it prunes the directories it emptied) and stays serial.
+    bool isTransfer(WorkspaceFilePlan item) => switch (item.action) {
+      WorkspaceFileAction.peerSends || WorkspaceFileAction.peerWins => true,
+      _ => false,
+    };
     var total = 0;
     for (final walk in walks) {
       for (final item in walk.plan) {
@@ -559,99 +571,112 @@ class SyncFilePlane {
       final plan = walk.plan;
       final landed = <String, WorkspaceFileStamp>{};
       final deleted = <String>{};
+
+      // The planned fetches of this root run through a small worker pool: the
+      // peer's read lane already answers concurrent requests, so awaiting one
+      // file at a time made the relay's round trip the cost of the walk rather
+      // than the bytes. One root at a time — a root's deletions must not race
+      // the landings of the root beside it.
+      await _forEachConcurrent(
+        [
+          for (final item in plan)
+            if (isTransfer(item)) item,
+        ],
+        concurrency: kMaxFileTransfersInFlight,
+        cancelled: cancelled,
+        task: (item) async {
+          final advertised = peerTable[item.path];
+          if (advertised == null) {
+            // The planner named a path its own table does not hold: there is
+            // nothing to fetch, but the step was planned and the frame's
+            // denominator already counted it.
+            done++;
+            publishProgress();
+            return;
+          }
+          // The attempt frame, published *before* the transfer: this is the
+          // stretch that can take minutes, and a frame only after the landing
+          // is too late for a sweep that polls while the bytes cross.
+          publishProgress();
+          // Two spellings, two jobs: the fetch names the peer's real file (the
+          // wire is the reality on its disk), the landing names this device's
+          // real file (the one already here, or the peer's spelling when there
+          // is none). They are the same plan entry, never two.
+          final peerPath = item.peerPath ?? item.path;
+          final landedFile = await _fetchOne(
+            snapshot: snapshot,
+            relPath: item.path,
+            peerPath: peerPath,
+            localPath: item.localPath,
+            advertised: advertised,
+            fetch: fetch,
+            agreed: baseline[item.path],
+            myDeviceId: myDeviceId,
+            peerDeviceId: peerDeviceId,
+          );
+          if (landedFile == null) {
+            filesMissing++;
+            // A fetch that did not happen is the one kind of miss a push can
+            // repair, so it is recorded with the version to ask for. A delete
+            // the filesystem refused is not: nothing the peer holds would fix
+            // it, so it stays a plain miss and is retried here next session.
+            //
+            // Keyed by the peer's spelling: this map becomes the request set
+            // the initiator answers, and `serve` is keyed by the spelling the
+            // initiator advertised.
+            (unlanded[snapshot.id] ??= {})[peerPath] = advertised;
+            // The replacement `peerWins` promises to count has not happened
+            // yet — it happens if and when the push lands, and this is the
+            // only place that knows the action was `peerWins`.
+            if (item.action == WorkspaceFileAction.peerWins) {
+              replacedUnlanded.add(serveKey(snapshot.id, peerPath));
+            }
+          } else {
+            landed[item.path] = landedFile.stamp;
+            filesLanded++;
+            bytesLanded += landedFile.stamp.size;
+            movedBytes += landedFile.stamp.size;
+            // The replacement is counted from what the write did, not from what
+            // the walk planned: a file edited while the session ran is a conflict
+            // the re-read discovered (`peerSends` became `peerWins`), it was
+            // staged into the bin, and `peerWins` promises it is counted.
+            if (landedFile.decided == WorkspaceFileAction.peerWins) {
+              filesReplaced++;
+            }
+          }
+          // The settled frame: a failure counts too — the walk moved past
+          // this file, and the next one is where the transfer continues.
+          done++;
+          publishProgress();
+        },
+      );
+
+      // Deletions stay one at a time, and only after every landing of this
+      // root has settled: each one prunes the directories it emptied, and a
+      // prune beside a landing would take the folder a file is being written
+      // into.
       for (final item in plan) {
+        if (item.action != WorkspaceFileAction.iDelete) continue;
+        if (!allowDeletes) continue;
+        // The same boundary a fetch respects: a stopped walk schedules no
+        // further work and leaves the rest of the ledger as it was.
         if (cancelled?.call() ?? false) break;
-        switch (item.action) {
-          case WorkspaceFileAction.peerSends:
-          case WorkspaceFileAction.peerWins:
-            final advertised = peerTable[item.path];
-            if (advertised == null) {
-              // The planner named a path its own table does not hold: there is
-              // nothing to fetch, but the step was planned and the frame's
-              // denominator already counted it.
-              done++;
-              publishProgress();
-              continue;
-            }
-            // The attempt frame, published *before* the transfer: this is the
-            // stretch that can take minutes, and a frame only after the landing
-            // is too late for a sweep that polls while the bytes cross.
-            publishProgress();
-            // Two spellings, two jobs: the fetch names the peer's real file (the
-            // wire is the reality on its disk), the landing names this device's
-            // real file (the one already here, or the peer's spelling when there
-            // is none). They are the same plan entry, never two.
-            final peerPath = item.peerPath ?? item.path;
-            final landedFile = await _fetchOne(
-              snapshot: snapshot,
-              relPath: item.path,
-              peerPath: peerPath,
-              localPath: item.localPath,
-              advertised: advertised,
-              fetch: fetch,
-              agreed: baseline[item.path],
-              myDeviceId: myDeviceId,
-              peerDeviceId: peerDeviceId,
-            );
-            if (landedFile == null) {
-              filesMissing++;
-              // A fetch that did not happen is the one kind of miss a push can
-              // repair, so it is recorded with the version to ask for. A delete
-              // the filesystem refused is not: nothing the peer holds would fix
-              // it, so it stays a plain miss and is retried here next session.
-              //
-              // Keyed by the peer's spelling: this map becomes the request set
-              // the initiator answers, and `serve` is keyed by the spelling the
-              // initiator advertised.
-              (unlanded[snapshot.id] ??= {})[peerPath] = advertised;
-              // The replacement `peerWins` promises to count has not happened
-              // yet — it happens if and when the push lands, and this is the
-              // only place that knows the action was `peerWins`.
-              if (item.action == WorkspaceFileAction.peerWins) {
-                replacedUnlanded.add(serveKey(snapshot.id, peerPath));
-              }
-            } else {
-              landed[item.path] = landedFile.stamp;
-              filesLanded++;
-              bytesLanded += landedFile.stamp.size;
-              movedBytes += landedFile.stamp.size;
-              // The replacement is counted from what the write did, not from what
-              // the walk planned: a file edited while the session ran is a conflict
-              // the re-read discovered (`peerSends` became `peerWins`), it was
-              // staged into the bin, and `peerWins` promises it is counted.
-              if (landedFile.decided == WorkspaceFileAction.peerWins) {
-                filesReplaced++;
-              }
-            }
-            // The settled frame: a failure counts too — the walk moved past
-            // this file, and the next one is where the transfer continues.
-            done++;
-            publishProgress();
-          case WorkspaceFileAction.iDelete:
-            if (!allowDeletes) continue;
-            publishProgress();
-            if (await _deleteOne(
-              snapshot,
-              relPath: item.path,
-              localPath: item.localPath,
-              agreed: baseline[item.path],
-              myDeviceId: myDeviceId,
-              peerDeviceId: peerDeviceId,
-            )) {
-              deleted.add(item.path);
-              filesRemoved++;
-            } else {
-              filesMissing++;
-            }
-            done++;
-            publishProgress();
-          case WorkspaceFileAction.none:
-          case WorkspaceFileAction.iSend:
-          case WorkspaceFileAction.iWin:
-          case WorkspaceFileAction.peerDeletes:
-          case WorkspaceFileAction.bothDeleted:
-            break;
+        publishProgress();
+        if (await _deleteOne(
+          snapshot,
+          relPath: item.path,
+          localPath: item.localPath,
+          agreed: baseline[item.path],
+          myDeviceId: myDeviceId,
+          peerDeviceId: peerDeviceId,
+        )) {
+          deleted.add(item.path);
+          filesRemoved++;
+        } else {
+          filesMissing++;
         }
+        done++;
+        publishProgress();
       }
       processed[snapshot.id] = advanceWorkspaceBaseline(
         mine: snapshot.index.files,
@@ -1110,6 +1135,38 @@ class SyncFilePlane {
       debugPrint('sync workspace: could not read ${file.path}: $error');
       return null;
     }
+  }
+
+  /// Runs [task] over [items] with at most [concurrency] of them in flight, and
+  /// returns once everything that started has settled.
+  ///
+  /// [cancelled] is asked *before each new item is taken*: a transfer already
+  /// running finishes, because a fetched file is mid-write and there is nothing
+  /// to interrupt, but nothing new starts once the user has stopped the
+  /// session. An error from [task] is the caller's to contain — the fetch path
+  /// turns its own failures into a miss — and a throw from one item does not
+  /// cancel the others; `Future.wait` still lets them settle before the error
+  /// surfaces.
+  Future<void> _forEachConcurrent<T>(
+    List<T> items, {
+    required int concurrency,
+    required Future<void> Function(T item) task,
+    bool Function()? cancelled,
+  }) async {
+    // One lane is the floor: a cap of zero would silently do no work at all.
+    final lanes = concurrency < 1 ? 1 : concurrency;
+    var next = 0;
+    Future<void> worker() async {
+      while (next < items.length) {
+        if (cancelled?.call() ?? false) return;
+        final item = items[next++];
+        await task(item);
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < lanes && i < items.length; i++) worker(),
+    ]);
   }
 
   Future<({WorkspaceFileStamp stamp, WorkspaceFileAction decided})?> _fetchOne({

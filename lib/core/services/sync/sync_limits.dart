@@ -216,6 +216,21 @@ const int kMaxWorkspaceFiles = 2000;
 /// represent.
 const int kMaxWorkspaceLedgerEntries = 10 * kMaxWorkspaceFiles;
 
+/// How many files one root's fetch step keeps in flight at once.
+///
+/// The walk used to await one file at a time, so the cost of a session was the
+/// tunnel's round trip rather than the bytes: 212 files over a 48 ms relay is
+/// ten seconds of pure latency before anything lands. The peer's read lane
+/// already answers concurrent requests, and each transfer here is one HTTP
+/// exchange plus one staging write, so a handful in flight hides that RTT
+/// without turning the walk into a burst.
+///
+/// Four, and deliberately a plain number: it is a per-device bound on staged
+/// bytes, not a relationship with another constant. Each in-flight transfer
+/// holds one staged file while it lands, and this runs on phones — four keeps
+/// the peak at four staging writes instead of a whole workspace's worth.
+const int kMaxFileTransfersInFlight = 4;
+
 // ---- one push's bytes ----
 
 /// The largest `/sync/*` JSON body this side accepts, counted after

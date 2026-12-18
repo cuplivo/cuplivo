@@ -16,21 +16,39 @@ void main() {
   );
   const off = Assistant(id: 'a1', name: 'Assistant');
 
-  test('one switch adds exactly the three creator tools', () {
-    final definitions = LocalToolsService.buildToolDefinitions(
-      assistant: on,
-      supportsTools: true,
-    );
+  // The creator kit is three tools that *run a page*, so a build without an
+  // embedded engine offers none of them. That is a platform gate, not the
+  // switch: ubuntu (where the PR check runs this file) has no plugin engine,
+  // and a `skip` there would hide the half of the contract that still holds.
+  // Both shapes are asserted, each on the platform that can produce it.
+  final canRunPages = PlatformUtils.hasEmbeddedWebView;
 
-    expect(
-      definitions
+  test(
+    'one switch adds exactly the three creator tools where a page can run',
+    () {
+      final definitions = LocalToolsService.buildToolDefinitions(
+        assistant: on,
+        supportsTools: true,
+      );
+      final names = definitions
           .map((definition) => (definition['function']! as Map)['name'])
           .whereType<String>()
-          .toSet(),
-      PluginCreatorToolNames.all,
-    );
-    expect(definitions, hasLength(3));
-  });
+          .toSet();
+
+      if (canRunPages) {
+        expect(names, PluginCreatorToolNames.all);
+        expect(definitions, hasLength(3));
+      } else {
+        // The switch is on in `on`, so an empty list here is the platform's
+        // answer — the kit cannot run. Saying that out loud is the point: the
+        // assertion above is the one that would catch a lost tool, and this one
+        // must not read as if it had checked it.
+        expect(names, isEmpty);
+        expect(definitions, isEmpty);
+        expect(LocalToolsService.pluginCreatorEnabled(on), isFalse);
+      }
+    },
+  );
 
   test('the switch off leaves no creator schema in the request', () {
     expect(
@@ -40,6 +58,9 @@ void main() {
       ),
       isEmpty,
     );
+    // With no page engine the list is empty whether the switch is on or off, so
+    // what this test can assert on such a build is the switch's own answer.
+    expect(LocalToolsService.pluginCreatorEnabled(off), isFalse);
   });
 
   test(

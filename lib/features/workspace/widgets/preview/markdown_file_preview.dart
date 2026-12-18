@@ -9,6 +9,7 @@ import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/features/workspace/workspace_layout.dart';
 import 'package:Cuplivo/shared/markdown/markdown_with_code_highlight.dart';
 import 'package:Cuplivo/shared/widgets/app_selection_area.dart';
+import '../../../plugins/widgets/plugin_selection_action.dart';
 import 'package:Cuplivo/shared/widgets/segmented_tabs.dart';
 
 import 'code_file_preview.dart';
@@ -150,6 +151,7 @@ class _MarkdownRenderedView extends StatelessWidget {
     final baseStyle = TextStyle(fontSize: baseSize, height: 1.5);
 
     final markdown = AppSelectionArea(
+      pluginActions: pluginSelectionActions(context),
       child: DefaultTextStyle.merge(
         style: baseStyle,
         child: MarkdownWithCodeHighlight(

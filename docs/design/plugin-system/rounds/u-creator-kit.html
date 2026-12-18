@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U-Creator｜插件创造：本地工具（rev3）</title>
+<style>
+  :root{
+    --bg:#f2f2f7; --card:#fff; --fg:#111; --muted:#8a8a8e; --line:#e5e5ea;
+    --accent:#0a84ff; --green:#34c759; --orange:#ff9f0a; --red:#ff3b30;
+    --violet:#6f5bd6; --violet-bg:#f1eefe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:40px;align-items:flex-start;padding:36px;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:44px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--bg);border-radius:34px;overflow:hidden;height:760px;display:flex;flex-direction:column;
+          position:relative}
+  .nav{height:52px;display:flex;align-items:center;padding:0 14px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);position:relative}
+  .nav .back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:3px}
+  .nav .title{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:600;pointer-events:none}
+  .tabs{display:flex;gap:18px;padding:10px 18px 6px;font-size:13.5px;color:var(--muted);
+        border-bottom:.5px solid var(--line);background:rgba(249,249,249,.94)}
+  .tabs .on{color:var(--fg);font-weight:600;border-bottom:2px solid var(--accent);padding-bottom:6px}
+  .body{flex:1;overflow:auto;padding:12px 0 20px}
+  .group{background:var(--card);border-radius:12px;margin:0 16px 18px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .ic{width:29px;height:29px;border-radius:7px;background:var(--icon-bg,#eef4ff);display:grid;place-items:center;flex:0 0 auto}
+  .ic svg{width:17px;height:17px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ic.violet{background:var(--violet-bg)}.ic.violet svg{stroke:var(--violet)}
+  .main{min-width:0;flex:1}
+  .name{font-size:16px;line-height:1.25}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+  .toggle{width:51px;height:31px;border-radius:16px;background:#e3e3e8;position:relative;flex:0 0 auto}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;
+                 background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .toggle.on::after{left:22px}
+  /* chat */
+  .chat{flex:1;overflow:auto;padding:12px 14px 18px;display:flex;flex-direction:column;gap:10px}
+  .me{align-self:flex-end;background:var(--accent);color:#fff;border-radius:16px 16px 4px 16px;
+      padding:9px 13px;font-size:14px;max-width:78%;line-height:1.45}
+  .ai{align-self:flex-start;background:#fff;border-radius:16px 16px 16px 4px;padding:10px 13px;
+      font-size:14px;max-width:88%;line-height:1.55}
+  /* the existing tool card, compact */
+  .tool{align-self:stretch;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .tool .h{display:flex;align-items:center;gap:8px;padding:8px 11px}
+  .tool .h svg{width:13px;height:13px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .tool .h .n{font-size:12.5px;color:#3c3c43}
+  .tool .h .st{margin-left:auto;font-size:11px;color:#1e7d3a}
+  .tool .h .chev{width:7px;height:7px;border-right:1.5px solid #b9b9be;border-top:1.5px solid #b9b9be;
+                 transform:rotate(-45deg);margin-left:8px}
+  .tool .body2{border-top:.5px solid var(--line);padding:9px 11px;font-size:12.5px;color:#3c3c43;line-height:1.5}
+  .perm{display:flex;gap:9px;padding:6px 0;align-items:flex-start}
+  .perm .pic{width:22px;height:22px;border-radius:6px;background:var(--icon-bg);display:grid;place-items:center;flex:0 0 auto}
+  .perm .pic svg{width:13px;height:13px;stroke:var(--accent);fill:none;stroke-width:1.9}
+  .perm .t{font-size:13px}
+  .perm .d{font-size:11.5px;color:var(--muted);margin-top:1px}
+  .approve{display:flex;gap:8px;margin-top:8px}
+  .approve .b{flex:1;text-align:center;padding:8px;border-radius:9px;font-size:13.5px;background:#f0f0f3;color:#333}
+  .approve .b.ok{background:var(--accent);color:#fff;font-weight:600}
+  .approve .b.icon{display:grid;place-items:center;padding:7px}
+  .approve .b.icon svg{width:15px;height:15px;stroke:#333;fill:none;stroke-width:2.2;
+                        stroke-linecap:round;stroke-linejoin:round}
+  .approve .b.icon.ok svg{stroke:#fff}
+  .composer{border-top:.5px solid var(--line);background:#f9f9fb;padding:9px 12px 12px}
+  .field{background:#fff;border:1px solid var(--line);border-radius:18px;padding:9px 13px;
+         font-size:14px;color:var(--muted);display:flex;align-items:center;gap:10px}
+  .field .grow{flex:1}
+  .toolicon{width:22px;height:22px;border-radius:6px;background:#eef4ff;display:grid;place-items:center}
+  .toolicon svg{width:13px;height:13px;stroke:var(--accent);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  /* toolbox popover */
+  .pop{position:absolute;left:14px;right:14px;bottom:74px;background:#fff;border-radius:14px;
+       box-shadow:0 12px 40px rgba(0,0,0,.18);overflow:hidden}
+  .pop .t{font-size:11.5px;color:var(--muted);padding:10px 13px 4px}
+  .pop .it{display:flex;align-items:center;gap:10px;padding:10px 13px;border-top:.5px solid var(--line);font-size:14px}
+  .pop .it .ck{margin-left:auto;width:18px;height:18px;border-radius:50%;
+               background:var(--accent);display:grid;place-items:center}
+  .pop .it .ck svg{width:11px;height:11px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .pop .it .off{margin-left:auto;width:18px;height:18px;border-radius:50%;border:1.5px solid #d4d4d9}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>1 · 本地工具列表（不再单独分组）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 助手</div>
+      <div class="title">编辑助手</div></div>
+    <div class="tabs"><span>模型</span><span class="on">本地工具</span><span>技能</span><span>MCP</span></div>
+    <div class="body">
+      <div class="group">
+        <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.2-1.5 2.5M12 17h.01"/></svg></div>
+          <div class="main"><div class="name">询问用户</div><div class="sub">允许助手提出简短问题，并在你回答后继续生成。</div></div>
+          <div class="toggle on"></div></div>
+        <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          <div class="main"><div class="name">屏幕使用时间</div><div class="sub">读取本设备的屏幕使用时间。</div></div>
+          <div class="toggle"></div></div>
+        <div class="row"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div>
+          <div class="main"><div class="name">查询日历</div><div class="sub">读取本设备上的日历日程，需要授予日历权限。</div></div>
+          <div class="toggle"></div></div>
+        <div class="row"><div class="ic violet"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M18 16l.9 2.1L21 19l-2.1.9L18 22l-.9-2.1L15 19l2.1-.9L18 16z"/></svg></div>
+          <div class="main"><div class="name">插件创造</div><div class="sub">让助手写、验、装插件。</div></div>
+          <div class="toggle on"></div></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>2 · 输入框的工具箱（另一个入口）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 对话</div>
+      <div class="title">新对话</div></div>
+    <div class="chat">
+      <div class="me">做一个页脚，显示今天的 token 用量和缓存命中率</div>
+    </div>
+    <div class="pop">
+      <div class="t">这次对话可用的工具</div>
+      <div class="it"><span class="toolicon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.2-1.5 2.5M12 17h.01"/></svg></span>
+        询问用户<span class="ck"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></span></div>
+      <div class="it"><span class="toolicon"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/></svg></span>
+        插件创造<span class="ck"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></span></div>
+      <div class="it"><span class="toolicon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        屏幕使用时间<span class="off"></span></div>
+    </div>
+    <div class="composer"><div class="field">
+      <span class="toolicon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+      <span class="grow">发消息…</span>
+    </div></div>
+  </div></div>
+</div>
+
+<div>
+  <h2>3 · 装的时候：工具卡展开态里批准</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 对话</div>
+      <div class="title">新对话</div></div>
+    <div class="chat">
+      <div class="me">装吧</div>
+      <div class="tool">
+        <div class="h">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/></svg>
+          <span class="n">plugin_install</span>
+          <span class="st">等你批准</span>
+          <span class="chev"></span>
+        </div>
+        <div class="body2">
+          <div class="perm"><span class="pic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/></svg></span>
+            <div><div class="t">读取用量</div><div class="d">只给计数与用量，看不到对话正文</div></div></div>
+          <div class="perm"><span class="pic"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/></svg></span>
+            <div><div class="t">保存自己的数据</div><div class="d">存在本机，不随备份导出</div></div></div>
+          <div class="perm"><span class="pic"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V5h10v3"/></svg></span>
+            <div><div class="t">页脚</div><div class="d">出现在输入框上方</div></div></div>
+          <div class="approve">
+            <div class="b icon"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+            <div class="b icon ok"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="composer"><div class="field">
+      <span class="toolicon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+      <span class="grow">发消息…</span>
+    </div></div>
+  </div></div>
+</div>
+
+</body>
+</html>

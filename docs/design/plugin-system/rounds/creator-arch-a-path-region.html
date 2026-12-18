@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>变体 A｜路径统一：插件是工作区里的一个路径区</title>
+<style>
+  :root{--page:#E8E8E4;--ink:#1C1D1F;--mut:#6B6E69}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+       padding:28px 18px 40px}
+  header{max-width:1180px;margin:0 auto 22px}
+  header h1{font-size:19px;margin:0 0 6px;letter-spacing:.2px}
+  header p{font-size:13px;line-height:1.7;color:var(--mut);margin:0;max-width:860px}
+  header code{font-size:12px;background:#DADBD5;border-radius:5px;padding:1px 5px}
+  main{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media (max-width:1100px){main{grid-template-columns:1fr}}
+  .scenario{background:#F2F2EE;border:1px solid #DADBD5;border-radius:18px;padding:18px 16px 20px}
+  .scenario h2{font-size:14px;margin:0 0 3px;letter-spacing:.2px}
+  .scenario .q{font-size:12px;color:var(--mut);line-height:1.6;margin:0 0 14px}
+  .pair{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  .cap{font-size:11px;color:#7C807A;margin:7px 2px 0;letter-spacing:.3px}
+  .col{width:360px}
+
+  .frame{width:360px;border-radius:26px;overflow:hidden;background:var(--bg);color:var(--fg);
+         box-shadow:0 16px 40px rgba(20,24,20,.18);border:1px solid var(--line)}
+  .theme-light{--bg:#F7F7F5;--card:#FFFFFF;--fg:#17181A;--sec:#5D615C;--mut:#8A8D87;
+    --line:#E3E4DE;--accent:#0F6B5C;--accent-soft:#E3F1ED;--warn:#8A5200;
+    --warn-bg:#FFF5E3;--warn-line:#EED8AE;--code-bg:#F0F1EC;--bubble:#EEEFE9;--chip:#F1F2ED}
+  .theme-dark{--bg:#131417;--card:#1D1F23;--fg:#F1F2ED;--sec:#B2B6AF;--mut:#8A8E88;
+    --line:#2C2F34;--accent:#6FD9C3;--accent-soft:#183029;--warn:#F0C079;
+    --warn-bg:#2A2114;--warn-line:#4B3B1D;--code-bg:#24272C;--bubble:#26282D;--chip:#24272C}
+
+  .appbar{height:50px;display:flex;align-items:center;gap:8px;padding:0 14px;
+          background:var(--bg);border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+  .appbar .back{color:var(--accent);font-size:20px;font-weight:400;width:14px}
+  .appbar .right{margin-left:auto;font-size:12px;font-weight:500;color:var(--accent)}
+  .content{padding:14px 13px 20px;display:flex;flex-direction:column;gap:12px;min-height:588px}
+
+  .bubble{max-width:88%;border-radius:16px;padding:10px 12px;font-size:13px;line-height:1.55}
+  .bubble.user{align-self:flex-end;background:var(--accent);color:#fff}
+  .theme-dark .bubble.user{color:#0D2420}
+  .bubble.assistant{align-self:flex-start;background:var(--bubble);color:var(--fg)}
+
+  .tool{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .tool .hd{display:flex;align-items:center;gap:9px;padding:10px 11px}
+  .tool .ic{width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);
+            display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+  .tool .t{font-size:12.5px;font-weight:600;line-height:1.2}
+  .tool .sub{font-size:11px;color:var(--mut);margin-top:2px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .pill{margin-left:auto;font-size:10.5px;font-weight:600;padding:3px 7px;border-radius:999px;
+        background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-line);white-space:nowrap}
+  .tool .bd{padding:0 11px 11px}
+  .code{background:var(--code-bg);border-radius:9px;padding:9px 10px;font-family:ui-monospace,Menlo,Consolas,monospace;
+        font-size:10.5px;line-height:1.65;color:var(--sec);overflow:hidden}
+  .code .del{color:#C0504D;text-decoration:none}
+  .code .add{color:#2E7D5B}
+  .theme-dark .code .del{color:#F08A86}
+  .theme-dark .code .add{color:#7ED9A9}
+
+  .approval{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:14px;padding:12px}
+  .approval .top{display:flex;align-items:center;gap:7px}
+  .approval .warn{width:20px;height:20px;border-radius:6px;background:#F3B23C;color:#3A2A06;
+                  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+  .approval .ttl{font-size:13px;font-weight:650;color:var(--fg)}
+  .approval .meta{font-size:11px;color:var(--sec);line-height:1.6;margin-top:7px}
+  .approval .meta b{color:var(--fg);font-weight:600}
+  .approval .path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;color:var(--warn);
+                  background:var(--card);border-radius:6px;padding:5px 7px;margin-top:8px;overflow:hidden;
+                  text-overflow:ellipsis;white-space:nowrap}
+  .approval .why{font-size:10.5px;color:var(--sec);line-height:1.55;margin-top:8px}
+  .approval .acts{display:flex;gap:8px;margin-top:11px}
+  .btn{flex:1;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+       font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+  .btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+  .theme-dark .btn.go{color:#0D2420}
+
+  .legend{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .legend .row{display:flex;align-items:flex-start;gap:8px;font-size:10.5px;line-height:1.5}
+  .legend .row + .row{margin-top:7px}
+  .legend .dot{width:6px;height:6px;border-radius:50%;margin-top:5px;flex:none;background:var(--accent)}
+  .legend .dot.warn{background:#E0A32E}
+  .legend .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;color:var(--fg)}
+  .legend .note{color:var(--mut);font-size:10px;margin-top:1px}
+
+  .label{font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.3px;margin:2px 2px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 12px;
+        display:flex;align-items:center;gap:10px}
+  .tile{width:36px;height:36px;border-radius:10px;background:var(--accent-soft);color:var(--accent);
+        display:flex;align-items:center;justify-content:center;flex:none;font-size:15px}
+  .grow{flex:1;min-width:0}
+  .nm{font-size:13.5px;font-weight:600;line-height:1.25}
+  .sub{font-size:11px;color:var(--mut);margin-top:2px;line-height:1.4}
+  .badge{font-size:10px;font-weight:600;padding:2.5px 6px;border-radius:6px;background:var(--warn-bg);
+         color:var(--warn);border:1px solid var(--warn-line);white-space:nowrap}
+  .badge.ok{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+  .link{font-size:11.5px;font-weight:600;color:var(--accent);white-space:nowrap}
+  .rowRight{display:flex;align-items:center;gap:8px;flex:none}
+  .hint{background:var(--chip);border-radius:10px;padding:9px 10px;font-size:10.5px;line-height:1.6;color:var(--sec)}
+  .hint b{color:var(--fg);font-weight:600}
+
+  .tree{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 12px}
+  .tree .h{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .tree .h .tag{font-size:10px;font-weight:600;padding:2px 6px;border-radius:5px;
+                background:var(--chip);color:var(--sec)}
+  .tree .h .tag.draft{background:var(--accent-soft);color:var(--accent)}
+  .tree .p{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;color:var(--fg);
+           word-break:break-all;line-height:1.5}
+  .tree ul{list-style:none;margin:7px 0 0;padding:0}
+  .tree li{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;color:var(--sec);
+           padding-left:12px;position:relative;line-height:1.75}
+  .tree li::before{content:"·";position:absolute;left:2px;color:var(--mut)}
+  .tree li .m{color:var(--mut)}
+  .step{display:flex;align-items:center;gap:8px;justify-content:center;font-size:10.5px;color:var(--mut);
+        padding:2px 0}
+  .step .ln{height:1px;background:var(--line);flex:1}
+  .foot{font-size:10px;color:var(--mut);line-height:1.55;margin-top:-2px}
+  .foot b{color:var(--sec)}
+</style>
+</head>
+<body>
+<header>
+  <h1>A｜路径统一：插件树的每一处都是工作区里的一条路径</h1>
+  <p><code>/plugins/&lt;id&gt;/</code> 是已装代码，<code>/plugins/.drafts/&lt;d&gt;/</code> 是草稿；已有的
+  <code>read_file / write_file / edit_file / glob</code> 直接用，批准按区决定——草稿免批准，已装代码要批准。
+  插件工具只剩“新建”与“装”（外加“试一下”），文件读写不再自造一套。</p>
+</header>
+<main>
+
+  <!-- 1 · 模型看到的路径与一次 write_file -->
+  <section class="scenario">
+    <h2>1 · 模型看到的路径，一次 write_file</h2>
+    <p class="q">用户：“喝水打卡改成每天 6 杯，再加一句‘午后别忘’。”改的是已装插件，所以弹一次批准。</p>
+    <div class="pair">
+      <div class="col">
+        <div class="frame theme-light">
+          <div class="appbar"><span class="back">‹</span>喝水打卡<span class="right">0.2.0</span></div>
+          <div class="content">
+            <div class="bubble user">改成每天 6 杯，再加一句“午后别忘”。</div>
+            <div class="bubble assistant">好，只改一个文件：/plugins/water-log/main.js。</div>
+            <div class="tool">
+              <div class="hd"><div class="ic">✎</div><div class="grow"><div class="t">写文件</div>
+                <div class="sub">/plugins/water-log/main.js</div></div><span class="pill">待批准</span></div>
+              <div class="bd"><div class="code"><span class="del">− '…还差 ' + (8 - n) + ' 杯'</span><br>
+                <span class="add">+ '…还差 ' + (6 - n) + ' 杯 · 午后别忘'</span></div></div>
+            </div>
+            <div class="approval">
+              <div class="top"><div class="warn">!</div><div class="ttl">改已装插件？</div></div>
+              <div class="meta">喝水打卡（water-log）0.2.0 · 运行中的页面会重载</div>
+              <div class="path">/plugins/water-log/main.js</div>
+              <div class="why">这是 app 正在运行的代码；草稿区的写入不会走到这里。</div>
+              <div class="acts"><div class="btn">拒绝</div><div class="btn go">允许改写</div></div>
+            </div>
+            <div class="legend">
+              <div class="row"><span class="dot warn"></span><div><div class="mono">/plugins/water-log/</div>
+                <div class="note">已装代码 · 写入要批准 · 改完可重载</div></div></div>
+              <div class="row"><span class="dot"></span><div><div class="mono">/plugins/.drafts/d-4f2a9c1e/</div>
+                <div class="note">草稿 · 写入免批准 · 不进列表、不同步</div></div></div>
+            </div>
+          </div>
+        </div>
+        <p class="cap">浅色</p>
+      </div>
+      <div class="col">
+        <div class="frame theme-dark">
+          <div class="appbar"><span class="back">‹</span>喝水打卡<span class="right">0.2.0</span></div>
+          <div class="content">
+            <div class="bubble user">改成每天 6 杯，再加一句“午后别忘”。</div>
+            <div class="bubble assistant">好，只改一个文件：/plugins/water-log/main.js。</div>
+            <div class="tool">
+              <div class="hd"><div class="ic">✎</div><div class="grow"><div class="t">写文件</div>
+                <div class="sub">/plugins/water-log/main.js</div></div><span class="pill">待批准</span></div>
+              <div class="bd"><div class="code"><span class="del">− '…还差 ' + (8 - n) + ' 杯'</span><br>
+                <span class="add">+ '…还差 ' + (6 - n) + ' 杯 · 午后别忘'</span></div></div>
+            </div>
+            <div class="approval">
+              <div class="top"><div class="warn">!</div><div class="ttl">改已装插件？</div></div>
+              <div class="meta">喝水打卡（water-log）0.2.0 · 运行中的页面会重载</div>
+              <div class="path">/plugins/water-log/main.js</div>
+              <div class="why">这是 app 正在运行的代码；草稿区的写入不会走到这里。</div>
+              <div class="acts"><div class="btn">拒绝</div><div class="btn go">允许改写</div></div>
+            </div>
+            <div class="legend">
+              <div class="row"><span class="dot warn"></span><div><div class="mono">/plugins/water-log/</div>
+                <div class="note">已装代码 · 写入要批准 · 改完可重载</div></div></div>
+              <div class="row"><span class="dot"></span><div><div class="mono">/plugins/.drafts/d-4f2a9c1e/</div>
+                <div class="note">草稿 · 写入免批准 · 不进列表、不同步</div></div></div>
+            </div>
+          </div>
+        </div>
+        <p class="cap">深色</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · 插件列表：用户改过 + 重载 -->
+  <section class="scenario">
+    <h2>2 · 插件列表里的“用户改过”与重载</h2>
+    <p class="q">文件已经改了，跑的还是上次加载的文档；列表负责说出这件事，并给一个重载入口。</p>
+    <div class="pair">
+      <div class="col">
+        <div class="frame theme-light">
+          <div class="appbar"><span class="back">‹</span>插件<span class="right">＋</span></div>
+          <div class="content">
+            <div class="label">已安装 · 2</div>
+            <div class="card">
+              <div class="tile">◒</div>
+              <div class="grow"><div class="nm">喝水打卡</div>
+                <div class="sub">页脚显示今天喝了几杯水</div></div>
+              <div class="rowRight"><span class="badge">已改过</span><span class="link">重载</span></div>
+            </div>
+            <div class="hint"><b>喝水打卡 0.2.0 的文件在 21:04 被改写。</b><br>
+              页脚仍跑着 20:58 加载的那份；点“重载”读新代码。持久化存储不会重置，内存里的临时状态可能丢失。</div>
+            <div class="card">
+              <div class="tile">▥</div>
+              <div class="grow"><div class="nm">个人追踪</div>
+                <div class="sub">步数、阅读与喝水的今天</div></div>
+              <div class="rowRight"><span class="badge ok">运行中</span></div>
+            </div>
+            <div class="label">另一个入口</div>
+            <div class="hint">插件详情页同一状态：“已改过 · 上次加载 20:58” + 重载按钮；
+              重载失败时留在旧文档上并报出第一行错误，不把页脚变成空白。</div>
+          </div>
+        </div>
+        <p class="cap">浅色</p>
+      </div>
+      <div class="col">
+        <div class="frame theme-dark">
+          <div class="appbar"><span class="back">‹</span>插件<span class="right">＋</span></div>
+          <div class="content">
+            <div class="label">已安装 · 2</div>
+            <div class="card">
+              <div class="tile">◒</div>
+              <div class="grow"><div class="nm">喝水打卡</div>
+                <div class="sub">页脚显示今天喝了几杯水</div></div>
+              <div class="rowRight"><span class="badge">已改过</span><span class="link">重载</span></div>
+            </div>
+            <div class="hint"><b>喝水打卡 0.2.0 的文件在 21:04 被改写。</b><br>
+              页脚仍跑着 20:58 加载的那份；点“重载”读新代码。持久化存储不会重置，内存里的临时状态可能丢失。</div>
+            <div class="card">
+              <div class="tile">▥</div>
+              <div class="grow"><div class="nm">个人追踪</div>
+                <div class="sub">步数、阅读与喝水的今天</div></div>
+              <div class="rowRight"><span class="badge ok">运行中</span></div>
+            </div>
+            <div class="label">另一个入口</div>
+            <div class="hint">插件详情页同一状态：“已改过 · 上次加载 20:58” + 重载按钮；
+              重载失败时留在旧文档上并报出第一行错误，不把页脚变成空白。</div>
+          </div>
+        </div>
+        <p class="cap">深色</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · 草稿装成插件：路径怎么变 -->
+  <section class="scenario">
+    <h2>3 · 草稿装成插件：路径怎么变</h2>
+    <p class="q">装之前它是 <code>.drafts</code> 下的一份草稿；装之后是 <code>/plugins/water-log/</code>，id 与文件不变，data/ 原地保留。</p>
+    <div class="pair">
+      <div class="col">
+        <div class="frame theme-light">
+          <div class="appbar"><span class="back">‹</span>装进 Cuplivo</div>
+          <div class="content">
+            <div class="tree">
+              <div class="h"><span class="tag draft">草稿</span><span class="p">/plugins/.drafts/d-4f2a9c1e/</span></div>
+              <ul><li>plugin.json <span class="m">water-log · 0.3.0</span></li>
+                <li>main.js</li><li>icon.svg</li></ul>
+            </div>
+            <div class="step"><span class="ln"></span>校验 → 移动 → 登记 → 重载<span class="ln"></span></div>
+            <div class="tree">
+              <div class="h"><span class="tag">已装</span><span class="p">/plugins/water-log/</span></div>
+              <ul><li>plugin.json <span class="m">water-log · 0.3.0</span></li>
+                <li>main.js</li><li>icon.svg</li>
+                <li>data/ <span class="m">cups.json · 原地保留</span></li></ul>
+            </div>
+            <div class="foot"><b>免批准</b>：草稿是丢弃即无的；<b>要批准</b>：装完就是 app 的行为。
+              装 = 一次目录移动，不再复制一份“代码子集”。</div>
+            <div class="btn go" style="margin-top:4px">装进 Cuplivo</div>
+          </div>
+        </div>
+        <p class="cap">浅色</p>
+      </div>
+      <div class="col">
+        <div class="frame theme-dark">
+          <div class="appbar"><span class="back">‹</span>装进 Cuplivo</div>
+          <div class="content">
+            <div class="tree">
+              <div class="h"><span class="tag draft">草稿</span><span class="p">/plugins/.drafts/d-4f2a9c1e/</span></div>
+              <ul><li>plugin.json <span class="m">water-log · 0.3.0</span></li>
+                <li>main.js</li><li>icon.svg</li></ul>
+            </div>
+            <div class="step"><span class="ln"></span>校验 → 移动 → 登记 → 重载<span class="ln"></span></div>
+            <div class="tree">
+              <div class="h"><span class="tag">已装</span><span class="p">/plugins/water-log/</span></div>
+              <ul><li>plugin.json <span class="m">water-log · 0.3.0</span></li>
+                <li>main.js</li><li>icon.svg</li>
+                <li>data/ <span class="m">cups.json · 原地保留</span></li></ul>
+            </div>
+            <div class="foot"><b>免批准</b>：草稿是丢弃即无的；<b>要批准</b>：装完就是 app 的行为。
+              装 = 一次目录移动，不再复制一份“代码子集”。</div>
+            <div class="btn go" style="margin-top:4px">装进 Cuplivo</div>
+          </div>
+        </div>
+        <p class="cap">深色</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

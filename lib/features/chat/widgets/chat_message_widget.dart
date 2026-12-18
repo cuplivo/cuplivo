@@ -146,6 +146,11 @@ import 'workspace_tool_detail.dart';
 import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/widgets/plugin_install_tool_card.dart';
+import '../../plugins/widgets/plugin_tool_result_entry.dart';
+import '../../plugins/widgets/plugin_selection_action.dart';
 
 part 'subagent_step.dart';
 part 'app_control_step.dart';
@@ -639,6 +644,9 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     LocalToolNames.remindersQuery => Lucide.ListTodo,
     LocalToolNames.remindersCreate => Lucide.ListPlus,
     LocalToolNames.remindersComplete => Lucide.CheckCircle,
+    PluginCreatorToolNames.create => Lucide.FilePlus,
+    PluginCreatorToolNames.tryRun => Lucide.Play,
+    PluginCreatorToolNames.install => Lucide.Package,
     _ => null,
   };
 }
@@ -680,6 +688,9 @@ String? _localToolTitleFor(
       l10n.assistantEditLocalToolRemindersCreateTitle,
     LocalToolNames.remindersComplete =>
       l10n.assistantEditLocalToolRemindersCompleteTitle,
+    PluginCreatorToolNames.create => l10n.pluginCreatorNew,
+    PluginCreatorToolNames.tryRun => l10n.pluginCreatorTry,
+    PluginCreatorToolNames.install => l10n.pluginCreatorInstall,
     _ => null,
   };
 }
@@ -3260,6 +3271,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       markdown: enableAssistantMarkdown,
       child: RepaintBoundary(
         child: AppSelectionArea(
+          pluginActions: _pluginSelectionActions(context),
           session: SelectionSession(
             message: widget.message,
             source: visualContent,
@@ -7728,6 +7740,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           )
         : weatherResult != null && !weatherResult.isError
         ? WeatherToolSummary(result: weatherResult, textColor: fg.body)
+        : approvalRequest != null &&
+              approvalRequest.toolName == PluginCreatorToolNames.install
+        // The generic card would show "draftId: d-1a2b3c4d"; an install is the
+        // one tool call whose card has to say what the user is granting.
+        ? PluginInstallToolBody(arguments: approvalRequest.arguments)
         : !shouldShowSummary || summaryText.trim().isEmpty
         ? null
         : Text(
@@ -7787,7 +7804,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     final Widget? content =
         (summaryContent == null &&
             imageThumbnails == null &&
-            approvalActions == null)
+            approvalActions == null &&
+            (widget.part.loading ||
+                context
+                        .watch<PluginProvider?>()
+                        ?.toolForFunction(widget.part.toolName)
+                        ?.tool
+                        .card ==
+                    null))
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7799,6 +7823,13 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               if (summaryContent != null && imageThumbnails != null)
                 const SizedBox(height: 8),
               if (imageThumbnails != null) imageThumbnails,
+              PluginToolResultEntry(
+                toolName: widget.part.toolName,
+                callId: widget.part.id,
+                conversationId: widget.conversationId,
+                rawResult: widget.part.content,
+                loading: widget.part.loading,
+              ),
             ],
           );
 
@@ -8124,6 +8155,13 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                 },
               ),
             ],
+            PluginToolResultEntry(
+              toolName: widget.part.toolName,
+              callId: widget.part.id,
+              conversationId: widget.conversationId,
+              rawResult: widget.part.content,
+              loading: widget.part.loading,
+            ),
             // Show image thumbnails if available
             if (hasImages) ...[
               const SizedBox(height: 10),
@@ -9444,4 +9482,12 @@ mixin _StoredTimelineState<T extends StatefulWidget> on State<T> {
     storeViewState();
     super.dispose();
   }
+}
+
+/// The `selection.actions` contributions for one message's text.
+///
+/// Empty in a build with no plugin provider (a widget test, the playground),
+/// which is what "no plugin wants this selection" looks like.
+List<AppSelectionPluginAction> _pluginSelectionActions(BuildContext context) {
+  return pluginSelectionActions(context);
 }

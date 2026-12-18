@@ -29,6 +29,7 @@ import '../../workspace/widgets/desktop_workspace_bar.dart';
 import '../desktop_side_panel_controller.dart';
 import 'side_panel_browser.dart';
 import 'side_panel_file_preview.dart';
+import 'side_panel_plugin_page.dart';
 import 'side_panel_menu.dart';
 import 'side_panel_tab_bar.dart';
 
@@ -483,7 +484,9 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
       SidePanelTabKind.files => 0,
       SidePanelTabKind.topics => 1,
       SidePanelTabKind.web => 2,
-      SidePanelTabKind.preview || SidePanelTabKind.subagent => 3,
+      SidePanelTabKind.preview ||
+      SidePanelTabKind.subagent ||
+      SidePanelTabKind.plugin => 3,
     };
     if (active is WebTab) _webMounted = true;
     if (active.kind == SidePanelTabKind.files && _controller.isOpen) {
@@ -530,6 +533,10 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
               key: ValueKey(active.id),
               childId: active.childId,
               panel: true,
+            ),
+            PluginTab() => SidePanelPluginPage(
+              key: ValueKey(active.id),
+              tab: active,
             ),
             PreviewTab() =>
               widget.previewBuilder?.call(context, active) ??

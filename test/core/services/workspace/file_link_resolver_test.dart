@@ -72,6 +72,12 @@ void main() {
       expect(skill?.kind, KelivoLinkKind.skillFile);
       expect(skill?.relativePath, 'weather/SKILL.md');
 
+      final plugin = KelivoLink.tryParse(
+        'kelivo://plugins/daily-tokens/main.js',
+      );
+      expect(plugin?.kind, KelivoLinkKind.pluginFile);
+      expect(plugin?.relativePath, 'daily-tokens/main.js');
+
       final terminal = KelivoLink.tryParse('kelivo://terminal?cmd=ls%20-la');
       expect(terminal?.kind, KelivoLinkKind.terminal);
       expect(terminal?.terminalCommand, 'ls -la');
@@ -95,6 +101,7 @@ void main() {
         'kelivo://chat/outputs/reports': '/chat/outputs/reports',
         'kelivo://session/notes': '/chat/notes',
         'kelivo://skills/skill-id': '/skills/skill-id',
+        'kelivo://plugins/daily-tokens': '/plugins/daily-tokens',
         'kelivo://tmp/build': '/tmp/build',
         'kelivo://mounts/mount-id/reports': '/mounts/Renamed/reports',
       };
@@ -336,6 +343,31 @@ void main() {
         const KelivoLink(
           kind: KelivoLinkKind.skillFile,
           relativePath: 'weather/../secret.md',
+        ),
+        conversationId: 'conv-1',
+        binding: const WorkspaceBinding(),
+      );
+      expect(escaped, isNull);
+    });
+
+    test('resolves plugin files under app data and rejects escapes', () async {
+      final pluginFile = File(
+        p.join(appData.path, 'plugins', 'daily-tokens', 'main.js'),
+      );
+      await pluginFile.parent.create(recursive: true);
+      await pluginFile.writeAsString('// code');
+
+      final resolved = await resolver.resolveToHostFile(
+        KelivoLink.tryParse('kelivo://plugins/daily-tokens/main.js')!,
+        conversationId: 'conv-1',
+        binding: const WorkspaceBinding(),
+      );
+      expectSamePath(resolved?.path, pluginFile.path);
+
+      final escaped = await resolver.resolveToHostFile(
+        const KelivoLink(
+          kind: KelivoLinkKind.pluginFile,
+          relativePath: 'daily-tokens/../secret.js',
         ),
         conversationId: 'conv-1',
         binding: const WorkspaceBinding(),

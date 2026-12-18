@@ -22,6 +22,7 @@ import 'package:Cuplivo/shared/widgets/ios_switch.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/markdown/markdown_with_code_highlight.dart';
 import 'package:Cuplivo/shared/widgets/app_selection_area.dart';
+import '../../../plugins/widgets/plugin_selection_action.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
 import 'package:Cuplivo/shared/widgets/snackbar.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
@@ -498,6 +499,7 @@ class _SkillDetailBodyState extends State<_SkillDetailBody> {
           SectionCard(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: AppSelectionArea(
+              pluginActions: pluginSelectionActions(context),
               child: MarkdownWithCodeHighlight(
                 text: body,
                 useBlockRendering: true,

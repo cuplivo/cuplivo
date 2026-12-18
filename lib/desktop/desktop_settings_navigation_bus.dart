@@ -3,6 +3,7 @@ import 'dart:async';
 enum DesktopSettingsPane {
   backup,
   mcp,
+  plugins,
   topicPosition,
   providers,
   defaultModel,
@@ -51,6 +52,7 @@ class DesktopSettingsNavigationBus {
   void openTopicPosition() => _open(DesktopSettingsPane.topicPosition);
   void openBackup() => _open(DesktopSettingsPane.backup);
   void openMcp() => _open(DesktopSettingsPane.mcp);
+  void openPlugins() => _open(DesktopSettingsPane.plugins);
   void openProviders({String? providerKey}) =>
       _open(DesktopSettingsPane.providers, providerKey: providerKey);
   void openVoice() => _open(DesktopSettingsPane.voice);

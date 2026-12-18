@@ -1243,8 +1243,8 @@ void main() {
       // Protocol 12: a session crosses the tailcat tunnel to the one address
       // pairing stored, so there is no LAN listener to dial back and no
       // candidate set to advertise. The hello carries content only — protocol
-      // 13 added `heldNotOffered` beside `localOnly`, and nothing on the
-      // connection layer came back with it.
+      // 13 added `heldNotOffered` beside `localOnly`; 14 adds plugin folders.
+      // Nothing on the connection layer came back with either.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
         schemaVersion: 7,

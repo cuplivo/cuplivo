@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网页面板的颜色 · A 宿主注入 CSS 变量</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22)}
+  /* —— 下面这些变量就是宿主注入的那一组；页面只写 var()，不再自己配色 —— */
+  .light{--cpl-bg:#f6f6f8;--cpl-fg:#1b1d22;--cpl-sec:#5b6270;--cpl-card:#ffffff;
+         --cpl-line:#e3e5ea;--cpl-ok:#0f9d6b;--cpl-warn:#b4751f;--cpl-error:#c0392b;--cpl-primary:#2f6fed}
+  .dark{--cpl-bg:#0f1115;--cpl-fg:#dbe2ee;--cpl-sec:#a9b2c5;--cpl-card:#151922;
+        --cpl-line:#1d2330;--cpl-ok:#34d399;--cpl-warn:#fbbf24;--cpl-error:#f87171;--cpl-primary:#4f8cff}
+  .page{background:var(--cpl-bg);color:var(--cpl-fg);padding:14px 14px 26px}
+  .bar{height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;
+       background:var(--cpl-card);border-bottom:1px solid var(--cpl-line);color:var(--cpl-fg)}
+  .title{font-size:15px;font-weight:600}
+  .back{font-size:20px;width:36px;text-align:center;color:var(--cpl-primary)}
+  .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+  .k{font-size:12px;color:var(--cpl-sec)}
+  .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  .chips{display:flex;gap:8px;margin-bottom:12px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--cpl-line);color:var(--cpl-sec)}
+  .chip.on{background:rgba(47,111,237,.12);border-color:var(--cpl-primary);color:var(--cpl-primary)}
+  .card{background:var(--cpl-card);border:1px solid var(--cpl-line);border-radius:10px;
+        padding:11px 12px;margin-bottom:9px}
+  .r1{display:flex;align-items:baseline;gap:8px}
+  .nm{font-size:13.5px;font-weight:600}
+  .pv{font-size:11px;color:var(--cpl-sec)}
+  .amt{margin-left:auto;font-size:12.5px;color:var(--cpl-sec);font-variant-numeric:tabular-nums}
+  .ratio{display:flex;gap:14px;margin-top:9px;font-size:11.5px;color:var(--cpl-sec);flex-wrap:wrap}
+  .ratio b{font-size:12.5px}
+  .sw{width:7px;height:7px;border-radius:2px;display:inline-block;margin-right:4px}
+  .ok{color:var(--cpl-ok)}.pr{color:var(--cpl-primary)}.er{color:var(--cpl-error)}
+  .season{margin-top:8px;font-size:11px;color:var(--cpl-warn)}
+  .sub{margin:0 0 9px 12px;border-left:1px solid var(--cpl-line);padding-left:10px}
+  .row{display:flex;gap:8px;font-size:12px;color:var(--cpl-sec);padding:3px 0}
+  .note{margin-top:12px;font-size:12px;line-height:1.65;color:#3c3c43}
+</style>
+</head>
+<body>
+<div class="col">
+  <h1>A · 浅色（宿主注入变量，页面零成本）</h1>
+  <div class="phone light">
+    <div class="bar"><span class="back">‹</span><span class="title">用量与峰谷</span></div>
+    <div class="page">
+      <div class="tot"><span class="k">今日</span><span class="v">16.2M</span><span class="k">tokens</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="card">
+        <div class="r1"><span class="nm">DeepSeek</span><span class="pv">77%</span><span class="amt">12.4M</span></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--cpl-ok)"></i>命中 <b class="ok">3.24</b></span>
+          <span><i class="sw" style="background:var(--cpl-primary)"></i>未命中 <b class="pr">1.00</b></span>
+          <span><i class="sw" style="background:var(--cpl-error)"></i>输出 <b class="er">0.37</b></span>
+        </div>
+        <div class="season">峰价 · 2h 14m 后切换</div>
+      </div>
+      <div class="sub">
+        <div class="row"><span>deepseek-v3</span><span class="amt" style="margin-left:auto">9.8M</span></div>
+        <div class="row"><span>deepseek-r1</span><span class="amt" style="margin-left:auto">2.6M</span></div>
+      </div>
+      <div class="card">
+        <div class="r1"><span class="nm">Moonshot</span><span class="pv">19%</span><span class="amt">3.1M</span></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--cpl-ok)"></i>命中 <b class="ok">1.12</b></span>
+          <span><i class="sw" style="background:var(--cpl-primary)"></i>未命中 <b class="pr">1.00</b></span>
+          <span><i class="sw" style="background:var(--cpl-error)"></i>输出 <b class="er">0.20</b></span>
+        </div>
+        <div class="season">峰价 · 2h 14m 后切换</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="col">
+  <h1>A · 深色（同一份页面，变量换了值）</h1>
+  <div class="phone dark">
+    <div class="bar"><span class="back">‹</span><span class="title">用量与峰谷</span></div>
+    <div class="page">
+      <div class="tot"><span class="k">今日</span><span class="v">16.2M</span><span class="k">tokens</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="card">
+        <div class="r1"><span class="nm">DeepSeek</span><span class="pv">77%</span><span class="amt">12.4M</span></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--cpl-ok)"></i>命中 <b class="ok">3.24</b></span>
+          <span><i class="sw" style="background:var(--cpl-primary)"></i>未命中 <b class="pr">1.00</b></span>
+          <span><i class="sw" style="background:var(--cpl-error)"></i>输出 <b class="er">0.37</b></span>
+        </div>
+        <div class="season">峰价 · 2h 14m 后切换</div>
+      </div>
+      <div class="sub">
+        <div class="row"><span>deepseek-v3</span><span class="amt" style="margin-left:auto">9.8M</span></div>
+        <div class="row"><span>deepseek-r1</span><span class="amt" style="margin-left:auto">2.6M</span></div>
+      </div>
+      <div class="card">
+        <div class="r1"><span class="nm">Moonshot</span><span class="pv">19%</span><span class="amt">3.1M</span></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--cpl-ok)"></i>命中 <b class="ok">1.12</b></span>
+          <span><i class="sw" style="background:var(--cpl-primary)"></i>未命中 <b class="pr">1.00</b></span>
+          <span><i class="sw" style="background:var(--cpl-error)"></i>输出 <b class="er">0.20</b></span>
+        </div>
+        <div class="season">峰价 · 2h 14m 后切换</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="col" style="width:736px;max-width:100%">
+  <div class="note">
+    <b>机制 A（推）</b>：宿主合成文档时就写进去 <code>:root{--cpl-bg:…;--cpl-fg:…;--cpl-card:…;--cpl-line:…;
+    --cpl-ok:…;--cpl-warn:…;--cpl-error:…;--cpl-primary:…}</code>，值取自当前 <code>ColorScheme</code>；
+    用户切主题时宿主用一次 <code>evaluate</code> 把这个 <code>style</code> 块重写，**文档不重载**。
+    作者只写 <code>var()</code>，上面两张图是同一份 HTML。<br>
+    <b>代价</b>：主题切换依赖那条重注入的路径，必须保证它不重载文档（U-Panel-Surface 的底线）。
+  </div>
+</div>
+</body>
+</html>

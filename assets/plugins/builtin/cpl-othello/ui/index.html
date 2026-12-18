@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Othello</title>
+<style>
+  :root{
+    --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
+    --sec:var(--cpl-sec,#a9b2c5);--line:var(--cpl-line,#1d2330);
+    --ok:var(--cpl-ok,#34d399);--warn:var(--cpl-warn,#fbbf24);--primary:var(--cpl-primary,#4f8cff);
+    --scale:var(--cpl-text-scale,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+    min-height:100%;padding:14px 14px 28px;-webkit-text-size-adjust:100%}
+  .wrap{max-width:420px;margin:0 auto}
+  .eyebrow{font-size:calc(10px * var(--scale));color:var(--sec);margin:0 0 4px}
+  .title{font-size:calc(19px * var(--scale));font-weight:700;margin:0 0 10px}
+  .line{font-size:calc(13px * var(--scale));line-height:1.55;color:var(--fg);
+    background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 10px}
+  .meta{display:flex;align-items:center;gap:8px;font-size:calc(11px * var(--scale));color:var(--sec);margin:0 0 8px}
+  .meta .turn{margin-left:auto;color:var(--primary);font-weight:650}
+  .board{width:100%;max-width:340px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);
+    gap:1px;background:#1c3d2c;border:2px solid #264b3a;border-radius:5px;padding:2px}
+  .sq{aspect-ratio:1;background:#2f6b4f;display:flex;align-items:center;justify-content:center}
+  .sq:nth-child(odd){background:#357553}
+  .piece{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .piece.black{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a);border:1px solid #05070a}
+  .piece.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d8dde5 62%,#aab2be);border:1px solid #b8c0cb}
+  .foot{font-size:calc(10px * var(--scale));color:var(--sec);line-height:1.5;margin-top:10px}
+  .missing{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--sec);
+    font-size:calc(12px * var(--scale));line-height:1.6}
+</style>
+</head>
+<body>
+<main class="wrap" id="root">
+  <p class="eyebrow">黑白棋 · 工具结果</p>
+  <h1 class="title">这一局</h1>
+  <div class="missing" id="waiting">正在读取这次工具结果…</div>
+</main>
+
+<script>
+(function () {
+  function esc(v) {
+    return String(v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function board(black, white) {
+    var cells = [];
+    var total = Math.min(64, black + white);
+    var blackCells = Math.min(black, total);
+    for (var i = 0; i < 64; i++) {
+      var piece = '';
+      if (i < blackCells) piece = '<i class="piece black"></i>';
+      else if (i < total) piece = '<i class="piece white"></i>';
+      cells.push('<div class="sq">' + piece + '</div>');
+    }
+    return '<div class="board">' + cells.join('') + '</div>';
+  }
+
+  function turnLabel(turn) {
+    if (turn === 'black') return '轮到黑方';
+    if (turn === 'white') return '轮到白方';
+    return turn ? '轮到 ' + turn : '';
+  }
+
+  (async function () {
+    await cuplivo.ready;
+    var ctx = await cuplivo.context();
+    var p = (ctx && ctx.params) || {};
+    var black = Number(p.black);
+    var white = Number(p.white);
+    var line = typeof p.line === 'string' ? p.line : '';
+    var turn = typeof p.turn === 'string' ? p.turn : '';
+    if (!isFinite(black) || !isFinite(white) ||
+        black < 0 || white < 0 || black + white > 64) {
+      document.getElementById('waiting').textContent =
+        '这次工具结果里没有可显示的棋盘。';
+      return;
+    }
+    var root = document.getElementById('root');
+    root.innerHTML =
+      '<p class="eyebrow">黑白棋 · 工具结果</p>' +
+      '<h1 class="title">这一局</h1>' +
+      (line ? '<p class="line">“' + esc(line) + '”</p>' : '') +
+      '<div class="meta"><span>黑 ' + black + '</span><span>·</span>' +
+      '<span>白 ' + white + '</span>' +
+      (turn ? '<span class="turn">' + esc(turnLabel(turn)) + '</span>' : '') +
+      '</div>' +
+      board(black, white) +
+      '<p class="foot">比分、台词和轮次都来自这次工具结果；页面只读，不提供落子。</p>';
+  })().catch(function (error) {
+    var el = document.getElementById('waiting');
+    if (el) el.textContent = '读不到这次工具结果：' + String(error);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安装入口 · A 标题栏「＋」</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  .col.wide{width:560px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .cap{font-size:11px;color:#7c8394;margin:8px 2px 0;line-height:1.6}
+
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22);background:#f6f6f8}
+  .bar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;
+       border-bottom:1px solid #e6e7eb;color:#1b1d22;font-size:15px;font-weight:600}
+  .back{width:22px;text-align:center;color:#2f6fed;font-size:20px;font-weight:400}
+  .plus{margin-left:auto;width:32px;height:32px;border-radius:10px;background:#eef3ff;color:#2f6fed;
+        display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:400}
+  .page{padding:12px 12px 24px;background:#f6f6f8;min-height:520px;position:relative;color:#1b1d22}
+  .label{font-size:11.5px;color:#6b7280;margin:2px 4px 8px}
+  .label:not(:first-child){margin-top:14px}
+
+  .card{display:flex;align-items:center;gap:10px;padding:11px 12px;background:#fff;
+        border:1px solid #eceef2;border-radius:14px;margin-bottom:8px}
+  .ico{width:34px;height:34px;border-radius:10px;background:#eef1f6;color:#56607a;flex:none;
+       display:flex;align-items:center;justify-content:center;font-size:16px}
+  .grow{flex:1;min-width:0}
+  .nm{font-size:14px;font-weight:600;line-height:1.25}
+  .sub{font-size:11.5px;color:#7a8194;margin-top:2px;overflow:hidden;text-overflow:ellipsis;
+       white-space:nowrap}
+  .st-on{color:#1d7a4d}.st-off{color:#8a8f9c}
+  .actions{display:flex;align-items:center;gap:6px;flex:none}
+  .gear{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;
+        justify-content:center;color:#8a8f9c;font-size:14px}
+  .install{font-size:12.5px;color:#2f6fed;padding:5px 8px;border-radius:8px;white-space:nowrap}
+  .sw{width:34px;height:20px;border-radius:999px;background:#2f6fed;position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;
+             border-radius:50%;background:#fff}
+  .sw.off{background:#d6d9e0}
+  .sw.off::after{left:2px;right:auto}
+
+  /* 标题栏 ＋ 展开的菜单（桌面两项，移动只有 .zip 所以不弹这项菜单） */
+  .menu{position:absolute;top:8px;right:10px;width:224px;background:#fff;border:1px solid #e7e9ee;
+        border-radius:14px;box-shadow:0 14px 36px rgba(20,28,48,.18);overflow:hidden;z-index:5}
+  .mi{display:flex;align-items:center;gap:10px;padding:14px 14px;font-size:13.5px;
+      border-bottom:1px solid #f0f1f5}
+  .mi:last-child{border-bottom:0}
+  .mi .g{width:20px;text-align:center;color:#5b6478;font-size:15px}
+  .mi .k{font-size:10.5px;color:#8a8f9c;margin-left:auto}
+
+  /* 授权卡：移动端是底部 sheet */
+  .dim{position:absolute;inset:0;background:rgba(17,20,28,.28)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;
+         padding:10px 16px 18px;z-index:4}
+  .grip{width:38px;height:4px;border-radius:999px;background:#d9dce4;margin:0 auto 14px}
+  .who{display:flex;align-items:center;gap:12px}
+  .who .ico{width:44px;height:44px;border-radius:13px;font-size:20px;background:#eef1f6}
+  .who .nm{font-size:15.5px}
+  .who .id{font-size:11.5px;color:#8a8f9c;margin-top:2px}
+  .b{display:flex;gap:9px;align-items:flex-start;margin-top:11px;font-size:13px}
+  .dot{width:5px;height:5px;border-radius:50%;background:#2f6fed;margin-top:8px;flex:none}
+  .model{display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:11.5px;color:#5f6777}
+  .model .sp{color:#2f6fed}
+  .note{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:#f2f4f8;
+        border-radius:10px;padding:10px 11px;font-size:11.5px;color:#5b6474;line-height:1.5}
+  .foot{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;height:40px;border-radius:11px;display:flex;align-items:center;
+       justify-content:center;font-size:14px;font-weight:600}
+  .btn.ghost{border:1px solid #dfe2e9;color:#3c4352;background:#fff}
+  .btn.go{background:#2f6fed;color:#fff}
+  .added{margin-top:12px;font-size:11.5px;color:#5f6777;background:#fff7e8;border-radius:9px;
+         padding:9px 11px;line-height:1.5}
+
+  /* 底部提示条 */
+  .toast{position:absolute;left:12px;right:12px;bottom:18px;background:#2b2f38;color:#f2f4f8;
+         border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.45;
+         box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:5}
+
+  /* 桌面设置面板 */
+  .pane{width:560px;background:#f6f6f8;border-radius:18px;overflow:hidden;
+        box-shadow:0 18px 48px rgba(0,0,0,.22);border:1px solid #e3e5ea;position:relative}
+  .pane .hd{height:54px;display:flex;align-items:center;padding:0 16px;background:#fff;
+            border-bottom:1px solid #e6e7eb}
+  .pane .hd .t{font-size:17px;font-weight:600}
+  .pane .hd .plus{margin-left:auto}
+  .pane .bd{padding:14px 16px 20px;min-height:300px}
+  .pane .menu{top:50px;right:14px}
+
+  .noteText{width:736px;max-width:100%;font-size:12px;line-height:1.75;color:#3c3c43}
+  .noteText b{color:#1c1c1e}
+  .noteText code{background:#e3e5ea;border-radius:4px;padding:1px 4px;font-size:11px}
+</style>
+</head>
+<body>
+
+<div class="col">
+  <h1>A · 移动端：标题栏一个「＋」</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件<span class="plus">+</span></div>
+    <div class="page">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub"><span class="st-off">已停用</span> · 把聊天气泡换成深紫与靛蓝</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw off"></span></div>
+      </div>
+      <div class="label">内置 · 可安装</div>
+      <div class="card">
+        <div class="ico">☺</div>
+        <div class="grow"><div class="nm">你好</div><div class="sub"><span class="st-off">未安装</span> · 页脚上的一句话</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+      <div class="card">
+        <div class="ico">✎</div>
+        <div class="grow"><div class="nm">生词本</div><div class="sub"><span class="st-off">未安装</span> · 收生词、做复习</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">移动端点「＋」直接进系统文件选择（只筛 <code>.zip</code>）：手机上只有这一种来源，
+    不弹一个只有一项的菜单。</p>
+</div>
+
+<div class="col wide">
+  <h1>A · 桌面端：设置 → 插件，标题行同一个位置</h1>
+  <div class="pane">
+    <div class="hd"><span class="t">插件</span><span class="plus">+</span></div>
+    <div class="bd">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量与峰谷倒计时</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="label">内置 · 可安装</div>
+      <div class="card">
+        <div class="ico">☺</div>
+        <div class="grow"><div class="nm">你好</div><div class="sub"><span class="st-off">未安装</span> · 页脚上的一句话</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+    </div>
+    <div class="menu">
+      <div class="mi"><span class="g">▤</span>从文件夹安装…</div>
+      <div class="mi"><span class="g">⤓</span>导入 .zip…</div>
+    </div>
+  </div>
+  <p class="cap">桌面上有两条来源，所以点开是一个两项菜单；菜单锚在按钮下方。</p>
+</div>
+
+<div class="col">
+  <h1>选完之后 ①· 先授权才落盘（U2 的同一张卡）</h1>
+  <div class="phone">
+    <div class="page" style="min-height:560px;padding:0">
+      <div class="dim"></div>
+      <div class="sheet" style="position:absolute">
+        <div class="grip"></div>
+        <div class="who">
+          <div class="ico">✦</div>
+          <div class="grow"><div class="nm">闪卡</div><div class="id">flashcards</div></div>
+        </div>
+        <div class="b"><span class="dot"></span><span>保存自己的数据</span></div>
+        <div class="b"><span class="dot"></span><span>出现在页脚</span></div>
+        <div class="b"><span class="dot"></span><span>替你调用模型</span></div>
+        <div class="model"><span class="sp">✦</span><span>会使用你的模型：判分</span></div>
+        <div class="note"><span>ℹ</span><span>插件安装后权限可随时停用，数据可单独删除</span></div>
+        <div class="foot"><div class="btn ghost">取消</div><div class="btn go">安装</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">两种入口之后是同一条路：校验通过在授权卡上点头，才写 <code>&lt;appData&gt;/plugins/&lt;id&gt;/</code>。</p>
+</div>
+
+<div class="col">
+  <h1>选完之后 ②· 清单不合法：不落盘，一行原因</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件<span class="plus">+</span></div>
+    <div class="page" style="min-height:430px">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="toast">这个文件夹里没有 plugin.json</div>
+    </div>
+  </div>
+  <p class="cap">目录没有清单、id 与文件夹不符、入口 <code>main.js</code> 缺失、zip 越界或超过 64 MB：
+    都只说一句人话，插件目录一个字节都不动，列表也不变。</p>
+</div>
+
+<div class="col">
+  <h1>选完之后 ③· 同名已装：按更新处理，只说会换什么</h1>
+  <div class="phone">
+    <div class="page" style="min-height:560px;padding:0">
+      <div class="dim"></div>
+      <div class="sheet" style="position:absolute">
+        <div class="grip"></div>
+        <div class="who">
+          <div class="ico">✦</div>
+          <div class="grow"><div class="nm">闪卡</div><div class="id">flashcards · 已安装 0.1.0</div></div>
+        </div>
+        <div class="added">这次会替换代码、保留 <code>data/</code>；你改过的副本移到 <code>.trash</code>。只有新增权限才再问你一次。</div>
+        <div class="b"><span class="dot"></span><span>保存自己的数据</span></div>
+        <div class="b"><span class="dot"></span><span>出现在页脚</span></div>
+        <div class="b"><span class="dot"></span><span>替你调用模型</span></div>
+        <div class="note"><span>ℹ</span><span>插件安装后权限可随时停用，数据可单独删除</span></div>
+        <div class="foot"><div class="btn ghost">取消</div><div class="btn go">更新</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">没有新增权限时连这张卡都不弹，和今天的更新一样是一步。</p>
+</div>
+
+<div class="col">
+  <h1>装好之后：新行在上面，默认启用</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件<span class="plus">+</span></div>
+    <div class="page">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">✦</div>
+        <div class="grow"><div class="nm">闪卡</div><div class="sub"><span class="st-on">运行中</span> · 收生词、按天复习</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub"><span class="st-off">已停用</span> · 把聊天气泡换成深紫与靛蓝</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw off"></span></div>
+      </div>
+      <p class="cap">「装了但没启用」不新增分组：还是这张卡，状态行写「已停用」、开关关掉；
+        开关点回去就运行。装完默认是启用的——授权卡已经点过。</p>
+    </div>
+  </div>
+</div>
+
+<div class="noteText">
+  <b>A｜门开在标题栏的「＋」</b>：移动端在 AppBar 右侧，桌面端在「插件」标题行右侧，同一个位置、同一个图标。
+  桌面点开两项菜单（从文件夹 / 导入 .zip），移动端点「＋」直接进 <code>.zip</code> 选择。
+  这与技能页的导入完全同一套语汇（`SkillsImportPlusButton`：AppBar 里的「＋」开菜单），用户不用学第二遍。<br><br>
+
+  <b>① 为什么不是空态引导</b>：内置样例永远占着「内置 · 可安装」一组，所以列表在任何发布版本里
+  <b>都不会是空的</b>——`PluginsList` 的 `empty` 分支今天就走不到。空态做不成一扇常驻的门，只能在它旁边再放一个入口，
+  那是同一件事做两遍。<br><br>
+
+  <b>② 选完之后是同一条路</b>：先在插件目录之外的临时目录里读 <code>plugin.json</code> 并校验（清单、入口文件、zip 解包边界），
+  失败就一行原因、不落盘；读通才弹授权卡；点了「安装」才调 <code>PluginCatalog.install(Directory)</code>，
+  由它暂存、换入、写 <code>.install.json</code>，随后刷新列表。<br>
+  <b>同名已装</b>按更新处理：替换代码、<code>data/</code> 原地保留、你改过的副本进 <code>.trash</code>；
+  只有新增权限时才再弹一次卡（U-Versioning 的「全有或全无」）。<br><br>
+
+  <b>③「装了但没启用」就是今天的停用态</b>：同一张卡，状态行「已停用」、开关关闭，不新增分组、不加重启按钮。
+  装完默认启用，因为授权卡就是那次授权；用户之后自己关掉的才是停用。<br><br>
+
+  <b>代价</b>：入口是个图标，需要 tooltip「导入插件」与菜单来教两种来源；移动端只有一个来源，
+  菜单退化成直接选文件，所以两端的交互不完全一样（桌面两步、移动一步）。
+  另外这扇门要在两个宿主里各接一次（移动 AppBar、桌面设置面板标题行），要么抽一个共用按钮，要么两处会走样。
+</div>
+</body>
+</html>

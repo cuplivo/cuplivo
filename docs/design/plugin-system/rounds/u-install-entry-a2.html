@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安装入口 · A2 与技能页统一的三项导入</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  .col.wide{width:560px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .cap{font-size:11px;color:#7c8394;margin:8px 2px 0;line-height:1.6}
+
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22);background:#f6f6f8}
+  .bar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;
+       border-bottom:1px solid #e6e7eb;color:#1b1d22;font-size:15px;font-weight:600}
+  .back{width:22px;text-align:center;color:#2f6fed;font-size:20px;font-weight:400}
+  .plus{margin-left:auto;width:32px;height:32px;border-radius:10px;background:#eef3ff;color:#2f6fed;
+        display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:400}
+  .page{padding:12px 12px 24px;background:#f6f6f8;min-height:520px;position:relative;color:#1b1d22}
+  .label{font-size:11.5px;color:#6b7280;margin:2px 4px 8px}
+  .label.group{margin-top:14px}
+
+  .card{display:flex;align-items:center;gap:10px;padding:11px 12px;background:#fff;
+        border:1px solid #eceef2;border-radius:14px;margin-bottom:8px}
+  .ico{width:34px;height:34px;border-radius:10px;background:#eef1f6;color:#56607a;flex:none;
+       display:flex;align-items:center;justify-content:center;font-size:16px}
+  .grow{flex:1;min-width:0}
+  .nm{font-size:14px;font-weight:600;line-height:1.25}
+  .sub{font-size:11.5px;color:#7a8194;margin-top:2px;overflow:hidden;text-overflow:ellipsis;
+       white-space:nowrap}
+  .st-on{color:#1d7a4d}.st-off{color:#8a8f9c}
+  .actions{display:flex;align-items:center;gap:6px;flex:none}
+  .gear{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;
+        justify-content:center;color:#8a8f9c;font-size:14px}
+  .install{font-size:12.5px;color:#2f6fed;padding:5px 8px;border-radius:8px;white-space:nowrap}
+  .sw{width:34px;height:20px;border-radius:999px;background:#2f6fed;position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;
+             border-radius:50%;background:#fff}
+  .sw.off{background:#d6d9e0}
+  .sw.off::after{left:2px;right:auto}
+
+  /* 三项菜单：与技能页同一个「＋ → 菜单」 */
+  .menu{position:absolute;top:8px;right:10px;width:230px;background:#fff;border:1px solid #e7e9ee;
+        border-radius:14px;box-shadow:0 14px 36px rgba(20,28,48,.18);overflow:hidden;z-index:5}
+  .mi{display:flex;align-items:center;gap:10px;padding:14px;font-size:13.5px;
+      border-bottom:1px solid #f0f1f5}
+  .mi:last-child{border-bottom:0}
+  .mi .g{width:20px;text-align:center;color:#5b6478;font-size:15px}
+  .mi .k{font-size:10.5px;color:#8a8f9c;margin-left:auto}
+
+  /* GitHub 表单（移动端底部 sheet；桌面是同一个表单放进对话框） */
+  .dim{position:absolute;inset:0;background:rgba(17,20,28,.28)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;
+         padding:10px 16px 18px;z-index:5}
+  .grip{width:38px;height:4px;border-radius:999px;background:#d9dce4;margin:0 auto 14px}
+  .sheetTitle{font-size:16px;font-weight:600;margin:0 0 14px}
+  .field{border:1.5px solid #2f6fed;border-radius:11px;padding:11px 12px;background:#fff;
+         font-size:13.5px;color:#1b1d22;line-height:1.4}
+  .field .ph{color:#9aa1b1}
+  .flabel{font-size:11.5px;color:#6b7280;margin:0 2px 6px}
+  .fhint{font-size:11px;color:#7c8394;margin:8px 2px 0;line-height:1.55}
+  .foot{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;height:40px;border-radius:11px;display:flex;align-items:center;
+       justify-content:center;font-size:14px;font-weight:600}
+  .btn.ghost{border:1px solid #dfe2e9;color:#3c4352;background:#fff}
+  .btn.go{background:#2f6fed;color:#fff}
+  .btn.dis{background:#c9d3ea;color:#fff}
+
+  .prog{margin-top:14px}
+  .prog .r{display:flex;font-size:12px;color:#5f6777;margin-bottom:7px}
+  .prog .r .pct{margin-left:auto;font-variant-numeric:tabular-nums}
+  .bar2{height:6px;border-radius:999px;background:#e8ebf2;overflow:hidden}
+  .bar2 i{display:block;height:100%;width:42%;background:#2f6fed;border-radius:999px}
+  .prog .size{font-size:11px;color:#8a8f9c;margin-top:6px}
+
+  .toast{position:absolute;left:12px;right:12px;bottom:18px;background:#2b2f38;color:#f2f4f8;
+         border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.45;
+         box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:5}
+
+  .pane{width:560px;background:#f6f6f8;border-radius:18px;overflow:hidden;position:relative;
+        box-shadow:0 18px 48px rgba(0,0,0,.22);border:1px solid #e3e5ea}
+  .pane .hd{height:54px;display:flex;align-items:center;padding:0 16px;background:#fff;
+            border-bottom:1px solid #e6e7eb}
+  .pane .hd .t{font-size:17px;font-weight:600}
+  .pane .hd .plus{margin-left:auto}
+  .pane .bd{padding:14px 16px 20px;min-height:300px}
+  .pane .menu{top:50px;right:14px}
+
+  .noteText{width:736px;max-width:100%;font-size:12px;line-height:1.75;color:#3c3c43}
+  .noteText b{color:#1c1c1e}
+  .noteText code{background:#e3e5ea;border-radius:4px;padding:1px 4px;font-size:11px}
+</style>
+</head>
+<body>
+
+<div class="col">
+  <h1>A2 · 移动端：「＋」现在是两项（.zip / GitHub）</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件<span class="plus">+</span></div>
+    <div class="page">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="label group">内置 · 可安装</div>
+      <div class="card">
+        <div class="ico">☺</div>
+        <div class="grow"><div class="nm">你好</div><div class="sub"><span class="st-off">未安装</span> · 页脚上的一句话</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+      <div class="menu">
+        <div class="mi"><span class="g">⤓</span>导入 .zip…</div>
+        <div class="mi"><span class="g">⑂</span>从 GitHub 导入…</div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">手机上两种来源，所以也弹菜单；「从文件夹」只在桌面出现（手机没有选文件夹）。</p>
+</div>
+
+<div class="col wide">
+  <h1>A2 · 桌面端：三项菜单，与技能页同一套</h1>
+  <div class="pane">
+    <div class="hd"><span class="t">插件</span><span class="plus">+</span></div>
+    <div class="bd">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量与峰谷倒计时</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="label group">内置 · 可安装</div>
+      <div class="card">
+        <div class="ico">☺</div>
+        <div class="grow"><div class="nm">你好</div><div class="sub"><span class="st-off">未安装</span> · 页脚上的一句话</div></div>
+        <div class="actions"><span class="install">安装</span></div>
+      </div>
+    </div>
+    <div class="menu">
+      <div class="mi"><span class="g">▤</span>从文件夹安装…</div>
+      <div class="mi"><span class="g">⤓</span>导入 .zip…</div>
+      <div class="mi"><span class="g">⑂</span>从 GitHub 导入…</div>
+    </div>
+  </div>
+  <p class="cap">与技能页逐项对应：技能是「粘贴 / 文件 / GitHub」，插件是「文件夹 / .zip / GitHub」——
+    插件没有「粘贴」，因为一个插件是目录而不是一段文本。</p>
+</div>
+
+<div class="col">
+  <h1>A2 · GitHub：一个地址，公开仓库</h1>
+  <div class="phone">
+    <div class="page" style="min-height:560px;padding:0">
+      <div class="dim"></div>
+      <div class="sheet" style="position:absolute">
+        <div class="grip"></div>
+        <div class="sheetTitle">从 GitHub 导入</div>
+        <div class="flabel">仓库或链接</div>
+        <div class="field"><span class="ph">github.com/owner/repo</span></div>
+        <div class="fhint">公开仓库。plugin.json 在仓库根目录，或链接指向放着它的子目录
+          （<code>github.com/owner/repo/tree/main/plugins/foo</code>）。</div>
+        <div class="foot"><div class="btn ghost">取消</div><div class="btn go">导入</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">与技能的 GitHub 导入同一个表单形状：桌面放进对话框，移动端是这张 sheet。</p>
+</div>
+
+<div class="col">
+  <h1>A2 · GitHub：下载中（可取消）</h1>
+  <div class="phone">
+    <div class="page" style="min-height:560px;padding:0">
+      <div class="dim"></div>
+      <div class="sheet" style="position:absolute">
+        <div class="grip"></div>
+        <div class="sheetTitle">从 GitHub 导入</div>
+        <div class="flabel">仓库或链接</div>
+        <div class="field">github.com/someone/flashcards</div>
+        <div class="prog">
+          <div class="r"><span>正在下载…</span><span class="pct">42%</span></div>
+          <div class="bar2"><i></i></div>
+          <div class="size">1.7 MB / 4.1 MB</div>
+        </div>
+        <div class="foot"><div class="btn ghost">取消</div><div class="btn dis">导入</div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">下载 → 解压 → 校验 → 授权 → 安装；取消就停在原地，插件目录一个字节都没动。</p>
+</div>
+
+<div class="col">
+  <h1>A2 · 失败：一行原因，不落盘</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件<span class="plus">+</span></div>
+    <div class="page" style="min-height:430px">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub"><span class="st-on">运行中</span> · 页脚显示今日 token 用量</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="toast">这个仓库里没有 plugin.json（要在仓库根目录，或链接指向放着它的子目录）</div>
+    </div>
+  </div>
+  <p class="cap">文件夹与 zip 的同类失败共用一句人话：<br>
+    「这个文件夹里没有 plugin.json」<br>
+    「压缩包里没有 plugin.json（要在根目录，或唯一一层文件夹里）」</p>
+</div>
+
+<div class="col">
+  <h1>A2 · 装好之后：默认启用，停用就是旧样子</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件<span class="plus">+</span></div>
+    <div class="page">
+      <div class="label">已安装</div>
+      <div class="card">
+        <div class="ico">✦</div>
+        <div class="grow"><div class="nm">闪卡</div><div class="sub"><span class="st-on">运行中</span> · 收生词、按天复习</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">▯</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub"><span class="st-on">运行中</span> · AI 的小手机</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw"></span></div>
+      </div>
+      <div class="card">
+        <div class="ico">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub"><span class="st-off">已停用</span> · 把聊天气泡换成深紫与靛蓝</div></div>
+        <div class="actions"><span class="gear">⚙</span><span class="sw off"></span></div>
+      </div>
+      <p class="cap">三个来源装完是同一行样式：进「已安装」、默认启用；用户关掉的才显示「已停用」。</p>
+    </div>
+  </div>
+</div>
+
+<div class="noteText">
+  <b>按你的批注改：与技能页统一，并把 GitHub 导入放进这一版。</b>
+  入口仍是标题栏的「＋」（A 的方向），但菜单改成技能页那套三项：桌面「从文件夹 / 导入 .zip / 从 GitHub」，
+  移动端没有选文件夹，所以是「导入 .zip / 从 GitHub」两项。<br><br>
+
+  <b>① 三个来源汇到同一个函数</b>：文件夹 = 直接一个目录；.zip = 解到插件目录之外的临时目录；
+  GitHub = 下 codeload zip、解压、剥掉仓库那层根目录。之后都是同一条路：
+  校验 <code>plugin.json</code> 与入口文件 → U2 授权卡 → <code>PluginCatalog.install(Directory)</code> 暂存换入
+  → 刷新列表。失败时只说一句人话，插件目录一个字节都不动。<br><br>
+
+  <b>② GitHub 的边界</b>：公开仓库，无 token；地址复用 <code>GitHubSkillRef</code> 的解析（仓库链接、tree/blob 子目录、
+  raw 链接）；默认分支探测与 codeload 下载复用技能那条（main → master、可中断、带进度）。
+  <b>插件上限 64 MB</b>（技能是 200 MB，不能照抄那个数）。同名已装仍按更新处理：替换代码、保留 <code>data/</code>、
+  改过的副本进 <code>.trash</code>，只有新增权限才再弹卡。<br><br>
+
+  <b>③「装了但没启用」</b>：不新增分组，还是这张卡——状态行「已停用」、开关关闭；装完默认启用（授权卡已经点过）。<br><br>
+
+  <b>代价</b>：GitHub 下载今天住在 <code>SkillsService</code> 的私有方法里（<code>_resolveGitHubRef</code> /
+  <code>_downloadGitHubZip</code>），插件要用就得抽成公共函数（技能页跟着改，回归面变大）或复制一份
+  （默认分支、codeload、进度、中断四处逻辑各一份）。这是比 A 多出来的唯一实现负担。
+  另外新文案进 7 个语种：三项菜单、GitHub 表单与提示、下载/解压/安装进度、各类失败原因。
+</div>
+</body>
+</html>

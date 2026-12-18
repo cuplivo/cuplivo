@@ -47,6 +47,13 @@ function loadGameFile() {
   return {
     tool: context.window.cuplivoTool,
     legalMoves: context.legalMoves,
+    // The page (ui/index.html) shares this document and clicks with these:
+    // `flipsFor` decides what is playable, `play` makes the move,
+    // `withStep` records it, `viewOf` is what it submits.
+    flipsFor: context.flipsFor,
+    play: context.play,
+    withStep: context.withStep,
+    viewOf: context.viewOf,
     // Puts a document in the store before the tool's first call, so the
     // migration from an older file can be exercised without a second door.
     seed: (document) => files.set('game.json', JSON.parse(JSON.stringify(document))),
@@ -261,7 +268,62 @@ const play = async (game, args) => plain(await game.tool('board', args));
 }
 
 // ---------------------------------------------------------------------------
-// 5. A 0.2.x file (board, one shared line) keeps its board.
+// 5. The page clicks with the same rule the tool enforces.
+// ---------------------------------------------------------------------------
+// ui/index.html asks main.js's own `flipsFor` which squares to offer, then
+// calls `play`/`withStep`/`viewOf` on the same document before submitting. The
+// DOM and the click handler cannot run here — that is a browser — so what this
+// checks is exactly the shared half, and no more.
+{
+  const game = loadGameFile();
+  const opening = await play(game, { line: '开局。' });
+  const clickable = [];
+  for (let i = 0; i < 64; i += 1) {
+    if (opening.board[i] === '') {
+      const legal = game.flipsFor(opening.board, i, opening.turn) !== null;
+      if (legal) {
+        clickable.push('abcdefgh'.charAt(i % 8) + String(Math.floor(i / 8) + 1));
+      }
+    }
+  }
+  same(
+    clickable.sort(),
+    opening.legal.slice().sort(),
+    'the page would offer exactly the moves the tool calls legal',
+  );
+
+  // A user move is computed from the card's board with the tool's own rules,
+  // recorded with no line (the model said nothing), and submitted as viewOf().
+  const memory = {
+    version: 3,
+    board: opening.board.slice(),
+    turn: opening.turn,
+    last: opening.last,
+    skipped: opening.skipped,
+    steps: [],
+  };
+  const moved = game.play(memory, 3 + 8 * 2); // d3
+  const stepped = game.withStep(moved, '', moved.last.move);
+  const byTool = await play(game, { move: 'd3', line: '走一步。' });
+  same(stepped.board, byTool.board, "the page's move and the tool's move make the same board");
+  check(
+    stepped.turn === byTool.turn,
+    "the page's move and the tool's move leave the same side to play",
+    byTool.turn,
+    stepped.turn,
+  );
+  same(stepped.steps, [{ line: '', move: 'd3' }], 'the user step is stored with no line');
+  const submitted = game.viewOf(stepped);
+  check(
+    submitted.step === 0 && stepped.steps[submitted.step].line === '',
+    'the submitted step names an empty line, so the card shows no quote',
+    'step 0 with an empty line',
+    'step ' + submitted.step + ' line ' + JSON.stringify(stepped.steps[submitted.step].line),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. A 0.2.x file (board, one shared line) keeps its board.
 // ---------------------------------------------------------------------------
 {
   const game = loadGameFile();
@@ -300,7 +362,7 @@ const play = async (game, args) => plain(await game.tool('board', args));
 }
 
 // ---------------------------------------------------------------------------
-// 6. No score is spelled into the file.
+// 7. No score is spelled into the file.
 // ---------------------------------------------------------------------------
 {
   const literal = /['"]?(black|white)['"]?\s*:\s*-?\d/;

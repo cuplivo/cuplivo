@@ -143,6 +143,11 @@ fork forward.
 Never let the fork diverge permanently — the 3.x line ended because hand-syncing every upstream change
 became unmaintainable. See `docs/adr/0004-follow-upstream-rebase.md`.
 
+At v1.3.10 upstream's concurrent assistant delegation supersedes the fork's subagent unit; the
+retired fork fields, tools and result parts must not return, `Delegation.name` is the only
+`delegate` tool, and the fork-only interactive follow-ups and old-data migration are deferred in
+`docs/rebase-v1.3.10-landing.md`.
+
 **The schema version is upstream's, and the fork does not move it.** `currentSchemaVersion`, the
 `stepByStep` migration, `publishedSchemaVersions` and `drift_schemas/` are Kelivo's. Cuplivo adds no
 table, column or index of its own: its features are *rows* in upstream tables (`tombstone_rows` for
@@ -156,7 +161,8 @@ DDL-only: our `drift_schemas/*` must be entity-equal to the baseline's, `app_dat
 differ from the baseline's tables, and every released version's file must upgrade to exactly the
 shape a fresh database creates — the last of those is now a test
 (`test/core/database/schema_migrations_test.dart`, "a schema-5 file upgrades to the shape a fresh
-database gets"), and `docs/rebase-v1.3.8-landing.md` records its first run.
+database gets"), and `docs/rebase-v1.3.10-landing.md` records the current run; the v1.3.8 record
+remains historical.
 
 A re-base never carries patches to a package we consume. `dependencies/markstream` is upstream's
 code, vendored by path; a defect found there is filed on upstream and waited for, not patched
@@ -170,7 +176,9 @@ documented, and do not patch it locally.
 ## History normalization (rewrite pass)
 
 Between a release and the next re-base the line collects fix-ups, and a pass folds them into replay
-units so the next re-base replays 18 commits instead of 35. The unit table and the procedure live in
+units so the next re-base replays a unit series instead of a long tail of fix-ups. The v1.3.10 pass
+applied it: the 47-commit 6.1.0 line above v1.3.8 became 16 candidate commits and was replayed as 15
+units plus the landing record. The unit table and the procedure live in
 `docs/rebase-runbook.md`; what the 4.4 pass added:
 
 - **A follow-up folds into its unit only when the files it crosses are the changelogs, `lib/l10n/`,

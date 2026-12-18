@@ -44,7 +44,7 @@ Conversations, settings and files are stored locally. Cuplivo has no account sys
 
 > **Protocol 13.** Upgrade every device before syncing; pairings made on 6.0.0 are kept, while a pre-tailcat v5 pairing pairs again. See the [changelog](CHANGELOG.md) and [ADR-0003](docs/adr/0003-lan-sync-architecture.md).
 
-The [changelog](CHANGELOG.md) carries 6.0 and everything before it.
+The [changelog](CHANGELOG.md) carries 6.1 and everything before it.
 
 ## ✨ Since 4.0
 
@@ -163,7 +163,7 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 - **Environment variables** shared by all workspaces, with controls that keep their values out of command output.
 - **Skills**: import skills (a folder with a `SKILL.md`) from pasted Markdown, a `.md` or `.zip` file, or a GitHub URL. Enable them per assistant or per conversation. The bundled *skill-creator* skill helps the model write new ones.
 - **MCP**: connect Model Context Protocol servers over Streamable HTTP, SSE or STDIO, with OAuth sign-in, JSON import, per-tool approval and a built-in fetch server. STDIO servers run natively on desktop and inside the Linux sandbox on mobile.
-- **Subagents**: the model can hand a self-contained job to a subagent — its own conversation, the delegating assistant's workspace, optionally a different assistant, model and depth (up to three levels). It does not block the reply, can be messaged in both directions while it runs, and reports back into the parent conversation.
+- **Subagents**: the model can hand independent tasks to subagents and collect their conclusions. The built-in general subagent uses the current model and tools; other assistants can be marked available as subagents with a description and reached with @. Global settings cap concurrent subtasks and the per-task request budget, restrict which models a subtask may use, and can notify desktop users when a task finishes.
 - **Ask user**: the model can pause to ask you multiple-choice or open questions, then continue with your answers.
 - **Device tools**: time, clipboard, calculator and text-to-speech on every platform; calendar and location on Android and iOS; screen time on Android; weather, reminders and Apple Health data on iOS.
 - **Scheduled tasks**: run a prompt with a chosen assistant on a schedule, such as a morning briefing. Results are saved as conversations. Available on Android and desktop.
@@ -217,7 +217,7 @@ Conversations, the business data behind them, attachments, skills and workspace 
 
 - **Pair once, by QR code or by pasting an address** — the QR carries the device's tailcat address, its name and a one-shot six-digit code; without a camera, paste the address and type the code. The address is a capability: it is shown only while pairing, stored on the paired device, never resident in the panel and never logged. **Reset key** rotates it and unpairs every device, so they must pair again.
 - **The card shows the path, not addresses** — each paired device shows `Direct · 12 ms` or `Relay nyc · 48 ms`, measured by the tunnel itself; the online dot means the device answered an authenticated ping: an answer means it is reachable, a `204` also proves it is still paired, and a `401` still proves it is there.
-- **The wire protocol is versioned** — protocol 12. Upgrading is breaking: update every device before syncing, and pair again afterwards, because a pairing from the old LAN transport cannot carry over. There is no manual merge, and a sync applies without a restart.
+- **The wire protocol is versioned** — protocol 13. Upgrading is breaking: update every device before syncing. Pairings made on 6.0.0 are kept; a pre-tailcat v5 pairing pairs again. There is no manual merge, and a sync applies without a restart.
 
 The public relay is free but rate-limited and has no SLA, and it may be geographically distant in mainland China; a direct path is preferred and is the normal case. Sync runs on Android, iOS 15+, macOS 13.0+, Windows x64 and Linux x86_64/arm64 (glibc 2.28+); Windows builds are x64 only, so a Windows-on-Arm build fails at the native-library step rather than shipping a partial app, and the tunnel adds about 6 MB compressed (14–17 MB uncompressed) per architecture to the download. Design record: [ADR-0022](docs/adr/0022-tailcat-sole-sync-transport.md).
 

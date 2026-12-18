@@ -5,21 +5,21 @@ latest Kelivo **stable** and *re-do* Cuplivo's features on it, never to port the
 This file records the mechanics of that replay, so the next re-base is a replay and not a porting
 project.
 
-Seven re-bases have been run: 4.0 → `df60f7425`, 4.1 → `3c92d1062`, 4.2 → `4742d2e28`, the 4.4 line →
+Nine re-bases have been run: 4.0 → `df60f7425`, 4.1 → `3c92d1062`, 4.2 → `4742d2e28`, the 4.4 line →
 `cf2af98e6` (`v1.3.1-11`), 4.4 → `a83647077` (upstream master: the storage/backup rework, the
 recovery screens and the markdown theme tokens), 4.4 → `e15df5485` (upstream master, 31 commits
 on: the integrated browser over four vendored `flutter_inappwebview` forks plus
 `liquid_glass_widgets`, password-encrypted backups, MCP presentation groups, the long-image export
 rework and a markdown contrast pass) and 4.4 → `199647a5d` (upstream master, seven commits further
 on: iOS native selection menus, the world-book copy/batch transfer, macOS Developer-ID
-notarization, and the commit that commits both lockfiles and makes CI enforce them). The conflict
-counts quoted below are the 4.1 one's; the *rules* are what to carry forward. The unit list below
-is the 4.4 line's series as replayed onto `e15df5485` and then onto `199647a5d` (14 content units,
-normalized from the 34-commit line, each unit's l10n re-derived by `flutter gen-l10n`): baseline
-repair → features → four landing commits — the new baseline's own repairs, the lock and the release
-wiring, the record, and the mechanical reformat at the tip. The `199647a5d` landing was then
-normalized from 35 commits to 18 by materializing the landing commits' paths from the tip
-(§ *The landing is 18 commits*), which is lossless by construction.
+notarization, and the commit that commits both lockfiles and makes CI enforce them). Since that list
+the line has also re-based onto `885be3b2e` (Kelivo v1.3.8; its landing record is
+`docs/rebase-v1.3.8-landing.md`) and now onto `04979dbdf` (Kelivo v1.3.10; this pass).
+The conflict counts quoted below are the 4.1 one's; the *rules* are what to carry forward.
+The unit list below is the v1.3.10 series: the old 6.1.0 line above v1.3.8, 47 commits,
+normalized to 16 candidate commits and replayed as the 15 units below plus the landing record.
+The `199647a5d` landing was normalized from 35 commits to 18 by materializing the landing commits'
+paths from the tip (§ *The landing is 18 commits*), which is lossless by construction.
 
 ## The replay units, in order
 
@@ -30,48 +30,47 @@ and the identity unit carries the ARB set every later unit reads. A follow-up fo
 when the only crossing files are the changelogs, `lib/l10n/`, `main.dart` or a document; rule 13 is
 the test, and every fold below names the crossings it accepts.
 
-The old line carries **eighteen** units and two of them are not replayed, each for a reason recorded
-below the table. Sixteen unit commits plus three repairs make the branch; `git rev-list --count
-885be3b2e..replay/v1.3.8` is 19.
+The old line is `master` at `28f3ddf19` (`6.1.0`) on Kelivo `885be3b2e` (`v1.3.8`), with 47 commits
+above that baseline. Phase 1 normalized those 47 into 16 candidate commits; the fork-subagent
+scaffold (`397a622f3`, old U15) was kept in that normalization and skipped here, and the approved
+replay is the 15 units below. A 16th docs commit carries this runbook and
+`docs/rebase-v1.3.10-landing.md`.
 
-| # | Unit | Files, ± | Conflicts and what was folded |
-| --- | --- | --- | --- |
-| 1 | `30f4fa05f feat!: Cuplivo identity on the Kelivo v1.3.8 baseline` | 2016 files, +92640/−58068 | Ported from `d15c833e1` by three-way merge over 1577 exact-substitution files, 296 hand-resolved ones and 59 fork files; where the merge conflicted **the baseline's side wins**, so 73 files were re-swept from v1.3.8 and checked line by line (0 disagreements). Folded: removal of the built-in `KelivoIN` provider and the `Kelivo` search service with their two tests, the updater's switch to the fork's own releases, the `app_zh_Hant.arb` metadata normalisation, `translate.py`'s launcher fix |
-| 2 | `8eb8a0808 fix(tests): the baseline's Windows suite, on both sides of the JVM` | 68 files, +701/−169 | The floor repair: the first full run was 13693 passed / 195 failed across 46 files and the Android suite did not compile (325 tests, 75 failed); it closes at 13883/107/0 and 325/0/22. Eight lines of the baseline's own code change with it, each a Windows/POSIX correctness fix |
-| 3 | `90e9519d2 feat(recycle): a recycle bin for deletions, losing merges and workspace files (#1035)` | 30 files, +6438/−49 | Five of thirty paths conflicted, every one v1.3.8's rework meeting the unit's new parameters: `chat_database_gateway` (`MediaRepository` and the bin in the same four slots), `business_repository.synchronizeEntities`, `assistant_provider._persist`, `business_preferences`' `setMany`, `chat_database_repository`. Both kept, in one slot order — media, then recycle — because a lease built the other way compiles and hands the bin to the media field. No ARB in the diff: the identity carry already held all 58 `recycle*` messages |
-| 4 | `e1db31ca7 feat(sync): LAN sync, the dual stack, candidate probing, and one policy table (#932, #947, #952, #1030, #1037, #1068)` | 227 files, +87094/−26760 | Twelve paths conflicted, all v1.3.8's own rework. `business_settings_router` is the structural one: the unit's `rules` table of `KeyRule(policy, reason, note)` replaces `preferenceKeys` + `localOnlyKeys` and gains 21 rows (19 keys v1.3.8 added, plus `world_books_grouping_v1` and `display_desktop_full_width_chat_v1`); `sandbox_path_resolver` is a both-sides rewrite unioned; `chat_database_repository`'s 240-line `currentSchemaColumns` moves to `schema_columns.dart`, rewritten from the baseline's 35-table map. Folded: `basic_utils`, thirteen ARB keys, `syncLocalExtrasKeys`/`syncConversationDigest`, the clock binding in `putConversation`; group-chat fragments and two later-vintage tests removed; `app_tools.dart` and three desktop paths deferred to the markdown-image unit |
-| 5 | `d02f8e520 feat(recycle): a conversation's documents are captured with it (#1093)` | 4 files, +499/−35 | `recycle_service` is the one conflicted file — four hunks, all resolved to the incoming side, so the capture table's filter becomes `kinds: conversationCapturedKinds` and `_readConversationSubtree` builds projections and variables in one loop. The merged test lost an import (`Variable`) and gains it back |
-| 6 | `a030e970a feat(sync): the tailcat tunnel's infrastructure — the dependency, the transport seam, the native wiring` | 14 files, +1503/−17 | One conflicted file, `pubspec.yaml`, and the conflict is the baseline's: v1.3.8's native-asset hook pins `code_assets: ^1.2.1` while libtailcat declares `^2.2.0`, so the pin moves and drags `native_toolchain_c`, `objective_c` and `cupertino_http`. macOS deployment target 12.0 → 13.0 in the Podfile and four build configs — the library's floor |
-| 7 | `c8c34e26a feat(sync): remote sync over the tailcat tunnel, the feature half (#1111)` | 36 files, +4743/−151 | No conflicted path; three of the unit's paths are dropped instead — `app_tools.dart` and its rail test (v1.3.8's rail is a closed `SidebarEntry` enum) and the e2e acceptance test whose two support files this line did not carry then. Folded: 43 ARB messages, `settingsPageLanSync` → `settingsPageSync`, and `SegmentedTabs.shrinkLabels` |
-| 8 | `1a4b2fbd8 feat(care): 「Ta的来信」, the roleplay tab, and a letter that survives the freezer (#935, #976, #996, #1007, #1008, #1016, #1064)` | 78 files, +10277/−54 | Four of fifty-nine paths conflicted, all where v1.3.8's creation-model work landed on the same seams: the `CreationModelSlot.values` card loop in both default-model panes, the prefs loader in `SettingsProvider`, four imports in the assistant edit page — both sides kept everywhere. Folded: `device_info_plus` as a direct dependency, and the two `backgroundCare*` keys imported with the fork's translations |
-| 9 | `6be918648 feat(chat): one link for a conversation and a message (#1013, #1034)` | 17 files, +1071/−30 | One of seventeen paths conflicted: the unit appends two drawer tests where v1.3.7's file ended, and v1.3.8 replaced that tail with its indexed-search tests — both sides kept, nothing upstream added is displaced. Two paths were red before it landed (the Share extension still activating `kelivo://share`, `RunnerTests` asserting the old scheme); the unit's own assertions are the repair |
-| 10 | `55b385d38 feat(export): a PDF laid out from markstream's tree, no WebView and no second renderer (#1028)` | 60 files, +10855/−66 | One of forty-one paths conflicted, `chat_message_widget.dart`, and HEAD wins: v1.3.8 deleted the citation resolver the unit's hunks build on, and re-adding the fork's copy would make a second implementation of the rule. Folded: `pdf` with its pinned `archive` floor (`pdf` 3.12 caps `archive <4.1.0`, `data_sync` needs the 4.2 API), one `pdfExportResultSave` key, and a dropped fold artifact (`subagentResultLabelOf`, which arrives with the subagent unit) |
-| 11 | `64e0e3c28 feat(suggestions): a chat-suggestions switch per assistant (#1024, #1040)` | 11 files, +1178/−15 | — (eleven paths, all offsets: "the one unit of the batch that is a straight cherry-pick") |
-| 12 | `52ebb7f5c feat(group-chat): topics, the director, the roster, and one owner order (#1052, #1074, #1072, #1081)` | 202 files, +21901/−2298 | Nineteen paths conflicted — 41 blocks — and six more were wrong without a marker. Both-side insertions stay (`business_settings_router` and its migration test, `model_spec`'s two axes, `action_sheet`/`segmented_tabs`/`model_select_sheet`, `model_tag_wrap`, `recycle_bin_page`'s four icons); one-shape-two-decisions synthesised (`home_view_model._generateTitle`, `model_display_helper.resolveChatModel`, `basic_section`, `tools_popover`); the drawer takes upstream's skeleton with the unit's owner layer and `desktop_sidebar.dart` is deleted. Folded: 52 l10n keys, the `sync_family_registry` `groupChat` row, `group_chat_schema_test` naming v1.3.8's schema 8, and `app_tools.dart` not replayed |
-| 13 | `29e2e963e feat(backup): a backup written for a named reader (#1071) — the data path and the pane` | 45 files, +2029/−163 | Four conflicts, each resolved by rejecting something the unit's tree had lost: `kelivo_vocabulary.dart` keeps the union of three compression dispositions, `data_sync.dart` is an import union, `backup_portability_test.dart` takes the old line's final generation, `kelivo_vocabulary_test.dart` arrives rewritten against the new pin. Folded: the pane half (`bd895a201`), `KelivoVocabulary.v1_3_8` re-read from that tag's tree, five l10n keys, and five unmarked repairs (`setBackupTarget` as the one setter, the duplicate `target` parameter, the `libraryInSettings` double-write) |
-| 14 | `45037a558 feat(markdown-image): one clean picture, one tab's input (#1075, #1077, #1128)` | 71 files, +4498/−338 | No conflict count recorded; four hunks are not carried as written — `export_progress_overlay`'s generics kept with the sheet's four call sites moved to it, `message_export_sheet`'s live import and `export_image_processor`'s single-image tile kept, `markdown_export_drop_target`/`DesktopTabVisibility` replaced by `DesktopFileDropTarget` + `DesktopDropOverlay`, `MarkdownExportPage` wrapped in `TickerMode`. Folded: `5ebfef2c` (#1128) whole, 19 l10n keys, and the unit's `AppTool` layer dropped for `SidebarEntry.markdownImage` |
-| 15 | `397a622f3 feat(subagent): 把一件事交给子会话，做完再回报 (#1108)` | 153 files, +22941/−145 | 135 paths from `aefacecb8`, whose two files carrying committed conflict markers (`chat_message_widget`, `message_export_sheet`) are resolved here. Adapted rather than merged: `ToolsSheetRow`'s `selected`/`trailing` shape, `modelDisplayName`'s existing definition gaining the unit's try/catch, only the four new local-tool names added. Folded: 60 l10n keys, and `lib/shared/widgets/tool_summary_row.dart` extracted in place of the dropped drawing stack's `ImageModelSubRow` |
-| 16 | `70be9f374 feat(assistant): 将远程 DeepSeek Harness 作为 Cuplivo 的助手 (#1119)` | 66 files, +10647/−118 | No conflict recorded; about two fifths of the unit's 9465 added lines are not replayed because they are v1.3.7's own (`chat_database_repository`, the router's compression validation, `kelivo_vocabulary`, `data_sync`, `backup_page`, `backup_portability`, `export_progress_overlay`), and `AppTool.lanSync` is not carried (v1.3.8's customizable sidebar is the shortcut surface now, and the fork's entries have no counterpart in it). Two hunks resolved by hand: `chat_message_widget` keeps this branch's `target == ChatBubbleStyleTarget.user` guard, `message_export_sheet` is already byte-identical. Folded: 35 `assistantHarness*` keys and the e2e acceptance layer the feature's test needs |
+| # | Unit (this branch) | Old-line source and folds | Files, ± | Conflicts, decisions and what the folds accept |
+| --- | --- | --- | --- | --- |
+| 1 | `bbf714e47 feat!: Cuplivo identity on the Kelivo v1.3.10 baseline` | `30f4fa05f`; folds `d49463048`, `c668e7c76`, `8ea045554`, `857aece0f`, `fba4be604`, `ccbfe6048` | 2060 files, +86735/−51475 | The two-token sweep is re-derived on v1.3.10 and sweeps incoming files too. The built-in `KelivoIN` provider and search service are removed and pinned by `kelivoin_removal_test`; the updater reads the fork's releases and keeps installed notes under `cuplivo_update_installed`; the release matrix, Inno AppId/publisher/exe, installer handoff, AppImage hook and Flutter 3.47.6 pin carry the fork's identity; `DockIconDark` is the Cuplivo AppIcon placeholder. Content carry: the release/docs tail. L10n starts at 6,438 messages |
+| 2 | `5434555c6 fix(tests): the baseline's Windows suite, on both sides of the JVM` | `8eb8a0808`; folds `952d79a93` | 92 files, +1166/−255 | The baseline repair: six full-suite runs, 22 first-pass failures, the zhipu CDN removed, paths and teardown repaired; closes at 14,732 passed / 114 skipped / 0 failed. The Phase 3 load-only `display_pane_window_pin_test` failure is repaired here too: dependency-only preferences and `runAsync` waits, no assertion or platform variant changed. Later load runs raised the two API-timeout files to 60 s waits with two-minute ceilings, restored `backup_encryption_test`'s two-minute file timeout, and removed the mirror-speed live latency-ordering assertion (the deterministic `pickFastest` cases retain the ordering rule). The later root-run migration cleanup failure is repaired here too: sidecar deletions use the same Windows retry, the backoff reaches 12.8 s, the migration test carries a two-minute timeout and a 30 s teardown window, and cleanup no longer masks an operation error. A later root run expired the FAL settings partial-download case at its two-minute ceiling; the case now seeds the catalog singleton with empty data (its price is the provider override) and carries a four-minute ceiling. |
+| 3 | `6bda66ce1 feat(recycle): a recycle bin for deletions, losing merges and workspace files (#1035)` | `90e9519d2` | 31 files, +6603/−57 | Three conflicts, all v1.3.10's rewritten gateway/repository/service; all kept. The capture wraps the refactored deletion. Review follow-up: delegated children are captured with the parent, while message-edit cleanup stays inside the conversation. Two duplications are recorded, not hidden: `schema_columns` (closed in the sync unit, 5) and `workspace_paths` |
+| 4 | `0253a1fa4 feat(sync): the tailcat tunnel's infrastructure — the dependency, the transport seam, the native wiring` | `a030e970a` | 14 files, +1476/−19 | One `pubspec.yaml` conflict: `code_assets: ^1.2.1` moves to `^2.2.0` for libtailcat and drags its native-asset dependencies; macOS deployment target 12.0 → 13.0 |
+| 5 | `5ba66ad8e feat(sync): LAN sync, the dual stack, candidate probing, and one policy table (#932, #947, #952, #1030, #1037, #1068)` | `e1db31ca7`; folds `c8c34e26a`, `142813f39`, `54df9e186`, `611a0daae`, `d26086556`, `da61772e4`, `2dad83ecc`, `5dd5c53c1`, `39777f110` | 306 files, +80108/−6410 | Thirty-three conflicts; the final tree is tailcat-only (`kSyncProtocolVersion` 13), with 47 obsolete LAN messages retired and 88 added. The baseline's `messageFavorite` is a hosted business-face row, not a conversation family; the skill scratch rule and `generation_sync` nullable-column validation are repaired here; the app-control/update keys are classified; context-usage receipts stay unfiltered. The remote-sync half (`c8c34e26a`) is folded here, not replayed separately. A later root run expired the `unpairing tells a reachable peer to forget this device` case at the file's ten-second poll; `_waitUntil` now names its condition, defaults to 60 s, and the file carries a two-minute timeout. A later root run's Windows unpair case then failed inside `SyncStore.deletePeer` because a reader still held the peer record; peer-record and checkpoint deletion and the write-replace target removal now share a bounded retry for the sharing refusal only (50 ms to 6.4 s waits, 12.75 s total), and a reader-held save/delete regression pins it. |
+| 6 | `9b1c24cc1 feat(recycle): a conversation's documents are captured with it (#1093)` | `d02f8e520` | 4 files, +577/−36 | Documents are removed and restored through `conversationDocumentKinds`/`conversationCapturedKinds`; favorites are hosted business rows, removed only with their conversation and never staged. Adds the `Variable` import and fake path provider the v1.3.10 draft store needs, plus the star-delete regression |
+| 7 | `d5172936d feat(care): 「Ta的来信」, the roleplay tab, and a letter that survives the freezer (#935, #976, #996, #1007, #1008, #1016, #1064)` | `1a4b2fbd8`; folds `8002940e7` | 79 files, +10833/−53 | Care and roleplay merge onto v1.3.10; the roleplay and delegation tabs both remain, and the care decision callback stays inside upstream's subagent guard. A review follow-up arms the care schedule when a draft is promoted (`addMessage` and `_publishGenerationBegin`) and sends the empty replace-all snapshot after a restore that leaves no care plans, so stale timers/native alarms are cancelled; the window tests cover the first message on desktop and Android and the empty replace-all |
+| 8 | `e5353ba81 feat(chat): one link for a conversation and a message (#1013, #1034)` | `6be918648` | 17 files, +1091/−31 | No product conflict; the drawer tail is merged with v1.3.10's search tests. The Share extension scheme and `RunnerTests` expectations are repaired by the unit |
+| 9 | `58bb5c040 feat(export): a PDF laid out from markstream's tree, no WebView and no second renderer (#1028)` | `55b385d38`; folds `c2ae49552` | 61 files, +11098/−66 | The vendored `val_latex` override and `val_latex_flutter 0.1.4` are kept as upstream; `pdf 3.12` and its `archive` override are added. PDF formulas use the shared `KelivoMathRenderer`/`ChatMathFormula` path, with the formula/diagram raster pre-pass in the export funnel. No vendored package is patched |
+| 10 | `d3256e175 feat(suggestions): a chat-suggestions switch per assistant (#1024, #1040)` | `64e0e3c28` | 13 files, +1216/−15 | Straight replay; the `suggestionsEnabled` assistant boolean enters the router's validator list. No ARB |
+| 11 | `ce7fca3e7 feat(group-chat): topics, the director, the roster, and one owner order (#1052, #1074, #1072, #1081)` | `52ebb7f5c`; folds `95b3b33a9`, `99e0041fe`, `b5922e240` | 219 files, +24213/−2271 | Twenty-six conflicts. Upstream's `ModelType.decision`/`hasFixedAbilities`/`includeDecisionModels` axes are reused, not duplicated; upstream app control is the one approval layer (the `#1144` owner read is re-derived on it). The generic queued-turn/handoff FIFO is carried from `397a622f3` for the folded reply-boundary work; fork-subagent fields/tools stay retired. 52 l10n keys. The baseline `auto_compression_toggle_test` now opens the left overflow through `chatInputBarOverflowTooltip`, the tooltip this unit introduces |
+| 12 | `dab233919 feat(backup): a backup written for a named reader (#1071) — the data path and the pane` | `29e2e963e`; carries `5dd5c53c1`'s test hunk | 48 files, +1912/−154 | Four conflicts. The pin stays `v1_3_10`, `v1_3_8` remains frozen, no `v1_3_9` is added; Cuplivo archives are format 4, Kelivo-targeted exports format 3. Five l10n keys. The Phase 3 fix closes the `isToolboxChatImport` gap: it shares `BackupArchiveNaming` with the writer and the tests read the writer's names for both targets plus explicit `cuplivo_backup_*`/`kelivo_backup_*` cases. A review follow-up preserves `BackupTarget` in both mobile server-settings saves (the desktop pane already used `copyWith`), with WebDAV and S3 tests, and removes the unused `prepareBackupFile` `target` parameter |
+| 13 | `ea333cc73 feat(markdown-image): one clean picture, one tab's input (#1075, #1077, #1128)` | `45037a558`; folds `f318de564` | 73 files, +4669/−329 | The `SidebarEntry.markdownImage` entry lands beside `favorites`; both defaults and the mobile icon-bar test are adapted. The preview/capture split and shared `SelectionSession` from `5ebfef2c` are carried, and `TickerMode` visibility replaces the duplicate drop-target layer. 19 l10n keys |
+| 14 | `ee53b8397 feat(assistant): 将远程 DeepSeek Harness 作为 Cuplivo 的助手 (#1119)` | `70be9f374`; folds `cc9f0d299` | 72 files, +12709/−110 | The harness merges on v1.3.10; retired fork-subagent fields (`SubagentEscalation`, depth limits) stay deleted. Upstream delegation stays intact; the roleplay-aware assistant tab order restores upstream's `assistantEditTabDelegation`; app-control field coverage accounts the harness-only fields. 44 harness l10n keys |
+| 15 | `7d264ec9f feat(update): the changelog renders as Markdown, in the reader's language (#1129)` | `febe6a274` | 4 files, +283/−53 | Only `update_manifest.dart` conflicts. Upstream's installed-release notes/About header and the Cuplivo release URLs/keys stay; the Markdown split/fallback is merged with one `notesFor` and one Markdown branch. Structured manifest notes keep their section renderer |
 
-### The two units that are not replayed
+### The unit that is not replayed
 
 | unit | why |
 | --- | --- |
-| `9e66aed8 feat(image-job) (#1096)` | v1.3.8 already ships the same feature under the same tool name (`GenerateImageTool`, `ChatImageGenerationService`, `MediaGenerationRunner`, rendered at the tool call's own position). Carrying both would leave two definitions of `generate_image`, and the built-in catalog already skips a local tool of that name. Its `ImageModelSubRow` was re-homed as `lib/shared/widgets/tool_summary_row.dart` for the subagent row, which genuinely needs a second line |
-| `f10f73713 feat(translate) (#1039)` | v1.3.8 ships the capability itself — `lib/core/models/translation_language.dart`, `SettingsProvider.visibleTranslationLanguages` under `translate_visible_language_codes_v1`, the languages page and its editor — and the upstream model is the stronger one (an **ordered** list that can hold custom languages, and a locale-aware fallback). The fork's unit would replace it with a `Set` of codes, drop Turkish and the custom entries, and write a second key. See the landing record for the retired-key decision |
+| `397a622f3 feat(subagent): 把一件事交给子会话，做完再回报 (#1108)` | v1.3.10 already ships upstream's concurrent assistant delegation (`32a9e5f60` and its follow-up series), with the same `delegate` tool. The fork's fields, tools and result part are retired; upstream's five `lib/features/subagent/*` files remain. Fork-only interactive follow-ups and the old-data migration are deferred in `docs/rebase-v1.3.10-landing.md` |
 
-### The three repairs that stand alone
+There is no standalone repair tail on this line: the baseline repair is unit 2, the later load-only
+test repairs are folded into unit 2 (the display pane, API timeout, backup encryption, mirror speed, FAL
+partial-download and migration cleanup cases), the sync unit (5) (the unpair and session condition waits and the
+Windows peer-record delete retry), the group-chat unit (11) (the composer overflow finder) and the
+review follow-ups in care (7) and backup (12). The landing record is the docs commit after the units. The 15 units above plus that docs commit make
+`git rev-list --count 04979dbdf..HEAD` = 16.
 
-| commit | why it is not a unit |
-| --- | --- |
-| `99e0041fe fix(group-chat): a round the user stops refreshes the balance it spent` | behaviour plus its own test cases, no unit of the old line behind it: the group Stop button and the notification's Cancel now say `userRequested: true`, the default stays false for topic and group deletion |
-| `d49463048 style(l10n): the zh_Hant ARB carries LF like the other six` | content-identical (the parsed map is the same), one CRLF file converted once so every later write stops replaying as a twelve-thousand-line diff |
-| `c2ae49522 fix(format): the export document joins the tree's line endings` | `git diff --ignore-cr-at-eol` against its parent is empty; the PDF unit had committed the file as CRLF and the next unit to touch it would have rewritten all 507 lines |
-
-Twelve of the branch's commits carry ARB their unit did not: on the old line those 230 keys live in
-`c55182f7c`, so each unit imports the keys it reads — sync 13, remote sync 43, care 2, PDF 1,
-group-chat 52, backup 5, markdown-image 19, subagent 60, harness 35. The recycle unit needed none:
-all 58 `recycle*` messages were already in the identity commit's tree.
+The seven catalogs end at 6,602 messages. The replay imports messages where they are read: the
+identity carry starts at 6,438; sync adds 88 and retires 47 obsolete LAN messages (net +41),
+care +2, PDF +1, group-chat +52, backup +5, markdown-image +19, and harness +44; the remaining
+units add none. The final `flutter gen-l10n` is idempotent.
 
 The `e15df5485` replay added tail commits after the units, and only because their corrections could
 not be folded back into the unit that owns them without replaying the whole series again: a
@@ -97,6 +96,12 @@ ownership claim and produced a four-unit-long red series.
 
 Units from earlier series that are **gone, and must not come back**:
 
+- **The fork's subagent unit (`397a622f3`) is retired as of v1.3.10.** Upstream's concurrent
+  assistant delegation (`32a9e5f60` and its follow-ups) already ships the same `delegate` tool.
+  The fork-only fields, tools and result parts are gone; `Delegation.name` is the only `delegate`
+  tool and the five upstream `lib/features/subagent/*` files remain. Do not re-add the unit;
+  the fork-only interactive follow-ups and the old-data migration are deferred in
+  `docs/rebase-v1.3.10-landing.md`.
 - **The composer-draft unit (`#930`) is discarded.** Upstream now ships its own per-conversation
   draft (`lib/core/database/composer_draft_store.dart`, `lib/core/models/composer_draft.dart`), so
   re-replaying ours would fight it. Before assuming a unit is still needed, check whether upstream
@@ -398,7 +403,8 @@ Units from earlier series that are **gone, and must not come back**:
     provider list gaining upstream's newest built-ins — but re-adding `KelivoIN` to
     `_builtInProviderKeysInOrder`, or restoring its seeding, defaults, prefill or UI special cases, is
     the boundary coming back ([ADR-0018](adr/0018-remove-built-in-kelivoin.md)).
-19. **Definition ownership is decided semantically, never by which unit touched a path last.**
+19. **Ownership is semantic, never last-touch.** There is no "natural owner", no default to the
+    unit that last edited a path, and no fallback to path recency.
     The unit compression that produced the 4.5/4.6 series was a set of `git commit-tree` calls over
     path sets, so a definition landed in whichever unit *last* edited its file. That is a fact about
     the fold, not about the feature, and treating it as ownership is what made a series of otherwise
@@ -409,7 +415,10 @@ Units from earlier series that are **gone, and must not come back**:
     Two consequences a replay must act on: (a) a unit that cannot compile without a definition that
     is still ahead of it gets that definition **carried into it**, with the carry named in its body;
     (b) a path-set fold reproduces a tree and can never be evidence about who owns what — when the
-    two disagree, the semantics win and the fold is what gets repaired.
+    two disagree, the semantics win and the fold is what gets repaired. The v1.3.10 pass applied
+    the same rule in the other direction: unit 5 owns the `messageFavorite` and context-receipt sync
+    families because that is what they are, and unit 11 owns the queued-turn/handoff infrastructure
+    because continuation needs it; their last carriers do not decide ownership.
 
 ## The CI rule
 

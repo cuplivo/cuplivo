@@ -789,7 +789,10 @@ String _toolTitleFor(
   final localToolTitle = _localToolTitleFor(l10n, name, args);
   if (localToolTitle != null) return UnicodeSanitizer.sanitize(localToolTitle);
   // A plugin tool's id is `plg__<plugin>__<tool>`: an address. The step shows
-  // the title the plugin declared, or the tool's own name.
+  // the title the plugin declared, or the tool's own name. The subagent
+  // timeline's activity line goes through this same function
+  // (`subagent_step.dart` is a part of this library), so a delegated run names
+  // the tool the way the chat does instead of printing the id.
   if (name.startsWith(pluginToolPrefix)) {
     return UnicodeSanitizer.sanitize(
       pluginToolTitle(context.read<PluginProvider?>(), name),

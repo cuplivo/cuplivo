@@ -43,6 +43,10 @@ import '../../../core/services/workspace/tool_run_registry.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
 import '../../../core/providers/workspace_provider.dart';
+import '../../plugins/creator/plugin_creator_service.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../../core/services/plugins/plugin_renderer.dart';
 import 'ask_user_interaction_service.dart';
 import 'built_in_tool_names.dart';
 import 'local_tools_service.dart';
@@ -82,6 +86,15 @@ class ToolHandlerService {
             ?.loadExecutionConfig,
         isToolEnabled: (id, name) =>
             workspaces.byId(id)?.isToolEnabled(name) ?? false,
+        // A file-tool write under `/plugins/<id>/` is how the creator edits
+        // installed code; tell the list immediately, not on the next refresh.
+        onPluginCodeChanged: (id) async {
+          try {
+            contextProvider.read<PluginProvider>().markCodeChanged(id);
+          } catch (_) {
+            // No plugin provider in this surface: the write still succeeded.
+          }
+        },
       );
     } catch (_) {
       return WorkspaceToolsService();
@@ -403,6 +416,21 @@ class ToolHandlerService {
       ),
     );
 
+    // Plugin tools: enabled plugins that were granted "tools". The model sees
+    // the qualified plg__ name; a plugin without the grant contributes nothing.
+    if (supportsTools) {
+      try {
+        toolDefs.addAll(
+          contextProvider.read<PluginProvider?>()?.pluginToolDefinitions(
+                enabledToolIds: assistant?.localToolIds ?? const <String>[],
+              ) ??
+              const <Map<String, dynamic>>[],
+        );
+      } catch (_) {
+        // A surface without a plugin provider simply has no plugin tools.
+      }
+    }
+
     // MCP tools
     final mcpTools = _buildMcpToolDefinitions(
       settings: settings,
@@ -696,6 +724,10 @@ class ToolHandlerService {
     final workspaceTools = workspaceContext == null ? null : _workspaceTools();
     final askUserEnabled =
         assistant?.localToolIds.contains(LocalToolNames.askUser) ?? false;
+    // The creator prompt and the three tool cards are localized; the tools
+    // themselves return English lines, like every other tool here.
+    final creatorLocale =
+        Localizations.maybeLocaleOf(contextProvider)?.toLanguageTag() ?? 'en';
 
     return (name, args, {toolCallId}) async {
       if (conversationId != null &&
@@ -811,6 +843,68 @@ class ToolHandlerService {
             controlCalls[id] = (digest: digest, result: result);
             return await result;
           }
+
+          // The creator kit is three tool names behind one local switch. It does
+          // not go through `LocalToolsService` (which maps one id to one
+          // handler) and, for install, it never goes through `authorize`:
+          // `plugin_install` asks the user itself, so a conversation with full
+          // access still gets a card.
+          if (PluginCreatorToolNames.all.contains(name)) {
+            final creatorAssistant = assistant;
+            if (!LocalToolsService.pluginCreatorEnabled(creatorAssistant)) {
+              throw const ToolPermissionException(
+                'tool_disabled',
+                'Plugin creator tools are off for this assistant.',
+              );
+            }
+            return await PluginCreatorService(
+              provider: contextProvider.read<PluginProvider>(),
+              approvals: approvalService,
+              assistantId: creatorAssistant!.id,
+              conversationId: conversationId,
+              toolCallId: toolCallId,
+              locale: creatorLocale,
+              pluginsModelRoot: workspaceContext?.paths.modelPluginsDir,
+            ).handle(name, args);
+          }
+
+          if (name.startsWith('plg__')) {
+            final pluginProvider = contextProvider.read<PluginProvider?>();
+            final match = pluginProvider?.toolForFunction(name);
+            if (pluginProvider == null ||
+                match == null ||
+                assistant == null ||
+                !assistant.localToolIds.contains(name)) {
+              return _toolError(
+                error: 'unknown_tool',
+                message: 'No enabled plugin provides this tool.',
+                tool: name,
+              );
+            }
+            // The same conversation permission mode and per-call card as every
+            // other client tool; plugin tools are not a separate trust system.
+            await permission.authorize(needed: true, arguments: args);
+            try {
+              return await pluginProvider.invokeTool(
+                match.summary.id,
+                match.tool.name,
+                args,
+              );
+            } on PluginHostException catch (error) {
+              return _toolError(
+                error: error.code.name,
+                message: error.detail ?? 'The plugin did not return a result.',
+                tool: name,
+              );
+            } catch (error) {
+              return _toolError(
+                error: 'plugin_tool_failed',
+                message: error.toString(),
+                tool: name,
+              );
+            }
+          }
+
           if (name == LocalToolNames.generateImage) {
             final imageContext = RequestImageContext.current;
             final declarations = RequestToolDeclarations.current;

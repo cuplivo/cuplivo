@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "cpl-abyss",
+  "name": {
+    "zh": "深渊",
+    "en": "Abyss"
+  },
+  "description": {
+    "zh": "把聊天气泡换成深紫与靛蓝的一套主题",
+    "en": "A deep purple and indigo theme for chat bubbles"
+  },
+  "version": "0.1.0",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "icon": "icon.svg",
+  "capabilities": [
+    "theme"
+  ]
+}

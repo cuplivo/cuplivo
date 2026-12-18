@@ -36,6 +36,21 @@ import 'package:Cuplivo/theme/theme_factory.dart';
 
 import '../../support/business_test_harness.dart';
 
+/// Brings a settings menu row into view.
+///
+/// The menu is a lazy list: a feature that adds an entry can push an existing
+/// one out of the viewport, and `ensureVisible` then finds no element at all.
+Future<void> revealMenuEntry(WidgetTester tester, Finder entry) async {
+  if (entry.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      entry,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(entry);
+}
+
 class _DesktopChat extends ChatService {
   @override
   Future<void> init() async {}
@@ -493,7 +508,7 @@ void main() {
             inset: const EdgeInsets.only(left: 60, top: 80),
           );
           final entry = find.text('Scheduled tasks');
-          await tester.ensureVisible(entry);
+          await revealMenuEntry(tester, entry);
           await tap(tester, entry);
           final more = find.byWidgetPredicate(
             (widget) =>
@@ -534,7 +549,7 @@ void main() {
     (tester) async {
       await pumpApp(tester, menu: true);
       final tasks = find.text('Scheduled tasks');
-      await tester.ensureVisible(tasks);
+      await revealMenuEntry(tester, tasks);
       await tap(tester, tasks);
       await tap(tester, find.byKey(const ValueKey('scheduled-tasks-action')));
       final editor = tester.state(find.byType(ScheduledTaskEditorPage));
@@ -573,7 +588,7 @@ void main() {
     try {
       await pumpApp(tester, menu: true);
       final entry = find.text('Scheduled tasks');
-      await tester.ensureVisible(entry);
+      await revealMenuEntry(tester, entry);
       await tap(tester, entry);
       await tester.pumpAndSettle();
       expect(find.byType(DesktopScheduledTasksPane), findsOneWidget);

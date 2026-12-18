@@ -82,6 +82,7 @@ import 'package:Cuplivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
 import '../../../core/services/conversation_link.dart';
+import '../../plugins/widgets/plugin_footer_slot.dart';
 
 typedef _MobileTopicLayout = Widget Function(Widget sliver, int rowCount);
 
@@ -1793,6 +1794,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   onOpen: _openSyncSettings,
                 ),
                 if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
+                // Plugin footers close the column, above whatever bar the
+                // platform builds: a slot that rides the bar would vanish on
+                // desktop, which builds none.
+                const PluginFooterSlot(),
                 footer,
               ],
             )
@@ -1848,7 +1853,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   onOpen: _openSyncSettings,
                 ),
                 updateCard: const UpdateCard(desktop: false),
-                footer: _selectionMode ? footer : null,
+                footer: _selectionMode ? footer : const PluginFooterSlot(),
                 fade: !_selectionMode && !widget.embedded
                     ? IgnorePointer(
                         child: Container(

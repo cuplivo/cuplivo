@@ -151,6 +151,14 @@ class AppDirectories {
   /// Installed skill bodies: `<appData>/skills`.
   static Future<Directory> getSkillsDirectory() => _ensureSubdir('skills');
 
+  /// Installed plugins: `<appData>/plugins`.
+  ///
+  /// Like skills, this is a face the backup archive does not carry — a plugin's
+  /// code and data never appear in a Kelivo-compatible export (bottom line 1).
+  /// Creator drafts are `<plugins>/.drafts`, a dot directory every plugin
+  /// scanner already skips.
+  static Future<Directory> getPluginsDirectory() => _ensureSubdir('plugins');
+
   /// Sandbox environment install root: `<appData>/environment`.
   static Future<Directory> getEnvironmentDirectory() =>
       _ensureSubdir('environment');

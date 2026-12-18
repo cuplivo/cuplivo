@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A15｜选中文字时，插件动作怎么排</title>
+<style>
+  :root{
+    --page:#e9ebf0;--ink:#1b1c1f;--muted:#777b85;--line:#e3e5ea;
+    --card:#fff;--soft:#f4f5f8;--primary:#4b6bfb;--warn:#9a6200;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:20px;background:var(--page);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif;color:var(--ink)}
+  h1{font-size:14px;margin:0 0 4px}
+  .lede{margin:0 0 16px;color:#5d626e;font-size:12px;max-width:760px}
+  .grid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+  .case{width:360px}
+  .case h2{font-size:12px;margin:0 0 6px;color:#4e5360;font-weight:650}
+  .case h2 span{font-weight:400;color:#8a8f9a}
+  .phone{width:360px;height:492px;border-radius:20px;overflow:hidden;position:relative;
+    background:var(--card);border:1px solid var(--line);box-shadow:0 8px 22px rgba(22,26,40,.09);
+    display:flex;flex-direction:column}
+  .phone.dark{background:#151922;border-color:#262c39;color:#dbe2ee;--line:#2a3140;--soft:#1b202b;--muted:#9aa3b3;--card:#151922}
+  .status{height:30px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;font-size:10.5px;color:var(--muted)}
+  .chat{padding:8px 14px;flex:1;min-height:0}
+  .who{font-size:10.5px;color:var(--muted);margin-bottom:5px}
+  .bubble{background:var(--soft);border:1px solid var(--line);border-radius:13px;padding:10px 12px;
+    font-size:12.5px;line-height:1.65}
+  .dark .bubble{background:#1b202b;border-color:#2a3140}
+  .sel{background:rgba(75,107,251,.20);border-bottom:1px solid var(--primary);padding:0 1px;border-radius:2px}
+  .anchor{display:inline-block;position:relative}
+  .toolbar{position:absolute;left:14px;right:14px;top:152px;z-index:5}
+  .toolbar .kind{font-size:9.5px;color:var(--muted);margin:0 0 3px;letter-spacing:.03em}
+  .bar{display:flex;align-items:center;gap:0;width:max-content;max-width:100%;
+    background:var(--card);border:1px solid var(--line);border-radius:8px;
+    box-shadow:0 6px 16px rgba(20,24,40,.13);padding:2px;overflow:hidden}
+  .dark .bar{background:#202633;border-color:#333b4c}
+  .item{display:flex;align-items:center;gap:4px;padding:5px 8px;font-size:12px;white-space:nowrap;
+    color:var(--ink);flex:0 1 auto;min-width:0}
+  .dark .item{color:#dbe2ee}
+  .item .ico{font-size:11px;color:var(--primary)}
+  .item.more{color:var(--primary);font-weight:650}
+  .divider{width:1px;height:15px;background:var(--line);flex:0 0 auto}
+  .dark .divider{background:#333b4c}
+  .stack{position:absolute;left:14px;right:14px;top:152px;z-index:5;display:flex;flex-direction:column;gap:10px}
+  .stack .rowlabel{font-size:9.5px;color:var(--muted)}
+  .pop{position:absolute;right:14px;top:190px;width:154px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;box-shadow:0 10px 28px rgba(20,24,40,.18);z-index:8;padding:5px}
+  .dark .pop{background:#202633;border-color:#333b4c}
+  .pop .pitem{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;font-size:12px}
+  .pop .pitem .ico{width:16px;color:var(--primary);font-size:11px}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+    border-radius:16px 16px 0 0;padding:10px 14px 16px;z-index:8;box-shadow:0 -10px 30px rgba(20,24,40,.16)}
+  .dark .sheet{background:#202633;border-color:#333b4c}
+  .sheet .grab{width:34px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 9px}
+  .sheet h3{margin:0 0 2px;font-size:12.5px}
+  .sheet .sub{margin:0 0 8px;font-size:10.5px;color:var(--muted)}
+  .sheet .sitem{display:flex;align-items:center;gap:9px;padding:8px 2px;border-top:1px solid var(--line);font-size:12px}
+  .sheet .sitem .ico{width:20px;height:20px;border-radius:6px;background:rgba(75,107,251,.14);
+    color:var(--primary);display:grid;place-items:center;font-size:11px}
+  .note{margin-top:10px;background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:10px;
+    padding:9px 11px;font-size:11px;color:#5d626e;line-height:1.5}
+  .dark .note{background:rgba(32,38,51,.8);border-color:#333b4c;color:#aeb6c5}
+  .note b{color:var(--ink)} .dark .note b{color:#e6ebf4}
+  .darkhint{display:inline-block;padding:1px 6px;border-radius:20px;background:#2a3140;color:#aeb6c5;font-size:9.5px;margin-left:5px}
+  .scenario{width:100%;margin-top:18px}
+  .scenario h2{font-size:12px;margin:0 0 8px;color:#4e5360}
+  .pair{display:flex;gap:16px;flex-wrap:wrap}
+  .pair .case{width:360px}
+  .metric{margin-top:8px;font-size:10.5px;color:#686d78}
+  .metric b{color:#3e4350}
+</style>
+</head>
+<body>
+<h1>A15：选中 “ephemeral” 时，插件动作怎么排</h1>
+<p class="lede">同一段文字、同一组真实动作：查词 / 词源 / 朗读 / 收藏 / 例句。A 让动作自己占位；B 让插件占位。浅色与深色并排。</p>
+
+<div class="scenario">
+  <h2>① 现在：一个插件一项　vs　A：逐项（主位 1–2 个）</h2>
+  <div class="pair">
+    <div class="case">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">现在：工具栏只认识插件名</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>生词本</span>
+          </div>
+        </div>
+      </div>
+      <div class="metric"><b>1 项 / 1 插件</b>：清单里的 4 个动作没有 UI 消费者。</div>
+    </div>
+    <div class="case">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">A：动作直接出现，主位 3 项以内</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>查词</span>
+            <span class="item"><span class="ico">⌁</span>词源</span>
+            <span class="item"><span class="ico">♪</span>朗读</span>
+          </div>
+        </div>
+      </div>
+      <div class="metric"><b>3 项 / 1 插件</b>：查词、词源、朗读并排；收藏从这一屏消失。</div>
+    </div>
+    <div class="case">
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">A：深色同一套</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>查词</span>
+            <span class="item"><span class="ico">⌁</span>词源</span>
+            <span class="item"><span class="ico">♪</span>朗读</span>
+          </div>
+        </div>
+      </div>
+      <div class="metric"><b>A · 深色</b>：图标、分隔线与选中高亮同色系，不另做一套布局。</div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <h2>② 五个动作：A 的「更多」　vs　B 的二级菜单</h2>
+  <div class="pair">
+    <div class="case">
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">A：主位 2 个，其余进「更多」</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>查词</span>
+            <span class="item"><span class="ico">⌁</span>词源</span>
+            <span class="item more">⋯ 更多</span>
+          </div>
+        </div>
+        <div class="pop">
+          <div class="pitem"><span class="ico">♪</span>朗读</div>
+          <div class="pitem"><span class="ico">☆</span>收藏</div>
+          <div class="pitem"><span class="ico">¶</span>例句</div>
+        </div>
+      </div>
+      <div class="metric"><b>A：5 动作 → 2 主位 + 3 更多</b>。再涨到 2 插件 × 5 项，More 里 8 项。</div>
+    </div>
+    <div class="case">
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">B：工具栏只放插件，动作在二级</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>生词本</span>
+          </div>
+        </div>
+        <div class="pop" style="width:170px;top:190px">
+          <div class="pitem" style="color:#9aa3b3;font-size:10.5px">生词本</div>
+          <div class="pitem"><span class="ico">Aa</span>查词</div>
+          <div class="pitem"><span class="ico">⌁</span>词源</div>
+          <div class="pitem"><span class="ico">♪</span>朗读</div>
+          <div class="pitem"><span class="ico">☆</span>收藏</div>
+          <div class="pitem"><span class="ico">¶</span>例句</div>
+        </div>
+      </div>
+      <div class="metric"><b>B：5 动作 → 1 项 + 1 次点击</b>。工具栏短，但找「朗读」先找「生词本」。</div>
+    </div>
+    <div class="case">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">A · 浅色：2 个主位 + 更多</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>查词</span>
+            <span class="item"><span class="ico">⌁</span>词源</span>
+            <span class="item more">⋯ 更多</span>
+          </div>
+        </div>
+        <div class="pop">
+          <div class="pitem"><span class="ico">♪</span>朗读</div>
+          <div class="pitem"><span class="ico">☆</span>收藏</div>
+          <div class="pitem"><span class="ico">¶</span>例句</div>
+        </div>
+      </div>
+      <div class="metric"><b>A · 浅色</b>：More 与工具栏同色，浮层不换位置。</div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <h2>③ 移动端溢出：A 统一进「更多」，不做横向滚动</h2>
+  <div class="pair">
+    <div class="case">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">A：2 个主位 + 更多（不横滚）</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>查词</span>
+            <span class="item"><span class="ico">⌁</span>词源</span>
+            <span class="item more">⋯ 更多</span>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h3>生词本</h3>
+          <p class="sub">选中 “ephemeral” · 还有 3 个动作</p>
+          <div class="sitem"><span class="ico">♪</span>朗读</div>
+          <div class="sitem"><span class="ico">☆</span>收藏</div>
+          <div class="sitem"><span class="ico">¶</span>例句</div>
+        </div>
+      </div>
+      <div class="metric"><b>手指够得到</b>：More 开底部列表，长按选词时不用横向拖工具栏。</div>
+    </div>
+    <div class="case">
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+        <div class="chat">
+          <div class="who">生词本 · 刚刚</div>
+          <div class="bubble">The word <span class="anchor"><span class="sel">ephemeral</span></span> describes something short-lived.</div>
+        </div>
+        <div class="toolbar">
+          <div class="kind">A：同一套，深色</div>
+          <div class="bar">
+            <span class="item">引用</span><span class="divider"></span>
+            <span class="item">翻译</span><span class="divider"></span>
+            <span class="item"><span class="ico">Aa</span>查词</span>
+            <span class="item"><span class="ico">⌁</span>词源</span>
+            <span class="item more">⋯ 更多</span>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h3>生词本</h3>
+          <p class="sub">选中 “ephemeral” · 还有 3 个动作</p>
+          <div class="sitem"><span class="ico">♪</span>朗读</div>
+          <div class="sitem"><span class="ico">☆</span>收藏</div>
+          <div class="sitem"><span class="ico">¶</span>例句</div>
+        </div>
+      </div>
+      <div class="metric"><b>深色同一套</b>：动作多时也不改变工具栏高度。</div>
+    </div>
+  </div>
+  <div class="note"><b>量化</b>：工具栏还有「引用 / 翻译」两个宿主动作。A 的主位预算因此是 <b>2 个插件动作</b>；2 插件 × 3 项 = 6 个候选 → 2 主位 + 4 More；2 插件 × 5 项 = 10 个 → 2 + 8 More。B 永远只增加插件数（3 插件 = 3 项），但每个动作都多一次点击。<br>
+  <b>推荐 A</b>：用户找的是「朗读」，不是「生词本」。B 只在插件数量很少、每插件动作很多时才更稳；A 的代价是 More 会变长。</div>
+</div>
+</body>
+</html>

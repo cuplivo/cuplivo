@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B｜设置 → 插件 顶部的「创作提示词」</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;padding:18px;background:#e9ebf0;color:#1b1c1f;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+  h1{font-size:13px;margin:0 0 10px;color:#5a5f6b;font-weight:600}
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+  .phone{width:324px;background:#fff;border:1px solid #e2e4e9;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(20,24,40,.08)}
+  .desk{flex:1;min-width:420px;background:#fff;border:1px solid #e2e4e9;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(20,24,40,.08)}
+  .bar{padding:12px 14px;border-bottom:1px solid #eceef2;font-weight:650;font-size:14px;display:flex;align-items:center;gap:8px}
+  .bar small{font-weight:400;color:#8a8f9a;font-size:11px}
+  .body{padding:12px 14px}
+  .section{display:flex;align-items:center;gap:8px;padding:11px 12px;border:1px solid #dfe4ff;background:#f4f6ff;border-radius:10px;margin-bottom:12px}
+  .section .grow{flex:1;min-width:0}
+  .section b{font-size:13px;font-weight:650;color:#273a8f}
+  .section p{margin:1px 0 0;color:#6d78a8;font-size:11px}
+  .edit{color:#3450d6;font-size:11.5px;font-weight:650;border:1px solid #c9d2ff;background:#fff;border-radius:7px;padding:4px 8px;flex:0 0 auto}
+  .label{font-size:11px;color:#8a8f9a;letter-spacing:.04em;margin:0 0 6px 2px}
+  .rowitem{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid #f0f1f4}
+  .icon{width:32px;height:32px;border-radius:8px;background:#eef1ff;display:grid;place-items:center;flex:0 0 auto}
+  .grow{flex:1;min-width:0}
+  .rowitem b{font-size:12.8px;font-weight:600}
+  .rowitem p{margin:1px 0 0;color:#7b808b;font-size:11px}
+  .editor{margin-top:12px;border-top:1px dashed #e2e4e9;padding-top:12px}
+  textarea{width:100%;height:116px;resize:none;border:1px solid #dfe2e8;border-radius:9px;padding:9px 10px;background:#fbfbfd;color:#343842;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+  .hint{color:#8a6d2f;background:#fff7e6;border:1px solid #f1e0bb;border-radius:8px;padding:7px 9px;font-size:11px;margin-top:7px}
+  .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:9px}
+  .link{color:#3450d6;font-size:11.5px;font-weight:600}
+  .btn{background:#4b6bfb;color:#fff;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:600}
+  .desk .body{display:grid;grid-template-columns:.95fr 1.05fr;gap:0}
+  .desk .left{padding-right:16px;border-right:1px solid #eceef2}
+  .desk .right{padding-left:16px}
+  .note{width:100%;margin-top:12px;color:#686d78;font-size:11.5px}
+</style>
+</head>
+<body>
+<h1>B｜设置 → 插件 顶部的「创作提示词」小节</h1>
+<div class="row">
+  <div class="phone">
+    <div class="bar">插件 <small>设置</small></div>
+    <div class="body">
+      <div class="section">
+        <div class="grow"><b>创作提示词</b><p>让助手按你的写法生成插件</p></div>
+        <span class="edit">编辑</span>
+      </div>
+      <div class="label">已安装</div>
+      <div class="rowitem"><div class="icon">◔</div><div class="grow"><b>用量与峰谷</b><p>已安装 · 今日用量</p></div><span style="color:#9aa0ac">›</span></div>
+      <div class="rowitem"><div class="icon">✎</div><div class="grow"><b>生词本</b><p>查词、复习与导出</p></div><span style="color:#9aa0ac">›</span></div>
+      <div class="editor">
+        <div class="label">创作提示词</div>
+        <textarea>&lt;plugin_creator&gt;
+You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
+app. Make one small thing work, test it, then install it.
+
+Workflow: plugin_new -&gt; read_file/write_file/edit_file -&gt; plugin_try -&gt; plugin_install.</textarea>
+        <div class="hint">这段文字跟着版本走；升级后可能已经过时，「恢复默认」拿回当前版本的写法。</div>
+        <div class="actions"><span class="link">恢复默认</span><span class="btn">保存</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="desk">
+    <div class="bar">插件 <small>设置 · 桌面</small></div>
+    <div class="body">
+      <div class="left">
+        <div class="section">
+          <div class="grow"><b>创作提示词</b><p>让助手按你的写法生成插件</p></div>
+          <span class="edit">编辑</span>
+        </div>
+        <div class="label">已安装</div>
+        <div class="rowitem"><div class="icon">◔</div><div class="grow"><b>用量与峰谷</b><p>已安装 · 今日用量</p></div><span style="color:#9aa0ac">›</span></div>
+        <div class="rowitem"><div class="icon">✎</div><div class="grow"><b>生词本</b><p>查词、复习与导出</p></div><span style="color:#9aa0ac">›</span></div>
+      </div>
+      <div class="right">
+        <div class="label" style="margin-bottom:5px">创作提示词</div>
+        <textarea style="height:154px">&lt;plugin_creator&gt;
+You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
+app. Make one small thing work, test it, then install it.
+
+Workflow: plugin_new -&gt; read_file/write_file/edit_file -&gt; plugin_try -&gt; plugin_install.</textarea>
+        <div class="hint">这段文字跟着版本走；升级后可能已经过时，「恢复默认」拿回当前版本的写法。</div>
+        <div class="actions"><span class="link">恢复默认</span><span class="btn">保存</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note">这一页同时管安装列表与提示词；入口在页面顶部，不依赖某个助手的开关是否打开。</div>
+</body>
+</html>

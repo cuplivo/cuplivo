@@ -2,9 +2,9 @@ import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The wire shapes that changed with the tailcat takeover (protocol 12) and with
-/// the held-row split (protocol 13), and the failure vocabulary that lost its
-/// endpoint member.
+/// The wire shapes that changed with the tailcat takeover (protocol 12), the
+/// held-row split (protocol 13), and plugin folders (protocol 14), and the
+/// failure vocabulary that lost its endpoint member.
 ///
 /// Only the connection-layer shapes moved in v12: the hello no longer advertises
 /// a listener port or candidate network addresses, and the pairing request
@@ -14,11 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 13', () {
+    test('is 14', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices
-      // are the same promise.
-      expect(kSyncProtocolVersion, 13);
+      // are the same promise. 12 removed the LAN layer; 13 split the held list;
+      // 14 adds plugin folders.
+      expect(kSyncProtocolVersion, 14);
     });
   });
 

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11 修订 · 侧栏插件页：可写回对话</title>
+<style>
+  :root{--page:#e9ebf0;--ink:#1b1c1f;--muted:#737884;--line:#e2e4e9;--card:#fff;--soft:#f5f6f9;--primary:#4b6bfb;--ok:#2f7a4c;--warn:#8a5100}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--page);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+  h1{font-size:15px;margin:0 0 3px}
+  .lede{margin:0 0 14px;color:#5b616d;font-size:12px;max-width:920px}
+  .frames{display:flex;flex-wrap:wrap;gap:12px}
+  .phone{position:relative;width:360px;height:540px;border-radius:18px;overflow:hidden;background:#fff;
+    border:1px solid var(--line);box-shadow:0 8px 20px rgba(22,26,40,.09);color:var(--ink)}
+  .phone.dark{background:#151922;border-color:#2b3240;--card:#151922;--line:#2b3240;--soft:#1b202b;--muted:#9aa3b3;--ink:#dbe2ee}
+  .status{height:27px;display:flex;justify-content:space-between;align-items:center;padding:0 13px;color:var(--muted);font-size:10px}
+  .under{position:absolute;left:0;right:0;top:27px;bottom:0;padding:12px 13px;opacity:.35;filter:blur(.4px)}
+  .day{text-align:center;font-size:10px;color:var(--muted);margin-bottom:12px}
+  .msg{display:flex;gap:8px;margin-bottom:12px}
+  .avatar{width:25px;height:25px;border-radius:50%;flex:none;background:var(--soft);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px}
+  .txt{font-size:12.5px;margin:0 0 7px;line-height:1.5}
+  .entry{border:1px solid #d4dcf4;background:#f1f5ff;border-radius:10px;padding:9px 10px;max-width:290px;display:flex;gap:8px;align-items:center}
+  .dark .entry{background:#1a2438;border-color:#31466e}
+  .entry .ico{width:26px;height:26px;border-radius:7px;background:conic-gradient(#e95858,#5b7cff,#34b98b,#e95858);
+    color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+  .entry b{display:block;font-size:12px}
+  .entry span{font-size:10px;color:var(--muted)}
+  .entry .go{margin-left:auto;font-size:10px;color:var(--primary);border:1px solid #c7d5ff;border-radius:99px;padding:3px 7px;flex:none}
+  .scrim{position:absolute;inset:0;background:rgba(12,16,26,.28)}
+  .panel{position:absolute;top:0;right:0;bottom:0;width:296px;background:var(--card);border-left:1px solid var(--line);
+    box-shadow:-8px 0 22px rgba(14,18,28,.16);display:flex;flex-direction:column}
+  .tabbar{height:38px;display:flex;align-items:center;gap:5px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
+  .tab{font-size:10.5px;color:var(--muted);padding:4px 7px;border-radius:6px;white-space:nowrap}
+  .tab.on{background:#eef3ff;color:#3557c9;font-weight:650}
+  .dark .tab.on{background:#1d2b47;color:#9fbaff}
+  .tabbar .x{margin-left:auto;color:var(--muted);font-size:14px;padding:2px 5px}
+  .panelbody{flex:1;overflow:hidden;padding:10px 11px}
+  .kicker{font-size:9.5px;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
+  .title{font-size:15px;font-weight:700;margin:2px 0 2px}
+  .anchor{font-size:10px;color:var(--muted);line-height:1.45;border-left:2px solid #d9e2ff;padding-left:7px;margin:6px 0 8px}
+  .dark .anchor{border-color:#34507a}
+  .board{width:238px;margin:8px auto 7px;display:grid;grid-template-columns:repeat(8,1fr);border:2px solid #3c4150;border-radius:4px;overflow:hidden;background:#c9a47b}
+  .sq{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center}
+  .sq.light{background:#f0d9b5}.sq.dark{background:#8b5e3c}
+  .piece{width:70%;height:70%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.35);border:1px solid rgba(0,0,0,.22)}
+  .piece.red{background:radial-gradient(circle at 35% 30%,#ff9b8f,#d84141 65%,#a91f2b)}
+  .piece.blue{background:radial-gradient(circle at 35% 30%,#9eb8ff,#3d64d9 65%,#223f9b)}
+  .piece.selected{outline:2px solid #fff36e;outline-offset:1px}
+  .dot{width:20%;height:20%;border-radius:50%;background:rgba(255,255,255,.7)}
+  .meta{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);margin:0 0 6px}
+  .meta .turn{color:var(--primary);font-weight:650}
+  .tools{border-top:1px solid var(--line);background:var(--soft);padding:8px 10px 9px;flex:none}
+  .tools .hd{font-size:10px;color:var(--muted);display:flex;gap:5px;align-items:center;margin-bottom:5px}
+  .tools .row{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--sec,#777)}
+  .lock{margin-left:auto;font-size:9.5px;color:var(--ok);border:1px solid #cbe9d6;background:#eaf7ef;border-radius:99px;padding:2px 6px}
+  .dark .lock{background:#173426;border-color:#24533b;color:#7fdaa9}
+  .note{font-size:10px;color:var(--muted);line-height:1.45;margin-top:4px}
+  .write{margin-top:6px;width:100%;border:1px solid #b9c9ff;background:#eef3ff;color:#3557c9;
+    border-radius:7px;padding:5px 7px;font-size:10.5px;text-align:left}
+  .dark .write{background:#1d2b47;border-color:#3a5586;color:#b8ccff}
+  .write b{display:block;font-size:10.5px}
+  .write span{font-size:9.5px;color:var(--muted)}
+  .spec{margin-top:20px;max-width:920px;background:#fff;border:1px solid #dfe2e9;border-radius:12px;padding:14px 16px}
+  .spec h2{font-size:13px;margin:0 0 8px}
+  .spec h3{font-size:12px;margin:13px 0 5px}
+  .spec p,.spec li{font-size:11.5px;line-height:1.6;color:#454a56;margin:3px 0}
+  .spec ul{padding-left:18px;margin:4px 0}
+  .spec code{background:#f1f3f7;border-radius:3px;padding:0 3px;font-size:10.5px}
+  .spec .warn{color:#8a5100}
+  .spec .pick{color:#2f5cff;font-weight:650}
+</style>
+</head>
+<body>
+<h1>A11 修订 · 侧栏插件页：可写回对话</h1>
+<p class="lede">同样放在独立侧栏、消息只做入口；但页面拿到 <b>chat.write</b> 工具，可以在用户逐次确认后往当前会话插入一句。跳棋内容相同，浅/深各一张，360px。</p>
+<div class="frames" id="frames"></div>
+
+<div class="spec">
+  <h2>结论（只读核查）</h2>
+  <ul>
+    <li><b>kelivo-web 不是内嵌 WebView：</b><code>UiWebBlockAdapter</code> → <code>GenUiWebCard</code>；点 Open 后才由 <code>UiWebController</code> 在对话框/路由建 <code>webview_flutter</code>，没有宿主桥/store。插件页走 <code>PluginRuntimePool</code> + shim + store，是能长期执行代码的页面。</li>
+    <li><b>池子：</b>桌面 6 / 移动 3，key 是 <code>pluginId</code>，只钉“面板打开/渲染在飞”；满了淘汰最久未用的未钉住 runtime，全钉住则抛 <code>plugin_runtime_limit</code>。</li>
+    <li><b>消息附加物：</b>已有先例是消息文本 fence + <code>gen_ui_surface_state_rows(revision_id, surface_key)</code> 侧表；<code>message_rows.extras_json</code> 有列但当前模型没有读写路径。侧栏 tab 只是入口引用，不必改 schema。</li>
+  </ul>
+
+  <h2>归属与生命周期</h2>
+  <ul class="pick">
+    <li><b>放在独立侧栏 Tab，不塞进 Browser。</b>复用现有 <code>DesktopSidePanelController</code> 的 tab 壳（话题/文件/网页/预览之外新增 plugin kind），但不复用 Browser 的 URL 历史、书签、下载、agent tab 语义。</li>
+    <li>消息里只有一张<b>入口卡</b>（“跳棋 · 在侧栏打开”），不内嵌 WebView；打开后侧栏 tab 锚定到 <code>messageId</code>。页面滚走不释放，切走/关闭才释放。</li>
+    <li>侧栏 tab 存在时用现有池的“面板打开”钉住 runtime；切到别的 tab 后取消钉住，按 LRU 淘汰，回来显示“已释放 · 重新加载”，复用现有 <code>sidePanelEvicted*</code> 文案。</li>
+    <li>同插件可以有多条锚点消息：tab id 必须是 <code>plugin:&lt;pluginId&gt;:&lt;anchorMessageId&gt;</code>，池 key 也必须带这个实例 id；不能继续只认 pluginId，否则两份页面抢同一个 runtime。</li>
+  </ul>
+
+  <h2>持久化边界</h2>
+  <ul>
+    <li>棋局状态：插件 store 的 <code>games/&lt;anchorMessageId&gt;.json</code>（锚点 id 由消息节点/tab 带进来）；tab 自身只持久化 <code>{pluginId, path, params, anchorMessageId, title}</code>。</li>
+    <li>允许丢：滚动位置、棋子动画中间帧、选中高亮、DOM 状态。切走再回来从 store 恢复；读不到 store 显示“棋局读不到 · 重试”，不画空棋盘。</li>
+  </ul>
+
+  <h2>本轮聊天权限</h2>
+  <ul>
+    <li><b>只读上下文：</b>新增/收窄一个 <code>chat.context</code> 级别的读取，只给当前 <code>conversationId</code>、会话标题、锚点 <code>messageId</code>、locale/theme；<b>不给消息正文</b>。</li>
+    <li><b>写回：</b>新增一个 <code>chat.append</code> 工具，挂在现有 <code>chat.write</code> 能力下。每次调用都弹确认，显示将插入的原文、作者和会话；确认后只追加一条 assistant 消息，sender 标注插件，带 <code>clientCallId</code> 幂等键；拒绝/超时无副作用。</li>
+    <li>页面结束、切 tab、关闭侧栏都不自动写回；只能由上面的显式按钮触发。写回不是页面宿主的副作用。</li>
+  </ul>
+
+  <h2>为什么不是 Browser 内的 tab</h2>
+  <p>Browser 的 tab 是 URL 页面：有前进后退、书签、下载、agent 预览、自己的 live-view 淘汰。插件页是带 shim + store 的执行面，两者共用一个 tab 模型会把“页面身份”和“页面地址”混在一起，也让插件页继承它不需要的浏览器历史。独立 tab kind 只共享侧栏壳，边界更干净。</p>
+</div>
+
+<script>
+function board() {
+  let cells = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const dark = (x + y) % 2 === 1;
+    let p = '';
+    if (dark && y < 3) p = '<i class="piece red' + (x === 3 && y === 2 ? ' selected' : '') + '"></i>';
+    if (dark && y > 4) p = '<i class="piece blue"></i>';
+    if (x === 4 && y === 4) p = '<i class="dot"></i>';
+    cells += '<div class="sq ' + (dark ? 'dark' : 'light') + '">' + p + '</div>';
+  }
+  return '<div class="board">' + cells + '</div>';
+}
+function phone(dark) {
+  return '<div class="phone' + (dark ? ' dark' : '') + '">' +
+    '<div class="status"><span>9:41</span><span>◒ ▮</span></div>' +
+    '<div class="under"><div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div><p class="txt">我把跳棋摆好了，红方先走。</p>' +
+      '<div class="entry"><span class="ico">棋</span><span><b>跳棋</b><span>在侧栏打开 · 第 3 回合</span></span><span class="go">打开</span></div></div></div>' +
+      '<div class="msg"><div class="avatar">你</div><div><p class="txt">好，我先走。</p></div></div></div>' +
+    '<div class="scrim"></div>' +
+    '<div class="panel"><div class="tabbar"><span class="tab">话题</span><span class="tab">文件</span><span class="tab">网页</span>' +
+      '<span class="tab on">跳棋</span><span class="x">×</span></div>' +
+      '<div class="panelbody"><div class="kicker">插件页面 · 侧栏</div><div class="title">跳棋</div>' +
+      '<div class="anchor">来自这条消息：我把跳棋摆好了，红方先走。</div>' +
+      '<div class="meta"><span>红方 12</span><span>·</span><span>蓝方 12</span><span class="turn">轮到你</span></div>' +
+      board() +
+      '<div class="note">落子后立即写 <code>games/&lt;messageId&gt;.json</code>，切走再回来从 store 恢复。</div></div>' +
+      '<div class="tools"><div class="hd">↗ 会话工具 <span class="lock">写入需确认</span></div>' +
+      '<div class="row"><span>当前会话：周末下棋</span></div>' +
+      '<div class="row"><span>锚点消息：m_8f2a</span></div>' +
+      '<button class="write"><b>插入一句到对话</b><span>“这局我赢了。” · 发送前确认</span></button>' +
+      '<div class="note">只追加一条 assistant 消息；拒绝后无副作用。</div></div></div></div>';
+}
+document.getElementById('frames').innerHTML = phone(false) + phone(true);
+</script>
+</body>
+</html>

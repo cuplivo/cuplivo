@@ -40,8 +40,14 @@ class SyncStore {
   /// earlier build wrote is 0755/0644, and those files stay readable until
   /// something rewrites them. One walk of this small tree is cheaper than that
   /// window, and it also covers the identity files this store does not own.
+  ///
+  /// The modes are best effort and the creation is not: a sync directory on a
+  /// root-owned, CIFS or exFAT volume can refuse `chmod` while being perfectly
+  /// writable, and a standing write that threw there would disable sync instead
+  /// of narrowing one exposure. A directory that cannot be *created* still
+  /// throws, because sync genuinely cannot work without it.
   Future<void> ensureDirectories() async {
-    await PrivateFileModes.ensurePrivateDirectory(root.path);
+    await PrivateFileModes.tryEnsurePrivateDirectory(root.path);
     await _peersDir.create(recursive: true);
     await _checkpointsDir.create(recursive: true);
     await _blobCacheDir.create(recursive: true);
@@ -321,10 +327,13 @@ class SyncStore {
       await file.parent.create(recursive: true);
       await temp.writeAsBytes(bytes, flush: true);
       // Before the rename, never after: the record's final name must not exist
-      // at the mode a plain write leaves. A write whose tree vanished under it
-      // is still the dropped write below — the mode check answers
-      // [PathNotFoundException] for a path that is gone.
-      await PrivateFileModes.restrictFile(temp);
+      // at the mode a plain write leaves. Best effort, deliberately: a volume
+      // that refuses chmod (a root-owned tree, CIFS, exFAT) must still get its
+      // peer record and checkpoint written, or one narrowed exposure would
+      // become a sync that cannot keep state at all. A write whose tree vanished
+      // under it is still the dropped write below — the refusal is logged and
+      // the rename then answers [PathNotFoundException].
+      await PrivateFileModes.tryRestrictFile(temp);
       try {
         await temp.rename(file.path);
       } on PathNotFoundException {

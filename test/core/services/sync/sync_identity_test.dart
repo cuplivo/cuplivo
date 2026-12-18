@@ -264,4 +264,20 @@ void main() {
     expect(identity.name, 'laptop');
     await expectPrivateMode(identityFile(), PrivateFileModes.fileMode);
   });
+
+  test('a volume that refuses chmod still gets its identity', () async {
+    // The device id is not a secret: losing it to a failed mode change would
+    // lose every peer record and checkpoint keyed to it, which is the worse
+    // failure by far. The mode is best effort, the file is not.
+    late SyncDeviceIdentity identity;
+    await PrivateFileModes.runWithRefusedModes(() async {
+      identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'device-a',
+      );
+    });
+
+    expect(await identityFile().exists(), isTrue);
+    expect(await readJson(), containsPair('deviceId', identity.deviceId));
+  });
 }

@@ -20,7 +20,9 @@ typedef TailcatIdentity = ({String privateKey, String presharedKey});
 /// The file lives beside the device identity, and both are device-local secrets
 /// that must not leave through a backup. It is 0600 in the 0700 sync directory,
 /// and written so the final name never exists at the default 0644; see
-/// [PrivateFileModes] for the rule and the Windows no-op.
+/// [PrivateFileModes] for the rule and the Windows no-op. The mode is best
+/// effort: a volume that refuses `chmod` still gets the keys written, because a
+/// key file that is missing is a new address and every pairing dies with it.
 class TailcatIdentityStore {
   /// [mintKeys] is the seam a test uses to create the file without the native
   /// library; production mints from libtailcat. Nothing else about the file is
@@ -73,7 +75,7 @@ class TailcatIdentityStore {
       );
     }
     final identity = _mintKeys();
-    await PrivateFileModes.ensurePrivateDirectory(directory.path);
+    await PrivateFileModes.tryEnsurePrivateDirectory(directory.path);
     await PrivateFileModes.writeAtomic(
       keyFile,
       utf8.encode(

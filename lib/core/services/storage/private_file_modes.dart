@@ -17,11 +17,23 @@ import 'package:flutter/foundation.dart';
 /// one way to fix a mode: `chmod`.
 ///
 /// This class is that one way. Everything that writes a sync secret goes
-/// through [ensurePrivateDirectory] and [writeAtomic] / [restrictFile], so the
-/// rule ("0700 directory, 0600 file, verified after the write") is stated once.
-/// It is also where the restore path's own `restrictFile`/`restrictDirectory`
-/// primitives live: they were the same chmod in a backup-specific class, and a
-/// second copy is a second thing that can drift.
+/// through [tryEnsurePrivateDirectory] and [writeAtomic] /
+/// [tryRestrictFile], so the rule ("0700 directory, 0600 file, verified") is
+/// stated once. It is also where the restore path's own `restrictFile` /
+/// `restrictDirectory` primitives live: they were the same chmod in a
+/// backup-specific class, and a second copy is a second thing that can drift.
+///
+/// **The split is strict versus best effort, and it follows who owns the
+/// contract.** The restore path's primitives ([restrictFile],
+/// [restrictDirectory]) are strict: a restore promises that what it lands has
+/// the permissions it says, so a mode that does not hold is a failed restore.
+/// Every *sync* writer uses the `try*` variants and [writeAtomic], because a
+/// mode there is defence in depth, not the feature: a sync directory on a
+/// root-owned, CIFS or exFAT volume can refuse `chmod` while being perfectly
+/// writable, and turning that refusal into a thrown write would disable sync
+/// rather than narrow one exposure. Those paths log at debug and carry on; a
+/// real I/O failure (the write, the rename, the directory creation) still
+/// reaches the caller untouched.
 ///
 /// **Windows has no mode bits.** A path under the app's Application Support
 /// directory already inherits the user's ACL — the boundary exists, it is just
@@ -44,25 +56,29 @@ abstract final class PrivateFileModes {
       ? const _WindowsModes()
       : _PosixModes();
 
-  /// Creates [path] and every missing parent, then makes it 0700.
+  /// Creates [path] and every missing parent, then makes it 0700 — best
+  /// effort, on the terms in the class doc.
   ///
   /// The creation and the mode are one call because a directory created first
   /// and restricted second is a directory that exists at the default mode for
-  /// however long the caller takes to remember.
-  static Future<void> ensurePrivateDirectory(String path) async {
+  /// however long the caller takes to remember. The creation still throws: a
+  /// sync directory that cannot be made is a sync that cannot work, and that is
+  /// a real failure rather than a narrowed exposure. Returns whether the mode
+  /// now holds.
+  static Future<bool> tryEnsurePrivateDirectory(String path) async {
     final directory = Directory(path);
     await directory.create(recursive: true);
-    await restrictDirectory(directory);
+    return tryRestrictDirectory(directory);
   }
 
   /// Makes [directory] 0700. Throws [PathNotFoundException] if it is gone and a
   /// [FileSystemException] if the mode does not hold afterwards.
   static Future<void> restrictDirectory(Directory directory) =>
-      _implementation.restrict(directory, _PathKind.directory);
+      _restrict(directory, _PathKind.directory);
 
   /// Makes [file] 0600, on the same terms as [restrictDirectory].
   static Future<void> restrictFile(File file) =>
-      _implementation.restrict(file, _PathKind.file);
+      _restrict(file, _PathKind.file);
 
   /// [restrictDirectory], as a repair: a path that cannot be restricted (an
   /// unsupported filesystem, a read-only mount, a volume with no POSIX modes)
@@ -81,10 +97,16 @@ abstract final class PrivateFileModes {
   /// Writes [contents] to [file] so the final name never exists at a default
   /// mode.
   ///
-  /// The order is the guarantee: the sibling temporary is written, made 0600,
-  /// and only then renamed over the target. A chmod after the rename would
-  /// leave the secret at 0644 for the width of the two calls, and nothing can
-  /// want that.
+  /// The order is the guarantee where the filesystem allows it: the sibling
+  /// temporary is written, made 0600, and only then renamed over the target. A
+  /// chmod after the rename would leave the secret at 0644 for the width of the
+  /// two calls, and nothing can want that.
+  ///
+  /// The mode is best effort, for the reason in the class doc: a volume that
+  /// will not change a mode still gets its secret written, and the refusal is
+  /// logged. What is *not* best effort is the data — a write or a rename that
+  /// fails reaches the caller, because a secret that was not written is a
+  /// pairing or an identity that is gone.
   ///
   /// The rename retries once after removing an existing target, because Windows
   /// refuses to rename onto a file that is already there; that fallback is the
@@ -92,7 +114,7 @@ abstract final class PrivateFileModes {
   static Future<void> writeAtomic(File file, List<int> contents) async {
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsBytes(contents, flush: true);
-    await restrictFile(temporary);
+    await tryRestrictFile(temporary);
     try {
       await temporary.rename(file.path);
     } on FileSystemException {
@@ -100,11 +122,45 @@ abstract final class PrivateFileModes {
       await temporary.rename(file.path);
     }
   }
+
+  /// Whether a mode refusal is being simulated for a test.
+  ///
+  /// Counted rather than a flag so nested scopes cannot clear each other, and
+  /// scoped by [runWithRefusedModes] so no test can leave it set for the next
+  /// one. See [runWithRefusedModes].
+  static int _refusedModes = 0;
+
+  /// Runs [body] with every mode operation refusing, the way a filesystem that
+  /// cannot implement `chmod` does.
+  ///
+  /// No POSIX fixture can produce this: `chmod` succeeds for the file's own
+  /// owner, and the conditions the tests are about — a root-owned tree, a CIFS
+  /// mount, an exFAT volume — cannot be built on a normal host. So the refusal
+  /// is simulated, and only the refusal: the writes, the renames and the
+  /// directory creation around it are the real ones.
+  @visibleForTesting
+  static Future<T> runWithRefusedModes<T>(Future<T> Function() body) async {
+    _refusedModes++;
+    try {
+      return await body();
+    } finally {
+      _refusedModes--;
+    }
+  }
+
+  /// The one dispatch every public operation goes through, so the simulated
+  /// refusal is seen by the strict and the best-effort paths alike.
+  static Future<void> _restrict(FileSystemEntity entity, _PathKind kind) async {
+    if (_refusedModes > 0) {
+      throw FileSystemException('private_file_modes_refused', entity.path);
+    }
+    await _implementation.restrict(entity, kind);
+  }
 }
 
 Future<bool> _tryRestrict(FileSystemEntity entity, _PathKind kind) async {
   try {
-    await PrivateFileModes._implementation.restrict(entity, kind);
+    await PrivateFileModes._restrict(entity, kind);
     return true;
   } on FileSystemException catch (error) {
     // Deliberately only the type: the message of a filesystem exception can
@@ -124,12 +180,11 @@ abstract interface class _ModeImplementation {
   Future<void> restrict(FileSystemEntity entity, _PathKind kind);
 }
 
-/// A path that is gone is not a path to restrict, and every write path in sync
-/// already treats "the file vanished under the write" as a dropped write rather
-/// than a failure — the exception *type* is what carries that meaning
-/// (`SyncStore._writeAtomic` catches exactly `PathNotFoundException`). So a
-/// missing path answers with that type, and only a path that exists as the
-/// wrong kind of entity is a plain mode failure.
+/// A path that is gone is not a path to restrict, and a caller that already has
+/// a rule for "the file vanished under the write" (the sync store does: it drops
+/// that write instead of throwing) reads the meaning from the exception *type*.
+/// So a missing path answers [PathNotFoundException], and only a path that
+/// exists as the wrong kind of entity is a plain mode failure.
 Future<void> _requirePathType(String path, _PathKind kind) async {
   final expected = kind == _PathKind.directory
       ? FileSystemEntityType.directory

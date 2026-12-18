@@ -126,4 +126,20 @@ void main() {
     await store().loadOrCreate();
     expect(await store().exists(), isTrue);
   });
+
+  test('a volume that refuses chmod still gets its keys', () async {
+    // A missing key file is a new address and every pairing dies with it, so a
+    // refused mode change narrows the exposure and does not fail the write.
+    late TailcatIdentity identity;
+    await PrivateFileModes.runWithRefusedModes(() async {
+      identity = await store().loadOrCreate();
+    });
+
+    expect(await identityFile().exists(), isTrue);
+    expect(await readJson(), containsPair('privateKey', identity.privateKey));
+    expect(
+      await readJson(),
+      containsPair('presharedKey', identity.presharedKey),
+    );
+  });
 }

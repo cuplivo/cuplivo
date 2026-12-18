@@ -31,7 +31,11 @@ void main() {
     test('a created directory is 0700', () async {
       final directory = Directory(path('sync'));
 
-      await PrivateFileModes.ensurePrivateDirectory(directory.path);
+      expect(
+        await PrivateFileModes.tryEnsurePrivateDirectory(directory.path),
+        isTrue,
+        reason: 'the mode held, so the primitive reports success',
+      );
 
       expect(await directory.exists(), isTrue, reason: 'the trigger');
       await expectPrivateMode(directory, PrivateFileModes.directoryMode);
@@ -44,7 +48,10 @@ void main() {
       await directory.create(recursive: true);
       await enforceMode(directory, '0755');
 
-      await PrivateFileModes.ensurePrivateDirectory(directory.path);
+      expect(
+        await PrivateFileModes.tryEnsurePrivateDirectory(directory.path),
+        isTrue,
+      );
 
       await expectPrivateMode(directory, PrivateFileModes.directoryMode);
     });
@@ -128,6 +135,79 @@ void main() {
         probe.modeAtRename,
         PrivateFileModes.fileMode,
         reason: 'the temporary was renamed before it was made 0600',
+      );
+    });
+  });
+
+  /// The split the sync writers rely on: the mode is defence in depth, the data
+  /// is the feature. A volume that will not change a mode — a root-owned tree, a
+  /// CIFS mount, an exFAT card — must still get its secret written, and a write
+  /// that really fails must still reach its caller.
+  ///
+  /// The refusal is injected because no POSIX fixture can produce one: `chmod`
+  /// succeeds for the file's own owner, and the filesystems that refuse it
+  /// cannot be built on a test host.
+  group('best effort', () {
+    test(
+      'a refused mode is swallowed by the write, which still lands',
+      () async {
+        final file = File(path('peer.json'));
+
+        final restricted = await PrivateFileModes.runWithRefusedModes(() async {
+          await PrivateFileModes.writeAtomic(file, 'contents'.codeUnits);
+          return PrivateFileModes.tryRestrictFile(file);
+        });
+
+        expect(
+          restricted,
+          isFalse,
+          reason: 'the refusal is reported, not thrown out of the write',
+        );
+        expect(
+          await file.readAsString(),
+          'contents',
+          reason: 'the data landed',
+        );
+        expect(await File('${file.path}.tmp').exists(), isFalse);
+      },
+    );
+
+    test('the strict primitive still refuses in the same scope', () async {
+      // The other half of the split: the restore path's contract is "the mode
+      // holds or the operation failed", and it must not inherit sync's
+      // best-effort answer.
+      final file = File(path('peer.json'));
+      await file.writeAsString('contents');
+
+      await PrivateFileModes.runWithRefusedModes(() async {
+        await expectLater(
+          PrivateFileModes.restrictFile(file),
+          throwsA(isA<FileSystemException>()),
+        );
+      });
+    });
+
+    test('a refused mode does not fail directory creation', () async {
+      final directory = Directory(path('sync'));
+
+      final restricted = await PrivateFileModes.runWithRefusedModes(
+        () => PrivateFileModes.tryEnsurePrivateDirectory(directory.path),
+      );
+
+      expect(restricted, isFalse);
+      expect(await directory.exists(), isTrue, reason: 'the directory landed');
+    });
+
+    test('a real write failure still reaches the caller', () async {
+      // The target is a directory: the bytes are written and the rename cannot
+      // land. That is a real I/O failure, not a mode refusal, and the caller is
+      // the only place that can decide what it means.
+      final target = Directory(path('occupied'));
+      await target.create();
+
+      await expectLater(
+        PrivateFileModes.writeAtomic(File(target.path), 'contents'.codeUnits),
+        throwsA(isA<FileSystemException>()),
       );
     });
   });

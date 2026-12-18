@@ -38,6 +38,8 @@
 | A11 | 插件工具进会话 | 实现轮 `clarity-mxpnm4af-14190f` 完成；2026-12-18 演示被否（`clarity-mxpx7bl8-110007`）：比分是画的、台词是编的 | 保留发布/执行/入口/开关；重开为 A11a/A11b |
 | A11c-1 | 落子回传的边界 | **A｜`cuplivo.submit(result)`**，只作用于发起它的那次调用（判 revise：先查 id 语义） | 重开为 A11c-2 |
 | A11c-2 | submit 的身份 | **A2｜地址=实例 callId，邀请=callId+轮次（落盘、答过失效）**；B2（页面带 callId 作查找键）被否 | `rounds/a11c-submit-a2.html`；宿主六步校验 |
+| A11d | 一局一页 | **A｜一局一页**：实例=会话+插件，结果推给已打开的页面，一手一回合（`pendingUser`）；邀请放宽为“本会话的当前手”，跨会话/跨插件/非当前手仍拒 | `PluginRuntimeKey.conversation`；`window.cuplivoResult`；`main.js` 的 `pendingUser`；round `clarity-mxt5m87r-dc1773` |
+| A11e | 插件工具审批 | **照 MCP**：每个工具一个「需要审批」，默认关；“助手级免审清单”与“子页”两稿作废 | `plugin_tool_approval_v1` 业务偏好键 + 同一份两段式判定（`authorizeOnce`）；round `a11e-approval-a5.html` |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 

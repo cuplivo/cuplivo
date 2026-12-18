@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/message_part.dart';
+import '../providers/plugin_provider.dart';
 
 /// The 1-based message index containing [callId], or null when the tool call is
 /// not in the loaded message list. The host never invents a number here.
@@ -37,3 +38,36 @@ Map<String, Object?> pluginParamsFromResult(String? raw) {
 
 String pluginAnchorLabel(int? messageIndex) =>
     messageIndex == null ? '工具调用' : '第 $messageIndex 条消息';
+
+/// The one-line title a plugin tool's step shows.
+///
+/// It is the title the plugin declared for the call (`tools[i].card.title`), or
+/// the tool's own name (`board`) — never the model-facing function id
+/// (`plg__cpl_othello__board`), which is an address, not a label.
+String pluginToolTitle(PluginProvider? provider, String functionName) {
+  final match = provider?.toolForFunction(functionName);
+  final declared = match?.tool.card?.title.trim() ?? '';
+  if (declared.isNotEmpty) return declared;
+  final name = match?.tool.name.trim() ?? '';
+  return name.isEmpty ? functionName : name;
+}
+
+/// How a plugin tool's argument is labelled: the schema's
+/// `parameters.properties[key].title` when the plugin declared one, else the
+/// key. The host does not capitalise, translate or otherwise dress it up.
+String pluginParameterLabel(
+  PluginProvider? provider,
+  String functionName,
+  String key,
+) {
+  final parameters = provider?.toolForFunction(functionName)?.tool.parameters;
+  final properties = parameters?['properties'];
+  if (properties is Map) {
+    final spec = properties[key];
+    if (spec is Map) {
+      final title = spec['title'];
+      if (title is String && title.trim().isNotEmpty) return title.trim();
+    }
+  }
+  return key;
+}

@@ -199,6 +199,11 @@ final class BusinessKeyRegistry {
       PolicyReason.syncCompanionOfEntity,
       'assistantId → the world book ids that assistant has enabled. \'__global__\' is the default row.',
     ),
+    'plugin_tool_approval_v1': KeyRule(
+      KeyPolicy.synced,
+      PolicyReason.syncCompanionOfEntity,
+      'pluginId → {toolName: true}: which plugin tools ask before they run. The tools come from the plugin folder, which travels, and MCP keeps the same flag inside its server row; this is that flag for a plugin.',
+    ),
 
     // synced — configuration a new device wants as its own
     'app_locale_v1': KeyRule(

@@ -15,6 +15,7 @@ import 'sync_merge.dart';
 import 'sync_models.dart';
 import 'sync_store.dart';
 import 'workspace_content_index.dart';
+import 'workspace_path_key.dart';
 
 /// Where one managed workspace's files live on *this* device.
 ///
@@ -103,6 +104,10 @@ class WorkspaceContentOutcome {
 
   /// The fetch-planned files behind [filesMissing], by workspace and path, with
   /// the version the peer advertised for each.
+  ///
+  /// Keyed by the peer's advertised spelling, not by the canonical key: this
+  /// map becomes the request set the initiator answers, and a request has to
+  /// name the peer's real file (`publish`/`serve` are keyed by that spelling).
   ///
   /// This is what the push acknowledgement asks the initiator to push instead
   /// (slice 23). It is the *only* set of pairs this device will accept a write
@@ -271,7 +276,13 @@ class WorkspaceContentSync {
         continue;
       }
       entries += snapshot.index.files.length;
-      tables[snapshot.id] = snapshot.index.files;
+      // The wire keeps casing: the peer names its fetch with the spelling this
+      // device advertised, and that spelling is the file's real name on disk.
+      // The folded key is an identity between devices, never a path.
+      tables[snapshot.id] = {
+        for (final entry in snapshot.index.files.entries)
+          snapshot.index.paths[entry.key] ?? entry.key: entry.value,
+      };
     }
     return (tables: tables, droppedWorkspaces: dropped);
   }
@@ -297,8 +308,9 @@ class WorkspaceContentSync {
       final root = snapshot.root;
       if (root == null || !snapshot.shared) continue;
       for (final entry in snapshot.index.files.entries) {
-        served[serveKey(snapshot.id, entry.key)] = _ServedWorkspaceFile(
-          file: File(p.joinAll([root.path, ...p.posix.split(entry.key)])),
+        final relPath = snapshot.index.paths[entry.key] ?? entry.key;
+        served[serveKey(snapshot.id, relPath)] = _ServedWorkspaceFile(
+          file: File(p.joinAll([root.path, ...p.posix.split(relPath)])),
           stamp: entry.value,
         );
       }
@@ -414,15 +426,28 @@ class WorkspaceContentSync {
         switchedOff++;
         continue;
       }
-      final baseline = ledger[snapshot.id] ?? const <String, SyncAgreedFile>{};
+      // Both the peer's table and the ledger may still be keyed by a spelling
+      // (the wire carries the reality on each disk; a checkpoint written before
+      // the identity existed carries the spelling of the day). Folding both
+      // onto [workspacePathKey] is what makes one NTFS file one plan — and the
+      // fold of the peer's table can *refuse* the root, when the peer itself
+      // advertised two spellings of one file.
+      final peerFiles = _foldPeerTable(snapshot.id, peerTable);
+      if (peerFiles == null) continue;
+      final baseline = _foldLedger(
+        ledger[snapshot.id] ?? const <String, SyncAgreedFile>{},
+        snapshot.index.paths,
+      );
       walks.add(
         _WorkspaceWalk(
           snapshot: snapshot,
-          peerTable: peerTable,
+          peerTable: peerFiles.files,
           baseline: baseline,
           plan: planWorkspaceContent(
             mine: snapshot.index.files,
-            peers: peerTable,
+            localSpellings: snapshot.index.paths,
+            peers: peerFiles.files,
+            peerSpellings: peerFiles.paths,
             baseline: baseline,
             myDeviceId: myDeviceId,
             peerDeviceId: peerDeviceId,
@@ -485,9 +510,16 @@ class WorkspaceContentSync {
             // stretch that can take minutes, and a frame only after the landing
             // is too late for a sweep that polls while the bytes cross.
             publishProgress();
+            // Two spellings, two jobs: the fetch names the peer's real file (the
+            // wire is the reality on its disk), the landing names this device's
+            // real file (the one already here, or the peer's spelling when there
+            // is none). They are the same plan entry, never two.
+            final peerPath = item.peerPath ?? item.path;
             final landedFile = await _fetchOne(
               snapshot: snapshot,
               relPath: item.path,
+              peerPath: peerPath,
+              localPath: item.localPath,
               advertised: advertised,
               fetch: fetch,
               agreed: baseline[item.path],
@@ -500,12 +532,16 @@ class WorkspaceContentSync {
               // repair, so it is recorded with the version to ask for. A delete
               // the filesystem refused is not: nothing the peer holds would fix
               // it, so it stays a plain miss and is retried here next session.
-              (unlanded[snapshot.id] ??= {})[item.path] = advertised;
+              //
+              // Keyed by the peer's spelling: this map becomes the request set
+              // the initiator answers, and `serve` is keyed by the spelling the
+              // initiator advertised.
+              (unlanded[snapshot.id] ??= {})[peerPath] = advertised;
               // The replacement `peerWins` promises to count has not happened
               // yet — it happens if and when the push lands, and this is the
               // only place that knows the action was `peerWins`.
               if (item.action == WorkspaceFileAction.peerWins) {
-                replacedUnlanded.add(serveKey(snapshot.id, item.path));
+                replacedUnlanded.add(serveKey(snapshot.id, peerPath));
               }
             } else {
               landed[item.path] = landedFile.stamp;
@@ -529,7 +565,8 @@ class WorkspaceContentSync {
             publishProgress();
             if (await _deleteOne(
               snapshot,
-              item.path,
+              relPath: item.path,
+              localPath: item.localPath,
               agreed: baseline[item.path],
               myDeviceId: myDeviceId,
               peerDeviceId: peerDeviceId,
@@ -567,10 +604,21 @@ class WorkspaceContentSync {
       for (final snapshot in mine) snapshot.id,
       ...peerTables.keys,
     };
+    final localSpellings = <String, Map<String, String>>{
+      for (final snapshot in mine) snapshot.id: snapshot.index.paths,
+    };
     final next = <String, Map<String, SyncAgreedFile>>{};
     for (final id in live) {
-      final current = processed[id] ?? ledger[id];
-      if (current != null && current.isNotEmpty) next[id] = current;
+      // A workspace this walk did not process keeps its ledger, but not its
+      // spelling: what this build writes is canonical even for the entries it
+      // only carries forward.
+      final current =
+          processed[id] ??
+          _foldLedger(
+            ledger[id] ?? const <String, SyncAgreedFile>{},
+            localSpellings[id] ?? const <String, String>{},
+          );
+      if (current.isNotEmpty) next[id] = current;
     }
 
     var omitted = switchedOff;
@@ -623,10 +671,18 @@ class WorkspaceContentSync {
       }
       final root = await _resolveRootOrNull(workspaceId);
       if (root == null) return null;
+      // A push names the peer's spelling. Locate this device's spelling for the
+      // same canonical key *before* landing, so the rename cannot case-rename a
+      // file that is already here: on a case-insensitive volume `C001.md` and
+      // `c001.md` are one file, and writing the other spelling would silently
+      // change the name the user sees (#1161).
+      final localPath = await _localSpelling(root, relPath);
       return (await land(
         workspaceId: workspaceId,
         root: root,
-        relPath: relPath,
+        relPath: workspacePathKey(relPath),
+        localPath: localPath,
+        peerPath: relPath,
         staged: staged,
         advertised: advertised,
         agreed: agreed,
@@ -654,18 +710,33 @@ class WorkspaceContentSync {
   /// Called once, at the fetch beat, where this side finalises the checkpoint
   /// the push beat started: a pushed file arrives *after* the push beat ran, so
   /// merging here rather than there is what keeps one writer per ledger.
+  ///
+  /// Keys are folded ([workspacePathKey]): the push route names the file the way
+  /// the initiator advertised it, and the checkpoint stores one entry per file
+  /// whatever either side called it.
   Map<String, Map<String, SyncAgreedFile>> ledgerWithPushed(
     Map<String, Map<String, SyncAgreedFile>> ledger,
     Map<String, Map<String, SyncAgreedFile>> pushed,
   ) {
     if (pushed.isEmpty) return ledger;
     final next = <String, Map<String, SyncAgreedFile>>{
-      for (final entry in ledger.entries) entry.key: Map.of(entry.value),
+      for (final entry in ledger.entries)
+        entry.key: {
+          for (final file in entry.value.entries)
+            workspacePathKey(file.key): file.value,
+        },
     };
     for (final entry in pushed.entries) {
-      next
-          .putIfAbsent(entry.key, () => <String, SyncAgreedFile>{})
-          .addAll(entry.value);
+      final table = next.putIfAbsent(
+        entry.key,
+        () => <String, SyncAgreedFile>{},
+      );
+      // The push names the peer's spelling; the ledger names the one identity.
+      // The pushed entry is the freshest agreement — the bytes just landed — so
+      // it supersedes a carried entry for the same key.
+      for (final file in entry.value.entries) {
+        table[workspacePathKey(file.key)] = file.value;
+      }
     }
     return capWorkspaceLedger(next, maxEntries: maxLedgerEntries);
   }
@@ -692,6 +763,10 @@ class WorkspaceContentSync {
     final root = await _resolveRootOrNull(workspaceId);
     if (root == null) return true;
     final rootPath = p.canonicalize(root.path);
+    // The ledger is compared by the canonical identity; a checkpoint written
+    // before it existed may still hold the other spelling. Folded once, before
+    // the walk, because the walk's own spelling varies per file.
+    final agreedByKey = _foldLedger(agreed, const {});
     try {
       // This asks the tree the *delete* would destroy, which is not the tree the
       // ledger is built from. The index prunes `.git`, `node_modules`, `build`,
@@ -729,7 +804,10 @@ class WorkspaceContentSync {
         }
         if (underRegenerable) continue;
         if (!workspaceFileCarries(segments.last)) continue;
-        final agreedFile = agreed[rel];
+        // One lookup here decides whether a file the peer never saw is about to
+        // be destroyed with the folder, so it must not depend on how the name
+        // was typed.
+        final agreedFile = agreedByKey[workspacePathKey(rel)];
         if (agreedFile == null) return true;
         final stat = await entity.stat();
         if (agreedFile.mine !=
@@ -811,6 +889,105 @@ class WorkspaceContentSync {
     }
   }
 
+  /// The peer's advertised table for one workspace, folded onto the canonical
+  /// path keys, or null when two advertised paths are one file.
+  ///
+  /// A table naming `A.md` and `a.md` cannot be acted on: they are one file on a
+  /// case-insensitive volume, so planning both would chase one file twice and
+  /// planning one would read the other as a deletion the peer never made. The
+  /// entries are never merged — their stamps describe the same bytes and the
+  /// merge would silently pick one — the root is skipped, and the pair is named
+  /// for the log. This is the peer half of the local walk's `incomplete`.
+  ({Map<String, WorkspaceFileStamp> files, Map<String, String> paths})?
+  _foldPeerTable(String workspaceId, SyncWorkspaceFileTable table) {
+    final files = <String, WorkspaceFileStamp>{};
+    final paths = <String, String>{};
+    for (final entry in table.entries) {
+      final key = workspacePathKey(entry.key);
+      final prior = paths[key];
+      if (prior != null) {
+        debugPrint(
+          'sync workspace $workspaceId: the peer advertises "$prior" and '
+          '"${entry.key}", which are one path key on a case-insensitive '
+          'filesystem; leaving that workspace alone this session',
+        );
+        return null;
+      }
+      files[key] = entry.value;
+      paths[key] = entry.key;
+    }
+    return (files: files, paths: paths);
+  }
+
+  /// A ledger folded onto canonical path keys, preferring the entry whose
+  /// spelling is the one this device actually has.
+  ///
+  /// Checkpoints written before the identity existed are keyed by the spelling
+  /// of the day, and one can hold both spellings of a single file. The local
+  /// spelling names a file on this disk, so its entry is the version to compare
+  /// against; without a match the lexicographically smaller spelling wins, so
+  /// the choice never depends on map order.
+  Map<String, SyncAgreedFile> _foldLedger(
+    Map<String, SyncAgreedFile> ledger,
+    Map<String, String> localSpellings,
+  ) {
+    final folded = <String, SyncAgreedFile>{};
+    final spellings = <String, String>{};
+    for (final entry in ledger.entries) {
+      final key = workspacePathKey(entry.key);
+      final existing = spellings[key];
+      if (existing != null) {
+        final local = localSpellings[key];
+        final keep =
+            entry.key == local ||
+            (existing != local && entry.key.compareTo(existing) < 0);
+        if (!keep) continue;
+      }
+      folded[key] = entry.value;
+      spellings[key] = entry.key;
+    }
+    return folded;
+  }
+
+  /// The spelling this device's disk uses for the file the peer named
+  /// [relPath], or null when no file with that canonical key exists here.
+  ///
+  /// Resolved segment by segment from the root, so a differently-cased directory
+  /// (`Bank/` here, `bank/` there) resolves too. Only a push needs this: a fetch
+  /// carries the spelling this device's own walk recorded
+  /// (`WorkspaceFilePlan.localPath`).
+  Future<String?> _localSpelling(Directory root, String relPath) async {
+    var current = root.path;
+    final resolved = <String>[];
+    for (final segment in p.posix.split(relPath)) {
+      final String found;
+      try {
+        final entries = await Directory(
+          current,
+        ).list(followLinks: false).toList();
+        String? match;
+        for (final entry in entries) {
+          final name = p.basename(entry.path);
+          if (name == segment) {
+            match = name;
+            break;
+          }
+          if (match == null &&
+              workspacePathKey(name) == workspacePathKey(segment)) {
+            match = name;
+          }
+        }
+        if (match == null) return null;
+        found = match;
+      } catch (_) {
+        return null;
+      }
+      resolved.add(found);
+      current = p.join(current, found);
+    }
+    return resolved.join('/');
+  }
+
   /// The plan's verdict for one path, decided again from the file as it stands
   /// right now.
   ///
@@ -820,6 +997,12 @@ class WorkspaceContentSync {
   /// advertised, and the ledger entry saying what the two sides last agreed —
   /// and only the file on disk is the thing that can move underneath. So it is
   /// read here and the same planner is asked about the same path.
+  ///
+  /// All three views are keyed by the canonical identity ([workspacePathKey]),
+  /// never by a spelling: a spelling would make the planner see the local file
+  /// and the peer's file as two entries (each "the only side that has it"), and
+  /// the verdict would be `iWin` where it should be `peerSends`/`peerWins`/
+  /// `none`. That spurious `iWin` is what refuses every landing in #1161.
   ///
   /// Both callers ask a question about a *class* of answers rather than about
   /// one action, because the class is what the write means: a landing is right
@@ -836,10 +1019,11 @@ class WorkspaceContentSync {
     required String peerDeviceId,
   }) async {
     final mine = await _stampOf(target);
+    final key = workspacePathKey(relPath);
     return planWorkspaceContent(
-      mine: mine == null ? const {} : {relPath: mine},
-      peers: advertised == null ? const {} : {relPath: advertised},
-      baseline: agreed == null ? const {} : {relPath: agreed},
+      mine: mine == null ? const {} : {key: mine},
+      peers: advertised == null ? const {} : {key: advertised},
+      baseline: agreed == null ? const {} : {key: agreed},
       myDeviceId: myDeviceId,
       peerDeviceId: peerDeviceId,
     ).first.action;
@@ -868,6 +1052,8 @@ class WorkspaceContentSync {
   Future<({WorkspaceFileStamp stamp, WorkspaceFileAction decided})?> _fetchOne({
     required WorkspaceContentSnapshot snapshot,
     required String relPath,
+    required String peerPath,
+    required String? localPath,
     required WorkspaceFileStamp advertised,
     required WorkspaceFileFetcher? fetch,
     required SyncAgreedFile? agreed,
@@ -890,11 +1076,14 @@ class WorkspaceContentSync {
     File? temp;
     try {
       temp = await store.newBlobTempFile();
-      await fetcher(snapshot.id, relPath, temp);
+      // The fetcher names the peer's file, by the spelling the peer advertised.
+      await fetcher(snapshot.id, peerPath, temp);
       return await land(
         workspaceId: snapshot.id,
         root: root,
         relPath: relPath,
+        localPath: localPath,
+        peerPath: peerPath,
         staged: temp,
         advertised: advertised,
         agreed: agreed,
@@ -915,6 +1104,13 @@ class WorkspaceContentSync {
   /// there. The one landing path: a fetched file and a pushed one differ only
   /// in which side asked for the transfer.
   ///
+  /// The target is named by this device's spelling of the file, never by the
+  /// canonical key and never by the peer's spelling when a file is already
+  /// here: [relPath] is the identity the plan and the guard speak, [localPath]
+  /// is the spelling the walk recorded (it always wins — a rename onto any other
+  /// spelling would be a case-only rename of a file that already exists), and
+  /// [peerPath] is what to create when this device has no file at that identity.
+  ///
   /// Four gates, in order: the path must be a legal workspace-relative one, it
   /// must join to a target inside the root, the directory it lands in must
   /// *really* be inside the root (a symlinked directory in the tree would
@@ -926,15 +1122,18 @@ class WorkspaceContentSync {
     required String workspaceId,
     required Directory root,
     required String relPath,
+    required String peerPath,
+    String? localPath,
     required File staged,
     required WorkspaceFileStamp advertised,
     required SyncAgreedFile? agreed,
     required String myDeviceId,
     required String peerDeviceId,
   }) async {
-    final target = workspacePathWithin(root.path, relPath);
+    final targetRel = localPath ?? peerPath;
+    final target = workspacePathWithin(root.path, targetRel);
     if (target == null) {
-      debugPrint('sync workspace: refusing an unsafe path "$relPath"');
+      debugPrint('sync workspace: refusing an unsafe path "$targetRel"');
       return null;
     }
     final file = File(target);
@@ -955,7 +1154,8 @@ class WorkspaceContentSync {
       if (again != WorkspaceFileAction.peerSends &&
           again != WorkspaceFileAction.peerWins) {
         debugPrint(
-          'sync workspace: refusing to land "$relPath": it was written here '
+          'sync workspace: refusing to land "$targetRel" (plan path "$relPath"): '
+          'it was written here '
           'since the plan was computed',
         );
         return null;
@@ -965,7 +1165,7 @@ class WorkspaceContentSync {
       // already have made the directory on the far side of the link.
       final existing = await nearestExistingAncestor(file.parent);
       if (!await isReallyInsideWorkspace(root, existing)) {
-        debugPrint('sync workspace: refusing "$relPath": it leaves the root');
+        debugPrint('sync workspace: refusing "$targetRel": it leaves the root');
         return null;
       }
       await file.parent.create(recursive: true);
@@ -980,7 +1180,7 @@ class WorkspaceContentSync {
         // it streamed. Nothing here can tell which byte is which, so the transfer
         // is refused and the next session re-fetches it.
         debugPrint(
-          'sync workspace: refusing to land "$relPath": $stagedLength bytes '
+          'sync workspace: refusing to land "$targetRel": $stagedLength bytes '
           'staged, ${advertised.size} advertised',
         );
         return null;
@@ -999,7 +1199,7 @@ class WorkspaceContentSync {
         // keeps the two cases apart rather than a second guess about the failure.
         final preserved = await recycle?.stageWorkspaceFile(
           workspaceId: workspaceId,
-          relPath: relPath,
+          relPath: targetRel,
           source: file,
           origin: RecycleOrigin.remote,
           reason: RecycleReason.overwritten,
@@ -1012,7 +1212,7 @@ class WorkspaceContentSync {
           DateTime.fromMillisecondsSinceEpoch(advertised.mtimeMs),
         );
       } catch (error) {
-        debugPrint('sync workspace: could not stamp "$relPath": $error');
+        debugPrint('sync workspace: could not stamp "$targetRel": $error');
       }
       final stat = await landed.stat();
       if (stat.size != advertised.size) {
@@ -1033,21 +1233,23 @@ class WorkspaceContentSync {
         decided: again,
       );
     } catch (error) {
-      debugPrint('sync workspace: landing "$relPath" failed: $error');
+      debugPrint('sync workspace: landing "$targetRel" failed: $error');
       return null;
     }
   }
 
   Future<bool> _deleteOne(
-    WorkspaceContentSnapshot snapshot,
-    String relPath, {
+    WorkspaceContentSnapshot snapshot, {
+    required String relPath,
+    required String? localPath,
     required SyncAgreedFile? agreed,
     required String myDeviceId,
     required String peerDeviceId,
   }) async {
     final root = snapshot.root;
     if (root == null) return false;
-    final target = workspacePathWithin(root.path, relPath);
+    final targetRel = localPath ?? relPath;
+    final target = workspacePathWithin(root.path, targetRel);
     if (target == null) return false;
     try {
       final type = await FileSystemEntity.type(target, followLinks: false);
@@ -1074,7 +1276,8 @@ class WorkspaceContentSync {
       );
       if (again != WorkspaceFileAction.iDelete) {
         debugPrint(
-          'sync workspace: refusing to delete "$relPath": it was written here '
+          'sync workspace: refusing to delete "$targetRel" (plan path '
+          '"$relPath"): it was written here '
           'since the plan was computed',
         );
         return false;
@@ -1089,7 +1292,7 @@ class WorkspaceContentSync {
       // what says whether there is anything left to remove.
       final preserved = await recycle?.stageWorkspaceFile(
         workspaceId: snapshot.id,
-        relPath: relPath,
+        relPath: targetRel,
         source: File(target),
         origin: RecycleOrigin.remote,
         reason: RecycleReason.deleted,
@@ -1100,7 +1303,7 @@ class WorkspaceContentSync {
       await _pruneEmptyParents(root, File(target).parent);
       return true;
     } catch (error) {
-      debugPrint('sync workspace: deleting "$relPath" failed: $error');
+      debugPrint('sync workspace: deleting "$targetRel" failed: $error');
       return false;
     }
   }

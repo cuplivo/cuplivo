@@ -20,6 +20,7 @@ import 'sync_session_log.dart';
 import 'sync_store.dart';
 import 'sync_transport.dart';
 import 'workspace_content_sync.dart';
+import 'workspace_path_key.dart';
 
 /// One beat of an initiator session, for the card's progress line.
 enum SyncSessionPhase {
@@ -4636,6 +4637,9 @@ class SyncEngine implements SyncServerHandler {
       await _discard(body, size);
       return false;
     }
+    // A request names the file the way the initiator advertised it: this key is
+    // wire identity, never the canonical path key, and both the ask and the put
+    // that answers it must spell it the same way.
     final key = WorkspaceContentSync.serveKey(workspaceId, relPath);
     final requested = session.workspaceRequests[key];
     if (requested == null || requested.stamp.size != size) {
@@ -4688,15 +4692,25 @@ class SyncEngine implements SyncServerHandler {
         // about this path, carried from the checkpoint read at session start. A
         // file written here since makes the arrival refuse itself rather than
         // replace the user's edit.
-        agreed: session.checkpoint.workspaceFiles[workspaceId]?[relPath],
+        //
+        // The ledger is keyed canonically (a spelling is a fact about one disk,
+        // see `workspacePathKey`), while [relPath] is the spelling the pusher
+        // advertised. Looking the raw path up here missed every case variant,
+        // and the landing then fell back to mtime alone.
+        agreed: session
+            .checkpoint
+            .workspaceFiles[workspaceId]?[workspacePathKey(relPath)],
         myDeviceId: identity.deviceId,
         peerDeviceId: session.initiatorHello.deviceId,
       );
       if (landed == null) return false;
+      // The ledger half of this event is canonical for the same reason: this map
+      // is merged into the checkpoint by `ledgerWithPushed`, and one file has one
+      // entry there whatever either side called it.
       session.pushedWorkspace.putIfAbsent(
         workspaceId,
         () => <String, SyncAgreedFile>{},
-      )[relPath] = SyncAgreedFile(
+      )[workspacePathKey(relPath)] = SyncAgreedFile(
         landed,
         requested.stamp,
       );

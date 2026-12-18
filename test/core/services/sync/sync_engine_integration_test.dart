@@ -5945,6 +5945,165 @@ void main() {
   );
 
   test(
+    'a file the peer spells differently by case converges in one round',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(b, id: 'w1', kind: 'managed');
+      // B holds the file under its real name on this disk.
+      await b.putWorkspaceFile('w1', 'bank/c001.md', 'mine', mtimeMs: 1000000);
+      const advertised = WorkspaceFileStamp(size: 6, mtimeMs: 2000000);
+
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      // A's own walk cannot produce a case variant on Windows — the filesystem is
+      // one file there — so the peer's table is injected, which is exactly the
+      // wire shape a case-sensitive peer sends: the same file under the other
+      // spelling. Before #1161 this planned two files, B's fetch landed under
+      // `bank/C001.md` beside the real one (or the guard refused it every round).
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          workspaceFiles: {
+            'w1': {'bank/C001.md': advertised},
+          },
+        ),
+        admission: b.gate(),
+      );
+      expect(
+        ack.workspaceRequests.single.relPath,
+        'bank/C001.md',
+        reason: 'the ask names the peer\'s real file, not the folded key',
+      );
+      expect(
+        ack.workspaceRequests.single.stamp,
+        advertised,
+        reason: 'the version asked for is the version advertised',
+      );
+
+      // B has no way back to A in this harness, so the fetch cannot happen: the
+      // push is the one direction the bytes can travel, exactly as for a peer
+      // whose tunnel is up only from the other side.
+      expect(
+        await b.engine.handlePutWorkspaceFile(
+          a.identity.deviceId,
+          'w1',
+          'bank/C001.md',
+          size: 6,
+          body: Stream.value(utf8.encode('theirs')),
+          admission: b.gate(),
+        ),
+        isTrue,
+        reason: 'the requested version is the one the push is allowed to write',
+      );
+
+      expect(await b.workspaceFileContent('w1', 'bank/c001.md'), 'theirs');
+      expect(
+        Directory('${b.workspaceRoot('w1').path}${Platform.pathSeparator}bank')
+            .listSync()
+            .map((entity) => entity.path.split(Platform.pathSeparator).last),
+        ['c001.md'],
+        reason:
+            'the file keeps the name it had: the landing is not a case-only '
+            'rename, and no second file appears beside it',
+      );
+      // The responder writes its report (and finalises the ledger) at its fetch
+      // beat; without that terminal beat there is no report to read, and the
+      // landing above is already complete either way.
+      await b.engine.handleFetchSubtrees(
+        a.identity.deviceId,
+        const SyncFetchRequest(),
+        admission: b.gate(),
+      );
+      final responder = (await b.peer(a)).lastReport!;
+      expect(responder.workspaceFiles, 1);
+      expect(responder.workspaceFilesMissing, 0);
+    },
+  );
+
+  test(
+    'a case-variant push is judged against the stored baseline, not mtime',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(b, id: 'w1', kind: 'managed');
+      // B's copy is *newer* than the version A advertises. The checkpoint says
+      // the two sides last agreed on exactly B's bytes, so the peer's change is
+      // the one to adopt — but only if the landing guard can find that entry.
+      // The checkpoint is keyed canonically and the push is spelled the peer's
+      // way; a raw lookup misses, the guard falls back to mtime, and the newer
+      // local copy rejects a landing the plan asked for.
+      await b.putWorkspaceFile('w1', 'c001.md', 'local', mtimeMs: 3000000);
+      final walked = await b.workspaceContent.snapshots();
+      final mine = walked.single.index.files['c001.md']!;
+      const baselinePeer = WorkspaceFileStamp(size: 4, mtimeMs: 1000000);
+      const advertised = WorkspaceFileStamp(size: 6, mtimeMs: 2000000);
+      // What this build writes: one entry, under the canonical identity.
+      await b.store.saveCheckpoint(
+        a.identity.deviceId,
+        SyncCheckpoint(
+          const {},
+          workspaceFiles: {
+            'w1': {'c001.md': SyncAgreedFile(mine, baselinePeer)},
+          },
+        ),
+      );
+
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          workspaceFiles: {
+            'w1': {'C001.md': advertised},
+          },
+        ),
+        admission: b.gate(),
+      );
+      expect(
+        ack.workspaceRequests.single.relPath,
+        'C001.md',
+        reason: 'the ask names the peer\'s real file',
+      );
+
+      expect(
+        await b.engine.handlePutWorkspaceFile(
+          a.identity.deviceId,
+          'w1',
+          'C001.md',
+          size: 6,
+          body: Stream.value(utf8.encode('theirs')),
+          admission: b.gate(),
+        ),
+        isTrue,
+        reason:
+            'the stored pair says the peer changed the file; an mtime-only '
+            'comparison would refuse the landing',
+      );
+      expect(await b.workspaceFileContent('w1', 'c001.md'), 'theirs');
+      expect(
+        Directory('${b.workspaceRoot('w1').path}${Platform.pathSeparator}')
+            .listSync()
+            .map((entity) => entity.path.split(Platform.pathSeparator).last),
+        ['c001.md'],
+        reason: 'the landing keeps the name the file already had',
+      );
+    },
+  );
+
+  test(
     'a pushed file is written only for the version the session asked for',
     () async {
       final (a, b) = await pair();

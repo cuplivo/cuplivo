@@ -92,7 +92,7 @@
 |---|---|
 | 状态 | 未开始；**先决定实现还是删除**（`ui.footer`、`providers.list`、`providers.balance`、`usage.summary`、`chat.count`） |
 | 下一步 | 逐条判断：`ui.footer` 已被 GenUI 槽取代（删）；`usage.summary` 已被账本取代（删）；`providers.*` 与 `chat.count` 保留并实现 |
-| 验收 | 网关的 `_todo` 从 13 条降到 0 或每条的保留理由写在注释里 |
+| 验收 | 网关的 `_todo` 从 11 条降到 0 或每条的保留理由写在注释里（条目清单与 D10 同一份） |
 | 出处 | `plugin_capability_gate.dart:85-193`；`_todo` 工厂 `:252` |
 
 ### A10. 槽位 `workspace`（`cpl-mini-phone` / `cpl-pyrun` / `cpl-personal-track`）
@@ -122,26 +122,26 @@
 
 | | |
 |---|---|
-| 状态 | 未开始；A11 被否后重开 |
-| 下一步 | `main.js` 建 8×8 初始盘面（4 子开局），实现合法着法与翻转；比分由棋盘统计，删掉 `black:34/white:30` 字面量；`ui/index.html` 按盘面渲染，不再按数字涂格 |
-| 验收 | 首帧是 4 子开局，比分 2:2；下一步合法着法改变盘面与比分；双方无着法时终局；任何时刻比分都等于盘面统计 |
-| 出处 | `assets/plugins/builtin/cpl-othello/main.js:13-21`；`ui/index.html:52-63`；round `clarity-mxpx7bl8-110007` 的 ③ |
+| 状态 | 已完成（2026-12-18）：`ef14359ca` 建了初始盘面与整套规则；`c24941f95` 把台词按步落盘（A11b 的那一半） |
+| 下一步 | 无。页面仍是只读；落子回传会话是 A11c |
+| 验收 | 首帧是 4 子开局，比分 2:2；下一步合法着法改变盘面与比分；双方无着法时终局；任何时刻比分都等于盘面统计——四条现在由 `tool/plugins/othello_rules_test.mjs` 在 CI 上守（`Othello sample rules` 一步） |
+| 出处 | `main.js` 的 `opening`/`flipsFor`/`legalMoves`/`viewOf`；`ui/index.html` 的 `drawBoard`；round `clarity-mxpx7bl8-110007` 的 ③ |
 
 ### A11b. 台词改成工具入参
 
 | | |
 |---|---|
-| 状态 | 未开始；A11 被否后重开 |
-| 下一步 | `plugin.json` 的 `tools[0].parameters` 加 `line`（string，required）；`main.js` 从 `cuplivoTool(name, args)` 收下并存进这一步；工具结果里不再返回 `line` |
-| 验收 | 模型请求里的工具 schema 含 `line`；不给 `line` 调用失败且理由可读；页面显示的台词来自这次调用参数（改台词重跑，页面跟着变） |
-| 出处 | `main.js:17,23`；`plugin.json:23-38`；round `clarity-mxpx7bl8-110007` 的 ④ |
+| 状态 | 已完成（2026-12-18）：`93ef53ba5` 把 `line` 变成 required 入参并从结果里拿掉；`c24941f95` 改成每次调用各留一句（`steps` 日志 + 结果里的 `step`） |
+| 下一步 | 无。结果仍不带 `line`；页面按 `step` 取自己那一句，读不到就不显示，不退回“最新那句” |
+| 验收 | 模型请求里的工具 schema 含 `line`；不给 `line` 调用失败且理由可读；页面显示的台词来自这次调用参数（改台词重跑，页面跟着变）——schema、失败路径与按步取台词都由 `othello_rules_test.mjs` 守着 |
+| 出处 | `plugin.json` 的 `tools[0].parameters`；`main.js` 的 `withStep`/`viewOf`（`step`）；`ui/index.html` 读取 `steps[step].line`；round `clarity-mxpx7bl8-110007` 的 ④ |
 
 ### A11c. 页面落子回传对话（先开 round 定 A/B）
 
 | | |
 |---|---|
-| 状态 | 未开始；**阻塞在一轮决策**：A=`cuplivo.submit(result)`（窄，只作用于这次工具调用）vs B=`chat.write`（宽，能发消息） |
-| 下一步 | 开 `clarity_round` 定 A/B（审批文案、能力名、失败回显一起定），再实现；页面加可点棋盘与「该你了」提示 |
+| 状态 | 阻塞已解除：round `clarity-mxt0qaxb-dc7442` 选了 **A2（邀请编号）**——地址用已有的 `instanceId`，证据用随结果落盘、答过即作废的 `invitation`（`callId + 第几手`） |
+| 下一步 | 新能力 `chat.submit`：`cuplivo.context()` 增 `invitation`，页面 `cuplivo.submit({invitation, result})`；宿主按序验——实例还在这台运行的实例上、`invitation` 属于本 `callId`（只做相等校验，绝不拿它查目标）、是当前这一手且未答过（重答 `duplicate:true` 不写第二次）、会话与消息还在且没在流式生成、是当前版本；全过才写回那次调用的结果 part、轮次 +1、追加一次回复。能力常量、ARB、同意卡文案、创建器提示词四处同步 |
 | 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力 |
 | 出处 | `plugin_capability_gate.dart:213`（`chat.send` 是 `_todo`）；round `clarity-mxpx7bl8-110007` 的 ⑤ |
 
@@ -315,7 +315,7 @@
 | | |
 |---|---|
 | 状态 | 已完成（2026-12-18）：六个样例全部交付，各自由 `test/core/services/plugins/plugin_builtin_samples_test.dart` 守着 |
-| 下一步 | 无。版本清单：`cpl-hello 0.1.0`、`cpl-token-ratio 0.2.7`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.1.1` |
+| 下一步 | 无。版本清单：`cpl-hello 0.1.0`、`cpl-token-ratio 0.2.7`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.2.2` |
 | 验收 | 六个都随包发布，装得上、打得开；`plugin_builtin_samples_test` 对每个样例的清单、入口、页面与两道资产清单都有断言 |
 | 出处 | `rounds/decisions.md` 轮 6b；`test/core/services/plugins/plugin_builtin_samples_test.dart` |
 
@@ -397,8 +397,8 @@
 |---|---|
 | 状态 | 未开始（2026-12-18 核对）：A9 列的处置一条都没落地 |
 | 下一步 | 按 A9 的判断逐条处置：`ui.footer` 与 `usage.summary` 删；`providers.list`/`providers.balance`/`chat.count` 保留并实现；`http`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set` 各归已有条目 |
-| 验收 | `operations` 表里的 `_todoOperation(...)` 从 **11 条**降到 0，或每条的保留理由写在注释里 |
-| 出处 | `lib/core/services/plugins/plugin_capability_gate.dart:98` 的 `operations` 表；2026-12-18 逐条数到的 11 条：`http`、`ui.footer`、`providers.list`、`providers.balance`、`usage.summary`、`chat.count`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set`（旧文档写的“13 条”不作数） |
+| 验收 | `operations` 表里的 `_todoOperation(...)` 从 **11 条**降到 0，或每条的保留理由写在注释里；这 11 条是 `ui.footer`、`providers.list`、`providers.balance`、`usage.summary`、`chat.count`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set`、`http` |
+| 出处 | `lib/core/services/plugins/plugin_capability_gate.dart` 的 `operations` 表（2026-12-18 逐条数过；旧文档写的“13 条”不作数） |
 
 ## 经验：加样例要过两道资产清单
 

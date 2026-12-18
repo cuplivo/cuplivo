@@ -106,17 +106,44 @@
 
 ### A11. 槽位 `chat.webview`（`cpl-othello`）
 
-**状态：整条链已实现，待 build 验收（2026-12-16）。** 发布 → 执行 → 入口 → 侧栏/全屏 → 开关连成一条：
+**状态：功能链已完成，但演示不成立，用户否决（2026-12-18）。** 发布 → 执行 → 入口 → 侧栏/全屏 → 开关连成一条：
 
 - **发布**：助手 `localToolIds` 里有该插件的 `plg__<id>__<tool>`，且插件仍启用、仍有 `tools` 授权时，schema 才进模型请求；缺一个就不发。
 - **执行**：`plg__` 调用落到插件默认实例，页面 `window.cuplivoTool(name,args)` 返回 JSON；超时/缺处理器/非对象都是可读 `tool_error`，不假装成功。
 - **入口**：结果写进工具调用 part；结果下方出现入口卡，卡片标题取自插件 `card`。
-- **侧栏/全屏**：入口用 `instanceId = callId` 打开独立实例，桌面侧栏、手机全屏；页面用 `cuplivo.context()` 拿 `params`、`conversationTitle`、`messageIndex`，只读、不重算比分。
+- **侧栏/全屏**：入口用 `instanceId = callId` 打开独立实例，桌面侧栏、手机全屏；页面用 `cuplivo.context()` 拿 `params`、`conversationTitle`、`messageIndex`，只读、不提供落子。
 - **开关**：助手设置 → 本地工具，每个“已装 + 已授权 tools + 声明工具”的插件一行；总开关一次写入/移除全部当前工具 id，齿轮逐项勾选，默认关闭，新装工具保持关。
 
-验收：只在助手 A 打开 `cpl-othello`，助手 A 的请求里有 `plg__cpl_othello__board`，助手 B 没有；在 A 里让模型调用后入口出现，点开侧栏/全屏显示同一份 34:30 与同一句台词；关掉总开关后下一次请求立刻不含该工具。
+验收：只在助手 A 打开 `cpl-othello`，助手 A 的请求里有 `plg__cpl_othello__board`，助手 B 没有；在 A 里让模型调用后入口出现，点开侧栏/全屏看到的是这次调用的页面；关掉总开关后下一次请求立刻不含该工具。
 
 出处：`plugin_provider.dart`（发布过滤）、`tool_handler_service.dart`（执行/审批）、`plugin_web_runtime.dart`（页面 JSON）、`plugin_tool_result_entry.dart`（入口）、`side_panel_plugin_page.dart`（侧栏/全屏）、`assistant_settings_edit_local_tools_tab.dart`（开关）；round `clarity-mxpnm4af-14190f`。
+
+### A11a. 棋盘：真起点、真规则、真比分
+
+| | |
+|---|---|
+| 状态 | 未开始；A11 被否后重开 |
+| 下一步 | `main.js` 建 8×8 初始盘面（4 子开局），实现合法着法与翻转；比分由棋盘统计，删掉 `black:34/white:30` 字面量；`ui/index.html` 按盘面渲染，不再按数字涂格 |
+| 验收 | 首帧是 4 子开局，比分 2:2；下一步合法着法改变盘面与比分；双方无着法时终局；任何时刻比分都等于盘面统计 |
+| 出处 | `assets/plugins/builtin/cpl-othello/main.js:13-21`；`ui/index.html:52-63`；round `clarity-mxpx7bl8-110007` 的 ③ |
+
+### A11b. 台词改成工具入参
+
+| | |
+|---|---|
+| 状态 | 未开始；A11 被否后重开 |
+| 下一步 | `plugin.json` 的 `tools[0].parameters` 加 `line`（string，required）；`main.js` 从 `cuplivoTool(name, args)` 收下并存进这一步；工具结果里不再返回 `line` |
+| 验收 | 模型请求里的工具 schema 含 `line`；不给 `line` 调用失败且理由可读；页面显示的台词来自这次调用参数（改台词重跑，页面跟着变） |
+| 出处 | `main.js:17,23`；`plugin.json:23-38`；round `clarity-mxpx7bl8-110007` 的 ④ |
+
+### A11c. 页面落子回传对话（先开 round 定 A/B）
+
+| | |
+|---|---|
+| 状态 | 未开始；**阻塞在一轮决策**：A=`cuplivo.submit(result)`（窄，只作用于这次工具调用）vs B=`chat.write`（宽，能发消息） |
+| 下一步 | 开 `clarity_round` 定 A/B（审批文案、能力名、失败回显一起定），再实现；页面加可点棋盘与「该你了」提示 |
+| 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力 |
+| 出处 | `plugin_capability_gate.dart:213`（`chat.send` 是 `_todo`）；round `clarity-mxpx7bl8-110007` 的 ⑤ |
 
 ### A12. 槽位 `chat.message.actions`
 
@@ -180,6 +207,15 @@
 | 下一步 | 无。后续 A4 从 `/plugins/<id>` 取可预览文件；创作上下文保持三个工具（`plugin_new`/`plugin_try`/`plugin_install`） |
 | 验收 | `/plugins/<id>` 的 `read_file` 卡片可预览；草稿写免卡、已装写要审批（含全权限）；`/chat` 与 `.trash` 被拒 |
 | 出处 | [`rounds/creator-arch-facts.md`](rounds/creator-arch-facts.md)；[`rounds/creator-arch-plan.md`](rounds/creator-arch-plan.md)；`workspace_runtime.dart`、`workspace_file_access.dart` |
+
+### A19. master 的红：`desktop_process_runtime_test` 的 300 ms 判据
+
+| | |
+|---|---|
+| 状态 | 未开始；**单独 PR 修，不要塞进 #1156** |
+| 下一步 | 两档都用 10 s 的 run timeout，把结论交给 `await done.timeout(const Duration(seconds: 2))` 与 `expect(exit.timedOut, isFalse)`；顺带把 `:443` 的 `Future.delayed(1100 ms)`（对 `sleep 1` 只有 100 ms 余量）放宽到 2 s |
+| 验收 | `38d4e9fea` 上 `DesktopProcessRuntime background children stop after the shell exits (cancel=false)` 在 ubuntu CI 稳定绿；本地 Windows 永远跳过（`skip: !isUnix`），只能靠 PR 的 CI |
+| 出处 | `test/core/services/workspace/desktop_process_runtime_test.dart:400-426`；`HANDOFF.md` §8；`docs/flaky-tests.md` §5 |
 
 ## B. 审计与调研的结论（我提的）
 
@@ -274,14 +310,14 @@
 
 ## D. 发布前
 
-### D1. 剩下 3 个 `cpl-` 样例
+### D1. 六个 `cpl-` 样例——已交付，关闭
 
 | | |
 |---|---|
-| 状态 | 未开始；已交付 3 个（hello / token-ratio / new-words），计划里还剩 3 个 |
-| 下一步 | `cpl-abyss`（依赖 A8 气泡）、`cpl-chinese-checkers`（依赖 A11）、`cpl-mini-phone`（依赖 A10） |
-| 验收 | 三个都随包发布，装得上、打得开；`plugin_builtin_samples_test` 对每个新样例有断言 |
-| 出处 | `rounds/decisions.md` 轮 6b（六个样例，其中三个已交付） |
+| 状态 | 已完成（2026-12-18）：六个样例全部交付，各自由 `test/core/services/plugins/plugin_builtin_samples_test.dart` 守着 |
+| 下一步 | 无。版本清单：`cpl-hello 0.1.0`、`cpl-token-ratio 0.2.7`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.1.1` |
+| 验收 | 六个都随包发布，装得上、打得开；`plugin_builtin_samples_test` 对每个样例的清单、入口、页面与两道资产清单都有断言 |
+| 出处 | `rounds/decisions.md` 轮 6b；`test/core/services/plugins/plugin_builtin_samples_test.dart` |
 
 ### D2. iOS / macOS 各跑一次
 
@@ -307,7 +343,7 @@
 |---|---|
 | 状态 | 未开始；重放到 v1.3.8 之后没重跑过（`TODO.md` 标「重放后未重跑」） |
 | 下一步 | 跑 `integration_test/plugin_web_render_test.dart`、`plugin_web_sandbox_test.dart`、`plugin_web_panel_test.dart` |
-| 验收 | 三个文件全绿，且 `loads=1`（面板不重载）仍成立 |
+| 验收 | 三个文件全绿，且 `loads=1`（面板不重载）仍成立；`dart analyze --fatal-infos` 的范围必须是 `lib test integration_test tool`——只跑 `lib test` 就是这次 PR 红的直接原因 |
 | 出处 | `TODO.md` 的闸门表 |
 
 ### D5. 真机验证：更新时新增能力会重新询问
@@ -345,6 +381,24 @@
 | 下一步 | 单开一轮设计：插件名、能读什么、能写什么、工具调用会显示什么卡片、拒绝后的后果；不要把这版塞进 A11 的实现稿 |
 | 验收 | 用户安装前能看懂“它能看见这条消息的定位，看不到聊天正文”；新增写权限必须重新弹 |
 | 出处 | A11 round `clarity-mxoydf2y-4a7341` 的第 4 条 comment |
+
+### D9. 把 `feat/plugin` 重放到 6.2.0
+
+| | |
+|---|---|
+| 状态 | 未开始；PR #1156 的 base 已前进到 6.2.0（`38d4e9fea`），比我们的基点 `ea0914850` 新两个提交 |
+| 下一步 | 重放到 6.2.0（`bf135c0ab` 发布正文工具、`38d4e9fea` 版本号）；两个提交只碰 `pubspec.yaml`、两份 `CHANGELOG` 和 `tool/`，预期无冲突 |
+| 验收 | 全闸口在原范围上绿：`dart analyze --fatal-infos lib test integration_test tool`、相关 `flutter test`、l10n gate；changelog 的落点正确 |
+| 出处 | `HANDOFF.md` §1；`git log origin/master` |
+
+### D10. A9 的 `_todo` 处置仍未做
+
+| | |
+|---|---|
+| 状态 | 未开始（2026-12-18 核对）：A9 列的处置一条都没落地 |
+| 下一步 | 按 A9 的判断逐条处置：`ui.footer` 与 `usage.summary` 删；`providers.list`/`providers.balance`/`chat.count` 保留并实现；`http`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set` 各归已有条目 |
+| 验收 | `operations` 表里的 `_todoOperation(...)` 从 **11 条**降到 0，或每条的保留理由写在注释里 |
+| 出处 | `lib/core/services/plugins/plugin_capability_gate.dart:98` 的 `operations` 表；2026-12-18 逐条数到的 11 条：`http`、`ui.footer`、`providers.list`、`providers.balance`、`usage.summary`、`chat.count`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set`（旧文档写的“13 条”不作数） |
 
 ## 经验：加样例要过两道资产清单
 

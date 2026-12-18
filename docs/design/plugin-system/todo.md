@@ -143,6 +143,7 @@
 | 状态 | 已完成（2026-12-18）：round `clarity-mxt0qaxb-dc7442` 的 **A2（邀请编号）** 落地——宿主 `eb8af5f43`、样例 `9ec38ff0f` |
 | 下一步 | 无。`cpl-othello` 0.3.0 起棋盘可点；旧卡片（结果里没有 `pluginTurn`，或没有邀请）只读并写明原因 |
 | 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力。（**真机尚未验证**，host 侧由 `plugin_submit_service_test` 覆盖） |
+| 已知限制 | 后续回复由宿主启动（`regenerateAtMessage`），生成失败只在会话里显示，页面不回报——与子代理报告 `_deliverSubagentReport` 那条既有路径同形 |
 | 出处 | 地址与邀请：`plugin_page_context.dart` 的 `callId`/`invitation`；六步校验与写回：`plugin_submit_service.dart`；网关：`plugin_capability_gate.dart` 的 `chat.submit`；能力文案 `app_en.arb` 的 `pluginCapChatSubmit`；回传通道 `plugin_web_bridge.dart` 的 `submit`；页面 `cpl-othello/ui/index.html`；round `clarity-mxt0qaxb-dc7442`（[`rounds/a11c-submit-a2.html`](rounds/a11c-submit-a2.html)） |
 
 ### A12. 槽位 `chat.message.actions`
@@ -216,6 +217,15 @@
 | 下一步 | 两档都用 10 s 的 run timeout，把结论交给 `await done.timeout(const Duration(seconds: 2))` 与 `expect(exit.timedOut, isFalse)`；顺带把 `:443` 的 `Future.delayed(1100 ms)`（对 `sleep 1` 只有 100 ms 余量）放宽到 2 s |
 | 验收 | `38d4e9fea` 上 `DesktopProcessRuntime background children stop after the shell exits (cancel=false)` 在 ubuntu CI 稳定绿；本地 Windows 永远跳过（`skip: !isUnix`），只能靠 PR 的 CI |
 | 出处 | `test/core/services/workspace/desktop_process_runtime_test.dart:400-426`；`HANDOFF.md` §8；`docs/flaky-tests.md` §5 |
+
+### A20. 本地 l10n gate 在 Windows 上挂住
+
+| | |
+|---|---|
+| 状态 | 未开始；`tool/l10n/translate.py:157` 用 `flutter/bin/dart.bat` 包装器，它会无限重试 `bin/cache/flutter.bat.lock`，所以 `python tool/l10n/translate.py check` 在本机会挂住；`AGENTS.md` 写的是「invokes the SDK's own `bin/cache/dart-sdk/bin/dart`」，与代码不符 |
+| 下一步 | 二选一，选定后写在这行：①改代码——`validate()` 用 `bin/cache/dart-sdk/bin/dart(.exe)`，与文档一致；②改文档——`AGENTS.md` 与 `tool/l10n/README.md` 写明包装器的锁行为与绕法 |
+| 验收 | `python tool/l10n/translate.py check` 在本机能跑完并给出四个 locale 的结论；若选②，文档描述与代码行为一致 |
+| 出处 | `tool/l10n/translate.py:157`；`AGENTS.md` 的「Localization gate」；`tool/l10n/README.md` |
 
 ## B. 审计与调研的结论（我提的）
 
@@ -399,6 +409,15 @@
 | 下一步 | 按 A9 的判断逐条处置：`ui.footer` 与 `usage.summary` 删；`providers.list`/`providers.balance`/`chat.count` 保留并实现；`http`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set` 各归已有条目 |
 | 验收 | `operations` 表里的 `_todoOperation(...)` 从 **11 条**降到 0，或每条的保留理由写在注释里；这 11 条是 `ui.footer`、`providers.list`、`providers.balance`、`usage.summary`、`chat.count`、`chat.send`、`chat.rewrite`、`notify.show`、`secret.has`、`secret.set`、`http` |
 | 出处 | `lib/core/services/plugins/plugin_capability_gate.dart` 的 `operations` 表（2026-12-18 逐条数过；旧文档写的“13 条”不作数） |
+
+### D11. 合并 #1156 前补 changelog 与版本号
+
+| | |
+|---|---|
+| 状态 | 未开始；#1156 现在只有代码：两份 changelog 没有插件系统条目，`pubspec.yaml` 还是 6.2.0 |
+| 下一步 | `CHANGELOG.md` 与 `CHANGELOG_CN.md` 各加一条 keep-a-changelog 的 `Added`（插件系统：运行时、能力表、六个样例、A11 系列），顺序与措辞两边一致；`pubspec.yaml` 的 `version: X.Y.Z+N` 抬一位；release 正文中文段在前、英文段在后，两段都从 changelog 取 |
+| 验收 | 两份 changelog 同条目同顺序；版本号只在 `pubspec.yaml` 改、tag 为 `vX.Y.Z`；release 正文两段与 changelog 对得上 |
+| 出处 | `AGENTS.md`「Releases」：版本号只在 `pubspec.yaml`、两份 changelog 同步、release 正文两段 |
 
 ## 经验：加样例要过两道资产清单
 

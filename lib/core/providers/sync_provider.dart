@@ -253,6 +253,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     required Future<Directory> Function() syncDirectory,
     SyncListenerService Function(Directory directory)? serviceFactory,
     SyncStore Function(Directory directory)? storeFactory,
+    DateTime Function()? now,
   }) : // Public injection names intentionally omit the private-field prefix
        // (same convention as ChatService's own dependencies).
        // ignore: prefer_initializing_formals
@@ -270,7 +271,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
        // ignore: prefer_initializing_formals
        _syncDirectory = syncDirectory,
        _storeFactory = storeFactory ?? SyncStore.new,
-       _serviceFactory = serviceFactory ?? _createTailcatSyncService;
+       _serviceFactory = serviceFactory ?? _createTailcatSyncService,
+       _now = now ?? DateTime.now;
 
   final ChatService _chatService;
   final ChatDatabaseRepository _repository;
@@ -294,6 +296,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// and a test needs a store whose reads fail to prove that failure stays off
   /// the unhandled-error path ([refreshPeers]). Production is [SyncStore.new].
   final SyncStore Function(Directory) _storeFactory;
+
+  /// This provider's wall clock, read where an in-memory measurement has to be
+  /// aged: the path chip's TTL. Never for a record — those stamps come from the
+  /// write path. A parameter only so a test can move time instead of waiting
+  /// [kSyncPathReadingTtl] out; production never passes it.
+  final DateTime Function() _now;
 
   /// The listener lifecycle the engine serves on. Null before [start] and after
   /// [stop]: the transport lives exactly as long as the service, and the engine
@@ -434,6 +442,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// is the card's path chip (`Direct · 12 ms` / `Relay nyc · 48 ms`) and it is
   /// deliberately never written to the record: the path is a live fact about the
   /// tunnel, not a property of the pairing.
+  ///
+  /// An entry outlives a failed probe by [kSyncPathReadingTtl] and no longer:
+  /// [_filePresenceRound] keeps it through a miss and drops it once it is old.
   final Map<String, SyncPeerPath> _peerPaths = {};
 
   /// Peers a session has answered for. The dot prefers "a session talked to
@@ -1482,9 +1493,13 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// The tunnel's own path measurement. A failure clears the chip rather than
-  /// keeping an old figure: a path that could not be measured is not a current
-  /// path.
+  /// The tunnel's own path measurement, or null when this tick could not
+  /// measure it.
+  ///
+  /// A null is not a verdict: [_filePresenceRound] keeps the previous reading
+  /// while it is younger than [kSyncPathReadingTtl], because one lost
+  /// `discoPing` — a tunnel re-traversing NAT — is the same kind of event as one
+  /// lost ping, which the dot forgives too.
   Future<SyncPeerPath?> _probePeerPath(
     SyncEngine engine,
     SyncPeerRecord peer,
@@ -1495,7 +1510,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         isDirect: path.isDirect,
         latencyMs: path.latencyMs,
         relayRegion: path.relayRegion,
-        measuredAt: DateTime.now(),
+        measuredAt: _now(),
       );
     } catch (_) {
       return null;
@@ -1527,10 +1542,18 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
     }
     final path = probe.path;
-    if (path == null) {
-      _peerPaths.remove(deviceId);
-    } else {
+    if (path != null) {
       _peerPaths[deviceId] = path;
+    } else {
+      // A miss does not clear the chip on its own: the reading is still the last
+      // thing the tunnel said, and a chip that blinks away every few seconds
+      // reads as "no path" rather than "one lost measurement". It is dropped
+      // once it is older than [kSyncPathReadingTtl], which a later tick does.
+      final previous = _peerPaths[deviceId];
+      if (previous != null &&
+          _now().difference(previous.measuredAt) > kSyncPathReadingTtl) {
+        _peerPaths.remove(deviceId);
+      }
     }
   }
 
@@ -1817,9 +1840,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     // after the frame, so the start lands outside it (and unlike a post-frame
     // callback it does not need a frame, which the provider's own tests have no
     // way to produce).
-    scheduleMicrotask(ensureListening);
-    // The user is looking at the cards: this is the moment to measure them.
-    unawaited(refreshPresence());
+    //
+    // The user is looking at the cards, so the same microtask measures them —
+    // as the repair's *successor*, not its companion: a probe fired against a
+    // provider whose listener is still down measures nothing, and the panel then
+    // shows grey cards with only the next tick to fix them.
+    scheduleMicrotask(() async {
+      await ensureListening();
+      unawaited(refreshPresence());
+    });
     // And the moment to count the workspaces: the walk is a stat scan whose
     // result is only ever read by this panel.
     unawaited(refreshWorkspaceContent());
@@ -1890,6 +1919,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     SyncSessionReport report,
   ) {
     _fileSessionVerdict(peer.deviceId);
+    // The answering side started nothing, so the presence tick is its only other
+    // clock — and that is up to ten seconds of a peer card with no path chip
+    // right after a session that just crossed the very tunnel the chip
+    // describes. The session's end is the strongest moment to measure, so the
+    // probe is kicked here; the tick's own round keeps it fresh afterwards.
+    unawaited(refreshPresence());
     // A session this device answered moved files too, and nobody else will
     // re-count them.
     unawaited(refreshWorkspaceContent());

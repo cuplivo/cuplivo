@@ -8098,143 +8098,257 @@ void main() {
     },
   );
 
-  test('the called side can cancel, says "cancelling" while its beat finishes, '
-      'and both ends report a cancellation', () async {
-    final gate = Completer<void>();
-    final insideBeat = Completer<void>();
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(
-      root,
-      midApplyWrite: (conversationId) {
-        if (!insideBeat.isCompleted) insideBeat.complete();
-        return gate.future;
-      },
-    );
-    sides.addAll([a, b]);
-    await pairSides(a, b);
-    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
-
-    final round = a.engine.syncWithPeer(await a.peer(b));
-    await insideBeat.future;
-    expect(
-      b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
-      isFalse,
-      reason: 'the beat is running normally before the user stops it',
-    );
-
-    expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
-    final cancelling = b.engine.sessionProgress[a.identity.deviceId];
-    expect(cancelling, isNotNull);
-    expect(
-      cancelling!.cancelling,
-      isTrue,
-      reason: 'the engine state drives the "cancelling" line, not a timer',
-    );
-
-    // The in-flight apply is not interruptible; releasing it lets the beat
-    // end, which is the moment the called side finalizes the session.
-    gate.complete();
-    await waitUntil(
-      () async => b.engine.sessionProgress[a.identity.deviceId] == null,
-      what: 'the cancelled answering session to be finalized',
-    );
-    await waitUntil(
-      () async =>
-          (await b.store.findPeer(
-            a.identity.deviceId,
-          ))?.lastReport?.cancelled ==
-          true,
-      what: "the called side's cancelled report to be written",
-    );
-
-    final report = await round.timeout(const Duration(seconds: 10));
-    expect(
-      report.cancelled,
-      isTrue,
-      reason:
-          'the initiator is told sync_session_cancelled, so it reports a '
-          'cancellation instead of a failure',
-    );
-    expect(report.failure, isNull);
-    expect(a.engine.sessionProgress, isEmpty);
-  });
-
   test(
-    'a cancel inside the fetch beat keeps the cancelling frame and records no '
-    'success',
+    'the called side cancels locally: the card clears at once, while its beat '
+    'is still inside an apply',
     () async {
-      final insideFetch = Completer<void>();
       final gate = Completer<void>();
+      final insideBeat = Completer<void>();
       final a = _Side('a');
       final b = _Side('b');
       await a.start(root);
       await b.start(
         root,
-        midFetchRead: (_) async {
-          insideFetch.complete();
-          await gate.future;
+        midApplyWrite: (conversationId) {
+          if (!insideBeat.isCompleted) insideBeat.complete();
+          return gate.future;
         },
       );
       sides.addAll([a, b]);
       await pairSides(a, b);
       await _seedConversation(a, id: 'conv-a', contents: ['hello']);
-      await _seedConversation(a, id: 'conv-b', contents: ['second']);
-      // The initiator only fetches when the peer has something it lacks; one
-      // conversation on the answering side is what makes the fetch beat happen
-      // at all (and therefore what the gate below can hold).
-      await _seedConversation(b, id: 'conv-from-b', contents: ['from b']);
 
       final round = a.engine.syncWithPeer(await a.peer(b));
-      await insideFetch.future;
+      await insideBeat.future;
+      expect(
+        b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+        isFalse,
+        reason: 'the beat is running normally before the user stops it',
+      );
+      expect(
+        b.engine.beatsInFlightFor(a.identity.deviceId),
+        1,
+        reason:
+            'the apply this test holds is the beat the cancel must not wait '
+            'for',
+      );
       final frameMark = b.progressFrames.length;
 
       expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+
+      // Cancelling is local. The session is written off in the call, not when
+      // the transaction it is inside unwinds: a card that says "cancelling" for
+      // as long as the peer stays inside an apply is the stuck state.
       expect(
-        b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+        b.engine.hasResponderSession(a.identity.deviceId),
+        isFalse,
+        reason: 'the answering side ends the session when the user asks',
+      );
+      expect(
+        b.engine.sessionProgress[a.identity.deviceId],
+        isNull,
+        reason: 'the progress entry is the card, and it goes with the session',
+      );
+      expect(
+        (await b.store.findPeer(a.identity.deviceId))?.lastReport?.cancelled,
         isTrue,
-        reason: 'the user stopped it while the fetch beat was in flight',
+        reason: 'the cancelled report is written without waiting for the beat',
       );
 
+      // The beat still runs against a dead session. Its late frames are dropped
+      // at the one place every beat goes through, so the card cannot come back
+      // to life behind the user's back.
       gate.complete();
       final report = await round.timeout(const Duration(seconds: 10));
-
-      // The fetch beat keeps publishing phase frames after the cancel (one per
-      // conversation, then `applying`). Every one of them must still say
-      // "cancelling": a plain frame here is the button coming back to life.
-      final afterCancel = b.progressFrames
-          .skip(frameMark)
-          .where((entry) => entry.key == a.identity.deviceId)
-          .toList();
-      expect(afterCancel, isNotEmpty);
       expect(
-        afterCancel.every((entry) => entry.value.cancelling),
+        b.progressFrames
+            .skip(frameMark)
+            .where((entry) => entry.key == a.identity.deviceId),
+        isEmpty,
+        reason: 'a frame from the cancelled beat must not republish progress',
+      );
+      expect(
+        report.cancelled,
         isTrue,
-        reason: 'a later beat may not overwrite the cancelled state',
+        reason:
+            'the initiator is told sync_session_cancelled, so it reports a '
+            'cancellation instead of a failure',
+      );
+      expect(report.failure, isNull);
+      expect(a.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test('a cancel inside the fetch beat ends the session, drops the late frames '
+      'and writes no checkpoint', () async {
+    final insideFetch = Completer<void>();
+    final gate = Completer<void>();
+    final a = _Side('a');
+    final b = _Side('b');
+    await a.start(root);
+    await b.start(
+      root,
+      midFetchRead: (_) async {
+        insideFetch.complete();
+        await gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+    await _seedConversation(a, id: 'conv-b', contents: ['second']);
+    // The initiator only fetches when the peer has something it lacks; one
+    // conversation on the answering side is what makes the fetch beat happen
+    // at all (and therefore what the gate below can hold).
+    await _seedConversation(b, id: 'conv-from-b', contents: ['from b']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await insideFetch.future;
+    final frameMark = b.progressFrames.length;
+    expect(
+      b.engine.beatsInFlightFor(a.identity.deviceId),
+      1,
+      reason: 'the user stops it while the fetch beat is in flight',
+    );
+
+    expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+    expect(
+      b.engine.sessionProgress[a.identity.deviceId],
+      isNull,
+      reason:
+          'the session is written off in the cancel, not when the beat '
+          'unwinds',
+    );
+
+    gate.complete();
+    final report = await round.timeout(const Duration(seconds: 10));
+
+    expect(
+      b.progressFrames
+          .skip(frameMark)
+          .where((entry) => entry.key == a.identity.deviceId),
+      isEmpty,
+      reason:
+          'the beat keeps running against a dead session; its frames are '
+          'dropped by ownership instead of republishing the card',
+    );
+
+    expect(report.cancelled, isTrue);
+    expect(report.failure, isNull);
+    expect(
+      (await b.store.findPeer(a.identity.deviceId))?.lastReport?.cancelled,
+      isTrue,
+      reason: "the called side's cancelled report",
+    );
+    final peerAtB = await b.store.findPeer(a.identity.deviceId);
+    expect(
+      peerAtB?.lastSyncedAt,
+      isNull,
+      reason: 'a cancelled fetch must not advance the last-synced stamp',
+    );
+    expect((await a.store.findPeer(b.identity.deviceId))?.lastSyncedAt, isNull);
+    // The cancelled beat must not have written the checkpoint: it is the one
+    // commit the peer was told (session_cancelled) never arrived.
+    expect(
+      (await b.store.loadSession(a.identity.deviceId)).previous.conversations,
+      isEmpty,
+      reason: 'a cancelled fetch advances no checkpoint',
+    );
+    expect(b.engine.sessionProgress[a.identity.deviceId], isNull);
+  });
+
+  test(
+    'unpairing empties the busy state even while the round has not unwound',
+    () async {
+      // A round the peer never answers sits in `_initiatorRounds` until its own
+      // socket gives up. Removing the pairing must not leave its progress entry
+      // behind: that entry *is* `busyDeviceIds`, so a re-pair of the same
+      // device id would show a spinning card for a session nobody owns.
+      final gate = Completer<void>();
+      final insideManifest = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(
+        root,
+        firstManifestGate: () {
+          insideManifest.complete();
+          return gate.future;
+        },
+      );
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final pending = a.engine.syncWithPeer(await a.peer(b));
+      await insideManifest.future;
+      expect(a.engine.sessionProgress[b.identity.deviceId], isNotNull);
+
+      await a.engine.unpair(b.identity.deviceId);
+
+      expect(
+        a.engine.sessionProgress,
+        isEmpty,
+        reason: 'the pairing is gone, so its busy state goes with it',
       );
 
-      expect(report.cancelled, isTrue);
-      expect(report.failure, isNull);
-      await waitUntil(
-        () async =>
-            (await b.store.findPeer(
-              a.identity.deviceId,
-            ))?.lastReport?.cancelled ==
-            true,
-        what: "the called side's cancelled report",
+      // The cancelled round still unwinds on its own, and must not resurrect
+      // the entry it no longer owns.
+      gate.complete();
+      final report = await pending.timeout(const Duration(seconds: 10));
+      expect(report.cancelled, isTrue, reason: report.summary);
+      expect(a.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test(
+    'a stopped round past the cancel grace is reaped, so the pair is not busy '
+    'for the rest of the launch',
+    () async {
+      // The round is held before its hello, so the cancel cannot break an await
+      // that reads the flag: this is the shape of a round whose socket never
+      // gives up. Nothing else ever removed an entry from `_initiatorRounds`,
+      // so the pair's single-flight lock stayed taken for the whole process.
+      var clock = DateTime(2026, 12, 10, 11);
+      final gate = Completer<void>();
+      final insideManifest = Completer<void>();
+      final a = _Side('a', now: () => clock);
+      final b = _Side('b');
+      await a.start(
+        root,
+        firstManifestGate: () {
+          insideManifest.complete();
+          return gate.future;
+        },
       );
-      final peerAtB = await b.store.findPeer(a.identity.deviceId);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final pending = a.engine.syncWithPeer(await a.peer(b));
+      await insideManifest.future;
+      expect(await a.engine.cancelSession(b.identity.deviceId), isTrue);
+      final refused = await a.engine.syncWithPeer(await a.peer(b));
       expect(
-        peerAtB?.lastSyncedAt,
-        isNull,
-        reason: 'a cancelled fetch must not advance the last-synced stamp',
+        refused.refusal,
+        SyncRefusalReason.busy,
+        reason: 'the stopped round still holds the pair',
       );
+
+      clock = clock.add(kSyncCancelGrace).add(const Duration(seconds: 1));
+      a.engine.sweepSessions();
       expect(
-        (await a.store.findPeer(b.identity.deviceId))?.lastSyncedAt,
+        a.engine.sessionProgress[b.identity.deviceId],
         isNull,
+        reason: 'the sweep releases the progress entry the round owned',
       );
-      expect(b.engine.sessionProgress[a.identity.deviceId], isNull);
+
+      // The pair is free again, even though the old round has not returned.
+      final again = a.engine.syncWithPeer(await a.peer(b));
+      gate.complete();
+      final stopped = await pending.timeout(const Duration(seconds: 10));
+      expect(stopped.cancelled, isTrue, reason: stopped.summary);
+      final report = await again.timeout(const Duration(seconds: 30));
+      expect(report.success, isTrue, reason: report.summary);
     },
   );
 
@@ -8442,11 +8556,11 @@ void main() {
       () async => recorder.ends.isNotEmpty,
       what: 'the answering session\'s ended record',
     );
-    // `ended` is written before the report is, and the rest of the finalize is
-    // a fire-and-forget tail `_endBeat` cannot await. A test that stopped at
-    // the log record would let teardown delete the store while the peer-record
-    // write was still in flight — the CI failure this case started as. Wait for
-    // the record itself: it is the last write of the chain.
+    // `ended` is written before the report is, and the report's own write is the
+    // last step of the chain ([cancelSession] awaits it). A test that stopped at
+    // the log record would let teardown delete the store while that write was
+    // still in flight — the CI failure this case started as. Wait for the record
+    // itself.
     await waitUntil(
       () async =>
           (await b.store.findPeer(

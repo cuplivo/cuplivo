@@ -147,10 +147,12 @@ import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
 import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../plugins/providers/plugin_provider.dart';
 import '../../plugins/widgets/plugin_install_tool_card.dart';
 import '../../plugins/widgets/plugin_tool_result_entry.dart';
 import '../../plugins/widgets/plugin_selection_action.dart';
+import '../../plugins/widgets/plugin_tool_context.dart';
 
 part 'subagent_step.dart';
 part 'app_control_step.dart';
@@ -786,6 +788,13 @@ String _toolTitleFor(
   }
   final localToolTitle = _localToolTitleFor(l10n, name, args);
   if (localToolTitle != null) return UnicodeSanitizer.sanitize(localToolTitle);
+  // A plugin tool's id is `plg__<plugin>__<tool>`: an address. The step shows
+  // the title the plugin declared, or the tool's own name.
+  if (name.startsWith(pluginToolPrefix)) {
+    return UnicodeSanitizer.sanitize(
+      pluginToolTitle(context.read<PluginProvider?>(), name),
+    );
+  }
   if (isWorkspaceToolName(name)) {
     return UnicodeSanitizer.sanitize(workspaceStepTitle(l10n, name, args));
   }
@@ -7601,12 +7610,21 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
 
   String _argsSummary(Map<String, dynamic> args) {
     if (args.isEmpty) return '';
+    final name = widget.part.toolName;
+    final pluginProvider = name.startsWith(pluginToolPrefix)
+        ? context.read<PluginProvider?>()
+        : null;
     final entries = args.entries.take(2).map((entry) {
       final value = entry.value?.toString() ?? '';
       final truncated = value.length > 40
           ? '${truncateHeadUtf16Safe(value, 40)}...'
           : value;
-      return '${entry.key}: $truncated';
+      // A plugin may name its arguments (`title: "落子坐标"`); without one the
+      // key is already the label the model saw.
+      final label = pluginProvider == null
+          ? entry.key
+          : pluginParameterLabel(pluginProvider, name, entry.key);
+      return '$label: $truncated';
     });
     final suffix = args.length > 2 ? ' ...' : '';
     return entries.join(', ') + suffix;

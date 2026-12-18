@@ -3,6 +3,8 @@ import '../../../core/models/usage_event.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
+import '../../../core/database/business_preferences.dart';
+import '../../../core/services/plugins/plugin_tool_approval.dart';
 import 'package:Cuplivo/core/services/conversation_tool_permissions.dart';
 import 'package:Cuplivo/core/models/tool_permission_mode.dart';
 import 'package:Cuplivo/utils/mcp_structured_image.dart';
@@ -883,7 +885,32 @@ class ToolHandlerService {
             }
             // The same conversation permission mode and per-call card as every
             // other client tool; plugin tools are not a separate trust system.
-            await permission.authorize(needed: true, arguments: args);
+            //
+            // Whether this tool asks is the tool's own switch (MCP's model):
+            // off by default, stored as a business preference, and read here as
+            // the same two-stage question the MCP branch asks below — after the
+            // first answer the switch may have been turned on, and that turn
+            // must still be approved. The decision is made once, in
+            // `PluginToolApproval`, not repeated here.
+            PluginToolApproval? approval;
+            try {
+              approval = PluginToolApproval(
+                contextProvider.read<BusinessPreferences>(),
+              );
+            } catch (_) {
+              // A surface without the preference store (a headless tool run)
+              // keeps the default: no card.
+            }
+            if (approval == null) {
+              await permission.authorize(needed: false, arguments: args);
+            } else {
+              await approval.authorizeOnce(
+                pluginId: match.summary.id,
+                toolName: match.tool.name,
+                arguments: args,
+                authorize: permission.authorize,
+              );
+            }
             try {
               return await pluginProvider.invokeTool(
                 match.summary.id,

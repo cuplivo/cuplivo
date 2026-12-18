@@ -136,14 +136,14 @@
 | 验收 | 模型请求里的工具 schema 含 `line`；不给 `line` 调用失败且理由可读；页面显示的台词来自这次调用参数（改台词重跑，页面跟着变）——schema、失败路径与按步取台词都由 `othello_rules_test.mjs` 守着 |
 | 出处 | `plugin.json` 的 `tools[0].parameters`；`main.js` 的 `withStep`/`viewOf`（`step`）；`ui/index.html` 读取 `steps[step].line`；round `clarity-mxpx7bl8-110007` 的 ④ |
 
-### A11c. 页面落子回传对话（先开 round 定 A/B）
+### A11c. 页面落子回传对话
 
 | | |
 |---|---|
-| 状态 | 阻塞已解除：round `clarity-mxt0qaxb-dc7442` 选了 **A2（邀请编号）**——地址用已有的 `instanceId`，证据用随结果落盘、答过即作废的 `invitation`（`callId + 第几手`） |
-| 下一步 | 新能力 `chat.submit`：`cuplivo.context()` 增 `invitation`，页面 `cuplivo.submit({invitation, result})`；宿主按序验——实例还在这台运行的实例上、`invitation` 属于本 `callId`（只做相等校验，绝不拿它查目标）、是当前这一手且未答过（重答 `duplicate:true` 不写第二次）、会话与消息还在且没在流式生成、是当前版本；全过才写回那次调用的结果 part、轮次 +1、追加一次回复。能力常量、ARB、同意卡文案、创建器提示词四处同步 |
-| 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力 |
-| 出处 | `plugin_capability_gate.dart:213`（`chat.send` 是 `_todo`）；round `clarity-mxpx7bl8-110007` 的 ⑤ |
+| 状态 | 已完成（2026-12-18）：round `clarity-mxt0qaxb-dc7442` 的 **A2（邀请编号）** 落地——宿主 `eb8af5f43`、样例 `9ec38ff0f` |
+| 下一步 | 无。`cpl-othello` 0.3.0 起棋盘可点；旧卡片（结果里没有 `pluginTurn`，或没有邀请）只读并写明原因 |
+| 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力。（**真机尚未验证**，host 侧由 `plugin_submit_service_test` 覆盖） |
+| 出处 | 地址与邀请：`plugin_page_context.dart` 的 `callId`/`invitation`；六步校验与写回：`plugin_submit_service.dart`；网关：`plugin_capability_gate.dart` 的 `chat.submit`；能力文案 `app_en.arb` 的 `pluginCapChatSubmit`；回传通道 `plugin_web_bridge.dart` 的 `submit`；页面 `cpl-othello/ui/index.html`；round `clarity-mxt0qaxb-dc7442`（[`rounds/a11c-submit-a2.html`](rounds/a11c-submit-a2.html)） |
 
 ### A12. 槽位 `chat.message.actions`
 
@@ -315,7 +315,7 @@
 | | |
 |---|---|
 | 状态 | 已完成（2026-12-18）：六个样例全部交付，各自由 `test/core/services/plugins/plugin_builtin_samples_test.dart` 守着 |
-| 下一步 | 无。版本清单：`cpl-hello 0.1.0`、`cpl-token-ratio 0.2.7`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.2.2` |
+| 下一步 | 无。版本清单：`cpl-hello 0.1.0`、`cpl-token-ratio 0.2.7`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.3.0` |
 | 验收 | 六个都随包发布，装得上、打得开；`plugin_builtin_samples_test` 对每个样例的清单、入口、页面与两道资产清单都有断言 |
 | 出处 | `rounds/decisions.md` 轮 6b；`test/core/services/plugins/plugin_builtin_samples_test.dart` |
 

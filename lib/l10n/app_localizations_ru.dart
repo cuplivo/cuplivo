@@ -23594,15 +23594,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get assistantLocalPluginToolsHelp =>
-      'Эти инструменты появятся в диалогах этого ассистента.';
+      'Эти инструменты появляются в чатах этого ассистента.';
 
   @override
   String get assistantLocalPluginToolsCaution =>
-      'Если плагин не указывает иное, не отключайте отдельные инструменты ниже; используйте главный переключатель выше.';
+      'Если плагин не указывает иное, не отключайте отдельные инструменты ниже; чтобы отключить их, используйте главный переключатель выше.';
 
   @override
   String get assistantLocalPluginToolsNewOff =>
-      'Новые инструменты по умолчанию отключены.';
+      'Новые установленные инструменты по умолчанию отключены.';
 
   @override
   String get selectionMore => 'Ещё';

@@ -23246,11 +23246,17 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String assistantLocalPluginToolsCount(int count) {
-    return '$count araç';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count araç',
+      one: '1 araç',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get assistantLocalPluginToolsGear => 'Araçları seç';
+  String get assistantLocalPluginToolsGear => 'Araç seç';
 
   @override
   String assistantLocalPluginToolsSheetTitle(String name) {
@@ -23263,7 +23269,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantLocalPluginToolsCaution =>
-      'Eklenti aksini belirtmiyorsa aşağıdaki araçları tek tek kapatmayın; devre dışı bırakmak için yukarıdaki ana anahtarı kullanın.';
+      'Eklenti aksini belirtmediği sürece aşağıdaki araçları tek tek kapatmayın; devre dışı bırakmak için yukarıdaki ana anahtarı kullanın.';
 
   @override
   String get assistantLocalPluginToolsNewOff =>

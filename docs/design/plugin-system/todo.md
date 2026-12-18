@@ -5,6 +5,9 @@
 > [`rounds/audit-token-ratio-panel.md`](rounds/audit-token-ratio-panel.md)，
 > 历史欠账在 [`follow-ups.md`](follow-ups.md)——**那些是出处，这里只排期**，状态只在本文件改。
 >
+> 交接状态见 [`HANDOFF.md`](HANDOFF.md)：分支与协议、A11 被否后的三条要求、
+> 待修的 master flake，以及本文件哪几条已经过期。
+>
 > 每条四样：**状态**（未开始 / 进行中 / 被谁阻塞）、**下一步**（一句可执行的）、
 > **验收**（怎么知道做完了）、**出处**（`file:line` 或设计稿）。
 > 组内按建议顺序。修改本文件时只改状态列与新增条目，不改别人的结论。

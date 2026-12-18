@@ -4,7 +4,7 @@ import '../../../l10n/app_localizations.dart';
 /// One human sentence per capability, shared by the consent card and the
 /// detail page so the two can never disagree about what a plugin was granted.
 ///
-/// All seventeen live in ARB; a capability without a translation falls back to
+/// All eighteen live in ARB; a capability without a translation falls back to
 /// its machine name rather than disappearing from the list.
 String pluginCapabilityLabel(AppLocalizations l10n, String capability) {
   return switch (capability) {
@@ -27,6 +27,8 @@ String pluginCapabilityLabel(AppLocalizations l10n, String capability) {
     // The one capability that spends the user's tokens. It was the one without
     // a label, so the install card listed it as the bare word "llm".
     PluginCapabilities.llm => l10n.pluginCapLlm,
+    // The narrow write: one step back to the call that opened the page.
+    PluginCapabilities.chatSubmit => l10n.pluginCapChatSubmit,
     _ => capability,
   };
 }

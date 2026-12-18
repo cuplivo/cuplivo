@@ -21940,6 +21940,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCapLlm => '替你调用模型';
 
   @override
+  String get pluginCapChatSubmit => '把这一步回传给发起它的调用';
+
+  @override
   String get pluginManageLabel => '管理插件';
 
   @override
@@ -44003,6 +44006,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginCapLlm => '替你调用模型';
+
+  @override
+  String get pluginCapChatSubmit => '把这一步回传给发起它的调用';
 
   @override
   String get pluginManageLabel => '管理插件';
@@ -66198,6 +66204,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginCapLlm => '替你呼叫模型';
+
+  @override
+  String get pluginCapChatSubmit => '把這一步回傳給發起它的呼叫';
 
   @override
   String get pluginManageLabel => '管理外掛';

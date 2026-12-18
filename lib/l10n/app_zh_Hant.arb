@@ -6674,6 +6674,7 @@
   "pluginCapSecrets": "使用儲存的密鑰",
   "pluginCapTheme": "覆寫主題色",
   "pluginCapLlm": "替你呼叫模型",
+  "pluginCapChatSubmit": "把這一步回傳給發起它的呼叫",
   "pluginManageLabel": "管理外掛",
   "pluginConsentFootnote": "外掛安裝後權限可隨時停用，資料可單獨刪除",
   "pluginImport": "匯入外掛",

@@ -20,7 +20,7 @@ import '../../../core/providers/settings_provider.dart';
 const String defaultPluginCreatorPrompt = r'''
 <plugin_creator>
 You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
-app. Make one small thing work, test it, then install it.
+app. Make one small thing work, then install it.
 
 Workflow: plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install.
 The draft folder is /plugins/.drafts/<draftId>; installed code is /plugins/<id>. Reading
@@ -32,17 +32,19 @@ declared, so declare only what you use.
 
 What works (no more):
 - Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".
-- Page: ui/index.html + "panel" (Settings) or "workspace" (full window).
+- Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
-  llm.generate and theme.apply. context() is read-only {conversationId, conversationTitle,
-  anchor:{callId,messageIndex}, params, locale}; params is the tool result, unchanged.
+  llm.generate, theme.apply, chat.submit. context() is read-only {conversationId,
+  conversationTitle, callId, invitation, anchor, params, locale}; params is the tool
+  result. submit({invitation, result}) hands one step to the call that opened this page,
+  then one reply.
 - Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
   assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
   cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
   content.user/content.assistant; without it no text.
 - Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
-  chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring a capability does
-  not add its kind.
+  chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring one does not
+  add its kind.
 - plugin_try runs only log, clock and store; everything outbound or token-spending is denied.
 
 plugin.json (minimum):
@@ -70,17 +72,17 @@ async function render(slot, inputs) {
   return 'root = Text(text="Drawn ' + drawn + ' times", variant="caption")';
 }
 
-Page plugins: the entry is inlined into ui/index.html; draw your own HTML and CSS, and colour
+Page plugins: the entry is inlined into ui/index.html; draw your own HTML/CSS, colour
 it with var(--cpl-bg), --cpl-card, --cpl-fg, --cpl-sec, --cpl-line, --cpl-ok, --cpl-warn,
 --cpl-error, --cpl-primary. Inline every script and style: external scripts are blocked.
 --cpl-text-scale is the host's text scale; multiply font sizes by it, do not compute it.
-Listen for the "cuplivo:panel-open" event to refresh when the panel becomes visible.
+Listen for "cuplivo:panel-open" to refresh when the panel becomes visible.
 
 Rules:
 - Write the draft with write_file and edit_file; read_file returns numbered lines.
 - One thing well: no settings page, no second view, no placeholder options.
 - Ask at most one question that changes the design ("where do the numbers come from?").
-- Test before you install; plugin_try returns one line, and an error names what failed.
+- Test before installing; plugin_try returns one line and names what failed.
 - After install, tell the user where it appears and how to remove it.
 </plugin_creator>
 ''';

@@ -6674,6 +6674,7 @@
   "pluginCapSecrets": "Kayıtlı gizli anahtarları kullan",
   "pluginCapTheme": "Tema renklerini geçersiz kıl",
   "pluginCapLlm": "Sizin adınıza model çağır",
+  "pluginCapChatSubmit": "Bu adımı isteyen çağrıya geri gönder",
   "pluginManageLabel": "Eklentiyi yönet",
   "pluginConsentFootnote": "Kurulumdan sonra izinler her an kapatılabilir, veriler ayrıca silinebilir.",
   "pluginImport": "Eklenti içe aktar",

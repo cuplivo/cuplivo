@@ -6674,6 +6674,7 @@
   "pluginCapSecrets": "cf011c273f8cfd0dff336b3d53ad387ac0d94f4e27d718572112e6da7c88ff38",
   "pluginCapTheme": "e055d1793c9417bbf5ba5d6e81dbd5b902e3b53154fa03aa01f175244a9c30d7",
   "pluginCapLlm": "989aed94fd022e6b1ced8012efa179b5d919e1757b0158e5cce5a45ca3c00eec",
+  "pluginCapChatSubmit": "7ed330feb5731d0da12264edab88506427a98819b9941f7a8067392412dc2e55",
   "pluginManageLabel": "5b4cebee0557c9c7dc365542a2085cfa65a09bb088157ccf9a676700b4f1417d",
   "pluginConsentFootnote": "08b085a1b402affcc55213e5bafffc841eece379dca11bd9ddd02d76cb2c5714",
   "pluginImport": "ff3be97512f9bb5b063aabdecb9c9529c3a55f4c00a4ae34d177917f3b8f9da9",

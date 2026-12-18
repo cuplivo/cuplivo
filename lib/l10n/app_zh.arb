@@ -8272,6 +8272,7 @@
   "pluginCapSecrets": "使用保存的密钥",
   "pluginCapTheme": "覆盖主题色",
   "pluginCapLlm": "替你调用模型",
+  "pluginCapChatSubmit": "把这一步回传给发起它的调用",
   "pluginManageLabel": "管理插件",
   "pluginConsentFootnote": "插件安装后权限可随时停用，数据可单独删除",
   "pluginImport": "导入插件",

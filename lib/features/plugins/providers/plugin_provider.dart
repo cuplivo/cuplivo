@@ -39,6 +39,7 @@ class PluginProvider extends ChangeNotifier {
     this.writeSyncRow,
     this.modelBindings,
     this.llm,
+    this.submit,
     this.providerNameOf,
     this.assistantNameOf,
     this.modelNameOf,
@@ -170,6 +171,16 @@ class PluginProvider extends ChangeNotifier {
   /// Resolves a plugin's model role and asks it. Null in a test, which the
   /// gate then reports as "no model".
   final PluginLlm? llm;
+
+  /// One step handed back from a page to the tool call that opened it. The
+  /// write and its follow-up reply live in the chat layer, so this is injected
+  /// from `main.dart` and forwarded to every page's gate.
+  final Future<Map<String, Object?>> Function(
+    PluginPageContext context,
+    String invitation,
+    Map<String, Object?> result,
+  )?
+  submit;
 
   /// Where the per-role model bindings live. Null in a test, where every role
   /// simply follows the chat model.
@@ -943,6 +954,7 @@ class PluginProvider extends ChangeNotifier {
       // app is showing, and it can change while a page is loaded.
       locale: () => localeOf?.call() ?? locale,
       themeTokens: () => _themeTokens,
+      submit: submit,
       // One submission per plugin: whatever it last said, or a refusal with
       // the measured contrast, the field and the bounds.
       applyTheme: (pluginId, tokens) {

@@ -207,12 +207,13 @@ void main() {
     expect(PluginManifest.fromJson(short).displayDescription('zh'), '中文一句话');
   });
 
-  test('the capability set is frozen at seventeen', () {
-    // `llm` is the one capability added after R4+R5, and the only one that
-    // spends the user's tokens: it is deliberately the seventeenth, not
-    // one of a series nobody can count.
-    expect(PluginCapabilities.all, hasLength(17));
+  test('the capability set is frozen, and each addition is deliberate', () {
+    // The set was frozen at seventeen in round 4+5; `chat.submit` is the
+    // eighteenth (A11c) and exists because a page may hand one step back to
+    // the call that opened it — not because a series needed another member.
+    expect(PluginCapabilities.all, hasLength(18));
     expect(PluginCapabilities.all, contains('llm'));
+    expect(PluginCapabilities.all, contains('chat.submit'));
     for (final name in const [
       'chat.read',
       'chat.write',

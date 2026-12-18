@@ -50,6 +50,7 @@ class PluginWebClient implements PluginRenderer {
     this.locale,
     this.themeTokens,
     this.applyTheme,
+    this.submit,
     this.log,
     this.unmountView,
   }) {
@@ -93,6 +94,15 @@ class PluginWebClient implements PluginRenderer {
   /// One plugin's theme submission; returns a refusal, or null.
   final String? Function(String pluginId, Map<String, Object?> tokens)?
   applyTheme;
+
+  /// One step handed back from a page to the call that opened it. The page's
+  /// own context names the call; this callback only writes and answers.
+  final Future<Map<String, Object?>> Function(
+    PluginPageContext context,
+    String invitation,
+    Map<String, Object?> result,
+  )?
+  submit;
 
   final void Function(String pluginId, String message)? log;
 
@@ -475,6 +485,10 @@ class PluginWebClient implements PluginRenderer {
         applyTheme: applyTheme == null
             ? null
             : (tokens) => applyTheme!(pluginId, tokens),
+        submit: submit == null
+            ? null
+            : (context, invitation, result) =>
+                  submit!(context, invitation, result),
       ),
       view: view,
       timeout: timeout,

@@ -9,7 +9,7 @@
     "zh": "工具结果里的黑白棋比分与台词，在侧栏或全屏页里只读展示",
     "en": "Show the Othello score and line from a tool result, read-only"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -23,10 +23,15 @@
   "tools": [
     {
       "name": "board",
-      "description": "Open the current black-and-white board.",
+      "description": "看当前的黑白棋盘，或落一手棋再打开棋盘。",
       "parameters": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "move": {
+            "type": "string",
+            "description": "可选。落子坐标：列 a–h + 行 1–8，例如 d3。不填就只看当前盘面。"
+          }
+        }
       },
       "card": {
         "title": "打开棋盘",

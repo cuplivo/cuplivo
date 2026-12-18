@@ -63,6 +63,7 @@ void main() {
       assets: const [],
       skillHashes: const {},
       workspaceFiles: const {},
+      sessionFiles: const {},
     );
     const pageBytes = 4096;
     final room = pageRowBudget(pageBytes: pageBytes, envelopeBytes: envelope);
@@ -133,14 +134,51 @@ void main() {
     );
   });
 
-  test('the envelope carries the business, asset and workspace faces', () {
-    final empty = pushEnvelopeBytes(
-      business: const SyncBusinessPayload(),
-      assets: const [],
-      skillHashes: const {},
-      workspaceFiles: const {},
+  test('the envelope carries every face the first page sends', () {
+    // One table per root kind, and each has to be *measured*. The envelope is
+    // subtracted from the page budget, so a table the batch sends but this
+    // measurement forgets is a page the filler overpacks and the peer answers
+    // 413 — and that lands as "the pair stopped converging", not as a budget
+    // bug. Every face is weighed on its own below, so a second table cannot be
+    // added and forgotten again without a red test.
+    int measure({
+      SyncBusinessPayload business = const SyncBusinessPayload(),
+      List<SyncBlobEntry> assets = const [],
+      Map<String, String> skillHashes = const {},
+      SyncWorkspaceFileTables workspaceFiles = const {},
+      SyncWorkspaceFileTables sessionFiles = const {},
+    }) => pushEnvelopeBytes(
+      business: business,
+      assets: assets,
+      skillHashes: skillHashes,
+      workspaceFiles: workspaceFiles,
+      sessionFiles: sessionFiles,
     );
-    final loaded = pushEnvelopeBytes(
+    const stamp = WorkspaceFileStamp(size: 10, mtimeMs: 1);
+    final empty = measure();
+
+    expect(
+      measure(
+        workspaceFiles: const {
+          'ws-1': {'a.md': stamp},
+        },
+      ),
+      greaterThan(empty),
+      reason: 'a workspace table is part of the first page too',
+    );
+    expect(
+      measure(
+        sessionFiles: const {
+          'conv-1': {'outputs/x.txt': stamp},
+        },
+      ),
+      greaterThan(empty),
+      reason:
+          'the session table rides the same page and has to be subtracted '
+          'from its budget, or the page is overpacked',
+    );
+
+    final loaded = measure(
       business: SyncBusinessPayload(
         entities: {
           'assistants': [
@@ -161,6 +199,9 @@ void main() {
       skillHashes: const {'skill-1': 'abc'},
       workspaceFiles: const {
         'ws-1': {'a.md': WorkspaceFileStamp(size: 10, mtimeMs: 1)},
+      },
+      sessionFiles: const {
+        'conv-1': {'outputs/x.txt': WorkspaceFileStamp(size: 10, mtimeMs: 1)},
       },
     );
     expect(loaded, greaterThan(empty));

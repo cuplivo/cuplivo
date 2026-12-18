@@ -1499,14 +1499,15 @@ class SyncEngine implements SyncServerHandler {
           if (mySkillHashes[id] != null) id: mySkillHashes[id]!,
       };
 
-      // The fixed part of the first page: business rows, skill hashes and the
-      // workspace tables. Measured, never capped (ADR-0003) — and it rides page
-      // 0 only, so the session pays for it once rather than once per page.
+      // The fixed part of the first page: business rows, skill hashes and every
+      // root kind's tables. Measured, never capped (ADR-0003) — and it rides
+      // page 0 only, so the session pays for it once rather than once per page.
       final firstPageEnvelope = pushEnvelopeBytes(
         business: outgoingBusiness,
         assets: const [],
         skillHashes: pushedSkillHashes,
         workspaceFiles: advertisedTables,
+        sessionFiles: advertisedSessionTables,
       );
       // A quarter of a page is held back for the asset manifest, which can only
       // be built from the page's own rows: the old code measured one manifest

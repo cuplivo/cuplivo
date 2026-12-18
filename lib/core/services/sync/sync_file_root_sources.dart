@@ -174,11 +174,19 @@ class SessionOutputFileRootSource implements SyncFileRootSource {
   /// land. A root none of the three names is not enumerated at all, so a device
   /// with thousands of conversations does not put a thousand empty tables on the
   /// wire.
+  ///
+  /// The *cost* is the sessions tree, not the library: one listing of
+  /// `<appData>/sessions/` names every root that could hold files, and the owner
+  /// set — one query — says which of them this device may speak for. Asking each
+  /// conversation whether its directory exists and is non-empty was O(all
+  /// conversations) of `stat` + `list` per snapshot, and a session takes four
+  /// snapshots.
   @override
   Future<List<SyncFileRootCandidate>> roots(Set<String> includeRoots) async {
-    final ids = (await owners()).toList()..sort();
-    if (ids.isEmpty) return const [];
-    final base = await sessionsRoot();
+    final ownerIds = await owners();
+    if (ownerIds.isEmpty) return const [];
+    final ids = ownerIds.toList()..sort();
+    final held = await _rootsHoldingFiles(ownerIds);
     final candidates = <SyncFileRootCandidate>[];
     for (final id in ids) {
       if (!isSafePathSegment(id)) {
@@ -192,12 +200,46 @@ class SessionOutputFileRootSource implements SyncFileRootSource {
         );
         continue;
       }
-      final outputs = Directory(p.join(base.path, id, 'outputs'));
-      if (await _holdsFiles(outputs) || includeRoots.contains(id)) {
+      if (held.contains(id) || includeRoots.contains(id)) {
         candidates.add(SyncFileRootCandidate(id: id));
       }
     }
     return candidates;
+  }
+
+  /// The owned file sessions whose `outputs/` holds at least one entry, found
+  /// with one listing of the sessions tree.
+  ///
+  /// A directory that is not there yet is not an error: this device may simply
+  /// never have written an output for any conversation, which is the common
+  /// case. A directory that cannot be listed is named and skipped — that one
+  /// root will not ride this session, and the next session retries it.
+  Future<Set<String>> _rootsHoldingFiles(Set<String> owners) async {
+    final held = <String>{};
+    final Directory base;
+    try {
+      base = await sessionsRoot();
+    } on FileSystemException catch (error) {
+      debugPrint('sync ${kind.wire}: no sessions tree yet: $error');
+      return held;
+    }
+    try {
+      await for (final entity in base.list(followLinks: false)) {
+        // A link is never a root: its target is a fact about one machine's
+        // filesystem, not a directory this device's conversations own.
+        if (entity is! Directory) continue;
+        final id = p.basename(entity.path);
+        if (!owners.contains(id)) continue;
+        if (await _holdsFiles(Directory(p.join(entity.path, 'outputs')))) {
+          held.add(id);
+        }
+      }
+    } on FileSystemException catch (error) {
+      // A tree that vanished under us: what was read so far is still true, and
+      // the roots it did not reach are simply not advertised this session.
+      debugPrint('sync ${kind.wire}: listing the sessions tree failed: $error');
+    }
+    return held;
   }
 
   @override

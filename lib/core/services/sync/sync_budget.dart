@@ -54,17 +54,23 @@ int utf8LengthOf(String text) {
 }
 
 /// The bytes a push carries whatever its conversation list turns out to be: the
-/// business rows, the asset manifest, the skill hashes and the workspace tables.
+/// business rows, the asset manifest, the skill hashes and every root kind's
+/// file tables.
 ///
-/// Measured as a batch with **no** subtrees, because that is the part
-/// a page carries whatever its conversation list turns out to be. One function
-/// builds it, so the arithmetic the page filler relies on cannot drift from
-/// what the sender serialises.
+/// Measured as a batch with **no** subtrees, because that is the part a page
+/// carries whatever its conversation list turns out to be. The batch is the
+/// measurement, not a list of fields restated here: a table the first page sends
+/// but this function forgets is a page the filler overpacks, and the peer then
+/// answers 413. That is why every table is a required parameter — a new root
+/// kind cannot be added to the batch without the compiler asking for it here.
+/// One function builds it, so the arithmetic the page filler relies on cannot
+/// drift from what the sender serialises.
 int pushEnvelopeBytes({
   required SyncBusinessPayload business,
   required List<SyncBlobEntry> assets,
   required Map<String, String> skillHashes,
   required SyncWorkspaceFileTables workspaceFiles,
+  required SyncWorkspaceFileTables sessionFiles,
 }) => wireBytesOf(
   SyncDeltaBatch(
     const [],
@@ -72,6 +78,7 @@ int pushEnvelopeBytes({
     assets: assets,
     skillHashes: skillHashes,
     workspaceFiles: workspaceFiles,
+    sessionFiles: sessionFiles,
   ).toJson(),
 );
 

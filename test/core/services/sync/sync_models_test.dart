@@ -300,7 +300,10 @@ void main() {
       );
     });
 
-    test('a hello carries the same table, and omits it when empty', () {
+    test('the hello carries no file table, and the batch is the one reader', () {
+      // The table rides the batch, like `workspaceFiles`: the hello plans with
+      // manifests, and a copy there would be a second field to keep in step
+      // that nothing reads. This is the shape that keeps it that way.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
         schemaVersion: 5,
@@ -308,26 +311,22 @@ void main() {
         deviceName: 'laptop',
         platform: 'windows',
         manifest: const SyncManifest({}),
+      );
+      expect(hello.toJson().containsKey('sessionFiles'), isFalse);
+      expect(
+        SyncHello.fromJson(hello.toJson()).toJson().containsKey('sessionFiles'),
+        isFalse,
+      );
+
+      // And the batch does carry it, so "no table on the hello" is not "no
+      // table on the wire".
+      final batch = SyncDeltaBatch(
+        const <SyncSubtreePayload>[],
         sessionFiles: const {
           'conv-1': {'outputs/x.txt': stamp},
         },
-      );
-      final json = hello.toJson();
-      expect(json['sessionFiles'], isA<Map>());
-      expect(
-        SyncHello.fromJson(json).sessionFiles['conv-1']?['outputs/x.txt'],
-        stamp,
-      );
-
-      final minimal = SyncHello(
-        protocolVersion: kSyncProtocolVersion,
-        schemaVersion: 5,
-        deviceId: 'a' * 64,
-        deviceName: 'laptop',
-        platform: 'windows',
-        manifest: const SyncManifest({}),
       ).toJson();
-      expect(minimal.containsKey('sessionFiles'), isFalse);
+      expect(batch['sessionFiles'], isA<Map>());
     });
 
     test('a file request names its kind and root', () {

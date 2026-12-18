@@ -129,10 +129,12 @@ import 'workspace_path_key.dart';
 /// refused at hello like every other shape change.
 ///
 /// v14: session outputs (#1160). The second file root kind rides the same plane
-/// as a workspace: `SyncHello` and `SyncDeltaBatch` gained `sessionFiles`, a
-/// table keyed by `Conversation.fileSessionId` with exactly the shape
-/// `workspaceFiles` has, and the file route became `/sync/file` with a `kind`
-/// discriminator so one route serves both roots.
+/// as a workspace: `SyncDeltaBatch` gained `sessionFiles`, a table keyed by
+/// `Conversation.fileSessionId` with exactly the shape `workspaceFiles` has, and
+/// the file route became `/sync/file` with a `kind` discriminator so one route
+/// serves both roots. (The table rides the batch, like `workspaceFiles`: the
+/// hello only *plans* with manifests, and a hello copy nobody reads would be a
+/// second write-only field to keep in step.)
 ///
 /// A v13 peer would read a conversation's outputs as files nobody shares: it
 /// advertises no `sessionFiles`, this device plans nothing for them, and its
@@ -633,15 +635,6 @@ class SyncHello {
   /// Absent from the JSON when empty, the same shape [localOnly] uses.
   final List<String> heldNotOffered;
 
-  /// Every conversation-outputs root this device shares content for, keyed by
-  /// `Conversation.fileSessionId` (#1160).
-  ///
-  /// The same table [SyncDeltaBatch.sessionFiles] carries, sent with the
-  /// manifest as well so a peer can answer "does this device share this root at
-  /// all" before any page of a push. Absence and emptiness mean what they mean
-  /// on the batch: no opinion, versus shared with no files.
-  final SyncWorkspaceFileTables sessionFiles;
-
   /// Conversations this device shared with the peer and no longer holds — a
   /// deletion the peer has not confirmed yet — with the digest *and the row
   /// clock* both sides last agreed on. A deletion is otherwise inferred from the
@@ -668,7 +661,6 @@ class SyncHello {
     this.epoch = 0,
     this.localOnly = const [],
     this.heldNotOffered = const [],
-    this.sessionFiles = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -689,14 +681,6 @@ class SyncHello {
     if (epoch != 0) 'epoch': epoch,
     if (localOnly.isNotEmpty) 'localOnly': localOnly,
     if (heldNotOffered.isNotEmpty) 'heldNotOffered': heldNotOffered,
-    if (sessionFiles.isNotEmpty)
-      'sessionFiles': {
-        for (final root in sessionFiles.entries)
-          root.key: {
-            for (final file in root.value.entries)
-              file.key: file.value.toJson(),
-          },
-      },
   };
 
   static SyncHello fromJson(Map<String, dynamic> json) => SyncHello(
@@ -730,7 +714,6 @@ class SyncHello {
       for (final key in (json['heldNotOffered'] as List? ?? const []))
         if (key is String && key.isNotEmpty) key,
     ],
-    sessionFiles: SyncDeltaBatch._fileTablesFromJson(json['sessionFiles']),
   );
 }
 

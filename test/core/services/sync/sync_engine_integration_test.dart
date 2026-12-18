@@ -5314,39 +5314,39 @@ void main() {
     );
   });
 
-  test('a 14 peer\'s hello round-trips its session tables', () async {
-    final (a, b) = await pair();
-    // The wire shape itself, through the real handler: what the peer advertises
-    // for a conversation's outputs arrives parseable and unchanged.
-    final hello = SyncHello(
-      protocolVersion: kSyncProtocolVersion,
-      schemaVersion: a.dataPlane.schemaVersion,
-      deviceId: b.identity.deviceId,
-      deviceName: b.label,
-      platform: 'test',
-      manifest: const SyncManifest(<String, SyncManifestEntry>{}),
-      sessionFiles: const {
-        'conv-1': {
-          'outputs/x.txt': WorkspaceFileStamp(size: 7, mtimeMs: 1000000),
+  test(
+    'a 14 peer is accepted and its session table travels on the batch',
+    () async {
+      final (a, b) = await pair();
+      // The hello is the session's opening: a 14 peer is spoken to, and the
+      // session-output table rides the batch that carries the file faces — the
+      // hello itself carries none, so there is one reader of the table and one
+      // place that sizes it.
+      expect(
+        await a.engine.handleHello(
+          b.identity.deviceId,
+          b.hello(),
+          admission: a.gate(),
+        ),
+        isA<SyncHello>(),
+        reason: 'a 14 hello is accepted',
+      );
+      final batch = SyncDeltaBatch(
+        const <SyncSubtreePayload>[],
+        sessionFiles: const {
+          'conv-1': {
+            'outputs/x.txt': WorkspaceFileStamp(size: 7, mtimeMs: 1000000),
+          },
         },
-      },
-    );
-    final decoded = SyncHello.fromJson(hello.toJson());
-    expect(
-      decoded.sessionFiles['conv-1']?['outputs/x.txt']!.size,
-      7,
-      reason: 'the table survives the hello it is carried in',
-    );
-    expect(
-      await a.engine.handleHello(
-        b.identity.deviceId,
-        decoded,
-        admission: a.gate(),
-      ),
-      isA<SyncHello>(),
-      reason: 'a 14 hello is accepted',
-    );
-  });
+      );
+      final decoded = SyncDeltaBatch.decodeJson(batch.encodeJson());
+      expect(
+        decoded.sessionFiles['conv-1']?['outputs/x.txt']!.size,
+        7,
+        reason: 'the table survives the batch it is carried in',
+      );
+    },
+  );
 
   test('the symmetric version gate refuses a newer peer', () async {
     // Initiator half: our own hello is accepted, their newer schema is not.

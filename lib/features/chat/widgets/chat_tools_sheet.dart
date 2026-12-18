@@ -122,6 +122,15 @@ enum _ToolsGroupId { local, plugins, mcp, workspace }
 /// Which groups are open, remembered across sheets and restarts.
 const String _expandedGroupsKey = 'display_chat_tools_expanded_groups_v1';
 
+/// A stored entry names a group and whether it is open (`plugins`) or folded
+/// (`plugins:folded`).
+///
+/// Absence still means folded — that is what the first values meant, and a value
+/// written by a build that only knew how to name open groups must keep folding
+/// what it does not name. The suffix exists so that a group this build added
+/// later can be told apart from one the user folded.
+const String _foldedSuffix = ':folded';
+
 /// Until the user folds something themselves: local tools are the longest
 /// list, so they start folded; the two groups the sheet is usually opened for
 /// start open.
@@ -176,10 +185,29 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
   Set<_ToolsGroupId> _readExpanded() {
     final stored = _preferences.getStringList(_expandedGroupsKey);
     if (stored == null) return <_ToolsGroupId>{..._defaultExpandedGroups};
-    return <_ToolsGroupId>{
-      for (final group in _ToolsGroupId.values)
-        if (stored.contains(group.name)) group,
+    final byName = <String, _ToolsGroupId>{
+      for (final group in _ToolsGroupId.values) group.name: group,
     };
+    final mentioned = <_ToolsGroupId>{};
+    final open = <_ToolsGroupId>{};
+    for (final entry in stored) {
+      final folded = entry.endsWith(_foldedSuffix);
+      final name = folded
+          ? entry.substring(0, entry.length - _foldedSuffix.length)
+          : entry;
+      final group = byName[name];
+      if (group == null) continue;
+      mentioned.add(group);
+      if (!folded) open.add(group);
+    }
+    // The plugin group arrived after the first values were written, so a value
+    // that never names it predates it rather than folding it — which is the bug
+    // this fixes: the composer's tools panel had a plugin section that was
+    // folded, and a folded group with no rows above it reads as missing.
+    if (!mentioned.contains(_ToolsGroupId.plugins)) {
+      open.add(_ToolsGroupId.plugins);
+    }
+    return open;
   }
 
   void _toggleGroup(_ToolsGroupId group) {
@@ -190,7 +218,7 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     unawaited(
       _preferences.setStringList(_expandedGroupsKey, <String>[
         for (final id in _ToolsGroupId.values)
-          if (_expanded.contains(id)) id.name,
+          _expanded.contains(id) ? id.name : '${id.name}$_foldedSuffix',
       ]),
     );
   }
@@ -596,22 +624,19 @@ class _PluginToolsGroup extends StatelessWidget {
       (provider) => provider.getById(assistantId),
     );
     if (assistant == null) return const SizedBox.shrink();
-    final plugins = pluginsWithTools(context.watch<PluginProvider?>());
+    final pluginProvider = context.watch<PluginProvider?>();
+    final plugins = pluginsWithTools(pluginProvider);
     if (plugins.isEmpty) return const SizedBox.shrink();
 
     final enabled = assistant.localToolIds.toSet();
-    var enabledCount = 0;
-    var total = 0;
-    for (final plugin in plugins) {
-      final ids = pluginToolIds(plugin);
-      total += ids.length;
-      enabledCount += ids.where(enabled.contains).length;
-    }
+    // The same call the composer's button badge makes, so the header above these
+    // rows and the number on the button are one count.
+    final counts = pluginToolCounts(pluginProvider, assistant);
 
     return _ToolsGroup(
       key: ChatToolsSheet.pluginGroupKey,
       title: l10n.assistantLocalPluginToolsSectionTitle,
-      summary: '$enabledCount/$total',
+      summary: '${counts.enabled}/${counts.total}',
       expanded: expanded,
       onToggle: onToggle,
       children: [
@@ -620,28 +645,37 @@ class _PluginToolsGroup extends StatelessWidget {
             key: ChatToolsSheet.pluginKey(plugin.id),
             leading: PluginIcon(summary: plugin, size: 20),
             label: plugin.name,
-            subtitle: l10n.assistantLocalPluginToolsCount(plugin.tools.length),
-            selected: pluginToolIds(plugin).any(enabled.contains),
+            // A stopped plugin says so, and its switch reads off: the tools
+            // cannot run, so "on for this assistant" would be a claim the app
+            // does not honour.
+            subtitle: pluginToolSubtitle(l10n, plugin),
+            selected:
+                plugin.enabled && pluginToolIds(plugin).any(enabled.contains),
             trailing: IosSwitch(
-              value: pluginToolIds(plugin).any(enabled.contains),
+              value:
+                  plugin.enabled && pluginToolIds(plugin).any(enabled.contains),
               semanticLabel: plugin.name,
-              onChanged: (value) => unawaited(
-                setPluginToolsEnabled(
-                  context,
-                  assistantId: assistantId,
-                  summary: plugin,
-                  value: value,
-                ),
-              ),
+              onChanged: pluginRowTappable(plugin)
+                  ? (value) => unawaited(
+                      setPluginToolsEnabled(
+                        context,
+                        assistantId: assistantId,
+                        summary: plugin,
+                        value: value,
+                      ),
+                    )
+                  : null,
             ),
-            onTap: () => unawaited(
-              setPluginToolsEnabled(
-                context,
-                assistantId: assistantId,
-                summary: plugin,
-                value: !pluginToolIds(plugin).any(enabled.contains),
-              ),
-            ),
+            onTap: pluginRowTappable(plugin)
+                ? () => unawaited(
+                    setPluginToolsEnabled(
+                      context,
+                      assistantId: assistantId,
+                      summary: plugin,
+                      value: !pluginToolIds(plugin).any(enabled.contains),
+                    ),
+                  )
+                : null,
           ),
       ],
     );

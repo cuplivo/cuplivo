@@ -25,6 +25,9 @@ import '../features/home/services/local_tool_toggle.dart';
 import '../core/models/assistant.dart';
 import '../features/group_chat/widgets/group_member_strip.dart';
 import '../features/home/utils/model_display_helper.dart';
+import '../features/plugins/providers/plugin_provider.dart';
+import '../features/plugins/utils/plugin_tool_selection.dart';
+import '../features/plugins/widgets/plugin_list.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 import '../theme/design_tokens.dart';
 import 'desktop_overlay_backdrop.dart';
@@ -455,6 +458,53 @@ class _ToolsContent extends StatelessWidget {
             },
           ),
         );
+      }
+    }
+
+    // The composer's plugin tools. This popover is the desktop half of the same
+    // panel the mobile sheet builds, and it used to have no plugin section at
+    // all — the rows existed in `chat_tools_sheet.dart` only, so on desktop the
+    // panel showed built-in tools and MCP servers and nothing else.
+    if (toolsAllowed) {
+      final pluginProvider = context.watch<PluginProvider?>();
+      final pluginTools = pluginsWithTools(pluginProvider);
+      if (pluginTools.isNotEmpty) {
+        rows.add(
+          (context) =>
+              _SectionLabel(text: l10n.assistantLocalPluginToolsSectionTitle),
+        );
+        for (final plugin in pluginTools) {
+          final ids = pluginToolIds(plugin);
+          final switchedOn = a.localToolIds.toSet();
+          final onCount = ids.where(switchedOn.contains).length;
+          // A stopped plugin is a statement, not a control: its tools cannot
+          // run, so the row says why instead of offering a switch that would
+          // read on while nothing happens.
+          final tappable = pluginRowTappable(plugin);
+          final selected = plugin.enabled && onCount > 0;
+          rows.add(
+            (context) => _RowItem(
+              key: ValueKey('desktop-tools-plugin-${plugin.id}'),
+              leading: PluginIcon(summary: plugin, size: 16),
+              label: plugin.name,
+              subtitle: tappable ? null : pluginToolSubtitle(l10n, plugin),
+              detail: tappable ? '$onCount/${ids.length}' : null,
+              selected: selected,
+              onTap: tappable
+                  ? () {
+                      unawaited(
+                        setPluginToolsEnabled(
+                          context,
+                          assistantId: assistantId,
+                          summary: plugin,
+                          value: !selected,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+          );
+        }
       }
     }
 

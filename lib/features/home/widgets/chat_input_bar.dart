@@ -52,6 +52,8 @@ import '../../../utils/clipboard_images.dart';
 import '../../../core/providers/asr_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/assistant_provider.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/utils/plugin_tool_selection.dart';
 import '../../../core/services/search/search_service.dart';
 import '../../../core/services/api/builtin_tools.dart';
 import '../../../core/services/api/native_input_attachments.dart';
@@ -3788,9 +3790,23 @@ class _ChatInputBarState extends State<ChatInputBar>
 
         // Tools menu also includes independent browser navigation on desktop.
         if (widget.showToolsButton) {
+          // The plugin tools this assistant has on, out of what its plugins
+          // offer — the same call the panel's own group header makes, so the
+          // button and the group can never report two different counts.
+          final pluginCounts = pluginToolCounts(
+            context.watch<PluginProvider?>(),
+            ap.currentAssistant,
+          );
+          final toolsBadge = pluginCounts.total == 0
+              ? null
+              : '${pluginCounts.enabled}/${pluginCounts.total}';
           actions.add(
             _OverflowAction(
-              width: normalButtonW,
+              // A badge widens the button, and the overflow layout sizes it
+              // from this number rather than from the child.
+              width: toolsBadge == null
+                  ? normalButtonW
+                  : (32.0 + toolsBadge.length * 7.0).clamp(48.0, 76.0),
               builder: () => ToolPermissionDot(
                 conversationId: widget.showWorkspaceButton
                     ? null
@@ -3804,6 +3820,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                           : l10n.chatInputBarToolsTooltip,
                       icon: Lucide.ToolCase,
                       active: widget.toolsActive,
+                      badge: toolsBadge,
                       onTap: lockTap(widget.onOpenTools),
                       onLongPress: lockTap(widget.onLongPressTools),
                     ),

@@ -17,6 +17,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: PluginWebHost(
+          // A widget test has no `InAppWebViewPlatform`, so the platform
+          // predicate is false on Linux and true on Windows — which made this
+          // case reach the engine refusal on CI and the timeout here. The host
+          // takes the predicate as an override for exactly this reason: declare
+          // that a page *can* mount, and let no platform answer.
+          mountable: true,
           mountTimeout: const Duration(milliseconds: 50),
           buildHost: (state) => host = state,
           child: const SizedBox.shrink(),
@@ -25,8 +31,8 @@ void main() {
     );
     expect(host, isNotNull);
 
-    // No platform in a widget test, so `onWebViewCreated` never fires — exactly
-    // the shape of a stalled engine.
+    // Nothing ever answers `onWebViewCreated` — exactly the shape of a stalled
+    // engine.
     // The expectation is attached *before* the clock moves: a future that
     // rejects with nobody listening is an unhandled error, not a passing test.
     final pending = expectLater(
@@ -47,6 +53,37 @@ void main() {
     // The dead page is dropped, so the next render mounts a fresh one rather
     // than reusing the corpse.
     expect(host!.mountedIds, isNot(contains('cpl-stalled')));
+  });
+
+  testWidgets('without an engine the host refuses at once, never hangs', (
+    tester,
+  ) async {
+    PluginWebHostState? host;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PluginWebHost(
+          mountable: false,
+          buildHost: (state) => host = state,
+          child: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    expect(host, isNotNull);
+
+    // The other half of the pair: a build that cannot mount says so in the
+    // caller's own words instead of arming a mount timer that nothing answers.
+    // No clock moves here — the future settles on its own.
+    await expectLater(
+      host!.viewForInstance(PluginRuntimeKey.plugin('cpl-no-engine')),
+      throwsA(
+        isA<PluginHostException>().having(
+          (error) => error.toString(),
+          'detail',
+          contains('no plugin engine'),
+        ),
+      ),
+    );
+    expect(host!.mountedIds, isEmpty);
   });
 
   test('the nine colours come from the app theme, not from the page', () {

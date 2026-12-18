@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cuplivo/core/services/storage/private_file_modes.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/private_modes.dart';
 import 'sync_test_support.dart';
 
 /// One paired device after the tailcat takeover: `{deviceId, secret, name,
@@ -437,6 +439,80 @@ void main() {
         );
       },
     );
+  });
+
+  /// The store is where the per-peer bearer secret lands (`peers/<id>.json`),
+  /// and the checkpoints hold which conversations this device has shown a peer:
+  /// 0700 directories and 0600 files are the boundary against another local
+  /// account, and `ensureDirectories` is the one place that applies and
+  /// repairs them.
+  group('sync store private modes', () {
+    Directory peersDir() =>
+        Directory('${root.path}${Platform.pathSeparator}peers');
+    Directory checkpointsDir() =>
+        Directory('${root.path}${Platform.pathSeparator}checkpoints');
+    File peerFile(String id) =>
+        File('${peersDir().path}${Platform.pathSeparator}$id.json');
+
+    test('the tree is 0700 and a saved peer record is 0600', () async {
+      await store.ensureDirectories();
+      await store.savePeer(testPeerRecord(deviceId: deviceId));
+
+      // The trigger first: the record is on disk and reads back as the peer it
+      // is, so an absent writer cannot pass the mode assertions below.
+      final file = peerFile(deviceId);
+      expect(await file.exists(), isTrue);
+      expect((await store.readPeer(deviceId))?.secret, 'peer-secret');
+
+      await expectPrivateMode(
+        Directory(root.path),
+        PrivateFileModes.directoryMode,
+      );
+      await expectPrivateMode(peersDir(), PrivateFileModes.directoryMode);
+      await expectPrivateMode(checkpointsDir(), PrivateFileModes.directoryMode);
+      await expectPrivateMode(
+        Directory('${root.path}${Platform.pathSeparator}blob-cache'),
+        PrivateFileModes.directoryMode,
+      );
+      await expectPrivateMode(file, PrivateFileModes.fileMode);
+    });
+
+    test('ensureDirectories repairs a record an earlier build wrote', () async {
+      // The state the exposure shipped in: a 0755 peers directory holding a
+      // 0644 record with a live bearer secret in it.
+      final id = testDeviceId(6);
+      await peersDir().create(recursive: true);
+      final file = peerFile(id);
+      await file.writeAsString(jsonEncode(rawRecord(id: id)));
+      await enforceMode(file, '0644');
+      await enforceMode(peersDir(), '0755');
+
+      // The trigger: this is a real, readable peer record before the repair.
+      expect((await store.readPeer(id))?.secret, 'peer-secret');
+
+      await store.ensureDirectories();
+
+      await expectPrivateMode(peersDir(), PrivateFileModes.directoryMode);
+      await expectPrivateMode(file, PrivateFileModes.fileMode);
+    });
+
+    test('a checkpoint is written 0600', () async {
+      await store.ensureDirectories();
+      final id = testDeviceId(7);
+
+      await store.saveCheckpoint(id, SyncCheckpoint.empty);
+
+      final file = File(
+        '${checkpointsDir().path}${Platform.pathSeparator}$id.json.gz',
+      );
+      expect(await file.exists(), isTrue, reason: 'the trigger');
+      expect(
+        (await store.loadCheckpoint(id)).conversations,
+        isEmpty,
+        reason: 'the gzip checkpoint parses back',
+      );
+      await expectPrivateMode(file, PrivateFileModes.fileMode);
+    });
   });
 }
 

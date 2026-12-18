@@ -1673,7 +1673,7 @@ void main() {
     expect(await a.store.findPeer(b.identity.deviceId), isNotNull);
   });
 
-  test('five wrong PINs close the pairing window', () async {
+  test('five wrong PINs close the pairing window, and a retry waits', () async {
     final a = _Side('a');
     final b = _Side('b');
     await a.start(root);
@@ -1682,21 +1682,84 @@ void main() {
 
     final pin = b.engine.openPairing();
     final wrong = pin == '000000' ? '111111' : '000000';
-    for (var attempt = 0; attempt < 5; attempt++) {
-      await expectLater(
-        pairSides(a, b, pin: wrong),
-        throwsA(isA<SyncClientException>()),
+    matcher() => throwsA(
+      isA<SyncClientException>().having(
+        (error) => error.message,
+        'message',
+        'invalid_pin',
+      ),
+    );
+    Future<void> dialWrong() =>
+        expectLater(pairSides(a, b, pin: wrong), matcher());
+
+    // Guess 1: counted, and it opens the throttle.
+    await dialWrong();
+    expect(b.engine.isPairingOpen, isTrue);
+    expect(
+      b.engine.isPairingThrottled,
+      isTrue,
+      reason: 'a wrong PIN costs the next attempt a delay',
+    );
+
+    // An immediate retry is refused by the throttle, and refused with the same
+    // 403 `invalid_pin` a wrong guess gets: the wire protocol does not grow a
+    // "too fast" code, because that would tell a guesser when it was being
+    // slowed down.
+    await dialWrong();
+    expect(b.engine.isPairingOpen, isTrue);
+    expect(
+      b.engine.isPairingThrottled,
+      isTrue,
+      reason: 'a refused retry does not spend the delay it ran into',
+    );
+
+    // A throttled attempt is not a guess: the window closes on the five that
+    // were. If the refused retry above had counted, this loop would reach five
+    // failures in four dials — so the count is what proves it did not.
+    var guesses = 1;
+    final waited = Stopwatch()..start();
+    while (b.engine.isPairingOpen) {
+      await waitUntil(
+        () async => !b.engine.isPairingThrottled,
+        what: 'the pairing throttle to expire after $guesses wrong guesses',
       );
-      expect(
-        b.engine.isPairingOpen,
-        attempt < 4,
-        reason: 'attempt ${attempt + 1}',
-      );
+      await dialWrong();
+      guesses++;
     }
-    // A fresh window resets the counter and mints a new PIN.
+    waited.stop();
+
+    expect(guesses, 5, reason: 'five wrong guesses are still what closes it');
+    // The four gaps this loop actually had to wait for are 500, 1000, 1500 and
+    // 2000 ms: the window cannot close sooner than that if the throttle exists.
+    expect(
+      waited.elapsed,
+      greaterThanOrEqualTo(const Duration(seconds: 4)),
+      reason: 'the throttle is a real delay, not a counter',
+    );
+    expect(b.engine.isPairingThrottled, isFalse);
+
+    // The sixth attempt still fails: the window is closed, so there is no PIN
+    // left to guess and the answer is the same refusal.
+    await dialWrong();
+    expect(b.engine.isPairingOpen, isFalse);
+
+    // A fresh window resets the counter, the throttle and mints a new PIN.
     final reopened = b.engine.openPairing();
+    expect(b.engine.isPairingThrottled, isFalse);
     await pairSides(a, b, pin: reopened);
     expect(await a.peer(b), isNotNull);
+  });
+
+  test('the pairing retry delay grows 500 ms per wrong guess, capped', () {
+    // The rule, apart from the clock: one wrong PIN costs half a second, every
+    // further one adds the same again, and the fifth closes the window (which
+    // is why the cap cannot bind in practice — it is here so raising that
+    // tolerance cannot turn a retry after a typo into an unbounded stall).
+    expect(SyncEngine.pairingRetryDelay(1), const Duration(milliseconds: 500));
+    expect(SyncEngine.pairingRetryDelay(2), const Duration(seconds: 1));
+    expect(SyncEngine.pairingRetryDelay(5), const Duration(milliseconds: 2500));
+    expect(SyncEngine.pairingRetryDelay(10), const Duration(seconds: 5));
+    expect(SyncEngine.pairingRetryDelay(1000), const Duration(seconds: 5));
   });
 
   test(

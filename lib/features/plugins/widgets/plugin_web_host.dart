@@ -179,7 +179,8 @@ class PluginWebHost extends StatefulWidget {
   });
 
   /// Called with the state so the app can request pages without holding the
-  /// widget itself: `key.currentState!.viewFor(id)`.
+  /// widget itself:
+  /// `key.currentState!.viewForInstance(PluginRuntimeKey.plugin(id))`.
   final void Function(PluginWebHostState state)? buildHost;
 
   /// Whether this build can mount a page at all. Null asks the one platform
@@ -416,10 +417,6 @@ class PluginWebHostState extends State<PluginWebHost> {
     setState(() => _panelFrame = frame);
   }
 
-  /// The page for [pluginId]'s default instance, mounting one if there is none.
-  Future<PluginWebView> viewFor(String pluginId) =>
-      viewForInstance(PluginRuntimeKey.plugin(pluginId));
-
   /// The page for one instance. A side-panel tab passes a key whose instanceId
   /// is its anchor; two keys of one plugin are two pages, not one.
   Future<PluginWebView> viewForInstance(PluginRuntimeKey key) async {
@@ -454,10 +451,6 @@ class PluginWebHostState extends State<PluginWebHost> {
       },
     );
   }
-
-  /// The default instance for [pluginId], dropped when its page died.
-  void unmount(String pluginId) =>
-      unmountInstance(PluginRuntimeKey.plugin(pluginId));
 
   /// Drops one page instance, leaving every other instance of the plugin alive.
   void unmountInstance(PluginRuntimeKey key) {

@@ -132,15 +132,23 @@
       return;
     }
 
-    // The line is this step's argument, stored beside the move by the tool; the
-    // result does not carry it. Reading it back here is what makes the page show
-    // words the model actually said.
+    // The line is this step's argument. The result names which entry of the
+    // store's log this call is (`step`) and does not carry the words; reading
+    // that exact entry — never the newest one — is what makes an older card show
+    // the line that call actually used.
+    var stepIndex = typeof p.step === 'number' && isFinite(p.step) ? p.step : null;
     var line = '';
-    try {
-      var game = await cuplivo.store('get', 'game.json');
-      if (game && typeof game.line === 'string') line = game.line;
-    } catch (error) {
-      line = '';
+    if (stepIndex !== null) {
+      try {
+        var game = await cuplivo.store('get', 'game.json');
+        var steps = game && game.steps;
+        if (steps && stepIndex >= 0 && stepIndex < steps.length &&
+            steps[stepIndex] && typeof steps[stepIndex].line === 'string') {
+          line = steps[stepIndex].line;
+        }
+      } catch (error) {
+        line = '';
+      }
     }
     var last = p.last && typeof p.last === 'object' ? p.last : null;
     var over = p.over === true;

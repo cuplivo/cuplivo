@@ -9,7 +9,7 @@
     "zh": "下一手黑白棋并打开棋盘：台词由模型给出，盘面与比分由规则算出来",
     "en": "Play the next Othello move and open the board: your line, the rules' score"
   },
-  "version": "0.2.1",
+  "version": "0.2.2",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",

@@ -5,6 +5,10 @@
 // the score is never stored — it is counted from the cells on every call, and
 // the page counts the cells it draws again. So no number in this file can
 // disagree with the board on screen.
+//
+// The line is the model's, not this file's: every call must carry `line`, it is
+// stored beside the step it belongs to, and the page reads it back from there.
+// A line invented here would be dialogue the model never said.
 
 var SIZE = 8;
 var FILES = 'abcdefgh';
@@ -118,7 +122,7 @@ async function loadGame() {
     turn: 'black',
     last: null,
     skipped: false,
-    line: '这步我压住了你的右翼。'
+    line: ''
   };
   await cuplivo.store('set', 'game.json', fresh);
   return fresh;
@@ -129,7 +133,7 @@ var gameReady = null;
 // One move: place the stone, flip the bracketed pieces, then decide who moves
 // next. A side with no legal move passes; when neither side has one, the game
 // is over and `turn` is empty.
-function play(game, index) {
+function play(game, index, line) {
   var flips = flipsFor(game.board, index, game.turn);
   if (!flips) return null;
   var mover = game.turn;
@@ -153,12 +157,14 @@ function play(game, index) {
     turn: turn,
     last: { move: nameOf(index), color: mover, flipped: flips.length },
     skipped: skipped,
-    line: game.line
+    line: line
   };
 }
 
 // What the model and the page see: the cells themselves, the score counted
-// from them, and the moves that are actually available.
+// from them, and the moves that are actually available. The line is not here —
+// it travels through the store to the page, so the tool result cannot put words
+// in the model's mouth.
 function viewOf(game) {
   var score = scoreOf(game.board);
   var over = game.turn === '';
@@ -171,8 +177,7 @@ function viewOf(game) {
     over: over,
     legal: over ? [] : legalMoves(game.board, game.turn),
     last: game.last,
-    skipped: !!game.skipped,
-    line: game.line
+    skipped: !!game.skipped
   };
 }
 
@@ -180,11 +185,22 @@ window.cuplivoTool = async function (name, args) {
   if (name !== 'board') {
     return { ok: false, error: 'unknown tool: ' + name };
   }
+  args = args || {};
+  var line = typeof args.line === 'string' ? args.line.replace(/^\s+|\s+$/g, '') : '';
+  if (!line) {
+    return {
+      ok: false,
+      error: '缺少「line」：这一步你要说的一句话（非空字符串）。'
+    };
+  }
   if (!gameReady) gameReady = loadGame();
   var game = await gameReady;
-  args = args || {};
   var move = args.move;
   if (move === undefined || move === null || move === '') {
+    // Looking only: the board does not move, but the line is still this step's.
+    game.line = line;
+    await cuplivo.store('set', 'game.json', game);
+    gameReady = Promise.resolve(game);
     return viewOf(game);
   }
   if (typeof move !== 'string') {
@@ -215,7 +231,7 @@ window.cuplivoTool = async function (name, args) {
         (game.turn === 'black' ? '黑方' : '白方') + '）。'
     };
   }
-  var played = play(game, index);
+  var played = play(game, index, line);
   if (!played) {
     return { ok: false, error: nameOf(index) + ' 不是合法着法。' };
   }

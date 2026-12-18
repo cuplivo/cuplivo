@@ -132,7 +132,16 @@
       return;
     }
 
-    var line = typeof p.line === 'string' ? p.line : '';
+    // The line is this step's argument, stored beside the move by the tool; the
+    // result does not carry it. Reading it back here is what makes the page show
+    // words the model actually said.
+    var line = '';
+    try {
+      var game = await cuplivo.store('get', 'game.json');
+      if (game && typeof game.line === 'string') line = game.line;
+    } catch (error) {
+      line = '';
+    }
     var last = p.last && typeof p.last === 'object' ? p.last : null;
     var over = p.over === true;
     var drawn = drawBoard(cells, last);
@@ -149,7 +158,7 @@
     } else {
       notes.push('开局：d4 / e5 白，e4 / d5 黑，黑先。');
     }
-    notes.push('比分是这里画出来的棋子数；盘面来自这次工具结果。');
+    notes.push('比分是这里画出来的棋子数；盘面来自这次工具结果，台词来自这一步的入参。');
 
     var turn = turnLabel(p.turn, over);
     var root = document.getElementById('root');

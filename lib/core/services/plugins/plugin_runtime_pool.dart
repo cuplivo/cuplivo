@@ -23,8 +23,10 @@ final class PluginRuntimeKey {
   /// A11d: a game is one conversation, not one tool call, so every call in the
   /// conversation opens (or pushes to) this same page. A second call focuses the
   /// tab instead of loading another copy of the board.
-  static PluginRuntimeKey conversation(String pluginId, String conversationId) =>
-      PluginRuntimeKey(pluginId: pluginId, instanceId: 'conv:$conversationId');
+  static PluginRuntimeKey conversation(
+    String pluginId,
+    String conversationId,
+  ) => PluginRuntimeKey(pluginId: pluginId, instanceId: 'conv:$conversationId');
 
   final String pluginId;
   final String instanceId;

@@ -31,13 +31,21 @@
     font-size:calc(7.5px * var(--scale));color:var(--sec);text-align:center;align-items:center}
   .board{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(8,1fr);
     gap:1px;background:#1c3d2c;border:2px solid #264b3a;border-radius:5px;padding:2px}
-  .sq{aspect-ratio:1;background:#2f6b4f;display:flex;align-items:center;justify-content:center}
+  .sq{aspect-ratio:1;background:#2f6b4f;display:flex;align-items:center;justify-content:center;
+    position:relative}
   .sq:nth-child(odd){background:#357553}
+  .sq.playable{cursor:pointer}
+  .sq.playable::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;
+    border:1px dashed rgba(255,255,255,.55)}
+  .sq.playable:hover::after{border-color:var(--warn);border-style:solid}
   .piece{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4);
     position:relative;z-index:1}
   .piece.black{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a);border:1px solid #05070a}
   .piece.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d8dde5 62%,#aab2be);border:1px solid #b8c0cb}
   .piece.just::after{content:"";position:absolute;inset:-3px;border:1.5px solid var(--warn);border-radius:50%}
+  .note{font-size:calc(11px * var(--scale));line-height:1.5;margin:10px 0 0;padding:8px 10px;
+    border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+  .note.err{border-color:var(--warn);color:var(--warn)}
   .foot{font-size:calc(10px * var(--scale));color:var(--sec);line-height:1.5;margin-top:10px}
   .missing{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--sec);
     font-size:calc(12px * var(--scale));line-height:1.6}
@@ -53,6 +61,33 @@
 <script>
 (function () {
   var FILES = 'abcdefgh';
+  var REASONS = {
+    conversation_missing: '这个会话已经不在了。',
+    not_a_tool_call: '这张卡片不属于任何工具调用。',
+    call_not_found: '找不到发起这个页面的工具调用。',
+    conversation_mismatch: '这次调用属于别的会话。',
+    no_chat_surface: '这个界面现在无法发起回复。',
+    conversation_busy: '正在生成回复，等它结束再落子。',
+    call_not_current: '这条消息不是当前版本。',
+    not_this_call: '这个邀请不属于这次调用。',
+    'that turn is already answered': '这一手已经交过了。',
+    call_finished_or_missing: '这次工具调用已经结束了。'
+  };
+
+  var state = {
+    board: null,
+    turn: '',
+    over: false,
+    last: null,
+    skipped: false,
+    step: null,
+    line: '',
+    invitation: '',
+    busy: false,
+    locked: false,
+    message: '',
+    error: false
+  };
 
   function esc(v) {
     return String(v).replace(/[&<>"']/g, function (c) {
@@ -71,7 +106,6 @@
     return '';
   }
 
-  // The labels and the board share one order: index 0 is a1, at the top left.
   function shell(body) {
     var cols = [];
     var rows = [];
@@ -89,26 +123,179 @@
 
   // The cells are the only source of the score: the numbers under the board are
   // counted while the pieces are drawn, so they always describe what is there.
-  function drawBoard(cells, last) {
+  // A square is playable when the entry's own rule says the move is legal — the
+  // page does not keep a second copy of the rule.
+  function drawBoard(cells, last, canPlay) {
     var squares = [];
     var black = 0;
     var white = 0;
     for (var i = 0; i < 64; i++) {
       var cell = cells[i];
       var piece = '';
+      var playable = '';
       if (cell === 'black' || cell === 'white') {
         if (cell === 'black') black++;
         else white++;
         var just = last && last.move === nameOf(i) ? ' just' : '';
         piece = '<i class="piece ' + cell + just + '"></i>';
+      } else if (canPlay && typeof flipsFor === 'function' &&
+                 flipsFor(cells, i, state.turn)) {
+        playable = ' playable';
       }
-      squares.push('<div class="sq">' + piece + '</div>');
+      squares.push('<div class="sq' + playable + '" data-square="' + i + '">' +
+        piece + '</div>');
     }
     return {
       html: '<div class="board">' + squares.join('') + '</div>',
       black: black,
       white: white
     };
+  }
+
+  function render() {
+    var root = document.getElementById('root');
+    var canPlay = !!state.invitation && !state.over && !state.busy && !state.locked;
+    var drawn = drawBoard(state.board, state.last, canPlay);
+
+    var notes = [];
+    if (state.over) {
+      if (drawn.black === drawn.white) notes.push('终局，双方同分。');
+      else notes.push('终局，' + (drawn.black > drawn.white ? '黑方' : '白方') + '胜。');
+    } else if (state.last && typeof state.last.move === 'string' && state.last.move) {
+      notes.push('本步 ' + esc(state.last.move) + '（' +
+        (state.last.color === 'black' ? '黑' : '白') + '），翻 ' +
+        Number(state.last.flipped || 0) + ' 子。');
+      if (state.skipped) notes.push('对方无子可下，跳过一手。');
+    } else {
+      notes.push('开局：d4 / e5 白，e4 / d5 黑，黑先。');
+    }
+    notes.push('比分是这里画出来的棋子数；盘面来自这次工具结果，台词来自这一步的入参。');
+
+    var turn = turnLabel(state.turn, state.over);
+    root.innerHTML =
+      '<p class="eyebrow">黑白棋 · 工具结果</p>' +
+      '<h1 class="title">这一局</h1>' +
+      (state.line ? '<p class="line">“' + esc(state.line) + '”</p>' : '') +
+      '<div class="meta"><span>黑 ' + drawn.black + '</span><span>·</span>' +
+      '<span>白 ' + drawn.white + '</span>' +
+      (turn ? '<span class="turn">' + esc(turn) + '</span>' : '') +
+      '</div>' +
+      shell(drawn.html) +
+      (state.message
+        ? '<p class="note' + (state.error ? ' err' : '') + '">' + esc(state.message) + '</p>'
+        : '') +
+      '<p class="foot">' + notes.join('') + '</p>';
+
+    var board = root.querySelector('.board');
+    if (board && canPlay) {
+      board.addEventListener('click', function (event) {
+        var square = event.target.closest
+          ? event.target.closest('[data-square]')
+          : null;
+        if (!square || !square.classList.contains('playable')) return;
+        submitMove(parseInt(square.getAttribute('data-square'), 10));
+      });
+    }
+  }
+
+  function sameJson(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  async function submitMove(index) {
+    if (state.busy || state.locked || !state.invitation) return;
+    if (typeof flipsFor !== 'function' || typeof play !== 'function' ||
+        typeof withStep !== 'function' || typeof viewOf !== 'function') {
+      state.message = '规则代码没有加载，不能落子。';
+      state.error = true;
+      render();
+      return;
+    }
+    state.busy = true;
+    state.message = '';
+    state.error = false;
+    render();
+
+    var before = null;
+    var next = null;
+    try {
+      // The plugin's own game state carries the steps log; the card's params
+      // carry the board this page is showing. The step this page resolves its
+      // line from is the card's, not the newest one in the store.
+      before = await cuplivo.store('get', 'game.json');
+      var steps = before && Array.isArray(before.steps) ? before.steps : [];
+      var game = {
+        version: 3,
+        board: state.board.slice(),
+        turn: state.turn,
+        last: state.last,
+        skipped: state.skipped,
+        steps: steps
+      };
+      // `play`, `withStep` and `viewOf` belong to the entry, which shares this
+      // document, so the page clicks with the same rule the tool uses instead
+      // of keeping a second copy of it.
+      var moved = play(game, index);
+      if (!moved) {
+        throw new Error('这一步不合法。');
+      }
+      // The user's step has no model line, so its entry stays empty and the
+      // next card shows no quote for it.
+      next = withStep(moved, '', moved.last.move);
+      // Write first, submit second: the page's own state must not move on
+      // without the step it just showed being the one on disk.
+      await cuplivo.store('set', 'game.json', next);
+      var answer = await cuplivo.submit({
+        invitation: state.invitation,
+        result: viewOf(next)
+      });
+      if (answer && answer.accepted && answer.duplicate) {
+        await restore(before, next);
+        state.message = '这一手之前已经交过了，盘面没有写回。';
+        state.error = false;
+        state.busy = false;
+        render();
+        return;
+      }
+      if (!answer || !answer.accepted) {
+        throw new Error('submit was not accepted');
+      }
+      state.board = next.board;
+      state.turn = next.turn;
+      state.over = next.turn === '';
+      state.last = next.last;
+      state.skipped = next.skipped;
+      state.step = viewOf(next).step;
+      if (typeof answer.invitation === 'string' && answer.invitation) {
+        state.invitation = answer.invitation;
+      }
+      state.locked = true;
+      state.message = '这一手已回到对话，等模型回应；下一步在新卡片里。';
+      state.error = false;
+    } catch (error) {
+      // Only undo our own write: if something else wrote in between, that is
+      // the newer truth and must not be thrown away.
+      if (next) await restore(before, next);
+      var reason = error && error.message ? String(error.message) : String(error);
+      state.message = REASONS[reason] || ('没有写回去：' + reason);
+      state.error = true;
+    }
+    state.busy = false;
+    render();
+  }
+
+  // Put the previous document back, but only while the one on disk is still the
+  // one this page wrote.
+  async function restore(before, written) {
+    try {
+      var now = await cuplivo.store('get', 'game.json');
+      if (before && sameJson(now, written)) {
+        await cuplivo.store('set', 'game.json', before);
+      }
+    } catch (error) {
+      // A store that cannot be read back is the host's to report; the page
+      // still shows why the step was not taken.
+    }
   }
 
   (async function () {
@@ -132,54 +319,38 @@
       return;
     }
 
+    state.board = cells.slice();
+    state.turn = typeof p.turn === 'string' ? p.turn : '';
+    state.over = p.over === true;
+    state.last = p.last && typeof p.last === 'object' ? p.last : null;
+    state.skipped = p.skipped === true;
+    state.step = typeof p.step === 'number' && isFinite(p.step) ? p.step : null;
+    state.invitation = typeof ctx.invitation === 'string' ? ctx.invitation : '';
+
     // The line is this step's argument. The result names which entry of the
     // store's log this call is (`step`) and does not carry the words; reading
     // that exact entry — never the newest one — is what makes an older card show
     // the line that call actually used.
-    var stepIndex = typeof p.step === 'number' && isFinite(p.step) ? p.step : null;
-    var line = '';
-    if (stepIndex !== null) {
+    if (state.step !== null) {
       try {
         var game = await cuplivo.store('get', 'game.json');
         var steps = game && game.steps;
-        if (steps && stepIndex >= 0 && stepIndex < steps.length &&
-            steps[stepIndex] && typeof steps[stepIndex].line === 'string') {
-          line = steps[stepIndex].line;
+        if (steps && state.step >= 0 && state.step < steps.length &&
+            steps[state.step] && typeof steps[state.step].line === 'string') {
+          state.line = steps[state.step].line;
         }
       } catch (error) {
-        line = '';
+        state.line = '';
       }
     }
-    var last = p.last && typeof p.last === 'object' ? p.last : null;
-    var over = p.over === true;
-    var drawn = drawBoard(cells, last);
 
-    var notes = [];
-    if (over) {
-      if (drawn.black === drawn.white) notes.push('终局，双方同分。');
-      else notes.push('终局，' + (drawn.black > drawn.white ? '黑方' : '白方') + '胜。');
-    } else if (last && typeof last.move === 'string' && last.move) {
-      notes.push('本步 ' + esc(last.move) + '（' +
-        (last.color === 'black' ? '黑' : '白') + '），翻 ' +
-        Number(last.flipped || 0) + ' 子。');
-      if (p.skipped) notes.push('对方无子可下，跳过一手。');
-    } else {
-      notes.push('开局：d4 / e5 白，e4 / d5 黑，黑先。');
+    if (!state.invitation) {
+      // An older card (or a panel opened without a call) has nowhere to send a
+      // step, so it is read-only and says why.
+      state.message = '这张卡片没有可回传的邀请（旧结果），只能看。';
+      state.error = false;
     }
-    notes.push('比分是这里画出来的棋子数；盘面来自这次工具结果，台词来自这一步的入参。');
-
-    var turn = turnLabel(p.turn, over);
-    var root = document.getElementById('root');
-    root.innerHTML =
-      '<p class="eyebrow">黑白棋 · 工具结果</p>' +
-      '<h1 class="title">这一局</h1>' +
-      (line ? '<p class="line">“' + esc(line) + '”</p>' : '') +
-      '<div class="meta"><span>黑 ' + drawn.black + '</span><span>·</span>' +
-      '<span>白 ' + drawn.white + '</span>' +
-      (turn ? '<span class="turn">' + esc(turn) + '</span>' : '') +
-      '</div>' +
-      shell(drawn.html) +
-      '<p class="foot">' + notes.join('') + '</p>';
+    render();
   })().catch(function (error) {
     var el = document.getElementById('waiting');
     if (el) el.textContent = '读不到这次工具结果：' + String(error);

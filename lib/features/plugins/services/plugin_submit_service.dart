@@ -4,19 +4,27 @@ import '../../../core/models/chat_message.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/models/message_part.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_page_context.dart';
 import '../widgets/plugin_tool_context.dart';
 
 /// What one `cuplivo.submit` may write, and the order it is checked in.
 ///
-/// A11c's contract has two halves and no third:
+/// The contract has two halves and no third:
 ///
-/// - **the address is the instance.** The host already knows which tool call
-///   opened the page; the payload never carries a call id or a conversation id,
-///   so a page cannot name someone else's message.
-/// - **the evidence is the invitation.** `callId#turn` is stamped into the tool
-///   result when it is written, handed to the page, and spent once. A second
-///   submission of the same turn is a `duplicate` answer, not a second write.
+/// - **the address is in the invitation.** The payload never carries a call id
+///   or a conversation id: the call id comes from `callId#turn`, which the host
+///   stamped into the tool result, and the conversation comes from the page's
+///   own context.
+/// - **the evidence is the turn.** A submission is accepted only for the turn
+///   the result currently records; answering it again is a `duplicate`, a turn
+///   that has not arrived is refused.
+///
+/// A11d widened one thing: the page is the conversation's, not one call's, so
+/// the invitation may name *any* call in this conversation instead of the call
+/// that opened the page. Nothing else widened — the call must still be in this
+/// conversation, its tool must belong to this plugin, and its turn must be the
+/// current one.
 ///
 /// Every check runs before anything is written. A write we cannot follow with a
 /// reply would leave a step the model never saw, and a write into the wrong
@@ -56,6 +64,7 @@ class PluginSubmitService {
   /// The answer the page gets: `{ok: true, result: {...}}` or
   /// `{ok: false, error: '<code>'}`.
   Future<Map<String, Object?>> submit({
+    required String pluginId,
     required PluginPageContext context,
     required String invitation,
     required Map<String, Object?> result,
@@ -63,8 +72,9 @@ class PluginSubmitService {
     final conversation = chat.getConversation(context.conversationId);
     if (conversation == null) return _refuse('conversation_missing');
 
-    final callId = context.callId;
-    if (callId == null || callId.isEmpty) return _refuse('not_a_tool_call');
+    final asked = _parseInvitation(invitation);
+    if (asked == null) return _refuse('not_this_call');
+    final callId = asked.callId;
 
     final message = await (findMessage ?? findCall)(
       context.conversationId,
@@ -87,12 +97,14 @@ class PluginSubmitService {
     if (part == null) return _refuse('call_not_found');
     final payload = _decode(part.payloadJson);
     if (payload == null) return _refuse('call_not_found');
+    // The page may answer a call of its own conversation, never a sibling
+    // plugin's in the same conversation.
+    final functionName = payload['name']?.toString() ?? '';
+    if (!functionName.startsWith(pluginToolFamily(pluginId))) {
+      return _refuse('not_this_plugin');
+    }
 
     final turn = turnOf(part);
-    final asked = _parseInvitation(invitation);
-    if (asked == null || asked.callId != callId) {
-      return _refuse('not_this_call');
-    }
     if (asked.turn != turn) {
       // A turn that was already answered is not an error the user caused; the
       // page is told so and does not repaint as if it had come from the model.

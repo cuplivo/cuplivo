@@ -139,7 +139,10 @@ function normalize(stored) {
     turn: stored.turn,
     last: stored.last && typeof stored.last === 'object' ? stored.last : null,
     skipped: stored.skipped === true,
-    steps: isSteps(stored.steps) ? stored.steps : []
+    steps: isSteps(stored.steps) ? stored.steps : [],
+    // A11d: whose move the game is waiting for. True means the model has just
+    // played and only the user may move now.
+    pendingUser: stored.pendingUser === true
   };
 }
 
@@ -155,13 +158,12 @@ async function loadGame() {
     turn: 'black',
     last: null,
     skipped: false,
-    steps: []
+    steps: [],
+    pendingUser: false
   };
   await cuplivo.store('set', 'game.json', fresh);
   return fresh;
 }
-
-var gameReady = null;
 
 // The same game with one more step. The steps array is copied rather than
 // appended to, so the document the handler is caching and the one a caller
@@ -175,7 +177,8 @@ function withStep(game, line, move) {
     turn: game.turn,
     last: game.last,
     skipped: game.skipped,
-    steps: steps
+    steps: steps,
+    pendingUser: game.pendingUser === true
   };
 }
 
@@ -206,7 +209,8 @@ function play(game, index) {
     turn: turn,
     last: { move: nameOf(index), color: mover, flipped: flips.length },
     skipped: skipped,
-    steps: game.steps
+    steps: game.steps,
+    pendingUser: game.pendingUser === true
   };
 }
 
@@ -228,7 +232,8 @@ function viewOf(game) {
     legal: over ? [] : legalMoves(game.board, game.turn),
     last: game.last,
     skipped: !!game.skipped,
-    step: game.steps.length - 1
+    step: game.steps.length - 1,
+    pendingUser: game.pendingUser === true
   };
 }
 
@@ -244,14 +249,15 @@ window.cuplivoTool = async function (name, args) {
       error: '缺少「line」：这一步你要说的一句话（非空字符串）。'
     };
   }
-  if (!gameReady) gameReady = loadGame();
-  var game = await gameReady;
+  // Read the document on every call: the page writes the same file when the
+  // user moves, and a cached copy here would keep refusing that move as
+  // "waiting for the user" long after the user made it.
+  var game = await loadGame();
   var move = args.move;
   if (move === undefined || move === null || move === '') {
     // Looking only: the board does not move, but the line is still this step's.
     var looked = withStep(game, line, null);
     await cuplivo.store('set', 'game.json', looked);
-    gameReady = Promise.resolve(looked);
     return viewOf(looked);
   }
   if (typeof move !== 'string') {
@@ -272,6 +278,15 @@ window.cuplivoTool = async function (name, args) {
         '），不再接受着法。'
     };
   }
+  if (game.pendingUser) {
+    // A11d, one move per turn: after the model plays, the next move is the
+    // user's, taken on the page. A second move in the same generation would be
+    // the model playing against itself.
+    return {
+      ok: false,
+      error: 'waiting for the user\'s move: the page has to play this turn.'
+    };
+  }
   if (game.board[index] !== '') {
     return { ok: false, error: nameOf(index) + ' 上已经有棋子了。' };
   }
@@ -287,7 +302,8 @@ window.cuplivoTool = async function (name, args) {
     return { ok: false, error: nameOf(index) + ' 不是合法着法。' };
   }
   var stepped = withStep(played, line, nameOf(index));
+  // The model just moved: the game is now waiting for the user's move.
+  stepped.pendingUser = true;
   await cuplivo.store('set', 'game.json', stepped);
-  gameReady = Promise.resolve(stepped);
   return viewOf(stepped);
 };

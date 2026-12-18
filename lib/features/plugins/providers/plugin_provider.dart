@@ -176,6 +176,7 @@ class PluginProvider extends ChangeNotifier {
   /// write and its follow-up reply live in the chat layer, so this is injected
   /// from `main.dart` and forwarded to every page's gate.
   final Future<Map<String, Object?>> Function(
+    String pluginId,
     PluginPageContext context,
     String invitation,
     Map<String, Object?> result,
@@ -273,6 +274,29 @@ class PluginProvider extends ChangeNotifier {
       );
     }
     return client.invokeTool(key, toolName, args);
+  }
+
+  /// Hands a tool result to the page this conversation already shows (A11d).
+  ///
+  /// One page per conversation, so a second call repaints the first page instead
+  /// of opening a second one. False when no page is open; the next tab open
+  /// loads the newest result from the card it came from.
+  Future<bool> pushResult({
+    required String pluginId,
+    required String conversationId,
+    required String callId,
+    required String invitation,
+    required Map<String, Object?> params,
+  }) async {
+    final client = _client;
+    if (client == null) return false;
+    return client.pushResult(
+      PluginRuntimeKey.conversation(pluginId, conversationId),
+      conversationId: conversationId,
+      callId: callId,
+      invitation: invitation,
+      params: params,
+    );
   }
 
   /// The host, prepared — a slot that renders on first tap cannot wait for

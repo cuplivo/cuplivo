@@ -98,6 +98,7 @@ class PluginCapabilityGate {
   /// without a chat database. Null means this surface cannot write, which the
   /// page sees as a refusal rather than as a silent success.
   final Future<Map<String, Object?>> Function(
+    String pluginId,
     PluginPageContext context,
     String invitation,
     Map<String, Object?> result,
@@ -265,6 +266,7 @@ class PluginCapabilityGate {
         };
       }
       return handler(
+        pluginId,
         context,
         invitation.trim(),
         Map<String, Object?>.from(result),

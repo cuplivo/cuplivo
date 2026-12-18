@@ -150,7 +150,13 @@ void main() {
     );
     authenticate(request);
     request.headers.contentType = ContentType.json;
-    request.write(jsonEncode({'ws': 'w1', 'path': 'a.txt'}));
+    request.write(
+      jsonEncode({
+        'kind': SyncFileRootKind.workspace.wire,
+        'root': 'w1',
+        'path': 'a.txt',
+      }),
+    );
     return request.close();
   }
 
@@ -761,6 +767,10 @@ void main() {
     );
     authenticate(request);
     request.headers.set(
+      SyncServer.fileKindHeader,
+      SyncFileRootKind.workspace.wire,
+    );
+    request.headers.set(
       SyncServer.fileRootHeader,
       base64Url.encode(utf8.encode('w1')),
     );
@@ -1052,9 +1062,10 @@ class _RecordingHandler implements SyncServerHandler {
   }
 
   @override
-  Future<File?> handleFetchWorkspaceFile(
+  Future<File?> handleFetchFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required SyncAdmission admission,
   }) async {
@@ -1090,9 +1101,10 @@ class _RecordingHandler implements SyncServerHandler {
   Object? bodyError;
 
   @override
-  Future<bool> handlePutWorkspaceFile(
+  Future<bool> handlePutFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required int size,
     required Stream<List<int>> body,

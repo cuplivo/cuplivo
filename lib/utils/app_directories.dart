@@ -195,11 +195,35 @@ class AppDirectories {
   }
 
   /// Session root for a conversation, with `attachments/` and `outputs/`.
+  ///
+  /// Throws for an id that is not a single safe path segment. The id names a
+  /// conversation here, but it also arrives from the wire (sync) and from a
+  /// backup, and `..` would name a directory *outside* the sessions tree — which
+  /// the file plane would then index, advertise to the peer and write into.
+  /// Every caller that resolves one from a peer's id goes through the local
+  /// conversation that owns it first; this is the last gate before the path.
   static Future<Directory> sessionDir(String conversationId) async {
+    if (!isSafePathSegment(conversationId)) {
+      throw ArgumentError.value(
+        conversationId,
+        'conversationId',
+        'not a single safe path segment',
+      );
+    }
     final dir = await _ensurePath('sessions/$conversationId');
     await Directory('${dir.path}/attachments').create(recursive: true);
     await Directory('${dir.path}/outputs').create(recursive: true);
     return dir;
+  }
+
+  /// The files one conversation's tools produced:
+  /// `<appData>/sessions/<fileSessionId>/outputs`.
+  ///
+  /// The directory a `kelivo://chat/outputs/<rel>` link resolves to, and the
+  /// root the sync file plane moves. Same segment gate as [sessionDir].
+  static Future<Directory> sessionOutputsDir(String fileSessionId) async {
+    final session = await sessionDir(fileSessionId);
+    return Directory(p.join(session.path, 'outputs'));
   }
 
   /// Skill body directory: `<appData>/skills/<id>`.

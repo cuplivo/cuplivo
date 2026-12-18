@@ -20819,6 +20819,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count 个会话输出文件';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count 个会话输出文件未能写入';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n 条本地记录被对端更新的版本覆盖（可在回收站恢复）';
   }
@@ -42519,6 +42529,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '已保留 $count 个工作区文件夹（开关已关闭）';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count 个会话输出文件';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count 个会话输出文件未能写入';
   }
 
   @override
@@ -64348,6 +64368,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '已保留 $count 個工作區資料夾（開關已關閉）';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count 個工作階段輸出檔案';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count 個工作階段輸出檔案未能寫入';
   }
 
   @override

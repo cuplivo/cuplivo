@@ -22592,6 +22592,16 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count файлов вывода сеанса';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count файлов вывода сеанса не удалось применить';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return 'Заменено более новыми записями с другого устройства: $n (можно вернуть в корзине)';
   }

@@ -357,6 +357,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// walk and the device-local switch), and the engine reads the same plane
   /// during a session.
   SyncFilePlane? _workspaceContent;
+  SyncFilePlane? _sessionOutputsContent;
 
   /// Single-flight setup and single-flight listening, for the two reasons a
   /// caller may repeat either: a resume and a panel opening both repair a
@@ -597,6 +598,20 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         store: store,
         recycle: _recycle,
       );
+      // A conversation's outputs ride the same plane (#1160). The roots are its
+      // file sessions — the conversation itself, or a subagent's parent — and
+      // every one is resolved through a *local* conversation: a root id off the
+      // wire never becomes a path on its own.
+      _sessionOutputsContent ??= SyncFilePlane(
+        source: SessionOutputFileRootSource(
+          owners: _repository.syncFileSessionOwners,
+          owns: _repository.syncOwnsFileSession,
+          sessionsRoot: AppDirectories.getSessionsDirectory,
+          sessionRoot: AppDirectories.sessionDir,
+        ),
+        store: store,
+        recycle: _recycle,
+      );
       _service = _serviceFactory(directory);
       _initialized = true;
     } catch (error) {
@@ -778,6 +793,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final identity = _identity;
     final store = _store;
     final workspaceContent = _workspaceContent;
+    final sessionOutputs = _sessionOutputsContent;
     if (identity == null || store == null || workspaceContent == null) {
       throw StateError('sync is not set up');
     }
@@ -787,6 +803,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       dataPlane: await _dataPlaneFor(
         store: store,
         workspaceContent: workspaceContent,
+        sessionOutputs: sessionOutputs,
       ),
       transport: service.transport,
       // Session records: the log viewer's sync tab reads what this writes. Every
@@ -809,6 +826,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<SyncDataPlane> _dataPlaneFor({
     required SyncStore store,
     required SyncFilePlane workspaceContent,
+    required SyncFilePlane? sessionOutputs,
   }) async {
     final recycle = _recycle;
     return SyncDataPlane(
@@ -835,9 +853,14 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         },
       ),
       // Every file root this build has a plane for: the managed workspace
-      // folders today (slice 18), the one root kind the file plane serves. The
-      // root resolver is the same one the workspace provider hands the tools.
-      filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+      // folders (slice 18) and each conversation's outputs (#1160). The root
+      // resolvers are the same ones the workspace provider and the chat links
+      // use, so a file that lands here is one the app can open.
+      filePlanes: {
+        SyncFileRootKind.workspace: workspaceContent,
+        if (sessionOutputs != null)
+          SyncFileRootKind.sessionOutputs: sessionOutputs,
+      },
       // A skill record a peer deletes takes its body into the bin with it.
       recycle: recycle,
     );

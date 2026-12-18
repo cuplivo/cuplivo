@@ -56,36 +56,37 @@ abstract class SyncServerHandler {
     required SyncAdmission admission,
   });
 
-  /// The local file backing one `(workspace, path)` this device advertised in
+  /// The local file backing one `(kind, root, path)` this device advertised in
   /// its file table for that peer, or null when it did not advertise it — or
   /// advertised a version the file is no longer.
   ///
   /// Same rule as [handleFetchBlob]: the request names something, it never
-  /// supplies a path. The handler resolves the pair through the set it walked
+  /// supplies a path. The handler resolves the triple through the set it walked
   /// and published itself, so a crafted path cannot reach a file outside the
-  /// workspace (slice 18).
-  Future<File?> handleFetchWorkspaceFile(
+  /// root (slice 18).
+  Future<File?> handleFetchFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required SyncAdmission admission,
   });
 
-  /// Receives one workspace file this device asked the caller to push, as the
-  /// raw request body (slice 23).
+  /// Receives one file this device asked the caller to push, as the raw request
+  /// body (slice 23).
   ///
-  /// [size] is the body's declared length and [mtimeMs] the advertised
-  /// version's stamp. The handler accepts the pair only when this session asked
-  /// for exactly that version — the request set the push beat built is the
-  /// write authorization, and it can only name files the caller itself
-  /// advertised. Returns whether the file landed.
+  /// [size] is the body's declared length. The handler accepts the triple only
+  /// when this session asked for exactly that version — the request set the push
+  /// beat built is the write authorization, and it can only name files the
+  /// caller itself advertised. Returns whether the file landed.
   ///
   /// A refusal reads the body out to [size] before answering instead of
   /// closing on the peer mid-write: the peer has spent the send either way, and
   /// what it gets back is a status it can log rather than a connection reset.
-  Future<bool> handlePutWorkspaceFile(
+  Future<bool> handlePutFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required int size,
     required Stream<List<int>> body,
@@ -626,20 +627,25 @@ class SyncServer {
   /// Path prefix of the blob route: `/sync/blob/<sha256>`.
   static const blobPathPrefix = '/sync/blob/';
 
-  /// The file route: one advertised `(root, relative path)` per request,
+  /// The file route: one advertised `(kind, root, relative path)` per request,
   /// streamed back as bytes. A POST rather than a GET because the request has a
-  /// body (the pair) and a path that must not be squeezed into a URL: a file path
-  /// holds spaces, `#`, `%` and non-ASCII, and every one of them would be an
-  /// encoding question on one side and a decoding bug on the other.
-  static const String filePath = '/sync/wsfile';
+  /// body (the triple) and a path that must not be squeezed into a URL: a file
+  /// path holds spaces, `#`, `%` and non-ASCII, and every one of them would be
+  /// an encoding question on one side and a decoding bug on the other.
+  ///
+  /// One route for every root kind, with the kind in the body: the two roots
+  /// move bytes identically, and a second route would be a second place for the
+  /// landing rules to drift.
+  static const String filePath = '/sync/file';
 
   /// The push direction of the same route (slice 23): the initiator streams the
-  /// bytes of one file this device asked for. The pair travels base64url in
-  /// headers — a file path holds spaces, `#`, `%` and non-ASCII, and base64 is
-  /// the one form that needs no encoding decision on either side — and the body
-  /// is the raw file, so a large one streams through instead of being buffered
-  /// as JSON.
-  static const String fileRootHeader = 'x-sync-workspace';
+  /// bytes of one file this device asked for. The triple travels in headers —
+  /// base64url for the two ids and the path, whose spaces, `#`, `%` and
+  /// non-ASCII would each be an encoding question in a header — and the body is
+  /// the raw file, so a large one streams through instead of being buffered as
+  /// JSON.
+  static const String fileKindHeader = 'x-sync-file-kind';
+  static const String fileRootHeader = 'x-sync-root';
   static const String fileRelPathHeader = 'x-sync-path';
 
   /// The push direction of the blob route (slice 24). The hash travels in the
@@ -835,11 +841,11 @@ class SyncServer {
     );
   }
 
-  /// One workspace file, in either direction.
+  /// One file, in either direction.
   ///
-  /// `POST` streams back a file this device advertised to the caller. The pair
+  /// `POST` streams back a file this device advertised to the caller. The triple
   /// is resolved by the handler against the table it walked and published; a
-  /// pair it did not advertise — including one whose file changed since the
+  /// triple it did not advertise — including one whose file changed since the
   /// walk — is answered 404, which the caller counts as an unapplied file and
   /// retries next session.
   ///
@@ -863,25 +869,28 @@ class SyncServer {
     final body = await _readJson(
       request,
       admission,
-      maxBytes: _workspaceFileMaxBodyBytes,
+      maxBytes: _fileMaxBodyBytes,
     );
     if (body == null) {
       _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_json'});
       return;
     }
-    final workspaceId = body['ws'];
+    final kind = SyncFileRootKind.tryParse(body['kind']);
+    final rootId = body['root'];
     final relPath = body['path'];
-    if (workspaceId is! String ||
-        workspaceId.isEmpty ||
+    if (kind == null ||
+        rootId is! String ||
+        rootId.isEmpty ||
         relPath is! String ||
         relPath.isEmpty) {
       _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_request'});
       return;
     }
     final file = await admission.io(
-      () => handler.handleFetchWorkspaceFile(
+      () => handler.handleFetchFile(
         peerDeviceId,
-        workspaceId,
+        kind,
+        rootId,
         relPath,
         admission: admission,
       ),
@@ -894,9 +903,9 @@ class SyncServer {
     );
   }
 
-  /// Receives one pushed workspace file. The metadata is in the headers and the
-  /// bytes are the body, so nothing is buffered and the declared length is what
-  /// the handler checks the file against.
+  /// Receives one pushed file. The metadata is in the headers and the bytes are
+  /// the body, so nothing is buffered and the declared length is what the
+  /// handler checks the file against.
   Future<void> _receiveFile(
     HttpRequest request,
     String peerDeviceId,
@@ -909,11 +918,15 @@ class SyncServer {
       _safeRespond(request, HttpStatus.badRequest, {'error': 'unencoded_only'});
       return;
     }
-    final workspaceId = _decodedHeader(request, fileRootHeader);
+    final kind = SyncFileRootKind.tryParse(
+      request.headers.value(fileKindHeader),
+    );
+    final rootId = _decodedHeader(request, fileRootHeader);
     final relPath = _decodedHeader(request, fileRelPathHeader);
     final size = request.contentLength;
-    if (workspaceId == null ||
-        workspaceId.isEmpty ||
+    if (kind == null ||
+        rootId == null ||
+        rootId.isEmpty ||
         relPath == null ||
         relPath.isEmpty) {
       _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_request'});
@@ -927,9 +940,10 @@ class SyncServer {
       });
       return;
     }
-    final landed = await handler.handlePutWorkspaceFile(
+    final landed = await handler.handlePutFile(
       peerDeviceId,
-      workspaceId,
+      kind,
+      rootId,
       relPath,
       size: size,
       body: admission.ioStream(request),
@@ -1072,7 +1086,7 @@ class SyncServer {
 
   /// Cap on a workspace file request body: one workspace id and one relative
   /// path. A path can be long, but nothing legitimate here is a kilobyte.
-  static const int _workspaceFileMaxBodyBytes = 64 * 1024;
+  static const int _fileMaxBodyBytes = 64 * 1024;
 
   /// Reads and decodes one JSON object body. Null means the body was not a
   /// decodable JSON object (the caller answers 400). A body whose wire or

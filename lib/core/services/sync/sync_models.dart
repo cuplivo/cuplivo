@@ -127,7 +127,19 @@ import 'workspace_path_key.dart';
 /// instead, and would then plan every one of them `none` — a fresh device would
 /// keep its placeholders and never inherit the peer's providers — so this is
 /// refused at hello like every other shape change.
-const int kSyncProtocolVersion = 13;
+///
+/// v14: session outputs (#1160). The second file root kind rides the same plane
+/// as a workspace: `SyncHello` and `SyncDeltaBatch` gained `sessionFiles`, a
+/// table keyed by `Conversation.fileSessionId` with exactly the shape
+/// `workspaceFiles` has, and the file route became `/sync/file` with a `kind`
+/// discriminator so one route serves both roots.
+///
+/// A v13 peer would read a conversation's outputs as files nobody shares: it
+/// advertises no `sessionFiles`, this device plans nothing for them, and its
+/// `/sync/wsfile` route would answer a `kind`-carrying request as an unknown
+/// body — a whole file face silently never moving while both reports claimed
+/// success. Refused at hello like every other shape change.
+const int kSyncProtocolVersion = 14;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons
@@ -394,60 +406,102 @@ class SyncAgreedFile {
   }
 }
 
-/// One workspace's file table on the wire: relative path → version stamp.
+/// Which file root a plane moves files for.
 ///
-/// A workspace *absent* from a batch's table map is one this device does not
-/// share content for (turned off, over the caps, linked, or unknown here); a
-/// workspace present with an empty table is one this device shares and holds
-/// no files for. The two mean opposite things to the deletion rule — absence
-/// is "no opinion", emptiness is "nothing" — so the distinction is part of the
-/// shape rather than a convention.
+/// A root kind is a *wire* fact — the peer names it on the file route and each
+/// checkpoint keeps one table per kind — while everything that decides whether
+/// a file travels (the walk, the plan, the landing gates, the ledger, the caps)
+/// is the same implementation for every kind. Adding a kind is adding a root
+/// source and a wire table, never a second copy of the plan.
+enum SyncFileRootKind {
+  /// A managed workspace's `files/` directory.
+  workspace('workspace'),
+
+  /// One conversation's `sessions/<fileSessionId>/outputs/` directory — the
+  /// files its tools produced, which is what a `kelivo://chat/outputs/…` link
+  /// resolves to.
+  sessionOutputs('session-outputs');
+
+  const SyncFileRootKind(this.wire);
+
+  /// The name that travels on the wire, in the file route's `kind` field.
+  final String wire;
+
+  static SyncFileRootKind? tryParse(Object? raw) {
+    for (final kind in SyncFileRootKind.values) {
+      if (kind.wire == raw) return kind;
+    }
+    return null;
+  }
+}
+
+/// One root's file table on the wire: relative path → version stamp.
+///
+/// A root *absent* from a batch's table map is one this device does not share
+/// content for (turned off, over the caps, linked, unknown here, or — for a
+/// session — holding nothing the pairing ever agreed on); a root present with
+/// an empty table is one this device shares and holds no files for. The two
+/// mean opposite things to the deletion rule — absence is "no opinion",
+/// emptiness is "nothing" — so the distinction is part of the shape rather
+/// than a convention.
 typedef SyncWorkspaceFileTable = Map<String, WorkspaceFileStamp>;
 
-/// Every workspace's file table in one direction, by workspace id.
+/// Every root's file table in one direction, by root id: a workspace id for
+/// `workspaceFiles`, a `Conversation.fileSessionId` for `sessionFiles`.
 typedef SyncWorkspaceFileTables = Map<String, SyncWorkspaceFileTable>;
 
 /// One file a responder planned to fetch, could not land, and is asking the
 /// initiator to push instead (slice 23).
 ///
+/// [kind] and [rootId] name the root the file belongs to: the file route is one
+/// route for every root kind, and a request that did not say which would have
+/// to guess which plane may serve it.
+///
 /// [stamp] is the version the *initiator* advertised in its push, so a request
 /// can only ever name a version this device has already been offered — the
 /// request set is the write authorization on the receiving side, and the bytes
 /// that arrive must match the stamp that was asked for.
-class SyncWorkspaceFileRequest {
-  final String workspaceId;
+class SyncFileRequest {
+  final SyncFileRootKind kind;
+  final String rootId;
   final String relPath;
   final WorkspaceFileStamp stamp;
 
-  const SyncWorkspaceFileRequest({
-    required this.workspaceId,
+  const SyncFileRequest({
+    required this.kind,
+    required this.rootId,
     required this.relPath,
     required this.stamp,
   });
 
   Map<String, dynamic> toJson() => {
-    'ws': workspaceId,
+    'kind': kind.wire,
+    'root': rootId,
     'path': relPath,
     'stamp': stamp.toJson(),
   };
 
   /// Lenient, like every other peer-supplied shape: one malformed entry is
   /// dropped rather than failing the session, and a dropped one only means a
-  /// file stays owed to the next session.
-  static SyncWorkspaceFileRequest? tryParse(Object? raw) {
+  /// file stays owed to the next session. An unknown kind is malformed: no
+  /// plane here could act on it.
+  static SyncFileRequest? tryParse(Object? raw) {
     if (raw is! Map) return null;
-    final workspaceId = raw['ws'];
+    final kind = SyncFileRootKind.tryParse(raw['kind']);
+    final rootId = raw['root'];
     final relPath = raw['path'];
     final stamp = WorkspaceFileStamp.tryParse(raw['stamp']);
-    if (workspaceId is! String ||
-        workspaceId.isEmpty ||
+    if (kind == null ||
+        rootId is! String ||
+        rootId.isEmpty ||
         relPath is! String ||
         relPath.isEmpty ||
         stamp == null) {
       return null;
     }
-    return SyncWorkspaceFileRequest(
-      workspaceId: workspaceId,
+    return SyncFileRequest(
+      kind: kind,
+      rootId: rootId,
       relPath: relPath,
       stamp: stamp,
     );
@@ -579,6 +633,15 @@ class SyncHello {
   /// Absent from the JSON when empty, the same shape [localOnly] uses.
   final List<String> heldNotOffered;
 
+  /// Every conversation-outputs root this device shares content for, keyed by
+  /// `Conversation.fileSessionId` (#1160).
+  ///
+  /// The same table [SyncDeltaBatch.sessionFiles] carries, sent with the
+  /// manifest as well so a peer can answer "does this device share this root at
+  /// all" before any page of a push. Absence and emptiness mean what they mean
+  /// on the batch: no opinion, versus shared with no files.
+  final SyncWorkspaceFileTables sessionFiles;
+
   /// Conversations this device shared with the peer and no longer holds — a
   /// deletion the peer has not confirmed yet — with the digest *and the row
   /// clock* both sides last agreed on. A deletion is otherwise inferred from the
@@ -605,6 +668,7 @@ class SyncHello {
     this.epoch = 0,
     this.localOnly = const [],
     this.heldNotOffered = const [],
+    this.sessionFiles = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -625,6 +689,14 @@ class SyncHello {
     if (epoch != 0) 'epoch': epoch,
     if (localOnly.isNotEmpty) 'localOnly': localOnly,
     if (heldNotOffered.isNotEmpty) 'heldNotOffered': heldNotOffered,
+    if (sessionFiles.isNotEmpty)
+      'sessionFiles': {
+        for (final root in sessionFiles.entries)
+          root.key: {
+            for (final file in root.value.entries)
+              file.key: file.value.toJson(),
+          },
+      },
   };
 
   static SyncHello fromJson(Map<String, dynamic> json) => SyncHello(
@@ -658,6 +730,7 @@ class SyncHello {
       for (final key in (json['heldNotOffered'] as List? ?? const []))
         if (key is String && key.isNotEmpty) key,
     ],
+    sessionFiles: SyncDeltaBatch._fileTablesFromJson(json['sessionFiles']),
   );
 }
 
@@ -829,6 +902,16 @@ class SyncPeerReport {
   /// have.
   final int workspacesOmitted;
 
+  /// Conversation outputs (#1160) in either direction, the same three numbers
+  /// the workspace face has carried since slice 18: files this device landed or
+  /// pushed, files it wanted and could not apply, and files the peer asked for
+  /// that this session could not deliver. A separate face on the card because a
+  /// conversation's outputs and a workspace's files are different promises to
+  /// the user, even though one plane moves both.
+  final int sessionFiles;
+  final int sessionFilesMissing;
+  final int sessionFilesPushed;
+
   /// Files the peer asked for and this session could not deliver, split by kind.
   /// Owed, not lost: the peer keeps the entry unadvanced and asks again next
   /// session. Counted because a push that quietly did nothing used to be
@@ -892,6 +975,9 @@ class SyncPeerReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.sessionFiles = 0,
+    this.sessionFilesMissing = 0,
+    this.sessionFilesPushed = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.entityRowsLost = 0,
@@ -926,6 +1012,9 @@ class SyncPeerReport {
     'workspaceFilesMissing': workspaceFilesMissing,
     'workspaceFoldersKept': workspaceFoldersKept,
     'workspacesOmitted': workspacesOmitted,
+    if (sessionFiles > 0) 'sessionFiles': sessionFiles,
+    if (sessionFilesMissing > 0) 'sessionFilesMissing': sessionFilesMissing,
+    if (sessionFilesPushed > 0) 'sessionFilesPushed': sessionFilesPushed,
     if (workspacePushFailed > 0) 'workspacePushFailed': workspacePushFailed,
     if (blobsPushFailed > 0) 'blobsPushFailed': blobsPushFailed,
     'entityRowsLost': entityRowsLost,
@@ -962,6 +1051,9 @@ class SyncPeerReport {
         (json['workspaceFilesMissing'] as num?)?.toInt() ?? 0,
     workspaceFoldersKept: (json['workspaceFoldersKept'] as num?)?.toInt() ?? 0,
     workspacesOmitted: (json['workspacesOmitted'] as num?)?.toInt() ?? 0,
+    sessionFiles: (json['sessionFiles'] as num?)?.toInt() ?? 0,
+    sessionFilesMissing: (json['sessionFilesMissing'] as num?)?.toInt() ?? 0,
+    sessionFilesPushed: (json['sessionFilesPushed'] as num?)?.toInt() ?? 0,
     workspacePushFailed: (json['workspacePushFailed'] as num?)?.toInt() ?? 0,
     blobsPushFailed: (json['blobsPushFailed'] as num?)?.toInt() ?? 0,
     entityRowsLost: (json['entityRowsLost'] as num?)?.toInt() ?? 0,
@@ -1224,12 +1316,18 @@ class SyncDeltaBatch {
   /// skipped one of them would leave that direction's files unplanned.
   final SyncWorkspaceFileTables workspaceFiles;
 
+  /// Every conversation-outputs root this device shares content for (#1160),
+  /// keyed by `Conversation.fileSessionId`. The second root kind rides the same
+  /// beats as the first: one file plane moves both.
+  final SyncWorkspaceFileTables sessionFiles;
+
   const SyncDeltaBatch(
     this.subtrees, {
     this.business = const SyncBusinessPayload(),
     this.assets = const [],
     this.skillHashes = const {},
     this.workspaceFiles = const {},
+    this.sessionFiles = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -1239,6 +1337,12 @@ class SyncDeltaBatch {
     'skillHashes': skillHashes,
     'workspaceFiles': {
       for (final entry in workspaceFiles.entries)
+        entry.key: {
+          for (final file in entry.value.entries) file.key: file.value.toJson(),
+        },
+    },
+    'sessionFiles': {
+      for (final entry in sessionFiles.entries)
         entry.key: {
           for (final file in entry.value.entries) file.key: file.value.toJson(),
         },
@@ -1265,11 +1369,12 @@ class SyncDeltaBatch {
           entry.key.toString(): entry.value.toString(),
     },
     workspaceFiles: _fileTablesFromJson(json['workspaceFiles']),
+    sessionFiles: _fileTablesFromJson(json['sessionFiles']),
   );
 
-  /// Reads a batch's workspace tables. A table whose entries all fail to parse
+  /// Reads one message's file tables. A table whose entries all fail to parse
   /// stays present and empty rather than disappearing: "the peer shares this
-  /// workspace and has nothing that rides" and "the peer does not share it" are
+  /// root and has nothing that rides" and "the peer does not share it" are
   /// opposite statements to the deletion rule, and a dropped key would turn the
   /// first into the second.
   static SyncWorkspaceFileTables _fileTablesFromJson(Object? raw) {
@@ -1331,17 +1436,18 @@ class SyncApplyAck {
   /// falls back to the peer's manifest and re-offers the row instead.
   final Set<String> businessAccepted;
 
-  /// Workspace files the responder planned to fetch and could not land —
-  /// because it could not dial the initiator back, or because the transfer
-  /// failed. The initiator pushes exactly these before the fetch beat, so the
-  /// file moves over the one direction that is known to work (slice 23).
+  /// Files the responder planned to fetch and could not land — because it could
+  /// not dial the initiator back, or because the transfer failed. The initiator
+  /// pushes exactly these before the fetch beat, so the file moves over the one
+  /// direction that is known to work (slice 23).
   ///
-  /// Empty on every session where the reverse direction works, which is what
-  /// keeps the ordinary pair on the original path.
-  final List<SyncWorkspaceFileRequest> workspaceRequests;
+  /// Each entry names its root kind and root id, so one list serves every file
+  /// root. Empty on every session where the reverse direction works, which is
+  /// what keeps the ordinary pair on the original path.
+  final List<SyncFileRequest> fileRequests;
 
   /// Blobs the responder planned to fetch and could not land, for the same
-  /// reason and with the same shape as [workspaceRequests] (slice 24).
+  /// reason and with the same shape as [fileRequests] (slice 24).
   ///
   /// Each entry is one the *initiator itself* advertised in this session's
   /// manifest (or asked for in an earlier one), so the list is not a wish: it
@@ -1356,7 +1462,7 @@ class SyncApplyAck {
     this.businessDeferred = false,
     this.deferredSkills = const {},
     this.businessAccepted = const {},
-    this.workspaceRequests = const [],
+    this.fileRequests = const [],
     this.blobRequests = const [],
   });
 
@@ -1368,10 +1474,8 @@ class SyncApplyAck {
       'deferredSkills': deferredSkills.toList(growable: false),
     if (businessAccepted.isNotEmpty)
       'businessAccepted': businessAccepted.toList(growable: false),
-    if (workspaceRequests.isNotEmpty)
-      'workspaceRequests': [
-        for (final request in workspaceRequests) request.toJson(),
-      ],
+    if (fileRequests.isNotEmpty)
+      'fileRequests': [for (final request in fileRequests) request.toJson()],
     if (blobRequests.isNotEmpty)
       'blobRequests': [for (final entry in blobRequests) entry.toJson()],
   };
@@ -1392,17 +1496,17 @@ class SyncApplyAck {
       for (final key in (json['businessAccepted'] as List? ?? const []))
         key.toString(),
     },
-    workspaceRequests: _requestsFromJson(json['workspaceRequests']),
+    fileRequests: _requestsFromJson(json['fileRequests']),
     blobRequests: _blobRequestsFromJson(json['blobRequests']),
   );
 
   /// One malformed entry is dropped, not a session: a request that cannot be
   /// read is a file that stays owed and is asked for again next time.
-  static List<SyncWorkspaceFileRequest> _requestsFromJson(Object? raw) {
+  static List<SyncFileRequest> _requestsFromJson(Object? raw) {
     if (raw is! List) return const [];
-    final requests = <SyncWorkspaceFileRequest>[];
+    final requests = <SyncFileRequest>[];
     for (final entry in raw) {
-      final request = SyncWorkspaceFileRequest.tryParse(entry);
+      final request = SyncFileRequest.tryParse(entry);
       if (request != null) requests.add(request);
     }
     return requests;
@@ -1508,6 +1612,15 @@ class SyncCheckpoint {
   /// conservatively.
   final Map<String, Map<String, SyncAgreedFile>> workspaceFiles;
 
+  /// Per conversation-outputs root, the same ledger as [workspaceFiles], keyed
+  /// by `Conversation.fileSessionId` (#1160). One table per peer and per kind,
+  /// with one entry per file.
+  ///
+  /// A checkpoint written by a protocol-13 build has no such table, which reads
+  /// as "nothing was ever agreed" for every root: the first session offers each
+  /// local output as new, which is conservative in both directions.
+  final Map<String, Map<String, SyncAgreedFile>> sessionFiles;
+
   /// What this device still owes itself: conversations and the business face
   /// whose *apply* it deferred (a generation writing there, or a restore
   /// holding the write fence). Advertised in the next hello so the peer knows
@@ -1530,6 +1643,7 @@ class SyncCheckpoint {
     this.pendingBlobs = const {},
     this.skillHashes = const {},
     this.workspaceFiles = const {},
+    this.sessionFiles = const {},
     this.unappliedConversations = const [],
     this.unappliedBusiness = false,
     this.peerEpoch = 0,
@@ -1557,6 +1671,15 @@ class SyncCheckpoint {
           if (workspace.value.isNotEmpty)
             workspace.key: {
               for (final file in workspace.value.entries)
+                file.key: file.value.toJson(),
+            },
+      },
+    if (sessionFiles.isNotEmpty)
+      'sessionFiles': {
+        for (final root in sessionFiles.entries)
+          if (root.value.isNotEmpty)
+            root.key: {
+              for (final file in root.value.entries)
                 file.key: file.value.toJson(),
             },
       },
@@ -1610,7 +1733,8 @@ class SyncCheckpoint {
             in (json['skillHashes'] as Map).cast<String, dynamic>().entries)
           entry.key.toString(): entry.value.toString(),
     },
-    workspaceFiles: _workspaceFilesFromJson(json['workspaceFiles']),
+    workspaceFiles: _fileLedgerFromJson(json['workspaceFiles']),
+    sessionFiles: _fileLedgerFromJson(json['sessionFiles']),
     unappliedConversations: [
       for (final id in (json['unapplied'] as List? ?? const [])) id.toString(),
     ],
@@ -1620,8 +1744,8 @@ class SyncCheckpoint {
 
   static const empty = SyncCheckpoint({});
 
-  /// Reads the workspace ledger, folding a checkpoint written before paths had
-  /// one canonical identity ([workspacePathKey]).
+  /// Reads one kind's ledger, folding a checkpoint written before paths had one
+  /// canonical identity ([workspacePathKey]).
   ///
   /// The key used to be the spelling of the day, and one file could appear
   /// twice under its two spellings — the two devices wrote from disks that
@@ -1631,7 +1755,7 @@ class SyncCheckpoint {
   /// without the local spelling this layer does not have; the application-time
   /// fold, which does have it, prefers the entry that names a file on this
   /// disk.
-  static Map<String, Map<String, SyncAgreedFile>> _workspaceFilesFromJson(
+  static Map<String, Map<String, SyncAgreedFile>> _fileLedgerFromJson(
     Object? raw,
   ) {
     if (raw is! Map) return const {};

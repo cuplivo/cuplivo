@@ -2,9 +2,9 @@ import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The wire shapes that changed with the tailcat takeover (protocol 12) and with
-/// the held-row split (protocol 13), and the failure vocabulary that lost its
-/// endpoint member.
+/// The wire shapes that changed with the tailcat takeover (protocol 12), the
+/// held-row split (protocol 13) and the second file root (protocol 14), and the
+/// failure vocabulary that lost its endpoint member.
 ///
 /// Only the connection-layer shapes moved in v12: the hello no longer advertises
 /// a listener port or candidate network addresses, and the pairing request
@@ -14,11 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 13', () {
+    test('is 14', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices
-      // are the same promise.
-      expect(kSyncProtocolVersion, 13);
+      // are the same promise. 14 is the session-outputs root: a 13 peer would
+      // read a conversation's outputs as files nobody shares.
+      expect(kSyncProtocolVersion, 14);
     });
   });
 
@@ -270,5 +271,109 @@ void main() {
       expect(json.containsKey('certPem'), isFalse);
       expect(json.containsKey('listenPort'), isFalse);
     });
+  });
+
+  group('session outputs (#1160)', () {
+    const stamp = WorkspaceFileStamp(size: 12, mtimeMs: 1766000000000);
+
+    test('a batch carries one session table per file session', () {
+      final batch = SyncDeltaBatch(
+        const <SyncSubtreePayload>[],
+        sessionFiles: const {
+          'conv-1': {'outputs/x.txt': stamp},
+          'parent-1': <String, WorkspaceFileStamp>{},
+        },
+      );
+
+      final decoded = SyncDeltaBatch.decodeJson(batch.encodeJson());
+
+      expect(decoded.sessionFiles['conv-1']?['outputs/x.txt'], stamp);
+      expect(
+        decoded.sessionFiles['parent-1'],
+        isEmpty,
+        reason: 'a shared root with no files is a statement, not an absence',
+      );
+      expect(
+        decoded.workspaceFiles,
+        isEmpty,
+        reason: 'the two root kinds keep their own tables',
+      );
+    });
+
+    test('a hello carries the same table, and omits it when empty', () {
+      final hello = SyncHello(
+        protocolVersion: kSyncProtocolVersion,
+        schemaVersion: 5,
+        deviceId: 'a' * 64,
+        deviceName: 'laptop',
+        platform: 'windows',
+        manifest: const SyncManifest({}),
+        sessionFiles: const {
+          'conv-1': {'outputs/x.txt': stamp},
+        },
+      );
+      final json = hello.toJson();
+      expect(json['sessionFiles'], isA<Map>());
+      expect(
+        SyncHello.fromJson(json).sessionFiles['conv-1']?['outputs/x.txt'],
+        stamp,
+      );
+
+      final minimal = SyncHello(
+        protocolVersion: kSyncProtocolVersion,
+        schemaVersion: 5,
+        deviceId: 'a' * 64,
+        deviceName: 'laptop',
+        platform: 'windows',
+        manifest: const SyncManifest({}),
+      ).toJson();
+      expect(minimal.containsKey('sessionFiles'), isFalse);
+    });
+
+    test('a file request names its kind and root', () {
+      const request = SyncFileRequest(
+        kind: SyncFileRootKind.sessionOutputs,
+        rootId: 'conv-1',
+        relPath: 'outputs/x.txt',
+        stamp: stamp,
+      );
+
+      final decoded = SyncFileRequest.tryParse(request.toJson())!;
+
+      expect(decoded.kind, SyncFileRootKind.sessionOutputs);
+      expect(decoded.rootId, 'conv-1');
+      expect(decoded.relPath, 'outputs/x.txt');
+      expect(decoded.stamp, stamp);
+      expect(
+        SyncFileRequest.tryParse({
+          'kind': 'no-such-kind',
+          'root': 'conv-1',
+          'path': 'x',
+          'stamp': stamp.toJson(),
+        }),
+        isNull,
+        reason: 'no plane here could serve an unknown kind',
+      );
+    });
+
+    test(
+      'a checkpoint keeps the session ledger, and reads a legacy one as empty',
+      () {
+        final checkpoint = SyncCheckpoint(
+          const {},
+          sessionFiles: const {
+            'conv-1': {'outputs/x.txt': SyncAgreedFile(stamp, stamp)},
+          },
+        );
+        final decoded = SyncCheckpoint.fromJson(checkpoint.toJson());
+        expect(decoded.sessionFiles['conv-1']?['outputs/x.txt']?.mine, stamp);
+
+        // A protocol-13 checkpoint has no session table at all: that reads as
+        // "nothing was ever agreed", which the plan treats conservatively.
+        final legacy = SyncCheckpoint.fromJson(const {'version': 1});
+        expect(legacy.sessionFiles, isEmpty);
+        expect(legacy.workspaceFiles, isEmpty);
+      },
+    );
   });
 }

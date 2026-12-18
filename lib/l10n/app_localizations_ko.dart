@@ -21483,6 +21483,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '세션 출력 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '세션 출력 파일 $count개를 적용하지 못했습니다';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '상대 기기의 최신 버전으로 대체된 로컬 기록 $n개(휴지통에서 복원 가능)';
   }

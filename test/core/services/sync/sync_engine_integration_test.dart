@@ -810,6 +810,10 @@ class _Side {
   late final SyncStore store;
   late final SkillDirectorySync skillDirectories;
   late final SyncFilePlane workspaceContent;
+
+  /// This side's conversation-outputs plane (#1160): each conversation's own
+  /// `sessions/<fileSessionId>/outputs`, resolved through this side's database.
+  late final SyncFilePlane sessionContent;
   late final SyncDataPlane dataPlane;
   late final SyncEngine engine;
 
@@ -890,6 +894,50 @@ class _Side {
       '${workspaceRoot(workspaceId).path}/${relPath.replaceAll('/', Platform.pathSeparator)}',
     );
     return await file.exists() ? file.readAsString() : null;
+  }
+
+  /// This side's sessions tree for one file session — the parent id for a
+  /// subagent that shares its parent's files.
+  Directory sessionRoot(String fileSessionId) =>
+      Directory('${dir.path}/sessions/$fileSessionId');
+
+  /// Puts one file in a conversation's outputs, the way a tool writes one.
+  Future<File> putSessionOutput(
+    String fileSessionId,
+    String relPath,
+    String content, {
+    int? mtimeMs,
+  }) async {
+    final file = File(
+      '${sessionRoot(fileSessionId).path}/outputs/'
+      '${relPath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content, flush: true);
+    if (mtimeMs != null) {
+      await file.setLastModified(DateTime.fromMillisecondsSinceEpoch(mtimeMs));
+    }
+    return file;
+  }
+
+  /// The content of one output file, or null when this side does not have it.
+  Future<String?> sessionOutputContent(
+    String fileSessionId,
+    String relPath,
+  ) async {
+    final file = File(
+      '${sessionRoot(fileSessionId).path}/outputs/'
+      '${relPath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    return await file.exists() ? file.readAsString() : null;
+  }
+
+  Future<void> removeSessionOutput(String fileSessionId, String relPath) async {
+    final file = File(
+      '${sessionRoot(fileSessionId).path}/outputs/'
+      '${relPath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    if (await file.exists()) await file.delete();
   }
 
   Future<void> removeWorkspaceFile(String workspaceId, String relPath) async {
@@ -1005,6 +1053,28 @@ class _Side {
       maxFiles: workspaceMaxFiles,
       maxLedgerEntries: workspaceMaxLedgerEntries,
     );
+    sessionContent = SyncFilePlane(
+      source: SessionOutputFileRootSource(
+        owners: repository.syncFileSessionOwners,
+        owns: repository.syncOwnsFileSession,
+        // Each side owns its own sessions tree, the way each owns its
+        // workspaces tree: the production resolver would hand both peers in
+        // this process the same global directory.
+        sessionsRoot: () async {
+          final tree = Directory('${dir.path}/sessions');
+          await tree.create(recursive: true);
+          return tree;
+        },
+        sessionRoot: (fileSessionId) async {
+          final session = Directory('${dir.path}/sessions/$fileSessionId');
+          await session.create(recursive: true);
+          await Directory('${session.path}/outputs').create(recursive: true);
+          return session;
+        },
+      ),
+      store: store,
+      maxFiles: workspaceMaxFiles,
+    );
     dataPlane = newerSchema
         ? _NewerSchemaPlane(
             repository: repository,
@@ -1012,7 +1082,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
           )
         : midPushWrite != null
@@ -1022,7 +1095,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             writeInto: midPushWrite,
           )
@@ -1033,7 +1109,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             vanish: vanishBlob,
           )
@@ -1044,7 +1123,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
@@ -1055,7 +1137,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWriteEvery,
           )
@@ -1066,7 +1151,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             beforeFirstRead: midFetchRead,
           )
@@ -1077,7 +1165,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             onFrame: midWalkFrame,
           )
@@ -1088,7 +1179,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             gate: firstManifestGate,
           )
@@ -1099,7 +1193,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             crafted: craftedBlobs,
           )
@@ -1110,7 +1207,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             craft: craftedRows,
           )
@@ -1121,7 +1221,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             counter: failApply,
             conversationId: failApplyConversation!,
@@ -1133,7 +1236,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
           )
         : legacyPeerKeys.isNotEmpty
@@ -1143,7 +1249,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             hides: legacyPeerKeys,
           )
@@ -1153,7 +1262,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {SyncFileRootKind.workspace: workspaceContent},
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
           );
     engine = SyncEngine(
@@ -1362,6 +1474,7 @@ Future<void> _seedConversation(
   _Side side, {
   required String id,
   required List<String> contents,
+  Map<String, dynamic> extras = const {},
 }) async {
   final messages = [
     for (final (index, content) in contents.indexed)
@@ -1377,6 +1490,7 @@ Future<void> _seedConversation(
       Conversation(
         id: id,
         title: id,
+        extras: extras,
       ).copyWith(messageIds: [for (final message in messages) message.id]),
     ],
     messages: [
@@ -5200,6 +5314,40 @@ void main() {
     );
   });
 
+  test('a 14 peer\'s hello round-trips its session tables', () async {
+    final (a, b) = await pair();
+    // The wire shape itself, through the real handler: what the peer advertises
+    // for a conversation's outputs arrives parseable and unchanged.
+    final hello = SyncHello(
+      protocolVersion: kSyncProtocolVersion,
+      schemaVersion: a.dataPlane.schemaVersion,
+      deviceId: b.identity.deviceId,
+      deviceName: b.label,
+      platform: 'test',
+      manifest: const SyncManifest(<String, SyncManifestEntry>{}),
+      sessionFiles: const {
+        'conv-1': {
+          'outputs/x.txt': WorkspaceFileStamp(size: 7, mtimeMs: 1000000),
+        },
+      },
+    );
+    final decoded = SyncHello.fromJson(hello.toJson());
+    expect(
+      decoded.sessionFiles['conv-1']?['outputs/x.txt']!.size,
+      7,
+      reason: 'the table survives the hello it is carried in',
+    );
+    expect(
+      await a.engine.handleHello(
+        b.identity.deviceId,
+        decoded,
+        admission: a.gate(),
+      ),
+      isA<SyncHello>(),
+      reason: 'a 14 hello is accepted',
+    );
+  });
+
   test('the symmetric version gate refuses a newer peer', () async {
     // Initiator half: our own hello is accepted, their newer schema is not.
     final (a, newer) = await pair(newerSchema: true);
@@ -5221,6 +5369,20 @@ void main() {
       expect(unknownProtocol, isA<SyncHelloRefusal>());
       expect(
         (unknownProtocol as SyncHelloRefusal).reason,
+        SyncRefusalReason.protocolUnknown,
+      );
+
+      // The shipped predecessor, not a made-up number: a 13 build speaks the
+      // same rows but no session-output tables, so it would silently never move
+      // a conversation's outputs while both cards claimed success.
+      final predecessor = await a.engine.handleHello(
+        b.identity.deviceId,
+        b.hello(protocolVersion: 13),
+        admission: a.gate(),
+      );
+      expect(predecessor, isA<SyncHelloRefusal>());
+      expect(
+        (predecessor as SyncHelloRefusal).reason,
         SyncRefusalReason.protocolUnknown,
       );
 
@@ -6046,12 +6208,12 @@ void main() {
         admission: b.gate(),
       );
       expect(
-        ack.workspaceRequests.single.relPath,
+        ack.fileRequests.single.relPath,
         'bank/C001.md',
         reason: 'the ask names the peer\'s real file, not the folded key',
       );
       expect(
-        ack.workspaceRequests.single.stamp,
+        ack.fileRequests.single.stamp,
         advertised,
         reason: 'the version asked for is the version advertised',
       );
@@ -6060,8 +6222,9 @@ void main() {
       // push is the one direction the bytes can travel, exactly as for a peer
       // whose tunnel is up only from the other side.
       expect(
-        await b.engine.handlePutWorkspaceFile(
+        await b.engine.handlePutFile(
           a.identity.deviceId,
+          SyncFileRootKind.workspace,
           'w1',
           'bank/C001.md',
           size: 6,
@@ -6142,14 +6305,15 @@ void main() {
         admission: b.gate(),
       );
       expect(
-        ack.workspaceRequests.single.relPath,
+        ack.fileRequests.single.relPath,
         'C001.md',
         reason: 'the ask names the peer\'s real file',
       );
 
       expect(
-        await b.engine.handlePutWorkspaceFile(
+        await b.engine.handlePutFile(
           a.identity.deviceId,
+          SyncFileRootKind.workspace,
           'w1',
           'C001.md',
           size: 6,
@@ -6202,14 +6366,15 @@ void main() {
         ),
         admission: b.gate(),
       );
-      expect(ack.workspaceRequests, hasLength(1));
-      expect(ack.workspaceRequests.single.workspaceId, 'w1');
-      expect(ack.workspaceRequests.single.relPath, 'a.txt');
-      expect(ack.workspaceRequests.single.stamp, stamp);
+      expect(ack.fileRequests, hasLength(1));
+      expect(ack.fileRequests.single.rootId, 'w1');
+      expect(ack.fileRequests.single.relPath, 'a.txt');
+      expect(ack.fileRequests.single.stamp, stamp);
 
       Future<bool> push(String relPath, int size, String body) =>
-          b.engine.handlePutWorkspaceFile(
+          b.engine.handlePutFile(
             a.identity.deviceId,
+            SyncFileRootKind.workspace,
             'w1',
             relPath,
             size: size,
@@ -6232,8 +6397,9 @@ void main() {
       // workspace must not happen, and the request set must stay intact.
       Object? cancelled;
       try {
-        await b.engine.handlePutWorkspaceFile(
+        await b.engine.handlePutFile(
           a.identity.deviceId,
+          SyncFileRootKind.workspace,
           'w1',
           'a.txt',
           size: 2,
@@ -6315,7 +6481,7 @@ void main() {
         ),
         admission: b.gate(),
       );
-      expect(ack.workspaceRequests, hasLength(2));
+      expect(ack.fileRequests, hasLength(2));
 
       // The first file's body is still arriving when more than the idle window
       // passes and this device runs one of its own rounds. A put that is merely
@@ -6323,8 +6489,9 @@ void main() {
       // the second file had no session to land on, and the fetch beat that
       // finalises the ledger failed with `sessionMissing`.
       final body = StreamController<List<int>>();
-      final firstPut = b.engine.handlePutWorkspaceFile(
+      final firstPut = b.engine.handlePutFile(
         a.identity.deviceId,
+        SyncFileRootKind.workspace,
         'w1',
         'a.txt',
         size: 2,
@@ -6348,8 +6515,9 @@ void main() {
       // Same session, so the second file still has its authorization and the
       // fetch beat can finalise the ledger.
       expect(
-        await b.engine.handlePutWorkspaceFile(
+        await b.engine.handlePutFile(
           a.identity.deviceId,
+          SyncFileRootKind.workspace,
           'w1',
           'b.txt',
           size: 2,
@@ -6372,6 +6540,189 @@ void main() {
       expect(await b.workspaceFileContent('w1', 'b.txt'), 'bb');
     },
   );
+
+  // ---- conversation outputs (#1160) ----
+
+  group('conversation outputs', () {
+    test('a peer’s outputs reach this device, and settle', () async {
+      final (a, b) = await pair();
+      await _seedConversation(b, id: 'conv-1', contents: ['hi']);
+      await b.putSessionOutput('conv-1', 'x.txt', 'made', mtimeMs: 1000000);
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        await a.sessionOutputContent('conv-1', 'x.txt'),
+        'made',
+        reason: 'the file arrives under sessions/<fileSessionId>/outputs',
+      );
+      expect(report.sessionFiles, 1);
+      expect(report.summary, contains('session files 1'));
+
+      // The ledger advanced on the side that landed the file, so the next round
+      // is a `none`: no re-offer and no second transfer.
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.success, isTrue, reason: settled.summary);
+      expect(settled.sessionFiles, 0);
+      expect(settled.summary, isNot(contains('session files')));
+      final ledger = (await a.store.loadCheckpoint(
+        b.identity.deviceId,
+      )).sessionFiles;
+      expect(ledger.keys, ['conv-1']);
+      expect(ledger['conv-1']!['x.txt']!.mine.size, 4);
+      expect(ledger['conv-1']!['x.txt']!.peer.size, 4);
+    });
+
+    test('a file the peer deleted is deleted here once both agreed', () async {
+      final (a, b) = await pair();
+      await _seedConversation(a, id: 'conv-1', contents: ['hi']);
+      await a.putSessionOutput('conv-1', 'x.txt', 'made', mtimeMs: 1000000);
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'made');
+
+      // A settling round is what puts the agreement on *both* ledgers: the
+      // sender never advances its own entry, and without that entry a root the
+      // user empties would vanish from the table instead of being reported
+      // empty — which the peer reads as "no opinion" and never deletes from.
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.sessionFiles, 0, reason: settled.summary);
+
+      await a.removeSessionOutput('conv-1', 'x.txt');
+      final report = await b.engine.syncWithPeer(await b.peer(a));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        await b.sessionOutputContent('conv-1', 'x.txt'),
+        isNull,
+        reason: 'the empty table plus the agreed ledger is a deletion',
+      );
+      expect(await a.sessionOutputContent('conv-1', 'x.txt'), isNull);
+      expect(report.sessionFilesMissing, 0);
+    });
+
+    test(
+      'both devices edited one output: the newer version wins on both',
+      () async {
+        final a = _Side('a', withRecycle: true);
+        final b = _Side('b');
+        await a.start(root);
+        await b.start(root);
+        sides.addAll([a, b]);
+        await pairSides(a, b);
+
+        await _seedConversation(a, id: 'conv-1', contents: ['hi']);
+        await a.putSessionOutput('conv-1', 'x.txt', 'base', mtimeMs: 1000000);
+        await a.engine.syncWithPeer(await a.peer(b));
+        expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'base');
+        expect((await a.engine.syncWithPeer(await a.peer(b))).sessionFiles, 0);
+
+        await a.putSessionOutput('conv-1', 'x.txt', 'from a', mtimeMs: 2000000);
+        await b.putSessionOutput(
+          'conv-1',
+          'x.txt',
+          'from b!!',
+          mtimeMs: 3000000,
+        );
+
+        final report = await a.engine.syncWithPeer(await a.peer(b));
+
+        expect(report.success, isTrue, reason: report.summary);
+        expect(await a.sessionOutputContent('conv-1', 'x.txt'), 'from b!!');
+        expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'from b!!');
+        expect(
+          report.sessionFiles,
+          1,
+          reason: 'the peer’s version landed here',
+        );
+        // The losing edit is *deleted*, not staged: the recycle bin's file
+        // entries are workspace files and restore into a workspace folder, so a
+        // conversation output has no restore path there yet (the deferral is
+        // recorded in `SyncFileRootSource.stagesIntoRecycle`). This assertion is
+        // the shape that has to change when the bin learns the second kind.
+        await a.recycle!.settle();
+        expect(
+          (await a.recycle!.list()).where((entry) => entry.relPath == 'x.txt'),
+          isEmpty,
+        );
+
+        final settled = await a.engine.syncWithPeer(await a.peer(b));
+        expect(settled.sessionFiles, 0, reason: settled.summary);
+      },
+    );
+
+    test('a subagent that shares its parent’s files is one root', () async {
+      final (a, b) = await pair();
+      await _seedConversation(b, id: 'parent-1', contents: ['parent']);
+      await _seedConversation(
+        b,
+        id: 'child-1',
+        contents: ['child'],
+        extras: const {
+          'subagent': {'shareParentFiles': true, 'parent': 'parent-1'},
+        },
+      );
+      await b.putSessionOutput('parent-1', 'x.txt', 'made', mtimeMs: 1000000);
+
+      final advertised = b.sessionContent.tablesOf(
+        await b.sessionContent.snapshots(),
+      );
+      expect(advertised.tables.keys, [
+        'parent-1',
+      ], reason: 'one file session, one table — not one per conversation');
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await a.sessionOutputContent('parent-1', 'x.txt'), 'made');
+      expect(await a.sessionOutputContent('child-1', 'x.txt'), isNull);
+      final ledger = (await a.store.loadCheckpoint(
+        b.identity.deviceId,
+      )).sessionFiles;
+      expect(ledger.keys, ['parent-1']);
+    });
+
+    test('a crafted root id from the wire lands nothing', () async {
+      final (a, b) = await pair();
+      // A root the peer names and this device has no conversation for — the
+      // shape a hostile or broken peer produces. Nothing may be created: the id
+      // never becomes a path, and the acknowledgement asks for nothing.
+      const stamp = WorkspaceFileStamp(size: 4, mtimeMs: 1);
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          sessionFiles: {
+            '../escape': {'x.txt': stamp},
+            '/absolute': {'x.txt': stamp},
+            'no-such-conversation': {'x.txt': stamp},
+          },
+        ),
+        admission: b.gate(),
+      );
+
+      expect(ack.applied, 0);
+      expect(
+        ack.fileRequests,
+        isEmpty,
+        reason: 'nothing was planned, so nothing can be pushed',
+      );
+      for (final directory in [
+        Directory('${b.dir.path}/escape'),
+        Directory('${b.dir.path}/sessions/no-such-conversation'),
+      ]) {
+        expect(directory.existsSync(), isFalse, reason: directory.path);
+      }
+    });
+  });
 
   test('a responder keeps the address the pairing request carried', () async {
     final (a, b) = await pair();
@@ -6647,7 +6998,7 @@ void main() {
       batch,
       admission: b.gate(),
     );
-    expect(first.workspaceRequests, isEmpty);
+    expect(first.fileRequests, isEmpty);
 
     // The session's next page is another push beat, not a refused replay.
     final second = await b.engine.handleApplySubtrees(
@@ -6655,7 +7006,7 @@ void main() {
       batch,
       admission: b.gate(),
     );
-    expect(second.workspaceRequests, isEmpty);
+    expect(second.fileRequests, isEmpty);
 
     // The fetch beat still belongs to the session those pushes opened.
     await b.engine.handleFetchSubtrees(

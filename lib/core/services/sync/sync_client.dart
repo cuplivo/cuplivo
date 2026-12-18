@@ -6,7 +6,6 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'sync_identity.dart';
 import 'sync_limits.dart';
-import 'sync_file_plane.dart';
 import 'sync_models.dart';
 import 'sync_server.dart';
 import 'sync_store.dart';
@@ -468,7 +467,11 @@ class SyncClientSession {
       Uri.parse('$_baseUrl${SyncServer.filePath}'),
     );
     _authenticate(request);
-    SyncClient._writeJson(request, {'ws': rootId, 'path': relPath});
+    SyncClient._writeJson(request, {
+      'kind': kind.wire,
+      'root': rootId,
+      'path': relPath,
+    });
     final response = await request.close().timeout(blobDeadline);
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>().timeout(blobDeadline);
@@ -557,6 +560,7 @@ class SyncClientSession {
       Uri.parse('$_baseUrl${SyncServer.filePath}'),
     );
     _authenticate(request);
+    request.headers.set(SyncServer.fileKindHeader, kind.wire);
     request.headers.set(
       SyncServer.fileRootHeader,
       base64Url.encode(utf8.encode(rootId)),

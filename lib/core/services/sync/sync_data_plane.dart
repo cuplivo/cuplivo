@@ -952,15 +952,14 @@ class SyncDataPlane {
   SyncFilePlane? filePlane(SyncFileRootKind kind) => filePlanes[kind];
 
   /// This device's roots of [kind], with their content indexed (stat-only, off
-  /// the UI isolate). [ledgerRoots] is what this pairing last agreed for the
-  /// kind: a root it has just emptied keeps being advertised while the ledger
-  /// remembers it, so the peer's deletion is visible rather than read as "no
-  /// opinion".
+  /// the UI isolate). [includeRoots] names the roots this session must consider
+  /// besides the ones that hold files: what the pairing last agreed, and what
+  /// the peer advertised.
   Future<List<SyncFileRootSnapshot>> fileSnapshots(
     SyncFileRootKind kind, {
-    Set<String> ledgerRoots = const {},
+    Set<String> includeRoots = const {},
   }) async =>
-      await filePlane(kind)?.snapshots(ledgerRoots: ledgerRoots) ?? const [];
+      await filePlane(kind)?.snapshots(includeRoots: includeRoots) ?? const [];
 
   /// The file tables to advertise for [snapshots] — one entry per root this
   /// device shares, none for the rest — and how many shared roots the session's

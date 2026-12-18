@@ -22276,6 +22276,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count oturum çıktı dosyası';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count oturum çıktı dosyası uygulanamadı';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
   }

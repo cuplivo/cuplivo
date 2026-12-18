@@ -6332,6 +6332,8 @@
   "lanSyncReportWorkspaceMissing": "{count} çalışma alanı dosyası uygulanamadı",
   "lanSyncReportWorkspacesOmitted": "{count} çalışma alanı dosya eşitlemiyor",
   "lanSyncReportWorkspacesKept": "{count} çalışma alanı klasörü korundu (anahtar kapalı)",
+  "lanSyncReportSessionFiles": "{count} oturum çıktı dosyası",
+  "lanSyncReportSessionMissing": "{count} oturum çıktı dosyası uygulanamadı",
   "lanSyncReportRowsLost": "{n} yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)",
   "lanSyncReportClockSkew": "Saatler yaklaşık {n} dk farklı — cihaz saatini düzeltip yeniden eşitleyin",
   "lanSyncReportUnreachable": "Eşitleme başarısız: diğer cihaza ulaşılamadı. Çevrimdışı olabilir — daha sonra yeniden deneyin veya yeniden eşleştirin.",

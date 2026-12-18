@@ -13,31 +13,6 @@ import 'sync_store.dart';
 import 'workspace_content_index.dart';
 import 'workspace_path_key.dart';
 
-/// Which file root a plane moves files for.
-///
-/// A root kind is a *wire* fact — the peer names it on the file route and the
-/// checkpoint keeps one table per kind — while everything that decides whether a
-/// file travels (the walk, the plan, the landing gates, the ledger, the caps)
-/// is the same implementation for every kind ([SyncFilePlane]). Adding a kind is
-/// adding a source ([SyncFileRootSource]) and a wire table, never a second copy
-/// of the plan.
-enum SyncFileRootKind {
-  /// A managed workspace's `files/` directory.
-  workspace('workspace');
-
-  const SyncFileRootKind(this.wire);
-
-  /// The name that travels on the wire, in the file route's `kind` field.
-  final String wire;
-
-  static SyncFileRootKind? tryParse(Object? raw) {
-    for (final kind in SyncFileRootKind.values) {
-      if (kind.wire == raw) return kind;
-    }
-    return null;
-  }
-}
-
 /// One root a [SyncFileRootSource] says exists on this device, before it is
 /// resolved and walked.
 class SyncFileRootCandidate {
@@ -64,12 +39,12 @@ class SyncFileRootCandidate {
 abstract class SyncFileRootSource {
   SyncFileRootKind get kind;
 
-  /// The roots this device may advertise. [ledgerRoots] is what the pairing
-  /// last agreed on for this kind; a kind whose roots only matter while they
-  /// hold something (session outputs) uses it to keep advertising a root the
-  /// user has just emptied, so the peer's deletion of it is visible rather than
-  /// read as "no opinion".
-  Future<List<SyncFileRootCandidate>> roots(Set<String> ledgerRoots);
+  /// The roots this session must consider. [includeRoots] names the ones the
+  /// pairing last agreed on (a root just emptied has to stay advertised, so the
+  /// peer's deletion of it is visible rather than read as "no opinion") and the
+  /// ones the peer advertised (a device that holds none of a root's files still
+  /// has to accept them into it).
+  Future<List<SyncFileRootCandidate>> roots(Set<String> includeRoots);
 
   /// The directory one root's files live in, or a throw when this device may
   /// not resolve it — an id that is not a single safe segment, or one with no
@@ -85,6 +60,15 @@ abstract class SyncFileRootSource {
   /// without a switch answers false — nothing changed, because there is nothing
   /// to change.
   Future<bool> setEnabled(String rootId, bool enabled);
+
+  /// Whether this kind's files can be staged in the recycle bin.
+  ///
+  /// The bin's file entries name a *workspace* and restore into its folder; a
+  /// root of another kind has no restore path there, so staging one would put an
+  /// entry in the bin that can never be put back. Until the bin learns the
+  /// second kind, its files are deleted outright — and the loss is still
+  /// counted, never silent (see `SyncFileOutcome.filesReplaced`).
+  bool get stagesIntoRecycle;
 }
 
 /// Fetches one file from the peer into [destination]. Returns the bytes
@@ -238,6 +222,10 @@ class SyncFilePlane {
   /// is the one place this plane writes outside a root.
   final SyncStore store;
 
+  /// The recycle bin this plane may stage into: null when the app attached none,
+  /// and null for a root kind the bin cannot restore.
+  RecycleService? get _bin => source.stagesIntoRecycle ? recycle : null;
+
   /// The device-local recycle bin, when the app attached one.
   ///
   /// A file this round replaces or removes is staged here first: the version at
@@ -275,18 +263,20 @@ class SyncFilePlane {
 
   /// Every root this device holds of this plane's kind, indexed.
   ///
-  /// [ledgerRoots] is what this pairing last agreed for the kind, which a source
-  /// uses to keep advertising a root it has just emptied (see
-  /// [SyncFileRootSource.roots]).
+  /// [includeRoots] is the roots this session must consider besides the ones
+  /// that hold something: what the pairing last agreed for the kind (so a root
+  /// this device has just emptied keeps being advertised rather than read as
+  /// "no opinion") and the roots the peer advertised (so a device that holds
+  /// none of a root's files can still receive them into its own outputs).
   ///
   /// The index is built off the calling isolate (see [indexWorkspaceContent]),
   /// and a root whose directory cannot be read is still reported: the panel has
   /// to be able to say "this one is not syncing" rather than silently omit it.
   Future<List<SyncFileRootSnapshot>> snapshots({
-    Set<String> ledgerRoots = const {},
+    Set<String> includeRoots = const {},
   }) async {
     final disabled = await source.disabledIds();
-    final candidates = await source.roots(ledgerRoots);
+    final candidates = await source.roots(includeRoots);
     final snapshots = <SyncFileRootSnapshot>[];
     for (final candidate in candidates) {
       final id = candidate.id;
@@ -517,6 +507,19 @@ class SyncFilePlane {
             peerDeviceId: peerDeviceId,
           ),
         ),
+      );
+    }
+
+    // A root the peer advertises and this device does not hold is never planned:
+    // there is no local workspace or conversation behind it, so landing anything
+    // would create a directory the user cannot see (and, for a session root,
+    // one that could never be opened). Named for the log, because the peer reads
+    // this device as "synced" and the omission is otherwise invisible here.
+    for (final id in peerTables.keys) {
+      if (mine.any((snapshot) => snapshot.id == id)) continue;
+      debugPrint(
+        'sync ${kind.wire} $id: the peer advertises this root and this device '
+        'has no local record for it; nothing lands here',
       );
     }
 
@@ -1260,7 +1263,7 @@ class SyncFilePlane {
         // neither the entry nor the put-back did, there is nothing left to
         // delete — the path is already free — so the `exists()` check is what
         // keeps the two cases apart rather than a second guess about the failure.
-        final preserved = await recycle?.stageWorkspaceFile(
+        final preserved = await _bin?.stageWorkspaceFile(
           workspaceId: rootId,
           relPath: targetRel,
           source: file,
@@ -1353,7 +1356,7 @@ class SyncFilePlane {
       // re-offer the same file next session — and a staging that moved the file
       // but could not publish an entry hands it back, so the `exists()` check is
       // what says whether there is anything left to remove.
-      final preserved = await recycle?.stageWorkspaceFile(
+      final preserved = await _bin?.stageWorkspaceFile(
         workspaceId: snapshot.id,
         relPath: targetRel,
         source: File(target),

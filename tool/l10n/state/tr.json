@@ -6332,6 +6332,8 @@
   "lanSyncReportWorkspaceMissing": "19d81d235e6f64b4d39f9616af152e05bb179731c7feeb0bdee96666acc80899",
   "lanSyncReportWorkspacesOmitted": "0fef0e1ef2a74a5fab7fdf9d08ec7169daab5745881019e688a901c292e5ad3c",
   "lanSyncReportWorkspacesKept": "fe8f713f2bb0c275701d7063d9bc5071ccf90b0c1678faeb48968cd357f30d6e",
+  "lanSyncReportSessionFiles": "4a83cbb1caf1e4b4ea820f28e1a88e00217f51afea03dd2564304def41607e49",
+  "lanSyncReportSessionMissing": "00276d761b3e6b4089f27c960806d1d819ba0b161fa9c73a99e2358cdedbd656",
   "lanSyncReportRowsLost": "74d9d41b268cb0d9a6db831e3dd48f3a92d331a4489d1cc1842204bfddc74acd",
   "lanSyncReportClockSkew": "14162481c18baf4f8ac82045b4a67ab3cbf018d0a047eee45f237f4af8b96252",
   "lanSyncReportUnreachable": "0119d876ccce11584df12bff6897ed97a94fc0190a75d2b156226cd5a839834d",

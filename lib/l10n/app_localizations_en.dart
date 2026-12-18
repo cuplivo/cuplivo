@@ -22162,6 +22162,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count session output files';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count session output files could not be applied';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n local rows replaced by newer versions on the peer (recoverable in the recycle bin)';
   }

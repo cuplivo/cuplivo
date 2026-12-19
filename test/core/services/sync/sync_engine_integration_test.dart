@@ -5467,13 +5467,13 @@ void main() {
   });
 
   test(
-    'a 14 peer is accepted and its session table travels on the batch',
+    'a peer at this protocol is accepted and its session table travels on the batch',
     () async {
       final (a, b) = await pair();
-      // The hello is the session's opening: a 14 peer is spoken to, and the
-      // session-output table rides the batch that carries the file faces — the
-      // hello itself carries none, so there is one reader of the table and one
-      // place that sizes it.
+      // The hello is the session's opening: a peer at this protocol is spoken
+      // to, and the session-output table (v14) rides the batch that carries the
+      // file faces — the hello itself carries none, so there is one reader of
+      // the table and one place that sizes it.
       expect(
         await a.engine.handleHello(
           b.identity.deviceId,
@@ -5481,7 +5481,7 @@ void main() {
           admission: a.gate(),
         ),
         isA<SyncHello>(),
-        reason: 'a 14 hello is accepted',
+        reason: 'a hello at this protocol is accepted',
       );
       final batch = SyncDeltaBatch(
         const <SyncSubtreePayload>[],
@@ -5526,7 +5526,8 @@ void main() {
 
       // The shipped predecessor, not a made-up number: a 13 build speaks the
       // same rows but no session-output tables, so it would silently never move
-      // a conversation's outputs while both cards claimed success.
+      // a conversation's outputs while both cards claimed success. (14 is the
+      // immediate predecessor: it has the outputs and no plugin folders.)
       final predecessor = await a.engine.handleHello(
         b.identity.deviceId,
         b.hello(protocolVersion: 13),

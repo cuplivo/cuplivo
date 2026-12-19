@@ -1243,7 +1243,8 @@ void main() {
       // Protocol 12: a session crosses the tailcat tunnel to the one address
       // pairing stored, so there is no LAN listener to dial back and no
       // candidate set to advertise. The hello carries content only — protocol
-      // 13 added `heldNotOffered` beside `localOnly`; 14 adds plugin folders.
+      // 13 added `heldNotOffered` beside `localOnly`; 14 is master's session
+      // outputs; 15 adds plugin folders.
       // Nothing on the connection layer came back with either.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
@@ -1259,7 +1260,7 @@ void main() {
 
       final decoded = SyncHello.fromJson(json);
       expect(decoded.protocolVersion, kSyncProtocolVersion);
-      expect(decoded.protocolVersion, 14);
+      expect(decoded.protocolVersion, 15);
       expect(decoded.deviceName, 'laptop');
       expect(decoded.manifest.conversations, isEmpty);
     });

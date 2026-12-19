@@ -46,8 +46,10 @@ master 重跑闸口，要么至少在合并后确认 CI 与 changelog 的落点�
 
 ## 2. 协议与不变量（重放时定下的，别再动）
 
-- **`kSyncProtocolVersion = 14`**。13 是 master 的 LAN 双栈；14 才是「插件目录 blob +
-  `pluginHashes`」。hello 处理器拒绝其它值，**两端都升，否则不同步**。断言在
+- **`kSyncProtocolVersion = 15`**。13 是 master 的 LAN 双栈，14 是 master 的会话输出
+  （`sessionFiles`、`/sync/file` 带 `kind` [#1160]），15 在其上增加「插件目录 blob +
+  `pluginHashes`」。两件事不同，故不共用一个版本号。hello 处理器拒绝其它值，**两端都升，
+  否则不同步**（一个 14 的对端会被拒，而不是半说半不说）。断言在
   `test/core/services/sync/sync_models_test.dart`、`sync_merge_test.dart`。
 - schema 仍是 **9**，没有新表/新列/新索引：插件是 `extension_entity_rows` /
   `tombstone_rows` 里的行，加 `/plugins` 路径区里的文件。

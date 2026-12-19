@@ -9,7 +9,7 @@
     "zh": "在棋盘上与模型下一局：它走一手后停下，等你落子再继续",
     "en": "Play Othello with the model: it moves, then waits for you"
   },
-  "version": "0.4.1",
+  "version": "0.4.2",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",

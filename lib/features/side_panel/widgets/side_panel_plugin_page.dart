@@ -58,7 +58,7 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     // (`Visibility(maintainState: true)`), so collapsing does not dispose it.
     // What changes is `TickerMode`: on the way back in, the page's runtime was
     // released, and this is the moment to mount it again.
-    if (!TickerMode.of(context) || _started || _starting) return;
+    if (!TickerMode.valuesOf(context).enabled || _started || _starting) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
   }
 

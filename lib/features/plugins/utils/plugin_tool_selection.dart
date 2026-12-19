@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/models/assistant.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_summary.dart';

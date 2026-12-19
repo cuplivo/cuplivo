@@ -54,6 +54,15 @@ class DesktopSidePanelController extends ChangeNotifier {
   /// Called when a plugin tab is closed, so its page instance — and no sibling
   /// instance — is released.
   void Function(PluginTab tab)? onPluginTabClosed;
+
+  /// Called when the panel is collapsed while a plugin page was showing.
+  ///
+  /// The tab stays; the page does not. A hidden WebView is the process this
+  /// panel exists not to pay for, so leaving the panel releases the instance and
+  /// reopening mounts it again from the plugin's own store. U-Panel-Surface's
+  /// "a page is not reloaded" is about resizing or retheming while the user is
+  /// still looking at it, not about coming back later.
+  void Function(PluginTab tab)? onPluginPageLeft;
   Future<void> _closingPreviews = Future<void>.value();
   final _pendingClose = <PreviewTab>{};
   String? _lastSavedTabs;
@@ -354,9 +363,12 @@ class DesktopSidePanelController extends ChangeNotifier {
   }
 
   void close() {
+    final wasOpen = _open;
     _openEpoch++;
     _open = false;
     _expanded = false;
+    final active = wasOpen ? activeTab : null;
+    if (active is PluginTab) onPluginPageLeft?.call(active);
     _changed();
   }
 

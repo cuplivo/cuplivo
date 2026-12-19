@@ -1023,6 +1023,16 @@ class PluginProvider extends ChangeNotifier {
     PluginWebHostState.onPageDropped = (key) => _client?.stopInstance(key);
     DesktopSidePanelController.instance.onPluginTabClosed = (tab) =>
         _client?.stopInstance(tab.runtimeKey);
+    // Collapsing the panel on a plugin page releases that page: the user left
+    // it, and a hidden WebView keeps a process alive for nothing. The tab stays,
+    // and expanding mounts again from `game.json` and `cuplivo.context()`.
+    DesktopSidePanelController.instance.onPluginPageLeft = (tab) {
+      final host = PluginWebHostState.instance;
+      if (host == null) return;
+      if (host.panelKey == tab.runtimeKey) host.closePanel();
+      // Disposes the view and stops the client's runtime through `onPageDropped`.
+      host.unmountInstance(tab.runtimeKey);
+    };
     PluginThemeStore.instance = _themeStore;
     PluginWebHostState.onThemeChanged = (tokens) {
       _themeTokens = tokens;

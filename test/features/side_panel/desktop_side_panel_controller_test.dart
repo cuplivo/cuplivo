@@ -474,4 +474,50 @@ void main() {
       service.dispose();
     },
   );
+
+  test('collapsing the panel reports the plugin page it was showing', () async {
+    final harness = await createBusinessTestHarness();
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..bindPreferences(harness.preferences)
+      ..setContext(conversationId: 'a', topicsOnRight: false);
+    final left = <PluginTab>[];
+    panel.onPluginPageLeft = left.add;
+
+    const tab = PluginTab(
+      pluginId: 'cpl-othello',
+      instanceId: 'conv:a',
+      pluginName: '黑白棋',
+      anchorLabel: '第 1 条消息',
+      page: 'ui/index.html',
+    );
+    panel.openPluginTab(tab);
+    expect(panel.isOpen, isTrue);
+    expect(left, isEmpty, reason: 'opening a page is not leaving one');
+
+    panel.close();
+
+    // Collapsing says "the user left this page": the caller releases its
+    // runtime. The tab itself stays, so the next open mounts it again.
+    expect(left, <PluginTab>[tab]);
+    expect(panel.tabs.whereType<PluginTab>().single.id, tab.id);
+
+    panel.openPluginTab(tab);
+    expect(left, hasLength(1));
+    panel.close();
+    expect(left, hasLength(2));
+
+    // A non-plugin tab is not a page to release.
+    final previewLeft = <PluginTab>[];
+    panel.onPluginPageLeft = previewLeft.add;
+    panel.openPreview('/a.md');
+    panel.close();
+    expect(previewLeft, isEmpty);
+
+    panel.dispose();
+    service.dispose();
+  });
 }

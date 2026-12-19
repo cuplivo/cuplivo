@@ -565,6 +565,12 @@ Hello from a plugin · drawn 2 times
 - `context()` 多一个 `waiting`：页面靠它区分“该你落子”和“模型只是在给你看盘”。这一条是 A11g 的副产品，但没有它，
   页面只能靠“回答被拒”来猜。
 - shim 升到 4，新增 `cuplivo.reply(payload)`。
+- **回答案的契约（第三次真机测试踩到）**：`cuplivo.*` 的每个 host call 都由桥**解包**——resolve 的是宿主返回的
+  `result`，拒绝则是**抛** `Error(error)`。页面把 `cuplivo.reply` 当成 `{ok:…}` 信封来读，于是每一手都“失败”：
+  宿主其实已经收下（模型接着走了、棋盘等下一次推送才追上），用户却看到「没有交回去：submit was not accepted」。
+  修法不是包一层信封，而是页面不再读 `.ok`。契约由 `tool/plugins/othello_page_test.mjs` 用**发布的那段 shim**
+  与发布的那份页面直接守（含“答过之后自己的盘面要立刻前进”“终局要当场看得见”“脚注一句话”），并在
+  `pr-check.yml` 里单独一步。样例升 0.4.1：修的是随包发布的页面，已装的 0.4.0 要靠版本号才更新得到。
 - 落地：`77d3d99a3`；`PluginToolReplies`（单例）+ `test/features/plugins/plugin_wait_call_test.dart` 七个出口各一条。
 
 ## A11h — `wait` 与 `play` 拆成两个工具（2026-12-19）

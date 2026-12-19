@@ -43,7 +43,23 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
   @override
   void didUpdateWidget(SidePanelPluginPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tab.id == widget.tab.id) return;
+    if (oldWidget.tab.id == widget.tab.id) {
+      // Same page, a newer call: the tab carries the context of the call being
+      // waited on *now*, and the page must answer that one (round A11g). The
+      // document stays — this only moves which call the page's `cuplivo.reply`
+      // resolves — but it must be written here rather than relying on the push
+      // that follows the open: a push to a released runtime is a no-op, and the
+      // page would then answer the previous call.
+      if (!identical(oldWidget.tab.context, widget.tab.context)) {
+        unawaited(
+          context.read<PluginProvider?>()?.preparePageInstance(
+            _key,
+            context: widget.tab.context,
+          ),
+        );
+      }
+      return;
+    }
     _closePage();
     _started = false;
     _starting = false;

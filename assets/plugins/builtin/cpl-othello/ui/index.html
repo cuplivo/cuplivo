@@ -64,11 +64,11 @@
   var MODEL = 'black';
   var USER = 'white';
   var REASONS = {
-    'no call is waiting here': '这张棋盘现在是只读的：模型没有在等你这一手。',
+    'no call is waiting here': '没人在等这一手了。',
     'already answered': '这一手已经交过了。',
-    cancelled: '这次等待已经结束（页面关掉过，或生成被停止）。',
     'that call belongs to another plugin': '这次调用不属于这个插件。',
-    'this page is not answering a tool call': '这张页面不是在回答某次工具调用。'
+    'this page is not answering a tool call': '这张页面没有在回答调用。',
+    'reply needs an object payload': '交回去的内容不是一个对象。'
   };
 
   var state = {
@@ -100,10 +100,8 @@
 
   function turnLabel() {
     if (state.over) return '终局';
-    if (state.turn === USER) {
-      return state.waiting ? '该你了' : '白方回合（模型没有在等你）';
-    }
-    if (state.turn === MODEL) return '黑方回合（等模型）';
+    if (state.turn === USER) return state.waiting ? '该你了' : '只读';
+    if (state.turn === MODEL) return '等模型';
     return '';
   }
 
@@ -166,19 +164,22 @@
     var playable = canPlay() ? state.legal : [];
     var drawn = drawBoard(state.board, state.last, playable);
 
-    var notes = [];
+    // One short clause per fact the user cannot see from the board alone: the
+    // move just made, a skip, the result, and whose move it is. Nothing that
+    // explains the mechanism — that belongs in the docs, not under a board.
+    var foot = [];
     if (state.over) {
-      if (drawn.black === drawn.white) notes.push('终局，双方同分。');
-      else notes.push('终局，' + (drawn.black > drawn.white ? '黑方' : '白方') + '胜。');
+      foot.push('终局 ' + drawn.black + ':' + drawn.white);
+      foot.push(
+        drawn.black === drawn.white
+          ? '平局'
+          : (drawn.black > drawn.white ? '黑方胜' : '白方胜')
+      );
     } else if (state.last && typeof state.last.move === 'string' && state.last.move) {
-      notes.push('本步 ' + esc(state.last.move) + '（' +
-        (state.last.color === 'black' ? '黑' : '白') + '），翻 ' +
-        Number(state.last.flipped || 0) + ' 子。');
-      if (state.skipped) notes.push('对方无子可下，跳过一手。');
-    } else {
-      notes.push('黑先。点有虚线圈的格子落子。');
+      foot.push('本步 ' + esc(state.last.move) + '，翻 ' + Number(state.last.flipped || 0) + ' 子');
     }
-    notes.push('比分是这里画出来的棋子数；盘面来自这次工具结果，台词来自这一步的入参。');
+    if (state.skipped) foot.push('跳过一手');
+    if (!state.over) foot.push(state.waiting ? '该你了' : '等模型');
 
     var turn = turnLabel();
     root.innerHTML =
@@ -193,11 +194,7 @@
       (state.message
         ? '<p class="note' + (state.error ? ' err' : '') + '">' + esc(state.message) + '</p>'
         : '') +
-      '<p class="foot">' + notes.join(' ') +
-      (state.waiting
-        ? ' 这一手交回之后，模型会在同一轮里接着说。'
-        : ' 模型没有在等这一手，所以棋盘现在是只读的。') +
-      '</p>';
+      '<p class="foot">' + foot.join(' · ') + '</p>';
 
     var board = root.querySelector('.board');
     if (board) {
@@ -230,6 +227,15 @@
     }
   }
 
+  // `cuplivo.reply` resolves with the host's result and **throws** on a refusal:
+  // the bridge unwraps the envelope for every host call, so there is no `.ok`
+  // here to read. Reading one made each answered move report failure while it
+  // had in fact been answered — the page then never advanced its own board, and
+  // the user's move only appeared when the model's next result was pushed.
+  async function answerHost(payload) {
+    await cuplivo.reply(payload);
+  }
+
   async function clickSquare(index) {
     if (!canPlay()) return;
     var name = nameOf(index);
@@ -256,11 +262,7 @@
       var payload = viewOf(next);
       payload.step = state.step;
       payload.move = name;
-      var answer = await cuplivo.reply(payload);
-      if (!answer || !answer.ok) {
-        var reason = (answer && answer.error) || 'submit was not accepted';
-        throw new Error(reason);
-      }
+      await answerHost(payload);
       state.board = next.board;
       state.turn = next.turn;
       state.over = next.turn === '';
@@ -269,7 +271,7 @@
       state.legal = state.over ? [] : legalMoves(next.board, next.turn);
       state.locked = true;
       state.waiting = false;
-      state.message = '这一手已交回模型，等它接着走。';
+      state.message = '已交回模型，等它接着走。';
       state.error = false;
     } catch (error) {
       // Only undo our own write: if something else wrote in between, that is
@@ -306,11 +308,7 @@
       payload.step = state.step;
       payload.pass = true;
       payload.move = null;
-      var answer = await cuplivo.reply(payload);
-      if (!answer || !answer.ok) {
-        var reason = (answer && answer.error) || 'the pass was not accepted';
-        throw new Error(reason);
-      }
+      await answerHost(payload);
       state.board = next.board;
       state.turn = next.turn;
       state.over = next.turn === '';
@@ -318,7 +316,7 @@
       state.legal = state.over ? [] : legalMoves(next.board, next.turn);
       state.locked = true;
       state.waiting = false;
-      state.message = '你无子可落，已跳过；等模型接着走。';
+      state.message = '你无子可落，已跳过。';
       state.error = false;
     } catch (error) {
       if (next) await restore(before, documentOf(next));
@@ -392,7 +390,7 @@
     state.waiting = ctx && ctx.waiting === true;
     await refreshLine();
     if (!state.waiting && state.turn === USER && !state.over) {
-      state.message = '模型没有在等这一手：棋盘只能看。';
+      state.message = '只读：模型没有在等你这一手。';
       state.error = false;
     }
     render();

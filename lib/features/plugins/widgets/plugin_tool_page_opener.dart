@@ -17,11 +17,15 @@ import '../providers/plugin_provider.dart';
 /// already there instead of loading another copy. Desktop puts it in the side
 /// panel; a phone pushes the page as a route.
 ///
+/// Returns whether a page is actually on screen for this call. A caller that
+/// blocks a tool call on the page must cancel when it is false: the call would
+/// otherwise wait for an answer nobody can give.
+///
 /// One implementation because two callers must open the *same* page the same
 /// way: the result card's entry (a finished call) and a `wait` tool (a call that
 /// is still blocking — round A11g). A second copy of this would drift into two
 /// ideas of where a plugin page lives.
-Future<void> openPluginToolPage(
+Future<bool> openPluginToolPage(
   BuildContext context,
   PluginProvider provider, {
   required PluginSummary summary,
@@ -30,7 +34,7 @@ Future<void> openPluginToolPage(
   required String anchorLabel,
 }) async {
   final page = tool.page;
-  if (page == null || page.isEmpty) return;
+  if (page == null || page.isEmpty) return false;
   final key = PluginRuntimeKey.conversation(
     summary.id,
     pageContext.conversationId,
@@ -47,10 +51,10 @@ Future<void> openPluginToolPage(
         context: pageContext,
       ),
     );
-    return;
+    return true;
   }
   final ready = await provider.preparePageInstance(key, context: pageContext);
-  if (!context.mounted || !ready) return;
+  if (!context.mounted || !ready) return false;
   // Push and return: the caller may be a tool call blocked on this page, and it
   // must not be held open until the user closes the route. The page stays
   // prepared here; what finishes the call is the page's own answer.
@@ -66,4 +70,5 @@ Future<void> openPluginToolPage(
       ),
     ),
   );
+  return true;
 }

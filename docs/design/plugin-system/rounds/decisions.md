@@ -560,6 +560,13 @@ Hello from a plugin · drawn 2 times
   - 停止生成 → 同样形状，理由写 `the generation was stopped`，走既有的 `ToolCallCancellation.onCancel`，不再造第二个中止机制。
 - **没有超时**：离开键盘的人没有撤回他那一手，闹钟不能替他走。
 - 取消落到一个收口：`PluginWebClient.cancelWaitForInstance`（三个入口都从这里过），所以“页面没了还留着一个等待”只有一种写法。
+- **只有成功载荷才阻塞**（第五次真机测试补的正刀，0.4.3）：`wait` 第一次调用若回答 `{ok:false, error:…}`
+  （模型在自己回合就调了 `wait`），那是**这次调用的答案**——原样交回模型，不登记、不开页。之前不看 `ok`，
+  于是拿错误对象当页面参数画出一张空棋盘。规则只有一个入口（`runPluginWaitTool`），调用方绕不过去。
+  宿主**不**在载荷里找「棋盘」：页面需要什么是一个插件自己的事，把 `cpl-othello` 的字段名写进 `lib/` 是红线；
+  页面拿不到棋盘时自己说一句短话（「还没有棋盘，等模型先走一手」）。
+- 开页也要能失败：`openPluginToolPage` 返回「页面上屏了没有」，`awaitToolReply` 拿到 false 就取消——
+  否则登记还在、页面不在，就是一次没人能答的生成。
 - 网关不加新 op：`tool.reply` 本来就是页面回自己那次 `invokeTool` 的通道（runtime 持 token），现在无 token 时落到 gate 的
   `tool.reply`，从 `pageContext` 取 `conversationId`/`callId` 并校验 `pluginId`。**没有能力门**：结束一次用户刚刚亲手回答的调用，
   不是对 App 的新门。
@@ -614,3 +621,5 @@ Hello from a plugin · drawn 2 times
 - 顺带修掉一个开机竞态：新页面被打开与第一次推送几乎同时，赢的若是推送，页面起始时不该再用
   自己加载的参数把它覆盖回去。
 - 落地：`3ef840a1a`（按格更新 + 动画 + `flipped`）、本条的第二个提交（结算卡 + 文案 + 0.4.2）。
+- 第五次真机测试又补一刀（0.4.3）：模型若在**自己的回合**就调 `wait`，工具回的是失败载荷，而宿主照样阻塞并
+  开了一张空棋盘。规则见 A11g 那条「只有成功载荷才阻塞」；`wait` 的描述也改成「先用 play 走自己的一手」。

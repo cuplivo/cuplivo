@@ -480,8 +480,11 @@
     var ctx = await cuplivo.context();
     var params = pushedAhead && pushedAhead.params ? pushedAhead.params : ctx.params;
     if (!applyResult(params)) {
+      // No board in the result: not a format lesson for the user, just the one
+      // fact they can act on. (The host no longer opens this page for a `wait`
+      // that answered a refusal, so this is the last-resort case.)
       el.waiting.hidden = false;
-      el.waiting.textContent = '这次工具结果里没有可显示的棋盘（需要 8 行 × 8 个 . B W）。';
+      el.waiting.textContent = '还没有棋盘，等模型先走一手。';
       return;
     }
     state.waiting = ctx && ctx.waiting === true;

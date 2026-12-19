@@ -675,4 +675,35 @@ async function settle(page, predicate) {
   assert.strictEqual(page.text('turn'), '终局');
 }
 
+// ---------------------------------------------------------------------------
+// 10. A page opened without a board says one short sentence, not a format lesson.
+// ---------------------------------------------------------------------------
+{
+  // The fifth device run opened this page on the `wait` tool's refusal payload
+  // and showed "需要 8 行 × 8 个 . B W" to the user. The host no longer opens a
+  // page for a refusal; this is the last-resort copy if one ever arrives.
+  const page = mount({
+    params: { ok: false, error: '现在轮到你（黑方）落子：先用 play 走一手。' },
+  });
+  await settle(page, () => page.waitingText().length > 0);
+
+  assert.strictEqual(
+    page.waitingText(),
+    '还没有棋盘，等模型先走一手。',
+    'the user gets one sentence they can act on',
+  );
+  assert.ok(
+    !page.waitingText().includes('8 行'),
+    'the payload format is the host and plugin author\'s business, not the user\'s',
+  );
+  assert.strictEqual(page.squares().length, 64, 'the empty board is still laid out');
+  assert.strictEqual(page.text('foot'), '', 'and nothing pretends the game started');
+  assert.strictEqual(
+    page.board.querySelectorAll('.piece.white').length +
+      page.board.querySelectorAll('.piece.black').length,
+    0,
+    'no stone is painted on a board that never arrived',
+  );
+}
+
 console.error('ok   the othello page and the bridge shim agree on every contract above');

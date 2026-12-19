@@ -9,7 +9,7 @@
     "zh": "在棋盘上与模型下一局：它走一手后停下，等你落子再继续",
     "en": "Play Othello with the model: it moves, then waits for you"
   },
-  "version": "0.4.2",
+  "version": "0.4.3",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -23,7 +23,7 @@
   "tools": [
     {
       "name": "wait",
-      "description": "打开棋盘并停在这里，直到用户在页面上落子；返回用户的那一手。不要向用户索要坐标。",
+      "description": "轮到用户时用：打开棋盘并停在这里，直到用户在页面上落子；返回用户的那一手。先用 play 走自己的一手，不要向用户索要坐标。",
       "parameters": {
         "type": "object",
         "properties": {

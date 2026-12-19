@@ -290,17 +290,18 @@ class ToolHandlerService {
 
   /// Waits for the page a `wait: "user"` tool opened (round A11g).
   ///
-  /// [snapshot] is the handler's first call: it becomes the page's opening
-  /// context and nothing else. The returned JSON is the page's answer — the tool
-  /// result the model reads — or a cancellation, which is deliberately a plain
-  /// answer (`{ok:false, error:"cancelled", reason:…}`) rather than a tool error:
-  /// the user left, they did not fail.
+  /// [params] is the handler's successful first call: it becomes the page's
+  /// opening context and nothing else. Only [runPluginWaitTool] calls this, so a
+  /// refusal can never reach here. The returned JSON is the page's answer — the
+  /// tool result the model reads — or a cancellation, which is deliberately a
+  /// plain answer (`{ok:false, error:"cancelled", reason:…}`) rather than a tool
+  /// error: the user left, they did not fail.
   Future<String> _blockForPageReply({
     required PluginProvider pluginProvider,
     required PluginSummary summary,
     required PluginToolSpec tool,
     required String toolName,
-    required String snapshot,
+    required Map<String, Object?> params,
     required String? conversationId,
     required String? toolCallId,
   }) async {
@@ -338,29 +339,34 @@ class ToolHandlerService {
         chat?.getMessages(conversation) ?? const <ChatMessage>[],
         call,
       ),
-      params: pluginParamsFromResult(snapshot),
+      params: pluginParamsFromResult(jsonEncode(params)),
       locale: locale,
     );
     final reply = await awaitToolReply(
       pluginId: summary.id,
       conversationId: conversation,
       callId: call,
-      openPage: () =>
-          openPluginToolPage(
-            contextProvider,
-            pluginProvider,
-            summary: summary,
-            tool: tool,
-            pageContext: pageContext,
-            anchorLabel: pluginAnchorLabel(pageContext.messageIndex),
-          ).then(
-            (_) => pluginProvider.pushResult(
-              pluginId: summary.id,
-              conversationId: conversation,
-              callId: call,
-              params: pageContext.params,
-            ),
-          ),
+      openPage: () async {
+        final opened = await openPluginToolPage(
+          contextProvider,
+          pluginProvider,
+          summary: summary,
+          tool: tool,
+          pageContext: pageContext,
+          anchorLabel: pluginAnchorLabel(pageContext.messageIndex),
+        );
+        if (!opened) return false;
+        // The page is on screen now (or was already): tell it which call it is
+        // answering. A push to a page that is still starting is a no-op, and the
+        // page's own `context()` read covers that case.
+        await pluginProvider.pushResult(
+          pluginId: summary.id,
+          conversationId: conversation,
+          callId: call,
+          params: pageContext.params,
+        );
+        return true;
+      },
     );
     if (reply['error'] == 'cancelled') return jsonEncode(reply);
     return jsonEncode(<String, Object?>{'ok': true, ...reply});
@@ -1006,15 +1012,23 @@ class ToolHandlerService {
               // yet. The snapshot above is the page's opening state, not the
               // result; the call stays open until the page answers through
               // `cuplivo.reply`, and *that* payload is what the model reads.
+              //
+              // A refusal is not a snapshot: `runPluginWaitTool` hands it back
+              // unchanged, so nothing is registered and no page opens (round
+              // A11j's fifth device run opened a board on an error payload and
+              // showed an empty one).
               if (match.tool.waitsForUser) {
-                return await _blockForPageReply(
-                  pluginProvider: pluginProvider,
-                  summary: match.summary,
-                  tool: match.tool,
-                  toolName: name,
-                  snapshot: result,
-                  conversationId: conversationId,
-                  toolCallId: toolCallId,
+                return await runPluginWaitTool(
+                  result: result,
+                  block: (snapshot) => _blockForPageReply(
+                    pluginProvider: pluginProvider,
+                    summary: match.summary,
+                    tool: match.tool,
+                    toolName: name,
+                    params: snapshot,
+                    conversationId: conversationId,
+                    toolCallId: toolCallId,
+                  ),
                 );
               }
               // A11d: one page per conversation. If that page is open, the new

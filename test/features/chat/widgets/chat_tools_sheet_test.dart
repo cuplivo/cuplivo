@@ -1134,6 +1134,68 @@ void main() {
     expect(find.byKey(ChatToolsSheet.pluginKey('cpl-on')), findsNothing);
   });
 
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'both tools panels name a plugin in the UI language, desktop=$desktop',
+      (tester) async {
+        // A real folder: the row's label comes from the manifest's locale map,
+        // through the same relabel a language switch runs.
+        await tester.runAsync(() async {
+          final dir = Directory(p.join(tempDir.path, 'cpl-othello'));
+          await dir.create(recursive: true);
+          await File(p.join(dir.path, 'plugin.json')).writeAsString(
+            jsonEncode(<String, Object?>{
+              'schema': 1,
+              'id': 'cpl-othello',
+              'name': <String, String>{'en': 'Othello', 'zh': '黑白棋'},
+              'description': <String, String>{
+                'en': 'Play a game',
+                'zh': '下一手并看棋盘',
+              },
+              'version': '0.3.1',
+              'api': 1,
+              'runtime': 'js',
+              'entry': 'main.js',
+              'capabilities': <String>['tools'],
+              'tools': <Object?>[
+                <String, Object?>{
+                  'name': 'board',
+                  'description': '看盘并落子',
+                  'parameters': <String, Object?>{
+                    'type': 'object',
+                    'properties': <String, Object?>{},
+                  },
+                },
+              ],
+            }),
+          );
+          await File(
+            p.join(dir.path, 'main.js'),
+          ).writeAsString('var ready = true;');
+          await plugins.refresh();
+        });
+        plugins.applyLocale('zh');
+
+        await pumpSheet(tester, desktop: desktop);
+        await tester.pumpAndSettle();
+        final row = find.byKey(
+          desktop
+              ? const ValueKey('desktop-tools-plugin-cpl-othello')
+              : ChatToolsSheet.pluginKey('cpl-othello'),
+        );
+        if (desktop) {
+          await tester.scrollUntilVisible(row, 250);
+          await tester.pumpAndSettle();
+        }
+        expect(
+          find.descendant(of: row, matching: find.text('黑白棋')),
+          findsOneWidget,
+        );
+        expect(find.text('Othello'), findsNothing);
+      },
+    );
+  }
+
   testWidgets('workspace name appears once when expanded or folded', (
     tester,
   ) async {

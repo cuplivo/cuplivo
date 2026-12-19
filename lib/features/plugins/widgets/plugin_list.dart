@@ -65,6 +65,9 @@ class PluginsList extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
+        // One notice for the whole list, and the only place it appears: the
+        // rows say what a plugin is doing, not that the feature is young.
+        _ExperimentalNotice(l10n.pluginsExperimentalNotice),
         if (installed.isNotEmpty) ...[
           _Label(l10n.pluginsGroupInstalled),
           for (final tile in installed)
@@ -117,6 +120,47 @@ class PluginsList extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The one line saying plugins are experimental, at the top of the list body.
+///
+/// It stays when the list is empty: the fact is about the feature, not about
+/// what happens to be installed.
+class _ExperimentalNotice extends StatelessWidget {
+  const _ExperimentalNotice(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: cs.primary.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.primary.withValues(alpha: .18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Lucide.info, size: 15, color: cs.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.55,
+                color: cs.onSurface.withValues(alpha: .78),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

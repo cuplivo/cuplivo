@@ -23623,6 +23623,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginsEmpty => 'Плагинов пока нет.';
 
   @override
+  String get pluginsExperimentalNotice =>
+      'Плагины — экспериментальная функция: интерфейсы хоста, на которые они опираются, меняются между версиями Cuplivo, поэтому после обновления Cuplivo плагину может понадобиться обновление, чтобы продолжить работу.';
+
+  @override
   String get pluginRetry => 'Повторить';
 
   @override

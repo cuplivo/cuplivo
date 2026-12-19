@@ -39839,6 +39839,12 @@ abstract class AppLocalizations {
   /// **'No plugins yet.'**
   String get pluginsEmpty;
 
+  /// Notice at the top of the plugin list: plugins are experimental because the host interfaces they use change between Cuplivo versions, so an update may require updating the plugin too.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins are experimental: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.'**
+  String get pluginsExperimentalNotice;
+
   /// Retry action on a plugin slot that failed to render.
   ///
   /// In en, this message translates to:

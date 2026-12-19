@@ -6617,6 +6617,7 @@
   "pluginsGroupAvailable": "內建 · 可安裝",
   "pluginsInstall": "安裝",
   "pluginsEmpty": "還沒有外掛。",
+  "pluginsExperimentalNotice": "外掛是實驗性功能：它依賴的宿主介面會隨 Cuplivo 版本變化，更新 Cuplivo 後外掛可能需要一併更新才能繼續使用。",
   "pluginRetry": "重試",
   "pluginStateRunning": "執行中",
   "pluginStateDisabled": "已停用",

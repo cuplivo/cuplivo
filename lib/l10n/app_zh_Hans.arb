@@ -8197,6 +8197,7 @@
   "pluginsGroupAvailable": "内置 · 可安装",
   "pluginsInstall": "安装",
   "pluginsEmpty": "还没有插件。",
+  "pluginsExperimentalNotice": "插件是实验性功能：它依赖的宿主接口会随 Cuplivo 版本变化，更新 Cuplivo 后插件可能需要一并更新才能继续使用。",
   "pluginRetry": "重试",
   "pluginStateRunning": "运行中",
   "pluginStateDisabled": "已停用",

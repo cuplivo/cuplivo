@@ -21764,6 +21764,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginsEmpty => '还没有插件。';
 
   @override
+  String get pluginsExperimentalNotice =>
+      '插件是实验性功能：它依赖的宿主接口会随 Cuplivo 版本变化，更新 Cuplivo 后插件可能需要一并更新才能继续使用。';
+
+  @override
   String get pluginRetry => '重试';
 
   @override
@@ -43840,6 +43844,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginsEmpty => '还没有插件。';
+
+  @override
+  String get pluginsExperimentalNotice =>
+      '插件是实验性功能：它依赖的宿主接口会随 Cuplivo 版本变化，更新 Cuplivo 后插件可能需要一并更新才能继续使用。';
 
   @override
   String get pluginRetry => '重试';
@@ -66048,6 +66056,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginsEmpty => '還沒有外掛。';
+
+  @override
+  String get pluginsExperimentalNotice =>
+      '外掛是實驗性功能：它依賴的宿主介面會隨 Cuplivo 版本變化，更新 Cuplivo 後外掛可能需要一併更新才能繼續使用。';
 
   @override
   String get pluginRetry => '重試';

@@ -6716,5 +6716,6 @@
   "pluginCreatorPromptReset": "0eb052d401ad8578934f19149b58a3bb8f3d8cff51db92dfd5b6dd7b14547f94",
   "pluginCreatorPromptSave": "0abdd8d2af39ec48a081772e7104aa643a055e9811b1cc66353267adc1b7ea61",
   "pluginConsentGeneratedBasic": "8b0f994e36b27bbe320ddc76387456602032c82fa8c4517c999c1f7ea2f8ef67",
-  "pluginConsentGeneratedContent": "87e55ff418e7c4d55731c9bc042c1e0325ad2eff03bbeea18e91c501caa85a02"
+  "pluginConsentGeneratedContent": "87e55ff418e7c4d55731c9bc042c1e0325ad2eff03bbeea18e91c501caa85a02",
+  "pluginsExperimentalNotice": "26ea1e3356acc7b01deae0ab673230e9d54be6aa804b62a12bc706e6eecf162c"
 }

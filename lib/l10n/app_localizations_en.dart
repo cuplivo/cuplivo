@@ -23180,6 +23180,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsEmpty => 'No plugins yet.';
 
   @override
+  String get pluginsExperimentalNotice =>
+      'Plugins are experimental: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.';
+
+  @override
   String get pluginRetry => 'Retry';
 
   @override

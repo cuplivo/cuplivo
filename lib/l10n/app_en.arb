@@ -29813,6 +29813,10 @@
   "@pluginsEmpty": {
     "description": "Empty state on the plugin list when nothing is installed and no samples are bundled."
   },
+  "pluginsExperimentalNotice": "Plugins are experimental: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.",
+  "@pluginsExperimentalNotice": {
+    "description": "Notice at the top of the plugin list: plugins are experimental because the host interfaces they use change between Cuplivo versions, so an update may require updating the plugin too."
+  },
   "pluginRetry": "Retry",
   "@pluginRetry": {
     "description": "Retry action on a plugin slot that failed to render."

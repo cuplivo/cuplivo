@@ -22463,6 +22463,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginsEmpty => '아직 플러그인이 없습니다.';
 
   @override
+  String get pluginsExperimentalNotice =>
+      '플러그인은 실험적 기능입니다: 플러그인이 사용하는 호스트 인터페이스는 Cuplivo 버전에 따라 바뀌므로, Cuplivo를 업데이트한 뒤에는 플러그인도 함께 업데이트해야 계속 사용할 수 있습니다.';
+
+  @override
   String get pluginRetry => '다시 시도';
 
   @override

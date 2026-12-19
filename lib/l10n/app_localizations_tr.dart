@@ -23294,6 +23294,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginsEmpty => 'Henüz eklenti yok.';
 
   @override
+  String get pluginsExperimentalNotice =>
+      'Eklentiler deneysel bir özelliktir: kullandıkları ana makine arayüzleri Cuplivo sürümleri arasında değişir, bu yüzden Cuplivo güncellendikten sonra bir eklentinin çalışmaya devam etmesi için güncellenmesi gerekebilir.';
+
+  @override
   String get pluginRetry => 'Yeniden dene';
 
   @override

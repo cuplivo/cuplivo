@@ -13,10 +13,12 @@ import '../../../core/providers/settings_provider.dart';
 /// serve is listed under "Never use", because a model that is told it works
 /// writes it, the user installs it, and nothing happens.
 ///
-/// Budget: ~3 100 characters / 410 words ≈ 760 tokens. That is one order of
-/// magnitude below the GenUI skill, and deliberate: the protocol header, the
-/// expression grammar and the full component table are not needed to write one
-/// footer line, and pasting them would tax every request.
+/// Budget, measured on the text below: 4 294 characters / 561 words ≈ 1 050
+/// tokens. That is an order of magnitude below the GenUI skill, and deliberate:
+/// the protocol header, the expression grammar and the full component table are
+/// not needed to write one footer line, and pasting them would tax every
+/// request. The lifecycle bullet is three sentences, not a second block — the
+/// prompt is the one place the model is told how a plugin ages.
 const String defaultPluginCreatorPrompt = r'''
 <plugin_creator>
 You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
@@ -84,6 +86,11 @@ Rules:
 - Ask at most one design question.
 - Test before installing; plugin_try names what failed.
 - After install, say where it appears and how to remove it.
+- Plugins are experimental: the host interfaces they use change between Cuplivo
+  versions, so a plugin can break after an update. Say so when you install one.
+  If the user reports a plugin that used to work failing after an update, assume
+  the interface moved before you assume the plugin is wrong: repair it with the
+  rules above for this version, and tell the user what you changed.
 </plugin_creator>
 ''';
 

@@ -38,30 +38,6 @@ List<String> pluginToolIds(PluginSummary summary) => [
   for (final tool in summary.tools) pluginFunctionName(summary.id, tool.name),
 ];
 
-/// How many of one assistant's plugin tools are on, out of what its listed
-/// plugins could give it.
-///
-/// One function for the composer's button badge and the panel's group header, so
-/// the two numbers cannot drift. A stopped plugin contributes to neither side:
-/// its tools cannot run, so counting them as offered-but-off would say `0/5`
-/// where the truth is that one of the five belongs to a plugin that is stopped.
-({int enabled, int total}) pluginToolCounts(
-  PluginProvider? provider,
-  Assistant? assistant,
-) {
-  if (assistant == null) return (enabled: 0, total: 0);
-  final selected = assistant.localToolIds.toSet();
-  var enabled = 0;
-  var total = 0;
-  for (final plugin in pluginsWithTools(provider)) {
-    if (!plugin.enabled) continue;
-    final ids = pluginToolIds(plugin);
-    total += ids.length;
-    enabled += ids.where(selected.contains).length;
-  }
-  return (enabled: enabled, total: total);
-}
-
 /// The line under a plugin's name in a tools panel: how many tools it declares,
 /// and — when it is stopped — that it is stopped, because the switch beside it
 /// reads off and would otherwise look like the assistant's own choice.

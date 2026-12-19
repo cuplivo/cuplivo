@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Cuplivo/core/models/assistant.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
@@ -60,28 +59,6 @@ void main() {
       'cpl-off',
     ]);
     expect(pluginsWithTools(null), isEmpty);
-  });
-
-  test('a stopped plugin counts on neither side of the number', () {
-    final provider = providerWith([
-      plugin(id: 'cpl-on', enabled: true, tools: const ['board', 'status']),
-      plugin(id: 'cpl-off', enabled: false),
-    ]);
-    addTearDown(provider.dispose);
-
-    final assistant = Assistant(
-      id: 'a1',
-      name: 'Tester',
-      localToolIds: [
-        pluginFunctionName('cpl-on', 'board'),
-        // Never counted: its plugin is stopped, so the tool cannot run even
-        // though the assistant still lists its id.
-        pluginFunctionName('cpl-off', 'board'),
-      ],
-    );
-
-    expect(pluginToolCounts(provider, assistant), (enabled: 1, total: 2));
-    expect(pluginToolCounts(provider, null), (enabled: 0, total: 0));
   });
 
   test('a stopped plugin is not a control', () {

@@ -624,19 +624,14 @@ class _PluginToolsGroup extends StatelessWidget {
       (provider) => provider.getById(assistantId),
     );
     if (assistant == null) return const SizedBox.shrink();
-    final pluginProvider = context.watch<PluginProvider?>();
-    final plugins = pluginsWithTools(pluginProvider);
+    final plugins = pluginsWithTools(context.watch<PluginProvider?>());
     if (plugins.isEmpty) return const SizedBox.shrink();
 
     final enabled = assistant.localToolIds.toSet();
-    // The same call the composer's button badge makes, so the header above these
-    // rows and the number on the button are one count.
-    final counts = pluginToolCounts(pluginProvider, assistant);
 
     return _ToolsGroup(
       key: ChatToolsSheet.pluginGroupKey,
       title: l10n.assistantLocalPluginToolsSectionTitle,
-      summary: '${counts.enabled}/${counts.total}',
       expanded: expanded,
       onToggle: onToggle,
       children: [

@@ -47,10 +47,6 @@ class PluginToolResultEntry extends StatelessWidget {
       callId,
     );
     final params = pluginParamsFromResult(rawResult);
-    // `callId#turn` is what this page may hand back to this call. The turn is
-    // the one stamped into the result the card is drawn from, so a page opened
-    // from an older result answers the turn that result belongs to.
-    final turn = params['pluginTurn'];
     final pageContext = PluginPageContext(
       conversationId: conversationId,
       conversationTitle: chat?.getConversation(conversationId)?.title ?? '',
@@ -58,7 +54,6 @@ class PluginToolResultEntry extends StatelessWidget {
       messageIndex: index,
       params: params,
       locale: Localizations.localeOf(context).toLanguageTag(),
-      invitation: '$callId#${turn is num ? turn.toInt() : 0}',
     );
     final anchorLabel = pluginAnchorLabel(index);
     return Padding(

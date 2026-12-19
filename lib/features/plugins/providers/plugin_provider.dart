@@ -39,7 +39,6 @@ class PluginProvider extends ChangeNotifier {
     this.writeSyncRow,
     this.modelBindings,
     this.llm,
-    this.submit,
     this.providerNameOf,
     this.assistantNameOf,
     this.modelNameOf,
@@ -177,17 +176,6 @@ class PluginProvider extends ChangeNotifier {
   /// gate then reports as "no model".
   final PluginLlm? llm;
 
-  /// One step handed back from a page to the tool call that opened it. The
-  /// write and its follow-up reply live in the chat layer, so this is injected
-  /// from `main.dart` and forwarded to every page's gate.
-  final Future<Map<String, Object?>> Function(
-    String pluginId,
-    PluginPageContext context,
-    String invitation,
-    Map<String, Object?> result,
-  )?
-  submit;
-
   /// Where the per-role model bindings live. Null in a test, where every role
   /// simply follows the chat model.
   final PluginModelBindings? modelBindings;
@@ -290,7 +278,6 @@ class PluginProvider extends ChangeNotifier {
     required String pluginId,
     required String conversationId,
     required String callId,
-    required String invitation,
     required Map<String, Object?> params,
   }) async {
     final client = _client;
@@ -299,7 +286,6 @@ class PluginProvider extends ChangeNotifier {
       PluginRuntimeKey.conversation(pluginId, conversationId),
       conversationId: conversationId,
       callId: callId,
-      invitation: invitation,
       params: params,
     );
   }
@@ -1093,7 +1079,6 @@ class PluginProvider extends ChangeNotifier {
       // app is showing, and it can change while a page is loaded.
       locale: () => localeOf?.call() ?? locale,
       themeTokens: () => _themeTokens,
-      submit: submit,
       // One submission per plugin: whatever it last said, or a refusal with
       // the measured contrast, the field and the bounds.
       applyTheme: (pluginId, tokens) {

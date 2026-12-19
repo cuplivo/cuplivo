@@ -22653,9 +22653,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCapLlm => '대신 모델 호출';
 
   @override
-  String get pluginCapChatSubmit => '이 단계를 요청한 호출로 돌려보내기';
-
-  @override
   String get pluginManageLabel => '플러그인 관리';
 
   @override

@@ -40199,12 +40199,6 @@ abstract class AppLocalizations {
   /// **'Use a model on your behalf'**
   String get pluginCapLlm;
 
-  /// Plugin detail page: pluginCapChatSubmit. The capability writes one step into the tool result that opened the page and starts a reply, so the copy says 'a step', never 'messages'.
-  ///
-  /// In en, this message translates to:
-  /// **'Send a step back to the call that asked'**
-  String get pluginCapChatSubmit;
-
   /// Tooltip of the settings button on a plugin row that also opens its own page.
   ///
   /// In en, this message translates to:

@@ -23375,9 +23375,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginCapLlm => 'Use a model on your behalf';
 
   @override
-  String get pluginCapChatSubmit => 'Send a step back to the call that asked';
-
-  @override
   String get pluginManageLabel => 'Manage plugin';
 
   @override

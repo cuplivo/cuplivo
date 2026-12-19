@@ -46,7 +46,6 @@ class PluginCapabilityGate {
     this.locale,
     this.applyTheme,
     this.pageContext,
-    this.submit,
     this.grantedCapabilities,
   }) : _log = log ?? debugPrint;
 
@@ -92,20 +91,6 @@ class PluginCapabilityGate {
   /// clock then reports `en` rather than inventing a locale.
   final String Function()? locale;
 
-  /// Hands one step back to the tool call that opened the page.
-  ///
-  /// Injected for the same reason as [complete]: the gate must not know how a
-  /// message is written or how a reply is started, and a test can answer
-  /// without a chat database. Null means this surface cannot write, which the
-  /// page sees as a refusal rather than as a silent success.
-  final Future<Map<String, Object?>> Function(
-    String pluginId,
-    PluginPageContext context,
-    String invitation,
-    Map<String, Object?> result,
-  )?
-  submit;
-
   static const String _notImplemented = 'not implemented yet';
 
   /// kind → operation. Ordered by the Lua surface in `bootstrap.lua`, then the
@@ -146,9 +131,7 @@ class PluginCapabilityGate {
     }),
     'context': PluginOperation(null, (payload) async {
       final context = pageContext?.call();
-      final json = <String, Object?>{
-        ...?context?.toJson(),
-      };
+      final json = <String, Object?>{...?context?.toJson()};
       // Whether a tool call is blocked on this page right now. The page needs
       // it to know the difference between "your move" and "the model is only
       // showing you the board": only the first may be answered.
@@ -159,10 +142,7 @@ class PluginCapabilityGate {
           callId,
         );
       }
-      return <String, Object?>{
-        'ok': true,
-        'result': json,
-      };
+      return <String, Object?>{'ok': true, 'result': json};
     }),
     'store': PluginOperation(PluginCapabilities.storage, _storeCall),
     'http': _todoOperation(PluginCapabilities.http, 'http'),
@@ -245,48 +225,6 @@ class PluginCapabilityGate {
       PluginCapabilities.chatWrite,
       'chat.rewrite',
     ),
-    // The one write that is not `chat.write`: a page hands one step back to the
-    // call that opened it, and only to that call. The payload carries no target
-    // — the page's own context says which call this is, and the invitation says
-    // which turn it may answer.
-    'chat.submit': PluginOperation(PluginCapabilities.chatSubmit, (
-      payload,
-    ) async {
-      final invitation = payload['invitation'];
-      if (invitation is! String || invitation.trim().isEmpty) {
-        return <String, Object?>{
-          'ok': false,
-          'error': 'invitation is required',
-        };
-      }
-      final result = payload['result'];
-      if (result is! Map) {
-        return <String, Object?>{
-          'ok': false,
-          'error': 'result must be an object',
-        };
-      }
-      final context = pageContext?.call();
-      if (context == null) {
-        return <String, Object?>{
-          'ok': false,
-          'error': 'this page is not anchored to a tool call',
-        };
-      }
-      final handler = submit;
-      if (handler == null) {
-        return <String, Object?>{
-          'ok': false,
-          'error': 'submit is not wired on this surface',
-        };
-      }
-      return handler(
-        pluginId,
-        context,
-        invitation.trim(),
-        Map<String, Object?>.from(result),
-      );
-    }),
     // The page answers the call that is blocking on it (round A11g). No
     // capability gates it: this is not a new door onto the app — it finishes a
     // call the model already made and the user already answered by acting on

@@ -110,10 +110,11 @@ async function userMoves(game, index) {
   const current = game.normalize(game.stored() ?? {});
   const moved = game.play(current, index);
   if (!moved) throw new Error('the test picked an illegal user move: ' + index);
-  const stepped = game.withStep(moved, '', game.nameOf(index));
-  game.seed(game.documentOf(stepped));
-  const view = plain(game.viewOf(stepped));
-  view.step = plain(game.stored()).steps.length - 2;
+  // The user's move is not a step in the model's log: only the board moves, and
+  // the answer keeps the step of the call it is answering.
+  game.seed(game.documentOf(moved));
+  const view = plain(game.viewOf(moved));
+  view.step = plain(current).steps.length - 1;
   view.move = game.nameOf(index);
   return view;
 }
@@ -307,8 +308,8 @@ function stateOf(game) {
   check(rows[2].charAt(2) === 'W', 'c3 is white on the board', 'W', rows[2].charAt(2));
   same(
     game.steps().map((step) => step.move),
-    ['d3', null, 'c3'],
-    'the log has the model\'s move and the user\'s, in order',
+    ['d3', null],
+    'the user\'s move is not a step in the model\'s log',
   );
 }
 

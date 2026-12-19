@@ -259,12 +259,12 @@ void main() {
   });
 
   test('the capability set is frozen, and each addition is deliberate', () {
-    // The set was frozen at seventeen in round 4+5; `chat.submit` is the
-    // eighteenth (A11c) and exists because a page may hand one step back to
-    // the call that opened it — not because a series needed another member.
-    expect(PluginCapabilities.all, hasLength(18));
+    // The set was frozen at seventeen in round 4+5. A11c added an eighteenth
+    // (`chat.submit`) and A11g removed it again: a page no longer writes into a
+    // finished result, it answers the call still blocking on it.
+    expect(PluginCapabilities.all, hasLength(17));
     expect(PluginCapabilities.all, contains('llm'));
-    expect(PluginCapabilities.all, contains('chat.submit'));
+    expect(PluginCapabilities.all, isNot(contains('chat.submit')));
     for (final name in const [
       'chat.read',
       'chat.write',

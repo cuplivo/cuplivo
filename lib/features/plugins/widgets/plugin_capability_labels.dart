@@ -28,7 +28,6 @@ String pluginCapabilityLabel(AppLocalizations l10n, String capability) {
     // a label, so the install card listed it as the bare word "llm".
     PluginCapabilities.llm => l10n.pluginCapLlm,
     // The narrow write: one step back to the call that opened the page.
-    PluginCapabilities.chatSubmit => l10n.pluginCapChatSubmit,
     _ => capability,
   };
 }

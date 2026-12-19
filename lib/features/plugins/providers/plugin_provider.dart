@@ -1018,17 +1018,34 @@ class PluginProvider extends ChangeNotifier {
     };
     PluginWebHostState.onInstancePanelChanged = (key, open) {
       _client?.setPanelOpenInstance(key, open);
-      if (open) unawaited(_client?.panelOpenedInstance(key));
+      if (open) {
+        unawaited(_client?.panelOpenedInstance(key));
+      } else {
+        // The page left the screen. A tool call blocking on it (A11g) has no
+        // answer left to wait for, so it ends as cancelled instead of hanging.
+        _client?.cancelWaitForInstance(key, reason: 'the page was closed');
+      }
     };
     PluginWebHostState.onPageDropped = (key) => _client?.stopInstance(key);
-    DesktopSidePanelController.instance.onPluginTabClosed = (tab) =>
-        _client?.stopInstance(tab.runtimeKey);
+    DesktopSidePanelController.instance.onPluginTabClosed = (tab) {
+      _client?.cancelWaitForInstance(
+        tab.runtimeKey,
+        reason: 'the page was closed',
+      );
+      _client?.stopInstance(tab.runtimeKey);
+    };
     // Collapsing the panel on a plugin page releases that page: the user left
     // it, and a hidden WebView keeps a process alive for nothing. The tab stays,
     // and expanding mounts again from `game.json` and `cuplivo.context()`.
     DesktopSidePanelController.instance.onPluginPageLeft = (tab) {
       final host = PluginWebHostState.instance;
       if (host == null) return;
+      // Collapsing the panel is leaving the page: a call waiting on it ends
+      // cancelled, not with the panel still open somewhere in the background.
+      _client?.cancelWaitForInstance(
+        tab.runtimeKey,
+        reason: 'the page was closed',
+      );
       if (host.panelKey == tab.runtimeKey) host.closePanel();
       // Disposes the view and stops the client's runtime through `onPageDropped`.
       host.unmountInstance(tab.runtimeKey);

@@ -5,6 +5,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_display_metrics.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_tool_replies.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,6 +96,60 @@ void main() {
       const [],
     ).call('log', {'level': 'info', 'message': 'hi'});
     expect(result['ok'], isTrue);
+  });
+
+  test('tool.reply answers the call this page was opened for, once', () async {
+    final replies = PluginToolReplies.instance..cancelAll(reason: 'test reset');
+    addTearDown(() => replies.cancelAll(reason: 'test reset'));
+    PluginCapabilityGate gateForContext(PluginPageContext? context) =>
+        PluginCapabilityGate(
+          pluginId: 'dev.test.gate',
+          // No `chat.submit` capability: answering a call is not a new door.
+          manifest: manifestWith(const <String>[]),
+          store: PluginDataStore(root: root.path),
+          log: (_) {},
+          pageContext: () => context,
+        );
+    const context = PluginPageContext(
+      conversationId: 'c1',
+      conversationTitle: '周末下棋',
+      callId: 'call-9',
+      messageIndex: 3,
+      params: <String, Object?>{},
+      locale: 'zh-Hans',
+    );
+    final waiting = replies.wait(
+      conversationId: 'c1',
+      callId: 'call-9',
+      pluginId: 'dev.test.gate',
+    );
+
+    final first = await gateForContext(context).call('tool.reply', {
+      'payload': {'move': 'd3'},
+    });
+    expect(first['ok'], isTrue);
+    expect(await waiting, {'move': 'd3'});
+
+    final second = await gateForContext(context).call('tool.reply', {
+      'payload': {'move': 'f6'},
+    });
+    expect(second['ok'], isFalse);
+    expect(second['error'], 'already answered');
+
+    // A page with no call in its context cannot answer anything.
+    final unanchored = await gateForContext(null).call('tool.reply', {
+      'payload': {'move': 'a1'},
+    });
+    expect(unanchored['ok'], isFalse);
+    expect(unanchored['error'], contains('not answering a tool call'));
+
+    // Neither can a page send something that is not an object.
+    expect(
+      (await gateForContext(
+        context,
+      ).call('tool.reply', {'payload': 'd3'}))['ok'],
+      isFalse,
+    );
   });
 
   test(

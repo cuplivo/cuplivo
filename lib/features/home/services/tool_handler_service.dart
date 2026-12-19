@@ -5,6 +5,9 @@ import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
 import '../../../core/database/business_preferences.dart';
 import '../../../core/services/plugins/plugin_tool_approval.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../core/services/plugins/plugin_page_context.dart';
+import '../../../core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/core/services/conversation_tool_permissions.dart';
 import 'package:Cuplivo/core/models/tool_permission_mode.dart';
 import 'package:Cuplivo/utils/mcp_structured_image.dart';
@@ -15,6 +18,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/assistant.dart';
+import '../../../core/models/chat_message.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/environment_provider.dart';
@@ -49,6 +53,8 @@ import '../../plugins/creator/plugin_creator_service.dart';
 import '../../plugins/creator/plugin_creator_tools.dart';
 import '../../plugins/providers/plugin_provider.dart';
 import '../../plugins/widgets/plugin_tool_context.dart';
+import '../../plugins/widgets/plugin_tool_page_opener.dart';
+import '../../plugins/services/plugin_wait_call.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import 'ask_user_interaction_service.dart';
 import 'built_in_tool_names.dart';
@@ -280,6 +286,84 @@ class ToolHandlerService {
       'tool': tool,
       if (instruction != null) 'instruction': instruction,
     });
+  }
+
+  /// Waits for the page a `wait: "user"` tool opened (round A11g).
+  ///
+  /// [snapshot] is the handler's first call: it becomes the page's opening
+  /// context and nothing else. The returned JSON is the page's answer — the tool
+  /// result the model reads — or a cancellation, which is deliberately a plain
+  /// answer (`{ok:false, error:"cancelled", reason:…}`) rather than a tool error:
+  /// the user left, they did not fail.
+  Future<String> _blockForPageReply({
+    required PluginProvider pluginProvider,
+    required PluginSummary summary,
+    required PluginToolSpec tool,
+    required String toolName,
+    required String snapshot,
+    required String? conversationId,
+    required String? toolCallId,
+  }) async {
+    final conversation = conversationId;
+    final call = toolCallId;
+    if (conversation == null ||
+        conversation.isEmpty ||
+        call == null ||
+        call.isEmpty) {
+      return _toolError(
+        error: 'wait_unavailable',
+        message:
+            'This tool waits for the user on a page, and this call has no page '
+            'to wait on.',
+        tool: toolName,
+      );
+    }
+    ChatService? chat;
+    try {
+      chat = contextProvider.read<ChatService?>();
+    } catch (_) {
+      chat = null;
+    }
+    String locale = 'en';
+    try {
+      locale = Localizations.localeOf(contextProvider).toLanguageTag();
+    } catch (_) {
+      // A surface without a localization scope still gets an honest default.
+    }
+    final pageContext = PluginPageContext(
+      conversationId: conversation,
+      conversationTitle: chat?.getConversation(conversation)?.title ?? '',
+      callId: call,
+      messageIndex: pluginMessageIndexForCall(
+        chat?.getMessages(conversation) ?? const <ChatMessage>[],
+        call,
+      ),
+      params: pluginParamsFromResult(snapshot),
+      locale: locale,
+    );
+    final reply = await awaitToolReply(
+      pluginId: summary.id,
+      conversationId: conversation,
+      callId: call,
+      openPage: () => openPluginToolPage(
+        contextProvider,
+        pluginProvider,
+        summary: summary,
+        tool: tool,
+        pageContext: pageContext,
+        anchorLabel: pluginAnchorLabel(pageContext.messageIndex),
+      ).then(
+        (_) => pluginProvider.pushResult(
+          pluginId: summary.id,
+          conversationId: conversation,
+          callId: call,
+          invitation: '$call#0',
+          params: pageContext.params,
+        ),
+      ),
+    );
+    if (reply['error'] == 'cancelled') return jsonEncode(reply);
+    return jsonEncode(<String, Object?>{'ok': true, ...reply});
   }
 
   // ============================================================================
@@ -918,6 +1002,21 @@ class ToolHandlerService {
                 match.tool.name,
                 args,
               );
+              // Round A11g: a tool that declares `wait: "user"` does not return
+              // yet. The snapshot above is the page's opening state, not the
+              // result; the call stays open until the page answers through
+              // `cuplivo.reply`, and *that* payload is what the model reads.
+              if (match.tool.waitsForUser) {
+                return await _blockForPageReply(
+                  pluginProvider: pluginProvider,
+                  summary: match.summary,
+                  tool: match.tool,
+                  toolName: name,
+                  snapshot: result,
+                  conversationId: conversationId,
+                  toolCallId: toolCallId,
+                );
+              }
               // A11d: one page per conversation. If that page is open, the new
               // result repaints it in place; if it is not, nothing is started
               // and the card's next open loads this result as its params.

@@ -34,10 +34,10 @@ What works (no more):
 - Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
-  llm.generate, theme.apply, chat.submit. context() is read-only {conversationId,
-  conversationTitle, callId, invitation, anchor, params, locale}; params is the tool
-  result. submit({invitation, result}) hands one step to the call that opened this page,
-  then one reply.
+  llm.generate, theme.apply, chat.submit, tool.reply. context() is read-only {conversationId,
+  conversationTitle, callId, invitation, anchor, params, locale}; params is the tool result.
+  submit({invitation, result}) hands one step back to the opening call. A `wait: "user"` tool
+  stays open until cuplivo.reply(payload), and that payload becomes its result.
 - Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
   assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
   cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
@@ -61,8 +61,8 @@ async function render(slot, inputs) { return 'root = Text(text="hi")'; }
 render returns GenUI declarations as one string; the host adds the protocol header. One
 declaration per line, id = Component(prop=value, ...); declare root first, forward references
 are fine. Strings use double quotes. Components you can use: Column, Row, Section, Divider,
-Text, Markdown, Metric, Badge, Callout, DataTable, Chart. Keep the tree small: a footer has
-one or two nodes.
+Text, Markdown, Metric, Badge, Callout, DataTable, Chart. Keep the tree small: one or two
+nodes.
 
 A complete example:
 async function render(slot, inputs) {
@@ -81,9 +81,9 @@ Listen for "cuplivo:panel-open" to refresh when the panel becomes visible.
 Rules:
 - Write the draft with write_file and edit_file; read_file returns numbered lines.
 - One thing well: no settings page, no second view, no placeholder options.
-- Ask at most one question that changes the design ("where do the numbers come from?").
-- Test before installing; plugin_try returns one line and names what failed.
-- After install, tell the user where it appears and how to remove it.
+- Ask at most one design question.
+- Test before installing; plugin_try names what failed.
+- After install, say where it appears and how to remove it.
 </plugin_creator>
 ''';
 

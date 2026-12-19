@@ -252,8 +252,9 @@ class PluginProvider extends ChangeNotifier {
   Future<String> invokeTool(
     String pluginId,
     String toolName,
-    Map<String, Object?> args,
-  ) async {
+    Map<String, Object?> args, {
+    Map<String, Object?> context = const <String, Object?>{},
+  }) async {
     final key = PluginRuntimeKey.plugin(pluginId);
     if (!await preparePageInstance(key)) {
       throw PluginHostException(
@@ -268,7 +269,7 @@ class PluginProvider extends ChangeNotifier {
         'plugin runtime is not wired',
       );
     }
-    return client.invokeTool(key, toolName, args);
+    return client.invokeTool(key, toolName, args, context: context);
   }
 
   /// Hands a tool result to the page this conversation already shows (A11d).

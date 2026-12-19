@@ -1,7 +1,8 @@
 // The model-facing tool handlers for cpl-othello. The page itself is
 // ui/index.html.
 //
-// The board is the game. `game.json` holds the 64 cells and whose turn it is;
+// The board is the game. One file per conversation (`games/<conversation>.json`)
+// holds the 64 cells and whose turn it is;
 // the score is never stored — it is counted from the cells on every call, and
 // the page counts the cells it draws again. So no number in this file can
 // disagree with the board on screen.
@@ -22,6 +23,23 @@ var FILES = 'abcdefgh';
 // The model plays black (the opening side); the user plays white on the page.
 var MODEL = 'black';
 var USER = 'white';
+
+// A plugin's store is per *plugin*, so one `game.json` was one game for every
+// conversation: a finished game in one chat answered "这一局已经结束了" in the
+// next one with a fresh board (round A11k's sixth device run). One file per
+// conversation fixes that, and this is the only place the name is built.
+//
+// The page calls this too — the entry is inlined into the document — so the tool
+// and the page cannot drift into two different files. The id is reduced to
+// `[A-Za-z0-9_-]` because the store takes a relative path and a colon or a
+// separator in an id must not become a directory.
+var CONVERSATION_KEY_MAX = 96;
+
+function gameKey(conversationId) {
+  var id = typeof conversationId === 'string' ? conversationId : '';
+  id = id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, CONVERSATION_KEY_MAX);
+  return 'games/' + (id || 'default') + '.json';
+}
 
 // The eight lines through a square, as [file, rank] steps.
 var DIRECTIONS = [
@@ -224,8 +242,9 @@ function documentOf(game) {
   };
 }
 
-async function loadGame() {
-  var stored = await cuplivo.store('get', 'game.json');
+async function loadGame(conversationId) {
+  var key = gameKey(conversationId);
+  var stored = await cuplivo.store('get', key);
   if (stored && typeof stored === 'object') {
     var normalized = normalize(stored);
     if (normalized) return normalized;
@@ -239,7 +258,7 @@ async function loadGame() {
     skipped: false,
     steps: []
   };
-  await cuplivo.store('set', 'game.json', documentOf(fresh));
+  await cuplivo.store('set', key, documentOf(fresh));
   return fresh;
 }
 
@@ -347,17 +366,24 @@ function lineOf(args) {
 
 var MISSING_LINE = '缺少「line」：这一步你要说的一句话（非空字符串）。';
 
-window.cuplivoTool = async function (name, args) {
+// `ctx` is the host's third argument: `{conversationId, callId, locale}`. Only
+// the conversation id is used here — the game belongs to a conversation, not to
+// the plugin. A tool run without a conversation (a try in the creator) gets ''
+// and falls back to the single `games/default.json`.
+window.cuplivoTool = async function (name, args, ctx) {
   if (name !== 'wait' && name !== 'play') {
     return { ok: false, error: 'unknown tool: ' + name };
   }
+  var conversationId = ctx && typeof ctx.conversationId === 'string'
+    ? ctx.conversationId
+    : '';
   args = args || {};
   var line = lineOf(args);
   if (!line) return { ok: false, error: MISSING_LINE };
 
   // Read the document on every call: the page writes the same file when the
   // user moves, and a cached copy here would show a stale board.
-  var game = await loadGame();
+  var game = await loadGame(conversationId);
 
   if (name === 'wait') {
     if (game.turn !== USER) {
@@ -374,7 +400,7 @@ window.cuplivoTool = async function (name, args) {
     // A snapshot plays no hand: whatever the previous hand turned over is not
     // this result's to animate.
     asked.flippedCells = [];
-    await cuplivo.store('set', 'game.json', documentOf(asked));
+    await cuplivo.store('set', gameKey(conversationId), documentOf(asked));
     return viewOf(asked);
   }
 
@@ -410,6 +436,6 @@ window.cuplivoTool = async function (name, args) {
   var played = play(game, index);
   if (!played) return { ok: false, error: nameOf(index) + ' 不是合法着法。' };
   var stepped = withStep(played, line, nameOf(index));
-  await cuplivo.store('set', 'game.json', documentOf(stepped));
+  await cuplivo.store('set', gameKey(conversationId), documentOf(stepped));
   return viewOf(stepped);
 };

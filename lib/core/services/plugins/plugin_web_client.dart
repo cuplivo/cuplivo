@@ -288,8 +288,9 @@ class PluginWebClient implements PluginRenderer {
   Future<String> invokeTool(
     PluginRuntimeKey key,
     String name,
-    Map<String, Object?> args,
-  ) async {
+    Map<String, Object?> args, {
+    Map<String, Object?> context = const <String, Object?>{},
+  }) async {
     final runtime = _runtimes[key];
     if (runtime == null) {
       throw PluginHostException(
@@ -299,7 +300,7 @@ class PluginWebClient implements PluginRenderer {
     }
     final result = await _pool.during(
       key,
-      () => runtime.invokeTool(name, args),
+      () => runtime.invokeTool(name, args, context: context),
     );
     return jsonEncode(result);
   }

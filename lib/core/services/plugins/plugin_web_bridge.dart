@@ -331,20 +331,29 @@ String renderScript({
   return '__cuplivo.render($id, $slotLiteral, $inputsLiteral)';
 }
 
-/// The script that runs the page's `window.cuplivoTool(name, args)` handler.
+/// The script that runs the page's `window.cuplivoTool(name, args, ctx)` handler.
 ///
 /// The result travels back over the host-call channel (`tool.reply`) rather
 /// than as an evaluate return value, so an async handler works on every engine.
+///
+/// [context] is the third argument: the facts only the host knows about the call
+/// — `conversationId`, `callId`, `locale`. A plugin that keeps per-conversation
+/// state (a chess game, a checklist) needs the conversation id here, because its
+/// data store is per *plugin* and nothing else would tell the two conversations
+/// apart. It carries no message content and no user identity.
 String invokeToolScript({
   required String token,
   required String name,
   required Map<String, Object?> args,
+  Map<String, Object?> context = const <String, Object?>{},
 }) {
   final tokenLiteral = jsonEncode(token);
   final nameLiteral = jsonEncode(name);
   final argsLiteral = jsonEncode(args);
+  final contextLiteral = jsonEncode(context);
   return '''(function(){
-    var token = $tokenLiteral, name = $nameLiteral, args = $argsLiteral;
+    var token = $tokenLiteral, name = $nameLiteral, args = $argsLiteral,
+        ctx = $contextLiteral;
     function reply(payload) {
       try { cuplivo.toolReply(token, payload); } catch (e) {}
     }
@@ -354,7 +363,7 @@ String invokeToolScript({
       return;
     }
     try {
-      Promise.resolve(handler(name, args)).then(
+      Promise.resolve(handler(name, args, ctx)).then(
         function (value) { reply({ ok: true, value: value }); },
         function (error) { reply({ ok: false, error: String(error) }); }
       );

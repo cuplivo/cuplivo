@@ -60,19 +60,22 @@ function loadGameFile() {
     passTurn: context.passTurn,
     nameOf: context.nameOf,
     opening: context.opening,
-    seed: (document) =>
-      files.set('game.json', JSON.parse(JSON.stringify(document))),
+    seed: (conversationId, document) =>
+      files.set(storeKey(conversationId), JSON.parse(JSON.stringify(document))),
     // The stored document as text: refusals are checked byte for byte, so a
     // handler that rewrote an equivalent object still fails.
-    raw: () => {
-      const value = files.get('game.json');
+    raw: (conversationId = 'c1') => {
+      const value = files.get(storeKey(conversationId));
       return value === undefined ? null : JSON.stringify(value);
     },
-    stored: () => files.get('game.json') ?? null,
-    steps: () => {
-      const value = files.get('game.json');
+    stored: (conversationId = 'c1') =>
+      files.get(storeKey(conversationId)) ?? null,
+    steps: (conversationId = 'c1') => {
+      const value = files.get(storeKey(conversationId));
       return value === undefined ? [] : value.steps;
     },
+    /// Every file the store holds, so a test can see which names were written.
+    keys: () => [...files.keys()],
   };
 }
 
@@ -100,19 +103,32 @@ function same(actual, expected, what) {
 // being compared or inspected.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-const call = async (game, name, args) => plain(await game.tool(name, args));
+const call = async (game, name, args, conversationId = 'c1') =>
+  plain(
+    await game.tool(name, args, {
+      conversationId,
+      callId: 'call-1',
+      locale: 'zh-CN',
+    }),
+  );
+
+/// The file the sample stores one conversation's game in. Same rule as the
+/// sample's own `gameKey`: a plugin store is per plugin, so the conversation
+/// has to be in the name (round A11k's sixth device run).
+const storeKey = (conversationId) =>
+  'games/' + (conversationId.replace(/[^A-Za-z0-9_-]/g, '_') || 'default') + '.json';
 
 /// The user's move, exactly as the page makes it: apply the move on the user's
 /// turn, record its step, write the document, then answer the host with a view.
 /// The `step` the page answers with stays the waiting call's, so the card keeps
 /// the line the model said while the board is after the user's move.
-async function userMoves(game, index) {
-  const current = game.normalize(game.stored() ?? {});
+async function userMoves(game, index, conversationId = 'c1') {
+  const current = game.normalize(game.stored(conversationId) ?? {});
   const moved = game.play(current, index);
   if (!moved) throw new Error('the test picked an illegal user move: ' + index);
   // The user's move is not a step in the model's log: only the board moves, and
   // the answer keeps the step of the call it is answering.
-  game.seed(game.documentOf(moved));
+  game.seed(conversationId, game.documentOf(moved));
   const view = plain(game.viewOf(moved));
   view.step = plain(current).steps.length - 1;
   view.move = game.nameOf(index);
@@ -120,10 +136,10 @@ async function userMoves(game, index) {
 }
 
 /// The user has no legal move: the page's "skipped" exit.
-async function userPasses(game) {
-  const current = game.normalize(game.stored() ?? {});
+async function userPasses(game, conversationId = 'c1') {
+  const current = game.normalize(game.stored(conversationId) ?? {});
   const passed = game.passTurn(current);
-  game.seed(game.documentOf(passed));
+  game.seed(conversationId, game.documentOf(passed));
   const view = plain(game.viewOf(passed));
   view.pass = true;
   view.move = null;
@@ -131,8 +147,10 @@ async function userPasses(game) {
 }
 
 /// The board as the caller sees it after whatever the store holds.
-function stateOf(game) {
-  return plain(game.viewOf(game.normalize(game.stored() ?? {})));
+function stateOf(game, conversationId = 'c1') {
+  return plain(
+    game.viewOf(game.normalize(game.stored(conversationId) ?? {})),
+  );
 }
 
 /// The cells whose character differs between two eight-row boards, by name.
@@ -275,14 +293,14 @@ function changedCells(before, after) {
       String(reason),
       String(result.error),
     );
-    check(game.raw() === before, what + ' leaves game.json untouched', 'the same bytes', String(game.raw()));
+    check(game.raw() === before, what + ' leaves the game file untouched', 'the same bytes', String(game.raw()));
   }
 
   const noLine = await call(game, 'play', { move: 'd3' });
   check(noLine.ok === false, 'a call without line is refused', 'ok: false', JSON.stringify(noLine));
   const blank = await call(game, 'play', { move: 'd3', line: '   ' });
   check(blank.ok === false, 'a blank line is refused', 'ok: false', JSON.stringify(blank));
-  check(game.raw() === before, 'a refused line leaves game.json untouched', 'the same bytes', String(game.raw()));
+  check(game.raw() === before, 'a refused line leaves the game file untouched', 'the same bytes', String(game.raw()));
   same(game.steps().length, 0, 'refusals append no step');
 }
 
@@ -471,7 +489,7 @@ function changedCells(before, after) {
     'BBBBBBBB',
     'BBBBBBBB',
   ];
-  game.seed({ version: 4, board: rows, turn: 'white', last: null, skipped: false, steps: [] });
+  game.seed('c1', { version: 4, board: rows, turn: 'white', last: null, skipped: false, steps: [] });
   const current = game.normalize(game.stored());
   const passed = plain(game.viewOf(game.passTurn(game.normalize(game.stored()))));
   check(current !== null, 'a full board still reads as a game', 'a game', String(current));
@@ -552,7 +570,7 @@ function changedCells(before, after) {
   legacy[4 * 8 + 4] = 'white';
   legacy[4 * 8 + 3] = 'black';
   legacy[3 * 8 + 4] = 'black';
-  game.seed({
+  game.seed('c1', {
     version: 3,
     board: legacy,
     turn: 'black',
@@ -594,6 +612,66 @@ function changedCells(before, after) {
     'strings',
     typeof result.board[0],
   );
+}
+
+// ---------------------------------------------------------------------------
+// 11. Two conversations keep two games.
+//
+// The sixth device run: a game finished in one chat, and in a brand-new chat the
+// model was told "这一局已经结束了" — because the plugin's store is per *plugin*
+// and `game.json` was one file for every conversation.
+// ---------------------------------------------------------------------------
+{
+  const game = loadGameFile();
+  const full = [
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+  ];
+
+  // Conversation `a` is over (a full board): no move is left.
+  game.seed('a', {
+    version: 4,
+    board: full,
+    turn: '',
+    last: { move: 'h8', color: 'white', flipped: 0 },
+    flippedCells: [],
+    skipped: false,
+    steps: [{ line: '收官。', move: 'h8' }],
+  });
+  const over = await call(game, 'play', { move: 'd3', line: '还想下一手。' }, 'a');
+  check(over.ok === false, 'a finished conversation refuses a new hand', 'ok: false', JSON.stringify(over));
+  check(/已经结束/.test(String(over.error)), 'and says why, in words', '这一局已经结束了', String(over.error));
+
+  // Conversation `b` is new: it opens its own game, not the one `a` finished.
+  const fresh = await call(game, 'play', { move: 'd3', line: '新对话，开局。' }, 'b');
+  check(fresh.ok === true, 'a new conversation opens a new game', 'ok: true', JSON.stringify(fresh));
+  same([fresh.black, fresh.white], [4, 1], 'b starts from the four-stone opening');
+  check(fresh.turn === 'white', 'and it is the user\'s move there', 'white', fresh.turn);
+  same(game.steps('a'), [{ line: '收官。', move: 'h8' }], 'a\'s log is untouched');
+  same(game.steps('b'), [{ line: '新对话，开局。', move: 'd3' }], 'b has its own log');
+
+  // The same conversation keeps going: its `wait` is the user's turn, not "over".
+  const waiting = await call(game, 'wait', { line: '该你了。' }, 'b');
+  check(waiting.ok === true, 'b continues where it was', 'ok: true', JSON.stringify(waiting));
+  check(waiting.turn === 'white', 'still the user\'s move in b', 'white', waiting.turn);
+
+  // Two files, named by conversation — and no shared `game.json` any more.
+  const written = game.keys();
+  check(written.includes('games/a.json'), 'conversation a has its own file', 'games/a.json', written.join(','));
+  check(written.includes('games/b.json'), 'conversation b has its own file', 'games/b.json', written.join(','));
+  check(!written.includes('game.json'), 'nothing writes the shared file any more', 'no game.json', written.join(','));
+  same(
+    game.stored('a').turn,
+    '',
+    'a is still the finished game it was',
+  );
+  same(game.stored('b').turn, 'white', 'b is the game being played');
 }
 
 if (failures > 0) {

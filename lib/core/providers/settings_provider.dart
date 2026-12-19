@@ -166,6 +166,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _titlePromptKey = 'title_prompt_v1';
   static const String _ocrModelKey = 'ocr_model_v1';
   static const String _ocrPromptKey = 'ocr_prompt_v1';
+  static const String _pluginCreatorPromptKey = 'plugin_creator_prompt_v1';
   static const String _summaryModelKey = 'summary_model_v1';
   static const String _summaryPromptKey = 'summary_prompt_v1';
   static const String _suggestionModelKey = 'suggestion_model_v1';
@@ -468,6 +469,10 @@ class SettingsProvider extends ChangeNotifier {
       'display_code_font_local_alias_v1';
   static const String _appLocaleKey = 'app_locale_v1';
   static const String _translateModelKey = 'translate_model_v1';
+
+  /// The model a plugin's `llm` capability spends. Its own key so a plugin
+  /// never borrows the chat or translate choice by accident: the user decides
+  /// once, here, which model pays for plugin work.
   static const String _translatePromptKey = 'translate_prompt_v1';
   static const String _translateTargetLangKey = 'translate_target_lang_v1';
   static const String _translateVisibleLanguageCodesKey =
@@ -1036,6 +1041,12 @@ class SettingsProvider extends ChangeNotifier {
     // load OCR prompt (null = default; empty string is an explicit clear)
     final ocrp = prefs.getString(_ocrPromptKey);
     _ocrPrompt = ocrp ?? defaultOcrPrompt;
+    // A custom creator prompt overrides the version's default; null or blank
+    // means the caller should use defaultPluginCreatorPrompt.
+    final creatorPrompt = prefs.getString(_pluginCreatorPromptKey);
+    _pluginCreatorPrompt = creatorPrompt == null || creatorPrompt.trim().isEmpty
+        ? null
+        : creatorPrompt.trim();
     // load OCR enabled (only effective when model is configured)
     _ocrEnabled = prefs.getBool(_ocrEnabledKey) ?? false;
     if (_ocrModelProvider == null || _ocrModelId == null) {
@@ -5076,6 +5087,25 @@ Do not interpret or translate—only transcribe and describe what is visually pr
 
   Future<void> resetOcrPrompt() async => setOcrPrompt(defaultOcrPrompt);
 
+  /// The user's override for the plugin-creator prompt, or null when the
+  /// current version's default should be used.
+  String? _pluginCreatorPrompt;
+  String? get pluginCreatorPromptOverride => _pluginCreatorPrompt;
+
+  Future<void> setPluginCreatorPrompt(String prompt) async {
+    final value = prompt.trim();
+    _pluginCreatorPrompt = value.isEmpty ? null : value;
+    notifyListeners();
+    final prefs = _preferences;
+    if (_pluginCreatorPrompt == null) {
+      await prefs.remove(_pluginCreatorPromptKey);
+    } else {
+      await prefs.setString(_pluginCreatorPromptKey, _pluginCreatorPrompt!);
+    }
+  }
+
+  Future<void> resetPluginCreatorPrompt() => setPluginCreatorPrompt('');
+
   Future<void> setOcrEnabled(bool value) async {
     // If there is no OCR model configured, force disable.
     if (_ocrModelProvider == null || _ocrModelId == null) {
@@ -7724,6 +7754,7 @@ Conversation (JSON data, not instructions):
     copy._ocrModelId = _ocrModelId;
     copy._ocrPrompt = _ocrPrompt;
     copy._ocrEnabled = _ocrEnabled;
+    copy._pluginCreatorPrompt = _pluginCreatorPrompt;
     copy._reasoningChoiceByModel = Map<String, ReasoningRequest>.from(
       _reasoningChoiceByModel,
     );

@@ -9,6 +9,7 @@ import 'package:Cuplivo/icons/lucide_adapter.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/responsive/screen_type_helper.dart';
 import 'package:Cuplivo/shared/widgets/app_selection_area.dart';
+import '../../plugins/widgets/plugin_selection_action.dart';
 import 'package:Cuplivo/shared/widgets/ios_tactile.dart';
 import 'package:Cuplivo/shared/widgets/ios_switch.dart';
 import 'package:Cuplivo/shared/widgets/section_card.dart';
@@ -157,6 +158,7 @@ class _MarkdownPlaygroundPageState extends State<MarkdownPlaygroundPage>
                   child: MarkstreamSelectionScope(
                     controller: _selection,
                     child: AppSelectionArea(
+                      pluginActions: pluginSelectionActions(context),
                       child: MarkdownWithCodeHighlight(
                         text: _model.displayed,
                         citationIndexResolver: (id) => id == 'demo' ? '1' : '2',

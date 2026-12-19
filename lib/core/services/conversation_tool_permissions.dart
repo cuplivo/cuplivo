@@ -227,11 +227,12 @@ class ToolCallPermission {
     String? requestedPath,
     String? realTarget,
     void Function()? validateScope,
+    bool requireOwnApproval = false,
   }) async {
     var state = check();
     validateScope?.call();
     if (!needed || _approvedOnce) return;
-    if (state.mode == ToolPermissionMode.fullAccess) {
+    if (!requireOwnApproval && state.mode == ToolPermissionMode.fullAccess) {
       byFullAccess = true;
       return;
     }
@@ -260,34 +261,46 @@ class ToolCallPermission {
     }
 
     stateChanges?.addListener(invalidate);
-    void Function()? removeCancellation;
-    late final ToolApprovalResult result;
+    late ToolApprovalResult result;
     try {
-      final pending = approvals!.requestApproval(
-        toolCallId: requestId,
-        toolName: toolName,
-        arguments: arguments,
-        conversationId: conversationId,
-        workspaceId: workspaceId,
-        assistantId: assistantId,
-        requestedPath: requestedPath,
-        realTarget: realTarget,
-      );
-      void cancel() => approvals!.deny(
-        requestId,
-        conversationId: conversationId,
-        reason: 'cancelled',
-      );
-      removeCancellation = ToolCallCancellation.current?.onCancel(cancel);
-      result =
-          await (ToolApprovalWait.current?.waitForApproval(
-                pending,
-                cancel,
-                (r) => r.approved,
-              ) ??
-              pending);
+      // `requireOwnApproval` is the installed-plugin write rule: a blanket
+      // full-access grant is not consent to change the code the app is running.
+      // Ask again when the answer came from that blanket grant, and refuse after
+      // three attempts instead of looping forever.
+      final attempts = requireOwnApproval ? 3 : 1;
+      for (var attempt = 0; attempt < attempts; attempt++) {
+        final pending = approvals!.requestApproval(
+          toolCallId: requestId,
+          toolName: toolName,
+          arguments: arguments,
+          conversationId: conversationId,
+          workspaceId: workspaceId,
+          assistantId: assistantId,
+          requestedPath: requestedPath,
+          realTarget: realTarget,
+        );
+        void cancel() => approvals!.deny(
+          requestId,
+          conversationId: conversationId,
+          reason: 'cancelled',
+        );
+        final removeCancellation = ToolCallCancellation.current?.onCancel(
+          cancel,
+        );
+        try {
+          result =
+              await (ToolApprovalWait.current?.waitForApproval(
+                    pending,
+                    cancel,
+                    (r) => r.approved,
+                  ) ??
+                  pending);
+        } finally {
+          removeCancellation?.call();
+        }
+        if (!requireOwnApproval || !result.byFullAccess) break;
+      }
     } finally {
-      removeCancellation?.call();
       stateChanges?.removeListener(invalidate);
     }
     state = check();
@@ -300,6 +313,12 @@ class ToolCallPermission {
         result.denyReason ?? 'User denied the tool call',
       );
     }
+    if (result.byFullAccess && requireOwnApproval) {
+      throw const ToolPermissionException(
+        'approval_denied',
+        'Writing installed plugin code needs its own approval',
+      );
+    }
     if (result.byFullAccess) {
       // A grant may have been revoked while a released call was resuming.
       if (state.mode != ToolPermissionMode.fullAccess) {
@@ -309,6 +328,7 @@ class ToolCallPermission {
           requestedPath: requestedPath,
           realTarget: realTarget,
           validateScope: validateScope,
+          requireOwnApproval: requireOwnApproval,
         );
       }
       byFullAccess = true;

@@ -584,6 +584,10 @@ class SyncEngine implements SyncServerHandler {
   final Map<String, File> _publishedBlobs = {};
   final Map<String, String> _publishedSkillIds = {};
 
+  /// Plugin folder hash → plugin id, for the same reason: a manifest names
+  /// a hash, and this device has to find the folder behind it.
+  final Map<String, String> _publishedPluginIds = {};
+
   String? _pairingPin;
   DateTime? _pairingExpiresAt;
   int _pairingFailures = 0;
@@ -1423,6 +1427,9 @@ class SyncEngine implements SyncServerHandler {
       // Skill directory hashes as they stand *before* anything is applied:
       // both the outgoing manifest and the content verdict are read from here.
       final mySkillHashes = await dataPlane.skillDirHashes();
+      // Plugin folders, read at the same instant for the same reason: the
+      // manifest digest and the advertised hash describe one state.
+      final myPluginHashes = await dataPlane.pluginDirHashes();
 
       // The plan is fixed; what follows is this device's own work — reading its
       // rows and packing pages — so the label says so. It used to stay on
@@ -1508,6 +1515,7 @@ class SyncEngine implements SyncServerHandler {
         business: outgoingBusiness,
         assets: const [],
         skillHashes: pushedSkillHashes,
+        pluginHashes: myPluginHashes,
         workspaceFiles: advertisedTables,
         sessionFiles: advertisedSessionTables,
       );
@@ -1616,6 +1624,7 @@ class SyncEngine implements SyncServerHandler {
                   : const SyncBusinessPayload(),
               assets: assets,
               skillHashes: firstPush ? pushedSkillHashes : const {},
+              pluginHashes: firstPush ? myPluginHashes : const {},
               workspaceFiles: firstPush ? advertisedTables : const {},
               sessionFiles: firstPush ? advertisedSessionTables : const {},
             );
@@ -1736,6 +1745,7 @@ class SyncEngine implements SyncServerHandler {
             business: outgoingBusiness,
             assets: assets,
             skillHashes: pushedSkillHashes,
+            pluginHashes: myPluginHashes,
             workspaceFiles: advertisedTables,
             sessionFiles: advertisedSessionTables,
           );
@@ -1878,8 +1888,22 @@ class SyncEngine implements SyncServerHandler {
           peerDeviceId: peer.deviceId,
         );
         final neededAssets = await dataPlane.neededFileBlobs(incoming.assets);
+        final neededPlugins = await dataPlane.neededPluginBlobs(
+          incoming.assets,
+        );
+        // The plugin table is the other half: a folder the peer advertises and
+        // this device lacks arrives here, not in `assets`.
+        final neededPluginDirs = await dataPlane.missingPluginDirs(
+          incoming.pluginHashes,
+          peerPluginIds:
+              peerHello.manifest.entities[SyncDataPlane.pluginWire]?.keys
+                  .toSet() ??
+              const <String>{},
+        );
         final wanted = _foldBlobWanted([
           ...neededAssets,
+          ...neededPlugins,
+          ...neededPluginDirs,
           ...adoptions.wanted,
         ], previous.pendingBlobs.values);
         final pulled = await _pullBlobs(
@@ -2537,8 +2561,24 @@ class SyncEngine implements SyncServerHandler {
           )
         : _SkillAdoptionPlan();
     final neededAssets = await dataPlane.neededFileBlobs(batch.assets);
+    // The same plugin-table read the initiator makes, for the direction where
+    // the responder answers with rows this side does not have yet.
+    final neededPluginDirs = firstBeat
+        ? await dataPlane.missingPluginDirs(
+            batch.pluginHashes,
+            peerPluginIds:
+                session
+                    .initiatorHello
+                    .manifest
+                    .entities[SyncDataPlane.pluginWire]
+                    ?.keys
+                    .toSet() ??
+                const <String>{},
+          )
+        : const <SyncBlobEntry>[];
     final wanted = _foldBlobWanted([
       ...neededAssets,
+      ...neededPluginDirs,
       ...adoptions.wanted,
     ], session.checkpoint.pendingBlobs.values);
     // One reverse connection for the whole beat: the blobs the pushed rows
@@ -3062,6 +3102,9 @@ class SyncEngine implements SyncServerHandler {
         if (row['id'] is String) row['id'] as String,
     };
     final mySkillHashes = await dataPlane.skillDirHashes();
+    // The responder's own plugin table, read at the same instant: the
+    // initiator pulls folders from it exactly as this side pulls theirs.
+    final responsePluginHashes = await dataPlane.pluginDirHashes();
     final responseSkillHashes = {
       for (final id in sentSkillIds)
         if (mySkillHashes[id] != null) id: mySkillHashes[id]!,
@@ -3124,6 +3167,7 @@ class SyncEngine implements SyncServerHandler {
       business: businessRead.payload,
       assets: responseAssets,
       skillHashes: responseSkillHashes,
+      pluginHashes: responsePluginHashes,
       workspaceFiles:
           fileTables[SyncFileRootKind.workspace] ??
           const <String, SyncWorkspaceFileTable>{},
@@ -4418,6 +4462,14 @@ class SyncEngine implements SyncServerHandler {
   /// atomic rename, a skill directory is extracted and re-hashed before it is
   /// swapped in. A pushed blob and a pulled one must pass the same gates.
   Future<int?> _landStagedBlob(SyncBlobEntry entry, File staged) async {
+    if (entry.kind == SyncBlobEntry.kindPluginDir) {
+      final applied = await dataPlane.applyPluginBlob(
+        pluginId: entry.key,
+        dirHash: entry.contentHash,
+        zip: staged,
+      );
+      return applied ? await staged.length() : null;
+    }
     if (entry.kind == SyncBlobEntry.kindSkillDir) {
       final applied = await dataPlane.applySkillBlob(
         skillId: entry.key,
@@ -4436,7 +4488,9 @@ class SyncEngine implements SyncServerHandler {
     int landed,
     _BlobPullOutcome outcome,
   ) {
-    if (entry.kind == SyncBlobEntry.kindSkillDir) {
+    if (entry.kind == SyncBlobEntry.kindPluginDir) {
+      outcome.landedPluginIds.add(entry.key);
+    } else if (entry.kind == SyncBlobEntry.kindSkillDir) {
       outcome.landedSkillIds.add(entry.key);
     } else {
       outcome.landedByUri[entry.key] = entry.withSize(landed);
@@ -4667,6 +4721,8 @@ class SyncEngine implements SyncServerHandler {
         }
       } else if (entry.kind == SyncBlobEntry.kindSkillDir) {
         _publishedSkillIds[entry.contentHash] = entry.key;
+      } else if (entry.kind == SyncBlobEntry.kindPluginDir) {
+        _publishedPluginIds[entry.contentHash] = entry.key;
       }
     }
   }
@@ -4750,12 +4806,23 @@ class SyncEngine implements SyncServerHandler {
     // peer's own advertisement can write — not an authority on the content: it
     // is keyed by hash, but the path it names can have been replaced since, so
     // it is verified like every other branch.
+    final pluginId = _publishedPluginIds[contentHash];
+    if (pluginId != null) {
+      final served = await dataPlane.pluginBlobForHash(
+        pluginId: pluginId,
+        dirHash: contentHash,
+      );
+      if (served != null) return served;
+    }
+    // A pending retry from a previous launch. The content-addressed asset
+    // registry is the durable authority for what this device holds.
     final registered = await dataPlane.assetFileForContentHash(contentHash);
     if (registered != null && await _isContent(registered, contentHash)) {
       return registered;
     }
     // A skill body that still hashes to the requested value.
-    return dataPlane.skillBlobForContentHash(contentHash);
+    final skill = await dataPlane.skillBlobForContentHash(contentHash);
+    return skill ?? dataPlane.pluginBlobForContentHash(contentHash);
   }
 
   /// Whether [file] really is the content [contentHash] names — the one check a
@@ -6165,10 +6232,12 @@ class _ResponderSession extends _ProgressOwner {
 class _BlobPullOutcome {
   final Map<String, SyncBlobEntry> landedByUri = {};
   final Set<String> landedSkillIds = {};
+  final Set<String> landedPluginIds = {};
   final Map<String, SyncBlobEntry> failed = {};
   int bytes = 0;
 
-  int get landedCount => landedByUri.length + landedSkillIds.length;
+  int get landedCount =>
+      landedByUri.length + landedSkillIds.length + landedPluginIds.length;
 
   /// Folds one push beat's pull into the session's.
   ///
@@ -6179,6 +6248,7 @@ class _BlobPullOutcome {
   void absorb(_BlobPullOutcome other) {
     landedByUri.addAll(other.landedByUri);
     landedSkillIds.addAll(other.landedSkillIds);
+    landedPluginIds.addAll(other.landedPluginIds);
     // What landed on any page stops being owed, however it failed earlier:
     // the union alone would leave it pending for ever.
     final landed = <String>{

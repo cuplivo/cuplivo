@@ -8,6 +8,8 @@ import '../../../core/models/assistant.dart';
 import '../../../core/models/health_data_type.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
 import '../../../core/services/tools/generate_image_tool.dart';
+import '../../../utils/platform_utils.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
 import 'calculator_service.dart';
 import '../../../core/services/app_control/command.dart';
 
@@ -35,6 +37,10 @@ class LocalToolNames {
   static const String remindersCreate = 'reminders_create';
   static const String remindersComplete = 'reminders_complete';
 
+  /// One switch for the creator kit: three tools, one prompt, no plugin of its
+  /// own. Off means the four definitions and the prompt are absent from every
+  /// request, and a call remembered from history is refused as unknown.
+  static const String pluginCreator = 'plugin_creator';
   static const List<String> all = [
     generateImage,
     timeInfo,
@@ -54,6 +60,7 @@ class LocalToolNames {
     remindersQuery,
     remindersCreate,
     remindersComplete,
+    pluginCreator,
   ];
 
   static const List<String> requiresUserApproval = [
@@ -439,15 +446,32 @@ class LocalToolsService {
       case LocalToolNames.remindersCreate:
       case LocalToolNames.remindersComplete:
         return DeviceLocalTools.remindersSupported;
+      // The creator tools edit a plugin folder and run a page; both need an
+      // embedded browser. A platform without one gets no switch at all.
+      case LocalToolNames.pluginCreator:
+        return PlatformUtils.hasEmbeddedWebView;
       default:
         return true;
     }
   }
 
+  /// Whether this assistant has the creator kit: the switch is on and the
+  /// platform can run a plugin page.
+  ///
+  /// The tool definitions, the prompt injection and the handler all ask this
+  /// one question, so "off" cannot mean three different things.
+  static bool pluginCreatorEnabled(Assistant? assistant) =>
+      assistant != null &&
+      assistant.localToolIds.contains(LocalToolNames.pluginCreator) &&
+      PlatformUtils.hasEmbeddedWebView;
+
   /// Default schemas keyed by tool name. Timezone-dependent descriptions are
   /// rebuilt on each read so they stay current.
   static Map<String, Map<String, dynamic>> get definitions => {
-    for (final name in LocalToolNames.all) name: definitionFor(name),
+    // The creator switch is not a tool: it stands for three schemas that only
+    // `buildToolDefinitions` knows how to add.
+    for (final name in LocalToolNames.all)
+      if (name != LocalToolNames.pluginCreator) name: definitionFor(name),
   };
 
   static Map<String, dynamic> definitionFor(String name) {
@@ -511,6 +535,12 @@ class LocalToolsService {
     for (final id in LocalToolNames.all) {
       if (!assistant.localToolIds.contains(id)) continue;
       if (!isAvailableOnThisPlatform(id)) continue;
+      // One switch, three schemas: the creator kit is the only local id whose
+      // definition is a set rather than one function.
+      if (id == LocalToolNames.pluginCreator) {
+        tools.addAll(pluginCreatorToolDefinitions());
+        continue;
+      }
       if (id == LocalToolNames.generateImage) {
         if (imageReferenceLimit != null) {
           tools.add(

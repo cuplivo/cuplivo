@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11k-2 · 所有插件页面一个所有者</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11k · 方案 A2（含你补充的那一处）</p>
+  <h1>四个出页面，一个所有者</h1>
+  <p class="lede">你说得对：设置 → 插件里那张 panel 也是同一个问题——它进 `PluginPanelPage`，离开路由时按今天的注释「文档留着下次用」，于是同样没人回收。所有者不能只管侧栏，得管**所有把插件页面画出来的地方**。</p>
+
+  <h2>四个出页面口</h2>
+  <table>
+    <tr><th>出口</th><th>今天</th></tr>
+    <tr><td>侧栏 tab（桌面）</td><td>关 tab 会停；收起只卸载；删会话只删 tab</td></tr>
+    <tr><td>手机全屏路由</td><td>返回只 dropPanel，不停 instance</td></tr>
+    <tr><td>设置 → 插件 的 panel</td><td>离开路由什么都不做（注释写明「文档留着」）</td></tr>
+    <tr><td>工作区整窗页</td><td>同上</td></tr>
+  </table>
+
+  <h2>一个入口 + 两种引用</h2>
+  <div class="card">
+    <p><strong><code>Pages.acquire(key, by)</code> / <code>Pages.release(key, by)</code></strong>：<code>by</code> 是出口的名字（<code>side-panel</code> / <code>route</code> / <code>settings-panel</code> / <code>workspace</code> / <code>wait</code>）。</p>
+    <p><strong>引用归零 → 停运行时。</strong>没有任何引用时还活着的页面，就是孤儿——这一条既是规则，也是可以断言的调试不变量。</p>
+    <p><strong>重建</strong>：页面从 <code>game.json</code> + <code>cuplivo.context()</code> 恢复，不靠内存里的 DOM；默认实例（footer / slot）在下次需要时再建。</p>
+  </div>
+
+  <h2>状态表</h2>
+  <table>
+    <tr><th>事件</th><th>释放</th><th>另一个引用还在时</th></tr>
+    <tr><td>侧栏收起 / 切到设置</td><td><code>side-panel</code></td><td>留着（例如阻塞调用在等）</td></tr>
+    <tr><td>关 tab</td><td><code>side-panel</code></td><td>同上</td></tr>
+    <tr><td>手机返回</td><td><code>route</code></td><td>同上</td></tr>
+    <tr><td>离开设置里的 panel</td><td><code>settings-panel</code></td><td>同上</td></tr>
+    <tr><td>删会话</td><td>该会话所有 key</td><td>—</td></tr>
+    <tr><td>阻塞调用登记/回答</td><td><code>+wait</code> / <code>−wait</code></td><td>回答后页面继续显示，不销毁</td></tr>
+  </table>
+
+  <h2>要改的地方</h2>
+  <pre>// 新：lib/features/plugins/services/plugin_pages.dart（约百行）
+acquire(key, by) / release(key, by) / assertNoOrphans()
+
+// 四个出口都只转调
+DesktopSidePanelController.close/onPageLeft  → release(key, 'side-panel')
+PluginPanelPage.dispose                      → release(key, 'route' | 'settings-panel')
+openPluginWorkspace route dispose            → release(key, 'workspace')
+PluginSubmit/PluginWait                      → acquire/release(key, 'wait')
+deleteConversation                           → releaseConversation(id)
+
+// 不变量（调试断言 + 测试）
+// 池里每个 key 都至少有一条引用；没有引用的 key 不存在于池中。
+// reload：同一个 key 重建时先 release 再 acquire，页面得到的 context 是最新的那一次调用。</pre>
+
+  <h2>代价</h2>
+  <ul>
+    <li>「离开设置里的 panel 就销毁」会改掉今天「文档留着」的行为：设置里来回切会重建页面（约 200–400 ms 白屏）。</li>
+    <li>默认实例同时服务 footer / slot，销毁后下一次渲染要重建；要确认不会在生成中途闪一下。</li>
+    <li>新类 + 四条出口的改造 + 孤儿断言，比只补两处大不少。</li>
+  </ul>
+
+  <h2>不做</h2>
+  <ul>
+    <li>不保留「永久不销毁」的例外：看不见的 WebView 就是没用的进程。</li>
+    <li>不让插件自己决定何时回收。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine"><code>plugin_panel_page.dart:12-18</code>（注释：离开路由文档留着）、<code>:60-120</code>（onClose 只 pop）、<code>desktop_side_panel_controller.dart</code> 的 <code>close()</code>、<code>plugin_web_client.dart</code> 的 <code>stopInstance</code> 与空闲回收、<code>chat_service.dart</code> 的 <code>deleteConversation</code>（今天无插件分支）。</p>
+</main>
+</body>
+</html>

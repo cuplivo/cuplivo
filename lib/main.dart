@@ -24,6 +24,7 @@ import 'features/chat/utils/placeholder_titles.dart';
 import 'features/group_chat/services/group_transcript.dart';
 import 'features/harness/harness_navigation.dart';
 import 'features/home/pages/home_page.dart';
+import 'features/plugins/providers/plugin_provider.dart';
 import 'features/migration/hive_to_sqlite_migration_page.dart';
 import 'features/migration/hive_to_sqlite_migration_service.dart';
 import 'desktop/desktop_home_page.dart';
@@ -103,6 +104,7 @@ import 'core/database/private_data_storage.dart';
 import 'core/database/app_database.dart';
 import 'core/database/business_migration_engine.dart';
 import 'core/database/business_preferences.dart';
+import 'core/database/business_data.dart';
 import 'core/database/business_repository.dart';
 import 'core/database/business_startup_gate.dart';
 import 'core/database/chat_database_gateway.dart';
@@ -112,6 +114,7 @@ import 'core/services/chat/chat_service.dart';
 import 'core/providers/sync_provider.dart';
 import 'features/home/services/context_usage_service.dart';
 import 'core/services/model_catalog/model_catalog_service.dart';
+import 'core/services/model_spec/model_spec_resolver.dart';
 import 'core/services/recycle/recycle_service.dart';
 import 'core/services/business_state_reloader.dart';
 import 'core/services/app_exit_flush.dart';
@@ -154,6 +157,10 @@ import 'core/services/browser/browser_workspace_resources.dart';
 import 'core/services/workspace/workspace_file_access.dart';
 import 'core/services/workspace/workspace_paths.dart';
 import 'core/services/conversation_tool_permissions.dart';
+import 'core/services/plugins/plugin_llm.dart';
+import 'core/services/plugins/plugin_model_bindings.dart';
+import 'features/plugins/widgets/plugin_web_host.dart';
+import 'features/side_panel/desktop_side_panel_scope.dart';
 
 final RouteObserver<ModalRoute<dynamic>> routeObserver =
     RouteObserver<ModalRoute<dynamic>>();
@@ -1141,6 +1148,7 @@ class MyApp extends StatelessWidget {
   final MediaGenerationRunner mediaRunner;
   final BusinessPreferences businessPreferences;
   final Directory appDataDirectory;
+
   final RestoreReceiptState? restoreOutcome;
 
   @override
@@ -1260,6 +1268,82 @@ class MyApp extends StatelessWidget {
           },
         ),
         ChangeNotifierProvider.value(value: mediaRunner),
+        // Below SettingsProvider on purpose: the model roles resolve through
+        // the app's settings, so this provider's `create` reads it. Sitting
+        // above used to be a latent ordering bug — nothing read the plugin
+        // layer early enough to notice, and then a footer did, and the first
+        // frame after startup painted an ErrorWidget.
+        //
+        // Plugin services are built on first use.
+        // One bindings instance for the app: the file is the state, and two
+        // readers racing to write it would be two answers to one question.
+        Provider<PluginModelBindings>(
+          create: (_) => PluginModelBindings(
+            File('${appDataDirectory.path}/${PluginModelBindings.fileName}'),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final bindings = ctx.read<PluginModelBindings>();
+            // The usage ledger stores what a person reads, not the key it was
+            // written under. Both sources are already above this provider.
+            final settings = ctx.read<SettingsProvider>();
+            final assistants = ctx.read<AssistantProvider>();
+            final pluginProvider = PluginProvider(
+              directoryLoader: AppDirectories.getPluginsDirectory,
+              // Read per call, not copied: the shell rebuilds when the user
+              // switches language, and the next plugin render must see it.
+              localeOf: () =>
+                  (settings.appLocaleForMaterialApp ??
+                          WidgetsBinding.instance.platformDispatcher.locale)
+                      .toLanguageTag(),
+              providerNameOf: (id) => settings.providerConfigs[id]?.name,
+              modelNameOf: (providerId, modelId) {
+                final config = settings.providerConfigs[providerId];
+                if (config == null) return null;
+                try {
+                  return ModelSpecResolver.instance
+                      .spec(config, modelId)
+                      .displayName;
+                } catch (_) {
+                  return null;
+                }
+              },
+              assistantNameOf: (id) {
+                for (final assistant in assistants.assistants) {
+                  if (assistant.id == id) return assistant.name;
+                }
+                return null;
+              },
+              // Model roles resolve through the same settings the rest of the
+              // app reads; the bindings themselves are device-local.
+              modelBindings: bindings,
+              llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
+              // The row is what tells a paired device the plugin exists; the
+              // folder rides sync on its own schedule, as a skill body does.
+              writeSyncRow: (id, row) async {
+                final store = databaseLease.extensionEntityStore;
+                final kind = BusinessEntityKind.plugin.extensionKind!;
+                if (row == null) {
+                  await store.delete(kind, id);
+                } else {
+                  await store.upsert(kind, id, row);
+                }
+              },
+            );
+            // A plugin's display name is a string baked into its summary, so a
+            // language switch has to relabel the list; the folders are not read
+            // again. The same function the pages use answers here, so the first
+            // label is already the language the app is showing.
+            String localeTag() =>
+                (settings.appLocaleForMaterialApp ??
+                        WidgetsBinding.instance.platformDispatcher.locale)
+                    .toLanguageTag();
+            pluginProvider.applyLocale(localeTag());
+            settings.addListener(() => pluginProvider.applyLocale(localeTag()));
+            return pluginProvider;
+          },
+        ),
         ChangeNotifierProvider(
           create: (context) => MediaCreationController(
             runner: mediaRunner,
@@ -1686,7 +1770,13 @@ class MyApp extends StatelessWidget {
                 theme: themedLight,
                 darkTheme: themedDark,
                 themeMode: settings.themeMode,
-                navigatorObservers: <NavigatorObserver>[routeObserver],
+                navigatorObservers: <NavigatorObserver>[
+                  routeObserver,
+                  // Round A11l: the side panel listens here to learn that a
+                  // full-screen page (settings, search, a workspace) is in
+                  // front of the conversation.
+                  DesktopSidePanelScope.instance,
+                ],
                 home: RestoreOutcomeNotice(
                   outcome: restoreOutcome,
                   child: _selectHome(safeChat),
@@ -1842,8 +1932,14 @@ class MyApp extends StatelessWidget {
                             // nothing of its own.
                             child: SyncArrivalAnnouncer(
                               child: PlatformUtils.isMobile
-                                  ? SafeLaunchHost(child: child!)
-                                  : child ?? const SizedBox.shrink(),
+                                  ? SafeLaunchHost(
+                                      child: PluginWebHost(
+                                        child: child ?? const SizedBox.shrink(),
+                                      ),
+                                    )
+                                  : PluginWebHost(
+                                      child: child ?? const SizedBox.shrink(),
+                                    ),
                             ),
                           ),
                         ),

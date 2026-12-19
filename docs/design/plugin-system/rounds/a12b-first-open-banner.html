@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A12b · 首次打开时说一次</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ter:#7a5cf6}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  pre{margin:0;font:11.5px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;
+    background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:10px 11px;overflow-x:auto}
+  pre b{color:var(--ter);font-weight:600}
+  /* mock: a panel with the one-time banner over the plugin page */
+  .panel{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#f7f8fa;margin:0 0 8px}
+  .ph{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#eceef2;font-size:11px;color:var(--sec)}
+  .ph b{color:var(--fg);font-size:12px;font-weight:600}
+  .banner{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;background:#f4f0ff;
+    border-bottom:1px solid #e2daff;font-size:11.5px;line-height:1.5;color:#463a6b}
+  .banner b{color:var(--ter)}
+  .x{margin-left:auto;color:#8d84a8;font-size:13px;line-height:1}
+  .board{padding:14px 12px;background:#fbfbfc}
+  .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-width:190px;margin:0 auto}
+  .sq{aspect-ratio:1/1;background:#2c6b4f;border-radius:2px;position:relative}
+  .sq.l{background:#3f8a68}
+  .sq::after{content:"";position:absolute;inset:22%;border-radius:50%;background:#12151a}
+  .sq.w::after{background:#f3f5f8}
+  /* mock: the detail page note, shared with A */
+  .pane2{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 13px;margin:0 0 8px}
+  .hd{display:flex;align-items:center;gap:14px}
+  .ico2{width:56px;height:56px;border-radius:14px;background:#20242c;color:#e9edf6;
+    display:grid;place-items:center;font-size:23px;flex:none}
+  .nm2{font-size:19px;line-height:1.2;font-weight:600}
+  .id2{font-size:12px;color:var(--sec);margin-top:3px}
+  .note{font-size:11.5px;line-height:1.55;color:var(--sec);margin-top:9px;
+    border-left:2px solid var(--ter);padding-left:9px}
+  .note b{color:var(--ter);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A12b · 方案 B</p>
+  <h1>第一次打开插件页时说一次</h1>
+  <p class="lede">A 的问题是那三个字可能被跳过——用户从列表一路点进来，眼睛在名字和开关上。B 换一个位置：用户第一次打开某个插件的页面时，页面顶上给一条横幅，读完点叉。详情页那行说明和给模型的那句话照旧加。</p>
+
+  <h2>第一次打开时的样子</h2>
+  <div class="panel">
+    <div class="ph"><span>‹</span><b>黑白棋</b><span style="margin-left:auto">⋯</span></div>
+    <div class="banner">
+      <span><b>实验性插件。</b>Cuplivo 更新后它可能需要一并更新；坏了先更新插件，再回来找我们。</span>
+      <span class="x">✕</span>
+    </div>
+    <div class="board">
+      <div class="grid">
+        <div class="sq"></div><div class="sq l"></div><div class="sq"></div><div class="sq l"></div>
+        <div class="sq"></div><div class="sq l"></div><div class="sq"></div><div class="sq l"></div>
+        <div class="sq l"></div><div class="sq"></div><div class="sq l"></div><div class="sq"></div>
+        <div class="sq w"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div>
+        <div class="sq"></div><div class="sq w"></div><div class="sq w"></div><div class="sq"></div>
+        <div class="sq"></div><div class="sq"></div><div class="sq w"></div><div class="sq"></div>
+      </div>
+    </div>
+  </div>
+  <p class="fine">横幅只出现在「第一次打开这个插件的页面」，关掉不再出现。</p>
+
+  <h2>详情页照旧</h2>
+  <div class="pane2">
+    <div class="hd">
+      <div class="ico2">◐</div>
+      <div>
+        <div class="nm2">黑白棋</div>
+        <div class="id2">cpl-othello · 0.4.4</div>
+      </div>
+    </div>
+    <div class="note"><b>实验性功能。</b>插件与 Cuplivo 之间的接口可能随版本变化，Cuplivo 更新后插件或许需要一并更新才能继续使用。</div>
+  </div>
+  <p class="fine">和 A 同一句：横幅关掉以后，这里仍然是唯一长期存在的说明。</p>
+
+  <h2>模型读到的工具描述</h2>
+  <pre>name: plg__cpl-othello__wait
+description: [plugin: 黑白棋] 等对手落子…（插件自己写的）
+             <b>Experimental: a plugin's interface with Cuplivo can change
+             between versions. If it fails or behaves unexpectedly, say so
+             and suggest the user update the plugin for this version.</b></pre>
+
+  <h2>规则</h2>
+  <div class="card">
+    <p><strong>一次明确的告知 + 一处长期存在的说明。</strong>横幅负责「别跳过」，详情页负责「以后查得到」。</p>
+    <p class="fine">这条横幅要画在插件页（WebView）之上。宿主的页头 chrome 今天只属于整窗面板（<code>plugin_web_host.dart:571-603</code>），侧栏面板的页顶就是 WebView 本身。</p>
+  </div>
+
+  <h2>代价</h2>
+  <ul>
+    <li>多一个偏好键记住「已提示过」（<code>plugin_experimental_notice_v1</code>），并且必须有 <code>BusinessKeyRegistry</code> 一行——否则它不同步、也不进备份，换台设备又弹一次。</li>
+    <li>多一条画在平台视图之上的横幅：侧栏面板顶上没有宿主 chrome，要加就得在 WebView 上再叠一层。叠在平台视图上的东西正是这一轮在收的雷（页在，弹窗盖不住）。</li>
+    <li>横幅是一次性的，所以详情页那行说明省不掉——B 是 A 的加法，不是替代。</li>
+    <li>ARB 与工具描述的成本和 A 一样：7 个文件、跑 <code>translate.py check</code>。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">页头 chrome 只属于整窗面板：<code>plugin_web_host.dart:528-532,571-603</code>；面板页是 <code>InAppWebView</code> 平台视图：<code>plugin_web_host.dart:612-700</code>；偏好键必须有 registry 行：<code>lib/core/database/business_settings_router.dart</code>。</p>
+</main>
+</body>
+</html>

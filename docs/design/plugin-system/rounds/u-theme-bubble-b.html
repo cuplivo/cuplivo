@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件改气泡 · B 整份样式</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22)}
+  .dark{--bg:#0f1115;--fg:#dbe2ee;--line:#1d2330}
+  .light{--bg:#f7f7f9;--fg:#1b1d22;--line:#e3e5ea}
+  .page{background:var(--bg);color:var(--fg);padding:14px 12px 24px;min-height:520px}
+  .bar{height:46px;display:flex;align-items:center;padding:0 12px;background:var(--bg);
+       border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--fg)}
+  .row{display:flex;margin:10px 0}
+  .row.u{justify-content:flex-end}
+  .bub{max-width:84%;border-radius:16px;padding:10px 12px;font-size:13px;line-height:1.62;
+       border:0.8px solid var(--line);background:color-mix(in srgb, var(--fg) 6%, transparent);color:var(--fg)}
+  .row.u .bub{background:color-mix(in srgb, var(--fg) 10%, transparent)}
+  .bub p{margin:0 0 8px}
+  .bub p:last-child{margin:0}
+  .note{width:736px;max-width:100%;font-size:12px;line-height:1.7;color:#3c3c43}
+  .note b{color:#1c1c1e}
+</style>
+</head>
+<body>
+<div class="col">
+  <h1>B · 深色（默认）</h1>
+  <div class="phone dark"><div class="bar">重构方案讨论</div><div class="page">
+    <div class="row u"><div class="bub"><p>这段代码在 iOS 上第一次启动会白屏，Android 正常。日志里只有一行 didFinishLaunching，之后什么都没有。</p></div></div>
+    <div class="row"><div class="bub">
+      <p>先看时序：白屏通常不是渲染慢，而是根视图在启动时还没有内容。你在 didFinishLaunching 里做的那次数据库迁移是同步的，它会占住主线程，首帧自然排到它后面。</p>
+      <p>把迁移挪到后台队列，并让根视图先挂一个占位页；迁移完成后再替换。替换那一步要回到主线程，否则 iOS 会在日志里留一条关于 UIKit 的警告。</p>
+      <p>另一个可疑点是启动时读取钥匙串：模拟器上很快，真机上如果钥匙串被锁住会阻塞几百毫秒。先把它改成懒加载，再观察首帧时间。</p>
+    </div></div>
+  </div></div>
+</div>
+
+<div class="col">
+  <h1>B · 深色（插件生效：按角色分别设）</h1>
+  <div class="phone dark"><div class="bar">重构方案讨论</div><div class="page">
+    <div class="row u"><div class="bub" style="border-radius:18px;border-color:rgba(60,180,120,.55);
+        background:rgba(60,180,120,.16);color:#d8f5e6;padding:11px 14px">
+      <p>这段代码在 iOS 上第一次启动会白屏，Android 正常。日志里只有一行 didFinishLaunching，之后什么都没有。</p></div></div>
+    <div class="row"><div class="bub" style="border-radius:10px;border-color:rgba(150,120,255,.5);
+        background:rgba(150,120,255,.12);color:#e2dcff;padding:9px 11px">
+      <p>先看时序：白屏通常不是渲染慢，而是根视图在启动时还没有内容。你在 didFinishLaunching 里做的那次数据库迁移是同步的，它会占住主线程，首帧自然排到它后面。</p>
+      <p>把迁移挪到后台队列，并让根视图先挂一个占位页；迁移完成后再替换。替换那一步要回到主线程，否则 iOS 会在日志里留一条关于 UIKit 的警告。</p>
+      <p>另一个可疑点是启动时读取钥匙串：模拟器上很快，真机上如果钥匙串被锁住会阻塞几百毫秒。先把它改成懒加载，再观察首帧时间。</p>
+    </div></div>
+  </div></div>
+</div>
+
+<div class="col">
+  <h1>B · 浅色（插件生效，同一份样式换成浅色值）</h1>
+  <div class="phone light"><div class="bar">重构方案讨论</div><div class="page">
+    <div class="row u"><div class="bub" style="border-radius:18px;border-color:rgba(16,120,72,.45);
+        background:rgba(16,120,72,.12);color:#0d3a24;padding:11px 14px">
+      <p>这段代码在 iOS 上第一次启动会白屏，Android 正常。日志里只有一行 didFinishLaunching，之后什么都没有。</p></div></div>
+    <div class="row"><div class="bub" style="border-radius:10px;border-color:rgba(90,60,200,.35);
+        background:rgba(90,60,200,.08);color:#2b2350;padding:9px 11px">
+      <p>先看时序：白屏通常不是渲染慢，而是根视图在启动时还没有内容。你在 didFinishLaunching 里做的那次数据库迁移是同步的，它会占住主线程，首帧自然排到它后面。</p>
+      <p>把迁移挪到后台队列，并让根视图先挂一个占位页；迁移完成后再替换。替换那一步要回到主线程，否则 iOS 会在日志里留一条关于 UIKit 的警告。</p>
+      <p>另一个可疑点是启动时读取钥匙串：模拟器上很快，真机上如果钥匙串被锁住会阻塞几百毫秒。先把它改成懒加载，再观察首帧时间。</p>
+    </div></div>
+  </div></div>
+</div>
+
+<div class="note">
+  <b>B｜整份样式</b>：12 个字段全开（背景/边框/文字 × 深浅各一 = 6 个颜色，加边框宽、边框不透明度、圆角、毛玻璃模糊、毛玻璃不透明度、实心不透明度），
+  而且宿主本来就按<b>三个角色</b>分别存（用户 / 助手 / 思考工具卡），所以 B 能做到"用户一种、助手另一种"。上面第二张就是这个样子。<br><br>
+  <b>底线</b>：宿主只校验一条——文字与背景的对比度不低于阈值，低于就拒绝并给出可读原因。但"刚好过线"仍然可以很难读，
+  而用户看到的是一段读起来费劲的回复，通常也不知道是哪个插件干的。<br>
+  <b>多插件同时提交</b>：同一个字段只能有一个值，按启用顺序后者覆盖前者——但 B 的字段按角色分开后，
+  "谁覆盖了谁"变成一个组合问题：用户气泡可能来自甲，助手气泡来自乙，残留在同一屏里。<br>
+  <b>禁用/卸载后</b>：与 A 一样是每帧从当前启用的插件集合重算，关掉即恢复。区别在于 B 恢复的东西更多，用户更难知道"原来的样子"是什么。
+</div>
+</body>
+</html>

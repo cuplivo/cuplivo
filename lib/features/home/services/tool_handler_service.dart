@@ -3,6 +3,11 @@ import '../../../core/models/usage_event.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
+import '../../../core/database/business_preferences.dart';
+import '../../../core/services/plugins/plugin_tool_approval.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../core/services/plugins/plugin_page_context.dart';
+import '../../../core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/core/services/conversation_tool_permissions.dart';
 import 'package:Cuplivo/core/models/tool_permission_mode.dart';
 import 'package:Cuplivo/utils/mcp_structured_image.dart';
@@ -13,6 +18,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/assistant.dart';
+import '../../../core/models/chat_message.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/environment_provider.dart';
@@ -43,6 +49,13 @@ import '../../../core/services/workspace/tool_run_registry.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
 import '../../../core/providers/workspace_provider.dart';
+import '../../plugins/creator/plugin_creator_service.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/widgets/plugin_tool_context.dart';
+import '../../plugins/widgets/plugin_tool_page_opener.dart';
+import '../../plugins/services/plugin_wait_call.dart';
+import '../../../core/services/plugins/plugin_renderer.dart';
 import 'ask_user_interaction_service.dart';
 import 'built_in_tool_names.dart';
 import 'local_tools_service.dart';
@@ -82,6 +95,15 @@ class ToolHandlerService {
             ?.loadExecutionConfig,
         isToolEnabled: (id, name) =>
             workspaces.byId(id)?.isToolEnabled(name) ?? false,
+        // A file-tool write under `/plugins/<id>/` is how the creator edits
+        // installed code; tell the list immediately, not on the next refresh.
+        onPluginCodeChanged: (id) async {
+          try {
+            contextProvider.read<PluginProvider>().markCodeChanged(id);
+          } catch (_) {
+            // No plugin provider in this surface: the write still succeeded.
+          }
+        },
       );
     } catch (_) {
       return WorkspaceToolsService();
@@ -266,6 +288,94 @@ class ToolHandlerService {
     });
   }
 
+  /// The app's language, for anything the host hands to a page or a tool. A
+  /// surface without a localization scope (a headless run) gets `en`.
+  String _localeTag() {
+    try {
+      return Localizations.localeOf(contextProvider).toLanguageTag();
+    } catch (_) {
+      return 'en';
+    }
+  }
+
+  /// Waits for the page a `wait: "user"` tool opened (round A11g).
+  ///
+  /// [params] is the handler's successful first call: it becomes the page's
+  /// opening context and nothing else. Only [runPluginWaitTool] calls this, so a
+  /// refusal can never reach here. The returned JSON is the page's answer — the
+  /// tool result the model reads — or a cancellation, which is deliberately a
+  /// plain answer (`{ok:false, error:"cancelled", reason:…}`) rather than a tool
+  /// error: the user left, they did not fail.
+  Future<String> _blockForPageReply({
+    required PluginProvider pluginProvider,
+    required PluginSummary summary,
+    required PluginToolSpec tool,
+    required String toolName,
+    required Map<String, Object?> params,
+    required String? conversationId,
+    required String? toolCallId,
+  }) async {
+    final conversation = conversationId;
+    final call = toolCallId;
+    if (conversation == null ||
+        conversation.isEmpty ||
+        call == null ||
+        call.isEmpty) {
+      return _toolError(
+        error: 'wait_unavailable',
+        message:
+            'This tool waits for the user on a page, and this call has no page '
+            'to wait on.',
+        tool: toolName,
+      );
+    }
+    ChatService? chat;
+    try {
+      chat = contextProvider.read<ChatService?>();
+    } catch (_) {
+      chat = null;
+    }
+    final locale = _localeTag();
+    final pageContext = PluginPageContext(
+      conversationId: conversation,
+      conversationTitle: chat?.getConversation(conversation)?.title ?? '',
+      callId: call,
+      messageIndex: pluginMessageIndexForCall(
+        chat?.getMessages(conversation) ?? const <ChatMessage>[],
+        call,
+      ),
+      params: pluginParamsFromResult(jsonEncode(params)),
+      locale: locale,
+    );
+    final reply = await awaitToolReply(
+      pluginId: summary.id,
+      conversationId: conversation,
+      callId: call,
+      openPage: () async {
+        final opened = await openPluginToolPage(
+          contextProvider,
+          pluginProvider,
+          summary: summary,
+          tool: tool,
+          pageContext: pageContext,
+        );
+        if (!opened) return false;
+        // The page is on screen now (or was already): tell it which call it is
+        // answering. A push to a page that is still starting is a no-op, and the
+        // page's own `context()` read covers that case.
+        await pluginProvider.pushResult(
+          pluginId: summary.id,
+          conversationId: conversation,
+          callId: call,
+          params: pageContext.params,
+        );
+        return true;
+      },
+    );
+    if (reply['error'] == 'cancelled') return jsonEncode(reply);
+    return jsonEncode(<String, Object?>{'ok': true, ...reply});
+  }
+
   // ============================================================================
   // Tool Definitions Builder
   // ============================================================================
@@ -402,6 +512,21 @@ class ToolHandlerService {
             conversationId != null,
       ),
     );
+
+    // Plugin tools: enabled plugins that were granted "tools". The model sees
+    // the qualified plg__ name; a plugin without the grant contributes nothing.
+    if (supportsTools) {
+      try {
+        toolDefs.addAll(
+          contextProvider.read<PluginProvider?>()?.pluginToolDefinitions(
+                enabledToolIds: assistant?.localToolIds ?? const <String>[],
+              ) ??
+              const <Map<String, dynamic>>[],
+        );
+      } catch (_) {
+        // A surface without a plugin provider simply has no plugin tools.
+      }
+    }
 
     // MCP tools
     final mcpTools = _buildMcpToolDefinitions(
@@ -696,6 +821,10 @@ class ToolHandlerService {
     final workspaceTools = workspaceContext == null ? null : _workspaceTools();
     final askUserEnabled =
         assistant?.localToolIds.contains(LocalToolNames.askUser) ?? false;
+    // The creator prompt and the three tool cards are localized; the tools
+    // themselves return English lines, like every other tool here.
+    final creatorLocale =
+        Localizations.maybeLocaleOf(contextProvider)?.toLanguageTag() ?? 'en';
 
     return (name, args, {toolCallId}) async {
       if (conversationId != null &&
@@ -811,6 +940,144 @@ class ToolHandlerService {
             controlCalls[id] = (digest: digest, result: result);
             return await result;
           }
+
+          // The creator kit is three tool names behind one local switch. It does
+          // not go through `LocalToolsService` (which maps one id to one
+          // handler) and, for install, it never goes through `authorize`:
+          // `plugin_install` asks the user itself, so a conversation with full
+          // access still gets a card.
+          if (PluginCreatorToolNames.all.contains(name)) {
+            final creatorAssistant = assistant;
+            if (!LocalToolsService.pluginCreatorEnabled(creatorAssistant)) {
+              throw const ToolPermissionException(
+                'tool_disabled',
+                'Plugin creator tools are off for this assistant.',
+              );
+            }
+            return await PluginCreatorService(
+              provider: contextProvider.read<PluginProvider>(),
+              approvals: approvalService,
+              assistantId: creatorAssistant!.id,
+              conversationId: conversationId,
+              toolCallId: toolCallId,
+              locale: creatorLocale,
+              pluginsModelRoot: workspaceContext?.paths.modelPluginsDir,
+            ).handle(name, args);
+          }
+
+          if (name.startsWith('plg__')) {
+            final pluginProvider = contextProvider.read<PluginProvider?>();
+            final match = pluginProvider?.toolForFunction(name);
+            if (pluginProvider == null ||
+                match == null ||
+                assistant == null ||
+                !assistant.localToolIds.contains(name)) {
+              return _toolError(
+                error: 'unknown_tool',
+                message: 'No enabled plugin provides this tool.',
+                tool: name,
+              );
+            }
+            // The same conversation permission mode and per-call card as every
+            // other client tool; plugin tools are not a separate trust system.
+            //
+            // Whether this tool asks is the tool's own switch (MCP's model):
+            // off by default, stored as a business preference, and read here as
+            // the same two-stage question the MCP branch asks below — after the
+            // first answer the switch may have been turned on, and that turn
+            // must still be approved. The decision is made once, in
+            // `PluginToolApproval`, not repeated here.
+            PluginToolApproval? approval;
+            try {
+              approval = PluginToolApproval(
+                contextProvider.read<BusinessPreferences>(),
+              );
+            } catch (_) {
+              // A surface without the preference store (a headless tool run)
+              // keeps the default: no card.
+            }
+            if (approval == null) {
+              await permission.authorize(needed: false, arguments: args);
+            } else {
+              await approval.authorizeOnce(
+                pluginId: match.summary.id,
+                toolName: match.tool.name,
+                arguments: args,
+                authorize: permission.authorize,
+              );
+            }
+            try {
+              final result = await pluginProvider.invokeTool(
+                match.summary.id,
+                match.tool.name,
+                args,
+                // The facts only the host knows about this call. A plugin's
+                // data store is per plugin, so per-conversation state (a game,
+                // a checklist) needs the conversation id here — otherwise every
+                // conversation shares one file (round A11k's sixth device run).
+                context: <String, Object?>{
+                  'conversationId': conversationId ?? '',
+                  'callId': toolCallId ?? '',
+                  'locale': _localeTag(),
+                },
+              );
+              // Round A11g: a tool that declares `wait: "user"` does not return
+              // yet. The snapshot above is the page's opening state, not the
+              // result; the call stays open until the page answers through
+              // `cuplivo.reply`, and *that* payload is what the model reads.
+              //
+              // A refusal is not a snapshot: `runPluginWaitTool` hands it back
+              // unchanged, so nothing is registered and no page opens (round
+              // A11j's fifth device run opened a board on an error payload and
+              // showed an empty one).
+              if (match.tool.waitsForUser) {
+                return await runPluginWaitTool(
+                  result: result,
+                  block: (snapshot) => _blockForPageReply(
+                    pluginProvider: pluginProvider,
+                    summary: match.summary,
+                    tool: match.tool,
+                    toolName: name,
+                    params: snapshot,
+                    conversationId: conversationId,
+                    toolCallId: toolCallId,
+                  ),
+                );
+              }
+              // A11d: one page per conversation. If that page is open, the new
+              // result repaints it in place; if it is not, nothing is started
+              // and the card's next open loads this result as its params.
+              final conversation = conversationId;
+              final call = toolCallId;
+              if (conversation != null &&
+                  conversation.isNotEmpty &&
+                  call != null &&
+                  call.isNotEmpty) {
+                unawaited(
+                  pluginProvider.pushResult(
+                    pluginId: match.summary.id,
+                    conversationId: conversation,
+                    callId: call,
+                    params: pluginParamsFromResult(result),
+                  ),
+                );
+              }
+              return result;
+            } on PluginHostException catch (error) {
+              return _toolError(
+                error: error.code.name,
+                message: error.detail ?? 'The plugin did not return a result.',
+                tool: name,
+              );
+            } catch (error) {
+              return _toolError(
+                error: 'plugin_tool_failed',
+                message: error.toString(),
+                tool: name,
+              );
+            }
+          }
+
           if (name == LocalToolNames.generateImage) {
             final imageContext = RequestImageContext.current;
             final declarations = RequestToolDeclarations.current;

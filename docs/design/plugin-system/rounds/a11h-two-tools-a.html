@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11h · 两个工具</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul,ol{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11h · 方案 A</p>
+  <h1>两个工具：一个下你的手，一个下我的手</h1>
+  <p class="lede">你问到点子上了：今天只有一个 <code>board</code>，它既可能是「我下了一手」，也可能是「等你下」——模型看不出区别，UI 也只能给同一个标题。拆开之后，每条描述只讲一件事，阻塞与不阻塞跟着工具走。</p>
+
+  <h2>清单</h2>
+  <pre>[
+  {
+    "name": "wait",                       // 阻塞：等你在页面上落子
+    "description": "打开棋盘，等你落子；返回你落的那一手。",
+    "wait": "user",
+    "parameters": { "line": { "type": "string", "required": true } },
+    "card": { "title": "等你落子", "subtitle": "这一手的台词与盘面" }
+  },
+  {
+    "name": "play",                       // 不阻塞：我落一手，返回新盘面
+    "description": "我落一手（黑或白，按当前轮次），返回新盘面与合法点。",
+    "parameters": {
+      "move":   { "type": "string", "required": true },
+      "line":   { "type": "string", "required": true }
+    },
+    "card": { "title": "我落一手", "subtitle": "这一手的台词与盘面" }
+  }
+]</pre>
+
+  <h2>模型看到的两句话</h2>
+  <table>
+    <tr><th>工具</th><th>描述（进请求的那句）</th></tr>
+    <tr><td><code>wait</code></td><td>打开棋盘并<b>停在这里</b>，直到用户在页面上落子；返回用户的那一手。不要向用户索要坐标。</td></tr>
+    <tr><td><code>play</code></td><td>按当前轮次落一手；返回新盘面、比分与合法点。用户会在棋盘上下他的一手。</td></tr>
+  </table>
+  <p class="fine">「不要向用户索要坐标」正是你第 5 问的现象——把它写进 <code>wait</code> 的描述里，模型才有依据自己做对。</p>
+
+  <h2>一次回合</h2>
+  <pre>模型 play(d3, "右翼我压住了")     → 立即返回盘面（黑 4 白 1，轮到白）
+模型 wait("该你了")                → 页面打开，停住
+你点 c4                          → 返回 { userMove: "c4", board…, 轮到黑 }
+模型 play(f4, "f4——中间让给你")    → 立即返回
+模型 wait("再来")                  → …</pre>
+
+  <h2>代价</h2>
+  <ul>
+    <li>每个「wait」都会多一次工具往返：一局十手约二十次调用。token 上比「一个工具塞两个用途」多一点，但描述清楚、错法少。</li>
+    <li>作者要在两个工具里各写一份 card 标题/副标题（两份文案，换来两张卡各自说得清）。</li>
+    <li>旧样例的 <code>board</code> 要迁移成这两个（版本抬到 0.4.0）；已装副本按指纹更新。</li>
+  </ul>
+
+  <h2>不做</h2>
+  <ul>
+    <li>不保留 <code>board</code> 这个名字——一个名字两种语义正是现在混乱的来源。</li>
+    <li>不让模型自己选「这次要不要等」（那是把挂住生成的能力交给模型）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">清单里已有每工具的 <code>card.title/subtitle</code> 与 <code>parameters</code>（<code>cpl-othello/plugin.json:23-48</code>）；工具发布与执行分别按工具名（<code>plugin_manifest.dart:83-93</code>、<code>tool_handler_service.dart:871-906</code>）；模型请求里的描述就取自清单 <code>tools[i].description</code>。</p>
+</main>
+</body>
+</html>

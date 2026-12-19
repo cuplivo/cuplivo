@@ -16,6 +16,7 @@ import 'business_written_keys.dart';
 import 'chat_database_repository.dart' show ChatStorageMetaKeys;
 import 'kelivo_vocabulary.dart';
 import 'media_repository.dart';
+import '../services/plugins/plugin_manifest.dart';
 
 /// Device state stays in SQLite at runtime, but must not travel in a backup.
 final class BackupPortability {
@@ -58,6 +59,37 @@ final class BackupPortability {
       entities: entities,
       preferences: {...source.preferences}
         ..removeWhere((key, _) => devicePreferenceKeys.contains(key)),
+    );
+  }
+
+  static BusinessSnapshot _withoutPluginToolIds(BusinessSnapshot source) {
+    final assistants = source.entities[BusinessEntityKind.assistant]!;
+    var changed = false;
+    final cleaned = <BusinessEntityValue>[];
+    for (final row in assistants) {
+      final payload = decodePayloadObject(row.payload);
+      final ids = payload?['localToolIds'];
+      if (payload == null || ids is! List) {
+        cleaned.add(row);
+        continue;
+      }
+      final kept = [
+        for (final id in ids)
+          if (id is! String || !id.startsWith(pluginToolPrefix)) id,
+      ];
+      if (kept.length == ids.length) {
+        cleaned.add(row);
+        continue;
+      }
+      changed = true;
+      cleaned.add(
+        row.copyWith(payload: jsonEncode({...payload, 'localToolIds': kept})),
+      );
+    }
+    if (!changed) return source;
+    return BusinessSnapshot(
+      entities: {...source.entities, BusinessEntityKind.assistant: cleaned},
+      preferences: source.preferences,
     );
   }
 
@@ -120,10 +152,17 @@ final class BackupPortability {
       } else {
         await MediaRepository(database).markInterrupted();
       }
-      await BusinessRepository(database).transformSnapshot(
-        (snapshot) =>
-            portable(BackupContentFilter.selectSnapshot(snapshot, scope)),
-      );
+      await BusinessRepository(database).transformSnapshot((snapshot) {
+        var filtered = BackupContentFilter.selectSnapshot(snapshot, scope);
+        // A Kelivo reader has no plugin kind: the rows and folders are dropped
+        // below, but an assistant payload's localToolIds is not a kind. Remove
+        // the plugin ids here or the archive carries a reference to a row it
+        // deliberately did not ship.
+        if (target == BackupTarget.kelivo) {
+          filtered = _withoutPluginToolIds(filtered);
+        }
+        return portable(filtered);
+      });
       // The ledger of rows this device's user wrote is device-local and does
       // not ride an archive: a restored device records the rows the archive
       // restores (`BusinessRestoreService`), and carrying the source's history

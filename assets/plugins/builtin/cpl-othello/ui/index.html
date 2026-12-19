@@ -1,0 +1,516 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Othello</title>
+<style>
+  :root{
+    --bg:var(--cpl-bg,#0f1115);--card:var(--cpl-card,#151922);--fg:var(--cpl-fg,#dbe2ee);
+    --sec:var(--cpl-sec,#a9b2c5);--line:var(--cpl-line,#1d2330);
+    --ok:var(--cpl-ok,#34d399);--warn:var(--cpl-warn,#fbbf24);--primary:var(--cpl-primary,#4f8cff);
+    --scale:var(--cpl-text-scale,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+    min-height:100%;padding:14px 14px 28px;-webkit-text-size-adjust:100%}
+  .wrap{max-width:420px;margin:0 auto}
+  .eyebrow{font-size:calc(10px * var(--scale));color:var(--sec);margin:0 0 4px}
+  .title{font-size:calc(19px * var(--scale));font-weight:700;margin:0 0 10px}
+  .line{font-size:calc(13px * var(--scale));line-height:1.55;color:var(--fg);
+    background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 10px}
+  .settle{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:10px 11px;margin:0 0 10px}
+  .settle .who{font-size:calc(16px * var(--scale));font-weight:700;margin:0 0 3px}
+  .settle .sc{font-size:calc(11px * var(--scale));color:var(--sec);margin:0}
+  .settle .hint{font-size:calc(10px * var(--scale));color:var(--sec);margin:6px 0 0}
+  .meta{display:flex;align-items:center;gap:8px;font-size:calc(11px * var(--scale));color:var(--sec);margin:0 0 8px}
+  .meta .turn{margin-left:auto;color:var(--primary);font-weight:650}
+  .board-shell{display:grid;grid-template-columns:12px 1fr;grid-template-rows:12px 1fr;gap:3px;
+    width:100%;max-width:340px;margin:0 auto}
+  .corner{grid-column:1;grid-row:1}
+  .cols{grid-column:2;grid-row:1;display:grid;grid-template-columns:repeat(8,1fr);
+    font-size:calc(7.5px * var(--scale));color:var(--sec);text-align:center;line-height:12px}
+  .rows{grid-column:1;grid-row:2;display:grid;grid-template-rows:repeat(8,1fr);
+    font-size:calc(7.5px * var(--scale));color:var(--sec);text-align:center;align-items:center}
+  .board{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(8,1fr);
+    gap:1px;background:#1c3d2c;border:2px solid #264b3a;border-radius:5px;padding:2px}
+  .sq{aspect-ratio:1;background:#2f6b4f;display:flex;align-items:center;justify-content:center;
+    position:relative}
+  .sq:nth-child(odd){background:#357553}
+  .sq.playable{cursor:pointer}
+  .sq.playable::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;
+    border:1px dashed rgba(255,255,255,.55)}
+  .sq.playable:hover::after{border-color:var(--warn);border-style:solid}
+  .piece{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4);
+    position:relative;z-index:1;transform-origin:center}
+  .piece.black{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a);border:1px solid #05070a}
+  .piece.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d8dde5 62%,#aab2be);border:1px solid #b8c0cb}
+  /* The stone falls in; a flipped stone turns edge-on and back, and because the
+     colour class is already the new one, the turn itself does the swap at 90°. */
+  .piece.drop{animation:drop 180ms cubic-bezier(.22,.9,.3,1.15) both}
+  @keyframes drop{from{transform:translateY(-22px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+  .piece.flip{animation:flip 260ms ease-in-out both;animation-delay:var(--flip-delay,0ms)}
+  @keyframes flip{0%{transform:rotateY(0)}45%{transform:rotateY(90deg)}55%{transform:rotateY(90deg)}100%{transform:rotateY(180deg)}}
+  @media (prefers-reduced-motion: reduce){
+    .piece.drop,.piece.flip{animation:none}
+  }
+  .note{font-size:calc(11px * var(--scale));line-height:1.5;margin:10px 0 0;padding:8px 10px;
+    border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+  .note.err{border-color:var(--warn);color:var(--warn)}
+  .foot{font-size:calc(10px * var(--scale));color:var(--sec);line-height:1.5;margin-top:10px}
+  .missing{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--sec);
+    font-size:calc(12px * var(--scale));line-height:1.6}
+</style>
+</head>
+<body>
+<main class="wrap" id="root">
+  <p class="eyebrow">黑白棋 · 这一局</p>
+  <div class="settle" id="settle" hidden>
+    <p class="who" id="settle-who"></p>
+    <p class="sc" id="settle-score"></p>
+    <p class="hint">想再来一局，在对话里说一声就行。</p>
+  </div>
+  <h1 class="title" id="title">这一局</h1>
+  <p class="line" id="line" hidden></p>
+  <div class="meta">
+    <span id="score-black">黑 0</span><span>·</span><span id="score-white">白 0</span>
+    <span class="turn" id="turn"></span>
+  </div>
+  <div class="board-shell">
+    <div class="corner"></div>
+    <div class="cols"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+    <div class="rows"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+    <div class="board" id="board"></div>
+  </div>
+  <p class="note" id="note" hidden></p>
+  <p class="foot" id="foot"></p>
+  <p class="missing" id="waiting" hidden>正在读取这次工具结果…</p>
+</main>
+
+<script>
+(function () {
+  var FILES = 'abcdefgh';
+  var MODEL = 'black';
+  var USER = 'white';
+  var FLIP_STAGGER_MS = 40;
+  var REASONS = {
+    'no call is waiting here': '没人在等这一手了。',
+    'already answered': '这一手已经交过了。',
+    'that call belongs to another plugin': '这次调用不属于这个插件。',
+    'this page is not answering a tool call': '这张页面没有在回答调用。',
+    'reply needs an object payload': '交回去的内容不是一个对象。'
+  };
+
+  var state = {
+    board: null,
+    shown: null,
+    turn: '',
+    over: false,
+    last: null,
+    flipped: [],
+    skipped: false,
+    legal: [],
+    step: null,
+    moves: 0,
+    conversationId: '',
+    line: '',
+    waiting: false,
+    busy: false,
+    locked: false,
+    autoPass: false,
+    message: '',
+    error: false
+  };
+
+  var el = {
+    title: document.getElementById('title'),
+    settle: document.getElementById('settle'),
+    who: document.getElementById('settle-who'),
+    settleScore: document.getElementById('settle-score'),
+    line: document.getElementById('line'),
+    black: document.getElementById('score-black'),
+    white: document.getElementById('score-white'),
+    turn: document.getElementById('turn'),
+    board: document.getElementById('board'),
+    note: document.getElementById('note'),
+    foot: document.getElementById('foot'),
+    waiting: document.getElementById('waiting')
+  };
+
+  function esc(v) {
+    return String(v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function nameOf(index) {
+    return FILES.charAt(index % 8) + String(Math.floor(index / 8) + 1);
+  }
+
+  // The tool and the page must agree on the file: `gameKey` is the entry's, and
+  // the entry is inlined into this document, so there is one implementation of
+  // the name (round A11k's sixth device run: one game.json for every chat).
+  function storeKey() {
+    return gameKey(state.conversationId);
+  }
+
+  function reducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // The board is 64 divs that keep their identity for the life of the page. This
+  // is what makes the animations possible at all: re-writing `innerHTML` would
+  // replace every square, and every render would replay the animation on all 64.
+  var squares = [];
+  (function buildBoard() {
+    for (var i = 0; i < 64; i++) {
+      var square = document.createElement('div');
+      square.className = 'sq';
+      square.setAttribute('data-i', String(i));
+      var piece = document.createElement('div');
+      piece.className = 'piece';
+      square.appendChild(piece);
+      el.board.appendChild(square);
+      squares.push({ square: square, piece: piece, cell: '', playable: false });
+    }
+    el.board.addEventListener('click', function (event) {
+      var target = event.target && event.target.closest ? event.target.closest('[data-i]') : null;
+      if (!target) return;
+      clickSquare(Number(target.getAttribute('data-i')));
+    });
+  })();
+
+  function canPlay() {
+    return !!state.board && state.waiting && state.turn === USER &&
+      !state.over && !state.busy && !state.locked;
+  }
+
+  // Only the cells that changed are touched. A stone that just landed drops; a
+  // stone named in `flipped` turns over and takes its place in the stagger; a
+  // changed cell in neither list (a board that arrived without a hand) just
+  // changes colour.
+  function paintBoard() {
+    var next = state.board;
+    var prev = state.shown;
+    var lastMove = state.last && typeof state.last.move === 'string' ? state.last.move : '';
+    var flipped = state.flipped || [];
+    var animate = prev !== null && !reducedMotion();
+    for (var i = 0; i < 64; i++) {
+      var slot = squares[i];
+      var cell = next[i];
+      if (cell !== slot.cell) {
+        slot.piece.className = 'piece' + (cell ? ' ' + cell : '');
+        slot.cell = cell;
+        if (animate && cell) {
+          var name = nameOf(i);
+          var kind = name === lastMove ? 'drop' : (flipped.indexOf(name) >= 0 ? 'flip' : '');
+          if (kind === 'flip') {
+            slot.piece.style.setProperty('--flip-delay', (flipped.indexOf(name) * FLIP_STAGGER_MS) + 'ms');
+          }
+          if (kind) {
+            // Force a reflow so the same class re-runs next time this cell moves.
+            void slot.piece.offsetWidth;
+            slot.piece.classList.add(kind);
+          } else {
+            slot.piece.style.removeProperty('--flip-delay');
+          }
+        }
+      }
+      var playable = canPlay() && state.legal.indexOf(nameOf(i)) >= 0;
+      if (playable !== slot.playable) {
+        slot.square.className = 'sq' + (playable ? ' playable' : '');
+        slot.playable = playable;
+      }
+    }
+    state.shown = next.slice();
+  }
+
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function turnLabel() {
+    if (state.over) return '终局';
+    if (state.skipped) return '你无子可落，已跳过';
+    if (state.turn === USER) {
+      return state.waiting ? '轮到你' : '只读';
+    }
+    if (state.turn === MODEL) return '轮到模型';
+    return '';
+  }
+
+  function render() {
+    if (!el.board || !state.board) return;
+    paintBoard();
+
+    var black = 0;
+    var white = 0;
+    for (var i = 0; i < 64; i++) {
+      if (state.board[i] === 'black') black++;
+      else if (state.board[i] === 'white') white++;
+    }
+
+    setText(el.black, '黑 ' + black);
+    setText(el.white, '白 ' + white);
+    setText(el.turn, turnLabel());
+
+    if (state.over) {
+      // The card is the answer to "who won": it is drawn from the same cells as
+      // the board below it, and the board stays where it is.
+      setText(el.who, black === white ? '平局' : (black > white ? '黑方胜' : '白方胜'));
+      setText(el.settleScore, '黑 ' + black + ' · 白 ' + white + ' · 共 ' + state.moves + ' 手');
+      el.settle.hidden = false;
+    } else {
+      el.settle.hidden = true;
+    }
+
+    if (state.line) {
+      setText(el.line, '“' + state.line + '”');
+      el.line.hidden = false;
+    } else {
+      el.line.hidden = true;
+    }
+
+    if (state.message) {
+      setText(el.note, state.message);
+      el.note.hidden = false;
+      el.note.className = 'note' + (state.error ? ' err' : '');
+    } else {
+      el.note.hidden = true;
+    }
+
+    // One short clause per fact the board cannot show by itself.
+    var foot = [];
+    if (state.over) {
+      foot.push('终局 ' + black + ':' + white);
+    } else if (state.last && typeof state.last.move === 'string' && state.last.move) {
+      foot.push(
+        '本步 ' + state.last.move +
+        (state.last.color === USER ? ' 白' : ' 黑') +
+        '，翻 ' + Number(state.last.flipped || 0) + ' 子'
+      );
+    }
+    if (!state.over) foot.push(state.turn === USER ? '轮到你' : (state.turn === MODEL ? '轮到模型' : ''));
+    setText(el.foot, foot.filter(function (part) { return part; }).join(' · '));
+
+    if (canPlay() && state.legal.length === 0) passIfStuck();
+  }
+
+  async function restore(before, written) {
+    try {
+      var now = await cuplivo.store('get', storeKey());
+      if (before && sameJson(now, written)) {
+        await cuplivo.store('set', storeKey(), before);
+      }
+    } catch (error) {
+      // A store that cannot be read back is the host's to report; the page
+      // still shows why the move was not taken.
+    }
+  }
+
+  function sameJson(a, b) {
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // `cuplivo.reply` resolves with the host's result and **throws** on a refusal:
+  // the bridge unwraps the envelope for every host call, so there is no `.ok`
+  // here to read. Reading one made each answered move report failure while it
+  // had in fact been answered — the page then never advanced its own board, and
+  // the user's move only appeared when the model's next result was pushed.
+  async function answerHost(payload) {
+    await cuplivo.reply(payload);
+  }
+
+  function adopt(view) {
+    state.board = cellsOf(view.board);
+    state.turn = typeof view.turn === 'string' ? view.turn : '';
+    state.over = view.over === true || state.turn === '';
+    state.last = view.last && typeof view.last === 'object' ? view.last : null;
+    state.flipped = Array.isArray(view.flipped) ? view.flipped.slice() : [];
+    state.skipped = view.skipped === true;
+    state.legal = Array.isArray(view.legal) ? view.legal.slice() : [];
+    state.moves = typeof view.moves === 'number' && isFinite(view.moves) ? view.moves : 0;
+  }
+
+  async function clickSquare(index) {
+    if (!canPlay()) return;
+    var name = nameOf(index);
+    if (state.legal.indexOf(name) < 0) return;
+    state.busy = true;
+    state.message = '';
+    state.error = false;
+    render();
+
+    var before = null;
+    var next = null;
+    try {
+      before = await cuplivo.store('get', storeKey());
+      var game = normalize(before || {});
+      var moved = play(game, index);
+      if (!moved) throw new Error('这一步不合法。');
+      // The user's move is not a step in the model's log: the words are the
+      // model's, and the card keeps showing the line of the call it is
+      // answering (`state.step`). Only the board moves.
+      next = moved;
+      // Write first, answer second: the page's own state must not move on
+      // without the move being the one on disk.
+      await cuplivo.store('set', storeKey(), documentOf(next));
+      var payload = viewOf(next);
+      payload.step = state.step;
+      payload.move = name;
+      await answerHost(payload);
+      adopt(payload);
+      state.locked = true;
+      state.waiting = false;
+      state.message = '已交回模型，等它接着走';
+      state.error = false;
+    } catch (error) {
+      // Only undo our own write: if something else wrote in between, that is
+      // the newer truth and must not be thrown away.
+      if (next) await restore(before, documentOf(next));
+      var text = error && error.message ? String(error.message) : String(error);
+      state.message = REASONS[text] || ('没交回去：' + text);
+      state.error = true;
+    }
+    state.busy = false;
+    render();
+  }
+
+  // There is no square to click: the user's turn has no legal move. The rules
+  // say the other side continues, so one answer is enough and it says so.
+  async function passIfStuck() {
+    if (state.autoPass || state.locked || state.busy) return;
+    if (!state.waiting || state.turn !== USER || state.over || state.legal.length !== 0) {
+      return;
+    }
+    state.autoPass = true;
+    state.busy = true;
+    state.message = '你无子可落，已跳过';
+    state.error = false;
+    render();
+    var before = null;
+    var next = null;
+    try {
+      before = await cuplivo.store('get', storeKey());
+      var game = normalize(before || {});
+      next = passTurn(game);
+      await cuplivo.store('set', storeKey(), documentOf(next));
+      var payload = viewOf(next);
+      payload.step = state.step;
+      payload.pass = true;
+      payload.move = null;
+      await answerHost(payload);
+      adopt(payload);
+      state.locked = true;
+      state.waiting = false;
+      state.message = '你无子可落，已跳过';
+      state.error = false;
+    } catch (error) {
+      if (next) await restore(before, documentOf(next));
+      var text = error && error.message ? String(error.message) : String(error);
+      state.message = REASONS[text] || ('没交回去：' + text);
+      state.error = true;
+    }
+    state.busy = false;
+    render();
+  }
+
+  async function refreshLine() {
+    state.line = '';
+    if (state.step === null) return;
+    try {
+      var game = await cuplivo.store('get', storeKey());
+      var steps = game && game.steps;
+      if (steps && state.step >= 0 && state.step < steps.length &&
+          steps[state.step] && typeof steps[state.step].line === 'string') {
+        state.line = steps[state.step].line;
+      }
+    } catch (error) {
+      state.line = '';
+    }
+  }
+
+  // One place that turns a tool result (the first load's params, or a pushed
+  // one) into what the page shows.
+  function applyResult(params) {
+    var cells = cellsOf(params && params.board);
+    if (!cells) return false;
+    state.board = cells;
+    state.turn = typeof params.turn === 'string' ? params.turn : '';
+    state.over = params.over === true || state.turn === '';
+    state.last = params.last && typeof params.last === 'object' ? params.last : null;
+    state.flipped = Array.isArray(params.flipped) ? params.flipped.slice() : [];
+    state.skipped = params.skipped === true;
+    state.legal = Array.isArray(params.legal) ? params.legal.slice() : [];
+    state.step = typeof params.step === 'number' && isFinite(params.step) ? params.step : null;
+    state.moves = typeof params.moves === 'number' && isFinite(params.moves) ? params.moves : 0;
+    state.locked = false;
+    state.busy = false;
+    state.message = '';
+    state.error = false;
+    state.autoPass = false;
+    return true;
+  }
+
+  // The host pushes the model's next result into the page it already has open.
+  // The context is re-read because it is the host that knows whether a call is
+  // waiting on this page — that is what decides whether the board is playable.
+  var pushedAhead = null;
+  window.cuplivoResult = async function (payload) {
+    var p = payload || {};
+    // A fresh page is opened and pushed to at almost the same moment; if the
+    // push wins the race against the page's own start, it must stay the newer
+    // truth rather than be overwritten by the params the page loaded with.
+    pushedAhead = p;
+    if (!applyResult(p.params)) return;
+    try {
+      var ctx = await cuplivo.context();
+      state.conversationId =
+        ctx && typeof ctx.conversationId === 'string' ? ctx.conversationId : '';
+      state.waiting = ctx && ctx.waiting === true;
+    } catch (error) {
+      state.waiting = false;
+    }
+    await refreshLine();
+    render();
+  };
+
+  (async function () {
+    await cuplivo.ready;
+    var ctx = await cuplivo.context();
+    var params = pushedAhead && pushedAhead.params ? pushedAhead.params : ctx.params;
+    if (!applyResult(params)) {
+      // No board in the result: not a format lesson for the user, just the one
+      // fact they can act on. (The host no longer opens this page for a `wait`
+      // that answered a refusal, so this is the last-resort case.)
+      el.waiting.hidden = false;
+      el.waiting.textContent = '还没有棋盘，等模型先走一手。';
+      return;
+    }
+    state.conversationId =
+      ctx && typeof ctx.conversationId === 'string' ? ctx.conversationId : '';
+    state.waiting = ctx && ctx.waiting === true;
+    await refreshLine();
+    if (!state.waiting && state.turn === USER && !state.over) {
+      state.message = '只读：模型没有在等你这一手。';
+      state.error = false;
+    }
+    render();
+  })().catch(function (error) {
+    el.waiting.hidden = false;
+    el.waiting.textContent = '读不到这次工具结果：' + String(error);
+  });
+})();
+</script>
+</body>
+</html>

@@ -16,9 +16,12 @@ import 'package:Cuplivo/core/providers/mcp_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/workspace_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/core/services/sandbox/environment_manager.dart';
 import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Cuplivo/features/chat/widgets/chat_tools_sheet.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/provider/pages/providers_page.dart';
 import 'package:Cuplivo/desktop/tools_popover.dart';
 import 'package:Cuplivo/features/home/services/local_tool_labels.dart';
@@ -140,6 +143,42 @@ McpServerConfig _server(String id, String name, {int tools = 2}) {
   );
 }
 
+/// One plugin as a tools panel reads it: the manifest's tools, and whether the
+/// plugin itself is switched on.
+PluginSummary _plugin({
+  required String id,
+  required String name,
+  required bool enabled,
+  List<String> tools = const <String>['board'],
+}) {
+  return PluginSummary(
+    id: id,
+    name: name,
+    description: 'test plugin',
+    installed: true,
+    enabled: enabled,
+    availableBuiltin: false,
+    capabilities: const <String>[PluginCapabilities.tools],
+    tools: [
+      for (final tool in tools)
+        PluginToolSpec(
+          name: tool,
+          description: tool,
+          parameters: const <String, dynamic>{
+            'type': 'object',
+            'properties': <String, dynamic>{},
+          },
+          card: PluginToolCardSpec(
+            title: 'Card $tool',
+            subtitle: 'subtitle',
+            open: 'side-panel',
+          ),
+          page: 'ui/index.html',
+        ),
+    ],
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -151,6 +190,7 @@ void main() {
   late SettingsProvider settings;
   late AssistantProvider assistants;
   late _FakeMcpProvider mcp;
+  late PluginProvider plugins;
   late BusinessPreferences uiPreferences;
   late String assistantId;
 
@@ -175,6 +215,7 @@ void main() {
     environment = EnvironmentProvider(preferences: environmentPreferences);
     await environment.loaded;
     mcp = _FakeMcpProvider(preferences: mcpPreferences);
+    plugins = PluginProvider(directoryLoader: () async => tempDir);
     await assistantPreferences.load();
     assistantId = 'assistant-under-test';
     await assistantPreferences.setString(
@@ -225,6 +266,7 @@ void main() {
           ChangeNotifierProvider<EnvironmentProvider>.value(value: environment),
           ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
           ChangeNotifierProvider<McpProvider>.value(value: mcp),
+          ChangeNotifierProvider<PluginProvider>.value(value: plugins),
           Provider<BusinessPreferences>.value(value: uiPreferences),
           Provider<EnvironmentManager?>.value(value: null),
         ],
@@ -969,6 +1011,190 @@ void main() {
     expect(find.byType(WorkspaceSection), findsOneWidget);
     expect(find.byKey(WorkspaceSection.bindKey), findsOneWidget);
   });
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'both tools panels list plugin tools, and a stopped plugin says why, desktop=$desktop',
+      (tester) async {
+        plugins.installed = [
+          _plugin(
+            id: 'cpl-on',
+            name: 'Board',
+            enabled: true,
+            tools: const ['board', 'status'],
+          ),
+          _plugin(id: 'cpl-off', name: 'Stopped board', enabled: false),
+        ];
+        // One of the enabled plugin's two tools is on for this assistant.
+        await tester.runAsync(
+          () => assistants.updateAssistant(
+            assistants
+                .getById(assistantId)!
+                .copyWith(
+                  localToolIds: [pluginFunctionName('cpl-on', 'board')],
+                ),
+          ),
+        );
+        final l10n = await pumpSheet(tester, desktop: desktop);
+        await tester.pumpAndSettle();
+
+        final onRow = find.byKey(
+          desktop
+              ? const ValueKey('desktop-tools-plugin-cpl-on')
+              : ChatToolsSheet.pluginKey('cpl-on'),
+        );
+        final offRow = find.byKey(
+          desktop
+              ? const ValueKey('desktop-tools-plugin-cpl-off')
+              : ChatToolsSheet.pluginKey('cpl-off'),
+        );
+        if (desktop) {
+          await tester.scrollUntilVisible(onRow, 250);
+          await tester.pumpAndSettle();
+        }
+        expect(onRow, findsOneWidget);
+        expect(offRow, findsOneWidget);
+
+        // The stopped plugin says so where the count would be. (An exact match:
+        // the row's own name also starts with "Stopped".)
+        final stoppedLine =
+            '${l10n.pluginStateDisabled} · '
+            '${l10n.assistantLocalPluginToolsCount(1)}';
+        expect(
+          find.descendant(of: offRow, matching: find.text(stoppedLine)),
+          findsOneWidget,
+        );
+        // …and tapping it changes nothing: a stopped plugin cannot be switched
+        // on from here.
+        final before = assistants.getById(assistantId)!.localToolIds.toList();
+        await tester.tap(offRow);
+        await tester.pumpAndSettle();
+        expect(assistants.getById(assistantId)!.localToolIds, before);
+
+        // The enabled plugin's row is a whole-suite switch, and it is already
+        // on (one of its two tools is), so the first tap turns the suite off …
+        await tester.tap(onRow);
+        await tester.pumpAndSettle();
+        // The write lands on a real database and the provider notifies only
+        // after persisting, which needs real time the fake clock never gives.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        expect(assistants.getById(assistantId)!.localToolIds, isEmpty);
+
+        // … and the second switches every declared tool on.
+        await tester.tap(onRow);
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          assistants.getById(assistantId)!.localToolIds,
+          containsAll([
+            pluginFunctionName('cpl-on', 'board'),
+            pluginFunctionName('cpl-on', 'status'),
+          ]),
+        );
+      },
+    );
+  }
+
+  testWidgets('a group the stored value never mentions starts expanded', (
+    tester,
+  ) async {
+    // The value predates the plugin group: it names the MCP group only. An old
+    // build wrote only the open groups, so "absent" used to mean "folded" — and
+    // the plugin group was folded forever for anyone who had folded anything.
+    plugins.installed = [_plugin(id: 'cpl-on', name: 'Board', enabled: true)];
+    await tester.runAsync(
+      () => uiPreferences.setStringList(
+        'display_chat_tools_expanded_groups_v1',
+        ['mcp'],
+      ),
+    );
+    await pumpSheet(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ChatToolsSheet.pluginKey('cpl-on')), findsOneWidget);
+  });
+
+  testWidgets('a plugin group the user folded stays folded', (tester) async {
+    plugins.installed = [_plugin(id: 'cpl-on', name: 'Board', enabled: true)];
+    await tester.runAsync(
+      () => uiPreferences.setStringList(
+        'display_chat_tools_expanded_groups_v1',
+        ['mcp', 'plugins:folded'],
+      ),
+    );
+    await pumpSheet(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ChatToolsSheet.pluginKey('cpl-on')), findsNothing);
+  });
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'both tools panels name a plugin in the UI language, desktop=$desktop',
+      (tester) async {
+        // A real folder: the row's label comes from the manifest's locale map,
+        // through the same relabel a language switch runs.
+        await tester.runAsync(() async {
+          final dir = Directory(p.join(tempDir.path, 'cpl-othello'));
+          await dir.create(recursive: true);
+          await File(p.join(dir.path, 'plugin.json')).writeAsString(
+            jsonEncode(<String, Object?>{
+              'schema': 1,
+              'id': 'cpl-othello',
+              'name': <String, String>{'en': 'Othello', 'zh': '黑白棋'},
+              'description': <String, String>{
+                'en': 'Play a game',
+                'zh': '下一手并看棋盘',
+              },
+              'version': '0.3.1',
+              'api': 1,
+              'runtime': 'js',
+              'entry': 'main.js',
+              'capabilities': <String>['tools'],
+              'tools': <Object?>[
+                <String, Object?>{
+                  'name': 'board',
+                  'description': '看盘并落子',
+                  'parameters': <String, Object?>{
+                    'type': 'object',
+                    'properties': <String, Object?>{},
+                  },
+                },
+              ],
+            }),
+          );
+          await File(
+            p.join(dir.path, 'main.js'),
+          ).writeAsString('var ready = true;');
+          await plugins.refresh();
+        });
+        plugins.applyLocale('zh');
+
+        await pumpSheet(tester, desktop: desktop);
+        await tester.pumpAndSettle();
+        final row = find.byKey(
+          desktop
+              ? const ValueKey('desktop-tools-plugin-cpl-othello')
+              : ChatToolsSheet.pluginKey('cpl-othello'),
+        );
+        if (desktop) {
+          await tester.scrollUntilVisible(row, 250);
+          await tester.pumpAndSettle();
+        }
+        expect(
+          find.descendant(of: row, matching: find.text('黑白棋')),
+          findsOneWidget,
+        );
+        expect(find.text('Othello'), findsNothing);
+      },
+    );
+  }
 
   testWidgets('workspace name appears once when expanded or folded', (
     tester,

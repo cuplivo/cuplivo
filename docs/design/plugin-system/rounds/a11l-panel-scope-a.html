@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11l · 侧栏只在对话里</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  /* mock: settings full width, no panel */
+  .win{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#111318;margin:0 0 10px}
+  .bar{display:flex;gap:6px;padding:6px 8px;background:#1b1e26;color:#a9b2c5;font-size:10px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#3a4150}
+  .body{display:flex;height:150px}
+  .nav{width:64px;background:#151922;color:#8b93a5;font-size:9px;padding:8px 6px;line-height:2.1}
+  .main{flex:1;padding:10px 12px;color:#dbe2ee;font-size:11px}
+  .main h3{margin:0 0 8px;font-size:13px}
+  .row{background:#171b23;border-radius:6px;padding:6px 8px;margin:0 0 6px;font-size:10px;color:#a9b2c5}
+  .row b{color:#e6ebf2;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11l · 方案 A</p>
+  <h1>侧栏属于对话，不属于整个应用</h1>
+  <p class="lede">你看到的「残留」是：主区域已经进了设置页，右侧那块侧栏还挂着棋盘——它的 WebView 还活着，所以你切来切去都能触发它。方案 A：非对话页面不显示侧栏；离开对话那一刻收起并释放，回到对话时重建。</p>
+
+  <h2>设置页应该长这样</h2>
+  <div class="win">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="body">
+      <div class="nav">设置<br>偏好<br>供应商<br>助手<br>插件<br>工作区</div>
+      <div class="main">
+        <h3>插件</h3>
+        <div class="row"><b>黑白棋</b> · 运行中 · 在棋盘上与模型下一局</div>
+        <div class="row"><b>小手机</b> · 运行中 · 整窗打开的一台小手机</div>
+        <div class="row"><b>用量与峰谷</b> · 运行中 · 页脚显示今日 token</div>
+      </div>
+    </div>
+  </div>
+  <p class="fine">右边没有侧栏，也没有棋盘：整窗是设置。回到对话 → 侧栏按原来的 tab 重建（页面从 <code>games/&lt;会话&gt;.json</code> 恢复，不丢棋局）。</p>
+
+  <h2>规则（一条）</h2>
+  <div class="card">
+    <p><strong>侧栏只在「正在看某个对话」时存在。</strong>主区域离开对话（进设置、进搜索、进任一全屏页）→ 收起侧栏 → 释放它的 <code>side-panel</code> 引用 → 运行时随之停；回来时按 tab 记录重建。</p>
+    <p class="fine">这和 A11k 的那条「引用归零才停」是同一条规则的延伸：不是新增例外，是让「看不见」真的等于「不显示」。</p>
+  </div>
+
+  <h2>代价</h2>
+  <ul>
+    <li>从设置切回对话会看到侧栏重建（约 200–400 ms），与 A11k 里「切页即销毁」同一个代价。</li>
+    <li>手机上侧栏本来就是对话内的浮层，规则天然一致，不用另写。</li>
+    <li>「边看设置边瞄一眼棋盘」不再可能——本来也没人这么用。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">侧栏挂在对话布局外的一层：<code>home_desktop_layout.dart:172-181</code>（<code>DesktopSidePanel(child: chatSurface)</code>）；主区域切到设置时这条链没有离开；页面所有权在 <code>PluginPages</code>（A11k）。</p>
+</main>
+</body>
+</html>

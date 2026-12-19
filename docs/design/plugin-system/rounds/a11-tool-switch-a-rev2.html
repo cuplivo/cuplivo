@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · 本地工具行（每插件一行）</title>
+<style>
+  :root{
+    --ink:#111318; --muted:#667085; --faint:#98a2b3;
+    --bg:#eef1f6; --paper:#ffffff; --line:#e4e8f0;
+    --soft:#f6f8fc; --primary:#2f6bff; --ok:#16a34a;
+    --switch:#d0d5dd; --switch-on:#2f6bff;
+    --shadow:0 18px 50px rgba(22,34,64,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    padding:30px 22px 42px}
+  .titlebar{max-width:1120px;margin:0 auto 24px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 7px}
+  h1{font-size:24px;line-height:1.3;margin:0 0 8px;letter-spacing:-.02em}
+  .lede{font-size:13px;line-height:1.7;color:var(--muted);margin:0;max-width:720px}
+  .stage{max-width:1120px;margin:0 auto;display:flex;gap:24px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  .phone-wrap{width:360px;flex:0 0 360px}
+  .phone-label{display:flex;align-items:center;gap:8px;margin:0 0 9px 4px;font-size:11px;font-weight:650;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--primary)}
+  .phone{width:360px;height:748px;border-radius:30px;overflow:hidden;position:relative;
+    background:#fff;box-shadow:var(--shadow);border:1px solid rgba(17,19,24,.08)}
+  .phone.dark{background:#0f1115;border-color:#252a34}
+  .status{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;font-weight:650;color:#111}
+  .dark .status{color:#e8edf6}
+  .status .sig{display:flex;gap:4px;align-items:flex-end}
+  .status .sig i{display:block;width:2px;background:currentColor;border-radius:1px;opacity:.85}
+  .nav{height:44px;display:flex;align-items:center;padding:0 16px;gap:10px}
+  .nav .back{font-size:19px;color:#111;line-height:1;width:28px}
+  .dark .nav .back{color:#e8edf6}
+  .nav .nav-title{font-size:16px;font-weight:700;flex:1;text-align:center;margin-left:-28px}
+  .nav .save{font-size:12px;color:var(--primary);font-weight:650}
+  .tabs{display:flex;gap:6px;padding:4px 16px 10px}
+  .tab{font-size:11px;color:var(--muted);padding:6px 10px;border-radius:8px;background:var(--soft);font-weight:600}
+  .tab.on{color:var(--primary);background:#eaf1ff}
+  .dark .tab{background:#171b23;color:#a3adbf}
+  .dark .tab.on{background:#172554;color:#93b4ff}
+  .content{padding:2px 16px 16px}
+  .section-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:8px 4px 7px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .dark .card{background:#151922;border-color:#242b38}
+  .tool-row{display:flex;align-items:center;gap:11px;padding:12px 12px;background:#fff}
+  .dark .tool-row{background:#151922}
+  .tool-icon{width:38px;height:38px;border-radius:11px;background:#eaf1ff;display:flex;align-items:center;justify-content:center;flex:0 0 38px}
+  .dark .tool-icon{background:#172554}
+  .tool-icon svg{width:21px;height:21px;display:block}
+  .tool-copy{min-width:0;flex:1}
+  .tool-title{font-size:14px;font-weight:700;line-height:1.25;color:#111}
+  .dark .tool-title{color:#edf2fa}
+  .tool-sub{font-size:11px;line-height:1.35;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dark .tool-sub{color:#98a2b3}
+  .gear{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#7b8496;display:flex;align-items:center;justify-content:center;flex:0 0 28px;padding:0}
+  .gear:hover{background:rgba(47,107,255,.08)}
+  .dark .gear{color:#98a2b3}
+  .gear svg{width:15px;height:15px}
+  .switch{width:40px;height:24px;border-radius:99px;background:var(--switch-on);position:relative;flex:0 0 40px}
+  .switch::after{content:"";position:absolute;top:3px;left:19px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+  .hint{font-size:10px;line-height:1.55;color:var(--faint);padding:8px 6px 0}
+  .dark .hint{color:#7f899b}
+
+  .modal{margin-top:16px;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:0 20px 45px rgba(17,24,39,.16);overflow:hidden}
+  .dark .modal{background:#161b24;border-color:#293040;box-shadow:0 20px 45px rgba(0,0,0,.4)}
+  .modal-head{padding:13px 14px 10px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}
+  .dark .modal-head{border-color:#252c3a}
+  .modal-title{font-size:13px;font-weight:750;line-height:1.3;flex:1}
+  .modal-sub{font-size:10px;color:var(--muted);line-height:1.5;margin-top:3px}
+  .dark .modal-sub{color:#98a2b3}
+  .x{width:22px;height:22px;border:0;background:transparent;color:#98a2b3;font-size:16px;line-height:1;padding:0;border-radius:6px}
+  .item{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line)}
+  .item:first-of-type{border-top:0}
+  .dark .item{border-color:#222937}
+  .item-copy{flex:1;min-width:0}
+  .item-name{font-size:12px;font-weight:650;color:#111;line-height:1.3}
+  .dark .item-name{color:#e7edf7}
+  .item-desc{font-size:10px;color:var(--muted);line-height:1.35;margin-top:2px}
+  .dark .item-desc{color:#8e99ab}
+  .check{width:34px;height:20px;border-radius:99px;background:var(--switch-on);position:relative;flex:0 0 34px}
+  .check::after{content:"";position:absolute;top:2.5px;left:16px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .modal-foot{font-size:10px;line-height:1.5;color:var(--muted);padding:9px 14px 12px;background:var(--soft);border-top:1px solid var(--line)}
+  .dark .modal-foot{background:#121721;border-color:#252c3a;color:#98a2b3}
+  .callout{font-size:11px;line-height:1.65;color:var(--muted);background:rgba(47,107,255,.07);border:1px solid rgba(47,107,255,.14);border-radius:10px;padding:9px 10px;margin-top:14px}
+  .dark .callout{background:rgba(47,107,255,.12);border-color:rgba(97,141,255,.22);color:#aab7cc}
+
+  .notes{max-width:1120px;margin:28px auto 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 8px 26px rgba(22,34,64,.06)}
+  .notes h2{font-size:13px;margin:0 0 10px;letter-spacing:.01em}
+  .notes ol{margin:0;padding-left:18px}
+  .notes li{font-size:11px;line-height:1.7;color:var(--muted);margin:0 0 6px;padding-left:2px}
+  .notes b{color:var(--ink);font-weight:650}
+  .notes .tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.08em;color:#2f6bff;background:#eaf1ff;border-radius:5px;padding:2px 5px;margin-right:5px;vertical-align:1px}
+  @media (max-width:760px){body{padding:20px 12px 30px}.stage{gap:18px}.phone-wrap{width:100%;flex:1 1 100%;max-width:360px;margin:0 auto}.notes{margin-top:20px}}
+</style>
+</head>
+<body>
+  <header class="titlebar">
+    <p class="kicker">A11 · 插件工具开关 · A</p>
+    <h1>本地工具行：每个插件一行</h1>
+    <p class="lede">助手设置 → 本地工具。行上总开关管整套，齿轮打开这套工具的逐项清单。和图像生成同一层、同一形状；开关只对当前助手生效，新助手默认关闭。</p>
+  </header>
+
+  <div class="stage">
+    <section class="phone-wrap">
+      <div class="phone-label"><span class="dot"></span>浅色 · 360px</div>
+      <div class="phone">
+        <div class="status"><span>9:41</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span></div>
+        <div class="nav"><span class="back">‹</span><span class="nav-title">助手设置</span><span class="save">保存</span></div>
+        <div class="tabs"><span class="tab">基础</span><span class="tab">提示词</span><span class="tab on">本地工具</span></div>
+        <div class="content">
+          <div class="section-label">已安装的工具套件</div>
+          <div class="card">
+            <div class="tool-row">
+              <div class="tool-icon">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="8.5" cy="9" r="4.2" fill="#2f6bff"/><circle cx="15.5" cy="15" r="4.2" fill="#fff" stroke="#9fb6ff" stroke-width="1.2"/></svg>
+              </div>
+              <div class="tool-copy">
+                <div class="tool-title">黑白棋</div>
+                <div class="tool-sub">Othello · 3 个工具</div>
+              </div>
+              <button class="gear" title="选择工具" aria-label="选择工具">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.08a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3v-4h.08A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 10 3.08V3h4v.08a1.7 1.7 0 0 0 1.02 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21v4h-.08a1.7 1.7 0 0 0-1.52 1Z"/></svg>
+              </button>
+              <span class="switch" aria-label="开启黑白棋工具"></span>
+            </div>
+          </div>
+          <div class="hint">总开关关闭时，这个插件的工具不会出现在该助手的对话里。</div>
+
+          <div class="modal" aria-label="齿轮点开后的工具清单">
+            <div class="modal-head">
+              <div style="flex:1">
+                <div class="modal-title">黑白棋工具</div>
+                <div class="modal-sub">除非插件有特别说明，否则请不要单独关闭下面的工具，若要禁用请点击上方总开关</div>
+              </div>
+              <button class="x" aria-label="关闭">×</button>
+            </div>
+            <div class="item">
+              <div class="item-copy"><div class="item-name">查看棋盘</div><div class="item-desc">打开这一局的棋盘和比分</div></div>
+              <span class="check" aria-label="开启"></span>
+            </div>
+            <div class="item">
+              <div class="item-copy"><div class="item-name">读取比分</div><div class="item-desc">只返回当前黑白子数</div></div>
+              <span class="check" aria-label="开启"></span>
+            </div>
+            <div class="item">
+              <div class="item-copy"><div class="item-name">下一步提示</div><div class="item-desc">给出一个可落子的位置</div></div>
+              <span class="check" aria-label="开启"></span>
+            </div>
+            <div class="modal-foot">这些工具会出现在该助手的对话里；关掉整行则不注入。</div>
+          </div>
+          <div class="callout">图中是用户打开该行后的状态；新建助手默认关闭。打开整行时一次写入这套工具，新增工具默认不再自动注入。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="phone-wrap">
+      <div class="phone-label"><span class="dot" style="background:#8b5cf6"></span>深色 · 360px</div>
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span></div>
+        <div class="nav"><span class="back">‹</span><span class="nav-title">助手设置</span><span class="save">保存</span></div>
+        <div class="tabs"><span class="tab">基础</span><span class="tab">提示词</span><span class="tab on">本地工具</span></div>
+        <div class="content">
+          <div class="section-label">已安装的工具套件</div>
+          <div class="card">
+            <div class="tool-row">
+              <div class="tool-icon">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="8.5" cy="9" r="4.2" fill="#6f9bff"/><circle cx="15.5" cy="15" r="4.2" fill="#202838" stroke="#52627d" stroke-width="1.2"/></svg>
+              </div>
+              <div class="tool-copy">
+                <div class="tool-title">黑白棋</div>
+                <div class="tool-sub">Othello · 3 个工具</div>
+              </div>
+              <button class="gear" title="选择工具" aria-label="选择工具">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.08a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3v-4h.08A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 10 3.08V3h4v.08a1.7 1.7 0 0 0 1.02 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21v4h-.08a1.7 1.7 0 0 0-1.52 1Z"/></svg>
+              </button>
+              <span class="switch" aria-label="开启黑白棋工具"></span>
+            </div>
+          </div>
+          <div class="hint">总开关关闭时，这个插件的工具不会出现在该助手的对话里。</div>
+
+          <div class="modal" aria-label="齿轮点开后的工具清单">
+            <div class="modal-head">
+              <div style="flex:1">
+                <div class="modal-title">黑白棋工具</div>
+                <div class="modal-sub">除非插件有特别说明，否则请不要单独关闭下面的工具，若要禁用请点击上方总开关</div>
+              </div>
+              <button class="x" aria-label="关闭">×</button>
+            </div>
+            <div class="item">
+              <div class="item-copy"><div class="item-name">查看棋盘</div><div class="item-desc">打开这一局的棋盘和比分</div></div>
+              <span class="check" aria-label="开启"></span>
+            </div>
+            <div class="item">
+              <div class="item-copy"><div class="item-name">读取比分</div><div class="item-desc">只返回当前黑白子数</div></div>
+              <span class="check" aria-label="开启"></span>
+            </div>
+            <div class="item">
+              <div class="item-copy"><div class="item-name">下一步提示</div><div class="item-desc">给出一个可落子的位置</div></div>
+              <span class="check" aria-label="开启"></span>
+            </div>
+            <div class="modal-foot">这些工具会出现在该助手的对话里；关掉整行则不注入。</div>
+          </div>
+          <div class="callout">图中是用户打开该行后的状态；新建助手默认关闭。打开整行时一次写入这套工具，新增工具默认不再自动注入。</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="notes">
+    <h2>调研摘要（已按 review 修正）</h2>
+    <ol>
+      <li><span class="tag">1 图像生成</span><b>同一形状：</b>设置行由 <code>_LocalToolRow</code> 绘制，开关写助手 <code>localToolIds</code>；齿轮调 <code>configureChatImageModel</code>，实际打开默认生图模型选择 <code>pickCreationDefaultModel(..., image)</code>。schema 只在助手开启 <code>generateImage</code> 时由 <code>LocalToolsService.buildToolDefinitions</code> 加入请求。</li>
+      <li><span class="tag">2 持久化</span><b>不新增 deviceLocal 键，沿用会同步的助手 <code>localToolIds</code>：</b>每插件工具存自己的函数名（如 <code>plg__cpl_othello__board</code>）。开关跨设备随助手走；没装插件的设备只从 <code>PluginProvider.installed</code> 生成 schema，未知 id 静默忽略。插件元数据 <code>plugins_v1</code> 本身也同步，正好同源。</li>
+      <li><span class="tag">3 兼容</span><b>Kelivo 丢插件行，但助手字符串要主动清：</b><code>unreadableKindDispositions['plugins_v1']</code> 只负责删插件行/文件夹，不会清 assistant payload 里的 <code>plg__…</code>。所以 Kelivo target 的 sanitize 需要把 <code>localToolIds</code> 中的 <code>plg__</code> 前缀项剔除；未知 id 在另一台 Cuplivo 上只被忽略，不报错、不丢整份设置。</li>
+      <li><span class="tag">4 默认</span><b>每个助手默认关，零写入：</b>新助手/新插件的 <code>localToolIds</code> 没有这些 id，自然不注入。用户打开整行时，一次更新写入该插件当前全部工具 id（一次 row 写入，不是 N 次）；齿轮只改单个 id。新工具后装保持关，等用户显式打开，避免“悄悄多工具”。</li>
+    </ol>
+  </section>
+</body>
+</html>

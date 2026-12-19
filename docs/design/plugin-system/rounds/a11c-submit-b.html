@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11c · B 宽口子</title>
+<style>
+  :root{
+    --bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--accent-soft:#f1ecff;--ok:#137a4b;--warn:#9a5b00;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;
+    -webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}
+  main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 18px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:22px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}
+  .card p:last-child{margin:0}
+  code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul,ol{margin:0;padding-left:20px}
+  li{margin:0 0 6px}
+  li:last-child{margin:0}
+  .flow{counter-reset:step;list-style:none;padding:0}
+  .flow li{position:relative;padding-left:26px;margin:0 0 9px}
+  .flow li::before{counter-increment:step;content:counter(step);
+    position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .chat .row{margin:0 0 10px}
+  .chat .row:last-child{margin:0}
+  .who{font-size:10px;color:var(--sec);letter-spacing:.04em;margin:0 0 4px}
+  .bub{border-radius:9px;padding:7px 9px;font-size:12.5px}
+  .bub.me{background:var(--accent-soft);color:#3b1f7a}
+  .bub.ai{background:#f3f4f6}
+  .bub.sys{background:#fff8ea;border:1px dashed #e6c98a;color:var(--warn);font-size:11.5px}
+  .tag{display:inline-block;font-size:10.5px;color:var(--sec);border:1px solid var(--line);
+    border-radius:999px;padding:1px 7px;margin-left:6px}
+  .no{color:var(--warn)}
+  .quote{border-left:3px solid var(--accent);padding:2px 0 2px 10px;margin:0 0 10px}
+  .fine{font-size:11.5px;color:var(--sec)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11c · 方案 B</p>
+  <h1>给插件"替你发消息"的能力</h1>
+  <p class="lede">页面把这一手作为一条<strong>用户消息</strong>写进会话，和你在输入框里打字走同一条路：新消息、新的一轮。能力一次做宽，<code>cpl-qqbot</code> 那类插件也一并有了。</p>
+
+  <h2>插件要声明的新能力</h2>
+  <div class="card">
+    <p><code>chat.write</code> —— 能往会话里写消息（本方案只用来写"你落子"这一句）。</p>
+    <p class="fine">这是 A3 那条待办本身；做它就要连发布、审批、失败回显一起做，不能只为棋盘开一个后门。</p>
+  </div>
+
+  <h2>安装时说的那句话</h2>
+  <div class="card">
+    <p class="quote">「黑白棋」能替你往会话里发消息。</p>
+    <p class="fine">这句话是真的，而且比它这次要用的更大：用户同意的是"能发消息"，不是"能把这一手带回去"。</p>
+  </div>
+
+  <h2>点下去之后发生什么</h2>
+  <ol class="flow">
+    <li>模型调用 <code>board</code>，入口卡打开侧栏棋盘。</li>
+    <li>你点一个合法空点（如 d3）。</li>
+    <li>页面调 <code>cuplivo.chat.write({conversationId, text:"d3"})</code>；宿主按"用户消息"落库、触发生成。</li>
+    <li>模型看到一条普通的用户消息 <code>d3</code>，据此走下一手——它不知道那是插件替你说的。</li>
+    <li>要下第二手，页面得再写一条；盘面状态由插件自己在 <code>game.json</code> 里维护。</li>
+  </ol>
+
+  <h2>会话里长这样</h2>
+  <div class="chat">
+    <div class="row"><p class="who">你</p><div class="bub me">陪我下一局，你黑我白。</div></div>
+    <div class="row"><p class="who">助手 · 工具调用</p><div class="bub ai">board <span class="tag">line：这步我压住了你的右翼</span></div></div>
+    <div class="row"><p class="who">工具结果</p><div class="bub sys">黑 4 · 白 1 · 轮到你 —— 点开棋盘落子</div></div>
+    <div class="row"><p class="who">你</p><div class="bub me">d3 <span class="tag">插件代发</span></div></div>
+    <div class="row"><p class="who">助手</p><div class="bub ai">d3 收了。我走 c4。</div></div>
+  </div>
+  <p class="fine" style="margin-top:8px">"插件代发"这个标只在界面上，模型读到的是普通用户消息——这正是"能做"和"该做"之间的那点张力。</p>
+
+  <h2>拒绝、超时、重复</h2>
+  <ul>
+    <li>你拒绝：页面显示可读失败，盘面不动；下一次点还得再问一遍（否则"能发消息"会在你背后生效）。</li>
+    <li>调用已结束/会话已删：宿主拒绝写入；页面显示原因。</li>
+    <li>连点两次：两条用户消息，两轮生成——需要页面上锁，否则一次误触发两轮。</li>
+  </ul>
+
+  <h2>它能做到、而 A 做不到的</h2>
+  <ul>
+    <li>插件真的能发起一轮对话（QQ 机器人、提醒、定时摘要都靠这个）。</li>
+    <li>会话是普通消息，历史、同步、导出都按既有路径走，不必新增"结果可写"这种概念。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>能力面大：每条写消息路径都要有审批与限流，"插件刷屏"从此是产品问题。</li>
+    <li>模型分不清"你说的话"与"插件替你发的"，答案的归因会变模糊。</li>
+    <li>工作量在消息写入链路：新消息怎么落库、怎么触发、失败怎么回滚、同步怎么去重——比 A 的结果回写更宽。</li>
+    <li>为了棋盘先做 A3，等于把两件事绑在一起；A3 自己还有待办条目。</li>
+  </ul>
+</main>
+</body>
+</html>

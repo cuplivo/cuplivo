@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B1+B2+A1｜用量面板的顶部与卡片</title>
+<style>
+  :root{--page:#e9ebf0;--ink:#1b1c1f;--muted:#777b85;--line:#e3e5ea;--card:#fff;--soft:#f5f6f9;--primary:#4b6bfb;--warn:#9a6200;--ok:#2f7a4c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--page);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+  h1{font-size:14px;margin:0 0 4px}
+  .lede{margin:0 0 14px;color:#5d626e;font-size:12px;max-width:860px}
+  .variant{width:100%;margin-top:16px}
+  .variant h2{font-size:12px;margin:0 0 7px;color:#4e5360}
+  .frames{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+  .phone{width:360px;height:470px;border-radius:18px;overflow:hidden;background:var(--card);
+    border:1px solid var(--line);box-shadow:0 7px 18px rgba(22,26,40,.08);display:flex;flex-direction:column}
+  .phone.dark{--card:#151922;--line:#2a3140;--soft:#1b202b;--muted:#9aa3b3;--ink:#dbe2ee;background:#151922;border-color:#2a3140}
+  .status{height:28px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 14px;
+    color:var(--muted);font-size:10px}
+  .head{padding:10px 14px 0;display:flex;align-items:baseline;gap:7px}
+  .head .k{font-size:11.5px;color:var(--muted)}
+  .head .v{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+  .head .tokens{font-size:11px;color:var(--muted)}
+  .refresh{margin-left:auto;color:var(--primary);font-size:15px;padding:0 2px}
+  .subline{padding:0 14px;margin-top:2px;font-size:10.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;padding:9px 14px 0}
+  .chip{font-size:11px;padding:4px 9px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}
+  .chip.on{border-color:var(--primary);color:var(--primary)}
+  .list{padding:9px 14px 12px;overflow:hidden}
+  .card{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:7px}
+  .dark .card{background:#1b202b;border-color:#2a3140}
+  .r1{display:flex;align-items:baseline;gap:7px}
+  .nm{font-size:12.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pv{font-size:10px;color:var(--muted);flex:none}
+  .amt{margin-left:auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+  .bar{height:7px;border-radius:2px;overflow:hidden;display:flex;margin-top:7px;background:var(--line)}
+  .seg{height:100%}.hit{background:#34d399}.miss{background:#4b8bff}.out{background:#a78bfa}
+  .numbers{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:5px;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .numbers b{color:var(--ink);font-weight:600}
+  .cardfoot{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:10px;color:var(--muted)}
+  .peak{margin-left:auto;font-variant-numeric:tabular-nums}
+  .peak b{color:var(--warn);font-weight:650}
+  .empty{margin:22px 14px;color:var(--muted);font-size:12px;line-height:1.7}
+  .empty b{color:var(--ink);display:block;font-size:12.5px;margin-bottom:2px}
+  .emptyB{color:var(--muted);font-size:11.5px;padding:8px 2px 16px}
+  .note{color:#666c78;font-size:10.5px;margin-top:5px}
+  .note b{color:#3e4350}
+</style>
+</head>
+<body>
+<h1>B1 + B2 + A1｜用量面板的顶部与卡片</h1>
+<p class="lede">真实数字：今日 16.2M tokens；峰 61 : 谷 39。每个变体四种状态：浅色有数据、深色有数据、浅色空态、深色空态。</p>
+
+<div class="variant">
+  <h2>A｜收一遍：倒计时只在顶部一次，卡片换成自己的峰谷比例</h2>
+  <div class="frames">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">16.2M</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="subline">峰价 · 2h 14m 后切换</div>
+      <div class="chips"><span class="chip on">今日</span><span class="chip">7 天</span><span class="chip">30 天</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="list">
+        <div class="card"><div class="r1"><span class="nm">DeepSeek / deepseek-chat</span><span class="pv">60%</span><span class="amt">9.8M</span></div>
+          <div class="bar"><span class="seg hit" style="width:58%"></span><span class="seg miss" style="width:27%"></span><span class="seg out" style="width:15%"></span></div>
+          <div class="numbers"><span>命中 <b>6.9M</b></span><span>未命中 <b>2.1M</b></span><span>输出 <b>0.8M</b></span></div>
+          <div class="cardfoot"><span>峰 64 : 谷 36</span><span class="peak">峰价 · <b>61</b> : 谷 <b>39</b></span></div></div>
+        <div class="card"><div class="r1"><span class="nm">OpenAI / gpt-4.1</span><span class="pv">40%</span><span class="amt">6.4M</span></div>
+          <div class="bar"><span class="seg hit" style="width:44%"></span><span class="seg miss" style="width:38%"></span><span class="seg out" style="width:18%"></span></div>
+          <div class="numbers"><span>命中 <b>4.1M</b></span><span>未命中 <b>1.7M</b></span><span>输出 <b>0.6M</b></span></div>
+          <div class="cardfoot"><span>峰 57 : 谷 43</span><span class="peak">峰价 · <b>57</b> : 谷 <b>43</b></span></div></div>
+      </div>
+      <div class="note">顶部只出现一次倒计时；卡片下方的「峰 61 : 谷 39」是这张卡自己的数据。</div>
+    </div>
+    <div class="phone dark">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">16.2M</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="subline">峰价 · 2h 14m 后切换</div>
+      <div class="chips"><span class="chip on">今日</span><span class="chip">7 天</span><span class="chip">30 天</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="list">
+        <div class="card"><div class="r1"><span class="nm">DeepSeek / deepseek-chat</span><span class="pv">60%</span><span class="amt">9.8M</span></div>
+          <div class="bar"><span class="seg hit" style="width:58%"></span><span class="seg miss" style="width:27%"></span><span class="seg out" style="width:15%"></span></div>
+          <div class="numbers"><span>命中 <b>6.9M</b></span><span>未命中 <b>2.1M</b></span><span>输出 <b>0.8M</b></span></div>
+          <div class="cardfoot"><span>峰 64 : 谷 36</span><span class="peak">峰价 · <b>61</b> : 谷 <b>39</b></span></div></div>
+        <div class="card"><div class="r1"><span class="nm">OpenAI / gpt-4.1</span><span class="pv">40%</span><span class="amt">6.4M</span></div>
+          <div class="bar"><span class="seg hit" style="width:44%"></span><span class="seg miss" style="width:38%"></span><span class="seg out" style="width:18%"></span></div>
+          <div class="numbers"><span>命中 <b>4.1M</b></span><span>未命中 <b>1.7M</b></span><span>输出 <b>0.6M</b></span></div>
+          <div class="cardfoot"><span>峰 57 : 谷 43</span><span class="peak">峰价 · <b>57</b> : 谷 <b>43</b></span></div></div>
+      </div>
+      <div class="note">深色同一套；字号由 --cpl-text-scale 跟随系统。</div>
+    </div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">0</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="empty"><b>产生一次回复后这里就有数字</b>今天还没有记录。</div>
+    </div>
+    <div class="phone dark">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">0</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="empty"><b>产生一次回复后这里就有数字</b>今天还没有记录。</div>
+    </div>
+  </div>
+</div>
+
+<div class="variant">
+  <h2>B｜只补不删：每张卡保留倒计时，另外加 ⟳、峰谷比例与字号跟随</h2>
+  <div class="frames">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">16.2M</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="chips"><span class="chip on">今日</span><span class="chip">7 天</span><span class="chip">30 天</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="list">
+        <div class="card"><div class="r1"><span class="nm">DeepSeek / deepseek-chat</span><span class="pv">60%</span><span class="amt">9.8M</span></div>
+          <div class="bar"><span class="seg hit" style="width:58%"></span><span class="seg miss" style="width:27%"></span><span class="seg out" style="width:15%"></span></div>
+          <div class="numbers"><span>命中 <b>6.9M</b></span><span>未命中 <b>2.1M</b></span><span>输出 <b>0.8M</b></span></div>
+          <div class="cardfoot"><span>峰价 · 2h 14m 后切换</span><span class="peak">峰 <b>64</b> : 谷 <b>36</b></span></div></div>
+        <div class="card"><div class="r1"><span class="nm">OpenAI / gpt-4.1</span><span class="pv">40%</span><span class="amt">6.4M</span></div>
+          <div class="bar"><span class="seg hit" style="width:44%"></span><span class="seg miss" style="width:38%"></span><span class="seg out" style="width:18%"></span></div>
+          <div class="numbers"><span>命中 <b>4.1M</b></span><span>未命中 <b>1.7M</b></span><span>输出 <b>0.6M</b></span></div>
+          <div class="cardfoot"><span>峰价 · 2h 14m 后切换</span><span class="peak">峰 <b>57</b> : 谷 <b>43</b></span></div></div>
+      </div>
+      <div class="note">每张卡都重复“2h 14m 后切换”，但各自多一行峰谷比例。</div>
+    </div>
+    <div class="phone dark">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">16.2M</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="chips"><span class="chip on">今日</span><span class="chip">7 天</span><span class="chip">30 天</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="list">
+        <div class="card"><div class="r1"><span class="nm">DeepSeek / deepseek-chat</span><span class="pv">60%</span><span class="amt">9.8M</span></div>
+          <div class="bar"><span class="seg hit" style="width:58%"></span><span class="seg miss" style="width:27%"></span><span class="seg out" style="width:15%"></span></div>
+          <div class="numbers"><span>命中 <b>6.9M</b></span><span>未命中 <b>2.1M</b></span><span>输出 <b>0.8M</b></span></div>
+          <div class="cardfoot"><span>峰价 · 2h 14m 后切换</span><span class="peak">峰 <b>64</b> : 谷 <b>36</b></span></div></div>
+        <div class="card"><div class="r1"><span class="nm">OpenAI / gpt-4.1</span><span class="pv">40%</span><span class="amt">6.4M</span></div>
+          <div class="bar"><span class="seg hit" style="width:44%"></span><span class="seg miss" style="width:38%"></span><span class="seg out" style="width:18%"></span></div>
+          <div class="numbers"><span>命中 <b>4.1M</b></span><span>未命中 <b>1.7M</b></span><span>输出 <b>0.6M</b></span></div>
+          <div class="cardfoot"><span>峰价 · 2h 14m 后切换</span><span class="peak">峰 <b>57</b> : 谷 <b>43</b></span></div></div>
+      </div>
+      <div class="note">深色同一套；顶部与卡片各有一个倒计时。</div>
+    </div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">0</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="chips"><span class="chip on">今日</span><span class="chip">7 天</span><span class="chip">30 天</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="emptyB">这段时间还没有记录。产生一次回复后这里就会有数字。</div>
+    </div>
+    <div class="phone dark">
+      <div class="status"><span>9:41</span><span>◒ ▮</span></div>
+      <div class="head"><span class="k">今日</span><span class="v">0</span><span class="tokens">tokens</span><span class="refresh">⟳</span></div>
+      <div class="chips"><span class="chip on">今日</span><span class="chip">7 天</span><span class="chip">30 天</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="emptyB">这段时间还没有记录。产生一次回复后这里就会有数字。</div>
+    </div>
+  </div>
+</div>
+<div class="note" style="margin-top:14px"><b>A 的空态</b>只留一句；<b>B 的空态</b>仍显示 chips。两种变体都加 ⟳、峰谷比例和字号跟随。</div>
+</body>
+</html>

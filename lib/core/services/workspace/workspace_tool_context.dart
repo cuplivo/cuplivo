@@ -21,6 +21,7 @@ class WorkspaceToolContext {
     this.runtimeStatus,
     this.runtimeRegistered = false,
     this.skillsOnly = false,
+    this.pluginsOnly = false,
   });
 
   /// Sandboxed `read_file` over `/skills` when no workspace is bound.
@@ -56,6 +57,48 @@ class WorkspaceToolContext {
     );
   }
 
+  /// Sandboxed file tools over `/plugins` when the creator kit is on but no
+  /// workspace is bound.
+  ///
+  /// Same `WorkspaceToolsService` and `HostFileTools` as a bound conversation:
+  /// only the roots differ. The shell is not exposed here, so there is no
+  /// runtime and no tool `shell` in this context.
+  factory WorkspaceToolContext.pluginsOnly({
+    required String pluginsHostDir,
+    required Directory sessionDir,
+    String? conversationId,
+    String? assistantId,
+    ToolPermissionMode permissionMode = ToolPermissionMode.requestApproval,
+  }) {
+    final placeholder = p.join(
+      Directory.systemTemp.path,
+      'kelivo-plugins-only-unused',
+    );
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    return WorkspaceToolContext(
+      workspace: Workspace(
+        id: 'plugins-only',
+        name: '',
+        kind: WorkspaceKind.managed,
+        createdAt: epoch,
+        updatedAt: epoch,
+      ),
+      binding: const WorkspaceBinding(cwd: WorkspacePaths.guestPlugins),
+      paths: WorkspacePaths.sandboxed(
+        workspaceHostRoot: placeholder,
+        sessionHostDir: sessionDir.path,
+        skillsHostDir: p.join(placeholder, 'skills'),
+        pluginsHostDir: pluginsHostDir,
+      ),
+      sessionDir: sessionDir,
+      outputsDir: Directory(p.join(sessionDir.path, 'outputs')),
+      conversationId: conversationId,
+      assistantId: assistantId,
+      permissionMode: permissionMode,
+      pluginsOnly: true,
+    );
+  }
+
   final Workspace workspace;
   final WorkspaceBinding binding;
   final WorkspacePaths paths;
@@ -67,6 +110,7 @@ class WorkspaceToolContext {
   final RuntimeStatus? runtimeStatus;
   final bool runtimeRegistered;
   final bool skillsOnly;
+  final bool pluginsOnly;
 
   String get cwd {
     final raw = binding.cwd.isNotEmpty ? binding.cwd : workspace.defaultCwd;

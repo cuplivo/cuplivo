@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Cuplivo/core/services/api/tool_call_cancellation.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_tool_replies.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
+import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_wait_call.dart';
 
 /// A `wait: "user"` call stays open until the page answers it (round A11g).
@@ -284,4 +286,38 @@ void main() {
       expect(await call, {'move': 'e6'});
     },
   );
+
+  test('every wait on a page ends when that page is released', () async {
+    // One rule for "the page is gone": `PluginPages.release` cancels by
+    // plugin + conversation, so two calls blocked on the same page both end —
+    // not only the one whose call id the client happened to remember.
+    final key = PluginRuntimeKey.conversation('cpl-othello', 'c1');
+    final pages = PluginPages(
+      cancelWaits: (key, reason) => replies.cancelPage(
+        pluginId: key.pluginId,
+        conversationId: key.conversationId,
+        reason: reason,
+      ),
+    );
+    await pages.acquire(key, PluginPageOwner.sidePanel);
+    final first = replies.wait(
+      conversationId: 'c1',
+      callId: 'call-a',
+      pluginId: 'cpl-othello',
+    );
+    final second = replies.wait(
+      conversationId: 'c1',
+      callId: 'call-b',
+      pluginId: 'cpl-othello',
+    );
+    expect(replies.pendingCount, 2);
+
+    await pages.release(key, PluginPageOwner.sidePanel);
+
+    for (final call in [first, second]) {
+      expect(await call, containsPair('error', 'cancelled'));
+      expect(await call, containsPair('reason', 'the page was released'));
+    }
+    expect(replies.pendingCount, 0);
+  });
 }

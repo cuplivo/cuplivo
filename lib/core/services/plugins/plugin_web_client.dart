@@ -15,7 +15,6 @@ import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
 import 'plugin_web_bridge.dart';
 import 'plugin_web_runtime.dart';
-import 'plugin_tool_replies.dart';
 import 'plugin_web_sandbox.dart';
 
 /// The plugin runtime, end to end: a pool of browsers, one page each, and the
@@ -354,24 +353,6 @@ class PluginWebClient implements PluginRenderer {
       debugPrint('${key.id}: result push failed: $error');
       return false;
     }
-  }
-
-  /// The page behind [key] is no longer on screen, so a tool call blocking on it
-  /// cannot be answered — end that call as cancelled.
-  ///
-  /// One place for the rule, because three surfaces arrive here: closing the
-  /// tab, collapsing the side panel, and the page being replaced when the
-  /// conversation or the plugin page changes. A waiter left behind by any of
-  /// them is a generation that never finishes and never says why.
-  void cancelWaitForInstance(PluginRuntimeKey key, {required String reason}) {
-    final context = _contexts[key];
-    final callId = context?.callId;
-    if (context == null || callId == null || callId.isEmpty) return;
-    PluginToolReplies.instance.cancel(
-      conversationId: context.conversationId,
-      callId: callId,
-      reason: reason,
-    );
   }
 
   /// Delivers one generated event to **every live instance** of [pluginId].

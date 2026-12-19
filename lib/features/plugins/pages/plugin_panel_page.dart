@@ -229,14 +229,9 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     });
   }
 
-  void _reportFrame() {
-    final host = PluginWebHostState.instance;
-    final box = _frameKey.currentContext?.findRenderObject() as RenderBox?;
-    final space = host?.frameSpace;
-    if (host == null || box == null || space == null || !box.hasSize) return;
-    final local = space.globalToLocal(box.localToGlobal(Offset.zero));
-    host.setPanelFrame(local & box.size);
-  }
+  void _reportFrame() => PluginWebHostState.instance?.reportPanelFrameFrom(
+    _frameKey.currentContext?.findRenderObject(),
+  );
 
   @override
   Widget build(BuildContext context) {

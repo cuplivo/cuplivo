@@ -192,14 +192,9 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     });
   }
 
-  void _reportFrame() {
-    final host = PluginWebHostState.instance;
-    final box = _frameKey.currentContext?.findRenderObject() as RenderBox?;
-    final space = host?.frameSpace;
-    if (host == null || box == null || space == null || !box.hasSize) return;
-    final local = box.localToGlobal(Offset.zero, ancestor: space);
-    host.setPanelFrame(local & box.size);
-  }
+  void _reportFrame() => PluginWebHostState.instance?.reportPanelFrameFrom(
+    _frameKey.currentContext?.findRenderObject(),
+  );
 
   void _closePage() {
     // `dropPanelInstance`, not `closePanel`: this runs from a page that is being

@@ -363,6 +363,15 @@ class PluginWebHostState extends State<PluginWebHost> {
   void dropPanel(String pluginId) =>
       dropPanelInstance(PluginRuntimeKey.plugin(pluginId));
 
+  /// Gives the panel claim back when [key] is the page it claims.
+  ///
+  /// The claim goes first, before anything else in a drop path can re-enter here
+  /// (a disposed view calls back through `onTerminated`) or observe the host
+  /// still drawing a page it no longer holds. One sentence, one place.
+  void _releaseClaim(PluginRuntimeKey key) {
+    if (_panelKey == key) dropPanelInstance(key);
+  }
+
   /// Closes the panel only when the exact instance is the one showing.
   void dropPanelInstance(PluginRuntimeKey key) {
     final current = _panelKey;
@@ -417,6 +426,20 @@ class PluginWebHostState extends State<PluginWebHost> {
     setState(() => _panelFrame = frame);
   }
 
+  /// Publishes [box] as the rect the panel is confined to, in this host's
+  /// coordinates.
+  ///
+  /// A box that has not been laid out publishes nothing: measuring before layout
+  /// would place the page at 0×0, and the settings pane can be rebuilt before its
+  /// frame exists. The side panel and the settings pane both come through here,
+  /// so the same rect is converted one way only.
+  void reportPanelFrameFrom(RenderObject? box) {
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final space = frameSpace;
+    if (space == null || !space.attached || !space.hasSize) return;
+    setPanelFrame(box.localToGlobal(Offset.zero, ancestor: space) & box.size);
+  }
+
   /// The page for one instance. A side-panel tab passes a key whose instanceId
   /// is its anchor; two keys of one plugin are two pages, not one.
   Future<PluginWebView> viewForInstance(PluginRuntimeKey key) async {
@@ -465,13 +488,11 @@ class PluginWebHostState extends State<PluginWebHost> {
       // Never mounted, or already dropped: only a claim can be left to give
       // back. `dropPanelInstance` is the one close, so both paths announce it
       // in the same words (`onInstancePanelChanged(key, false)`).
-      if (_panelKey == key) dropPanelInstance(key);
+      _releaseClaim(key);
       return;
     }
-    // The claim goes first, before anything below can re-enter here (a disposed
-    // view calls back through `onTerminated`) or observe the host still drawing
-    // a page it no longer holds.
-    if (_panelKey == key) dropPanelInstance(key);
+    // The claim goes first: see [_releaseClaim].
+    _releaseClaim(key);
     if (!mounted.ready.isCompleted) {
       // Anyone already waiting must hear about it; a dropped page that leaves
       // its callers hanging is the bug this whole timeout exists for.
@@ -513,7 +534,7 @@ class PluginWebHostState extends State<PluginWebHost> {
     _notifyDropped(key);
     // The same claim rule as `unmountInstance`, without completing `ready` with
     // an error: a test drops a page that may still have a `prepare` listening.
-    if (_panelKey == key) dropPanelInstance(key);
+    _releaseClaim(key);
     if (mounted) setState(() {});
   }
 

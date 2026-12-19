@@ -121,7 +121,7 @@
 - **侧栏/全屏**：入口用 `instanceId = callId` 打开独立实例，桌面侧栏、手机全屏；页面用 `cuplivo.context()` 拿 `params`、`conversationTitle`、`messageIndex`，只读、不提供落子。
 - **开关**：助手设置 → 本地工具，每个“已装 + 已授权 tools + 声明工具”的插件一行；总开关一次写入/移除全部当前工具 id，齿轮逐项勾选，默认关闭，新装工具保持关。
 
-验收：只在助手 A 打开 `cpl-othello`，助手 A 的请求里有 `plg__cpl_othello__board`，助手 B 没有；在 A 里让模型调用后入口出现，点开侧栏/全屏看到的是这次调用的页面；关掉总开关后下一次请求立刻不含该工具。
+验收：只在助手 A 打开 `cpl-othello`，助手 A 的请求里有 `plg__cpl_othello__wait`/`plg__cpl_othello__play`，助手 B 没有；在 A 里让模型调用后入口出现，点开侧栏/全屏看到的是这次调用的页面；关掉总开关后下一次请求立刻不含该工具。
 
 出处：`plugin_provider.dart`（发布过滤）、`tool_handler_service.dart`（执行/审批）、`plugin_web_runtime.dart`（页面 JSON）、`plugin_tool_result_entry.dart`（入口）、`side_panel_plugin_page.dart`（侧栏/全屏）、`assistant_settings_edit_local_tools_tab.dart`（开关）；round `clarity-mxpnm4af-14190f`。
 
@@ -130,7 +130,7 @@
 | | |
 |---|---|
 | 状态 | 已完成（2026-12-18）：`ef14359ca` 建了初始盘面与整套规则；`c24941f95` 把台词按步落盘（A11b 的那一半） |
-| 下一步 | 无。页面仍是只读；落子回传会话是 A11c |
+| 下一步 | 无。页面自 A11g 起可落子，但那一手不是“回传”，而是它正在等的那次调用（见 A11c） |
 | 验收 | 首帧是 4 子开局，比分 2:2；下一步合法着法改变盘面与比分；双方无着法时终局；任何时刻比分都等于盘面统计——四条现在由 `tool/plugins/othello_rules_test.mjs` 在 CI 上守（`Othello sample rules` 一步） |
 | 出处 | `main.js` 的 `opening`/`flipsFor`/`legalMoves`/`viewOf`；`ui/index.html` 的 `drawBoard`；round `clarity-mxpx7bl8-110007` 的 ③ |
 
@@ -147,11 +147,11 @@
 
 | | |
 |---|---|
-| 状态 | 已完成（2026-12-18）：round `clarity-mxt0qaxb-dc7442` 的 **A2（邀请编号）** 落地——宿主 `eb8af5f43`、样例 `9ec38ff0f` |
-| 下一步 | 无。`cpl-othello` 0.3.0 起棋盘可点；旧卡片（结果里没有 `pluginTurn`，或没有邀请）只读并写明原因 |
-| 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力；**同一会话只有一页**（A11d 之后不再是每手一个 tab）。（**真机尚未验证**，host 侧由 `plugin_submit_service_test` 覆盖） |
-| 已知限制 | 后续回复由宿主启动（`regenerateAtMessage`），生成失败只在会话里显示，页面不回报——与子代理报告 `_deliverSubagentReport` 那条既有路径同形。`pendingUser` 为真时模型只能看盘、不能连下；推送缺失时（页面没开，或宿主没推）打开页面即最新盘面，不显示“正在等这一手” |
-| 出处 | 地址与邀请：`plugin_page_context.dart` 的 `callId`/`invitation`；六步校验与写回：`plugin_submit_service.dart`；网关：`plugin_capability_gate.dart` 的 `chat.submit`；能力文案 `app_en.arb` 的 `pluginCapChatSubmit`；回传通道 `plugin_web_bridge.dart` 的 `submit`；页面 `cpl-othello/ui/index.html`；round `clarity-mxt0qaxb-dc7442`（[`rounds/a11c-submit-a2.html`](rounds/a11c-submit-a2.html)） |
+| 状态 | 已按**阻塞口径重做**（2026-12-19）：A11c 的补写被 A11f 否决，整条路（`chat.submit`）已删；现在是「调用不结束，用户落子即结果」——`77d3d99a3`、`9d2ac7ecc` |
+| 下一步 | 无。`cpl-othello` 0.4.0：`wait` 阻塞到用户落子，`play` 立即返回；页面只在一份正在等它的调用上可点，其余情况写明只读 |
+| 验收 | 模型调 `wait` → 侧栏出现棋盘且调用**没有结束**（工具卡仍在进行中）；用户点一个合法点 → 那一手成为工具结果，模型在同一轮里接着说；关掉页面 / 收起侧栏 / 停止生成 → 结果是 `{ok:false,error:"cancelled",reason:…}`，不挂起、盘面不脏；同一调用第二次回答被拒（`already answered`）。（**真机尚未验证**，host 侧由 `plugin_wait_call_test.dart` 七个出口与网关 `tool.reply` 用例覆盖） |
+| 已知限制 | 没有超时是**有意的**：离开键盘的人没有撤回他那一手。页面关闭也算取消，所以“关掉再看一眼”会结束这一次等待，模型需要重新 `wait`。`wait` 的审批发生在打开页面之前（A11e 的开着才算），阻塞期间不再问第二次 |
+| 出处 | 登记表：`plugin_tool_replies.dart`；等待与出口：`features/plugins/services/plugin_wait_call.dart`；网关 `tool.reply` 与 `context().waiting`：`plugin_capability_gate.dart`；页面通道 `cuplivo.reply`：`plugin_web_bridge.dart`（shim 4）；页面 `cpl-othello/ui/index.html`；rounds `rounds/a11g-blocking-a.html`、`rounds/a11f-single-source-a.html` |
 
 ### A11d. 一局一页、一手一回合
 
@@ -159,8 +159,8 @@
 |---|---|
 | 状态 | 已完成（2026-12-18）：round `clarity-mxt5m87r-dc1773` 选了 **A（一局一页）**；`d125322c5` |
 | 下一步 | 无。实例身份是 `conv:<conversationId>`；结果落定后宿主推给已打开的页面（`window.cuplivoResult`），页面就地重画，不重载文档 |
-| 验收 | 同会话两次调用只产生一个实例；推送到达后页面收到一次并就地重画；`pendingUser` 时带 move 的调用被拒（`waiting for the user's move`），用户落子后才放行。（**真机尚未验证**） |
-| 出处 | `plugin_runtime_pool.dart` 的 `PluginRuntimeKey.conversation`；`plugin_web_client.dart` 的 `pushResult`；`tool_handler_service.dart` 的插件分支；`main.js` 的 `pendingUser`；`cpl-othello/ui/index.html` 的 `cuplivoResult`；round `clarity-mxt5m87r-dc1773`（[`rounds/a11d-one-page-per-game.html`](rounds/a11d-one-page-per-game.html)） |
+| 验收 | 同会话两次调用只产生一个实例；推送到达后页面收到一次并就地重画；轮到用户时（`turn` 为白）带 `move` 的 `play` 被拒并提示用 `wait`，轮到模型时 `wait` 被拒并提示先 `play`。（**真机尚未验证**） |
+| 出处 | `plugin_runtime_pool.dart` 的 `PluginRuntimeKey.conversation`；`plugin_web_client.dart` 的 `pushResult`；`tool_handler_service.dart` 的插件分支；`main.js` 的 `MODEL`/`USER` 回合判定（`pendingUser` 已由 A11h 删除）；`cpl-othello/ui/index.html` 的 `cuplivoResult`；round `clarity-mxt5m87r-dc1773`（[`rounds/a11d-one-page-per-game.html`](rounds/a11d-one-page-per-game.html)） |
 
 ### A11e. 插件工具的审批照 MCP
 
@@ -168,7 +168,7 @@
 |---|---|
 | 状态 | 已完成（2026-12-18）：round `clarity-mxt5m87r-dc1773` 收敛成「照 MCP」——每工具一个「需要审批」、默认关；助手级免审清单与子页两稿作废。`4fae85455` |
 | 下一步 | 无。开关在「助手 → 本地工具」的齿轮里；判定只有一份（`PluginToolApproval.authorizeOnce`），执行处不再写第二份 |
-| 验收 | 开关默认关时不弹卡；打开后弹卡；全权限时仍只问一次；偏好键有 registry 行；工具卡标题不再是 `plg__…`，参数标签优先用 schema 的 `title`。（**真机尚未验证**） |
+| 验收 | 开关默认关时不弹卡；打开后弹卡；全权限时仍只问一次；偏好键有 registry 行；工具卡标题不再是 `plg__…`，参数标签优先用 schema 的 `title`。阻塞工具（`wait`）也照此：问了才打开页面，阻塞期间不再问第二次；`wait` 与 `play` 是两个各自可勾的工具。（**真机尚未验证**） |
 | 出处 | `plugin_tool_approval.dart`；`business_settings_router.dart` 的 `plugin_tool_approval_v1` 行；`assistant_settings_edit_local_tools_tab.dart` 的 `_PluginToolsDialog`；`tool_handler_service.dart`；`plugin_tool_context.dart` 的 `pluginToolTitle`/`pluginParameterLabel`；round `rounds/a11e-approval-a5.html` |
 
 ### A12. 槽位 `chat.message.actions`
@@ -443,6 +443,15 @@
 | 下一步 | `CHANGELOG.md` 与 `CHANGELOG_CN.md` 各加一条 keep-a-changelog 的 `Added`（插件系统：运行时、能力表、六个样例、A11 系列），顺序与措辞两边一致；`pubspec.yaml` 的 `version: X.Y.Z+N` 抬一位；release 正文中文段在前、英文段在后，两段都从 changelog 取 |
 | 验收 | 两份 changelog 同条目同顺序；版本号只在 `pubspec.yaml` 改、tag 为 `vX.Y.Z`；release 正文两段与 changelog 对得上 |
 | 出处 | `AGENTS.md`「Releases」：版本号只在 `pubspec.yaml`、两份 changelog 同步、release 正文两段 |
+
+### D12. 指纹命中但版本相同：「更新」要说清它更新的是什么
+
+| | | |
+|---|---|
+| 状态 | 未开始（2026-12-19）：内置样例的更新判定先看 `bundledCodeHash` 指纹、再看版本号（`8db638e07`），所以「代码变了但作者忘了抬版本」也能更新。可这时对话框仍按版本号说“0.4.0 → 0.4.0”，读起来像什么都不会发生 |
+| 下一步 | 用现有更新入口，只改文案：指纹不同而版本相同那一支说“这次更新改的是代码（版本没变）”，并照旧列出新增能力（若有）；不新增更新机制、不加第二个按钮 |
+| 验收 | 造一个“同版本、改一行 `main.js`”的内置样例：点「更新」→ 文案说的是代码变了，不是版本升级；取消后什么都不变；同意后才替换。已有两条 D6 的检查（停用不算改过、改过才弹窗）仍然成立 |
+| 出处 | `plugin_catalog.dart` 的 `bundledCodeHash` 判定与 `pluginUpdate*` 文案；`8db638e07` |
 
 ## 经验：加样例要过两道资产清单
 

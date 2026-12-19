@@ -40,6 +40,10 @@
 | A11c-2 | submit 的身份 | **A2｜地址=实例 callId，邀请=callId+轮次（落盘、答过失效）**；B2（页面带 callId 作查找键）被否 | `rounds/a11c-submit-a2.html`；宿主六步校验 |
 | A11d | 一局一页 | **A｜一局一页**：实例=会话+插件，结果推给已打开的页面，一手一回合（`pendingUser`）；邀请放宽为“本会话的当前手”，跨会话/跨插件/非当前手仍拒 | `PluginRuntimeKey.conversation`；`window.cuplivoResult`；`main.js` 的 `pendingUser`；round `clarity-mxt5m87r-dc1773` |
 | A11e | 插件工具审批 | **照 MCP**：每个工具一个「需要审批」，默认关；“助手级免审清单”与“子页”两稿作废 | `plugin_tool_approval_v1` 业务偏好键 + 同一份两段式判定（`authorizeOnce`）；round `a11e-approval-a5.html` |
+| A11f | 回传：补写还是阻塞 | **B｜阻塞调用**。用户否掉 A（把一手补写进已结束的结果）：“写回 tool call 太抽象、不符合上下文进展” | `chat.submit` 整个删除（能力 18→17）；重开为 A11g/A11h/A11i |
+| A11g | 阻塞调用的形状 | **作者声明 `wait: "user"`**（模型不能要求暂停）；快照只是打开页面用的，页面的回答就是工具结果；三个出口都是答案——回答、页面消失、停止生成 | `PluginToolReplies`；`cuplivo.reply`；`context().waiting`；`PluginWebClient.cancelWaitForInstance` |
+| A11h | wait 与 play 要不要拆 | **A｜拆成两个工具**：`wait` 阻塞并只要用户那一手，`play` 立即返回自己的盘面；`pendingUser` 随之删除 | 两份 `plugin.json` 工具与卡；`main.js` 的 `MODEL`/`USER` 回合判定；`cpl-othello` 0.4.0 |
+| A11i | 盘面在 wire 上的形状 | **A｜八行 `.BW`**（a1 左上），内部仍是 64 格；入口只收 8×8，旧 64 格文件读进来、写回新形状 | `rowsOf`/`boardFromRows`/`cellsOf`；页面与 `viewOf` 都读八行 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 
@@ -531,3 +535,56 @@ Hello from a plugin · drawn 2 times
 - 实现拆 E1a（文件夹，source `folder`）/ E1b（.zip，source `zip`）/ E1c（GitHub，source `github`），一次一提交、各跑完整门禁。
 - 落地：E1a `ed9bfe1b6`、E1b `1af556f71`、E1c 把下载抽成 `lib/core/services/github/github_source.dart`（`GitHubRef` + `downloadGitHubZip`，带超时与错误分类），技能导入改调它、原有测试全绿；GitHub 表单直接复用 E1b 的 `readPluginImportZipBytes`。
 - 稿：`rounds/u-install-entry-a.html`（A）、`-b.html`（B）、`-a2.html`（A2，定稿）。
+
+## A11f — 回传：补写被否，改成阻塞（2026-12-19）
+
+**已定**：**B｜阻塞调用**，并由此删掉 A11c 的整套补写。用户的原话是“写回 tool call 太抽象、不符合上下文进展”——
+一手棋不是“往一条已经结束的记录里补一行”，而是“这次调用还没完，用户动一下就完”。
+
+- 为什么 A 不行（不是实现 bug，是形状错）：结果一旦落定就是过去时，模型读到的是一句“某次调用后来被改过”的说明；
+  而对话的真实形状是“它还在等”。为了这个形状还专门加了第十八条能力 `chat.submit`，让用户为一条本不该存在的路授权。
+- 因此删的是整条路，不是加一层：`PluginSubmitService`、`chat.submit` 网关、能力与文案、`cuplivo.submit`、`pluginTurn`。
+- 保留的是 A11c/A11d 里仍然成立的事实：一局一页（实例 = `conv:`）、结果推给已打开的页面。
+- 落地：`77d3d99a3`（阻塞调用）、`9d2ac7ecc`（删旧路）。
+
+## A11g — 阻塞调用的形状（2026-12-19）
+
+**已定**：`wait` 由**作者在 manifest 里声明**（`"wait": "user"`，只有这一个合法值，且必须声明 `page`）。模型不能要求暂停：
+那等于让模型决定一次生成可以停多久。声明了 `wait` 的工具，宿主先调一次拿**快照**（页面的开场状态），然后登记、打开页面、
+等页面回答；页面的 payload 就是工具结果，模型在同一轮里接着走。
+
+- 三个出口，每一个都是答案，没有第四个“永远挂着”：
+  - 页面回答 → `{ok:true, …payload}`；
+  - 页面消失（关标签、收起侧栏、换会话/换页）→ `{ok:false, error:"cancelled", reason:"the page was closed"}`；
+  - 停止生成 → 同样形状，理由写 `the generation was stopped`，走既有的 `ToolCallCancellation.onCancel`，不再造第二个中止机制。
+- **没有超时**：离开键盘的人没有撤回他那一手，闹钟不能替他走。
+- 取消落到一个收口：`PluginWebClient.cancelWaitForInstance`（三个入口都从这里过），所以“页面没了还留着一个等待”只有一种写法。
+- 网关不加新 op：`tool.reply` 本来就是页面回自己那次 `invokeTool` 的通道（runtime 持 token），现在无 token 时落到 gate 的
+  `tool.reply`，从 `pageContext` 取 `conversationId`/`callId` 并校验 `pluginId`。**没有能力门**：结束一次用户刚刚亲手回答的调用，
+  不是对 App 的新门。
+- `context()` 多一个 `waiting`：页面靠它区分“该你落子”和“模型只是在给你看盘”。这一条是 A11g 的副产品，但没有它，
+  页面只能靠“回答被拒”来猜。
+- shim 升到 4，新增 `cuplivo.reply(payload)`。
+- 落地：`77d3d99a3`；`PluginToolReplies`（单例）+ `test/features/plugins/plugin_wait_call_test.dart` 七个出口各一条。
+
+## A11h — `wait` 与 `play` 拆成两个工具（2026-12-19）
+
+**已定**：**拆**。一个名字背两件事（“看盘”和“落子”）是模型向用户索要坐标的根因：它没有“我现在该停下”这个动作可调。
+
+- 两个工具各一句人话：`wait` 的描述写明“打开棋盘并停在这里，直到用户在页面上落子；返回用户的那一手；不要向用户索要坐标”。
+  卡片也给模型和用户各一句（“轮到你落子”/“下一手”）。
+- `pendingUser` 删除：轮到谁本来就是 `turn`，`play` 只在模型（黑）的回合可用，`wait` 只在用户（白）的回合可用，
+  两次拒绝各自说清“先用 play / 用 wait 让用户落子”。
+- 跳过是第三条路：轮到用户而他没有合法点，页面自己说“你无子可落，已跳过”并回一次 `{pass:true, board}`，不重试。
+- 落地：`6f4d51df0`；`node tool/plugins/othello_rules_test.mjs` 扩到 271 条（含整局交替与跳过的终局）。
+
+## A11i — 盘面在 wire 上的形状：八行 `.BW`（2026-12-19）
+
+**已定**：**八行、每行八个 `.`/`B`/`W`，a1 在第一行第一列**。内部仍按 64 格算——编码是一层 wire 形状，不是第二块棋盘，
+`rowsOf` / `boardFromRows` 是仅有的两个翻译点。
+
+- 为什么改：模型要读盘、页面要画盘，64 项 JSON 数组既长又看不出方向（哪一头是 a1 全靠约定）。
+- 入口只收 8×8 的 `.BW`：短一行、多一行、出现别的字符都整份拒收（半读懂的棋盘比拒绝更糟）。
+- 比分仍从字符数出来：结果里的 `black`/`white` 与盘面永远一致，页面也边画边数。
+- 升级：0.3.x 的 64 格文件（连同 `pendingUser`）读进来，第一次写入就是新形状。
+- 落地：`6f4d51df0`。

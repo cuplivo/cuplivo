@@ -20,6 +20,11 @@
   .title{font-size:calc(19px * var(--scale));font-weight:700;margin:0 0 10px}
   .line{font-size:calc(13px * var(--scale));line-height:1.55;color:var(--fg);
     background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 10px}
+  .settle{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:10px 11px;margin:0 0 10px}
+  .settle .who{font-size:calc(16px * var(--scale));font-weight:700;margin:0 0 3px}
+  .settle .sc{font-size:calc(11px * var(--scale));color:var(--sec);margin:0}
+  .settle .hint{font-size:calc(10px * var(--scale));color:var(--sec);margin:6px 0 0}
   .meta{display:flex;align-items:center;gap:8px;font-size:calc(11px * var(--scale));color:var(--sec);margin:0 0 8px}
   .meta .turn{margin-left:auto;color:var(--primary);font-weight:650}
   .board-shell{display:grid;grid-template-columns:12px 1fr;grid-template-rows:12px 1fr;gap:3px;
@@ -62,6 +67,11 @@
 <body>
 <main class="wrap" id="root">
   <p class="eyebrow">黑白棋 · 这一局</p>
+  <div class="settle" id="settle" hidden>
+    <p class="who" id="settle-who"></p>
+    <p class="sc" id="settle-score"></p>
+    <p class="hint">想再来一局，在对话里说一声就行。</p>
+  </div>
   <h1 class="title" id="title">这一局</h1>
   <p class="line" id="line" hidden></p>
   <div class="meta">
@@ -115,6 +125,9 @@
 
   var el = {
     title: document.getElementById('title'),
+    settle: document.getElementById('settle'),
+    who: document.getElementById('settle-who'),
+    settleScore: document.getElementById('settle-score'),
     line: document.getElementById('line'),
     black: document.getElementById('score-black'),
     white: document.getElementById('score-white'),
@@ -216,6 +229,7 @@
 
   function turnLabel() {
     if (state.over) return '终局';
+    if (state.skipped) return '你无子可落，已跳过';
     if (state.turn === USER) {
       return state.waiting ? '轮到你' : '只读';
     }
@@ -237,7 +251,16 @@
     setText(el.black, '黑 ' + black);
     setText(el.white, '白 ' + white);
     setText(el.turn, turnLabel());
-    setText(el.title, state.over ? '对局结束' : '这一局');
+
+    if (state.over) {
+      // The card is the answer to "who won": it is drawn from the same cells as
+      // the board below it, and the board stays where it is.
+      setText(el.who, black === white ? '平局' : (black > white ? '黑方胜' : '白方胜'));
+      setText(el.settleScore, '黑 ' + black + ' · 白 ' + white + ' · 共 ' + state.moves + ' 手');
+      el.settle.hidden = false;
+    } else {
+      el.settle.hidden = true;
+    }
 
     if (state.line) {
       setText(el.line, '“' + state.line + '”');
@@ -259,9 +282,12 @@
     if (state.over) {
       foot.push('终局 ' + black + ':' + white);
     } else if (state.last && typeof state.last.move === 'string' && state.last.move) {
-      foot.push('本步 ' + state.last.move + '，翻 ' + Number(state.last.flipped || 0) + ' 子');
+      foot.push(
+        '本步 ' + state.last.move +
+        (state.last.color === USER ? ' 白' : ' 黑') +
+        '，翻 ' + Number(state.last.flipped || 0) + ' 子'
+      );
     }
-    if (state.skipped) foot.push('跳过一手');
     if (!state.over) foot.push(state.turn === USER ? '轮到你' : (state.turn === MODEL ? '轮到模型' : ''));
     setText(el.foot, foot.filter(function (part) { return part; }).join(' · '));
 

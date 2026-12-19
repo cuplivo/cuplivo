@@ -213,6 +213,53 @@ const OPENING_PARAMS = {
   step: 1,
 };
 
+// A board with one empty square: white plays h8, which turns g8 and leaves no
+// empty square at all, so the game ends on that click. Used to prove the
+// settlement card appears on the page the last move happened on.
+function terminalFixture() {
+  const cells = [];
+  for (let i = 0; i < 64; i++) cells.push(i % 3 === 0 ? 'white' : 'black');
+  cells[63] = ''; // h8 — the only empty square
+  cells[62] = 'black'; // g8 — what h8 turns over
+  cells[61] = 'white'; // f8 — the stone that brackets it
+  const rows = [];
+  for (let r = 0; r < 8; r++) {
+    let line = '';
+    for (let f = 0; f < 8; f++) {
+      const cell = cells[r * 8 + f];
+      line += cell === 'black' ? 'B' : cell === 'white' ? 'W' : '.';
+    }
+    rows.push(line);
+  }
+  const steps = Array.from({ length: 50 }, () => ({ line: '', move: null }));
+  return {
+    rows,
+    game: {
+      version: 4,
+      board: rows,
+      turn: 'white',
+      last: { move: 'g1', color: 'black', flipped: 1 },
+      flippedCells: [],
+      skipped: false,
+      steps,
+    },
+    params: {
+      ok: true,
+      board: rows,
+      black: 0,
+      white: 0,
+      turn: 'white',
+      over: false,
+      legal: ['h8'],
+      last: { move: 'g1', color: 'black', flipped: 1 },
+      flipped: [],
+      moves: 50,
+      skipped: false,
+      step: 49,
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // A page, mounted the way the host mounts it.
 // ---------------------------------------------------------------------------
@@ -554,6 +601,78 @@ async function settle(page, predicate) {
   const after = page.text('foot');
   assert.ok(after.includes('本步 c3'), 'the footer names the move just made: ' + after);
   assert.ok(after.length <= 40, 'still one short line: ' + after);
+}
+
+// ---------------------------------------------------------------------------
+// 8. The end of the game gets a settlement card, on the page it ended on.
+// ---------------------------------------------------------------------------
+{
+  const fixture = terminalFixture();
+  const page = mount({ game: fixture.game, params: fixture.params });
+  await settle(page, () => page.text('turn') === '轮到你');
+  assert.strictEqual(page.element('settle').hidden, true, 'no card while the game runs');
+
+  page.click(63); // h8: the last hand
+  await settle(page, () => page.text('note').length > 0);
+  await settle(page, () => page.element('settle').hidden === false);
+
+  // The card appears from the move itself — no host push afterwards.
+  const stored = page.files.get('game.json');
+  const flat = stored.board.join('');
+  const black = (flat.match(/B/g) || []).length;
+  const white = (flat.match(/W/g) || []).length;
+  assert.strictEqual(black + white, 64, 'the board is full: the game is over');
+  assert.strictEqual(stored.turn, '', 'the document agrees the game ended');
+
+  assert.strictEqual(
+    page.text('settle-who'),
+    black > white ? '黑方胜' : (black < white ? '白方胜' : '平局'),
+    'the card names the winner the cells decide',
+  );
+  assert.strictEqual(
+    page.text('settle-score'),
+    '黑 ' + black + ' · 白 ' + white + ' · 共 50 手',
+    'the card counts the same cells and the hands the log holds',
+  );
+  assert.strictEqual(page.text('turn'), '终局', 'the status line says the game is over');
+  assert.ok(page.text('foot').includes('终局'), 'so does the footer: ' + page.text('foot'));
+
+  // The board is still there and still 64 squares, below the card.
+  assert.strictEqual(page.squares().length, 64);
+  assert.strictEqual(page.element('board').hidden, false, 'the board stays visible');
+}
+
+// ---------------------------------------------------------------------------
+// 9. A drawn game is called a draw, and a push can end the game too.
+// ---------------------------------------------------------------------------
+{
+  const page = mount();
+  await settle(page, () => page.text('turn') === '轮到你');
+  await page.context.window.cuplivoResult({
+    params: Object.assign({}, OPENING_PARAMS, {
+      board: [
+        '........',
+        '........',
+        '........',
+        '...WB...',
+        '...BW...',
+        '........',
+        '........',
+        '........',
+      ],
+      turn: '',
+      over: true,
+      legal: [],
+      moves: 12,
+      black: 2,
+      white: 2,
+    }),
+  });
+  await settle(page, () => page.element('settle').hidden === false);
+
+  assert.strictEqual(page.text('settle-who'), '平局', 'a 2:2 board is a draw');
+  assert.strictEqual(page.text('settle-score'), '黑 2 · 白 2 · 共 12 手');
+  assert.strictEqual(page.text('turn'), '终局');
 }
 
 console.error('ok   the othello page and the bridge shim agree on every contract above');

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Cuplivo/features/plugins/pages/plugin_panel_page.dart';
+import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -94,6 +95,7 @@ void main() {
                         child: PluginPanelPage(
                           pluginId: 'cpl-panel',
                           title: 'Panel',
+                          owner: PluginPageOwner.settingsPanel,
                           onClose: () {},
                           prepare: () async => true,
                         ),
@@ -168,6 +170,7 @@ void main() {
           child: PluginPanelPage(
             pluginId: 'cpl-panel',
             title: 'Panel',
+            owner: PluginPageOwner.settingsPanel,
             onClose: () {},
             prepare: () async {
               prepares++;
@@ -277,6 +280,7 @@ void main() {
             child: PluginPanelPage(
               pluginId: 'cpl-panel',
               title: 'Panel',
+              owner: PluginPageOwner.settingsPanel,
               onClose: () {},
               prepare: () async => true,
             ),

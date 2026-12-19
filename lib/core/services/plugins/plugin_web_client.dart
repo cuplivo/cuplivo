@@ -417,6 +417,10 @@ class PluginWebClient implements PluginRenderer {
   bool isLiveInstance(PluginRuntimeKey key) =>
       _pool.isLive(key) && _runtimes.containsKey(key);
 
+  /// Every page this client still holds. The owner uses it to say, out loud,
+  /// that a live page with no reference is an orphan (round A11k).
+  Iterable<PluginRuntimeKey> get liveKeys => _pool.liveKeys;
+
   void _scheduleEventFlush(PluginRuntimeKey key) {
     if (_eventTimers.containsKey(key)) return;
     _eventTimers[key] = Timer(eventFlushDelay, () {

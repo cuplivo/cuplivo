@@ -45,6 +45,7 @@
 | A11h | wait 与 play 要不要拆 | **A｜拆成两个工具**：`wait` 阻塞并只要用户那一手，`play` 立即返回自己的盘面；`pendingUser` 随之删除 | 两份 `plugin.json` 工具与卡；`main.js` 的 `MODEL`/`USER` 回合判定；`cpl-othello` 0.4.0 |
 | A11i | 盘面在 wire 上的形状 | **A｜八行 `.BW`**（a1 左上），内部仍是 64 格；入口只收 8×8，旧 64 格文件读进来、写回新形状 | `rowsOf`/`boardFromRows`/`cellsOf`；页面与 `viewOf` 都读八行 |
 | A11j | 终局要不要一张卡，落子要不要动画 | **A｜结算卡 + 按格更新 + 纯 CSS 动画**。不做「再来一局」按钮（叫醒模型是另一轮） | 页面按 64 个不变的格子重画；`drop`/`flip` 只落在本手变化的格子上；`flipped` 给出被翻的坐标；`cpl-othello` 0.4.2 |
+| A11k | 四个出页面口怎么回收 | **A2｜一个所有者 + 引用归零才停**：`acquire/release(key, by)`，`by` = 侧栏 / 路由 / 设置面板 / 工作区 / `wait`；`assertNoOrphans` 把「池里有、pin 没有」变成可断言 | `PluginPages`；四条出口只转调；删会话 `releaseConversation`；等待调用自己拿一条 `wait` pin |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 
@@ -623,3 +624,28 @@ Hello from a plugin · drawn 2 times
 - 落地：`3ef840a1a`（按格更新 + 动画 + `flipped`）、本条的第二个提交（结算卡 + 文案 + 0.4.2）。
 - 第五次真机测试又补一刀（0.4.3）：模型若在**自己的回合**就调 `wait`，工具回的是失败载荷，而宿主照样阻塞并
   开了一张空棋盘。规则见 A11g 那条「只有成功载荷才阻塞」；`wait` 的描述也改成「先用 play 走自己的一手」。
+
+## A11k — 四个出页面口，一个所有者（2026-12-19）
+
+**已定**：**A2｜一个所有者 + 引用归零才停**。用户指出设置 → 插件那张 panel 也是同一个问题：四个出口各有各的
+「关闭」理解，于是看不见的 WebView 一直活着。
+
+- 一个入口：`PluginPages.acquire(key, by)` / `release(key, by)`，`by` 是出口的名字
+  （`side-panel` / `route` / `settings-panel` / `workspace` / `wait`）。**同一种出口只算一次**，
+  release 幂等——一块表面重建不会把自己的页面 pin 两次，一个 dispose 跑两遍也不会停两遍。
+- 归零时按序三件事：取消该页上正在等的调用（`{ok:false,error:"cancelled"}`）→ 卸载宿主里的 view →
+  停掉 client 的运行时。「零引用 = 零运行时」是唯一规则，没有「永久不销毁」的例外。
+- 一张页可以有两个理由活着：侧栏 + 阻塞调用。离开侧栏只掉一条引用，**正在等的调用自己拿一条 `wait`**，
+  所以页面留着；两者都没了才停。反过来也一样：调用结束、侧栏还在，页面继续显示。
+- `assertNoOrphans(liveKeys)`：池里活着、却没有任何引用的页就是孤儿。debug 下每次停止后断言一次。
+  **默认实例（footer/slot 的引擎）是唯一的例外**：它由一次 `render` 创建，没有任何表面能持有它，寿命是
+  运行时池的空闲窗口——把 Othello 的字段名或某个表面写进 `lib/` 才是真的红线。
+- 设置里的 panel 改成**自己的 key**（`surface:settings`），工作区同理（`surface:workspace`），不再共享
+  footer/slot 的默认实例：这就是「离开即销毁、再进重建」能成立的原因。
+- 准备失败（第五次真机测试留下的窄口）走 `stopIfUnpinned`：页面起不来时释放引用，取消等它的调用，
+  而不是留到用户关 tab。
+- 删会话：`ChatService.onConversationRemoved` → `PluginPages.releaseConversation`，顺带删掉该会话的 tab。
+- 代价（写在稿里、这里也记一笔）：设置里来回切会重建页面（200–400 ms 白屏），这是「看不见的 WebView 就是
+  没用的进程」的对价。
+- 落地：见 `plugin_pages.dart` 与 `plugin_pages_test.dart`（十个用例：四条出口、两向引用、删会话、孤儿断言、
+  真实 client 上的进出池）。

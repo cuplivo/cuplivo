@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/plugins/plugin_summary.dart';
+import '../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../features/plugins/pages/plugin_panel_page.dart';
 import '../../features/plugins/providers/plugin_provider.dart';
+import '../../features/plugins/services/plugin_pages.dart';
 import '../../features/plugins/widgets/plugin_import_flow.dart';
 import '../../features/plugins/widgets/plugin_list_view.dart';
 import '../../l10n/app_localizations.dart';
@@ -47,11 +49,19 @@ class _PluginsListPaneState extends State<_PluginsListPane> {
   Widget build(BuildContext context) {
     final open = _open;
     if (open != null) {
+      // A page of its own, not the footer/slot engine: leaving this pane stops
+      // it (round A11k), so the next visit rebuilds from the plugin's store.
+      final key = PluginRuntimeKey(
+        pluginId: open.id,
+        instanceId: PluginRuntimeKey.surfaceInstanceId('settings'),
+      );
       return PluginPanelPage(
         pluginId: open.id,
+        instanceKey: key,
         title: open.name,
+        owner: PluginPageOwner.settingsPanel,
         onClose: () => setState(() => _open = null),
-        prepare: () => context.read<PluginProvider>().preparePage(open.id),
+        prepare: () => context.read<PluginProvider>().preparePageInstance(key),
       );
     }
     final l10n = AppLocalizations.of(context)!;

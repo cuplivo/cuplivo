@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
+import '../../plugins/providers/plugin_provider.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
 import '../../../core/services/app_control/app_control_service.dart';
@@ -248,6 +249,14 @@ class ChatActions {
     chatService.beforeRemovingSubtask = (id, {messages, group}) => id == null
         ? _stopGenerations()
         : subagents.removing(id, messages: messages, group: group);
+    // A deleted conversation takes its plugin pages with it (round A11k): the
+    // pages name a conversation that cannot be opened again, so their WebViews
+    // must not wait for a surface to release them.
+    chatService.onConversationRemoved = (id) {
+      unawaited(
+        contextProvider.read<PluginProvider?>()?.releaseConversationPages(id),
+      );
+    };
   }
 
   static ChatActions? get current => _current;
@@ -320,6 +329,7 @@ class ChatActions {
     if (identical(_current, this)) {
       _current = null;
       chatService.beforeRemovingSubtask = null;
+      chatService.onConversationRemoved = null;
     }
     onMessagesChanged = null;
     onSendPairAppended = null;

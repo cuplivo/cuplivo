@@ -120,6 +120,27 @@ class PluginToolReplies {
     }
   }
 
+  /// Ends every call that is waiting on one page.
+  ///
+  /// A page is (plugin, conversation): a `wait` is always tied to a conversation
+  /// page, and the owner releases exactly that key (round A11k).
+  void cancelPage({
+    required String pluginId,
+    required String? conversationId,
+    required String reason,
+  }) {
+    if (conversationId == null || conversationId.isEmpty) return;
+    for (final key in List<String>.of(_waiting.keys)) {
+      final waiting = _waiting[key]!;
+      if (waiting.pluginId != pluginId ||
+          waiting.conversationId != conversationId) {
+        continue;
+      }
+      _waiting.remove(key);
+      waiting.completer.complete(_cancelled(reason));
+    }
+  }
+
   /// Ends everything. A stop that leaves one of these behind is a generation
   /// nobody can see still holding a slot.
   void cancelAll({required String reason}) {

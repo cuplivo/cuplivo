@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import '../../../core/services/plugins/plugin_runtime_pool.dart';
+
+/// Who is keeping a plugin page alive (round A11k).
+///
+/// One name per surface that can put a page on screen. A page with two reasons
+/// to live — a side-panel tab *and* a tool call blocked on it — is not killed by
+/// the first of them to leave; it is killed when the last one does.
+enum PluginPageOwner {
+  sidePanel('side-panel'),
+  route('route'),
+  settingsPanel('settings-panel'),
+  workspace('workspace'),
+  wait('wait');
+
+  const PluginPageOwner(this.id);
+
+  final String id;
+}
+
+/// The one owner of every plugin page: acquire a reference when a surface shows
+/// the page, release it when that surface stops, and stop the runtime when the
+/// last reference goes.
+///
+/// Before this, four exits each had their own idea of what closing meant: the
+/// side panel stopped on a closed tab, the mobile route only dropped its frame,
+/// and the settings panel deliberately kept the document "for next time" — so a
+/// page nobody could see stayed alive. The rule is now one sentence: *zero
+/// references means zero runtime.* A runtime that outlives its references is an
+/// orphan, and [assertNoOrphans] says so out loud.
+///
+/// The three steps when the last reference goes are ordered:
+/// 1. cancel the tool calls blocked on that page (`wait`), so a generation does
+///    not sit forever on a page that is gone;
+/// 2. unmount the host's view (the WebView over the app);
+/// 3. stop the client's runtime (the document itself).
+class PluginPages {
+  PluginPages({this.cancelWaits, this.unmount, this.stop});
+
+  /// The process-wide owner. A singleton because the surfaces that acquire are
+  /// widgets and controllers, while the things that stop a page live behind the
+  /// plugin provider; neither has the other's widget tree.
+  static final PluginPages instance = PluginPages();
+
+  /// Stops the calls blocked on one page. Assigned by [bind].
+  void Function(PluginRuntimeKey key, String reason)? cancelWaits;
+  void Function(PluginRuntimeKey key)? unmount;
+  Future<void> Function(PluginRuntimeKey key)? stop;
+
+  /// Where "stop it" actually happens. Called once by the provider, which is the
+  /// only object holding both the host and the client.
+  void bind({
+    required void Function(PluginRuntimeKey key, String reason) cancelWaits,
+    required void Function(PluginRuntimeKey key) unmount,
+    required Future<void> Function(PluginRuntimeKey key) stop,
+  }) {
+    this.cancelWaits = cancelWaits;
+    this.unmount = unmount;
+    this.stop = stop;
+  }
+
+  final _pins = <PluginRuntimeKey, Set<PluginPageOwner>>{};
+
+  /// The owners currently keeping [key] alive. Empty means nothing does.
+  Set<PluginPageOwner> ownersOf(PluginRuntimeKey key) =>
+      Set<PluginPageOwner>.of(_pins[key] ?? const <PluginPageOwner>{});
+
+  bool isPinned(PluginRuntimeKey key) => (_pins[key]?.isNotEmpty ?? false);
+
+  /// Keeps [key] alive for [owner]. The same owner twice is still one reference:
+  /// a surface that rebuilds does not double-pin its own page.
+  Future<void> acquire(PluginRuntimeKey key, PluginPageOwner owner) async {
+    _pins.putIfAbsent(key, () => <PluginPageOwner>{}).add(owner);
+  }
+
+  /// Drops [owner]'s reference. When it was the last one, the page stops.
+  ///
+  /// Releasing an owner that never acquired is a no-op, so a dispose that runs
+  /// after a collapse (or twice) cannot stop a page somebody else still holds.
+  Future<void> release(
+    PluginRuntimeKey key,
+    PluginPageOwner owner, {
+    String reason = 'the page was released',
+  }) async {
+    final pins = _pins[key];
+    if (pins == null || !pins.remove(owner)) return;
+    if (pins.isNotEmpty) return;
+    _pins.remove(key);
+    cancelWaits?.call(key, reason);
+    unmount?.call(key);
+    await stop?.call(key);
+  }
+
+  /// Ends every page of [conversationId]. Used when the conversation itself goes
+  /// away: nothing of it can be shown again.
+  Future<void> releaseConversation(
+    String conversationId, {
+    String reason = 'the conversation was deleted',
+  }) async {
+    final keys = _pins.keys
+        .where((key) => key.conversationId == conversationId)
+        .toList(growable: false);
+    for (final key in keys) {
+      _pins.remove(key);
+      cancelWaits?.call(key, reason);
+      unmount?.call(key);
+      await stop?.call(key);
+    }
+  }
+
+  /// Stops [key] when nothing owns it.
+  ///
+  /// For the failure paths: a page that could not be prepared, or one whose
+  /// surface left while its document was still loading. [release] cannot say
+  /// this — it is a no-op when the owner never held a reference, and the runtime
+  /// may have been created after the last reference went.
+  Future<void> stopIfUnpinned(
+    PluginRuntimeKey key, {
+    String reason = 'the page was released',
+  }) async {
+    if (isPinned(key)) return;
+    cancelWaits?.call(key, reason);
+    unmount?.call(key);
+    await stop?.call(key);
+  }
+
+  /// Every live page must have an owner.
+  ///
+  /// The default instance is the exception and the reason is structural: it is
+  /// the engine behind a footer or a slot, created by a *render*, not by a
+  /// surface, and its lifetime is the runtime pool's idle window — there is no
+  /// widget that could hold a reference to it. Everything a surface put on
+  /// screen (`conv:…`, `settings`, `workspace`) must be pinned, or the page is a
+  /// WebView the user cannot see and nothing will ever stop.
+  void assertNoOrphans(Iterable<PluginRuntimeKey> liveKeys) {
+    final orphans = <PluginRuntimeKey>[
+      for (final key in liveKeys)
+        if (key.instanceId != PluginRuntimeKey.defaultInstanceId &&
+            !isPinned(key))
+          key,
+    ];
+    assert(orphans.isEmpty, 'plugin pages alive with no owner: $orphans');
+  }
+}

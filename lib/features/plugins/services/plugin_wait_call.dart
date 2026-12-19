@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import '../../../core/services/api/tool_call_cancellation.dart';
+import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_tool_replies.dart';
+import 'plugin_pages.dart';
 
 /// The snapshot a `wait` tool returned, or null when it did not answer one.
 ///
@@ -67,11 +69,18 @@ Future<Map<String, Object?>> awaitToolReply({
   ToolCallCancellation? cancellation,
 }) async {
   final replies = PluginToolReplies.instance;
+  // Registered synchronously, before anything can be awaited: a reply that
+  // arrives while the owner is being negotiated still finds its call.
   final answer = replies.wait(
     conversationId: conversationId,
     callId: callId,
     pluginId: pluginId,
   );
+  // The page this call waits on is kept alive by the call itself: releasing the
+  // side panel or the route must not pull the board out from under a user who
+  // is about to answer (round A11k).
+  final pageKey = PluginRuntimeKey.conversation(pluginId, conversationId);
+  await PluginPages.instance.acquire(pageKey, PluginPageOwner.wait);
   void cancel(String reason) => replies.cancel(
     conversationId: conversationId,
     callId: callId,
@@ -99,5 +108,6 @@ Future<Map<String, Object?>> awaitToolReply({
     return await answer;
   } finally {
     unregister?.call();
+    await PluginPages.instance.release(pageKey, PluginPageOwner.wait);
   }
 }

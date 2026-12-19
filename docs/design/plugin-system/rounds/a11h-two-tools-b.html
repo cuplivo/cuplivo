@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11h · 方案 B：一个工具</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11h · 方案 B</p>
+  <h1>还是一个工具，靠参数分岔</h1>
+  <p class="lede">保留 <code>board</code>：给 <code>move</code> 就是我落一手，不给就是打开棋盘等你。工具少一个，往返少一次，但「这次要不要挂住」必须由参数决定。</p>
+
+  <h2>清单</h2>
+  <pre>{
+  "name": "board",
+  "description": "落一手，或打开棋盘等你落子；返回值总是最新盘面。",
+  "wait": { "when": "noMove" },     // 没有 move 时阻塞
+  "parameters": {
+    "move": { "type": "string" },   // 可选
+    "line": { "type": "string", "required": true }
+  }
+}</pre>
+
+  <h2>模型要自己记住的那件事</h2>
+  <p class="fine">描述里必须写「不给 move 就会停住等你」，否则模型会带着 move 调过来、或在没有 move 时期望它立刻返回。今天所有的混乱（同一标题两种语义、抢跑）都来自这一句没写清。</p>
+
+  <h2>好处</h2>
+  <ul>
+    <li>工具数不变、样例改动小：只有 <code>board</code>，参数与卡片的文案换成新的。</li>
+    <li>一次往返能完成「我落一手并顺带把页面打开」（move 给了就返回，页面同时更新）。</li>
+    <li>对模型来说只有一个名字要记。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>一个名字两种语义：卡片只有一份 <code>card.title</code>，要么写「下一手并看棋盘」这种含糊话，要么在卡上按分支换标题（宿主多一条规则）。</li>
+    <li>「挂住生成」变成一个参数的效果：同样的调用，少一个字段就从「立即返回」变成「停住几分钟」，对模型是隐式陷阱。</li>
+    <li>审批按工具记（A11e），两种语义共用一个开关：只想放行「落一手」的人，连「挂住等我」也一起放行了。</li>
+    <li>样例之外更难写对：作者要在描述里同时讲清两条路。</li>
+  </ul>
+
+  <h2>它比 A 好的地方</h2>
+  <ul>
+    <li>少一个工具、少一次往返；一局十手约十次调用而不是二十次。</li>
+    <li>清单改动最小，旧样例可以平滑改文案。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">今天就是一个 <code>board</code> 承担两种语义：<code>cpl-othello/plugin.json:23-48</code>、<code>main.js</code> 的 <code>move === undefined</code> 分支；审批与卡片都按工具名索引，一个名字只能有一份标题（<code>plugin_tool_result_entry.dart:41-43</code>）。</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A12a · 实验性写在原地</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ter:#7a5cf6}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  pre{margin:0;font:11.5px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;
+    background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:10px 11px;overflow-x:auto}
+  pre b{color:var(--ter);font-weight:600}
+  /* mock: the settings pane */
+  .pane{background:#f1f2f5;border:1px solid var(--line);border-radius:12px;padding:10px 10px 12px;margin:0 0 8px}
+  .pane .gl{font-size:11px;color:var(--sec);margin:2px 2px 7px}
+  .row{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:14px;
+    padding:11px 12px;margin:0 0 8px}
+  .row:last-child{margin:0}
+  .ico{width:36px;height:36px;border-radius:9px;background:#20242c;color:#e9edf6;
+    display:grid;place-items:center;font-size:15px;flex:none}
+  .tx{flex:1;min-width:0}
+  .nm{font-size:15px;line-height:1.2;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{font-size:12px;line-height:1.2;color:#78808d;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st .on{color:var(--accent)}
+  .st .ex{color:var(--ter);font-weight:600}
+  .sw{width:36px;height:22px;border-radius:11px;background:var(--accent);position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+  /* mock: the detail page */
+  .pane2{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 13px;margin:0 0 8px}
+  .hd{display:flex;align-items:center;gap:14px}
+  .ico2{width:56px;height:56px;border-radius:14px;background:#20242c;color:#e9edf6;
+    display:grid;place-items:center;font-size:23px;flex:none}
+  .nm2{font-size:19px;line-height:1.2;font-weight:600}
+  .id2{font-size:12px;color:var(--sec);margin-top:3px}
+  .note{font-size:11.5px;line-height:1.55;color:var(--sec);margin-top:9px;
+    border-left:2px solid var(--ter);padding-left:9px}
+  .note b{color:var(--ter);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A12a · 方案 A</p>
+  <h1>「实验性」写在它出现的地方</h1>
+  <p class="lede">插件和 Cuplivo 之间是一条没有版本协商的接口：宿主一改，插件可能就停在那儿了。用户现在看不出这件事。方案 A 不新增任何页面和状态，只在三处本来就有文字的地方各加一句——列表给「这是什么」，详情页给「会怎样」，工具描述给模型说「该怎么转达」。</p>
+
+  <h2>一、插件列表：状态行里多一个词</h2>
+  <div class="pane">
+    <div class="gl">已安装</div>
+    <div class="row">
+      <div class="ico">◐</div>
+      <div class="tx">
+        <div class="nm">黑白棋</div>
+        <div class="st"><span class="on">运行中</span> · <span class="ex">实验性</span> · 在棋盘上与模型下一局</div>
+      </div>
+      <div class="sw"></div>
+    </div>
+    <div class="row">
+      <div class="ico">▤</div>
+      <div class="tx">
+        <div class="nm">用量与峰谷</div>
+        <div class="st"><span class="on">运行中</span> · <span class="ex">实验性</span> · 页脚显示今日 token</div>
+      </div>
+      <div class="sw"></div>
+    </div>
+  </div>
+  <p class="fine">这个词用的是「已修改」原来占的那个位置（<code>运行中 · 已修改 · 描述</code>），所以行高、截断、省略号行为都不变；没有图标、没有底色块、没有第二行。</p>
+
+  <h2>二、插件详情页：一行说明</h2>
+  <div class="pane2">
+    <div class="hd">
+      <div class="ico2">◐</div>
+      <div>
+        <div class="nm2">黑白棋</div>
+        <div class="id2">cpl-othello · 0.4.4</div>
+      </div>
+    </div>
+    <div class="note"><b>实验性功能。</b>插件与 Cuplivo 之间的接口可能随版本变化，Cuplivo 更新后插件或许需要一并更新才能继续使用。</div>
+  </div>
+  <p class="fine">位置在 <code>cpl-othello · 0.4.4</code> 下面、「打开面板」按钮上面。它读的是一个常量，不读插件清单，所以插件作者不能把它删掉，也不能自证「我不是实验性」。</p>
+
+  <h2>三、模型读到的工具描述</h2>
+  <pre>name: plg__cpl-othello__wait
+description: [plugin: 黑白棋] 等对手落子…（插件自己写的）
+             <b>Experimental: a plugin's interface with Cuplivo can change
+             between versions. If it fails or behaves unexpectedly, say so
+             and suggest the user update the plugin for this version.</b></pre>
+  <p class="fine">加在合成处（<code>[plugin: 名字]</code> 现在就是这么拼的），所以每个插件工具都带，插件作者改不了。模型在工具失败、页面空白、行为异常时才有话可说——不是每轮都念一遍。</p>
+
+  <h2>规则（一条）</h2>
+  <div class="card">
+    <p><strong>「实验性」不是插件的一个属性，是这个功能的属性。</strong>它不由清单声明、不随插件版本变、也不可关闭；只要这一版 Cuplivo 的插件接口还在动，所有插件都带着它。</p>
+    <p class="fine">三处是同一句话的三种长度：两个词的（列表）、一句的（详情页）、给模型的一句话（工具描述）。改口径只改一个 ARB 键加一个常量，不会三处各写各的。</p>
+  </div>
+
+  <h2>代价</h2>
+  <ul>
+    <li>7 个 ARB 文件（en / zh / zh_Hans / zh_Hant / ko / ru / tr）加两个键，跑一遍 <code>tool/l10n/translate.py check</code>：指纹、键集、ICU 三道。没有新状态、没有新偏好键、不动 <code>BusinessKeyRegistry</code>。</li>
+    <li>工具描述每个插件工具多约 30 词，进每次请求的 schema。这是唯一持续占 token 的一处，也是它值得单独立项的原因。</li>
+    <li>不覆盖：已经装好的插件页面里没有任何标注——那页是插件的 HTML，宿主不往里画东西（这正是 A12 不选横幅的原因）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">列表行解剖与「已修改」同构：<code>plugin_list.dart:178-250</code>（<code>运行中 · 已修改 · 描述</code>）；详情页头部：<code>plugin_detail_page.dart:186-210</code>；工具描述合成：<code>plugin_manifest.dart:122-136</code>。</p>
+</main>
+</body>
+</html>

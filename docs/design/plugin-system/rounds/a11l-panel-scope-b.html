@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11l · 方案 B：侧栏留着</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .win{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#111318;margin:0 0 10px}
+  .bar{display:flex;gap:6px;padding:6px 8px;background:#1b1e26}
+  .dot{width:7px;height:7px;border-radius:50%;background:#3a4150}
+  .body{display:flex;height:150px}
+  .main{flex:1;padding:10px 12px;color:#dbe2ee;font-size:11px}
+  .main h3{margin:0 0 8px;font-size:13px}
+  .row{background:#171b23;border-radius:6px;padding:6px 8px;margin:0 0 6px;font-size:10px;color:#a9b2c5}
+  .panel{width:120px;background:#151922;border-left:1px solid #232833;padding:10px 10px;color:#a9b2c5;font-size:10px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+  .panel b{color:#e6ebf2;font-size:11px;display:block;margin-bottom:6px}
+  .ph{border:1px dashed #39414f;border-radius:6px;padding:12px 6px;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11l · 方案 B</p>
+  <h1>侧栏留着，但插件页换成占位</h1>
+  <p class="lede">侧栏在设置页也照样占着位置，只是把插件页收起来——显示一行「回到对话继续这一局」，运行时释放。切回对话时页面重建。</p>
+
+  <h2>设置页应该长这样</h2>
+  <div class="win">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="body">
+      <div class="main">
+        <h3>插件</h3>
+        <div class="row"><b>黑白棋</b> · 运行中</div>
+        <div class="row"><b>小手机</b> · 运行中</div>
+      </div>
+      <div class="panel">
+        <b>黑白棋</b>
+        <div class="ph">回到对话<br>继续这一局</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>好处</h2>
+  <ul>
+    <li>右侧的 tab 条与话题栏还在，切回对话时位置不跳。</li>
+    <li>用户能看到「这一局还在」，不会以为丢了对局。</li>
+    <li>WebView 照样释放，残留问题同样消失。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>设置页里留一块空占位，信息密度低（而且它什么也做不了，只能点回对话）。</li>
+    <li>两套行为：对话里是页面，非对话里是占位——每次改侧栏都要问「哪一种」。</li>
+    <li>手机上没有侧栏，这条规则只对桌面生效，两端又多一处不同。</li>
+  </ul>
+
+  <h2>它比 A 好在哪</h2>
+  <ul>
+    <li>侧栏的位置与 tab 不消失，来回切换时视觉更稳。</li>
+    <li>「对局还在」这件事有一个可见的落点。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">侧栏与对话布局同层：<code>home_desktop_layout.dart:172-181</code>；当前的插件页渲染入口：<code>side_panel_plugin_page.dart</code>；所有权与释放：<code>PluginPages</code>（A11k）。</p>
+</main>
+</body>
+</html>

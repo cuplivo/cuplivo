@@ -1407,6 +1407,13 @@ class ChatService extends ChangeNotifier {
 
   Future<void> Function(String? id, {Set<String>? messages, String? group})?
   beforeRemovingSubtask;
+
+  /// Called once a conversation has actually been deleted, with its id.
+  ///
+  /// The plugin layer owns WebViews that were showing that conversation's pages;
+  /// nothing of it can be shown again, so it releases them here (round A11k).
+  void Function(String conversationId)? onConversationRemoved;
+
   Map<String, List<String>>? _subagentsByParent;
   int _subtaskRevision = 0;
   int get subtaskRevision => _subtaskRevision;
@@ -2576,6 +2583,9 @@ class ChatService extends ChangeNotifier {
         await _deletePersistedConversation(id);
     if (!deleted) return;
 
+    // The conversation cannot be opened again, so nothing of it can be shown:
+    // the plugin layer releases the pages it owned here (round A11k).
+    onConversationRemoved?.call(id);
     _queueAssetMaintenance();
     notifyListeners();
   }

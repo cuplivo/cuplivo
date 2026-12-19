@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../plugins/services/plugin_pages.dart';
 import '../../plugins/providers/plugin_provider.dart';
 import '../../plugins/widgets/plugin_web_host.dart';
 import '../models/side_panel_tab.dart';
@@ -32,6 +33,15 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
   StreamSubscription<String>? _dropped;
 
   PluginRuntimeKey get _key => widget.tab.runtimeKey;
+
+  /// This surface's reference, gone; and if nobody else holds one, the page is
+  /// stopped. Two calls because the failure paths can run after a collapse
+  /// already released it, and a page created by an in-flight prepare after that
+  /// release is exactly the orphan A11k exists to prevent.
+  Future<void> _dropPage() async {
+    await PluginPages.instance.release(_key, PluginPageOwner.sidePanel);
+    await PluginPages.instance.stopIfUnpinned(_key);
+  }
 
   @override
   void initState() {
@@ -74,7 +84,19 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     // (`Visibility(maintainState: true)`), so collapsing does not dispose it.
     // What changes is `TickerMode`: on the way back in, the page's runtime was
     // released, and this is the moment to mount it again.
-    if (!TickerMode.valuesOf(context).enabled || _started || _starting) return;
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (!visible) {
+      // Left the page. The tab stays; the page does not (round A11k) — a
+      // WebView nobody can see is a process nobody needs. If a tool call is
+      // still waiting on it, its own `wait` reference keeps the page alive.
+      if (_started || _starting) {
+        _started = false;
+        _starting = false;
+        unawaited(_dropPage());
+      }
+      return;
+    }
+    if (_started || _starting) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
   }
 
@@ -90,8 +112,12 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     if (!mounted || _starting || _started) return;
     _starting = true;
     final provider = context.read<PluginProvider?>();
+    // The page exists because this tab shows it. Acquire before preparing, so a
+    // call that starts waiting while the document loads is not the only owner.
+    await PluginPages.instance.acquire(_key, PluginPageOwner.sidePanel);
     if (provider == null) {
       _starting = false;
+      unawaited(_dropPage());
       setState(() => _failed = true);
       return;
     }
@@ -102,11 +128,22 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     _starting = false;
     if (!mounted) return;
     if (!ok) {
+      // The narrow hole the fifth device run left open: a page that cannot be
+      // prepared must release its reference, which cancels the call waiting on
+      // it instead of keeping the call for the user to close the tab.
+      unawaited(_dropPage());
       setState(() => _failed = true);
+      return;
+    }
+    if (!TickerMode.valuesOf(context).enabled) {
+      // Collapsed while the document loaded: keep nothing.
+      _started = false;
+      unawaited(_dropPage());
       return;
     }
     final host = PluginWebHostState.instance;
     if (host == null) {
+      unawaited(_dropPage());
       setState(() => _failed = true);
       return;
     }
@@ -140,6 +177,7 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
   void dispose() {
     _dropped?.cancel();
     _closePage();
+    unawaited(_dropPage());
     super.dispose();
   }
 

@@ -377,6 +377,13 @@ class DesktopSidePanelController extends ChangeNotifier {
   }
 
   void _activate(String id) {
+    // Switching tabs leaves the previous one. A plugin page there is a page
+    // nobody is looking at any more (round A11k): the surface drops its
+    // reference and the page stops, unless a blocked call holds one.
+    final previous = activeTab;
+    if (previous is PluginTab && previous.id != id) {
+      onPluginPageLeft?.call(previous);
+    }
     _active[_conversationId] = id;
     _lastKind = activeTab.kind;
     _selectBrowser();
@@ -555,6 +562,21 @@ class DesktopSidePanelController extends ChangeNotifier {
         in tabs.where((tab) => tab.closable && tab.id != id).toList()) {
       closeTab(tab.id);
     }
+  }
+
+  /// Drops every tab of a conversation that no longer exists.
+  ///
+  /// Deleting a conversation has to take its plugin pages with it: the tabs
+  /// name a conversation that cannot be opened again, and the pages behind them
+  /// would be WebViews nothing can reach (round A11k).
+  void forgetConversation(String conversationId) {
+    final removed = _resources.remove(conversationId) ?? const <SidePanelTab>[];
+    _active.remove(conversationId);
+    _closed.remove(conversationId);
+    for (final tab in removed) {
+      if (tab is PluginTab) onPluginTabClosed?.call(tab);
+    }
+    if (removed.isNotEmpty) _changed();
   }
 
   void closeRight(String id) {

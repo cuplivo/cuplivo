@@ -28,8 +28,22 @@ final class PluginRuntimeKey {
     String conversationId,
   ) => PluginRuntimeKey(pluginId: pluginId, instanceId: 'conv:$conversationId');
 
+  /// The instance id a toolbar or a settings page uses, so it is one page of its
+  /// own rather than the shared footer/slot engine (round A11k).
+  static String surfaceInstanceId(String surface) => 'surface:$surface';
+
+  /// The engine a footer or a slot draws with. Not a page: nothing visible owns
+  /// it, so its lifetime is the pool's idle window.
+  static const String defaultInstanceId = 'default';
+
   final String pluginId;
   final String instanceId;
+
+  /// The conversation this page belongs to, or null when it is not a
+  /// conversation page (the default engine, a settings or workspace surface).
+  String? get conversationId => instanceId.startsWith('conv:')
+      ? instanceId.substring('conv:'.length)
+      : null;
 
   String get id => 'plugin:$pluginId:$instanceId';
 

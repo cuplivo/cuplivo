@@ -7,6 +7,7 @@ import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
+import '../services/plugin_pages.dart';
 import '../widgets/plugin_web_host.dart';
 
 /// A plugin's page as a workspace: its own route, the whole window, and the
@@ -14,11 +15,14 @@ import '../widgets/plugin_web_host.dart';
 ///
 /// The page widget is the same one a settings pane mounts — the difference is
 /// only the box, which is the whole point of U-Panel-Surface. Leaving the route
-/// closes the box; the document stays loaded for the next visit.
+/// closes the box **and** stops the page (round A11k): the document comes back
+/// from the plugin's own store and `cuplivo.context()`, so a kept-alive WebView
+/// bought nothing but a process.
 Route<void> pluginWorkspaceRoute({
   required String pluginId,
   required String title,
   required Future<bool> Function() prepare,
+  PluginPageOwner owner = PluginPageOwner.route,
   PluginRuntimeKey? instanceKey,
 }) {
   return MaterialPageRoute<void>(
@@ -26,6 +30,7 @@ Route<void> pluginWorkspaceRoute({
       pluginId: pluginId,
       instanceKey: instanceKey,
       title: title,
+      owner: owner,
       onClose: () => Navigator.of(routeContext).pop(),
       prepare: prepare,
     ),
@@ -35,11 +40,17 @@ Route<void> pluginWorkspaceRoute({
 /// Opens [summary]'s page as a workspace, if it declares one.
 Future<void> openPluginWorkspace(BuildContext context, PluginSummary summary) {
   final provider = context.read<PluginProvider>();
+  final key = PluginRuntimeKey(
+    pluginId: summary.id,
+    instanceId: PluginRuntimeKey.surfaceInstanceId('workspace'),
+  );
   return Navigator.of(context).push<void>(
     pluginWorkspaceRoute(
       pluginId: summary.id,
       title: summary.name,
-      prepare: () => provider.preparePage(summary.id),
+      instanceKey: key,
+      owner: PluginPageOwner.workspace,
+      prepare: () => provider.preparePageInstance(key),
     ),
   );
 }
@@ -57,6 +68,7 @@ class PluginPanelPage extends StatefulWidget {
     required this.pluginId,
     this.instanceKey,
     required this.title,
+    required this.owner,
     required this.onClose,
     required this.prepare,
   });
@@ -64,6 +76,10 @@ class PluginPanelPage extends StatefulWidget {
   final String pluginId;
   final PluginRuntimeKey? instanceKey;
   final String title;
+
+  /// Which surface is showing this page. It is the reference this widget holds
+  /// while it lives, and the name the page is released under when it goes.
+  final PluginPageOwner owner;
 
   /// Back. The pane that owns this page decides how it goes away, because on
   /// desktop this page is a body inside a pane, not a route.
@@ -136,7 +152,17 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     // never happens when the pane is replaced mid-build: the WebView then stays
     // over the chat with whatever state it was showing.
     PluginWebHostState.instance?.dropPanelInstance(_key);
+    // Leaving the surface ends the page (round A11k). If a tool call is waiting
+    // on it, that call holds its own reference and the page survives until the
+    // answer arrives — but a page nobody references is stopped here, not kept
+    // "for next time".
+    unawaited(_dropPage());
     super.dispose();
+  }
+
+  Future<void> _dropPage() async {
+    await PluginPages.instance.release(_key, widget.owner);
+    await PluginPages.instance.stopIfUnpinned(_key);
   }
 
   /// Lets the provider close this surface before it swaps the code behind it.
@@ -154,9 +180,11 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   Future<void> _start() async {
     if (_started) return;
     _started = true;
+    await PluginPages.instance.acquire(_key, widget.owner);
     final ready = await widget.prepare();
     if (!mounted) return;
     if (!ready) {
+      unawaited(_dropPage());
       setState(() => _failed = true);
       return;
     }

@@ -89,6 +89,11 @@ void main() {
       },
     );
     expect(replies.isWaiting('c1', 'call-1'), isTrue);
+    // The owner is acquired (and the page opened) after one microtask, so the
+    // call is registered before its page: a reply that beats the page still
+    // finds its call.
+    await Future<void>.delayed(Duration.zero);
+    expect(opened, 1);
 
     final answered = replies.reply(
       conversationId: 'c1',
@@ -99,7 +104,6 @@ void main() {
     expect(answered['ok'], isTrue);
 
     expect(await call, {'move': 'd3', 'black': 3});
-    expect(opened, 1);
     expect(replies.pendingCount, 0);
   });
 

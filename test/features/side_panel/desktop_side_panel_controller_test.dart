@@ -510,10 +510,15 @@ void main() {
     panel.close();
     expect(left, hasLength(2));
 
-    // A non-plugin tab is not a page to release.
+    // Switching away from a plugin page reports it (round A11k): the page is no
+    // longer on screen, so its surface drops its reference — even though the tab
+    // the user moved to is not a page of its own.
     final previewLeft = <PluginTab>[];
     panel.onPluginPageLeft = previewLeft.add;
     panel.openPreview('/a.md');
+    expect(previewLeft, hasLength(1));
+    // Closing a preview leaves no plugin page behind it.
+    previewLeft.clear();
     panel.close();
     expect(previewLeft, isEmpty);
 

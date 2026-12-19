@@ -13,6 +13,7 @@ import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_web_client.dart';
 import '../widgets/plugin_web_host.dart';
+import '../services/plugin_pages.dart';
 import '../../side_panel/desktop_side_panel_controller.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_data_store.dart';
@@ -20,6 +21,7 @@ import '../../../core/services/plugins/plugin_events.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../core/services/plugins/plugin_theme.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
+import '../../../core/services/plugins/plugin_tool_replies.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
 import '../../../core/services/plugins/plugin_model_bindings.dart';
@@ -407,6 +409,19 @@ class PluginProvider extends ChangeNotifier {
   /// uses it to tell "loading" apart from "released".
   bool isPageLive(PluginRuntimeKey key) =>
       _client?.isLiveInstance(key) ?? false;
+
+  /// A conversation is gone: every page it owned goes with it, tabs included.
+  ///
+  /// Called by the chat layer after a successful delete (round A11k). Nothing of
+  /// that conversation can be shown again, so every key is stopped rather than
+  /// waiting for a surface to release it.
+  Future<void> releaseConversationPages(String conversationId) async {
+    await PluginPages.instance.releaseConversation(
+      conversationId,
+      reason: 'the conversation was deleted',
+    );
+    DesktopSidePanelController.instance.forgetConversation(conversationId);
+  }
 
   /// Opens [pluginId]'s page in the host overlay, preparing it first. This is
   /// the mobile path; the desktop settings pane frames the same page instead
@@ -1006,35 +1021,58 @@ class PluginProvider extends ChangeNotifier {
       _client?.setPanelOpenInstance(key, open);
       if (open) {
         unawaited(_client?.panelOpenedInstance(key));
-      } else {
-        // The page left the screen. A tool call blocking on it (A11g) has no
-        // answer left to wait for, so it ends as cancelled instead of hanging.
-        _client?.cancelWaitForInstance(key, reason: 'the page was closed');
       }
     };
-    PluginWebHostState.onPageDropped = (key) => _client?.stopInstance(key);
-    DesktopSidePanelController.instance.onPluginTabClosed = (tab) {
-      _client?.cancelWaitForInstance(
-        tab.runtimeKey,
-        reason: 'the page was closed',
+    // The engine died under an open page. Its runtime — and with it the page's
+    // context — is gone, so a call waiting on that page cannot be answered any
+    // more: end it instead of keeping it for a page that is being rebuilt.
+    PluginWebHostState.onPageDropped = (key) {
+      PluginToolReplies.instance.cancelPage(
+        pluginId: key.pluginId,
+        conversationId: key.conversationId,
+        reason: 'the page crashed',
       );
-      _client?.stopInstance(tab.runtimeKey);
+      _client?.stopInstance(key);
     };
-    // Collapsing the panel on a plugin page releases that page: the user left
-    // it, and a hidden WebView keeps a process alive for nothing. The tab stays,
-    // and expanding mounts again from `game.json` and `cuplivo.context()`.
+    // Round A11k: the four surfaces no longer stop or cancel anything
+    // themselves. They release their reference, and the page lives exactly as
+    // long as some surface still holds one.
+    PluginPages.instance.bind(
+      cancelWaits: (key, reason) => PluginToolReplies.instance.cancelPage(
+        pluginId: key.pluginId,
+        conversationId: key.conversationId,
+        reason: reason,
+      ),
+      unmount: (key) => PluginWebHostState.instance?.unmountInstance(key),
+      stop: (key) async {
+        final client = _client;
+        if (client == null) return;
+        await client.stopInstance(key);
+        if (kDebugMode) PluginPages.instance.assertNoOrphans(client.liveKeys);
+      },
+    );
+    DesktopSidePanelController.instance.onPluginTabClosed = (tab) {
+      unawaited(
+        PluginPages.instance.release(
+          tab.runtimeKey,
+          PluginPageOwner.sidePanel,
+          reason: 'the page was closed',
+        ),
+      );
+    };
+    // Leaving the page (collapsing the panel, switching to another tab) drops
+    // this surface's reference. The tab stays; the page comes back when the
+    // surface does, unless a blocked call kept it alive meanwhile.
     DesktopSidePanelController.instance.onPluginPageLeft = (tab) {
       final host = PluginWebHostState.instance;
-      if (host == null) return;
-      // Collapsing the panel is leaving the page: a call waiting on it ends
-      // cancelled, not with the panel still open somewhere in the background.
-      _client?.cancelWaitForInstance(
-        tab.runtimeKey,
-        reason: 'the page was closed',
+      if (host != null && host.panelKey == tab.runtimeKey) host.closePanel();
+      unawaited(
+        PluginPages.instance.release(
+          tab.runtimeKey,
+          PluginPageOwner.sidePanel,
+          reason: 'the page was closed',
+        ),
       );
-      if (host.panelKey == tab.runtimeKey) host.closePanel();
-      // Disposes the view and stops the client's runtime through `onPageDropped`.
-      host.unmountInstance(tab.runtimeKey);
     };
     PluginThemeStore.instance = _themeStore;
     PluginWebHostState.onThemeChanged = (tokens) {

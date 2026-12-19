@@ -6618,6 +6618,8 @@
   "pluginsInstall": "Yükle",
   "pluginsEmpty": "Henüz eklenti yok.",
   "pluginsExperimentalNotice": "Eklentiler deneysel bir özelliktir: kullandıkları ana makine arayüzleri Cuplivo sürümleri arasında değişir, bu yüzden Cuplivo güncellendikten sonra bir eklentinin çalışmaya devam etmesi için güncellenmesi gerekebilir.",
+  "pluginAnchorCall": "Araç çağrısı",
+  "pluginAnchorMessage": "Mesaj {index}",
   "pluginRetry": "Yeniden dene",
   "pluginStateRunning": "Çalışıyor",
   "pluginStateDisabled": "Durduruldu",

@@ -23184,6 +23184,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Plugins are experimental: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.';
 
   @override
+  String get pluginAnchorCall => 'Tool call';
+
+  @override
+  String pluginAnchorMessage(int index) {
+    return 'Message $index';
+  }
+
+  @override
   String get pluginRetry => 'Retry';
 
   @override

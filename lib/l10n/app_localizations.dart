@@ -39845,6 +39845,18 @@ abstract class AppLocalizations {
   /// **'Plugins are experimental: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.'**
   String get pluginsExperimentalNotice;
 
+  /// Side-panel tab label half for a plugin tool call that is not in the loaded message list: it anchors the page to a call rather than to a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call'**
+  String get pluginAnchorCall;
+
+  /// Side-panel tab label half for a plugin tool call: which message of the conversation the page belongs to.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {index}'**
+  String pluginAnchorMessage(int index);
+
   /// Retry action on a plugin slot that failed to render.
   ///
   /// In en, this message translates to:

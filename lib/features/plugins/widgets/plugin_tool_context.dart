@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/message_part.dart';
+import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
 
 /// The 1-based message index containing [callId], or null when the tool call is
@@ -36,8 +37,14 @@ Map<String, Object?> pluginParamsFromResult(String? raw) {
   return const <String, Object?>{};
 }
 
-String pluginAnchorLabel(int? messageIndex) =>
-    messageIndex == null ? '工具调用' : '第 $messageIndex 条消息';
+/// Which message (or call) a plugin page is anchored to, in the app's language.
+///
+/// It becomes half of the side-panel tab's title, so it is a translated string:
+/// the literals this returned used to read Chinese on every locale.
+String pluginAnchorLabel(AppLocalizations l10n, int? messageIndex) =>
+    messageIndex == null
+    ? l10n.pluginAnchorCall
+    : l10n.pluginAnchorMessage(messageIndex);
 
 /// The one-line title a plugin tool's step shows.
 ///

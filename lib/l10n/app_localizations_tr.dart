@@ -23298,6 +23298,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Eklentiler deneysel bir özelliktir: kullandıkları ana makine arayüzleri Cuplivo sürümleri arasında değişir, bu yüzden Cuplivo güncellendikten sonra bir eklentinin çalışmaya devam etmesi için güncellenmesi gerekebilir.';
 
   @override
+  String get pluginAnchorCall => 'Araç çağrısı';
+
+  @override
+  String pluginAnchorMessage(int index) {
+    return 'Mesaj $index';
+  }
+
+  @override
   String get pluginRetry => 'Yeniden dene';
 
   @override

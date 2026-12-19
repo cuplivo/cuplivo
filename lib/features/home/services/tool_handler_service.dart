@@ -1,5 +1,6 @@
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/models/usage_event.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
@@ -358,7 +359,10 @@ class ToolHandlerService {
           summary: summary,
           tool: tool,
           pageContext: pageContext,
-          anchorLabel: pluginAnchorLabel(pageContext.messageIndex),
+          anchorLabel: pluginAnchorLabel(
+            AppLocalizations.of(contextProvider)!,
+            pageContext.messageIndex,
+          ),
         );
         if (!opened) return false;
         // The page is on screen now (or was already): tell it which call it is

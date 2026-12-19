@@ -55,7 +55,7 @@ class PluginToolResultEntry extends StatelessWidget {
       params: params,
       locale: Localizations.localeOf(context).toLanguageTag(),
     );
-    final anchorLabel = pluginAnchorLabel(index);
+    final anchorLabel = pluginAnchorLabel(l, index);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: InkWell(

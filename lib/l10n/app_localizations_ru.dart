@@ -23627,6 +23627,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Плагины — экспериментальная функция: интерфейсы хоста, на которые они опираются, меняются между версиями Cuplivo, поэтому после обновления Cuplivo плагину может понадобиться обновление, чтобы продолжить работу.';
 
   @override
+  String get pluginAnchorCall => 'Вызов инструмента';
+
+  @override
+  String pluginAnchorMessage(int index) {
+    return 'Сообщение $index';
+  }
+
+  @override
   String get pluginRetry => 'Повторить';
 
   @override

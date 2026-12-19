@@ -684,6 +684,14 @@ class PluginProvider extends ChangeNotifier {
   /// plugin never offers anything, and an edited copy offers the package back —
   /// through the existing all-or-nothing update, which moves the user's files to
   /// `.trash` instead of overwriting them silently.
+  ///
+  /// The hash question is only ever asked about a copy the *package* wrote:
+  /// `source == 'builtin'` with a recorded `bundledCodeHash`. A folder import
+  /// that reuses a bundled id is the user's code at their version — offering
+  /// them the package would be an "update" that can even go backwards, and
+  /// accepting it would replace code this app never wrote. A record from before
+  /// the field existed falls back to the version comparison, which is the safe
+  /// direction.
   Future<String?> _updateVersionFor({
     required String id,
     required PluginManifest? bundled,
@@ -691,6 +699,12 @@ class PluginProvider extends ChangeNotifier {
   }) async {
     if (bundled == null) return null;
     if (_isNewer(bundled.version, version)) return bundled.version;
+    final record = await catalog.installRecord(id);
+    if (record == null ||
+        record.source != 'builtin' ||
+        record.bundledCodeHash == null) {
+      return null;
+    }
     final packaged = await catalog.builtinCodeHash(id);
     if (packaged == null) return null;
     final onDisk = await catalog.installedCodeHash(id);

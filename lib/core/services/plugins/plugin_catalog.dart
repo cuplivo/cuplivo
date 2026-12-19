@@ -225,6 +225,20 @@ class PluginCatalog {
     String indexAsset = builtinIndexAsset,
     Future<ByteData> Function(String key)? load,
   }) async {
+    final installed = await _installBuiltin(
+      id,
+      indexAsset: indexAsset,
+      load: load,
+    );
+    return installed.manifest;
+  }
+
+  /// The same install, reporting where a replaced copy went.
+  Future<({PluginManifest manifest, Directory? staged})> _installBuiltin(
+    String id, {
+    String indexAsset = builtinIndexAsset,
+    Future<ByteData> Function(String key)? load,
+  }) async {
     final files = await _builtinFiles(id, load: load, indexAsset: indexAsset);
     final manifestBytes = files[manifestName];
     if (manifestBytes == null) {
@@ -248,13 +262,13 @@ class PluginCatalog {
       await destination.parent.create(recursive: true);
       await destination.writeAsBytes(entry.value);
     }
-    await _commitInstall(
+    final staged = await _commitInstall(
       manifest,
       staging,
       source: 'builtin',
       bundledCodeHash: PluginInstallRecord.hashTree(files),
     );
-    return manifest;
+    return (manifest: manifest, staged: staged);
   }
 
   /// The files a bundled sample ships, read from the asset bundle: name → bytes.
@@ -328,7 +342,11 @@ class PluginCatalog {
   /// folder install and a bundled install both go through it, so neither can
   /// leave a file the new version dropped, and neither can take `data/` with it.
   /// The user's own edits are moved to `.trash` rather than deleted.
-  Future<void> _commitInstall(
+  ///
+  /// Returns the `.trash` folder the previous copy was moved to, or null when
+  /// nothing had to be kept. The ownership decision is made here and nowhere
+  /// else, and the caller reports what it did.
+  Future<Directory?> _commitInstall(
     PluginManifest manifest,
     Directory staging, {
     required String source,
@@ -336,9 +354,18 @@ class PluginCatalog {
   }) async {
     final id = manifest.id;
     final target = _dir(id);
+    Directory? staged;
     if (await target.exists()) {
-      if (await isModified(id)) {
-        await _stageForUpdate(id);
+      // "Ours to delete" is a fact about the *previous* install, not about the
+      // one being written: a copy the user imported from a folder records
+      // itself as its own baseline, so hashing says "unmodified" and deleting
+      // it would be silent data loss. Only a copy the package wrote, untouched
+      // since, can be replaced this way; everything else is staged into
+      // `.trash` first.
+      final previous = await PluginInstallRecord.read(target);
+      final packageOwnsCopy = previous != null && previous.source == 'builtin';
+      if (!packageOwnsCopy || await isModified(id)) {
+        staged = await _stageForUpdate(id);
       } else {
         await _deleteCodeFiles(target);
       }
@@ -350,6 +377,7 @@ class PluginCatalog {
       version: manifest.version,
       bundledCodeHash: bundledCodeHash,
     );
+    return staged;
   }
 
   /// Removes a plugin's code, keeping its own `data/` and the sync stash.
@@ -502,6 +530,10 @@ class PluginCatalog {
     return current != null && current != record.codeHash;
   }
 
+  /// The install record beside [id], or null when it has none.
+  Future<PluginInstallRecord?> installRecord(String id) =>
+      PluginInstallRecord.read(_dir(id));
+
   /// Where a replaced folder goes: `<plugins>/.trash/<id>-<stamp>/`.
   ///
   /// Not the recycle bin service: that one stages typed bodies (a skill body, a
@@ -534,11 +566,12 @@ class PluginCatalog {
   /// been edited. An update never merges: a new version's files are the whole
   /// program, and half of one is not a program (U-Versioning B).
   Future<Directory?> updateBuiltin(String id) async {
-    final staged = await isModified(id) ? await _stageForUpdate(id) : null;
     // `installBuiltin` replaces the code through the same all-or-nothing path a
     // folder import uses; a file the old version left behind cannot survive.
-    await installBuiltin(id);
-    return staged;
+    // Whether the previous copy may be deleted is decided there, once — this
+    // reports what it kept rather than asking a second opinion here.
+    final installed = await _installBuiltin(id);
+    return installed.staged;
   }
 
   Future<void> remove(String id, {bool keepData = true}) async {

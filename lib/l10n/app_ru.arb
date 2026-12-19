@@ -6618,6 +6618,8 @@
   "pluginsInstall": "Установить",
   "pluginsEmpty": "Плагинов пока нет.",
   "pluginsExperimentalNotice": "Плагины — экспериментальная функция: интерфейсы хоста, на которые они опираются, меняются между версиями Cuplivo, поэтому после обновления Cuplivo плагину может понадобиться обновление, чтобы продолжить работу.",
+  "pluginAnchorCall": "Вызов инструмента",
+  "pluginAnchorMessage": "Сообщение {index}",
   "pluginRetry": "Повторить",
   "pluginStateRunning": "Работает",
   "pluginStateDisabled": "Остановлен",

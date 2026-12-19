@@ -115,10 +115,143 @@ void main() {
     expect(provider.installed.single.canUpdate, isFalse);
   });
 
+  /// Writes a plugin folder the user imported, the way `import` stages one.
+  Future<Directory> importFolder(
+    Directory root, {
+    required String version,
+    required String code,
+  }) async {
+    final source = Directory(p.join(root.path, 'import-$version'));
+    await source.create(recursive: true);
+    await File(p.join(source.path, 'plugin.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'schema': 1,
+        'id': id,
+        'name': 'Page',
+        'description': 'the user\'s own copy',
+        'version': version,
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'capabilities': <String>['storage'],
+      }),
+    );
+    await File(p.join(source.path, 'main.js')).writeAsString(code);
+    return source;
+  }
+
+  test(
+    'a folder import under a bundled id is not the package\'s copy',
+    () async {
+      // Same id, same version, the user's own bytes. The package must not claim
+      // it: their folder is not a stale sample, and replacing it would delete
+      // code the app never wrote.
+      final root = await Directory.systemTemp.createTemp(
+        'plugin_builtin_folder_',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalog = PluginCatalog(directory: root);
+      final source = await importFolder(
+        root,
+        version: '0.3.1',
+        code: 'var version = "mine";',
+      );
+      await catalog.install(source, source: 'folder');
+      await source.delete(recursive: true);
+
+      final provider = PluginProvider(
+        directoryLoader: () async => root,
+        assets: packaged,
+      );
+      addTearDown(provider.dispose);
+      await provider.refresh();
+
+      expect(
+        provider.installed.single.updateVersion,
+        isNull,
+        reason: 'the record says a folder wrote this copy, not the package',
+      );
+      expect(provider.installed.single.canUpdate, isFalse);
+    },
+  );
+
+  test('an imported newer version is never offered an older package', () async {
+    final root = await Directory.systemTemp.createTemp(
+      'plugin_builtin_downgrade_',
+    );
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final catalog = PluginCatalog(directory: root);
+    final source = await importFolder(
+      root,
+      version: '0.9.0',
+      code: 'var version = "newer";',
+    );
+    await catalog.install(source, source: 'folder');
+    await source.delete(recursive: true);
+
+    final provider = PluginProvider(
+      directoryLoader: () async => root,
+      assets: packaged,
+    );
+    addTearDown(provider.dispose);
+    await provider.refresh();
+
+    expect(
+      provider.installed.single.updateVersion,
+      isNull,
+      reason: '0.3.1 is not newer than 0.9.0, and the hash cannot make it so',
+    );
+  });
+
+  test(
+    'an update over a folder-imported copy keeps the bytes in .trash',
+    () async {
+      // The decision that actually saves the user's files. A copy the folder wrote
+      // is "unmodified" against its own record, so hashing alone said "ours to
+      // delete"; the previous record's source says otherwise.
+      final root = await Directory.systemTemp.createTemp(
+        'plugin_builtin_trash_',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalog = PluginCatalog(directory: root);
+      final mine = 'var version = "mine";';
+      final source = await importFolder(root, version: '0.3.1', code: mine);
+      await catalog.install(source, source: 'folder');
+      await source.delete(recursive: true);
+
+      final trash = await PluginCatalog(
+        directory: root,
+        assets: packaged,
+      ).updateBuiltin(id);
+      expect(
+        trash,
+        isNotNull,
+        reason: 'the imported copy is kept, not deleted',
+      );
+      expect(
+        await File(p.join(trash!.path, 'main.js')).readAsString(),
+        mine,
+        reason: 'the user\'s bytes are in .trash, byte for byte',
+      );
+      expect(
+        await File(p.join(root.path, id, 'main.js')).readAsString(),
+        entryPoint,
+      );
+    },
+  );
+
   test('a record written before the field existed claims no update', () async {
     // Older installs have no `bundledCodeHash`. They still compare by version,
     // which is what they always did — the fingerprint only adds a case, it does
-    // not turn every old record into an update.
+    // not turn every old record into an update. The disk copy differs from the
+    // package here on purpose: without the field, the hash comparison cannot
+    // speak, so the version gate is the one being exercised.
     final root = await Directory.systemTemp.createTemp(
       'plugin_builtin_legacy_',
     );
@@ -139,6 +272,9 @@ void main() {
         codeHash: record.codeHash,
       ),
     );
+    // The copy on disk no longer matches the package — but the record cannot
+    // say the package wrote it.
+    await File(p.join(dir.path, 'main.js')).writeAsString('var version = 1;');
 
     final provider = PluginProvider(
       directoryLoader: () async => root,

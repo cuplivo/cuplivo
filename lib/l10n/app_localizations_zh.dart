@@ -21768,6 +21768,14 @@ class AppLocalizationsZh extends AppLocalizations {
       '插件是实验性功能：它依赖的宿主接口会随 Cuplivo 版本变化，更新 Cuplivo 后插件可能需要一并更新才能继续使用。';
 
   @override
+  String get pluginAnchorCall => '工具调用';
+
+  @override
+  String pluginAnchorMessage(int index) {
+    return '第 $index 条消息';
+  }
+
+  @override
   String get pluginRetry => '重试';
 
   @override
@@ -43848,6 +43856,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get pluginsExperimentalNotice =>
       '插件是实验性功能：它依赖的宿主接口会随 Cuplivo 版本变化，更新 Cuplivo 后插件可能需要一并更新才能继续使用。';
+
+  @override
+  String get pluginAnchorCall => '工具调用';
+
+  @override
+  String pluginAnchorMessage(int index) {
+    return '第 $index 条消息';
+  }
 
   @override
   String get pluginRetry => '重试';
@@ -66060,6 +66076,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get pluginsExperimentalNotice =>
       '外掛是實驗性功能：它依賴的宿主介面會隨 Cuplivo 版本變化，更新 Cuplivo 後外掛可能需要一併更新才能繼續使用。';
+
+  @override
+  String get pluginAnchorCall => '工具呼叫';
+
+  @override
+  String pluginAnchorMessage(int index) {
+    return '第 $index 則訊息';
+  }
 
   @override
   String get pluginRetry => '重試';

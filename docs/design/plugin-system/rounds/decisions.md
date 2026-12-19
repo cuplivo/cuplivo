@@ -683,7 +683,7 @@ Hello from a plugin · drawn 2 times
   `IndexedStack` + `DesktopTab`，「切到设置」是一次 `setState`，`NavigatorObserver` 永远看不到。
   所以「看不看得见」有**两个输入、一个答案**：`DesktopSidePanelScope.onConversation =
   chatTab && !covered`。`covered` 仍是路由那一半（设置二级页、搜索、工作区仍是 `PageRoute`）；
-   `chatTab` 由 shell 报进度：`_selectTab`/通知/热键三处都走 `tabShowsConversation(tab)`（公开的
+  `chatTab` 由 shell 报进度：`_selectTab`/通知/热键三处都走 `tabShowsConversation(tab)`（公开的
   单一映射，测试按 `DesktopTab.values` 逐个走，新 tab 必须自己回答），面板不读 tab index。
   悬挂仍走同一条路：`setSuspended` → TickerMode 关 → 释放 `side-panel` 引用 **+ 撤回宿主的 panel claim
   （key 与 frame）**。后一步不能省：插件页不是侧栏里的 widget，而是宿主按 rect 画的原生视图，

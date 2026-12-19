@@ -20350,6 +20350,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => '工作区文件';
 
   @override
+  String get recycleBinKindSessionOutput => '对话输出';
+
+  @override
   String get recycleBinKindConfig => '配置';
 
   @override
@@ -20801,6 +20804,16 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '已保留 $count 个工作区文件夹（开关已关闭）';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count 个会话输出文件';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count 个会话输出文件未能写入';
   }
 
   @override
@@ -42550,6 +42563,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get recycleBinKindWorkspaceFile => '工作区文件';
 
   @override
+  String get recycleBinKindSessionOutput => '对话输出';
+
+  @override
   String get recycleBinKindConfig => '配置';
 
   @override
@@ -43001,6 +43017,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '已保留 $count 个工作区文件夹（开关已关闭）';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count 个会话输出文件';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count 个会话输出文件未能写入';
   }
 
   @override
@@ -64876,6 +64902,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recycleBinKindWorkspaceFile => '工作區檔案';
 
   @override
+  String get recycleBinKindSessionOutput => '對話輸出';
+
+  @override
   String get recycleBinKindConfig => '設定';
 
   @override
@@ -65327,6 +65356,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '已保留 $count 個工作區資料夾（開關已關閉）';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count 個工作階段輸出檔案';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count 個工作階段輸出檔案未能寫入';
   }
 
   @override

@@ -97,6 +97,51 @@ bool syncSessionStalled({
   required Duration window,
 }) => now.difference(lastActivityAt) > window;
 
+/// How long a stopped initiator round may take to unwind before it is written
+/// off.
+///
+/// The answering side needs no deadline: a cancel there ends the session in the
+/// call that marks it, so there is no half-finished session to reap. A round is
+/// the other half — it is the pair's single-flight lock until its own body
+/// returns, and the body is what removes it. A round stopped by the user, by the
+/// peer's hello or by the stall backstop normally returns within milliseconds;
+/// one waiting on a socket nobody closes is the case this window bounds. Past it
+/// the round is reaped and its progress entry released, so one unwinding request
+/// cannot hold the pair's lock for the rest of the launch.
+///
+/// Thirty seconds: longer than an apply inside one transaction needs to finish
+/// and short enough that the user's next attempt does not look hung. It is
+/// deliberately shorter than the idle window ([SyncEngine.kSessionIdleTtl]), so
+/// a cancel is never the slower of the two ways to end a session.
+const Duration kSyncCancelGrace = Duration(seconds: 30);
+
+/// Whether something stopped at [stoppedAt] has outlived [kSyncCancelGrace] at
+/// [now].
+///
+/// The reaper's own predicate rather than an inline comparison, so the boundary
+/// ("past the grace", not "at it") is pinned by a test and the constant stays in
+/// this file with the other bounds.
+bool syncCancelGraceExpired({
+  required DateTime stoppedAt,
+  required DateTime now,
+  Duration grace = kSyncCancelGrace,
+}) => now.difference(stoppedAt) > grace;
+
+/// How long a measured tunnel path stays on the peer card after a probe that
+/// could not measure it.
+///
+/// The path chip is a live reading, never persisted, and the tunnel can lose a
+/// single `discoPing` while it re-traverses NAT — the same reason the online dot
+/// forgives one ping miss. A chip that disappears on the first miss and returns
+/// on the next tick reads as "there is no path", which is a different and wrong
+/// statement. Past this window the reading is dropped: an old figure is not a
+/// current one either, and the card should say it does not know.
+///
+/// Forty-five seconds — a few presence ticks ([presenceRefreshInterval]), so a
+/// transient miss is invisible and a peer that has genuinely gone dark loses its
+/// chip inside a minute.
+const Duration kSyncPathReadingTtl = Duration(seconds: 45);
+
 /// How many blobs one push acknowledgement may ask the initiator to push
 /// (slice 24).
 ///
@@ -170,6 +215,21 @@ const int kMaxWorkspaceFiles = 2000;
 /// ten workspaces' worth is the largest table the drop rule is expected to
 /// represent.
 const int kMaxWorkspaceLedgerEntries = 10 * kMaxWorkspaceFiles;
+
+/// How many files one root's fetch step keeps in flight at once.
+///
+/// The walk used to await one file at a time, so the cost of a session was the
+/// tunnel's round trip rather than the bytes: 212 files over a 48 ms relay is
+/// ten seconds of pure latency before anything lands. The peer's read lane
+/// already answers concurrent requests, and each transfer here is one HTTP
+/// exchange plus one staging write, so a handful in flight hides that RTT
+/// without turning the walk into a burst.
+///
+/// Four, and deliberately a plain number: it is a per-device bound on staged
+/// bytes, not a relationship with another constant. Each in-flight transfer
+/// holds one staged file while it lands, and this runs on phones — four keeps
+/// the peak at four staging writes instead of a whole workspace's worth.
+const int kMaxFileTransfersInFlight = 4;
 
 // ---- one push's bytes ----
 

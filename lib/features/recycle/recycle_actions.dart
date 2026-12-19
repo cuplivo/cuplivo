@@ -255,6 +255,8 @@ class _RefreshTargets {
         business = true;
         skills = true;
       case RecycleEntryType.workspaceFile:
+      case RecycleEntryType.sessionOutput:
+        // A file on disk: nothing to reload, and the bin's list is what shows it.
         break;
     }
   }

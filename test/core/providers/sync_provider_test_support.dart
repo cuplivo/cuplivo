@@ -230,6 +230,11 @@ class SyncProviderHarness {
   /// store whose peer reads fail after a first successful refresh.
   final SyncStore Function(Directory directory)? storeFactory;
 
+  /// This harness's wall clock. The provider ages the path chip by it, so a test
+  /// can move time instead of waiting `kSyncPathReadingTtl` out; the read is late
+  /// enough that a test may replace it after `setUp`.
+  DateTime Function() now = DateTime.now;
+
   late final Directory dir;
   late final AppDatabase database;
   late final ChatDatabaseRepository repository;
@@ -267,6 +272,7 @@ class SyncProviderHarness {
       syncDirectory: syncDirectory ?? () async => dir,
       storeFactory: storeFactory,
       serviceFactory: (_) => service,
+      now: () => now(),
     );
     if (autoStart) await start();
   }

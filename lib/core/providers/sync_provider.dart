@@ -25,7 +25,8 @@ import '../services/sync/sync_session_log.dart';
 import '../services/sync/sync_store.dart';
 import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
-import '../services/sync/workspace_content_sync.dart';
+import '../services/sync/sync_file_plane.dart';
+import '../services/sync/sync_file_root_sources.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `busy`, `unreachable`,
@@ -253,6 +254,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     required Future<Directory> Function() syncDirectory,
     SyncListenerService Function(Directory directory)? serviceFactory,
     SyncStore Function(Directory directory)? storeFactory,
+    DateTime Function()? now,
   }) : // Public injection names intentionally omit the private-field prefix
        // (same convention as ChatService's own dependencies).
        // ignore: prefer_initializing_formals
@@ -270,7 +272,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
        // ignore: prefer_initializing_formals
        _syncDirectory = syncDirectory,
        _storeFactory = storeFactory ?? SyncStore.new,
-       _serviceFactory = serviceFactory ?? _createTailcatSyncService;
+       _serviceFactory = serviceFactory ?? _createTailcatSyncService,
+       _now = now ?? DateTime.now;
 
   final ChatService _chatService;
   final ChatDatabaseRepository _repository;
@@ -294,6 +297,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// and a test needs a store whose reads fail to prove that failure stays off
   /// the unhandled-error path ([refreshPeers]). Production is [SyncStore.new].
   final SyncStore Function(Directory) _storeFactory;
+
+  /// This provider's wall clock, read where an in-memory measurement has to be
+  /// aged: the path chip's TTL. Never for a record — those stamps come from the
+  /// write path. A parameter only so a test can move time instead of waiting
+  /// [kSyncPathReadingTtl] out; production never passes it.
+  final DateTime Function() _now;
 
   /// The listener lifecycle the engine serves on. Null before [start] and after
   /// [stop]: the transport lives exactly as long as the service, and the engine
@@ -347,7 +356,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// The workspace content plane: the panel's rows come from here (the index
   /// walk and the device-local switch), and the engine reads the same plane
   /// during a session.
-  WorkspaceContentSync? _workspaceContent;
+  SyncFilePlane? _workspaceContent;
+  SyncFilePlane? _sessionOutputsContent;
 
   /// Single-flight setup and single-flight listening, for the two reasons a
   /// caller may repeat either: a resume and a panel opening both repair a
@@ -434,6 +444,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// is the card's path chip (`Direct · 12 ms` / `Relay nyc · 48 ms`) and it is
   /// deliberately never written to the record: the path is a live fact about the
   /// tunnel, not a property of the pairing.
+  ///
+  /// An entry outlives a failed probe by [kSyncPathReadingTtl] and no longer:
+  /// [_filePresenceRound] keeps it through a miss and drops it once it is old.
   final Map<String, SyncPeerPath> _peerPaths = {};
 
   /// Peers a session has answered for. The dot prefers "a session talked to
@@ -576,10 +589,27 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       final store = await _ensureStore(directory: directory);
       await store.ensureDirectories();
       if (_disposed || generation != _generation) return;
-      _workspaceContent ??= WorkspaceContentSync(
-        businessRepository: _businessRepository,
+      _workspaceContent ??= SyncFilePlane(
+        source: WorkspaceFileRootSource(
+          businessRepository: _businessRepository,
+          store: store,
+          rootOf: AppDirectories.workspaceFilesDir,
+        ),
         store: store,
-        resolveRoot: AppDirectories.workspaceFilesDir,
+        recycle: _recycle,
+      );
+      // A conversation's outputs ride the same plane (#1160). The roots are its
+      // file sessions — the conversation itself, or a subagent's parent — and
+      // every one is resolved through a *local* conversation: a root id off the
+      // wire never becomes a path on its own.
+      _sessionOutputsContent ??= SyncFilePlane(
+        source: SessionOutputFileRootSource(
+          owners: _repository.syncFileSessionOwners,
+          owns: _repository.syncOwnsFileSession,
+          sessionsRoot: AppDirectories.getSessionsDirectory,
+          sessionRoot: AppDirectories.sessionDir,
+        ),
+        store: store,
         recycle: _recycle,
       );
       _service = _serviceFactory(directory);
@@ -763,6 +793,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final identity = _identity;
     final store = _store;
     final workspaceContent = _workspaceContent;
+    final sessionOutputs = _sessionOutputsContent;
     if (identity == null || store == null || workspaceContent == null) {
       throw StateError('sync is not set up');
     }
@@ -772,6 +803,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       dataPlane: await _dataPlaneFor(
         store: store,
         workspaceContent: workspaceContent,
+        sessionOutputs: sessionOutputs,
       ),
       transport: service.transport,
       // Session records: the log viewer's sync tab reads what this writes. Every
@@ -793,7 +825,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// two content planes whose roots only the app knows.
   Future<SyncDataPlane> _dataPlaneFor({
     required SyncStore store,
-    required WorkspaceContentSync workspaceContent,
+    required SyncFilePlane workspaceContent,
+    required SyncFilePlane? sessionOutputs,
   }) async {
     final recycle = _recycle;
     return SyncDataPlane(
@@ -819,9 +852,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           return entry != null;
         },
       ),
-      // Managed workspace folders ride as files (slice 18); the root resolver
-      // is the same one the workspace provider hands the tools.
-      workspaceContent: workspaceContent,
+      // Every file root this build has a plane for: the managed workspace
+      // folders (slice 18) and each conversation's outputs (#1160). The root
+      // resolvers are the same ones the workspace provider and the chat links
+      // use, so a file that lands here is one the app can open.
+      filePlanes: {
+        SyncFileRootKind.workspace: workspaceContent,
+        if (sessionOutputs != null)
+          SyncFileRootKind.sessionOutputs: sessionOutputs,
+      },
       // A skill record a peer deletes takes its body into the bin with it.
       recycle: recycle,
     );
@@ -1482,9 +1521,13 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// The tunnel's own path measurement. A failure clears the chip rather than
-  /// keeping an old figure: a path that could not be measured is not a current
-  /// path.
+  /// The tunnel's own path measurement, or null when this tick could not
+  /// measure it.
+  ///
+  /// A null is not a verdict: [_filePresenceRound] keeps the previous reading
+  /// while it is younger than [kSyncPathReadingTtl], because one lost
+  /// `discoPing` — a tunnel re-traversing NAT — is the same kind of event as one
+  /// lost ping, which the dot forgives too.
   Future<SyncPeerPath?> _probePeerPath(
     SyncEngine engine,
     SyncPeerRecord peer,
@@ -1495,7 +1538,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         isDirect: path.isDirect,
         latencyMs: path.latencyMs,
         relayRegion: path.relayRegion,
-        measuredAt: DateTime.now(),
+        measuredAt: _now(),
       );
     } catch (_) {
       return null;
@@ -1527,10 +1570,18 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
     }
     final path = probe.path;
-    if (path == null) {
-      _peerPaths.remove(deviceId);
-    } else {
+    if (path != null) {
       _peerPaths[deviceId] = path;
+    } else {
+      // A miss does not clear the chip on its own: the reading is still the last
+      // thing the tunnel said, and a chip that blinks away every few seconds
+      // reads as "no path" rather than "one lost measurement". It is dropped
+      // once it is older than [kSyncPathReadingTtl], which a later tick does.
+      final previous = _peerPaths[deviceId];
+      if (previous != null &&
+          _now().difference(previous.measuredAt) > kSyncPathReadingTtl) {
+        _peerPaths.remove(deviceId);
+      }
     }
   }
 
@@ -1817,9 +1868,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     // after the frame, so the start lands outside it (and unlike a post-frame
     // callback it does not need a frame, which the provider's own tests have no
     // way to produce).
-    scheduleMicrotask(ensureListening);
-    // The user is looking at the cards: this is the moment to measure them.
-    unawaited(refreshPresence());
+    //
+    // The user is looking at the cards, so the same microtask measures them —
+    // as the repair's *successor*, not its companion: a probe fired against a
+    // provider whose listener is still down measures nothing, and the panel then
+    // shows grey cards with only the next tick to fix them.
+    scheduleMicrotask(() async {
+      await ensureListening();
+      unawaited(refreshPresence());
+    });
     // And the moment to count the workspaces: the walk is a stat scan whose
     // result is only ever read by this panel.
     unawaited(refreshWorkspaceContent());
@@ -1890,6 +1947,12 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     SyncSessionReport report,
   ) {
     _fileSessionVerdict(peer.deviceId);
+    // The answering side started nothing, so the presence tick is its only other
+    // clock — and that is up to ten seconds of a peer card with no path chip
+    // right after a session that just crossed the very tunnel the chip
+    // describes. The session's end is the strongest moment to measure, so the
+    // probe is kicked here; the tick's own round keeps it fresh afterwards.
+    unawaited(refreshPresence());
     // A session this device answered moved files too, and nobody else will
     // re-count them.
     unawaited(refreshWorkspaceContent());

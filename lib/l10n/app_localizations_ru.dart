@@ -22108,6 +22108,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => 'Файл рабочей области';
 
   @override
+  String get recycleBinKindSessionOutput => 'Результат чата';
+
+  @override
   String get recycleBinKindConfig => 'Конфигурация';
 
   @override
@@ -22573,6 +22576,16 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return 'Сохранено папок (переключатель выкл.): $count';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count файлов вывода сеанса';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count файлов вывода сеанса не удалось применить';
   }
 
   @override

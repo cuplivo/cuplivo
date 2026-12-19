@@ -46,7 +46,8 @@ import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
-import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -71,7 +72,7 @@ class _RecordingPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     this.manifestCalls,
     this.registryLookups,
@@ -143,7 +144,7 @@ class _Side {
   late final SyncDeviceIdentity identity;
   late final SyncStore store;
   late final SkillDirectorySync skillDirectories;
-  late final WorkspaceContentSync workspaceContent;
+  late final SyncFilePlane workspaceContent;
   late final _RecordingPlane dataPlane;
   late SyncEngine engine;
   late String fakeAddress;
@@ -186,16 +187,19 @@ class _Side {
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = SyncStore(dir);
     skillDirectories = SkillDirectorySync(Directory('${dir.path}/skills'));
-    workspaceContent = WorkspaceContentSync(
-      businessRepository: businessRepository,
+    workspaceContent = SyncFilePlane(
+      source: WorkspaceFileRootSource(
+        businessRepository: businessRepository,
+        store: store,
+        // Each side owns its own tree: the production resolver would hand both
+        // peers in this process the same global directory.
+        rootOf: (workspaceId) async {
+          final folder = Directory('${dir.path}/workspaces/$workspaceId/files');
+          await folder.create(recursive: true);
+          return folder;
+        },
+      ),
       store: store,
-      // Each side owns its own tree: the production resolver would hand both
-      // peers in this process the same global directory.
-      resolveRoot: (workspaceId) async {
-        final folder = Directory('${dir.path}/workspaces/$workspaceId/files');
-        await folder.create(recursive: true);
-        return folder;
-      },
       maxFiles: kMaxWorkspaceFiles,
       maxLedgerEntries: kMaxWorkspaceLedgerEntries,
     );
@@ -205,7 +209,7 @@ class _Side {
       businessRepository: businessRepository,
       businessPreferences: businessPreferences,
       skillDirectories: skillDirectories,
-      workspaceContent: workspaceContent,
+      filePlanes: {SyncFileRootKind.workspace: workspaceContent},
       blobPathResolver: resolveBlob,
       manifestCalls: manifestCalls,
       registryLookups: registryLookups,

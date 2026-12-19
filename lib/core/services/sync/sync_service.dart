@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:libtailcat/libtailcat.dart';
 
 import 'sync_transport.dart';
+import 'tailcat_identity_store.dart';
 
 /// The listener lifecycle the sync provider drives, as an interface so a test
 /// can hand in a loopback stand-in without the native library.
@@ -104,8 +104,14 @@ class TailcatSyncService implements SyncListenerService {
     return transport;
   }
 
-  File get _identityFile =>
-      File('${directory.path}${Platform.pathSeparator}tailcat-identity.json');
+  File get _identityFile => _identityStore.file;
+
+  /// The fixed keys' one reader and writer (see [TailcatIdentityStore]): the
+  /// file is a device secret, so its mode and its atomic write belong in one
+  /// place rather than in this service.
+  late final TailcatIdentityStore _identityStore = TailcatIdentityStore(
+    directory,
+  );
 
   @override
   Future<bool> hasIdentity() => _identityFile.exists();
@@ -126,9 +132,9 @@ class TailcatSyncService implements SyncListenerService {
     _starting = true;
     _startError = null;
     _stopped = false;
-    _TailcatIdentity? identity;
+    TailcatIdentity? identity;
     try {
-      identity = await _loadOrCreateIdentity();
+      identity = await _identityStore.loadOrCreate();
       if (_stopped) return;
       // The identity's 256-bit WireGuard pre-shared key is mixed into the
       // handshake (Noise IKpsk2): that address-PSK layer is sync's
@@ -180,7 +186,7 @@ class TailcatSyncService implements SyncListenerService {
   /// or address it rejected. The device's own secrets are replaced with a
   /// placeholder; the type is kept so a bug report still says what kind of
   /// failure it was.
-  String _scrubError(Object error, _TailcatIdentity? identity) {
+  String _scrubError(Object error, TailcatIdentity? identity) {
     var text = redactSyncText(
       error is StateError ? error.message.toString() : error.toString(),
     );
@@ -281,70 +287,4 @@ class TailcatSyncService implements SyncListenerService {
       throw StateError(_startError!);
     }
   }
-
-  /// Loads the fixed keys, or mints them on a first run.
-  ///
-  /// A malformed file is not replaced: minting a new key is a new address, and
-  /// every peer record still names the old one. Reset key is the path that
-  /// rotates the identity and unpairs; this path fails closed so a corrupt file
-  /// cannot silently orphan every pairing.
-  Future<_TailcatIdentity> _loadOrCreateIdentity() async {
-    final file = _identityFile;
-    if (await file.exists()) {
-      try {
-        final decoded = jsonDecode(await file.readAsString());
-        if (decoded is Map) {
-          final privateKey = decoded['privateKey'];
-          final presharedKey = decoded['presharedKey'];
-          if (privateKey is String &&
-              privateKey.isNotEmpty &&
-              presharedKey is String &&
-              presharedKey.isNotEmpty) {
-            return _TailcatIdentity(
-              privateKey: privateKey,
-              presharedKey: presharedKey,
-            );
-          }
-        }
-      } catch (_) {
-        // Deliberately not the exception: a `FormatException` from
-        // `jsonDecode` carries the file text — the private key — as its source,
-        // and this log is not the place for it.
-      }
-      // A malformed identity cannot be repaired into the old address: the keys
-      // *are* the address. Minting a new one here would rotate the device
-      // silently while every peer record still names the old address, so the
-      // user would see pairings that can never be reached. Reset key is the
-      // explicit path, and it also unpairs.
-      throw StateError(
-        'the tailcat identity is unreadable; use Reset key to pair again',
-      );
-    }
-    final keys = TailcatKeys.generate();
-    final identity = _TailcatIdentity(
-      privateKey: keys.privateKey.reveal(),
-      presharedKey: keys.presharedKey.reveal(),
-    );
-    await directory.create(recursive: true);
-    final temporary = File('${file.path}.tmp');
-    await temporary.writeAsString(
-      jsonEncode({
-        'privateKey': identity.privateKey,
-        'presharedKey': identity.presharedKey,
-      }),
-      flush: true,
-    );
-    await temporary.rename(file.path);
-    return identity;
-  }
-}
-
-class _TailcatIdentity {
-  const _TailcatIdentity({
-    required this.privateKey,
-    required this.presharedKey,
-  });
-
-  final String privateKey;
-  final String presharedKey;
 }

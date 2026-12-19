@@ -23,6 +23,7 @@ import '../../../core/services/native_file_save.dart';
 import '../../../core/services/storage/attachment_file_lock.dart';
 import '../../../core/services/storage/storage_usage_service.dart';
 import '../../../core/services/storage/storage_attachment_usage.dart';
+import '../../../core/services/recycle/recycle_service.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
@@ -1611,7 +1612,13 @@ Future<void> _cleanSessionFiles(
     );
     if (!confirmed || !context.mounted) return;
 
-    final result = await StorageUsageService.clearOrphanSessionFiles();
+    RecycleService? recycle;
+    try {
+      recycle = Provider.of<RecycleService>(context, listen: false);
+    } catch (_) {}
+    final result = await StorageUsageService.clearOrphanSessionFiles(
+      recycle: recycle,
+    );
     if (!context.mounted) return;
     final partial = result.failedDirectories > 0;
     showAppSnackBar(

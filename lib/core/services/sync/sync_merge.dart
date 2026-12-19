@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'sync_limits.dart';
 import 'sync_models.dart';
+import 'workspace_path_key.dart';
 
 /// Pure, side-effect-free sync planning and merge rules (ADR-0003).
 ///
@@ -522,11 +523,31 @@ enum WorkspaceFileAction {
   bothDeleted,
 }
 
+/// One file's verdict, identified by its canonical path key.
+///
+/// [path] is the case-folded identity both peers plan over
+/// ([workspacePathKey]), never a spelling; [localPath] and [peerPath] are the
+/// spellings the two devices actually hold, because a read or a write still has
+/// to name a real file. A side that holds no file has no spelling.
 class WorkspaceFilePlan {
+  /// The canonical identity both ends agree on.
   final String path;
+
+  /// This device's on-disk spelling for [path], or null when it has no file.
+  final String? localPath;
+
+  /// The peer's advertised spelling for [path], or null when it advertised no
+  /// file.
+  final String? peerPath;
+
   final WorkspaceFileAction action;
 
-  const WorkspaceFilePlan(this.path, this.action);
+  const WorkspaceFilePlan(
+    this.path,
+    this.action, {
+    this.localPath,
+    this.peerPath,
+  });
 }
 
 /// Whether the peer's version of a file wins the deterministic conflict rule.
@@ -571,33 +592,120 @@ bool peerWorkspaceFileWins({
 /// stale baseline on both sides. What heals it is exactly this check — once the
 /// bytes have moved, both sides hold the same version and stop looking at the
 /// ledger at all.
+///
+/// [mine] and [peers] may key their maps by the spelling each side holds (the
+/// wire's table, a legacy ledger, a test) or already by the canonical key (the
+/// walk's index); either way the plan is computed over [workspacePathKey].
+/// [localSpellings] and [peerSpellings] supply the actual spelling when the map
+/// is canonical-keyed and the key alone would lose it.
 List<WorkspaceFilePlan> planWorkspaceContent({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
   required Map<String, SyncAgreedFile> baseline,
+  Map<String, String> localSpellings = const {},
+  Map<String, String> peerSpellings = const {},
   required String myDeviceId,
   required String peerDeviceId,
 }) {
-  final paths = <String>{...mine.keys, ...peers.keys, ...baseline.keys};
+  final local = _foldStamps(mine, localSpellings);
+  final remote = _foldStamps(peers, peerSpellings);
+  final prior = _foldAgreed(baseline, localSpellings);
+  final paths = <String>{
+    ...local.values.keys,
+    ...remote.values.keys,
+    ...prior.keys,
+  };
   final plans = <WorkspaceFilePlan>[];
   for (final path in paths) {
-    final local = mine[path];
-    final remote = peers[path];
-    final agreed = baseline[path];
+    final localStamp = local.values[path];
+    final remoteStamp = remote.values[path];
     plans.add(
       WorkspaceFilePlan(
         path,
         _planWorkspaceFile(
-          mine: local,
-          peers: remote,
-          agreed: agreed,
+          mine: localStamp,
+          peers: remoteStamp,
+          agreed: prior[path],
           myDeviceId: myDeviceId,
           peerDeviceId: peerDeviceId,
         ),
+        localPath: localStamp == null ? null : local.spellings[path],
+        peerPath: remoteStamp == null ? null : remote.spellings[path],
       ),
     );
   }
   return plans;
+}
+
+/// A stamp map folded onto canonical path keys, with each key's real spelling
+/// kept beside it.
+///
+/// Folding here rather than at each caller is what makes the decision table
+/// symmetric: the same file advertised as `c001.md` by one end and `C001.md` by
+/// the other is one entry, so "both sides hold it" is `none` instead of an
+/// offer racing a fetch. [spellings] is the caller's knowledge of the actual
+/// name when its map is already canonical (the index walk); without it each map
+/// key is taken to be the spelling (a wire table, a legacy ledger, a test).
+///
+/// A map holding two spellings of one key cannot reach a live plan — the peer's
+/// table is dropped at the parse boundary and an ambiguous local walk is not
+/// shared — but a hand-built one still folds deterministically: the caller's
+/// preferred spelling wins, else the lexicographically smaller one.
+({Map<String, WorkspaceFileStamp> values, Map<String, String> spellings})
+_foldStamps(
+  Map<String, WorkspaceFileStamp> raw,
+  Map<String, String> spellings,
+) {
+  final values = <String, WorkspaceFileStamp>{};
+  final kept = <String, String>{};
+  for (final entry in raw.entries) {
+    final key = workspacePathKey(entry.key);
+    final spelling = spellings[key] ?? entry.key;
+    final existing = kept[key];
+    if (existing != null &&
+        !_keepSpelling(spellings[key], spelling, existing)) {
+      continue;
+    }
+    values[key] = entry.value;
+    kept[key] = spelling;
+  }
+  return (values: values, spellings: kept);
+}
+
+/// The ledger folded onto canonical keys, preferring the spelling this device
+/// actually has.
+///
+/// A checkpoint written before the identity existed is keyed by the spelling of
+/// the day, and it can hold both spellings of one file (the two devices wrote
+/// from disks that disagreed). The local spelling is the one that names a file
+/// here, so its entry is the one to compare against; without one, the
+/// lexicographically smaller spelling wins so the choice never depends on map
+/// order.
+Map<String, SyncAgreedFile> _foldAgreed(
+  Map<String, SyncAgreedFile> raw,
+  Map<String, String> localSpellings,
+) {
+  final values = <String, SyncAgreedFile>{};
+  final kept = <String, String>{};
+  for (final entry in raw.entries) {
+    final key = workspacePathKey(entry.key);
+    final existing = kept[key];
+    if (existing != null &&
+        !_keepSpelling(localSpellings[key], entry.key, existing)) {
+      continue;
+    }
+    values[key] = entry.value;
+    kept[key] = entry.key;
+  }
+  return values;
+}
+
+/// Whether `candidate` should be the spelling kept for one canonical key, given
+/// the caller's `preferred` one and the `existing` spelling.
+bool _keepSpelling(String? preferred, String candidate, String existing) {
+  if (candidate == preferred) return true;
+  if (existing == preferred) return false;
+  return candidate.compareTo(existing) < 0;
 }
 
 WorkspaceFileAction _planWorkspaceFile({
@@ -671,22 +779,29 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
   required Map<String, WorkspaceFileStamp> landed,
   required Set<String> deleted,
 }) {
+  // Folded here too: the planner's paths are canonical, and a caller's maps may
+  // still be keyed by the spelling each side held (the wire's table, a legacy
+  // ledger). The ledger this writes is canonical, from now on.
+  final local = _foldStamps(mine, const {}).values;
+  final remote = _foldStamps(peers, const {}).values;
+  final agreed = _foldAgreed(baseline, const {});
+  final arrived = _foldStamps(landed, const {}).values;
   final next = <String, SyncAgreedFile>{};
   for (final item in plan) {
-    final prior = baseline[item.path];
+    final prior = agreed[item.path];
     switch (item.action) {
       case WorkspaceFileAction.none:
-        final local = mine[item.path];
-        final remote = peers[item.path];
-        if (local != null && remote != null) {
-          next[item.path] = SyncAgreedFile(local, remote);
+        final here = local[item.path];
+        final there = remote[item.path];
+        if (here != null && there != null) {
+          next[item.path] = SyncAgreedFile(here, there);
         }
       case WorkspaceFileAction.peerSends:
       case WorkspaceFileAction.peerWins:
-        final fetched = landed[item.path];
-        final remote = peers[item.path];
-        if (fetched != null && remote != null) {
-          next[item.path] = SyncAgreedFile(fetched, remote);
+        final fetched = arrived[item.path];
+        final there = remote[item.path];
+        if (fetched != null && there != null) {
+          next[item.path] = SyncAgreedFile(fetched, there);
         } else if (prior != null) {
           next[item.path] = prior;
         }

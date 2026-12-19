@@ -21,6 +21,7 @@ import '../network/request_logger.dart';
 import '../sync/sync_session_log.dart';
 import '../sandbox/rootfs_disk_usage.dart';
 import '../workspace/workspace_session_sync.dart';
+import '../recycle/recycle_service.dart';
 import 'storage_attachment_usage.dart';
 import 'storage_file_change_stamp.dart';
 import 'attachment_file_lock.dart';
@@ -1282,6 +1283,7 @@ abstract final class StorageUsageService {
   static Future<SessionCleanupResult> clearOrphanSessionFiles({
     Set<String> protectedPaths = const {},
     Future<Directory> Function()? sessionsDirectory,
+    RecycleService? recycle,
   }) => AttachmentFileLock.synchronized(
     () async => StorageAttachmentUsage.cleanSessions(
       includeOrphans: true,
@@ -1289,6 +1291,7 @@ abstract final class StorageUsageService {
           ? null
           : await sessionsDirectory(),
       protectedPaths: protectedPaths,
+      recycle: recycle,
     ),
   );
 

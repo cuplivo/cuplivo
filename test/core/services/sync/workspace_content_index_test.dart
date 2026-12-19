@@ -191,6 +191,58 @@ void main() {
     expect(index.incomplete, isFalse);
   });
 
+  group('path identity', () {
+    test(
+      'keys files by the case fold and keeps the spelling beside it',
+      () async {
+        await put('Bank/C001.md', 'x');
+
+        final index = indexWorkspaceContentSync(root.path);
+
+        expect(
+          index.files.keys,
+          ['bank/c001.md'],
+          reason:
+              'one file has one identity on both ends, whatever its spelling',
+        );
+        expect(
+          index.paths['bank/c001.md'],
+          'Bank/C001.md',
+          reason: 'the wire still names the file that is really on this disk',
+        );
+      },
+    );
+
+    test('two paths that fold to one key make the index incomplete', () async {
+      await put('A.md', 'upper');
+      // A folding volume cannot hold both, and then there is no collision to
+      // test: the second write lands on the first file. The assertion below is
+      // the control — the trigger is present only on a case-sensitive disk.
+      if (File(p.join(root.path, 'a.md')).existsSync()) {
+        markTestSkipped(
+          'this volume folds case, so A.md and a.md are one file',
+        );
+        return;
+      }
+      await put('a.md', 'lower');
+
+      final index = indexWorkspaceContentSync(root.path);
+
+      expect(
+        index.incomplete,
+        isTrue,
+        reason:
+            'a table naming one spelling would tell the peer the other file '
+            'was deleted',
+      );
+      expect(
+        index.files.length,
+        1,
+        reason: 'the two spellings are one identity, and neither is lost',
+      );
+    });
+  });
+
   group('isSafeWorkspaceRelativePath', () {
     test('accepts ordinary nested and non-ASCII names', () {
       for (final path in [

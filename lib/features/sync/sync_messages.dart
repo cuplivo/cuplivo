@@ -305,6 +305,8 @@ String syncReportMessage(AppLocalizations l10n, SyncSessionReport report) {
     workspaceFilesMissing: report.workspaceFilesMissing,
     workspaceFoldersKept: report.workspaceFoldersKept,
     workspacesOmitted: report.workspacesOmitted,
+    sessionFiles: report.sessionFiles,
+    sessionFilesMissing: report.sessionFilesMissing,
     clockSkewMs: report.clockSkewMs,
   );
 }
@@ -334,6 +336,8 @@ String _syncCountsMessage(
   int workspaceFilesMissing = 0,
   int workspaceFoldersKept = 0,
   int workspacesOmitted = 0,
+  int sessionFiles = 0,
+  int sessionFilesMissing = 0,
   int? clockSkewMs,
 }) {
   final parts = <String>[
@@ -376,6 +380,9 @@ String _syncCountsMessage(
       l10n.lanSyncReportWorkspaceMissing(workspaceFilesMissing),
     if (workspacesOmitted > 0)
       l10n.lanSyncReportWorkspacesOmitted(workspacesOmitted),
+    if (sessionFiles > 0) l10n.lanSyncReportSessionFiles(sessionFiles),
+    if (sessionFilesMissing > 0)
+      l10n.lanSyncReportSessionMissing(sessionFilesMissing),
     // The switch's one visible consequence after a peer-driven deletion: the row
     // is gone here too, and the folder stayed.
     if (workspaceFoldersKept > 0)

@@ -36,7 +36,8 @@ import 'package:Cuplivo/core/services/sync/sync_session_log.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
-import 'package:Cuplivo/core/services/sync/workspace_content_sync.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_plane.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
 import 'package:Cuplivo/features/home/controllers/chat_controller.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
@@ -88,7 +89,7 @@ class _NewerSchemaPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     super.blobPathResolver,
   });
 
@@ -108,7 +109,7 @@ class _MidPushWritePlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     super.blobPathResolver,
     required this.writeInto,
   });
@@ -141,7 +142,7 @@ class _VanishingBlobPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.vanish,
   });
@@ -182,7 +183,7 @@ class _FailApplyPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.counter,
     required this.conversationId,
@@ -229,7 +230,7 @@ class _MidApplyWritePlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.writeBeforeApply,
   });
@@ -271,7 +272,7 @@ class _EveryApplyWritePlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.writeBeforeApply,
   });
@@ -314,7 +315,7 @@ class _MidFetchPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.beforeFirstRead,
   });
@@ -343,7 +344,7 @@ class _WalkFramesPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.onFrame,
   });
@@ -351,17 +352,19 @@ class _WalkFramesPlane extends SyncDataPlane {
   final void Function(int done, int total) onFrame;
 
   @override
-  Future<WorkspaceContentOutcome> applyWorkspaceContent({
+  Future<SyncFileOutcome> applyFiles({
+    required SyncFileRootKind kind,
     required String myDeviceId,
     required String peerDeviceId,
-    required List<WorkspaceContentSnapshot> mine,
+    required List<SyncFileRootSnapshot> mine,
     required SyncWorkspaceFileTables peerTables,
     required Map<String, Map<String, SyncAgreedFile>> ledger,
     required bool allowDeletes,
-    WorkspaceFileFetcher? fetch,
+    SyncFileFetcher? fetch,
     bool Function()? cancelled,
     void Function(int done, int total, int bytes)? onProgress,
-  }) => super.applyWorkspaceContent(
+  }) => super.applyFiles(
+    kind: kind,
     myDeviceId: myDeviceId,
     peerDeviceId: peerDeviceId,
     mine: mine,
@@ -390,7 +393,7 @@ class _GateFirstManifestPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.gate,
   });
@@ -420,7 +423,7 @@ class _CraftedBlobPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.crafted,
   });
@@ -448,7 +451,7 @@ class _CrossReferencingPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.craft,
   });
@@ -488,7 +491,7 @@ class _CountingCheckpointPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
   });
 
@@ -518,7 +521,7 @@ class _LegacyPeerPlane extends SyncDataPlane {
     required super.businessRepository,
     super.businessPreferences,
     super.skillDirectories,
-    super.workspaceContent,
+    super.filePlanes,
     required super.blobPathResolver,
     required this.hides,
   });
@@ -806,7 +809,11 @@ class _Side {
   late final SyncDeviceIdentity identity;
   late final SyncStore store;
   late final SkillDirectorySync skillDirectories;
-  late final WorkspaceContentSync workspaceContent;
+  late final SyncFilePlane workspaceContent;
+
+  /// This side's conversation-outputs plane (#1160): each conversation's own
+  /// `sessions/<fileSessionId>/outputs`, resolved through this side's database.
+  late final SyncFilePlane sessionContent;
   late final SyncDataPlane dataPlane;
   late final SyncEngine engine;
 
@@ -887,6 +894,50 @@ class _Side {
       '${workspaceRoot(workspaceId).path}/${relPath.replaceAll('/', Platform.pathSeparator)}',
     );
     return await file.exists() ? file.readAsString() : null;
+  }
+
+  /// This side's sessions tree for one file session — the parent id for a
+  /// subagent that shares its parent's files.
+  Directory sessionRoot(String fileSessionId) =>
+      Directory('${dir.path}/sessions/$fileSessionId');
+
+  /// Puts one file in a conversation's outputs, the way a tool writes one.
+  Future<File> putSessionOutput(
+    String fileSessionId,
+    String relPath,
+    String content, {
+    int? mtimeMs,
+  }) async {
+    final file = File(
+      '${sessionRoot(fileSessionId).path}/outputs/'
+      '${relPath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content, flush: true);
+    if (mtimeMs != null) {
+      await file.setLastModified(DateTime.fromMillisecondsSinceEpoch(mtimeMs));
+    }
+    return file;
+  }
+
+  /// The content of one output file, or null when this side does not have it.
+  Future<String?> sessionOutputContent(
+    String fileSessionId,
+    String relPath,
+  ) async {
+    final file = File(
+      '${sessionRoot(fileSessionId).path}/outputs/'
+      '${relPath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    return await file.exists() ? file.readAsString() : null;
+  }
+
+  Future<void> removeSessionOutput(String fileSessionId, String relPath) async {
+    final file = File(
+      '${sessionRoot(fileSessionId).path}/outputs/'
+      '${relPath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    if (await file.exists()) await file.delete();
   }
 
   Future<void> removeWorkspaceFile(String workspaceId, String relPath) async {
@@ -974,6 +1025,10 @@ class _Side {
         store: RecycleStore(
           directory: () async => Directory('${dir.path}/bin'),
         ),
+        // This side's own sessions tree: the production resolver would hand both
+        // peers in this process the same global directory.
+        sessionOutputsRoot: (sessionId) async =>
+            Directory('${dir.path}/sessions/$sessionId/outputs'),
       );
     }
     repository = ChatDatabaseRepository(database, recycle: recycle);
@@ -986,18 +1041,44 @@ class _Side {
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = SyncStore(dir);
     skillDirectories = SkillDirectorySync(skillsRoot);
-    workspaceContent = WorkspaceContentSync(
-      businessRepository: businessRepository,
+    workspaceContent = SyncFilePlane(
+      source: WorkspaceFileRootSource(
+        businessRepository: businessRepository,
+        store: store,
+        // Each side owns its own tree: the production resolver would hand both
+        // peers in this process the same global directory.
+        rootOf: (workspaceId) async {
+          final root = workspaceRoot(workspaceId);
+          await root.create(recursive: true);
+          return root;
+        },
+      ),
       store: store,
-      // Each side owns its own tree: the production resolver would hand both
-      // peers in this process the same global directory.
-      resolveRoot: (workspaceId) async {
-        final root = workspaceRoot(workspaceId);
-        await root.create(recursive: true);
-        return root;
-      },
       maxFiles: workspaceMaxFiles,
       maxLedgerEntries: workspaceMaxLedgerEntries,
+    );
+    sessionContent = SyncFilePlane(
+      source: SessionOutputFileRootSource(
+        owners: repository.syncFileSessionOwners,
+        owns: repository.syncOwnsFileSession,
+        // Each side owns its own sessions tree, the way each owns its
+        // workspaces tree: the production resolver would hand both peers in
+        // this process the same global directory.
+        sessionsRoot: () async {
+          final tree = Directory('${dir.path}/sessions');
+          await tree.create(recursive: true);
+          return tree;
+        },
+        sessionRoot: (fileSessionId) async {
+          final session = Directory('${dir.path}/sessions/$fileSessionId');
+          await session.create(recursive: true);
+          await Directory('${session.path}/outputs').create(recursive: true);
+          return session;
+        },
+      ),
+      store: store,
+      maxFiles: workspaceMaxFiles,
+      recycle: recycle,
     );
     dataPlane = newerSchema
         ? _NewerSchemaPlane(
@@ -1006,7 +1087,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
           )
         : midPushWrite != null
@@ -1016,7 +1100,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             writeInto: midPushWrite,
           )
@@ -1027,7 +1114,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             vanish: vanishBlob,
           )
@@ -1038,7 +1128,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
@@ -1049,7 +1142,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWriteEvery,
           )
@@ -1060,7 +1156,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             beforeFirstRead: midFetchRead,
           )
@@ -1071,7 +1170,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             onFrame: midWalkFrame,
           )
@@ -1082,7 +1184,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             gate: firstManifestGate,
           )
@@ -1093,7 +1198,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             crafted: craftedBlobs,
           )
@@ -1104,7 +1212,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             craft: craftedRows,
           )
@@ -1115,7 +1226,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             counter: failApply,
             conversationId: failApplyConversation!,
@@ -1127,7 +1241,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
           )
         : legacyPeerKeys.isNotEmpty
@@ -1137,7 +1254,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
             hides: legacyPeerKeys,
           )
@@ -1147,7 +1267,10 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            workspaceContent: workspaceContent,
+            filePlanes: {
+              SyncFileRootKind.workspace: workspaceContent,
+              SyncFileRootKind.sessionOutputs: sessionContent,
+            },
             blobPathResolver: resolveBlob,
           );
     engine = SyncEngine(
@@ -1356,6 +1479,7 @@ Future<void> _seedConversation(
   _Side side, {
   required String id,
   required List<String> contents,
+  Map<String, dynamic> extras = const {},
 }) async {
   final messages = [
     for (final (index, content) in contents.indexed)
@@ -1371,6 +1495,7 @@ Future<void> _seedConversation(
       Conversation(
         id: id,
         title: id,
+        extras: extras,
       ).copyWith(messageIds: [for (final message in messages) message.id]),
     ],
     messages: [
@@ -1673,7 +1798,7 @@ void main() {
     expect(await a.store.findPeer(b.identity.deviceId), isNotNull);
   });
 
-  test('five wrong PINs close the pairing window', () async {
+  test('five wrong PINs close the pairing window, and a retry waits', () async {
     final a = _Side('a');
     final b = _Side('b');
     await a.start(root);
@@ -1682,21 +1807,84 @@ void main() {
 
     final pin = b.engine.openPairing();
     final wrong = pin == '000000' ? '111111' : '000000';
-    for (var attempt = 0; attempt < 5; attempt++) {
-      await expectLater(
-        pairSides(a, b, pin: wrong),
-        throwsA(isA<SyncClientException>()),
+    matcher() => throwsA(
+      isA<SyncClientException>().having(
+        (error) => error.message,
+        'message',
+        'invalid_pin',
+      ),
+    );
+    Future<void> dialWrong() =>
+        expectLater(pairSides(a, b, pin: wrong), matcher());
+
+    // Guess 1: counted, and it opens the throttle.
+    await dialWrong();
+    expect(b.engine.isPairingOpen, isTrue);
+    expect(
+      b.engine.isPairingThrottled,
+      isTrue,
+      reason: 'a wrong PIN costs the next attempt a delay',
+    );
+
+    // An immediate retry is refused by the throttle, and refused with the same
+    // 403 `invalid_pin` a wrong guess gets: the wire protocol does not grow a
+    // "too fast" code, because that would tell a guesser when it was being
+    // slowed down.
+    await dialWrong();
+    expect(b.engine.isPairingOpen, isTrue);
+    expect(
+      b.engine.isPairingThrottled,
+      isTrue,
+      reason: 'a refused retry does not spend the delay it ran into',
+    );
+
+    // A throttled attempt is not a guess: the window closes on the five that
+    // were. If the refused retry above had counted, this loop would reach five
+    // failures in four dials — so the count is what proves it did not.
+    var guesses = 1;
+    final waited = Stopwatch()..start();
+    while (b.engine.isPairingOpen) {
+      await waitUntil(
+        () async => !b.engine.isPairingThrottled,
+        what: 'the pairing throttle to expire after $guesses wrong guesses',
       );
-      expect(
-        b.engine.isPairingOpen,
-        attempt < 4,
-        reason: 'attempt ${attempt + 1}',
-      );
+      await dialWrong();
+      guesses++;
     }
-    // A fresh window resets the counter and mints a new PIN.
+    waited.stop();
+
+    expect(guesses, 5, reason: 'five wrong guesses are still what closes it');
+    // The four gaps this loop actually had to wait for are 500, 1000, 1500 and
+    // 2000 ms: the window cannot close sooner than that if the throttle exists.
+    expect(
+      waited.elapsed,
+      greaterThanOrEqualTo(const Duration(seconds: 4)),
+      reason: 'the throttle is a real delay, not a counter',
+    );
+    expect(b.engine.isPairingThrottled, isFalse);
+
+    // The sixth attempt still fails: the window is closed, so there is no PIN
+    // left to guess and the answer is the same refusal.
+    await dialWrong();
+    expect(b.engine.isPairingOpen, isFalse);
+
+    // A fresh window resets the counter, the throttle and mints a new PIN.
     final reopened = b.engine.openPairing();
+    expect(b.engine.isPairingThrottled, isFalse);
     await pairSides(a, b, pin: reopened);
     expect(await a.peer(b), isNotNull);
+  });
+
+  test('the pairing retry delay grows 500 ms per wrong guess, capped', () {
+    // The rule, apart from the clock: one wrong PIN costs half a second, every
+    // further one adds the same again, and the fifth closes the window (which
+    // is why the cap cannot bind in practice — it is here so raising that
+    // tolerance cannot turn a retry after a typo into an unbounded stall).
+    expect(SyncEngine.pairingRetryDelay(1), const Duration(milliseconds: 500));
+    expect(SyncEngine.pairingRetryDelay(2), const Duration(seconds: 1));
+    expect(SyncEngine.pairingRetryDelay(5), const Duration(milliseconds: 2500));
+    expect(SyncEngine.pairingRetryDelay(10), const Duration(seconds: 5));
+    expect(SyncEngine.pairingRetryDelay(1000), const Duration(seconds: 5));
   });
 
   test(
@@ -5131,6 +5319,40 @@ void main() {
     );
   });
 
+  test(
+    'a 14 peer is accepted and its session table travels on the batch',
+    () async {
+      final (a, b) = await pair();
+      // The hello is the session's opening: a 14 peer is spoken to, and the
+      // session-output table rides the batch that carries the file faces — the
+      // hello itself carries none, so there is one reader of the table and one
+      // place that sizes it.
+      expect(
+        await a.engine.handleHello(
+          b.identity.deviceId,
+          b.hello(),
+          admission: a.gate(),
+        ),
+        isA<SyncHello>(),
+        reason: 'a 14 hello is accepted',
+      );
+      final batch = SyncDeltaBatch(
+        const <SyncSubtreePayload>[],
+        sessionFiles: const {
+          'conv-1': {
+            'outputs/x.txt': WorkspaceFileStamp(size: 7, mtimeMs: 1000000),
+          },
+        },
+      );
+      final decoded = SyncDeltaBatch.decodeJson(batch.encodeJson());
+      expect(
+        decoded.sessionFiles['conv-1']?['outputs/x.txt']!.size,
+        7,
+        reason: 'the table survives the batch it is carried in',
+      );
+    },
+  );
+
   test('the symmetric version gate refuses a newer peer', () async {
     // Initiator half: our own hello is accepted, their newer schema is not.
     final (a, newer) = await pair(newerSchema: true);
@@ -5152,6 +5374,20 @@ void main() {
       expect(unknownProtocol, isA<SyncHelloRefusal>());
       expect(
         (unknownProtocol as SyncHelloRefusal).reason,
+        SyncRefusalReason.protocolUnknown,
+      );
+
+      // The shipped predecessor, not a made-up number: a 13 build speaks the
+      // same rows but no session-output tables, so it would silently never move
+      // a conversation's outputs while both cards claimed success.
+      final predecessor = await a.engine.handleHello(
+        b.identity.deviceId,
+        b.hello(protocolVersion: 13),
+        admission: a.gate(),
+      );
+      expect(predecessor, isA<SyncHelloRefusal>());
+      expect(
+        (predecessor as SyncHelloRefusal).reason,
         SyncRefusalReason.protocolUnknown,
       );
 
@@ -5780,7 +6016,7 @@ void main() {
     expect(
       await a.workspaceContent.serve(
         peerDeviceId: b.identity.deviceId,
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNull,
@@ -5794,7 +6030,7 @@ void main() {
     expect(
       await b.workspaceContent.serve(
         peerDeviceId: a.identity.deviceId,
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNotNull,
@@ -5811,7 +6047,7 @@ void main() {
     expect(
       await b.workspaceContent.serve(
         peerDeviceId: a.identity.deviceId,
-        workspaceId: 'w1',
+        rootId: 'w1',
         relPath: 'a.txt',
       ),
       isNull,
@@ -5945,6 +6181,167 @@ void main() {
   );
 
   test(
+    'a file the peer spells differently by case converges in one round',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(b, id: 'w1', kind: 'managed');
+      // B holds the file under its real name on this disk.
+      await b.putWorkspaceFile('w1', 'bank/c001.md', 'mine', mtimeMs: 1000000);
+      const advertised = WorkspaceFileStamp(size: 6, mtimeMs: 2000000);
+
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      // A's own walk cannot produce a case variant on Windows — the filesystem is
+      // one file there — so the peer's table is injected, which is exactly the
+      // wire shape a case-sensitive peer sends: the same file under the other
+      // spelling. Before #1161 this planned two files, B's fetch landed under
+      // `bank/C001.md` beside the real one (or the guard refused it every round).
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          workspaceFiles: {
+            'w1': {'bank/C001.md': advertised},
+          },
+        ),
+        admission: b.gate(),
+      );
+      expect(
+        ack.fileRequests.single.relPath,
+        'bank/C001.md',
+        reason: 'the ask names the peer\'s real file, not the folded key',
+      );
+      expect(
+        ack.fileRequests.single.stamp,
+        advertised,
+        reason: 'the version asked for is the version advertised',
+      );
+
+      // B has no way back to A in this harness, so the fetch cannot happen: the
+      // push is the one direction the bytes can travel, exactly as for a peer
+      // whose tunnel is up only from the other side.
+      expect(
+        await b.engine.handlePutFile(
+          a.identity.deviceId,
+          SyncFileRootKind.workspace,
+          'w1',
+          'bank/C001.md',
+          size: 6,
+          body: Stream.value(utf8.encode('theirs')),
+          admission: b.gate(),
+        ),
+        isTrue,
+        reason: 'the requested version is the one the push is allowed to write',
+      );
+
+      expect(await b.workspaceFileContent('w1', 'bank/c001.md'), 'theirs');
+      expect(
+        Directory('${b.workspaceRoot('w1').path}${Platform.pathSeparator}bank')
+            .listSync()
+            .map((entity) => entity.path.split(Platform.pathSeparator).last),
+        ['c001.md'],
+        reason:
+            'the file keeps the name it had: the landing is not a case-only '
+            'rename, and no second file appears beside it',
+      );
+      // The responder writes its report (and finalises the ledger) at its fetch
+      // beat; without that terminal beat there is no report to read, and the
+      // landing above is already complete either way.
+      await b.engine.handleFetchSubtrees(
+        a.identity.deviceId,
+        const SyncFetchRequest(),
+        admission: b.gate(),
+      );
+      final responder = (await b.peer(a)).lastReport!;
+      expect(responder.workspaceFiles, 1);
+      expect(responder.workspaceFilesMissing, 0);
+    },
+  );
+
+  test(
+    'a case-variant push is judged against the stored baseline, not mtime',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(b, id: 'w1', kind: 'managed');
+      // B's copy is *newer* than the version A advertises. The checkpoint says
+      // the two sides last agreed on exactly B's bytes, so the peer's change is
+      // the one to adopt — but only if the landing guard can find that entry.
+      // The checkpoint is keyed canonically and the push is spelled the peer's
+      // way; a raw lookup misses, the guard falls back to mtime, and the newer
+      // local copy rejects a landing the plan asked for.
+      await b.putWorkspaceFile('w1', 'c001.md', 'local', mtimeMs: 3000000);
+      final walked = await b.workspaceContent.snapshots();
+      final mine = walked.single.index.files['c001.md']!;
+      const baselinePeer = WorkspaceFileStamp(size: 4, mtimeMs: 1000000);
+      const advertised = WorkspaceFileStamp(size: 6, mtimeMs: 2000000);
+      // What this build writes: one entry, under the canonical identity.
+      await b.store.saveCheckpoint(
+        a.identity.deviceId,
+        SyncCheckpoint(
+          const {},
+          workspaceFiles: {
+            'w1': {'c001.md': SyncAgreedFile(mine, baselinePeer)},
+          },
+        ),
+      );
+
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          workspaceFiles: {
+            'w1': {'C001.md': advertised},
+          },
+        ),
+        admission: b.gate(),
+      );
+      expect(
+        ack.fileRequests.single.relPath,
+        'C001.md',
+        reason: 'the ask names the peer\'s real file',
+      );
+
+      expect(
+        await b.engine.handlePutFile(
+          a.identity.deviceId,
+          SyncFileRootKind.workspace,
+          'w1',
+          'C001.md',
+          size: 6,
+          body: Stream.value(utf8.encode('theirs')),
+          admission: b.gate(),
+        ),
+        isTrue,
+        reason:
+            'the stored pair says the peer changed the file; an mtime-only '
+            'comparison would refuse the landing',
+      );
+      expect(await b.workspaceFileContent('w1', 'c001.md'), 'theirs');
+      expect(
+        Directory('${b.workspaceRoot('w1').path}${Platform.pathSeparator}')
+            .listSync()
+            .map((entity) => entity.path.split(Platform.pathSeparator).last),
+        ['c001.md'],
+        reason: 'the landing keeps the name the file already had',
+      );
+    },
+  );
+
+  test(
     'a pushed file is written only for the version the session asked for',
     () async {
       final (a, b) = await pair();
@@ -5974,14 +6371,15 @@ void main() {
         ),
         admission: b.gate(),
       );
-      expect(ack.workspaceRequests, hasLength(1));
-      expect(ack.workspaceRequests.single.workspaceId, 'w1');
-      expect(ack.workspaceRequests.single.relPath, 'a.txt');
-      expect(ack.workspaceRequests.single.stamp, stamp);
+      expect(ack.fileRequests, hasLength(1));
+      expect(ack.fileRequests.single.rootId, 'w1');
+      expect(ack.fileRequests.single.relPath, 'a.txt');
+      expect(ack.fileRequests.single.stamp, stamp);
 
       Future<bool> push(String relPath, int size, String body) =>
-          b.engine.handlePutWorkspaceFile(
+          b.engine.handlePutFile(
             a.identity.deviceId,
+            SyncFileRootKind.workspace,
             'w1',
             relPath,
             size: size,
@@ -6004,8 +6402,9 @@ void main() {
       // workspace must not happen, and the request set must stay intact.
       Object? cancelled;
       try {
-        await b.engine.handlePutWorkspaceFile(
+        await b.engine.handlePutFile(
           a.identity.deviceId,
+          SyncFileRootKind.workspace,
           'w1',
           'a.txt',
           size: 2,
@@ -6087,7 +6486,7 @@ void main() {
         ),
         admission: b.gate(),
       );
-      expect(ack.workspaceRequests, hasLength(2));
+      expect(ack.fileRequests, hasLength(2));
 
       // The first file's body is still arriving when more than the idle window
       // passes and this device runs one of its own rounds. A put that is merely
@@ -6095,8 +6494,9 @@ void main() {
       // the second file had no session to land on, and the fetch beat that
       // finalises the ledger failed with `sessionMissing`.
       final body = StreamController<List<int>>();
-      final firstPut = b.engine.handlePutWorkspaceFile(
+      final firstPut = b.engine.handlePutFile(
         a.identity.deviceId,
+        SyncFileRootKind.workspace,
         'w1',
         'a.txt',
         size: 2,
@@ -6120,8 +6520,9 @@ void main() {
       // Same session, so the second file still has its authorization and the
       // fetch beat can finalise the ledger.
       expect(
-        await b.engine.handlePutWorkspaceFile(
+        await b.engine.handlePutFile(
           a.identity.deviceId,
+          SyncFileRootKind.workspace,
           'w1',
           'b.txt',
           size: 2,
@@ -6144,6 +6545,208 @@ void main() {
       expect(await b.workspaceFileContent('w1', 'b.txt'), 'bb');
     },
   );
+
+  // ---- conversation outputs (#1160) ----
+
+  group('conversation outputs', () {
+    test('a peer’s outputs reach this device, and settle', () async {
+      final (a, b) = await pair();
+      await _seedConversation(b, id: 'conv-1', contents: ['hi']);
+      await b.putSessionOutput('conv-1', 'x.txt', 'made', mtimeMs: 1000000);
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        await a.sessionOutputContent('conv-1', 'x.txt'),
+        'made',
+        reason: 'the file arrives under sessions/<fileSessionId>/outputs',
+      );
+      expect(report.sessionFiles, 1);
+      expect(report.summary, contains('session files 1'));
+
+      // The ledger advanced on the side that landed the file, so the next round
+      // is a `none`: no re-offer and no second transfer.
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.success, isTrue, reason: settled.summary);
+      expect(settled.sessionFiles, 0);
+      expect(settled.summary, isNot(contains('session files')));
+      final ledger = (await a.store.loadCheckpoint(
+        b.identity.deviceId,
+      )).sessionFiles;
+      expect(ledger.keys, ['conv-1']);
+      expect(ledger['conv-1']!['x.txt']!.mine.size, 4);
+      expect(ledger['conv-1']!['x.txt']!.peer.size, 4);
+    });
+
+    test('a file the peer deleted is deleted here once both agreed', () async {
+      final (a, b) = await pair();
+      await _seedConversation(a, id: 'conv-1', contents: ['hi']);
+      await a.putSessionOutput('conv-1', 'x.txt', 'made', mtimeMs: 1000000);
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'made');
+
+      // A settling round is what puts the agreement on *both* ledgers: the
+      // sender never advances its own entry, and without that entry a root the
+      // user empties would vanish from the table instead of being reported
+      // empty — which the peer reads as "no opinion" and never deletes from.
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.sessionFiles, 0, reason: settled.summary);
+
+      await a.removeSessionOutput('conv-1', 'x.txt');
+      final report = await b.engine.syncWithPeer(await b.peer(a));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(
+        await b.sessionOutputContent('conv-1', 'x.txt'),
+        isNull,
+        reason: 'the empty table plus the agreed ledger is a deletion',
+      );
+      expect(await a.sessionOutputContent('conv-1', 'x.txt'), isNull);
+      expect(report.sessionFilesMissing, 0);
+    });
+
+    test(
+      'both devices edited one output: the newer version wins on both',
+      () async {
+        final a = _Side('a', withRecycle: true);
+        final b = _Side('b');
+        await a.start(root);
+        await b.start(root);
+        sides.addAll([a, b]);
+        await pairSides(a, b);
+
+        await _seedConversation(a, id: 'conv-1', contents: ['hi']);
+        await a.putSessionOutput('conv-1', 'x.txt', 'base', mtimeMs: 1000000);
+        await a.engine.syncWithPeer(await a.peer(b));
+        expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'base');
+        expect((await a.engine.syncWithPeer(await a.peer(b))).sessionFiles, 0);
+
+        await a.putSessionOutput('conv-1', 'x.txt', 'from a', mtimeMs: 2000000);
+        await b.putSessionOutput(
+          'conv-1',
+          'x.txt',
+          'from b!!',
+          mtimeMs: 3000000,
+        );
+
+        final report = await a.engine.syncWithPeer(await a.peer(b));
+
+        expect(report.success, isTrue, reason: report.summary);
+        expect(await a.sessionOutputContent('conv-1', 'x.txt'), 'from b!!');
+        expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'from b!!');
+        expect(
+          report.sessionFiles,
+          1,
+          reason: 'the peer’s version landed here',
+        );
+        // The losing edit is staged, not deleted: the bin has a second kind now,
+        // keyed by the file session, so a replaced output has a way back like a
+        // replaced workspace file does.
+        await a.recycle!.settle();
+        final staged = (await a.recycle!.list()).single;
+        expect(staged.type, RecycleEntryType.sessionOutput);
+        expect(staged.sessionId, 'conv-1');
+        expect(staged.relPath, 'x.txt');
+        expect(staged.reason, RecycleReason.overwritten);
+        expect(staged.origin, RecycleOrigin.remote);
+        expect(
+          await (await a.recycle!.bodyFile(staged))!.readAsString(),
+          'from a',
+          reason: 'the version the peer replaced is the one the bin keeps',
+        );
+
+        final settled = await a.engine.syncWithPeer(await a.peer(b));
+        expect(settled.sessionFiles, 0, reason: settled.summary);
+
+        // And it comes back: a restore is a fresh local write that beats the
+        // version it lost to, and the winner goes into the bin in turn.
+        expect(
+          await a.recycle!.restore(staged),
+          RecycleRestoreOutcome.restored,
+        );
+        expect(await a.sessionOutputContent('conv-1', 'x.txt'), 'from a');
+        final displaced = (await a.recycle!.list()).single;
+        expect(displaced.type, RecycleEntryType.sessionOutput);
+        expect(
+          await (await a.recycle!.bodyFile(displaced))!.readAsString(),
+          'from b!!',
+        );
+      },
+    );
+
+    test('a subagent that shares its parent’s files is one root', () async {
+      final (a, b) = await pair();
+      await _seedConversation(b, id: 'parent-1', contents: ['parent']);
+      await _seedConversation(
+        b,
+        id: 'child-1',
+        contents: ['child'],
+        extras: const {
+          'subagent': {'shareParentFiles': true, 'parent': 'parent-1'},
+        },
+      );
+      await b.putSessionOutput('parent-1', 'x.txt', 'made', mtimeMs: 1000000);
+
+      final advertised = b.sessionContent.tablesOf(
+        await b.sessionContent.snapshots(),
+      );
+      expect(advertised.tables.keys, [
+        'parent-1',
+      ], reason: 'one file session, one table — not one per conversation');
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await a.sessionOutputContent('parent-1', 'x.txt'), 'made');
+      expect(await a.sessionOutputContent('child-1', 'x.txt'), isNull);
+      final ledger = (await a.store.loadCheckpoint(
+        b.identity.deviceId,
+      )).sessionFiles;
+      expect(ledger.keys, ['parent-1']);
+    });
+
+    test('a crafted root id from the wire lands nothing', () async {
+      final (a, b) = await pair();
+      // A root the peer names and this device has no conversation for — the
+      // shape a hostile or broken peer produces. Nothing may be created: the id
+      // never becomes a path, and the acknowledgement asks for nothing.
+      const stamp = WorkspaceFileStamp(size: 4, mtimeMs: 1);
+      expect(
+        await b.engine.handleHello(
+          a.identity.deviceId,
+          a.hello(),
+          admission: b.gate(),
+        ),
+        isA<SyncHello>(),
+      );
+      final ack = await b.engine.handleApplySubtrees(
+        a.identity.deviceId,
+        const SyncDeltaBatch(
+          <SyncSubtreePayload>[],
+          sessionFiles: {
+            '../escape': {'x.txt': stamp},
+            '/absolute': {'x.txt': stamp},
+            'no-such-conversation': {'x.txt': stamp},
+          },
+        ),
+        admission: b.gate(),
+      );
+
+      expect(ack.applied, 0);
+      expect(
+        ack.fileRequests,
+        isEmpty,
+        reason: 'nothing was planned, so nothing can be pushed',
+      );
+      for (final directory in [
+        Directory('${b.dir.path}/escape'),
+        Directory('${b.dir.path}/sessions/no-such-conversation'),
+      ]) {
+        expect(directory.existsSync(), isFalse, reason: directory.path);
+      }
+    });
+  });
 
   test('a responder keeps the address the pairing request carried', () async {
     final (a, b) = await pair();
@@ -6419,7 +7022,7 @@ void main() {
       batch,
       admission: b.gate(),
     );
-    expect(first.workspaceRequests, isEmpty);
+    expect(first.fileRequests, isEmpty);
 
     // The session's next page is another push beat, not a refused replay.
     final second = await b.engine.handleApplySubtrees(
@@ -6427,7 +7030,7 @@ void main() {
       batch,
       admission: b.gate(),
     );
-    expect(second.workspaceRequests, isEmpty);
+    expect(second.fileRequests, isEmpty);
 
     // The fetch beat still belongs to the session those pushes opened.
     await b.engine.handleFetchSubtrees(
@@ -8035,143 +8638,257 @@ void main() {
     },
   );
 
-  test('the called side can cancel, says "cancelling" while its beat finishes, '
-      'and both ends report a cancellation', () async {
-    final gate = Completer<void>();
-    final insideBeat = Completer<void>();
-    final a = _Side('a');
-    final b = _Side('b');
-    await a.start(root);
-    await b.start(
-      root,
-      midApplyWrite: (conversationId) {
-        if (!insideBeat.isCompleted) insideBeat.complete();
-        return gate.future;
-      },
-    );
-    sides.addAll([a, b]);
-    await pairSides(a, b);
-    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
-
-    final round = a.engine.syncWithPeer(await a.peer(b));
-    await insideBeat.future;
-    expect(
-      b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
-      isFalse,
-      reason: 'the beat is running normally before the user stops it',
-    );
-
-    expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
-    final cancelling = b.engine.sessionProgress[a.identity.deviceId];
-    expect(cancelling, isNotNull);
-    expect(
-      cancelling!.cancelling,
-      isTrue,
-      reason: 'the engine state drives the "cancelling" line, not a timer',
-    );
-
-    // The in-flight apply is not interruptible; releasing it lets the beat
-    // end, which is the moment the called side finalizes the session.
-    gate.complete();
-    await waitUntil(
-      () async => b.engine.sessionProgress[a.identity.deviceId] == null,
-      what: 'the cancelled answering session to be finalized',
-    );
-    await waitUntil(
-      () async =>
-          (await b.store.findPeer(
-            a.identity.deviceId,
-          ))?.lastReport?.cancelled ==
-          true,
-      what: "the called side's cancelled report to be written",
-    );
-
-    final report = await round.timeout(const Duration(seconds: 10));
-    expect(
-      report.cancelled,
-      isTrue,
-      reason:
-          'the initiator is told sync_session_cancelled, so it reports a '
-          'cancellation instead of a failure',
-    );
-    expect(report.failure, isNull);
-    expect(a.engine.sessionProgress, isEmpty);
-  });
-
   test(
-    'a cancel inside the fetch beat keeps the cancelling frame and records no '
-    'success',
+    'the called side cancels locally: the card clears at once, while its beat '
+    'is still inside an apply',
     () async {
-      final insideFetch = Completer<void>();
       final gate = Completer<void>();
+      final insideBeat = Completer<void>();
       final a = _Side('a');
       final b = _Side('b');
       await a.start(root);
       await b.start(
         root,
-        midFetchRead: (_) async {
-          insideFetch.complete();
-          await gate.future;
+        midApplyWrite: (conversationId) {
+          if (!insideBeat.isCompleted) insideBeat.complete();
+          return gate.future;
         },
       );
       sides.addAll([a, b]);
       await pairSides(a, b);
       await _seedConversation(a, id: 'conv-a', contents: ['hello']);
-      await _seedConversation(a, id: 'conv-b', contents: ['second']);
-      // The initiator only fetches when the peer has something it lacks; one
-      // conversation on the answering side is what makes the fetch beat happen
-      // at all (and therefore what the gate below can hold).
-      await _seedConversation(b, id: 'conv-from-b', contents: ['from b']);
 
       final round = a.engine.syncWithPeer(await a.peer(b));
-      await insideFetch.future;
+      await insideBeat.future;
+      expect(
+        b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+        isFalse,
+        reason: 'the beat is running normally before the user stops it',
+      );
+      expect(
+        b.engine.beatsInFlightFor(a.identity.deviceId),
+        1,
+        reason:
+            'the apply this test holds is the beat the cancel must not wait '
+            'for',
+      );
       final frameMark = b.progressFrames.length;
 
       expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+
+      // Cancelling is local. The session is written off in the call, not when
+      // the transaction it is inside unwinds: a card that says "cancelling" for
+      // as long as the peer stays inside an apply is the stuck state.
       expect(
-        b.engine.sessionProgress[a.identity.deviceId]?.cancelling,
+        b.engine.hasResponderSession(a.identity.deviceId),
+        isFalse,
+        reason: 'the answering side ends the session when the user asks',
+      );
+      expect(
+        b.engine.sessionProgress[a.identity.deviceId],
+        isNull,
+        reason: 'the progress entry is the card, and it goes with the session',
+      );
+      expect(
+        (await b.store.findPeer(a.identity.deviceId))?.lastReport?.cancelled,
         isTrue,
-        reason: 'the user stopped it while the fetch beat was in flight',
+        reason: 'the cancelled report is written without waiting for the beat',
       );
 
+      // The beat still runs against a dead session. Its late frames are dropped
+      // at the one place every beat goes through, so the card cannot come back
+      // to life behind the user's back.
       gate.complete();
       final report = await round.timeout(const Duration(seconds: 10));
-
-      // The fetch beat keeps publishing phase frames after the cancel (one per
-      // conversation, then `applying`). Every one of them must still say
-      // "cancelling": a plain frame here is the button coming back to life.
-      final afterCancel = b.progressFrames
-          .skip(frameMark)
-          .where((entry) => entry.key == a.identity.deviceId)
-          .toList();
-      expect(afterCancel, isNotEmpty);
       expect(
-        afterCancel.every((entry) => entry.value.cancelling),
+        b.progressFrames
+            .skip(frameMark)
+            .where((entry) => entry.key == a.identity.deviceId),
+        isEmpty,
+        reason: 'a frame from the cancelled beat must not republish progress',
+      );
+      expect(
+        report.cancelled,
         isTrue,
-        reason: 'a later beat may not overwrite the cancelled state',
+        reason:
+            'the initiator is told sync_session_cancelled, so it reports a '
+            'cancellation instead of a failure',
+      );
+      expect(report.failure, isNull);
+      expect(a.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test('a cancel inside the fetch beat ends the session, drops the late frames '
+      'and writes no checkpoint', () async {
+    final insideFetch = Completer<void>();
+    final gate = Completer<void>();
+    final a = _Side('a');
+    final b = _Side('b');
+    await a.start(root);
+    await b.start(
+      root,
+      midFetchRead: (_) async {
+        insideFetch.complete();
+        await gate.future;
+      },
+    );
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    await _seedConversation(a, id: 'conv-a', contents: ['hello']);
+    await _seedConversation(a, id: 'conv-b', contents: ['second']);
+    // The initiator only fetches when the peer has something it lacks; one
+    // conversation on the answering side is what makes the fetch beat happen
+    // at all (and therefore what the gate below can hold).
+    await _seedConversation(b, id: 'conv-from-b', contents: ['from b']);
+
+    final round = a.engine.syncWithPeer(await a.peer(b));
+    await insideFetch.future;
+    final frameMark = b.progressFrames.length;
+    expect(
+      b.engine.beatsInFlightFor(a.identity.deviceId),
+      1,
+      reason: 'the user stops it while the fetch beat is in flight',
+    );
+
+    expect(await b.engine.cancelSession(a.identity.deviceId), isTrue);
+    expect(
+      b.engine.sessionProgress[a.identity.deviceId],
+      isNull,
+      reason:
+          'the session is written off in the cancel, not when the beat '
+          'unwinds',
+    );
+
+    gate.complete();
+    final report = await round.timeout(const Duration(seconds: 10));
+
+    expect(
+      b.progressFrames
+          .skip(frameMark)
+          .where((entry) => entry.key == a.identity.deviceId),
+      isEmpty,
+      reason:
+          'the beat keeps running against a dead session; its frames are '
+          'dropped by ownership instead of republishing the card',
+    );
+
+    expect(report.cancelled, isTrue);
+    expect(report.failure, isNull);
+    expect(
+      (await b.store.findPeer(a.identity.deviceId))?.lastReport?.cancelled,
+      isTrue,
+      reason: "the called side's cancelled report",
+    );
+    final peerAtB = await b.store.findPeer(a.identity.deviceId);
+    expect(
+      peerAtB?.lastSyncedAt,
+      isNull,
+      reason: 'a cancelled fetch must not advance the last-synced stamp',
+    );
+    expect((await a.store.findPeer(b.identity.deviceId))?.lastSyncedAt, isNull);
+    // The cancelled beat must not have written the checkpoint: it is the one
+    // commit the peer was told (session_cancelled) never arrived.
+    expect(
+      (await b.store.loadSession(a.identity.deviceId)).previous.conversations,
+      isEmpty,
+      reason: 'a cancelled fetch advances no checkpoint',
+    );
+    expect(b.engine.sessionProgress[a.identity.deviceId], isNull);
+  });
+
+  test(
+    'unpairing empties the busy state even while the round has not unwound',
+    () async {
+      // A round the peer never answers sits in `_initiatorRounds` until its own
+      // socket gives up. Removing the pairing must not leave its progress entry
+      // behind: that entry *is* `busyDeviceIds`, so a re-pair of the same
+      // device id would show a spinning card for a session nobody owns.
+      final gate = Completer<void>();
+      final insideManifest = Completer<void>();
+      final a = _Side('a');
+      final b = _Side('b');
+      await a.start(
+        root,
+        firstManifestGate: () {
+          insideManifest.complete();
+          return gate.future;
+        },
+      );
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final pending = a.engine.syncWithPeer(await a.peer(b));
+      await insideManifest.future;
+      expect(a.engine.sessionProgress[b.identity.deviceId], isNotNull);
+
+      await a.engine.unpair(b.identity.deviceId);
+
+      expect(
+        a.engine.sessionProgress,
+        isEmpty,
+        reason: 'the pairing is gone, so its busy state goes with it',
       );
 
-      expect(report.cancelled, isTrue);
-      expect(report.failure, isNull);
-      await waitUntil(
-        () async =>
-            (await b.store.findPeer(
-              a.identity.deviceId,
-            ))?.lastReport?.cancelled ==
-            true,
-        what: "the called side's cancelled report",
+      // The cancelled round still unwinds on its own, and must not resurrect
+      // the entry it no longer owns.
+      gate.complete();
+      final report = await pending.timeout(const Duration(seconds: 10));
+      expect(report.cancelled, isTrue, reason: report.summary);
+      expect(a.engine.sessionProgress, isEmpty);
+    },
+  );
+
+  test(
+    'a stopped round past the cancel grace is reaped, so the pair is not busy '
+    'for the rest of the launch',
+    () async {
+      // The round is held before its hello, so the cancel cannot break an await
+      // that reads the flag: this is the shape of a round whose socket never
+      // gives up. Nothing else ever removed an entry from `_initiatorRounds`,
+      // so the pair's single-flight lock stayed taken for the whole process.
+      var clock = DateTime(2026, 12, 10, 11);
+      final gate = Completer<void>();
+      final insideManifest = Completer<void>();
+      final a = _Side('a', now: () => clock);
+      final b = _Side('b');
+      await a.start(
+        root,
+        firstManifestGate: () {
+          insideManifest.complete();
+          return gate.future;
+        },
       );
-      final peerAtB = await b.store.findPeer(a.identity.deviceId);
+      await b.start(root);
+      sides.addAll([a, b]);
+      await pairSides(a, b);
+
+      final pending = a.engine.syncWithPeer(await a.peer(b));
+      await insideManifest.future;
+      expect(await a.engine.cancelSession(b.identity.deviceId), isTrue);
+      final refused = await a.engine.syncWithPeer(await a.peer(b));
       expect(
-        peerAtB?.lastSyncedAt,
-        isNull,
-        reason: 'a cancelled fetch must not advance the last-synced stamp',
+        refused.refusal,
+        SyncRefusalReason.busy,
+        reason: 'the stopped round still holds the pair',
       );
+
+      clock = clock.add(kSyncCancelGrace).add(const Duration(seconds: 1));
+      a.engine.sweepSessions();
       expect(
-        (await a.store.findPeer(b.identity.deviceId))?.lastSyncedAt,
+        a.engine.sessionProgress[b.identity.deviceId],
         isNull,
+        reason: 'the sweep releases the progress entry the round owned',
       );
-      expect(b.engine.sessionProgress[a.identity.deviceId], isNull);
+
+      // The pair is free again, even though the old round has not returned.
+      final again = a.engine.syncWithPeer(await a.peer(b));
+      gate.complete();
+      final stopped = await pending.timeout(const Duration(seconds: 10));
+      expect(stopped.cancelled, isTrue, reason: stopped.summary);
+      final report = await again.timeout(const Duration(seconds: 30));
+      expect(report.success, isTrue, reason: report.summary);
     },
   );
 
@@ -8379,11 +9096,11 @@ void main() {
       () async => recorder.ends.isNotEmpty,
       what: 'the answering session\'s ended record',
     );
-    // `ended` is written before the report is, and the rest of the finalize is
-    // a fire-and-forget tail `_endBeat` cannot await. A test that stopped at
-    // the log record would let teardown delete the store while the peer-record
-    // write was still in flight — the CI failure this case started as. Wait for
-    // the record itself: it is the last write of the chain.
+    // `ended` is written before the report is, and the report's own write is the
+    // last step of the chain ([cancelSession] awaits it). A test that stopped at
+    // the log record would let teardown delete the store while that write was
+    // still in flight — the CI failure this case started as. Wait for the record
+    // itself.
     await waitUntil(
       () async =>
           (await b.store.findPeer(

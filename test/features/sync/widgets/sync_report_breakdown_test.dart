@@ -101,6 +101,20 @@ void main() {
     expect(find.text(l10n.lanSyncReportWorkspaceConflicts(1)), findsOneWidget);
     await pump(const SyncPeerReport(success: true, workspacesOmitted: 1));
     expect(find.text(l10n.lanSyncReportWorkspacesOmitted(1)), findsOneWidget);
+
+    // Conversation outputs are a face of their own (#1160): a file that moved
+    // gets its own chip, and one that could not be applied is owed by the same
+    // rule the workspace face follows — a sentence row, and no "up to date".
+    await pump(const SyncPeerReport(success: true, sessionFiles: 4));
+    expect(find.text(l10n.lanSyncReportSessionFiles(4)), findsOneWidget);
+    expect(
+      find.text(l10n.lanSyncReportWorkspaceFiles(4)),
+      findsNothing,
+      reason: 'a conversation output is not a workspace file',
+    );
+    await pump(const SyncPeerReport(success: true, sessionFilesMissing: 2));
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+    expect(find.text(l10n.lanSyncReportSessionMissing(2)), findsOneWidget);
   });
 
   testWidgets('an unreachable session leaves the report area empty', (

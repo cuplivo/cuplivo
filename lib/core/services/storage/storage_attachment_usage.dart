@@ -24,6 +24,8 @@ import '../workspace/workspace_file_permissions.dart';
 import '../workspace/workspace_session_sync.dart'
     show deleteSessionAttachmentCopies, sessionAttachmentIndexName;
 import '../workspace/file_link_resolver.dart';
+import '../recycle/recycle_service.dart'
+    show RecycleOrigin, RecycleReason, RecycleService;
 import 'attachment_file_lock.dart';
 import 'storage_file_change_stamp.dart';
 import '../../models/avatar_config.dart';
@@ -374,6 +376,7 @@ class StorageAttachmentUsage {
     bool includeOrphans = false,
     Directory? sessionsDirectory,
     Set<String> protectedPaths = const {},
+    RecycleService? recycle,
   }) async {
     final sessions =
         sessionsDirectory ?? await AppDirectories.getSessionsDirectory();
@@ -399,47 +402,59 @@ class StorageAttachmentUsage {
       (await AppDirectories.getAppDataDirectory()).path,
       AppDatabase.databaseFileName,
     );
-    return WorkspaceFileCoordinator.run(sessions.path, () {
+    return WorkspaceFileCoordinator.run(sessions.path, () async {
       final live = AttachmentFileLock.liveSessionIds;
       final transient = AttachmentFileLock.captureTransient();
-      return Isolate.run(() {
-        final directories = _sessionsIn(sessions, live);
-        if (directories.isEmpty) return _noSessionsCleaned;
-        // A missing database cannot establish that a session is unreferenced.
-        final database = sqlite3.open(databasePath, mode: OpenMode.readWrite);
-        try {
-          database.execute('PRAGMA busy_timeout = 5000');
-          database.execute('BEGIN IMMEDIATE');
-          final usage = StorageAttachmentUsage._(
-            root,
-            _readReferences(database, true, root),
+      final scan = await _scanOrphanSessions(
+        sessions: sessions,
+        live: live,
+        transient: transient,
+        root: root,
+        databasePath: databasePath,
+        protectedPaths: protectedPaths,
+      );
+      var result = scan.result;
+      for (final path in scan.orphans) {
+        final session = Directory(path);
+        if (recycle != null && !await _stageOrphanOutputs(recycle, session)) {
+          // The bin refused an output: keep the whole session so nothing the
+          // user cannot recover is deleted, and report the failure.
+          result = (
+            bytes: result.bytes,
+            fileCount: result.fileCount,
+            directories: result.directories,
+            failedDirectories: result.failedDirectories + 1,
           );
-          usage.includeConversations(
-            transient.resolve(),
-            generationActive: transient.generationActive,
-          );
-          usage._protected.addAll(usage._resolveSet(protectedPaths));
-          final ids = {
-            for (final row in database.select(
-              "SELECT id FROM conversation_rows UNION ALL "
-              "SELECT id FROM extension_entity_rows WHERE kind = 'composerDraft'",
-            ))
-              row['id'] as String,
-          };
-          late final referenced = usage._referencedSessionIds(sessions.path);
-          final result = _cleanSessionDirectories(
-            directories,
-            canRemoveContents: (id) =>
-                !usage._references.hasActiveGenerations &&
-                !ids.contains(id) &&
-                !referenced.contains(id),
-          );
-          database.execute('COMMIT');
-          return result;
-        } finally {
-          database.close();
+          continue;
         }
-      });
+        final usage = _inspectSession(session, orphan: true);
+        if (usage == null) {
+          result = (
+            bytes: result.bytes,
+            fileCount: result.fileCount,
+            directories: result.directories,
+            failedDirectories: result.failedDirectories + 1,
+          );
+          continue;
+        }
+        try {
+          session.deleteSync(recursive: true);
+          result = (
+            bytes: result.bytes + usage.bytes,
+            fileCount: result.fileCount + usage.files,
+            directories: result.directories + 1,
+            failedDirectories: result.failedDirectories,
+          );
+        } on FileSystemException {
+          result = (
+            bytes: result.bytes,
+            fileCount: result.fileCount,
+            directories: result.directories,
+            failedDirectories: result.failedDirectories + 1,
+          );
+        }
+      }
+      return result;
     });
   }
 
@@ -504,6 +519,123 @@ SessionCleanupResult _cleanSessionDirectories(
     directories: directories,
     failedDirectories: failed,
   );
+}
+
+/// The worker half of the orphan cleanup: establishes which session directories
+/// are unreferenced, cleans the empty ones, and returns the orphan paths for the
+/// caller to stage and delete. A top-level function with no recycle handle in its
+/// closure so the isolate only receives sendable values.
+Future<({SessionCleanupResult result, List<String> orphans})>
+_scanOrphanSessions({
+  required Directory sessions,
+  required Set<String> live,
+  required TransientAttachmentSnapshot transient,
+  required String root,
+  required String databasePath,
+  required Set<String> protectedPaths,
+}) => Isolate.run(
+  () => _scanOrphanSessionsSync(
+    sessions: sessions,
+    live: live,
+    transient: transient,
+    root: root,
+    databasePath: databasePath,
+    protectedPaths: protectedPaths,
+  ),
+);
+
+({SessionCleanupResult result, List<String> orphans}) _scanOrphanSessionsSync({
+  required Directory sessions,
+  required Set<String> live,
+  required TransientAttachmentSnapshot transient,
+  required String root,
+  required String databasePath,
+  required Set<String> protectedPaths,
+}) {
+  final directories = _sessionsIn(sessions, live);
+  if (directories.isEmpty) {
+    return (result: _noSessionsCleaned, orphans: const <String>[]);
+  }
+  // A missing database cannot establish that a session is unreferenced.
+  final database = sqlite3.open(databasePath, mode: OpenMode.readWrite);
+  try {
+    database.execute('PRAGMA busy_timeout = 5000');
+    database.execute('BEGIN IMMEDIATE');
+    final usage = StorageAttachmentUsage._(
+      root,
+      _readReferences(database, true, root),
+    );
+    usage.includeConversations(
+      transient.resolve(),
+      generationActive: transient.generationActive,
+    );
+    usage._protected.addAll(usage._resolveSet(protectedPaths));
+    final ids = {
+      for (final row in database.select(
+        "SELECT id FROM conversation_rows UNION ALL "
+        "SELECT id FROM extension_entity_rows WHERE kind = 'composerDraft'",
+      ))
+        row['id'] as String,
+    };
+    late final referenced = usage._referencedSessionIds(sessions.path);
+    bool isOrphan(Directory dir) =>
+        !usage._references.hasActiveGenerations &&
+        !ids.contains(p.basename(dir.path)) &&
+        !referenced.contains(p.basename(dir.path));
+    final result = _cleanSessionDirectories(
+      directories.where((dir) => !isOrphan(dir)),
+    );
+    final orphans = [
+      for (final dir in directories)
+        if (isOrphan(dir)) dir.path,
+    ];
+    database.execute('COMMIT');
+    return (result: result, orphans: orphans);
+  } finally {
+    database.close();
+  }
+}
+
+/// Moves every file under an orphan session's `outputs/` into the recycle bin.
+///
+/// The sync file plane owns `outputs/`; an orphan cleanup is a deletion of the
+/// whole session tree, so its outputs are staged first and the session is only
+/// removed when every one of them was taken. False means the bin refused at
+/// least one output (or the directory could not be read) and the caller must
+/// leave the session in place.
+Future<bool> _stageOrphanOutputs(
+  RecycleService recycle,
+  Directory session,
+) async {
+  final outputs = Directory(p.join(session.path, 'outputs'));
+  if (!await outputs.exists()) return true;
+  final sessionId = p.basename(session.path);
+  final files = <File>[];
+  try {
+    await for (final entity in outputs.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is File) files.add(entity);
+    }
+  } on FileSystemException {
+    return false;
+  }
+  for (final file in files) {
+    final staged = await recycle.stageSessionOutput(
+      sessionId: sessionId,
+      // The stored path is the wire shape (POSIX separators) the restore and
+      // the sync file plane both read, whichever host staged it.
+      relPath: p.posix.joinAll(
+        p.split(p.relative(file.path, from: outputs.path)),
+      ),
+      source: file,
+      origin: RecycleOrigin.local,
+      reason: RecycleReason.deleted,
+    );
+    if (staged == null) return false;
+  }
+  return true;
 }
 
 /// Stop at the first real file for empty-only pruning. Only a confirmed

@@ -208,6 +208,56 @@ void main() {
     test('nothing known and nothing on either side is nothing at all', () {
       expect(plan(), isEmpty);
     });
+
+    // The identity the plan works over is the case fold, not the spelling
+    // (#1161): Windows and macOS fold case, so one file arrives from the two
+    // walks under two spellings. Planned as raw strings these were two plans —
+    // one `iSend` beside one `peerSends` — and the round never settled.
+    test('one file whose two spellings differ by case is one plan', () {
+      final plans = plan(
+        mine: {'bank/c001.md': stamp(3, 100)},
+        peers: {'bank/C001.md': stamp(3, 100)},
+      );
+      expect(plans, hasLength(1));
+      expect(plans.single.path, 'bank/c001.md');
+      expect(plans.single.localPath, 'bank/c001.md');
+      expect(plans.single.peerPath, 'bank/C001.md');
+      expect(plans.single.action, WorkspaceFileAction.none);
+    });
+
+    test(
+      'a case variant holding two versions is one plan, decided by mtime',
+      () {
+        final mineNewer = plan(
+          mine: {'bank/c001.md': stamp(3, 300)},
+          peers: {'bank/C001.md': stamp(3, 200)},
+        );
+        expect(mineNewer, hasLength(1));
+        expect(mineNewer.single.action, WorkspaceFileAction.iWin);
+
+        final peerNewer = plan(
+          mine: {'bank/c001.md': stamp(3, 200)},
+          peers: {'bank/C001.md': stamp(3, 300)},
+        );
+        expect(peerNewer, hasLength(1));
+        expect(
+          peerNewer.single.action,
+          WorkspaceFileAction.peerWins,
+          reason:
+              'one LWW verdict, not an offer racing a fetch for the same bytes',
+        );
+      },
+    );
+
+    test('a ledger written under the other spelling still agrees', () {
+      final plans = plan(
+        mine: {'bank/c001.md': stamp(3, 100)},
+        peers: {'bank/C001.md': stamp(3, 100)},
+        baseline: {'bank/C001.md': agreed(stamp(3, 100), stamp(3, 100))},
+      );
+      expect(plans, hasLength(1));
+      expect(plans.single.action, WorkspaceFileAction.none);
+    });
   });
 
   group('advanceWorkspaceBaseline', () {
@@ -312,6 +362,31 @@ void main() {
         expect(stuck['a.txt'], prior['a.txt']);
       },
     );
+
+    test('the ledger is keyed canonically, whatever the wire spelled', () {
+      final ledger = advanceWorkspaceBaseline(
+        mine: const {'bank/c001.md': WorkspaceFileStamp(size: 3, mtimeMs: 96)},
+        peers: const {
+          'bank/C001.md': WorkspaceFileStamp(size: 3, mtimeMs: 140),
+        },
+        baseline: const {},
+        plan: const [
+          WorkspaceFilePlan(
+            'bank/c001.md',
+            WorkspaceFileAction.peerWins,
+            localPath: 'bank/c001.md',
+            peerPath: 'bank/C001.md',
+          ),
+        ],
+        landed: const {
+          'bank/c001.md': WorkspaceFileStamp(size: 3, mtimeMs: 96),
+        },
+        deleted: const {},
+      );
+      expect(ledger.keys, ['bank/c001.md']);
+      expect(ledger['bank/c001.md']!.mine, stamp(3, 96));
+      expect(ledger['bank/c001.md']!.peer, stamp(3, 140));
+    });
   });
 
   group('capWorkspaceLedger', () {

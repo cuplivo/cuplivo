@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U5｜插件详情、卸载、三种错误态</title>
+<style>
+  :root{
+    --bg:#f2f2f7; --card:#fff; --fg:#111; --muted:#8a8a8e; --line:#e5e5ea;
+    --accent:#0a84ff; --green:#34c759; --orange:#ff9f0a; --red:#ff3b30;
+    --icon-bg:#eef4ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:40px;align-items:flex-start;padding:36px;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px;letter-spacing:.02em}
+  .phone{width:390px;background:var(--bg);border-radius:44px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--bg);border-radius:34px;overflow:hidden;height:760px;display:flex;flex-direction:column}
+  .nav{height:52px;display:flex;align-items:center;padding:0 14px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);position:relative}
+  .nav .back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:3px}
+  .nav .title{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:600;pointer-events:none}
+  .body{flex:1;overflow:auto;padding:12px 0 20px}
+  .label{font-size:12.5px;color:var(--muted);padding:0 20px 6px}
+  .group{background:var(--card);border-radius:12px;margin:0 16px 18px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .ic{width:29px;height:29px;border-radius:7px;background:var(--icon-bg);display:grid;place-items:center;flex:0 0 auto}
+  .ic svg{width:17px;height:17px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ic.green{background:#e9f9ee}.ic.green svg{stroke:var(--green)}
+  .ic.orange{background:#fff5e6}.ic.orange svg{stroke:var(--orange)}
+  .ic.red{background:#ffeceb}.ic.red svg{stroke:var(--red)}
+  .main{min-width:0;flex:1}
+  .name{font-size:16px;line-height:1.25}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+  .sub.warn{color:var(--orange)}
+  .toggle{width:51px;height:31px;border-radius:16px;background:#e3e3e8;position:relative;flex:0 0 auto}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;
+                 background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .toggle.on::after{left:22px}
+  .head{display:flex;gap:14px;align-items:center;padding:18px 20px 14px}
+  .head .big{width:60px;height:60px;border-radius:14px;background:var(--icon-bg);display:grid;place-items:center}
+  .head .big svg{width:32px;height:32px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .head .who{min-width:0}
+  .head .who .t{font-size:20px;font-weight:600;line-height:1.2}
+  .head .who .v{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .pill{font-size:11px;padding:3px 8px;border-radius:9px;background:#f0f0f3;color:#5a5a60;margin-right:6px}
+  .pill.ok{background:#e9f9ee;color:#1e7d3a}
+  .pill.warn{background:#fff5e6;color:#8a5a00}
+  .chev{width:8px;height:8px;border-right:1.6px solid #c4c4c8;border-top:1.6px solid #c4c4c8;
+        transform:rotate(45deg);flex:0 0 auto;margin-right:2px}
+  .danger .name{color:var(--red)}
+  .foot{font-size:12px;color:var(--muted);padding:0 20px 14px;line-height:1.5}
+  /* sheet */
+  .sheet{position:absolute;inset:0;background:rgba(0,0,0,.32);border-radius:34px;
+         display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+  .sheet .card{width:calc(100% - 16px);background:#f7f7fa;border-radius:16px;margin:0 8px 8px;overflow:hidden}
+  .sheet .title{font-size:15px;font-weight:600;text-align:center;padding:16px 18px 4px}
+  .sheet .desc{font-size:12.5px;color:var(--muted);text-align:center;padding:0 22px 12px;line-height:1.5}
+  .sheet .opt{display:flex;align-items:center;gap:10px;background:#fff;padding:12px 16px;border-top:.5px solid var(--line)}
+  .sheet .opt .check{width:18px;height:18px;border-radius:50%;border:1.5px solid #c9c9ce;flex:0 0 auto}
+  .sheet .opt.sel .check{border-color:var(--accent);background:var(--accent);
+                          box-shadow:inset 0 0 0 3px #fff}
+  .sheet .btns{display:flex;gap:8px;margin:8px}
+  .sheet .btn{flex:1;text-align:center;padding:13px;border-radius:12px;background:#fff;font-size:16px}
+  .sheet .btn.destr{color:var(--red);font-weight:600}
+  .sheet .btn.cancel{font-weight:600;color:var(--accent)}
+  /* inline error cards */
+  .inline{background:var(--card);border-radius:12px;margin:0 16px 12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+  .inline .txt{flex:1;min-width:0}
+  .inline .t{font-size:14px;font-weight:600}
+  .inline .d{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+  .inline .act{color:var(--accent);font-size:13px;white-space:nowrap;align-self:center}
+  .strip{background:#fff;margin:0 16px 18px;border-radius:12px;padding:10px 12px;display:flex;gap:10px;
+         align-items:center;border:1px solid #ffd9d6}
+  .strip .t{font-size:12.5px;color:#8a1f18;flex:1;line-height:1.4}
+  .strip .act{font-size:12.5px;color:var(--accent);white-space:nowrap}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>1 · 插件详情（已安装）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav">
+      <div class="back"><span style="font-size:20px;line-height:1">‹</span> 插件</div>
+      <div class="title">生词本</div>
+    </div>
+    <div class="body">
+      <div class="head">
+        <div class="big">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/><path d="M18 16l2 2 3-3"/></svg>
+        </div>
+        <div class="who">
+          <div class="t">生词本</div>
+          <div class="v">cpl-new-words · 1.2.0</div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="row">
+          <div class="ic green"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg></div>
+          <div class="main">
+            <div class="name">运行中</div>
+            <div class="sub">刚刚刷新过页脚 · 空闲 5 分钟会自动停止</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="main"><div class="name">启用</div></div>
+          <div class="toggle on"></div>
+        </div>
+      </div>
+
+      <div class="label">它能做什么</div>
+      <div class="group">
+        <div class="row">
+          <div class="main">
+            <div class="name">读取用量</div>
+            <div class="sub">只给计数与用量，看不到对话正文</div>
+          </div>
+          <span class="pill ok">已授权</span>
+        </div>
+        <div class="row">
+          <div class="main">
+            <div class="name">保存自己的数据</div>
+            <div class="sub">存在本机，不随备份导出</div>
+          </div>
+          <span class="pill ok">已授权</span>
+        </div>
+        <div class="row">
+          <div class="main">
+            <div class="name">联网查词</div>
+            <div class="sub">只允许 api.dictionary.example</div>
+          </div>
+          <span class="pill ok">已授权</span>
+        </div>
+      </div>
+
+      <div class="label">出现位置</div>
+      <div class="group">
+        <div class="row"><div class="main"><div class="name">选中文字时的动作</div><div class="sub">「查词」</div></div><div class="chev"></div></div>
+        <div class="row"><div class="main"><div class="name">独立页面</div><div class="sub">生词本</div></div><div class="chev"></div></div>
+      </div>
+
+      <div class="label">数据</div>
+      <div class="group">
+        <div class="row">
+          <div class="main"><div class="name">32 个词 · 48 KB</div><div class="sub">插件自己的文件，备份里没有</div></div>
+          <div class="chev"></div>
+        </div>
+        <div class="row">
+          <div class="main"><div class="name">同步到其它设备</div><div class="sub">关掉后只留在这台设备</div></div>
+          <div class="toggle"></div>
+        </div>
+      </div>
+
+      <div class="group danger">
+        <div class="row"><div class="main"><div class="name">卸载插件</div></div></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>2 · 卸载确认</h2>
+  <div class="phone"><div class="screen" style="position:relative">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 插件</div><div class="title">生词本</div></div>
+    <div class="body" style="filter:blur(1px);opacity:.4">
+      <div class="head"><div class="big"></div><div class="who"><div class="t">生词本</div><div class="v">cpl-new-words · 1.2.0</div></div></div>
+      <div class="group"><div class="row"><div class="main"><div class="name">运行中</div></div></div></div>
+    </div>
+    <div class="sheet">
+      <div class="card">
+        <div class="title">卸载「生词本」？</div>
+        <div class="desc">插件会从这台设备移除。它的 48 KB 数据要不要一起删掉？</div>
+        <div class="opt sel"><span class="check"></span><span>一并删除数据（32 个词）</span></div>
+        <div class="opt"><span class="check"></span><span>保留数据，以后重装还能用</span></div>
+        <div class="btns">
+          <div class="btn cancel">取消</div>
+          <div class="btn destr">卸载</div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>3 · 三种出错的样子</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 设置</div><div class="title">插件</div></div>
+    <div class="body">
+      <div class="label">清单有误</div>
+      <div class="inline">
+        <div class="ic red"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+        <div class="txt">
+          <div class="t">这个插件没装上</div>
+          <div class="d">plugin.json 第 2 行：runtime 必须是 "lua"</div>
+        </div>
+        <div class="act">看详情</div>
+      </div>
+
+      <div class="label" style="padding-top:6px">页脚里的插件崩溃了</div>
+      <div class="strip">
+        <div class="t">「用量计」停止运行了，页脚暂时空着</div>
+        <div class="act">重启</div>
+      </div>
+
+      <div class="inline" style="border:1px solid #ffe0b3">
+        <div class="ic orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <div class="txt">
+          <div class="t">响应超时</div>
+          <div class="d">它 20 秒没有返回，已停下。下次刷新会重新启动。</div>
+        </div>
+        <div class="act">重启</div>
+      </div>
+
+      <div class="label" style="padding-top:6px">面板里的插件缺权限</div>
+      <div class="inline">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+        <div class="txt">
+          <div class="t">缺少「读取用量」权限</div>
+          <div class="d">这个插件升级后需要新权限，页面才画得出来。</div>
+        </div>
+        <div class="act">去授权</div>
+      </div>
+
+      <div class="note" style="margin:16px">
+        三条原则：错误只占它该占的地方（页脚出错不白屏）、文案说清是“停了”还是“缺权限”、
+        每个错误都给一个可点的下一步。
+      </div>
+    </div>
+  </div></div>
+</div>
+
+</body>
+</html>

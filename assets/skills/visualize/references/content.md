@@ -41,5 +41,5 @@ Group related content with a title. Avoid deeply nested framed sections.
 
 ## Text
 Plain readable content. Avoid inventing typography properties.
-`Text(text*:string, variant:string (default="body"; oneOf=["title","body","caption","mono"]))`
+`Text(text*:string, tone:string (default="none"; oneOf=["none","neutral","success","warning","error","primary"]), variant:string (default="body"; oneOf=["title","body","caption","mono"]))`
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/app_selection_area.dart';
+import '../../plugins/widgets/plugin_selection_action.dart';
 import '../../chat/models/selection_session.dart';
 import 'markdown_export_document.dart';
 
@@ -75,6 +76,7 @@ class _MarkdownExportPreviewState extends State<MarkdownExportPreview> {
             alignment: Alignment.topCenter,
             child: AppSelectionArea(
               session: SelectionSession.document(source: source),
+              pluginActions: pluginSelectionActions(context),
               child: SizedBox(
                 width: width,
                 child: DecoratedBox(

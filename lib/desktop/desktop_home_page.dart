@@ -1,4 +1,5 @@
 import '../features/side_panel/desktop_side_panel_controller.dart';
+import '../features/side_panel/desktop_side_panel_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:Cuplivo/theme/app_font_weights.dart';
 import 'package:flutter/foundation.dart'
@@ -32,6 +33,11 @@ import '../features/chat/widgets/chat_assistant_background.dart';
 import '../features/chat/widgets/frosted/chat_frosted_backdrop.dart';
 import '../theme/surface_ladder.dart';
 
+/// Whether [tab] is a conversation — the one condition the side panel exists
+/// for (round A11l). Public so the test can walk every tab instead of trusting
+/// one of them.
+bool tabShowsConversation(DesktopTab tab) => tab == DesktopTab.chat;
+
 /// Desktop home screen: left compact rail + main content.
 /// Phase 1 focuses on structure and platform-appropriate interactions/hover.
 class DesktopHomePage extends StatefulWidget {
@@ -58,6 +64,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
     _conversationOpenSub = NotificationService.conversationTaps.listen((_) {
       if (!mounted) return;
       setState(() => _activeTab = DesktopTab.chat);
+      _reportConversationVisible(DesktopTab.chat);
     });
     // 初始进入时如果就是聊天页，则聚焦聊天输入框
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,6 +78,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         case HotkeyAction.sidePanelFiles:
           if (mounted && _activeTab != DesktopTab.chat) {
             setState(() => _activeTab = DesktopTab.chat);
+            _reportConversationVisible(DesktopTab.chat);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) HotkeyEventBus.instance.fire(action);
             });
@@ -172,9 +180,17 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
       if (dismissNavigation) _navigationOpen = false;
       _visitedTabs.add(tab);
     });
+    _reportConversationVisible(tab);
     if (tab == DesktopTab.chat) {
       ChatActionBus.instance.fire(ChatAction.focusInput);
     }
+  }
+
+  /// The main area is an `IndexedStack`, so switching tabs is not a route and the
+  /// navigator cannot see it. The side panel learns it here instead: the panel
+  /// exists only while the chat tab is the one on screen (round A11l).
+  void _reportConversationVisible(DesktopTab tab) {
+    DesktopSidePanelScope.instance.setChatTab(tabShowsConversation(tab));
   }
 
   void _selectSidebarEntry(SidebarEntry entry) {
@@ -243,8 +259,13 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         embedded: true,
         active: _activeTab == tab,
       ),
-      DesktopTab.settings => const DesktopSettingsPage(
-        key: ValueKey('settings_page'),
+      DesktopTab.settings => TickerMode(
+        // The settings tab can hold a plugin's page, whose WebView the host
+        // paints at a measured rect. `IndexedStack` keeps this subtree alive
+        // when another tab is chosen, so without this the page would keep
+        // reporting its rect and its WebView would sit on top of the new tab.
+        enabled: _activeTab == tab,
+        child: const DesktopSettingsPage(key: ValueKey('settings_page')),
       ),
       DesktopTab.markdownImage => TickerMode(
         enabled: _activeTab == tab,
@@ -382,6 +403,10 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
 
   @override
   void dispose() {
+    // The shell owns the tab half of "a conversation is on screen"; when it goes
+    // away nothing is looking at a tab any more, so hand the default back rather
+    // than leave the next shell suspended.
+    DesktopSidePanelScope.instance.setChatTab(true);
     unawaited(_conversationOpenSub?.cancel());
     unawaited(_navigationSub?.cancel());
     try {

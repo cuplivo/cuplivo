@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11 · 工具调用结果下面的入口：一行 pill</title>
+<style>
+  :root{--page:#e9ebf0;--ink:#1b1c1f;--muted:#737884;--line:#e2e4e9;--card:#fff;--soft:#f5f6f9;--primary:#4b6bfb;--ok:#2f7a4c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--page);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+  h1{font-size:15px;margin:0 0 3px}
+  .lede{margin:0 0 14px;color:#5b616d;font-size:12px;max-width:920px}
+  .frames{display:flex;flex-wrap:wrap;gap:12px}
+  .frame{width:360px}
+  .flabel{font-size:10.5px;color:#666c78;margin:0 0 5px 2px}
+  .phone{position:relative;width:360px;height:540px;border-radius:18px;overflow:hidden;background:#fff;
+    border:1px solid var(--line);box-shadow:0 8px 20px rgba(22,26,40,.09);color:var(--ink)}
+  .phone.dark{background:#151922;border-color:#2b3240;--card:#151922;--line:#2b3240;--soft:#1b202b;--muted:#9aa3b3;--ink:#dbe2ee}
+  .status{height:27px;display:flex;justify-content:space-between;align-items:center;padding:0 13px;color:var(--muted);font-size:10px}
+  .under{position:absolute;left:0;right:0;top:27px;bottom:0;padding:12px 13px}
+  .under.dim{opacity:.35;filter:blur(.4px)}
+  .day{text-align:center;font-size:10px;color:var(--muted);margin-bottom:12px}
+  .msg{display:flex;gap:8px;margin-bottom:10px}
+  .avatar{width:25px;height:25px;border-radius:50%;flex:none;background:var(--soft);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px}
+  .txt{font-size:12.5px;margin:0 0 7px;line-height:1.5}
+  .tool{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:8px 9px;max-width:296px}
+  .toolhead{display:flex;align-items:center;gap:6px}
+  .ticon{width:20px;height:20px;border-radius:5px;background:#e7edf8;color:#45536b;display:flex;align-items:center;justify-content:center;font-size:10px;flex:none}
+  .dark .ticon{background:#23304a;color:#c2cee4}
+  .tname{font-size:11.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .done{margin-left:auto;font-size:9px;color:var(--ok);border:1px solid #cbe9d6;background:#eaf7ef;border-radius:99px;padding:1px 6px;flex:none}
+  .dark .done{color:#7fdaa9;border-color:#24533b;background:#173426}
+  .toolbody{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .entry{display:flex;align-items:center;gap:5px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--primary)}
+  .entry .arrow{margin-left:auto}
+  .entry b{font-weight:650}
+  .scrim{position:absolute;inset:0;background:rgba(12,16,26,.28)}
+  .panel{position:absolute;top:0;right:0;bottom:0;width:296px;background:var(--card);border-left:1px solid var(--line);
+    box-shadow:-8px 0 22px rgba(14,18,28,.16);display:flex;flex-direction:column}
+  .tabbar{height:38px;display:flex;align-items:center;gap:5px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
+  .tab{font-size:10.5px;color:var(--muted);padding:4px 7px;border-radius:6px;white-space:nowrap}
+  .tab.on{background:#eef3ff;color:#3557c9;font-weight:650}
+  .dark .tab.on{background:#1d2b47;color:#9fbaff}
+  .tabbar .x{margin-left:auto;color:var(--muted);font-size:14px;padding:2px 5px}
+  .panelbody{flex:1;overflow:hidden;padding:10px 11px}
+  .kicker{font-size:9.5px;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
+  .title{font-size:15px;font-weight:700;margin:2px 0 3px}
+  .source{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);
+    border:1px solid var(--line);background:var(--soft);border-radius:99px;padding:4px 8px;margin:5px 0 8px}
+  .source .back{color:var(--primary);font-size:11px}
+  .source .chev{margin-left:auto;color:var(--muted)}
+  .board{width:240px;margin:8px auto 7px;display:grid;grid-template-columns:repeat(8,1fr);gap:1px;
+    background:#1c3d2c;border:2px solid #264b3a;border-radius:4px;padding:2px}
+  .sq{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center;background:#2f6b4f}
+  .sq:nth-child(odd){background:#357553}
+  .piece{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .piece.black{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a);border:1px solid #05070a}
+  .piece.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d8dde5 62%,#aab2be);border:1px solid #b8c0cb}
+  .meta{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);margin:0 0 4px}
+  .meta .turn{color:var(--primary);font-weight:650}
+  .note{font-size:10px;color:var(--muted);line-height:1.45;margin-top:6px}
+  .spec{margin-top:20px;max-width:920px;background:#fff;border:1px solid #dfe2e9;border-radius:12px;padding:14px 16px}
+  .spec h2{font-size:13px;margin:0 0 8px}
+  .spec h3{font-size:12px;margin:13px 0 5px}
+  .spec p,.spec li{font-size:11.5px;line-height:1.6;color:#454a56;margin:3px 0}
+  .spec ul{padding-left:18px;margin:4px 0}
+  .spec code{background:#f1f3f7;border-radius:3px;padding:0 3px;font-size:10.5px}
+  .spec .warn{color:#8a5100}
+</style>
+</head>
+<body>
+<h1>A11 · 工具调用结果下面的入口：一行 pill</h1>
+<p class="lede">入口挂在一次工具调用结果下面，不是用户消息或助手正文底部；实例 key 用 <code>&lt;pluginId&gt;:&lt;callId&gt;</code>。棋盘是真实黑白棋方格，没有提示落点。浅/深各两张：入口态与侧栏态。</p>
+<div class="frames" id="frames"></div>
+
+<div class="spec">
+  <h2>工具声明</h2>
+  <p>工具的 <code>card</code> 为 <code>true</code> 时才在结果下画入口，并用 <code>page</code> 指定打开哪一页；没声明的工具保持普通工具结果，不画入口。</p>
+  <pre><code>"tools": [{
+  "name": "new_game",
+  "description": "Start a black-and-white game.",
+  "parameters": {},
+  "card": true,
+  "page": "ui/index.html"
+}]</code></pre>
+  <ul>
+    <li>校验：<code>card: true</code> 但缺 <code>page</code>（或 page 为空）→ 清单错误，插件不安装。普通工具不能靠这个字段偷偷开页。</li>
+    <li>一个 <code>callId</code> 一个页面实例：<code>plugin:&lt;pluginId&gt;:&lt;callId&gt;</code>；同一插件多次调用互不共享 runtime。</li>
+    <li>工具结果被折叠/历史分页移出构建窗口：卡片可以不在，页面不因此释放；侧栏 tab 关掉才释放。消息被删除时由宿主按 callId 关闭对应 tab。</li>
+    <li>入口点击只打开/聚焦侧栏 tab；不写回对话，不自动发消息。</li>
+  </ul>
+
+  <h2>为什么是工具结果</h2>
+  <ul>
+    <li>工具调用结果本身有 <code>callId</code>、所属消息和生命周期，不需要另造锚点；页面属于这次调用，不会和同一插件的另一局串台。</li>
+    <li>普通工具结果按原有渲染；只有声明 <code>card</code> 的工具多一个入口，不改变其他工具。</li>
+    <li>侧栏仍是独立 Side Panel tab，不塞进 Browser；tab 标题为“黑白棋 · 第 12 条消息”，释放态复用 <code>sidePanelEvicted*</code>。</li>
+  </ul>
+</div>
+
+<script>
+function board() {
+  let cells = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    let p = '';
+    if ((x === 3 && y === 3) || (x === 4 && y === 4)) p = '<i class="piece black"></i>';
+    if ((x === 3 && y === 4) || (x === 4 && y === 3)) p = '<i class="piece white"></i>';
+    cells += '<div class="sq">' + p + '</div>';
+  }
+  return '<div class="board">' + cells + '</div>';
+}
+function phone(dark, open) {
+  return '<div class="phone' + (dark ? ' dark' : '') + '">' +
+    '<div class="status"><span>9:41</span><span>◒ ▮</span></div>' +
+    '<div class="under' + (open ? ' dim' : '') + '"><div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div><p class="txt">我开了一局黑白棋，轮到你。</p>' +
+      '<div class="tool"><div class="toolhead"><span class="ticon">⚙</span><span class="tname">黑白棋 · new_game</span><span class="done">完成</span></div>' +
+      '<div class="toolbody">黑 34 · 白 30 · 轮到黑方</div>' +
+      '<div class="entry"><span>↩</span><b>打开棋盘</b><span class="arrow">›</span></div></div></div></div></div>' +
+    (open ? '<div class="scrim"></div>' +
+      '<div class="panel"><div class="tabbar"><span class="tab">话题</span><span class="tab">文件</span><span class="tab">网页</span>' +
+      '<span class="tab on">黑白棋</span><span class="x">×</span></div>' +
+      '<div class="panelbody"><div class="kicker">插件页面 · 侧栏</div><div class="title">黑白棋</div>' +
+      '<div class="source"><span class="back">↩</span><span>第 12 条消息 · 工具调用</span><span class="chev">›</span></div>' +
+      '<div class="meta"><span>黑 34</span><span>·</span><span>白 30</span><span class="turn">轮到你（黑）</span></div>' +
+      board() +
+      '<div class="note">落子写 <code>games/&lt;callId&gt;.json</code>；切走再回来从 store 恢复。</div></div></div>' : '') +
+    '</div>';
+}
+function frame(label, html) {
+  return '<div class="frame"><div class="flabel">' + label + '</div>' + html + '</div>';
+}
+document.getElementById('frames').innerHTML =
+  frame('工具结果下方的入口', phone(false, false)) +
+  frame('点开后的侧栏', phone(false, true)) +
+  frame('入口 · 深色', phone(true, false)) +
+  frame('侧栏 · 深色', phone(true, true));
+</script>
+</body>
+</html>

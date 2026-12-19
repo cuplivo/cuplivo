@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A12b2 · 一处提示，一行灰字</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--warn:#9a5b00;--ter:#7a5cf6}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  pre{margin:0;font:11.5px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;
+    background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:10px 11px;overflow-x:auto}
+  pre b{color:var(--ter);font-weight:600}
+  /* mock: the same body, notice as a plain hint line */
+  .body{background:#f1f2f5;border:1px solid var(--line);border-radius:12px;padding:12px 10px 14px;margin:0 0 8px}
+  .gl{font-size:11px;color:var(--sec);margin:10px 2px 7px}
+  .hint{font-size:11.5px;line-height:1.55;color:#78808d;margin:0 2px 4px}
+  .hint b{color:#5d6672;font-weight:600}
+  .row{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:14px;padding:11px 12px;margin:0 0 8px}
+  .row:last-child{margin:0}
+  .ico{width:36px;height:36px;border-radius:9px;background:#20242c;color:#e9edf6;
+    display:grid;place-items:center;font-size:15px;flex:none}
+  .tx{flex:1;min-width:0}
+  .nm{font-size:15px;line-height:1.2;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{font-size:12px;line-height:1.2;color:#78808d;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st .on{color:var(--accent)}
+  .sw{width:36px;height:22px;border-radius:11px;background:var(--accent);position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A12b2 · 方案 B（修订）</p>
+  <h1>同一处，一行灰字</h1>
+  <p class="lede">位置和 A 完全相同，只是不加边框和底色：两行小字压在「已安装」上面，扫一眼知道，不打断。给模型的那段与 A 一字不差。</p>
+
+  <h2>设置 → 插件，一行字</h2>
+  <div class="body">
+    <p class="hint"><b>插件是实验性功能。</b>它依赖的宿主接口会随 Cuplivo 版本变化：更新 Cuplivo 后，插件可能需要一并更新才能继续使用。</p>
+    <div class="gl">已安装</div>
+    <div class="row">
+      <div class="ico">◐</div>
+      <div class="tx">
+        <div class="nm">黑白棋</div>
+        <div class="st"><span class="on">运行中</span> · 在棋盘上与模型下一局</div>
+      </div>
+      <div class="sw"></div>
+    </div>
+    <div class="row">
+      <div class="ico">▤</div>
+      <div class="tx">
+        <div class="nm">用量与峰谷</div>
+        <div class="st"><span class="on">运行中</span> · 页脚显示今日 token</div>
+      </div>
+      <div class="sw"></div>
+    </div>
+  </div>
+  <p class="fine">代价：它和分组标签「已安装」用同一种字号和颜色，360px 下这行字会折成两行——所以读起来像列表的前言，不像一条提示。要让它更像"提示"就得加粗或换色，那就回到 A 了。</p>
+
+  <h2>给模型的那段：和 A 一样</h2>
+  <pre>&lt;prompt&gt; … 默认创作提示词，或用户自己的覆盖 …
+
+<b>&lt;plugin_lifecycle&gt;
+Plugins are experimental: the host interfaces they use change between Cuplivo
+versions, so a plugin can stop working after an update. Say this when you
+install one. If a plugin that used to work fails right after an update, tell
+the user it may need an update for that version before debugging anything else.
+&lt;/plugin_lifecycle&gt;</b></pre>
+  <p class="fine">拼在 <code>resolvedPluginCreatorPrompt()</code> 后面，不进可编辑正文；只在创造模式开关打开时注入，约 60 词。</p>
+
+  <h2>规则</h2>
+  <div class="card">
+    <p><strong>一处、固定位置、不可关闭。</strong>与 A 同一条规则，区别只在视觉重量。</p>
+  </div>
+
+  <h2>代价</h2>
+  <ul>
+    <li>与 A 相同的 ARB 与 l10n 成本（7 个文件、一个键）。</li>
+    <li>更轻，也更容易被当成「已安装」的分组说明而被跳过。</li>
+    <li>不覆盖已装插件页面（那页是插件自己的 HTML）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">分组标签的字号与颜色：<code>plugin_list.dart:124-141</code>；两个入口共用 <code>PluginListView</code>：<code>plugin_list_view.dart:12-22</code>。</p>
+</main>
+</body>
+</html>

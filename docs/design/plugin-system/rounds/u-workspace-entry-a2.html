@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作区入口 · 修订：行就是门</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22);background:#0f1115}
+  .bar{height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#151922;
+       border-bottom:1px solid #1d2330;color:#dbe2ee;font-size:15px;font-weight:600}
+  .back{width:36px;text-align:center;color:#4f8cff;font-size:20px;font-weight:400}
+  .page{padding:14px 12px 24px;color:#dbe2ee;min-height:470px}
+  .cap{font-size:11px;color:#8b94a8;margin:0 0 10px}
+  .row{display:flex;align-items:center;gap:10px;padding:12px 10px;border:1px solid #1d2330;
+       border-radius:10px;margin-bottom:8px;background:#151922}
+  .ico{width:30px;height:30px;border-radius:8px;background:#232937;flex:none;
+       display:flex;align-items:center;justify-content:center;font-size:15px}
+  .nm{font-size:13.5px;font-weight:600}
+  .sub{font-size:11px;color:#8b94a8;margin-top:2px}
+  .grow{flex:1;min-width:0}
+  .gear{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;
+        justify-content:center;color:#8b94a8;font-size:15px;flex:none}
+  /* 有页面/工作区的行看起来可以点；没有的就不给这个暗示 */
+  .row.tap{border-color:#2a3242}
+  .row.plain .gear{opacity:.5}
+  .hint{font-size:11px;color:#8b94a8;margin:-2px 0 14px;line-height:1.7}
+  .placeholder{height:300px;border:1px dashed #3a4152;border-radius:12px;display:flex;
+       align-items:center;justify-content:center;color:#8b94a8;font-size:12px;margin-top:6px}
+  .tbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#151922;
+        border-bottom:1px solid #1d2330;color:#dbe2ee}
+  .tbar .t{font-size:14px;font-weight:600;flex:1}
+  .tbar .x{font-size:13px;color:#8b94a8}
+  .note{width:736px;max-width:100%;font-size:12px;line-height:1.7;color:#3c3c43}
+  .note b{color:#1c1c1e}
+</style>
+</head>
+<body>
+<div class="col">
+  <h1>修订 · 列表：行本身就是门，没有按钮</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件</div>
+    <div class="page">
+      <p class="cap">设置 → 插件</p>
+      <div class="row tap">
+        <div class="ico">▦</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub">AI 的小手机</div></div>
+        <span class="gear">⚙</span>
+      </div>
+      <div class="row tap">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub">页脚显示今日 token 用量与峰谷倒计时</div></div>
+        <span class="gear">⚙</span>
+      </div>
+      <div class="row plain">
+        <div class="ico">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub">把聊天气泡换成深紫与靛蓝的一套主题</div></div>
+        <span class="gear">⚙</span>
+      </div>
+      <p class="hint">点行＝直接进它自己的页面（有页面的才行）。<br>
+        齿轮＝管理页（启用、卸载、能力、数据）——和今天一样。<br>
+        深渊没有页面，所以它的行点了不进去，只有齿轮。</p>
+    </div>
+  </div>
+</div>
+
+<div class="col">
+  <h1>修订 · 点开「小手机」：整窗</h1>
+  <div class="phone">
+    <div class="tbar"><span class="back">‹</span><span class="t">小手机</span><span class="x">关闭</span></div>
+    <div class="page"><div class="placeholder">插件自己的页面（WebView）</div></div>
+  </div>
+</div>
+
+<div class="note">
+  <b>修订的是入口形状，不是 A 的选择</b>：按你指的，去掉「打开工作区」按钮——行点了就进，和今天点开一个带页面的插件是同一件事。
+  页面是全窗还是收在设置面板里，由清单决定：声明了 <code>workspace</code> 的全窗打开，只有面板的仍在设置里打开（`用量与峰谷` 就是这样）。<br><br>
+  <b>① 没有页面就不出现入口</b>：那行点了没反应（不进空页），也没有"打开"按钮——只有齿轮。按钮的缺席本身就是提示。<br>
+  <b>② 同一时刻只有一个</b>：在一个工作区里，就没有第二扇门可点；退出后再点另一个即换过去，不做多窗、不做 tab。<br>
+  <b>③ 退出</b>：桌面点标题栏返回/关闭；移动端点返回或左缘右滑。都只是"关掉"，文档不销毁，下次进入还是刚才那样。
+</div>
+</body>
+</html>

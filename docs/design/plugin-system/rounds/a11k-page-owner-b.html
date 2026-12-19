@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11k · 方案 B：补两处</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11k · 方案 B</p>
+  <h1>只补你遇到的那两处</h1>
+  <p class="lede">不加新层：删会话时补一条「把这会话的插件页停掉」，侧栏切到设置页时补一条「卸载当前页」。改动小、见效快，所有者仍然是三个人。</p>
+
+  <h2>补丁</h2>
+  <pre>// 1. 删会话（chat_service.deleteConversation 之后）
+for (final tab in controller.pluginTabsOf(conversationId)) {
+  client.stopInstance(tab.runtimeKey);      // 新增
+}
+controller.dropPluginTabs(conversationId);
+
+// 2. 侧栏从插件页切到设置页
+onPageLeft: () => host.unmountInstance(key);   // 已有，接到「切到设置」这条路上
+</pre>
+
+  <h2>好处</h2>
+  <ul>
+    <li>两处各三五行，几乎不碰现有结构；今天就能验。</li>
+    <li>没有新类、没有新状态，回归面小。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>所有者仍是三处：下一次从别的入口离开（比如手机端返回、窗口最小化、分屏切走），同一类漏又会回来——你这次遇到的正是这种。</li>
+    <li>没有「孤儿」的定义与断言，只能靠人记着。</li>
+    <li>引用计数不存在：阻塞调用与显示各自想销毁页面时，谁先谁后仍要现场判断。</li>
+  </ul>
+
+  <h2>它比 A 好在哪</h2>
+  <ul>
+    <li>今天就能修完、可以立刻再验一轮；A 要改十来处调用与三条测试。</li>
+    <li>不引入「切页即销毁」的语义变化（面板里来回切换不会重建页面）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">两条漏掉的路径：<code>desktop_side_panel_controller.dart</code>（tab 列表与 <code>close()</code>）、<code>chat_service.dart</code> 的 <code>deleteConversation</code>（今天没有插件分支）；已有的正确路径：关 tab → <code>onPluginTabClosed</code> → <code>stopInstance</code>（<code>plugin_provider.dart</code>）。</p>
+</main>
+</body>
+</html>

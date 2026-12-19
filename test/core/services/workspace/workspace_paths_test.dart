@@ -11,12 +11,14 @@ void main() {
   late Directory workspace;
   late Directory session;
   late Directory skills;
+  late Directory plugins;
 
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('kelivo_ws_paths_');
     workspace = Directory(p.join(tmp.path, 'ws'))..createSync();
     session = Directory(p.join(tmp.path, 'session'))..createSync();
     skills = Directory(p.join(tmp.path, 'skills'))..createSync();
+    plugins = Directory(p.join(tmp.path, 'plugins'))..createSync();
   });
 
   tearDown(() async {
@@ -264,4 +266,96 @@ void main() {
       expect(sandboxedReal.zone, WorkspaceZone.outside);
     },
   );
+
+  group('plugins zone', () {
+    late WorkspacePaths paths;
+
+    setUp(() {
+      paths = WorkspacePaths.sandboxed(
+        workspaceHostRoot: workspace.path,
+        sessionHostDir: session.path,
+        skillsHostDir: skills.path,
+        pluginsHostDir: plugins.path,
+      );
+    });
+
+    test('maps /plugins to the plugins host root and back', () {
+      final resolved = paths.resolve(
+        '/plugins/daily-tokens/main.js',
+        cwd: '/plugins',
+      );
+      expect(resolved.zone, WorkspaceZone.plugins);
+      expect(resolved.modelPath, '/plugins/daily-tokens/main.js');
+      expect(
+        resolved.hostPath,
+        p.canonicalize(p.join(plugins.path, 'daily-tokens', 'main.js')),
+      );
+      expect(WorkspacePaths.isWritableZone(resolved.zone), isTrue);
+      expect(paths.modelPluginsDir, '/plugins');
+      expect(
+        paths.toModelPath(p.join(plugins.path, 'daily-tokens', 'main.js')),
+        '/plugins/daily-tokens/main.js',
+      );
+    });
+
+    test('plugins are not mounted for the shell', () {
+      expect(
+        paths.mounts,
+        isNot(
+          contains(
+            predicate<Mount>(
+              (mount) => mount.guest == WorkspacePaths.guestPlugins,
+            ),
+          ),
+        ),
+      );
+      expect(
+        paths.mounts.map((mount) => mount.guest),
+        containsAll(<String>['/workspace', '/chat', '/skills', '/tmp']),
+      );
+    });
+
+    test('without a plugins root /plugins is not a zone', () {
+      final without = WorkspacePaths.sandboxed(
+        workspaceHostRoot: workspace.path,
+        sessionHostDir: session.path,
+        skillsHostDir: skills.path,
+      );
+      expect(without.modelPluginsDir, isNull);
+      expect(
+        () => without.resolve('/plugins/x', cwd: '/workspace'),
+        throwsA(isA<PathResolutionException>()),
+      );
+      expect(
+        without.toModelPath(p.join(plugins.path, 'x')),
+        isNot('/plugins/x'),
+      );
+    });
+
+    test('native classifies the plugins root', () {
+      final native = WorkspacePaths.native(
+        workspaceHostRoot: workspace.path,
+        sessionHostDir: session.path,
+        skillsHostDir: skills.path,
+        pluginsHostDir: plugins.path,
+      );
+      final resolved = native.resolve(
+        p.join(plugins.path, 'daily-tokens', 'main.js'),
+        cwd: workspace.path,
+      );
+      expect(resolved.zone, WorkspaceZone.plugins);
+      expect(native.modelPluginsDir, p.canonicalize(plugins.path));
+    });
+
+    test('a realpath inside plugins is classified after symlinks', () async {
+      final file = File(p.join(plugins.path, 'daily-tokens', 'main.js'));
+      await file.parent.create(recursive: true);
+      await file.writeAsString('// code');
+      final real = await paths.resolveReal(
+        '/plugins/daily-tokens/main.js',
+        cwd: '/plugins',
+      );
+      expect(real.zone, WorkspaceZone.plugins);
+    });
+  });
 }

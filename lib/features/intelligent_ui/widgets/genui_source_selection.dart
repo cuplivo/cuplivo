@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:Cuplivo/shared/widgets/app_selection_area.dart';
+import '../../plugins/widgets/plugin_selection_action.dart';
 import '../catalog/ui_budgets.dart';
 
 /// Standalone source previews need selection too. Within a message the existing
@@ -11,6 +12,10 @@ class GenUiSourceSelection extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SelectionContainer.maybeOf(context) == null
-      ? AppSelectionArea(copyByteLimit: UiBudgets.copyBytes, child: child)
+      ? AppSelectionArea(
+          copyByteLimit: UiBudgets.copyBytes,
+          pluginActions: pluginSelectionActions(context),
+          child: child,
+        )
       : child;
 }

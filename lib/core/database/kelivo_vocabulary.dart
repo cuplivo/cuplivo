@@ -85,6 +85,15 @@ const unreadableKindDispositions = <String, UnreadableKindDisposition>{
         'address the group as a sender.',
     conversationLink: 'groupChat.id',
   ),
+  'plugins_v1': (
+    loss:
+        'Plugins have no Kelivo equivalent. A Kelivo-target archive drops the '
+        'plugin rows and their folders; the conversations still travel, and a '
+        'chat that used a plugin footer simply renders without it.',
+    // No chat points at a plugin through `extras`: the slot it contributes is
+    // resolved from the installed set at render time.
+    conversationLink: null,
+  ),
 };
 
 /// The extension storage [kind]'s rows live in, for a kind that must be dropped.

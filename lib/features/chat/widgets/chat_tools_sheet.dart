@@ -19,6 +19,9 @@ import 'package:Cuplivo/core/services/haptics.dart';
 import 'package:Cuplivo/features/home/services/local_tool_labels.dart';
 import 'package:Cuplivo/features/home/services/local_tool_toggle.dart';
 import 'package:Cuplivo/features/home/services/local_tools_service.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:Cuplivo/features/plugins/utils/plugin_tool_selection.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_list.dart';
 import 'package:Cuplivo/features/workspace/widgets/workspace_section.dart';
 import '../utils/tools_summary.dart';
 import 'package:Cuplivo/icons/lucide_adapter.dart';
@@ -98,6 +101,7 @@ class ChatToolsSheet extends StatefulWidget {
   final bool Function(String providerKey, String modelId)? modelSupportsTools;
 
   static const Key localGroupKey = ValueKey<String>('chat-tools-group-local');
+  static const Key pluginGroupKey = ValueKey<String>('chat-tools-group-plugin');
   static const Key mcpGroupKey = ValueKey<String>('chat-tools-group-mcp');
   static const Key workspaceGroupKey = ValueKey<String>(
     'chat-tools-group-workspace',
@@ -107,19 +111,31 @@ class ChatToolsSheet extends StatefulWidget {
 
   static Key mcpServerKey(String id) => ValueKey<String>('chat-tools-mcp-$id');
 
+  static Key pluginKey(String id) => ValueKey<String>('chat-tools-plugin-$id');
+
   @override
   State<ChatToolsSheet> createState() => _ChatToolsSheetState();
 }
 
-enum _ToolsGroupId { local, mcp, workspace }
+enum _ToolsGroupId { local, plugins, mcp, workspace }
 
 /// Which groups are open, remembered across sheets and restarts.
 const String _expandedGroupsKey = 'display_chat_tools_expanded_groups_v1';
+
+/// A stored entry names a group and whether it is open (`plugins`) or folded
+/// (`plugins:folded`).
+///
+/// Absence still means folded — that is what the first values meant, and a value
+/// written by a build that only knew how to name open groups must keep folding
+/// what it does not name. The suffix exists so that a group this build added
+/// later can be told apart from one the user folded.
+const String _foldedSuffix = ':folded';
 
 /// Until the user folds something themselves: local tools are the longest
 /// list, so they start folded; the two groups the sheet is usually opened for
 /// start open.
 const Set<_ToolsGroupId> _defaultExpandedGroups = <_ToolsGroupId>{
+  _ToolsGroupId.plugins,
   _ToolsGroupId.mcp,
   _ToolsGroupId.workspace,
 };
@@ -169,10 +185,29 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
   Set<_ToolsGroupId> _readExpanded() {
     final stored = _preferences.getStringList(_expandedGroupsKey);
     if (stored == null) return <_ToolsGroupId>{..._defaultExpandedGroups};
-    return <_ToolsGroupId>{
-      for (final group in _ToolsGroupId.values)
-        if (stored.contains(group.name)) group,
+    final byName = <String, _ToolsGroupId>{
+      for (final group in _ToolsGroupId.values) group.name: group,
     };
+    final mentioned = <_ToolsGroupId>{};
+    final open = <_ToolsGroupId>{};
+    for (final entry in stored) {
+      final folded = entry.endsWith(_foldedSuffix);
+      final name = folded
+          ? entry.substring(0, entry.length - _foldedSuffix.length)
+          : entry;
+      final group = byName[name];
+      if (group == null) continue;
+      mentioned.add(group);
+      if (!folded) open.add(group);
+    }
+    // The plugin group arrived after the first values were written, so a value
+    // that never names it predates it rather than folding it — which is the bug
+    // this fixes: the composer's tools panel had a plugin section that was
+    // folded, and a folded group with no rows above it reads as missing.
+    if (!mentioned.contains(_ToolsGroupId.plugins)) {
+      open.add(_ToolsGroupId.plugins);
+    }
+    return open;
   }
 
   void _toggleGroup(_ToolsGroupId group) {
@@ -183,7 +218,7 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     unawaited(
       _preferences.setStringList(_expandedGroupsKey, <String>[
         for (final id in _ToolsGroupId.values)
-          if (_expanded.contains(id)) id.name,
+          _expanded.contains(id) ? id.name : '${id.name}$_foldedSuffix',
       ]),
     );
   }
@@ -194,8 +229,10 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
     final cs = Theme.of(context).colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
     final toolsAllowed = _toolsAllowed();
+    final pluginTools = pluginsWithTools(context.watch<PluginProvider?>());
     final hasToolRows =
         availableLocalToolIds().isNotEmpty ||
+        pluginTools.isNotEmpty ||
         context.watch<McpProvider>().connectedServers.isNotEmpty;
 
     return SafeArea(
@@ -293,6 +330,17 @@ class _ChatToolsSheetState extends State<ChatToolsSheet> {
                                     _toggleGroup(_ToolsGroupId.local),
                               ),
                             ),
+                            if (pluginTools.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: _PluginToolsGroup(
+                                  assistantId: _targetId,
+                                  expanded: _expanded.contains(
+                                    _ToolsGroupId.plugins,
+                                  ),
+                                  onToggle: () =>
+                                      _toggleGroup(_ToolsGroupId.plugins),
+                                ),
+                              ),
                             _McpGroup(
                               assistantId: _targetId,
                               conversationId: widget.conversationId,
@@ -552,6 +600,77 @@ class _LocalToolsGroup extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PluginToolsGroup extends StatelessWidget {
+  const _PluginToolsGroup({
+    required this.assistantId,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String assistantId;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final assistant = context.select<AssistantProvider, Assistant?>(
+      (provider) => provider.getById(assistantId),
+    );
+    if (assistant == null) return const SizedBox.shrink();
+    final plugins = pluginsWithTools(context.watch<PluginProvider?>());
+    if (plugins.isEmpty) return const SizedBox.shrink();
+
+    final enabled = assistant.localToolIds.toSet();
+
+    return _ToolsGroup(
+      key: ChatToolsSheet.pluginGroupKey,
+      title: l10n.assistantLocalPluginToolsSectionTitle,
+      expanded: expanded,
+      onToggle: onToggle,
+      children: [
+        for (final plugin in plugins)
+          ToolsSheetRow(
+            key: ChatToolsSheet.pluginKey(plugin.id),
+            leading: PluginIcon(summary: plugin, size: 20),
+            label: plugin.name,
+            // A stopped plugin says so, and its switch reads off: the tools
+            // cannot run, so "on for this assistant" would be a claim the app
+            // does not honour.
+            subtitle: pluginToolSubtitle(l10n, plugin),
+            selected:
+                plugin.enabled && pluginToolIds(plugin).any(enabled.contains),
+            trailing: IosSwitch(
+              value:
+                  plugin.enabled && pluginToolIds(plugin).any(enabled.contains),
+              semanticLabel: plugin.name,
+              onChanged: pluginRowTappable(plugin)
+                  ? (value) => unawaited(
+                      setPluginToolsEnabled(
+                        context,
+                        assistantId: assistantId,
+                        summary: plugin,
+                        value: value,
+                      ),
+                    )
+                  : null,
+            ),
+            onTap: pluginRowTappable(plugin)
+                ? () => unawaited(
+                    setPluginToolsEnabled(
+                      context,
+                      assistantId: assistantId,
+                      summary: plugin,
+                      value: !pluginToolIds(plugin).any(enabled.contains),
+                    ),
+                  )
+                : null,
           ),
       ],
     );

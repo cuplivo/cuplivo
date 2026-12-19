@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11c · B2 页面带 callId</title>
+<style>
+  :root{
+    --bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--accent-soft:#f1ecff;--warn:#9a5b00;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}
+  main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 16px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:22px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto}
+  ul,ol{margin:0;padding-left:20px}li{margin:0 0 6px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .quote{border-left:3px solid var(--accent);padding:2px 0 2px 10px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11c · 方案 B2</p>
+  <h1>页面自己带 callId，指哪儿写哪儿</h1>
+  <p class="lede">最直觉的版本：<code>cuplivo.submit({ callId, result })</code>，宿主按这个 id 找到那次调用，把结果写回去。页面不怕自己被换实例，也不需要记住"第几手"。</p>
+
+  <h2>调用形状</h2>
+  <pre>await cuplivo.submit({
+  callId: "call_ab12…",
+  result: { board: [...], black: 4, white: 2, turn: "black" }
+});
+// → { ok: true }</pre>
+
+  <h2>宿主做什么</h2>
+  <ol>
+    <li>拿 <code>callId</code> 在会话里找到那条工具调用消息。</li>
+    <li>把结果写进它的 part。</li>
+    <li>触发一次后续回复。</li>
+  </ol>
+  <p class="fine">没有邀请、没有轮次，所以"写"这件事只受"这条消息还在"约束。</p>
+
+  <h2>四种情况，各自什么行为</h2>
+  <table>
+    <tr><th>情况</th><th>这里会发生什么</th></tr>
+    <tr><td>调用已结束</td><td>照写。同一次调用可以被<strong>补写任意多次</strong>，最后一次覆盖前面的。</td></tr>
+    <tr><td>消息被删</td><td>写失败（行不存在 → false），但错误来自数据库，不知道是"删了"还是"没加载"。</td></tr>
+    <tr><td>换了会话</td><td>id 是全局的；任何活着的页面都能指到别处的消息——今天写入路径不比对会话。</td></tr>
+    <tr><td>页面被回收/重启后重开</td><td>能写；但分不清"这是第几手"，一手断线重试可能把旧盘面盖到新一手上。</td></tr>
+  </table>
+
+  <h2>它能做到、而 A2 做不到的</h2>
+  <ul>
+    <li>一个页面服务多次调用（比如一个总览页给几个入口补结果）——但今天的入口卡是"一次调用一个实例"，这个能力暂时没有用武之地。</li>
+    <li>实现更短：不落盘编号、不管状态机。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>没有"只能答一次"：同一手连点、断线重试、两个标签页同时开着，都会重复写并重复触发模型。</li>
+    <li>跨会话写入的唯一防线是"消息还在"，而这条防线今天不存在（写入只按 messageId 定位）。</li>
+    <li>模型看到的证据可以被事后改写任意多次，"这次调用的结果是插件说的"变成"插件随时可以改它"。</li>
+    <li>要在 UI 上解释"为什么我能写这一条"时，只有一个字符串可讲。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine"><code>chat_database_repository.dart:9097-9107</code>（只按 messageId 定位、不比对会话）、<code>chat_service.dart:4682-4719</code>（写失败返回 false，不区分原因）、<code>chat_actions.dart:2643-2702</code>（触发即追加一轮）。</p>
+</main>
+</body>
+</html>

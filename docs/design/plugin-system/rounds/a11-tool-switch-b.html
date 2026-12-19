@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · 设置里的插件页统一管（对照，不采用）</title>
+<style>
+  :root{
+    --ink:#111318;--muted:#667085;--faint:#98a2b3;--bg:#eef1f6;--paper:#fff;--line:#e4e8f0;
+    --soft:#f6f8fc;--primary:#2f6bff;--warn:#b54708;--warn-bg:#fff4e5;
+    --shadow:0 18px 50px rgba(22,34,64,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);padding:30px 22px 42px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .titlebar{max-width:980px;margin:0 auto 22px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 7px}
+  h1{font-size:24px;line-height:1.3;margin:0 0 8px;letter-spacing:-.02em}
+  .lede{font-size:13px;line-height:1.7;color:var(--muted);margin:0;max-width:760px}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);color:var(--warn);
+    border:1px solid #f5d0a9;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:750;margin-left:8px;vertical-align:2px}
+  .stage{max-width:980px;margin:0 auto;display:flex;gap:22px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  .desk-wrap{width:100%;max-width:472px}
+  .desk-label{display:flex;align-items:center;gap:8px;margin:0 0 8px 4px;font-size:11px;font-weight:650;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+  .desktop{width:100%;height:530px;border-radius:14px;overflow:hidden;background:#fff;border:1px solid rgba(17,19,24,.12);box-shadow:var(--shadow);display:flex}
+  .dark .desktop{background:#0f1115;border-color:#252a34}
+  .sidebar{width:154px;background:#f7f9fc;border-right:1px solid var(--line);padding:14px 10px;flex:0 0 154px}
+  .dark .sidebar{background:#12161e;border-color:#242b38}
+  .side-title{font-size:10px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:0 7px 8px}
+  .side-item{font-size:11px;color:#4b5565;padding:8px 8px;border-radius:7px;margin-bottom:3px;display:flex;align-items:center;gap:7px}
+  .side-item.on{background:#eaf1ff;color:#1f57d6;font-weight:700}
+  .dark .side-item{color:#aeb9ca}
+  .dark .side-item.on{background:#172554;color:#a8c1ff}
+  .side-item .sq{width:12px;height:12px;border-radius:3px;background:currentColor;opacity:.25}
+  .pane{flex:1;min-width:0;padding:18px 18px 12px;overflow:hidden}
+  .crumb{font-size:10px;color:var(--faint);margin-bottom:10px}
+  .plugin-head{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .dark .plugin-head{border-color:#242b38}
+  .plugin-icon{width:44px;height:44px;border-radius:12px;background:#eaf1ff;display:flex;align-items:center;justify-content:center;flex:0 0 44px}
+  .dark .plugin-icon{background:#172554}
+  .plugin-icon svg{width:26px;height:26px}
+  .plugin-name{font-size:16px;font-weight:750;line-height:1.25}
+  .plugin-meta{font-size:10px;color:var(--muted);line-height:1.4;margin-top:2px}
+  .dark .plugin-meta{color:#8e99ab}
+  .enabled-pill{margin-left:auto;font-size:10px;font-weight:700;color:#067647;background:#ecfdf3;border:1px solid #abefc6;border-radius:99px;padding:3px 7px}
+  .dark .enabled-pill{color:#6ee7b7;background:rgba(6,118,71,.18);border-color:rgba(110,231,183,.24)}
+  .sec-title{font-size:11px;font-weight:750;letter-spacing:.02em;margin:15px 0 7px}
+  .sec-help{font-size:10px;color:var(--muted);line-height:1.5;margin:0 0 8px}
+  .dark .sec-help{color:#98a2b3}
+  .box{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fff}
+  .dark .box{border-color:#242b38;background:#151922}
+  .tool{display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border-top:1px solid var(--line)}
+  .tool:first-child{border-top:0}
+  .dark .tool{border-color:#222937}
+  .tool-copy{flex:1;min-width:0}
+  .tool-name{font-size:11px;font-weight:700;line-height:1.35}
+  .tool-desc{font-size:9.5px;color:var(--muted);line-height:1.45;margin-top:2px}
+  .dark .tool-desc{color:#8e99ab}
+  .switch{width:34px;height:20px;border-radius:99px;background:var(--primary);position:relative;flex:0 0 34px;margin-top:1px}
+  .switch::after{content:"";position:absolute;top:2.5px;left:16px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .warning{margin-top:12px;background:var(--warn-bg);border:1px solid #f5d0a9;border-radius:9px;padding:8px 9px;font-size:10px;line-height:1.55;color:#93370d}
+  .dark .warning{background:rgba(181,71,8,.12);border-color:rgba(245,208,169,.22);color:#f5c38d}
+  .notes{max-width:980px;margin:24px auto 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 8px 26px rgba(22,34,64,.06)}
+  .notes h2{font-size:12px;margin:0 0 8px}
+  .notes p{font-size:11px;line-height:1.75;color:var(--muted);margin:0}
+  .notes b{color:var(--ink)}
+  @media (max-width:560px){body{padding:20px 12px 30px}.desktop{height:auto;min-height:530px}.sidebar{width:128px;flex-basis:128px}.pane{padding:14px 12px}.notes{margin-top:18px}}
+</style>
+</head>
+<body>
+  <header class="titlebar">
+    <p class="kicker">A11 · 插件工具开关 · B</p>
+    <h1>设置里的插件页统一管 <span class="badge">对照 · 不采用</span></h1>
+    <p class="lede">设置 → 插件 → 黑白棋详情里加“工具”小节。位置正确、视觉也成立，但它回答不了“哪个助手能用”：所有助手共享同一套开关。</p>
+  </header>
+
+  <div class="stage">
+    <section class="desk-wrap">
+      <div class="desk-label"><span class="dot"></span>浅色 · 桌面设置</div>
+      <div class="desktop">
+        <aside class="sidebar">
+          <div class="side-title">设置</div>
+          <div class="side-item"><span class="sq"></span>常规</div>
+          <div class="side-item"><span class="sq"></span>模型服务</div>
+          <div class="side-item on"><span class="sq"></span>插件</div>
+          <div class="side-item"><span class="sq"></span>数据与备份</div>
+          <div class="side-item"><span class="sq"></span>关于</div>
+        </aside>
+        <main class="pane">
+          <div class="crumb">设置 / 插件 / 黑白棋</div>
+          <div class="plugin-head">
+            <div class="plugin-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="8.5" cy="9" r="4.2" fill="#2f6bff"/><circle cx="15.5" cy="15" r="4.2" fill="#fff" stroke="#9fb6ff" stroke-width="1.2"/></svg></div>
+            <div>
+              <div class="plugin-name">黑白棋</div>
+              <div class="plugin-meta">Othello · 0.1.1 · 本机已启用</div>
+            </div>
+            <span class="enabled-pill">已启用</span>
+          </div>
+          <div class="sec-title">工具</div>
+          <p class="sec-help">这些工具会出现在所有使用工具助手的对话里。</p>
+          <div class="box">
+            <div class="tool"><div class="tool-copy"><div class="tool-name">查看棋盘</div><div class="tool-desc">打开这一局的棋盘和比分</div></div><span class="switch"></span></div>
+            <div class="tool"><div class="tool-copy"><div class="tool-name">读取比分</div><div class="tool-desc">只返回当前黑白子数</div></div><span class="switch"></span></div>
+            <div class="tool"><div class="tool-copy"><div class="tool-name">下一步提示</div><div class="tool-desc">给出一个可落子的位置</div></div><span class="switch"></span></div>
+          </div>
+          <div class="warning">这一页没有“哪个助手”这个维度：关掉“下一步提示”，所有助手同时失去它。</div>
+        </main>
+      </div>
+    </section>
+
+    <section class="desk-wrap">
+      <div class="desk-label"><span class="dot" style="background:#8b5cf6"></span>深色 · 桌面设置</div>
+      <div class="desktop dark">
+        <aside class="sidebar">
+          <div class="side-title">设置</div>
+          <div class="side-item"><span class="sq"></span>常规</div>
+          <div class="side-item"><span class="sq"></span>模型服务</div>
+          <div class="side-item on"><span class="sq"></span>插件</div>
+          <div class="side-item"><span class="sq"></span>数据与备份</div>
+          <div class="side-item"><span class="sq"></span>关于</div>
+        </aside>
+        <main class="pane">
+          <div class="crumb">设置 / 插件 / 黑白棋</div>
+          <div class="plugin-head">
+            <div class="plugin-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="8.5" cy="9" r="4.2" fill="#6f9bff"/><circle cx="15.5" cy="15" r="4.2" fill="#202838" stroke="#52627d" stroke-width="1.2"/></svg></div>
+            <div>
+              <div class="plugin-name">黑白棋</div>
+              <div class="plugin-meta">Othello · 0.1.1 · 本机已启用</div>
+            </div>
+            <span class="enabled-pill">已启用</span>
+          </div>
+          <div class="sec-title">工具</div>
+          <p class="sec-help">这些工具会出现在所有使用工具助手的对话里。</p>
+          <div class="box">
+            <div class="tool"><div class="tool-copy"><div class="tool-name">查看棋盘</div><div class="tool-desc">打开这一局的棋盘和比分</div></div><span class="switch"></span></div>
+            <div class="tool"><div class="tool-copy"><div class="tool-name">读取比分</div><div class="tool-desc">只返回当前黑白子数</div></div><span class="switch"></span></div>
+            <div class="tool"><div class="tool-copy"><div class="tool-name">下一步提示</div><div class="tool-desc">给出一个可落子的位置</div></div><span class="switch"></span></div>
+          </div>
+          <div class="warning">这一页没有“哪个助手”这个维度：关掉“下一步提示”，所有助手同时失去它。</div>
+        </main>
+      </div>
+    </section>
+  </div>
+
+  <section class="notes">
+    <h2>为什么作为对照</h2>
+    <p>B 能表达“这个工具是否启用”，<b>不能表达“哪个助手能用”</b>。用户要的是本地工具条目，而工具是给模型用的，属于“这个助手能用什么”这一层；放在插件详情里会让“助手 A 用、助手 B 不用”变成一个无法保存的问题。位置可以存在，但只能作为“这套工具是否安装/启用”的说明，不承担助手级开关。</p>
+  </section>
+</body>
+</html>

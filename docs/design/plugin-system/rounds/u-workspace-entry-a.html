@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作区入口 · A 行内入口</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22);background:#0f1115}
+  .bar{height:52px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#151922;
+       border-bottom:1px solid #1d2330;color:#dbe2ee;font-size:15px;font-weight:600}
+  .back{width:36px;text-align:center;color:#4f8cff;font-size:20px;font-weight:400}
+  .page{padding:14px 12px 24px;color:#dbe2ee;min-height:480px}
+  .cap{font-size:11px;color:#8b94a8;margin:0 0 10px}
+  .row{display:flex;align-items:center;gap:10px;padding:12px 10px;border:1px solid #1d2330;
+       border-radius:10px;margin-bottom:8px;background:#151922}
+  .ico{width:30px;height:30px;border-radius:8px;background:#232937;flex:none;
+       display:flex;align-items:center;justify-content:center;font-size:15px}
+  .nm{font-size:13.5px;font-weight:600}
+  .sub{font-size:11px;color:#8b94a8;margin-top:2px}
+  .grow{flex:1;min-width:0}
+  .open{font-size:12px;border:1px solid #4f8cff;color:#4f8cff;border-radius:999px;padding:4px 11px;flex:none}
+  .hint{font-size:11px;color:#8b94a8;margin:-2px 0 14px}
+  .placeholder{height:300px;border:1px dashed #3a4152;border-radius:12px;display:flex;
+       align-items:center;justify-content:center;color:#8b94a8;font-size:12px;margin-top:6px}
+  .tbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#151922;
+        border-bottom:1px solid #1d2330;color:#dbe2ee}
+  .tbar .t{font-size:14px;font-weight:600;flex:1}
+  .tbar .x{font-size:13px;color:#8b94a8}
+  .note{width:736px;max-width:100%;font-size:12px;line-height:1.7;color:#3c3c43}
+  .note b{color:#1c1c1e}
+</style>
+</head>
+<body>
+<div class="col">
+  <h1>A · 入口在插件列表里（有工作区的才出现）</h1>
+  <div class="phone">
+    <div class="bar"><span class="back">‹</span>插件</div>
+    <div class="page">
+      <p class="cap">设置 → 插件</p>
+      <div class="row">
+        <div class="ico">▦</div>
+        <div class="grow"><div class="nm">小手机</div><div class="sub">AI 的小手机</div></div>
+        <span class="open">打开工作区</span>
+      </div>
+      <div class="row">
+        <div class="ico">◍</div>
+        <div class="grow"><div class="nm">深渊</div><div class="sub">把聊天气泡换成深紫与靛蓝的一套主题</div></div>
+      </div>
+      <div class="row">
+        <div class="ico">◔</div>
+        <div class="grow"><div class="nm">用量与峰谷</div><div class="sub">页脚显示今日 token 用量与峰谷倒计时</div></div>
+      </div>
+      <p class="hint">没有工作区的插件：**没有按钮**，不是灰按钮。详情页里同一个位置也是这样。</p>
+    </div>
+  </div>
+</div>
+
+<div class="col">
+  <h1>A · 点开之后：整窗，一条标题栏</h1>
+  <div class="phone">
+    <div class="tbar"><span class="back">‹</span><span class="t">小手机</span><span class="x">关闭</span></div>
+    <div class="page">
+      <div class="placeholder">插件自己的页面（WebView）</div>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <b>A｜行内入口</b>：插件列表行与详情页各有一个「打开工作区」，点了<span style="color:#1c1c1e">整窗</span>打开该插件的页面，
+  顶部一条标题栏（返回 + 插件名 + 关闭）。桌面与移动同一套，左侧导航不动。<br><br>
+  <b>① 没有工作区就不出现</b>：按钮由清单决定（有 <code>ui</code> 且声明 workspace 才有），不是禁用态——灰按钮会让人以为"再装点什么就能用"。<br>
+  <b>② 同一时刻只有一个工作区</b>：再点另一个插件的「打开工作区」＝直接换过去（同一个矩形、同一份文档各自已加载），不做多窗、不做 tab。<br>
+  <b>③ 怎么退出</b>：桌面点标题栏的返回/关闭；移动端点返回，或从屏幕左缘右滑（系统手势）——两者都走同一条"关掉工作区"，不销毁文档。<br><br>
+  <b>代价</b>：要先进设置才能用；一个常用的工作区不会出现在首屏。
+</div>
+</body>
+</html>

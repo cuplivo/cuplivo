@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "cpl-othello",
+  "name": {
+    "zh": "黑白棋",
+    "en": "Othello"
+  },
+  "description": {
+    "zh": "在棋盘上与模型下一局：它走一手后停下，等你落子再继续",
+    "en": "Play Othello with the model: it moves, then waits for you"
+  },
+  "version": "0.4.4",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "ui": "ui/index.html",
+  "icon": "icon.svg",
+  "capabilities": [
+    "tools",
+    "panel",
+    "storage"
+  ],
+  "tools": [
+    {
+      "name": "wait",
+      "description": "轮到用户时用：打开棋盘并停在这里，直到用户在页面上落子；返回用户的那一手。先用 play 走自己的一手，不要向用户索要坐标。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "string",
+            "description": "你这步的台词，一句话（会显示在棋盘上方）。"
+          }
+        },
+        "required": ["line"]
+      },
+      "card": {
+        "title": "轮到你落子",
+        "subtitle": "棋盘已打开，这一手等你",
+        "open": "side-panel"
+      },
+      "page": "ui/index.html",
+      "wait": "user"
+    },
+    {
+      "name": "play",
+      "description": "按当前轮次落一手；返回新盘面、比分与合法点。用户会在棋盘上下他的一手。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "string",
+            "description": "落子坐标：列 a–h + 行 1–8，例如 d3。"
+          },
+          "line": {
+            "type": "string",
+            "description": "你这步的台词，一句话。"
+          }
+        },
+        "required": ["move", "line"]
+      },
+      "card": {
+        "title": "下一手",
+        "subtitle": "这一手的台词与盘面",
+        "open": "side-panel"
+      },
+      "page": "ui/index.html"
+    }
+  ]
+}

@@ -178,6 +178,50 @@ void main() {
     },
   );
   test(
+    'a full-access conversation still asks when the call denies that shortcut',
+    () async {
+      final approvals = ToolApprovalService();
+      addTearDown(approvals.dispose);
+      final call = ToolCallPermission(
+        toolName: 'write_file',
+        toolCallId: 'installed',
+        conversationId: 'a',
+        assistantId: 'assistant',
+        approvals: approvals,
+        readState: () => const ToolPermissionState(
+          mode: ToolPermissionMode.fullAccess,
+          assistantId: 'assistant',
+        ),
+      );
+      final pending = call.authorize(
+        needed: true,
+        allowFullAccess: false,
+        arguments: {},
+      );
+      final request = approvals.pendingFor(
+        toolCallId: 'installed',
+        conversationId: 'a',
+      );
+      expect(request, isNotNull);
+      expect(request!.allowFullAccess, isFalse);
+
+      approvals.approveConversationTools(
+        conversationId: 'a',
+        assistantId: 'assistant',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        approvals.isPending('installed', conversationId: 'a'),
+        isTrue,
+        reason: 'the call needs its own card, not the conversation grant',
+      );
+
+      approvals.approve('installed', conversationId: 'a');
+      await pending;
+      expect(call.byFullAccess, isFalse);
+    },
+  );
+  test(
     'enabled tool cannot execute after it is disabled during approval',
     () async {
       var enabled = true;

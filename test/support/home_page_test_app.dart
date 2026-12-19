@@ -23,6 +23,8 @@ import 'package:Cuplivo/core/services/media/media_generation_runner.dart';
 import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Cuplivo/features/home/widgets/message_list_view.dart';
 import 'package:Cuplivo/features/media/providers/media_creation_controller.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/features/search/controllers/conversation_search_controller.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +85,9 @@ Future<SettingsProvider> pumpHomePage(
   required Widget home,
   required Future<void> Function(ChatService chat, String? assistantId) seed,
   bool withCreation = false,
+  PluginProvider? plugins,
+  List<NavigatorObserver> navigatorObservers = const <NavigatorObserver>[],
+  void Function(PluginWebHostState state)? onPluginHost,
 }) async {
   late BusinessTestHarness harness;
   late Directory root;
@@ -191,10 +196,25 @@ Future<SettingsProvider> pumpHomePage(
         ChangeNotifierProvider(
           create: (_) => WorldBookProvider(preferences: harness.preferences),
         ),
+        if (plugins != null)
+          ChangeNotifierProvider<PluginProvider>.value(value: plugins),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        navigatorObservers: navigatorObservers,
+        // The host wraps the navigator in the app itself (`main.dart`'s
+        // `MaterialApp.builder`), not around the `MaterialApp`: a full-window
+        // panel draws a bar that reads `MaterialLocalizations`.
+        builder: onPluginHost == null
+            ? null
+            : (context, child) => PluginWebHost(
+                // A widget test has no platform view, and the claim bookkeeping
+                // is what these cases measure.
+                mountable: false,
+                buildHost: onPluginHost,
+                child: child ?? const SizedBox.shrink(),
+              ),
         home: home,
       ),
     ),

@@ -1,0 +1,605 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+import 'plugin_catalog.dart';
+import 'plugin_capability_gate.dart';
+import 'plugin_data_store.dart';
+import 'plugin_events.dart';
+import 'plugin_manifest.dart';
+import 'plugin_page_context.dart';
+import 'plugin_renderer.dart';
+import 'plugin_runtime_pool.dart';
+import 'plugin_web_bridge.dart';
+import 'plugin_web_runtime.dart';
+import 'plugin_web_sandbox.dart';
+
+/// The plugin runtime, end to end: a pool of browsers, one page each, and the
+/// capability gate in front of every call the page makes.
+///
+/// This replaces the Lua host. Everything a plugin *is* — its manifest, its
+/// capabilities, the GenUI it returns — is unchanged; only the engine behind it
+/// moved, so the host's job is smaller: hand out HTML, ask for a render, and
+/// keep the sandbox rules the gate already enforces.
+///
+/// ## Instance scope
+///
+/// A plugin can have more than one page alive (two sidebar tabs anchored to
+/// two messages). Every operation says which pages it touches:
+///
+/// - **one instance**: `renderInstance`, `prepareInstance`,
+///   `panelOpenedInstance`, `setPanelOpenInstance`, `stopInstance`.
+/// - **every instance**: `updateTheme`, `deliverGenerated`, `stop(pluginId)`.
+/// - **the default instance only**: the old `render`, `prepare`, `panelOpened`,
+///   `setPanelOpen`, `runtimeFor`.
+///
+/// There is no screenshot operation in this client; if one is added it must
+/// take a [PluginRuntimeKey] like the other per-instance calls.
+class PluginWebClient implements PluginRenderer {
+  PluginWebClient({
+    required this.catalog,
+    required this.storeRoot,
+    required this.mountView,
+    this.timeout = const Duration(seconds: 20),
+    this.limit,
+    this.complete,
+    this.openPanel,
+    this.locale,
+    this.themeTokens,
+    this.applyTheme,
+    this.log,
+    this.unmountView,
+  }) {
+    _pool = PluginRuntimePool(limit: limit, create: _create);
+  }
+
+  final PluginCatalog catalog;
+
+  /// `<plugins>/<id>/data` lives under this; the gate builds the store per plugin.
+  final String Function(String pluginId) storeRoot;
+
+  /// Mounts (or returns) the page behind one runtime key. In the app this is
+  /// `PluginWebHostState.viewForInstance`; in a test it is a fake. The key
+  /// carries both the plugin and the page instance, so two side-panel tabs of
+  /// one plugin get two views.
+  final Future<PluginWebView> Function(PluginRuntimeKey key) mountView;
+
+  /// Drops a page the host mounted for a draft. A draft never enters the pool,
+  /// so the host is the one that must forget its key when the run ends. Null in
+  /// a test, where the runtime disposes the fake view itself.
+  final void Function(PluginRuntimeKey key)? unmountView;
+
+  final Duration timeout;
+
+  /// Live pages at once; null takes the pool's platform default (3/6), which is
+  /// the browser's own number.
+  final int? limit;
+  final Future<String?> Function(String pluginId, String prompt, String? role)?
+  complete;
+  final void Function(String pluginId)? openPanel;
+
+  /// The app's UI language, handed to every page (see `clock`). A function so a
+  /// language switch reaches a page without restarting its document.
+  final String Function()? locale;
+
+  /// The nine colours a page can read, read per call so a runtime created later
+  /// gets the theme in force when it starts. See `PluginSandbox.themeVariables`
+  /// for where each value comes from.
+  final Map<String, String> Function()? themeTokens;
+
+  /// One plugin's theme submission; returns a refusal, or null.
+  final String? Function(String pluginId, Map<String, Object?> tokens)?
+  applyTheme;
+
+  final void Function(String pluginId, String message)? log;
+
+  /// How long a generated event waits for company before one `evaluate`.
+  static const Duration eventFlushDelay = Duration(milliseconds: 500);
+
+  /// The cap on one `evaluate`; a burst still costs one call.
+  static const int eventBatchLimit = 32;
+
+  /// The cap on one plugin's pending queue; the oldest is dropped first.
+  static const int eventQueueLimit = 256;
+
+  static const Duration eventTimeout = Duration(seconds: 2);
+
+  late final PluginRuntimePool _pool;
+
+  PluginRuntimePool get pool => _pool;
+
+  /// Renders [slot] for [pluginId] and returns the GenUI source.
+  ///
+  /// The pool owns eviction, so a render is wrapped in `during`: a runtime must
+  /// not be dropped mid round trip.
+  @override
+  Future<String> render(
+    String pluginId, {
+    String op = 'render',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) => renderInstance(
+    PluginRuntimeKey.plugin(pluginId),
+    op: op,
+    slot: slot,
+    inputs: inputs,
+  );
+
+  /// Renders one instance. The default instance keeps the old plugin-scoped
+  /// behaviour; a side-panel tab passes its anchor as [instanceId].
+  Future<String> renderInstance(
+    PluginRuntimeKey key, {
+    String op = 'render',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) async {
+    final target = slot ?? op;
+    await _pool.acquire(key);
+    _rendering[key] = (_rendering[key] ?? 0) + 1;
+    try {
+      return await _pool.during(key, () async {
+        final runtime = _runtimes[key];
+        if (runtime == null) {
+          throw StateError('${key.id} has no runtime');
+        }
+        return runtime.render(slot: target, inputs: inputs);
+      });
+    } finally {
+      final remaining = (_rendering[key] ?? 1) - 1;
+      if (remaining <= 0) {
+        _rendering.remove(key);
+      } else {
+        _rendering[key] = remaining;
+      }
+      unawaited(_flushEvents(key));
+    }
+  }
+
+  /// Runs one plugin draft once and returns what it drew.
+  ///
+  /// The draft is not installed, so nothing here goes through the catalog or the
+  /// runtime pool: a document is composed from [readFile], loaded into a
+  /// throwaway page, asked once, and then killed. [grantedCapabilities] narrows
+  /// the manifest for the gate (creator mode passes `{storage}`) and the policy
+  /// never admits a network connection, so a dry run cannot reach the outside
+  /// world even when the draft's manifest declares `http`.
+  ///
+  /// A page that never answers is cut off after [timeout] and **disposed**:
+  /// JavaScript cannot be interrupted, so throwing the view away is the kill.
+  Future<String> renderDraft({
+    required String draftId,
+    required PluginManifest manifest,
+    required Future<String?> Function(String relativePath) readFile,
+    required String baseUrl,
+    required Directory storeRoot,
+    required Set<String> grantedCapabilities,
+    String slot = 'chat.footer',
+    Map<String, Object?> inputs = const <String, Object?>{},
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final id = 'draft:$draftId';
+    final key = PluginRuntimeKey(pluginId: id, instanceId: 'draft');
+    final view = await mountView(key);
+    final gate = PluginCapabilityGate(
+      pluginId: id,
+      manifest: manifest,
+      grantedCapabilities: grantedCapabilities,
+      store: PluginDataStore(root: storeRoot.path),
+      log: (message) => log?.call(id, message),
+      locale: locale,
+    );
+    final runtime = PluginWebRuntime(
+      pluginId: id,
+      manifest: manifest,
+      gate: gate,
+      view: view,
+      timeout: timeout,
+    );
+    try {
+      final html = await documentFor(
+        id,
+        manifest: manifest,
+        themeTokens: themeTokens?.call(),
+        readFile: readFile,
+        allowNetwork: false,
+      );
+      await runtime.load(html: html, baseUrl: baseUrl);
+      // A page plugin draws itself; asking it for a slot would fail over a
+      // render() it never needed. Loading it is the whole check.
+      if (manifest.ui.isNotEmpty) return '';
+      return await runtime
+          .render(slot: slot, inputs: inputs)
+          .timeout(
+            timeout,
+            onTimeout: () => throw PluginHostException(
+              PluginHostErrorCode.failed,
+              'the draft did not draw "$slot" within ${timeout.inSeconds}s',
+            ),
+          );
+    } finally {
+      final drop = unmountView;
+      if (drop != null) {
+        drop(key);
+      } else {
+        await runtime.dispose();
+      }
+    }
+  }
+
+  void setPanelOpen(String pluginId, bool open) =>
+      setPanelOpenInstance(PluginRuntimeKey.plugin(pluginId), open);
+
+  /// Pins or unpins one instance. Two tabs of one plugin are two pins; closing
+  /// one must not unpin the other.
+  void setPanelOpenInstance(PluginRuntimeKey key, bool open) =>
+      _pool.setPanelOpen(key, open);
+
+  /// Tells a loaded page that its panel just became visible.
+  ///
+  /// A no-op when the page is not mounted: one that is about to be created
+  /// draws its first numbers after loading anyway.
+  Future<void> panelOpened(String pluginId) =>
+      panelOpenedInstance(PluginRuntimeKey.plugin(pluginId));
+
+  Future<void> panelOpenedInstance(PluginRuntimeKey key) async {
+    final runtime = _runtimes[key];
+    if (runtime == null) return;
+    try {
+      await runtime.view.evaluate(panelOpenedScript);
+    } catch (error) {
+      // A page can go away between the check and the call; that is the host's
+      // news to log, not the user's to see.
+      debugPrint('${key.id}: panel-open notice failed: $error');
+    }
+  }
+
+  /// The app's theme changed: rewrite the block in every live page.
+  ///
+  /// One `evaluate` per page and no `loadDocument` anywhere — the document is
+  /// loaded once for the life of a runtime (U-Panel-Surface), and a theme
+  /// switch is not a reason to lose the page's state.
+  Future<void> updateTheme(Map<String, String> tokens) async {
+    final script = PluginSandbox.themeScript(tokens);
+    for (final entry in _runtimes.entries) {
+      try {
+        await entry.value.view.evaluate(script);
+      } catch (error) {
+        debugPrint('${entry.key.id}: theme update failed: $error');
+      }
+    }
+  }
+
+  /// Makes sure [pluginId] has a page: mounted, document loaded.
+  ///
+  /// A panel shows the plugin's own page, and a page only exists once a runtime
+  /// was created — which happens on the first slot render. A plugin the user
+  /// opens from the list before any slot drew would otherwise be shown over an
+  /// empty document: a black rectangle with the right title.
+  Future<void> prepare(String pluginId) =>
+      prepareInstance(PluginRuntimeKey.plugin(pluginId));
+
+  /// Runs one tool on an already-prepared page and returns its JSON result.
+  /// The default instance is what a model tool call uses; the page's handler is
+  /// the plugin's code, not a host table.
+  Future<String> invokeTool(
+    PluginRuntimeKey key,
+    String name,
+    Map<String, Object?> args, {
+    Map<String, Object?> context = const <String, Object?>{},
+  }) async {
+    final runtime = _runtimes[key];
+    if (runtime == null) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        '${key.id} has no page to run "$name"',
+      );
+    }
+    final result = await _pool.during(
+      key,
+      () => runtime.invokeTool(name, args, context: context),
+    );
+    return jsonEncode(result);
+  }
+
+  Future<void> prepareInstance(
+    PluginRuntimeKey key, {
+    PluginPageContext? context,
+  }) async {
+    if (context != null) _contexts[key] = context;
+    await _pool.acquire(key);
+  }
+
+  /// Hands a new tool result to the page this conversation already shows.
+  ///
+  /// A page is loaded once for the life of its runtime (round
+  /// U-WebView-Instances), so a newer result cannot arrive as a new document: it
+  /// goes to `window.cuplivoResult` when the page defines one, and a page that
+  /// does not is simply left alone. The stored context moves with it, so a page
+  /// asking `cuplivo.context()` next sees the newest call id and params.
+  ///
+  /// Returns false when no page is open for the key — a result pushed to nobody
+  /// is the normal case, not an error.
+  Future<bool> pushResult(
+    PluginRuntimeKey key, {
+    required String conversationId,
+    required String callId,
+    required Map<String, Object?> params,
+  }) async {
+    final previous = _contexts[key];
+    _contexts[key] = PluginPageContext(
+      conversationId: conversationId,
+      conversationTitle: previous?.conversationTitle ?? '',
+      callId: callId,
+      messageIndex: previous?.messageIndex,
+      params: params,
+      locale: previous?.locale ?? '',
+    );
+    final runtime = _runtimes[key];
+    if (runtime == null) return false;
+    final payload = jsonEncode(<String, Object?>{
+      'conversationId': conversationId,
+      'callId': callId,
+      'params': params,
+    });
+    try {
+      await runtime.view.evaluate(
+        'window.cuplivoResult && window.cuplivoResult($payload);',
+      );
+      return true;
+    } catch (error) {
+      debugPrint('${key.id}: result push failed: $error');
+      return false;
+    }
+  }
+
+  /// Delivers one generated event to **every live instance** of [pluginId].
+  ///
+  /// False means there is no page to deliver to; the caller must not invent a
+  /// runtime just for an event. Each instance has its own queue: a side-panel
+  /// page and a footer page both subscribed to `generated` must both hear it.
+  bool deliverGenerated(
+    String pluginId,
+    PluginUsageEvent event, {
+    required bool withContent,
+  }) {
+    final keys = _runtimes.keys
+        .where((key) => key.pluginId == pluginId)
+        .toList(growable: false);
+    if (keys.isEmpty) return false;
+    var delivered = false;
+    for (final key in keys) {
+      if (!_pool.isLive(key) || !_runtimes.containsKey(key)) {
+        _forgetInstance(key);
+        continue;
+      }
+      delivered = true;
+      final queue = _eventQueues.putIfAbsent(
+        key,
+        () => <Map<String, Object?>>[],
+      );
+      if (queue.length >= eventQueueLimit) {
+        queue.removeAt(0);
+        _droppedEvents[key] = (_droppedEvents[key] ?? 0) + 1;
+      }
+      queue.add(<String, Object?>{
+        'event': 'generated',
+        'payload': event.toPayload(withContent: withContent),
+      });
+      _scheduleEventFlush(key);
+    }
+    return delivered;
+  }
+
+  bool isLive(String pluginId) =>
+      isLiveInstance(PluginRuntimeKey.plugin(pluginId));
+
+  bool isLiveInstance(PluginRuntimeKey key) =>
+      _pool.isLive(key) && _runtimes.containsKey(key);
+
+  /// Every page this client still holds. The owner uses it to say, out loud,
+  /// that a live page with no reference is an orphan (round A11k).
+  Iterable<PluginRuntimeKey> get liveKeys => _pool.liveKeys;
+
+  void _scheduleEventFlush(PluginRuntimeKey key) {
+    if (_eventTimers.containsKey(key)) return;
+    _eventTimers[key] = Timer(eventFlushDelay, () {
+      _eventTimers.remove(key);
+      unawaited(_flushEvents(key));
+    });
+  }
+
+  Future<void> _flushEvents(PluginRuntimeKey key) async {
+    if ((_rendering[key] ?? 0) > 0) return;
+    final runtime = _runtimes[key];
+    final queue = _eventQueues[key];
+    if (!_pool.isLive(key)) {
+      _forgetInstance(key);
+      return;
+    }
+    if (runtime == null || queue == null || queue.isEmpty) return;
+
+    final take = queue.length < eventBatchLimit
+        ? queue.length
+        : eventBatchLimit;
+    final batch = queue.take(take).toList(growable: false);
+    queue.removeRange(0, take);
+    final dropped = _droppedEvents.remove(key) ?? 0;
+    final payload = jsonEncode(<String, Object?>{
+      'events': batch,
+      'dropped': dropped,
+    });
+    try {
+      await runtime.view
+          .evaluate('__cuplivo.emitBatch(${jsonEncode(payload)});')
+          .timeout(eventTimeout);
+      _eventFailures.remove(key);
+    } catch (error) {
+      final failures = (_eventFailures[key] ?? 0) + 1;
+      _eventFailures[key] = failures;
+      log?.call(key.pluginId, 'event delivery failed: $error');
+      if (failures >= 2) {
+        await stopInstance(key);
+        return;
+      }
+    }
+    if (queue.isNotEmpty) _scheduleEventFlush(key);
+  }
+
+  void _forgetInstance(PluginRuntimeKey key) {
+    _runtimes.remove(key);
+    _eventQueues.remove(key);
+    _eventTimers.remove(key)?.cancel();
+    _droppedEvents.remove(key);
+    _eventFailures.remove(key);
+    _rendering.remove(key);
+    _contexts.remove(key);
+  }
+
+  /// One plugin's page is going away: dropped by the pool, disabled, or
+  /// uninstalled. The catalog entry stays; only the engine goes. This stops
+  /// every instance; use [stopInstance] when only one tab/page is closing.
+  Future<void> stop(String pluginId) async {
+    final keys = _runtimes.keys
+        .where((key) => key.pluginId == pluginId)
+        .toList();
+    // Also catch a pool entry whose runtime failed to register in `_runtimes`.
+    for (final key in _pool.liveKeys) {
+      if (key.pluginId == pluginId && !keys.contains(key)) keys.add(key);
+    }
+    for (final key in keys) {
+      await stopInstance(key);
+    }
+  }
+
+  Future<void> stopInstance(PluginRuntimeKey key) async {
+    _forgetInstance(key);
+    await _pool.release(key);
+  }
+
+  Future<void> dispose() async {
+    for (final timer in _eventTimers.values) {
+      timer.cancel();
+    }
+    _eventTimers.clear();
+    _eventQueues.clear();
+    _droppedEvents.clear();
+    _eventFailures.clear();
+    _rendering.clear();
+    _runtimes.clear();
+    await _pool.dispose();
+  }
+
+  final _runtimes = <PluginRuntimeKey, PluginWebRuntime>{};
+  final _contexts = <PluginRuntimeKey, PluginPageContext>{};
+  final _eventQueues = <PluginRuntimeKey, List<Map<String, Object?>>>{};
+  final _eventTimers = <PluginRuntimeKey, Timer>{};
+  final _droppedEvents = <PluginRuntimeKey, int>{};
+  final _eventFailures = <PluginRuntimeKey, int>{};
+  final _rendering = <PluginRuntimeKey, int>{};
+
+  Future<Object> _create(PluginRuntimeKey key) async {
+    final pluginId = key.pluginId;
+    final entry = await catalog.read(pluginId);
+    final manifest = entry?.manifest;
+    if (manifest == null) {
+      throw StateError('plugin $pluginId is not installed');
+    }
+    final view = await mountView(key);
+    final runtime = PluginWebRuntime(
+      pluginId: pluginId,
+      manifest: manifest,
+      gate: PluginCapabilityGate(
+        pluginId: pluginId,
+        manifest: manifest,
+        store: PluginDataStore(root: storeRoot(pluginId)),
+        log: (message) => log?.call(pluginId, message),
+        complete: complete,
+        openPanel: openPanel == null ? null : () => openPanel!(pluginId),
+        locale: locale,
+        pageContext: () => _contexts[key],
+        applyTheme: applyTheme == null
+            ? null
+            : (tokens) => applyTheme!(pluginId, tokens),
+      ),
+      view: view,
+      timeout: timeout,
+    );
+    final html = await documentFor(
+      pluginId,
+      manifest: manifest,
+      themeTokens: themeTokens?.call(),
+      readFile: (relative) async {
+        final file = File(p.join(catalog.dirOf(pluginId), relative));
+        return await file.exists() ? file.readAsString() : null;
+      },
+    );
+    await runtime.load(
+      html: html,
+      baseUrl: 'file://${catalog.dirOf(pluginId)}/',
+    );
+    _runtimes[key] = runtime;
+    return runtime;
+  }
+
+  /// The one document a plugin runs in.
+  ///
+  /// A plugin that declares a page runs *in that page* — it is both the panel and
+  /// the slot runtime — and a plugin without one gets a minimal shell. The path
+  /// comes from the manifest, because the manifest is what the list reads to
+  /// decide whether to offer a panel at all.
+  /// Either way the entry is inlined (so the engine needs no file access), the
+  /// policy travels with the document, and the document is loaded once
+  /// (round U-WebView-Instances).
+  static Future<String> documentFor(
+    String pluginId, {
+    required PluginManifest manifest,
+    Map<String, String>? themeTokens,
+    Future<String?> Function(String relativePath)? readFile,
+    bool allowNetwork = true,
+  }) async {
+    final read = readFile;
+    final entrySource = (await read?.call(manifest.entry)) ?? '';
+    final page = manifest.ui.isEmpty ? null : await read?.call(manifest.ui);
+    final inlineScripts = <String>[
+      pluginWebShim,
+      entrySource,
+      ..._inlineScriptBodies(page ?? ''),
+    ];
+    final policy = PluginSandbox.policy(
+      manifest: manifest,
+      inlineScripts: inlineScripts,
+      allowNetwork: allowNetwork,
+    );
+    return PluginSandbox.document(
+      page: page,
+      shimSource: pluginWebShim,
+      entrySource: entrySource,
+      policy: policy,
+      themeTokens: themeTokens,
+    );
+  }
+
+  /// The bodies of a page's own inline scripts, so their hashes can be
+  /// admitted. `<script src=…>` blocks are not admitted at all: the sandbox
+  /// loads no external scripts.
+  static Iterable<String> _inlineScriptBodies(String html) sync* {
+    final pattern = RegExp(
+      r'<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>',
+      caseSensitive: false,
+    );
+    for (final match in pattern.allMatches(html)) {
+      final body = match.group(1);
+      if (body != null && body.trim().isNotEmpty) yield body;
+    }
+  }
+
+  @visibleForTesting
+  PluginWebRuntime? runtimeFor(String pluginId) =>
+      runtimeForKey(PluginRuntimeKey.plugin(pluginId));
+
+  @visibleForTesting
+  PluginWebRuntime? runtimeForKey(PluginRuntimeKey key) => _runtimes[key];
+}

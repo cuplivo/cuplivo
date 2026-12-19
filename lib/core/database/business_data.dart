@@ -56,6 +56,11 @@ enum BusinessEntityKind {
     tableName: 'extension_entity_rows',
     extensionKind: 'skill',
   ),
+  plugin(
+    sourceKey: 'plugins_v1',
+    tableName: 'extension_entity_rows',
+    extensionKind: 'plugin',
+  ),
   groupChat(
     sourceKey: 'group_chats_v1',
     tableName: 'extension_entity_rows',

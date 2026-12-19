@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11d · 整窗工作区</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 16px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:22px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul,ol{margin:0;padding-left:20px}li{margin:0 0 6px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11d · 方案 B</p>
+  <h1>棋盘是一个整窗工作区，不在会话里</h1>
+  <p class="lede">把黑白棋当成「小手机」那样的 <code>workspace</code> 插件：从插件行整窗打开，自己长期存在。会话里的工具卡只记录"AI 这一手"，棋盘页不跟着调用走，也就不存在一调用一个标签页的问题。</p>
+
+  <h2>改成什么</h2>
+  <div class="card">
+    <p><strong>页面身份 = 插件本身</strong>（<code>workspace</code> 槽位，整窗）。你打开它一次，之后一直在。</p>
+    <p><strong>对局归属写进状态</strong>：<code>game.json</code> 里记 <code>conversationId</code> 与最近一次调用 id，落子要回传时用它。</p>
+    <p><strong>实时</strong>：整窗页面自己轮询/订阅状态，AI 落子后盘面自己变。</p>
+  </div>
+
+  <h2>你应该看到的</h2>
+  <ul>
+    <li>对话里只有一行行文字（「d3，右翼我压住了」），没有入口卡；</li>
+    <li>棋盘在另一个整窗里，你切过去看它，切回来继续聊；</li>
+    <li>手机上是整个屏幕一页，聊天被盖住。</li>
+  </ul>
+
+  <h2>三种情况</h2>
+  <table>
+    <tr><th>情况</th><th>这里会怎样</th></tr>
+    <tr><td>想边聊边看</td><td>做不到：整窗一次只能看一边（桌面可并排窗口，但不是应用内）。</td></tr>
+    <tr><td>两个会话各一局</td><td>一个整窗页同时只能显示一局，需要页内自己切会话。</td></tr>
+    <tr><td>回传落到哪</td><td>页面自报会话与调用；宿主无法用「实例身份」证明它属于那次调用，A2 的寻址论据失效。</td></tr>
+  </table>
+
+  <h2>它能做到、而 A 做不到的</h2>
+  <ul>
+    <li>页面的生命周期与对话完全解耦，最简单的一种"永不重开"。</li>
+    <li>不占侧栏宽度，棋盘可以画得更大。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>「边聊边看」没有了；手机上尤其别扭。</li>
+    <li>回传不再有实例身份兜底，只能信页面自报的会话/调用——比 A2 的边界退了一步。</li>
+    <li>工作区页今天没有会话上下文（<code>context()</code> 只有 title 一类），得为它另造一套。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">工作区槽位与整窗打开：<code>plugin_web_host.dart:203</code>、<code>plugin_summary.dart:107</code>（<code>hasPanel</code>）；工作区页没有 <code>PluginPageContext</code> 的会话锚点：<code>plugin_page_context.dart</code>。</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面板历史 · A 范围切换</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 12px;color:#1c1c1e}
+  .col{width:360px}
+  h1{font-size:12.5px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .phone{border-radius:26px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.22)}
+  /* 与已落地的 U-Theme 一致：页面只写 var(--cpl-*)。 */
+  .light{--bg:#f6f6f8;--fg:#1b1d22;--sec:#5b6270;--card:#fff;--line:#e3e5ea;
+         --ok:#0f9d6b;--warn:#b4751f;--primary:#2f6fed;--error:#c0392b}
+  .dark{--bg:#0f1115;--fg:#dbe2ee;--sec:#a9b2c5;--card:#151922;--line:#1d2330;
+        --ok:#34d399;--warn:#fbbf24;--primary:#4f8cff;--error:#f87171}
+  .page{background:var(--bg);color:var(--fg);padding:14px 14px 26px}
+  .bar{height:52px;display:flex;align-items:center;padding:0 10px;background:var(--card);
+       border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+  .back{width:36px;text-align:center;color:var(--primary);font-size:20px;font-weight:400}
+  .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+  .k{font-size:12px;color:var(--sec)}
+  .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
+  .chip.on{background:transparent;border-color:var(--primary);color:var(--primary)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
+  .r1{display:flex;align-items:baseline;gap:8px}
+  .nm{font-size:13.5px;font-weight:600}
+  .pv{font-size:11px;color:var(--sec)}
+  .amt{margin-left:auto;font-size:12.5px;color:var(--sec);font-variant-numeric:tabular-nums}
+  .ratio{display:flex;gap:14px;margin-top:9px;font-size:11.5px;color:var(--sec);flex-wrap:wrap}
+  .ratio b{font-size:12.5px}
+  .sw{width:7px;height:7px;border-radius:2px;display:inline-block;margin-right:4px}
+  .ok{color:var(--ok)}.pr{color:var(--primary)}.er{color:var(--error)}
+  .season{margin-top:8px;font-size:11px;color:var(--warn)}
+  .sub{margin:0 0 9px 12px;border-left:1px solid var(--line);padding-left:10px}
+  .row{display:flex;gap:8px;font-size:12px;color:var(--sec);padding:3px 0}
+  .note{width:736px;max-width:100%;font-size:12px;line-height:1.65;color:#3c3c43}
+</style>
+</head>
+<body>
+<div class="col">
+  <h1>A · 浅色（范围 = 最近 7 天）</h1>
+  <div class="phone light"><div class="bar"><span class="back">‹</span>用量与峰谷</div><div class="page">
+    <div class="tot"><span class="k">7 天</span><span class="v">74.8M</span><span class="k">tokens</span></div>
+    <div class="chips"><span class="chip on">今天</span><span class="chip on">7 天</span><span class="chip">30 天</span></div>
+    <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+    <div class="card">
+      <div class="r1"><span class="nm">DeepSeek</span><span class="pv">82%</span><span class="amt">61.2M</span></div>
+      <div class="ratio"><span><i class="sw" style="background:var(--ok)"></i>命中 <b class="ok">3.41</b></span>
+        <span><i class="sw" style="background:var(--primary)"></i>未命中 <b class="pr">1.00</b></span>
+        <span><i class="sw" style="background:var(--error)"></i>输出 <b class="er">0.39</b></span></div>
+    </div>
+    <div class="sub"><div class="row"><span>deepseek-v3</span><span class="amt" style="margin-left:auto">42.1M</span></div>
+      <div class="row"><span>deepseek-r1</span><span class="amt" style="margin-left:auto">19.1M</span></div></div>
+    <div class="card">
+      <div class="r1"><span class="nm">Moonshot</span><span class="pv">18%</span><span class="amt">13.6M</span></div>
+      <div class="ratio"><span><i class="sw" style="background:var(--ok)"></i>命中 <b class="ok">1.09</b></span>
+        <span><i class="sw" style="background:var(--primary)"></i>未命中 <b class="pr">1.00</b></span>
+        <span><i class="sw" style="background:var(--error)"></i>输出 <b class="er">0.21</b></span></div>
+    </div>
+  </div></div>
+</div>
+
+<div class="col">
+  <h1>A · 深色（同一份页面）</h1>
+  <div class="phone dark"><div class="bar"><span class="back">‹</span>用量与峰谷</div><div class="page">
+    <div class="tot"><span class="k">7 天</span><span class="v">74.8M</span><span class="k">tokens</span></div>
+    <div class="chips"><span class="chip on">今天</span><span class="chip on">7 天</span><span class="chip">30 天</span></div>
+    <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+    <div class="card">
+      <div class="r1"><span class="nm">DeepSeek</span><span class="pv">82%</span><span class="amt">61.2M</span></div>
+      <div class="ratio"><span><i class="sw" style="background:var(--ok)"></i>命中 <b class="ok">3.41</b></span>
+        <span><i class="sw" style="background:var(--primary)"></i>未命中 <b class="pr">1.00</b></span>
+        <span><i class="sw" style="background:var(--error)"></i>输出 <b class="er">0.39</b></span></div>
+    </div>
+    <div class="sub"><div class="row"><span>deepseek-v3</span><span class="amt" style="margin-left:auto">42.1M</span></div>
+      <div class="row"><span>deepseek-r1</span><span class="amt" style="margin-left:auto">19.1M</span></div></div>
+    <div class="card">
+      <div class="r1"><span class="nm">Moonshot</span><span class="pv">18%</span><span class="amt">13.6M</span></div>
+      <div class="ratio"><span><i class="sw" style="background:var(--ok)"></i>命中 <b class="ok">1.09</b></span>
+        <span><i class="sw" style="background:var(--primary)"></i>未命中 <b class="pr">1.00</b></span>
+        <span><i class="sw" style="background:var(--error)"></i>输出 <b class="er">0.21</b></span></div>
+    </div>
+  </div></div>
+</div>
+
+<div class="note">
+  <b>A｜范围切换</b>：顶部多一排 chip（今天 / 7 天 / 30 天），总量、按供应商/助手的分组、三段比例**都按当前范围聚合**。
+  一个动作回答"我最近用了多少"；代价是单日明细不再一眼可见（切回「今天」即可）。
+</div>
+</body>
+</html>

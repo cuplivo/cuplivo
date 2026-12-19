@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11k-2 · B2 补三处</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11k · 方案 B2</p>
+  <h1>补三处：删会话、切设置、离开 panel</h1>
+  <p class="lede">不加所有者层。你报的两处加设置里那张 panel，各补一条释放；其它照旧。</p>
+
+  <h2>补丁</h2>
+  <pre>// 1. 删会话
+for (final tab in pluginTabsOf(id)) client.stopInstance(tab.runtimeKey);
+controller.dropPluginTabs(id);
+
+// 2. 侧栏从插件页切到设置页
+onPageLeft: () => host.unmountInstance(key);
+
+// 3. 设置里的 panel 离开路由（plugin_panel_page / workspace route）
+dispose: () => provider.stopInstance(key);   // 默认实例 key</pre>
+
+  <h2>好处</h2>
+  <ul>
+    <li>三处各三五行，今天就能修完、马上再验一轮；不引入新类。</li>
+    <li>不改变「面板里来回切换不重建」的行为（只在这三处动手）。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>所有者仍是三处；下一个出口（分屏、最小化、插件被禁用时正在显示）漏了也看不出来。</li>
+    <li>没有「孤儿」的定义与断言：池里有没有没人引用的 key，只能靠人盯。</li>
+    <li>阻塞调用与显示各自想销毁时，先后顺序每次都要现场判断一遍。</li>
+  </ul>
+
+  <h2>它比 A2 好在哪</h2>
+  <ul>
+    <li>不把「离开设置里的 panel 就销毁」做成普遍规则——那一改会让设置里来回切都重建（约 200–400 ms 白屏）。</li>
+    <li>工作量小一个量级。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">三处现状：<code>desktop_side_panel_controller.dart</code> 的 <code>close()</code>、<code>plugin_panel_page.dart:12-18</code> 的注释与 <code>dispose</code>、<code>chat_service.dart</code> 的 <code>deleteConversation</code>；已有的正确路径：关 tab → <code>stopInstance</code>。</p>
+</main>
+</body>
+</html>

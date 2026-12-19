@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>常驻 footer / 设置入口 / 面板</title>
+<style>
+  :root{--bg:#0f1115;--panel:#151920;--card:#151922;--fg:#dbe2ee;--sec:#a9b2c5;--mut:#8b94a8;
+        --line:#1d2330;--ok:#34d399;--blue:#4f8cff;--violet:#a78bfa;--warn:#fbbf24}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       display:flex;gap:30px;padding:28px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .win{width:660px;height:400px;background:var(--bg);border-radius:14px;overflow:hidden;display:flex;
+       box-shadow:0 20px 50px rgba(0,0,0,.3);color:var(--fg)}
+  .side{width:236px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .side .hd{padding:11px 14px;font-size:12px;color:var(--mut);border-bottom:1px solid var(--line)}
+  .side .it{padding:8px 14px;font-size:13px;color:#c9cdd6}
+  .side .it.on{background:#1e232c;color:#fff}
+  .side .grow{flex:1}
+  /* 常驻 footer：两行，44px */
+  .foot{border-top:1px solid var(--line);padding:7px 13px 8px}
+  .foot .l1{display:flex;align-items:baseline;gap:6px;font-size:11.5px;color:var(--sec)}
+  .foot .l1 b{font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
+  .foot .l2{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10.5px}
+  .sw{width:6px;height:6px;border-radius:2px;display:inline-block;margin-right:3px}
+  .hit{color:var(--ok)}.miss{color:var(--blue)}.out{color:var(--violet)}
+  .foot .l2 .c{font-variant-numeric:tabular-nums}
+  .foot .l2 .right{margin-left:auto;color:var(--mut)}
+  .main{flex:1;padding:14px;color:var(--mut);font-size:13px}
+  /* phone bits */
+  .phone{width:390px;background:var(--bg);border-radius:36px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  .screen{background:var(--bg);border-radius:26px;overflow:hidden;height:700px;display:flex;flex-direction:column;color:var(--fg)}
+  .nav{height:50px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--line);position:relative}
+  .nav .b{color:var(--blue);font-size:16px}
+  .nav .t{position:absolute;left:0;right:0;text-align:center;font-size:16px;font-weight:600}
+  .nav .r{margin-left:auto;color:var(--sec);display:flex;gap:14px;font-size:16px}
+  .body{flex:1;overflow:auto;padding:12px}
+  /* settings list rows */
+  .grp{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}
+  .pr{display:flex;align-items:center;gap:11px;padding:11px 12px;border-bottom:1px solid var(--line)}
+  .pr:last-child{border-bottom:0}
+  .ic{width:34px;height:34px;border-radius:9px;background:#1c2230;display:grid;place-items:center;flex:0 0 auto}
+  .ic svg{width:18px;height:18px;stroke:var(--blue);fill:none;stroke-width:1.8}
+  .pr .m{flex:1;min-width:0}
+  .pr .t{font-size:14px;font-weight:600}
+  .pr .d{font-size:11px;color:var(--mut);margin-top:2px}
+  .st{font-size:11px;color:var(--ok)}
+  .gear{width:30px;height:30px;border-radius:8px;background:#1c2230;display:grid;place-items:center;color:var(--sec);font-size:13px}
+  .inst{font-size:12px;color:var(--blue);padding:0 4px}
+  /* panel ratio two-line */
+  .card2{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
+  .big{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+  .big .a{color:var(--ok)}.big .b{color:var(--blue)}.big .c{color:var(--violet)}
+  .lab{margin-top:3px;font-size:10.5px;color:var(--mut);display:flex;gap:12px}
+  .lab span{display:inline-flex;align-items:center}
+  .note{max-width:360px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.65}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>1 · 主界面：助手/话题栏底部常驻 footer</h2>
+  <div class="win">
+    <div class="side">
+      <div class="hd">助手</div>
+      <div class="it on">默认助手</div>
+      <div class="it">代码审查</div>
+      <div class="hd" style="border-top:1px solid var(--line)">话题</div>
+      <div class="it">周报草稿</div>
+      <div class="it">重构方案讨论</div>
+      <div class="grow"></div>
+      <div class="foot">
+        <div class="l1"><span>今日</span><b>16.2M</b><span>tokens</span></div>
+        <div class="l2">
+          <span class="c" style="color:var(--warn)">峰价</span>
+          <span class="right" style="margin-left:0">· 2h 14m 后切换</span>
+        </div>
+      </div>
+    </div>
+    <div class="main">对话区</div>
+  </div>
+</div>
+
+<div>
+  <h2>2 · 设置 → 插件：入口形态</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="b">‹</div><div class="t">插件</div></div>
+    <div class="body">
+      <div class="grp">
+        <div class="pr">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></div>
+          <div class="m"><div class="t">用量统计</div><div class="d">按供应商与助手看 token 用量</div></div>
+          <div class="st">运行中</div>
+          <div class="gear">⚙</div>
+        </div>
+        <div class="pr">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/></svg></div>
+          <div class="m"><div class="t">小手机</div><div class="d">AI 的小手机</div></div>
+          <div class="inst">安装</div>
+        </div>
+      </div>
+      <div class="note" style="margin:0;background:#151922;border:1px solid var(--line);color:var(--mut)">
+        点整行 = <b style="color:var(--fg)">直达面板</b>；点行尾的 ⚙ = 进管理页（能力/数据/同步/卸载）。
+        没有面板的插件，点行直接进管理页，不显示 ⚙。
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>3 · 面板：比例改两行式</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="b">‹</div><div class="t">用量统计</div>
+      <div class="r"><span>⟳</span><span>⋯</span></div></div>
+    <div class="body">
+      <div class="tot" style="display:flex;align-items:baseline;gap:6px;margin-bottom:10px">
+        <span style="font-size:12px;color:var(--mut)">今日</span>
+        <span style="font-size:17px;font-weight:600">16.2M</span>
+        <span style="font-size:12px;color:var(--mut)">tokens</span></div>
+      <div class="card2">
+        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
+          <span style="font-size:13.5px;font-weight:600">DeepSeek</span>
+          <span style="font-size:11px;color:var(--mut)">当前</span>
+          <span style="margin-left:auto;font-size:12px;color:var(--sec)">12.4M</span></div>
+        <div class="big"><span class="a">3.24</span> : <span class="b">1.00</span> : <span class="c">0.368</span></div>
+        <div class="lab">
+          <span class="hit">命中</span>
+          <span class="miss">未命中</span>
+          <span class="out">输出</span></div>
+        <div style="margin-top:8px;font-size:11px;color:var(--mut)">
+          峰 61 : 谷 39 · 距下次切换 2h 14m</div>
+      </div>
+      <div class="card2">
+        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
+          <span style="font-size:13.5px;font-weight:600">Moonshot</span>
+          <span style="margin-left:auto;font-size:12px;color:var(--sec)">3.1M</span></div>
+        <div class="big"><span class="a">1.12</span> : <span class="b">1.00</span> : <span class="c">0.204</span></div>
+        <div class="lab">
+          <span class="hit">命中</span>
+          <span class="miss">未命中</span>
+          <span class="out">输出</span></div>
+        <div style="margin-top:8px;font-size:11px;color:var(--mut)">
+          峰 44 : 谷 56 · 距下次切换 2h 14m</div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="note">
+  <b>改动</b>：比例两行——第一行大号彩色数字 <b>3.24 : 1.00 : 0.368</b>，第二行是<b>着色的文字</b>（命中绿 / 未命中蓝 / 输出紫），不再用色块。桌面 footer 只留今日总量与峰谷状态。
+  峰谷改成<b>所有供应商都显示</b>（转售 DeepSeek 的同样按峰谷计费），网关类供应商没有峰谷时
+  显示「无峰谷计费」而不是隐藏整行。
+</div>
+
+</body>
+</html>

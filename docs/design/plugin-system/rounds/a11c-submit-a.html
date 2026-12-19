@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11c · A 窄口子</title>
+<style>
+  :root{
+    --bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--accent-soft:#eef3ff;--ok:#137a4b;--warn:#9a5b00;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;
+    -webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}
+  main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 18px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:22px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}
+  .card p:last-child{margin:0}
+  code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ol,ul{margin:0;padding-left:20px}
+  li{margin:0 0 6px}
+  li:last-child{margin:0}
+  .flow{counter-reset:step;list-style:none;padding:0}
+  .flow li{position:relative;padding-left:26px;margin:0 0 9px}
+  .flow li::before{counter-increment:step;content:counter(step);
+    position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .chat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .chat .row{margin:0 0 10px}
+  .chat .row:last-child{margin:0}
+  .who{font-size:10px;color:var(--sec);letter-spacing:.04em;margin:0 0 4px}
+  .bub{border-radius:9px;padding:7px 9px;font-size:12.5px}
+  .bub.me{background:var(--accent-soft);color:#16407f}
+  .bub.ai{background:#f3f4f6}
+  .bub.sys{background:#fff8ea;border:1px dashed #e6c98a;color:var(--warn);font-size:11.5px}
+  .tag{display:inline-block;font-size:10.5px;color:var(--sec);border:1px solid var(--line);
+    border-radius:999px;padding:1px 7px;margin-left:6px}
+  .no{color:var(--warn)}
+  .ok{color:var(--ok)}
+  .quote{border-left:3px solid var(--accent);padding:2px 0 2px 10px;margin:0 0 10px;color:var(--fg)}
+  .fine{font-size:11.5px;color:var(--sec)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11c · 方案 A</p>
+  <h1>只在发起它的那一次调用里回传</h1>
+  <p class="lede">页面把用户落的这一手写回<strong>这次工具调用的结果</strong>，然后像任何一次工具结果到手一样，触发一次后续回复。插件拿不到"发消息"的能力。</p>
+
+  <h2>插件要声明的新能力</h2>
+  <div class="card">
+    <p><code>chat.submit</code> —— 只作用于发起它的那一个工具调用。</p>
+    <p class="fine">名字可以商定（<code>chat.submit</code> / <code>tools.reply</code>），边界不变：写着"一次调用"，就没有第二种用法。</p>
+  </div>
+
+  <h2>安装时说的那句话</h2>
+  <div class="card">
+    <p class="quote">「黑白棋」可以把棋盘上的这一步，补充回传给它发起的那次工具调用。</p>
+    <p class="fine">不提"发消息"、不提"改写对话"——因为它做不到，文案也不必替它承诺。</p>
+  </div>
+
+  <h2>点下去之后发生什么</h2>
+  <ol class="flow">
+    <li>模型调用 <code>plg__cpl_othello__board</code>，结果里带盘面；入口卡打开侧栏棋盘，实例绑定这次调用的 <code>callId</code>。</li>
+    <li>你点一个合法空点（如 d3）。页面先用同一套规则校验这一手合法。</li>
+    <li>页面调 <code>cuplivo.submit({move:"d3"})</code>；宿主确认：这次调用还在、发起它的会话还在、插件此刻仍有 <code>chat.submit</code>。</li>
+    <li>宿主把 <code>{userMove:"d3", board:[…], black:5, white:2}</code> 写回该次调用的结果 part，盘面随规则翻转。</li>
+    <li>宿主触发一次后续回复；模型看到更新后的工具结果，下一手与台词照常走。</li>
+  </ol>
+
+  <h2>会话里长这样</h2>
+  <div class="chat">
+    <div class="row"><p class="who">你</p><div class="bub me">陪我下一局，你黑我白。</div></div>
+    <div class="row"><p class="who">助手 · 工具调用</p><div class="bub ai">board <span class="tag">line：这步我压住了你的右翼</span></div></div>
+    <div class="row"><p class="who">工具结果</p><div class="bub sys">黑 4 · 白 1 · 轮到你 —— 点开棋盘落子</div></div>
+    <div class="row"><p class="who">你 · 在棋盘上</p><div class="bub me">d3</div></div>
+    <div class="row"><p class="who">助手</p><div class="bub ai">d3 收了。我走 c4——右翼我留着。</div></div>
+  </div>
+  <p class="fine" style="margin-top:8px">你落的那一手不冒充一条你发的消息：它挂在工具结果里，是谁做的、做在哪次调用上，一清二楚。</p>
+
+  <h2>拒绝、超时、棋盘脏了</h2>
+  <ul>
+    <li>你点"不允许"：页面就地显示「这次回传被拒绝」，盘面不动，会话不新增内容。</li>
+    <li>这次调用已经结束（你换了会话、消息被删）：宿主返回 <code>{ok:false, error:"the call is gone"}</code>，页面显示可读原因。</li>
+    <li>非法点：页面先按规则拒绝，根本不会到宿主——盘面不会被写脏。</li>
+  </ul>
+
+  <h2>它做不到什么</h2>
+  <ul class="no">
+    <li>不能往会话里发消息、不能改你或模型的任何一条消息。</li>
+    <li>不能碰别的会话、别的调用；<code>callId</code> 换了就什么也写不了。</li>
+    <li>不能在调用已经结束后补一刀（比如第二天打开旧会话再点）。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul>
+    <li>宿主要实现：结果 part 的可写路径 + 一次后续生成的触发 + 「这次调用还在吗」的判定。</li>
+    <li>一次落子 = 一次模型请求；连点会连发，需要在页面上锁住直到这一轮回来。</li>
+    <li>能力表多一条，安装同意卡要把"一次调用"讲清楚（它就是这句话的全部价值）。</li>
+  </ul>
+</main>
+</body>
+</html>

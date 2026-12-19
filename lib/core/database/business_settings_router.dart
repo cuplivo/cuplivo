@@ -199,6 +199,11 @@ final class BusinessKeyRegistry {
       PolicyReason.syncCompanionOfEntity,
       'assistantId → the world book ids that assistant has enabled. \'__global__\' is the default row.',
     ),
+    'plugin_tool_approval_v1': KeyRule(
+      KeyPolicy.synced,
+      PolicyReason.syncCompanionOfEntity,
+      'pluginId → {toolName: true}: which plugin tools ask before they run. The tools come from the plugin folder, which travels, and MCP keeps the same flag inside its server row; this is that flag for a plugin.',
+    ),
 
     // synced — configuration a new device wants as its own
     'app_locale_v1': KeyRule(
@@ -418,6 +423,11 @@ final class BusinessKeyRegistry {
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
     ),
+    // The user wrote this prompt; it should follow them to a new device.
+    'plugin_creator_prompt_v1': KeyRule(
+      KeyPolicy.synced,
+      PolicyReason.newDeviceConfiguration,
+    ),
     'pinned_models_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
@@ -526,6 +536,8 @@ final class BusinessKeyRegistry {
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
     ),
+    // Which model pays for plugin work. It is a choice, not a credential, so
+    // it travels: a new device should not have to rediscover it.
     'translate_prompt_v1': KeyRule(
       KeyPolicy.synced,
       PolicyReason.newDeviceConfiguration,
@@ -1787,6 +1799,9 @@ final class BusinessKeyRegistry {
     BusinessEntityKind.memoryEntry: {},
     BusinessEntityKind.workspace: {},
     BusinessEntityKind.skill: {},
+    // A plugin carries its own enabled flag and its folder hash inside the
+    // payload; nothing about it lives in a companion preference.
+    BusinessEntityKind.plugin: {},
     // A group and its topics are rows; the sidebar's mixed order is this key.
     BusinessEntityKind.groupChat: {'chat_owner_order_v1'},
     BusinessEntityKind.userProfileField: {},
@@ -2449,6 +2464,24 @@ final class BusinessSettingsRouter {
           requiredStrings: const {'id', 'source', 'installedAt', 'updatedAt'},
           booleans: const {'enabled'},
           numbers: const {'useCount'},
+        );
+        return;
+      case BusinessEntityKind.plugin:
+        // Same shape as a skill: an opaque payload this router type-checks and
+        // does not interpret. `dirHash` is the content clock the blob plane
+        // reads — the row's `updated_at` does not track a folder edit.
+        _validateKnownFields(
+          kind,
+          payload,
+          requiredStrings: const {
+            'id',
+            'version',
+            'api',
+            'installedAt',
+            'updatedAt',
+            'dirHash',
+          },
+          booleans: const {'enabled'},
         );
         return;
       case BusinessEntityKind.groupChat:

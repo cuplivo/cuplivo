@@ -106,6 +106,39 @@ void main() {
     panel.dispose();
     service.dispose();
   });
+  test('a plugin tab is a closable resource bound to one call', () {
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..setContext(conversationId: 'c1', topicsOnRight: false);
+    final tab = PluginTab(
+      pluginId: 'cpl-checkers',
+      instanceId: 'call-42',
+      pluginName: '黑白棋',
+      anchorLabel: '第 12 条消息',
+      page: 'ui/index.html',
+    );
+    PluginTab? closed;
+    panel.onPluginTabClosed = (value) => closed = value;
+
+    panel.openPluginTab(tab);
+
+    expect(panel.isOpen, isTrue);
+    expect(panel.activeTab, isA<PluginTab>());
+    expect(panel.activeTab.id, 'plugin:cpl-checkers:call-42');
+    expect(panel.activeTab.kind, SidePanelTabKind.plugin);
+    expect((panel.activeTab as PluginTab).anchorLabel, '第 12 条消息');
+
+    expect(panel.closeTab(tab.id), isTrue);
+    expect(closed, tab);
+    expect(panel.tabs.whereType<PluginTab>(), isEmpty);
+
+    panel.dispose();
+    service.dispose();
+  });
+
   test(
     'closing during a pending new web request does not reopen the panel',
     () async {
@@ -441,4 +474,95 @@ void main() {
       service.dispose();
     },
   );
+
+  test('collapsing the panel reports the plugin page it was showing', () async {
+    final harness = await createBusinessTestHarness();
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..bindPreferences(harness.preferences)
+      ..setContext(conversationId: 'a', topicsOnRight: false);
+    final left = <PluginTab>[];
+    panel.onPluginPageLeft = left.add;
+
+    const tab = PluginTab(
+      pluginId: 'cpl-othello',
+      instanceId: 'conv:a',
+      pluginName: '黑白棋',
+      anchorLabel: '第 1 条消息',
+      page: 'ui/index.html',
+    );
+    panel.openPluginTab(tab);
+    expect(panel.isOpen, isTrue);
+    expect(left, isEmpty, reason: 'opening a page is not leaving one');
+
+    panel.close();
+
+    // Collapsing says "the user left this page": the caller releases its
+    // runtime. The tab itself stays, so the next open mounts it again.
+    expect(left, <PluginTab>[tab]);
+    expect(panel.tabs.whereType<PluginTab>().single.id, tab.id);
+
+    panel.openPluginTab(tab);
+    expect(left, hasLength(1));
+    panel.close();
+    expect(left, hasLength(2));
+
+    // Switching away from a plugin page reports it (round A11k): the page is no
+    // longer on screen, so its surface drops its reference — even though the tab
+    // the user moved to is not a page of its own.
+    final previewLeft = <PluginTab>[];
+    panel.onPluginPageLeft = previewLeft.add;
+    panel.openPreview('/a.md');
+    expect(previewLeft, hasLength(1));
+    // Closing a preview leaves no plugin page behind it.
+    previewLeft.clear();
+    panel.close();
+    expect(previewLeft, isEmpty);
+
+    panel.dispose();
+    service.dispose();
+  });
+
+  test('a suspended panel hides but keeps its tabs and its preference', () async {
+    final harness = await createBusinessTestHarness();
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..bindPreferences(harness.preferences)
+      ..setContext(conversationId: 'a', topicsOnRight: false);
+    const tab = PluginTab(
+      pluginId: 'cpl-othello',
+      instanceId: 'conv:a',
+      pluginName: '黑白棋',
+      anchorLabel: '第 1 条消息',
+      page: 'ui/index.html',
+    );
+    panel.openPluginTab(tab);
+    expect(panel.presentationFor(1200), SidePanelPresentation.docked);
+
+    // Round A11l: the main area left the conversation. The panel is not shown,
+    // and its content is released by the `TickerMode` the panel switches off —
+    // but nothing about the panel itself is forgotten.
+    panel.setSuspended(true);
+    expect(panel.isSuspended, isTrue);
+    expect(panel.isOpen, isTrue, reason: 'the preference is not a view state');
+    expect(panel.isAvailable, isFalse);
+    expect(panel.presentationFor(1200), SidePanelPresentation.hidden);
+    expect(panel.tabs.whereType<PluginTab>().single.id, tab.id);
+    expect(panel.activeTab.id, tab.id);
+
+    // Back on a conversation: the same panel, the same tab.
+    panel.setSuspended(false);
+    expect(panel.isOpen, isTrue);
+    expect(panel.presentationFor(1200), SidePanelPresentation.docked);
+    expect(panel.activeTab.id, tab.id);
+
+    panel.dispose();
+    service.dispose();
+  });
 }

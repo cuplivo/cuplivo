@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U3-A｜页脚在输入框上方</title>
+<style>
+  :root{--bg:#fff;--chat:#f7f7fa;--fg:#111;--muted:#8a8a8e;--line:#e5e5ea;--accent:#0a84ff;
+        --bubble:#fff;--user:#0a84ff;--orange:#c47f00}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:40px;padding:40px;flex-wrap:wrap;align-items:flex-start}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:#000;border-radius:44px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--chat);border-radius:34px;overflow:hidden;height:780px;display:flex;flex-direction:column}
+  .nav{height:52px;display:flex;align-items:center;padding:0 14px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);gap:10px}
+  .nav .back{color:var(--accent);font-size:19px}
+  .nav .t{font-size:16px;font-weight:600}
+  .nav .m{margin-left:auto;font-size:11px;color:#3c3c43;background:#ececf1;border-radius:8px;padding:3px 8px}
+  .list{flex:1;overflow:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:12px}
+  .u{align-self:flex-end;max-width:78%;background:var(--user);color:#fff;border-radius:16px 16px 4px 16px;
+     padding:9px 13px;font-size:14.5px;line-height:1.45}
+  .a{align-self:flex-start;max-width:86%;background:var(--bubble);border-radius:16px 16px 16px 4px;
+     padding:11px 13px;font-size:14.5px;line-height:1.5;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .a b{font-weight:600}
+  .meta{font-size:11px;color:var(--muted);margin-top:6px}
+  /* footer strip */
+  .footer{margin:0 10px 6px;background:#fff;border:.5px solid var(--line);border-radius:12px;padding:8px 11px;
+          box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .frow{display:flex;align-items:center;gap:8px;font-size:12px}
+  .frow .dot{width:6px;height:6px;border-radius:50%;background:var(--orange)}
+  .frow .sep{flex:1}
+  .ratio{font-variant-numeric:tabular-nums;color:#3c3c43}
+  .bar{height:4px;border-radius:2px;background:#ececf1;margin-top:7px;overflow:hidden}
+  .bar i{display:block;height:100%;width:38%;background:var(--accent)}
+  .flabel{font-size:10.5px;color:var(--muted);margin-top:5px;display:flex;justify-content:space-between}
+  /* composer */
+  .composer{padding:6px 12px 14px;background:var(--chat)}
+  .box{background:#fff;border:.5px solid var(--line);border-radius:20px;padding:9px 12px;display:flex;gap:8px;
+       align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .box .ph{flex:1;color:#b0b0b5;font-size:14px}
+  .send{width:30px;height:30px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+  .send svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+  .mark{outline:2px dashed #0a84ff;outline-offset:3px}
+</style>
+</head>
+<body>
+<div>
+  <h2>A｜页脚在输入框上方（属于会话列，随内容一起滚）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back">‹</div><div class="t">今天的学习</div><div class="m">DeepSeek · V4</div></div>
+    <div class="list">
+      <div class="u">帮我把这段英文改得更自然一点</div>
+      <div class="a">这里是改写后的版本。主要改了三处：时态、搭配，以及把长句拆成两句。<div class="meta">1,284 tokens</div></div>
+      <div class="u">再短一点</div>
+      <div class="a">已经更短了：<b>三处改动</b>——时态、搭配、拆句。<div class="meta">612 tokens</div></div>
+    </div>
+
+    <div class="footer mark">
+      <div class="frow">
+        <span class="dot"></span><span>峰时</span>
+        <span class="sep"></span>
+        <span class="ratio">缓存 38% : 6.1M : 0.9M</span>
+      </div>
+      <div class="bar"><i></i></div>
+      <div class="flabel"><span>本会话</span><span>余额 ¥42.80</span></div>
+    </div>
+
+    <div class="composer">
+      <div class="box"><div class="ph">发消息…</div>
+        <div class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>为什么放这里</h2>
+  <div class="note">
+    <b>页脚与输入框同处一个测量子树</b>——布局本来就要量输入框高度（滚动内边距、迷你地图都依赖它），
+    页脚跟着一起量，是同一处改动。<br><br>
+    <b>视觉上它是"会话的结尾"</b>：先看数字，再开始打字，视线不用越过输入框。<br><br>
+    <b>代价</b>：输入法弹起时页脚会被顶上去，占掉一行消息的高度；手机上窄屏更明显。
+    如果觉得挤，可以让页脚在键盘弹起时收起（需要一条"何时隐藏"的规则）。
+  </div>
+</div>
+</body>
+</html>

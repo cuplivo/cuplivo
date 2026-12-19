@@ -71,6 +71,7 @@ import '../../../utils/app_directories.dart';
 import '../mcp/mcp_image_snapshot.dart';
 import '../storage/storage_attachment_usage.dart';
 import '../storage/attachment_file_lock.dart';
+import '../plugins/plugin_events.dart';
 import '../workspace/workspace_session_sync.dart'
     show deleteSessionAttachmentCopies;
 
@@ -1406,6 +1407,13 @@ class ChatService extends ChangeNotifier {
 
   Future<void> Function(String? id, {Set<String>? messages, String? group})?
   beforeRemovingSubtask;
+
+  /// Called once a conversation has actually been deleted, with its id.
+  ///
+  /// The plugin layer owns WebViews that were showing that conversation's pages;
+  /// nothing of it can be shown again, so it releases them here (round A11k).
+  void Function(String conversationId)? onConversationRemoved;
+
   Map<String, List<String>>? _subagentsByParent;
   int _subtaskRevision = 0;
   int get subtaskRevision => _subtaskRevision;
@@ -2575,6 +2583,9 @@ class ChatService extends ChangeNotifier {
         await _deletePersistedConversation(id);
     if (!deleted) return;
 
+    // The conversation cannot be opened again, so nothing of it can be shown:
+    // the plugin layer releases the pages it owned here (round A11k).
+    onConversationRemoved?.call(id);
     _queueAssetMaintenance();
     notifyListeners();
   }
@@ -3831,6 +3842,9 @@ class ChatService extends ChangeNotifier {
     }
 
     _bumpContextRevision(conversationId);
+    // No plugin event here: this path is restore/fork/subagent rows, not a
+    // finished generation. Emitting from it counted restored rows and missed
+    // real replies.
     notifyListeners();
   }
 
@@ -5012,6 +5026,39 @@ class ChatService extends ChangeNotifier {
     errorCode: errorCode,
   );
 
+  /// Message ids already handed to the plugin layer, so a retried finalisation
+  /// cannot double-count one reply.
+  final Set<String> _pluginUsageEmitted = <String>{};
+
+  void _emitPluginUsage(ChatMessage message) {
+    if (message.role != 'assistant') return;
+    if (!_pluginUsageEmitted.add(message.id)) return;
+    if (_pluginUsageEmitted.length > 512) _pluginUsageEmitted.clear();
+    PluginEvents.instance.emitMessage(
+      message,
+      conversation: _conversationsCache[message.conversationId],
+      userText: _pluginUserTextFor(message),
+    );
+  }
+
+  /// The user message this reply belongs to, when it is already in the cache.
+  ///
+  /// Content-tier events only travel with `chat.read`; a cache miss omits the
+  /// text rather than guessing, so the basic tier stays truthful.
+  String? _pluginUserTextFor(ChatMessage message) {
+    final messages = getMessages(message.conversationId);
+    if (messages.isEmpty) return null;
+    var index = messages.indexWhere((entry) => entry.id == message.id);
+    if (index < 0) index = messages.length;
+    for (var i = index - 1; i >= 0; i--) {
+      final candidate = messages[i];
+      if (candidate.role == 'user' && candidate.content.trim().isNotEmpty) {
+        return candidate.content;
+      }
+    }
+    return null;
+  }
+
   Future<GenerationRun?> finalizeGenerationRunSilent({
     required ChatMessage message,
     required List<Map<String, dynamic>> toolEvents,
@@ -5022,6 +5069,10 @@ class ChatService extends ChangeNotifier {
     int? checkpointSeq,
     String? errorCode,
   }) async {
+    // A terminal state is the one moment the usage of this reply is final.
+    // Plugins that asked for usage events learn about it here; nothing else in
+    // ChatService knows the plugin layer exists.
+    _emitPluginUsage(message);
     if (!_initialized) {
       message.hydrateGenerationState(terminalState);
       return null;

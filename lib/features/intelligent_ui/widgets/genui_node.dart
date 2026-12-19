@@ -264,6 +264,7 @@ class _GenUiNodeState extends State<GenUiNode>
         key: key,
         text: props['text'] as String,
         variant: props['variant'] as String?,
+        tone: props['tone'] as String?,
       ),
       'Markdown' => GenUiMarkdown(
         key: key,

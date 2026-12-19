@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件模型 · 按角色声明</title>
+<style>
+  :root{--ink:#1b1c20;--hint:#8a8d99;--line:#e6e7ec;--fill:#f4f5f8;--card:#fff;
+        --accent:#626a9a;--bg:#eceef3}
+  *{box-sizing:border-box}
+  body{margin:0;padding:20px 14px 40px;background:var(--bg);color:var(--ink);
+       font:14px/1.55 -apple-system,"Segoe UI","PingFang SC",sans-serif}
+  h1{font-size:15px;margin:0 0 4px}
+  .sub{color:var(--hint);font-size:12px;margin:0 0 18px}
+  .variant{margin-bottom:26px}
+  .vhead{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}
+  .tag{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--accent);text-transform:uppercase}
+  .vnote{color:var(--hint);font-size:12px;margin:0 0 8px}
+  .phone{width:100%;max-width:360px;margin:0 auto;background:var(--card);border-radius:16px;
+         overflow:hidden;box-shadow:0 1px 2px rgba(20,22,30,.08),0 8px 24px rgba(20,22,30,.06)}
+  .hd{padding:13px 14px 8px;font-size:12px;color:var(--hint)}
+  .row{display:flex;align-items:center;gap:10px;padding:11px 14px}
+  .row+.row{border-top:1px solid var(--line)}
+  .ic{width:26px;height:26px;border-radius:7px;background:var(--fill);flex:none;
+      display:flex;align-items:center;justify-content:center;font-size:13px}
+  .body{flex:1;min-width:0}
+  .name{font-size:14px}
+  .meta{font-size:11.5px;color:var(--hint);margin-top:1px}
+  .chev{color:#c3c6cf;font-size:16px;flex:none}
+  .val{font-size:12.5px;color:var(--accent);flex:none}
+  .sect{padding:12px 14px 4px;font-size:12px;color:var(--hint)}
+  .foot{max-width:360px;margin:0 auto;color:var(--hint);font-size:12px}
+  .pill{display:inline-block;font-size:11px;background:var(--fill);border-radius:999px;
+        padding:2px 8px;color:var(--hint);margin-right:6px}
+  code{background:#e3e5ec;padding:1px 4px;border-radius:4px;font-size:11.5px}
+  .toggle{font-size:12.5px;color:var(--accent);padding:8px 14px 12px}
+</style>
+</head>
+<body>
+
+<h1>插件模型 · 由插件声明角色，用户指派来源</h1>
+<p class="sub">生词本需要“释义与词源”。它声明一个角色，用户在插件管理页给它指一个来源。</p>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">A</span><strong>每个角色一行，三种来源</strong></div>
+  <p class="vnote">默认“跟随聊天模型”，想省钱可以改成本设备已有的某个功能模型，或指定具体模型。</p>
+  <div class="phone">
+    <div class="hd">生词本 · 插件管理</div>
+    <div class="row">
+      <div class="ic">✅</div><div class="body"><div class="name">启用</div></div>
+      <span class="val">开</span>
+    </div>
+    <div class="sect">模型</div>
+    <div class="row">
+      <div class="ic">📖</div>
+      <div class="body">
+        <div class="name">释义与词源</div>
+        <div class="meta">每存一个词调用一次</div>
+      </div>
+      <span class="val">跟随聊天 ›</span>
+    </div>
+    <div class="sect">权限</div>
+    <div class="row"><div class="ic">💾</div><div class="body"><div class="name">文件存储</div></div><span class="val">已授予</span></div>
+    <div class="row"><div class="ic">🧩</div><div class="body"><div class="name">界面</div></div><span class="val">已授予</span></div>
+  </div>
+
+  <div class="phone" style="margin-top:12px">
+    <div class="hd">点「跟随聊天」之后</div>
+    <div class="row"><div class="ic">💬</div><div class="body"><div class="name">跟随聊天模型</div>
+      <div class="meta">OpenAI · gpt-5.1</div></div><span class="val">✓</span></div>
+    <div class="row"><div class="ic">🌐</div><div class="body"><div class="name">跟随翻译模型</div>
+      <div class="meta">DeepSeek · deepseek-chat</div></div></div>
+    <div class="row"><div class="ic">✏️</div><div class="body"><div class="name">跟随标题生成模型</div>
+      <div class="meta">未设置</div></div></div>
+    <div class="row"><div class="ic">🎯</div><div class="body"><div class="name">指定一个模型…</div></div><span class="chev">›</span></div>
+    <div class="row"><div class="ic">⛔</div><div class="body"><div class="name">不让它用模型</div>
+      <div class="meta">这个功能会被关掉</div></div></div>
+  </div>
+  <p class="foot" style="margin-top:10px">
+    “跟随”是活的：以后你把聊天模型换掉，生词本跟着走，不必回来重设。
+  </p>
+</div>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">B</span><strong>先一个总开关，需要时才展开逐角色</strong></div>
+  <p class="vnote">一个角色的插件（多数）看起来只有一行；角色多的插件才有细节。</p>
+  <div class="phone">
+    <div class="hd">生词本 · 插件管理</div>
+    <div class="row">
+      <div class="ic">🧠</div>
+      <div class="body"><div class="name">允许使用模型</div>
+        <div class="meta">1 个用途 · 跟随聊天模型</div></div>
+      <span class="val">开</span>
+    </div>
+    <div class="toggle">按用途分别设置</div>
+  </div>
+  <p class="foot" style="margin-top:10px">
+    再点「按用途分别设置」才出现 A 里的那一行行；不点就全部跟随聊天模型。
+  </p>
+</div>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">声明</span><strong>插件在 plugin.json 里要写什么</strong></div>
+  <p class="vnote">角色是插件自己起的名字，宿主只负责让它被指到一个模型。</p>
+  <div class="phone" style="padding:12px 14px">
+    <pre style="margin:0;font-size:11.5px;line-height:1.5;color:#3d4050;white-space:pre-wrap">"llm": {
+  "roles": [
+    {
+      "id": "define",
+      "title": { "zh": "释义与词源", "en": "Definition &amp; origin" },
+      "hint": { "zh": "每存一个词调用一次" }
+    }
+  ]
+}</pre>
+  </div>
+  <p class="foot" style="margin-top:10px">
+    安装时的同意卡会写一行：<code>会使用模型：释义与词源</code>。
+  </p>
+</div>
+
+</body>
+</html>

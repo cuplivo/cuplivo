@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生词本 · 结果浮层</title>
+<style>
+  :root{--ink:#1b1c20;--hint:#8a8d99;--line:#e6e7ec;--fill:#f4f5f8;--card:#fff;--accent:#626a9a;--bg:#eceef3}
+  *{box-sizing:border-box}
+  body{margin:0;padding:20px 14px 40px;background:var(--bg);color:var(--ink);
+       font:14px/1.55 -apple-system,"Segoe UI","PingFang SC",sans-serif}
+  h1{font-size:15px;margin:0 0 4px}
+  .sub{color:var(--hint);font-size:12px;margin:0 0 18px}
+  .variant{margin-bottom:26px}
+  .vhead{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}
+  .tag{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--accent);text-transform:uppercase}
+  .vnote{color:var(--hint);font-size:12px;margin:0 0 8px}
+  .phone{width:100%;max-width:360px;margin:0 auto;background:var(--card);border-radius:16px;
+         overflow:hidden;box-shadow:0 1px 2px rgba(20,22,30,.08),0 8px 24px rgba(20,22,30,.06)}
+  .msg{padding:12px 14px}
+  .msg .who{font-size:11px;color:var(--hint);margin-bottom:6px}
+  .msg p{margin:0}
+  mark{background:#d9dcf0;border-radius:2px}
+  .toolbar{display:inline-flex;align-items:center;gap:2px;margin:10px 14px 0;padding:2px;
+           border:1px solid rgba(20,22,30,.10);border-radius:8px}
+  .tbtn{font-size:12.5px;padding:5px 9px;border-radius:6px;white-space:nowrap}
+  .tbtn.strong{color:var(--accent);font-weight:600}
+  .sheet{margin:12px 14px 16px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .sheet .bar{height:4px;background:var(--line);width:44px;border-radius:2px;margin:8px auto}
+  .sheet .in{padding:6px 14px 16px}
+  .t1{font-size:16px;font-weight:600}
+  .cap{font-size:12.5px;color:var(--hint);margin-top:3px}
+  .ok{color:#2e7d4f}
+  .toast{position:relative;margin:12px 14px;padding:10px 12px;border-radius:10px;
+         background:#1f2128;color:#fff;font-size:13px;display:flex;gap:10px;align-items:center}
+  .toast b{font-weight:600}
+  .toast .x{margin-left:auto;opacity:.55}
+  .panel{padding:12px 14px 16px;background:var(--fill)}
+  .panel h2{font-size:13px;margin:0 0 8px;color:var(--hint);font-weight:600}
+  .card{background:var(--card);border-radius:10px;padding:10px 12px;border:1px solid var(--line)}
+  .card+.card{margin-top:8px}
+  .card b{font-size:14.5px}
+  .foot{max-width:360px;margin:0 auto;color:var(--hint);font-size:12px}
+</style>
+</head>
+<body>
+
+<h1>生词本 · 点完「生词本」之后</h1>
+<p class="sub">下面是插件真实打出来的内容（关掉内核跑出来的原始字符串），只换了外壳。</p>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">入口</span><strong>工具条上多一项</strong></div>
+  <div class="phone">
+    <div class="msg">
+      <div class="who">Cuplivo</div>
+      <p><mark>Serendipity</mark> is the occurrence of events by chance in a happy or beneficial way.</p>
+    </div>
+    <div class="toolbar">
+      <span class="tbtn">引用</span>
+      <span class="tbtn">翻译</span>
+      <span class="tbtn strong">生词本</span>
+    </div>
+    <div style="height:14px"></div>
+  </div>
+</div>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">A</span><strong>弹出插件自己的界面（当前实现）</strong></div>
+  <p class="vnote">桌面是对话框，移动端是底部卡片。插件决定内容长什么样，可以放不止一句话。</p>
+  <div class="phone">
+    <div class="sheet">
+      <div class="bar"></div>
+      <div class="in">
+        <div class="t1">Serendipity</div>
+        <div class="cap ok">已记下 · 现在就可以复习</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">B</span><strong>只留一条轻提示</strong></div>
+  <p class="vnote">用插件返回的第一行文字，不占整块屏幕；代价是插件不能再多画一个按钮或一段解释。</p>
+  <div class="phone">
+    <div class="toast"><b>Serendipity</b><span style="opacity:.75">已记下 · 现在就可以复习</span><span class="x">✕</span></div>
+    <div style="height:14px"></div>
+  </div>
+</div>
+
+<div class="variant">
+  <div class="vhead"><span class="tag">之后</span><strong>面板：今天要复习什么</strong></div>
+  <p class="vnote">也是真实输出：新词当天就会出现在「今天要复习」，之后按 1 / 3 / 7 / 21 天排。</p>
+  <div class="phone">
+    <div class="panel">
+      <h2>今天要复习 · 1</h2>
+      <div class="card">
+        <b>Serendipity</b>
+        <div class="cap">Serendipity is the occurrence of events by chance in a happy or beneficial way.</div>
+      </div>
+      <h2 style="margin-top:14px">之后 · 1</h2>
+      <div class="card" style="display:flex;justify-content:space-between">
+        <b style="font-size:13.5px">occurrence</b><span class="cap" style="margin:0">3 天后</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

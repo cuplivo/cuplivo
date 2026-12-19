@@ -56,6 +56,27 @@ class ChatBubbleStyleOverrides {
       frostedOpacity == null &&
       solidOpacity == null;
 
+  /// Fields this object leaves null come from [fallback]; none are cleared.
+  ///
+  /// Used to lay a plugin's theme under the user's own settings: what the user
+  /// chose by hand keeps working, and the plugin fills the rest.
+  ChatBubbleStyleOverrides withFallback(ChatBubbleStyleOverrides fallback) {
+    return ChatBubbleStyleOverrides(
+      backgroundArgbLight: backgroundArgbLight ?? fallback.backgroundArgbLight,
+      backgroundArgbDark: backgroundArgbDark ?? fallback.backgroundArgbDark,
+      borderArgbLight: borderArgbLight ?? fallback.borderArgbLight,
+      borderArgbDark: borderArgbDark ?? fallback.borderArgbDark,
+      textArgbLight: textArgbLight ?? fallback.textArgbLight,
+      textArgbDark: textArgbDark ?? fallback.textArgbDark,
+      borderWidth: borderWidth ?? fallback.borderWidth,
+      borderOpacity: borderOpacity ?? fallback.borderOpacity,
+      cornerRadius: cornerRadius ?? fallback.cornerRadius,
+      blurSigma: blurSigma ?? fallback.blurSigma,
+      frostedOpacity: frostedOpacity ?? fallback.frostedOpacity,
+      solidOpacity: solidOpacity ?? fallback.solidOpacity,
+    );
+  }
+
   bool hasTextOverride(Brightness brightness) => brightness == Brightness.dark
       ? textArgbDark != null
       : textArgbLight != null;

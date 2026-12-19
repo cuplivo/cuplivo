@@ -427,6 +427,45 @@ void main() {
     },
   );
 
+  test(
+    'a Kelivo-target sanitization removes plugin tool ids from assistant rows',
+    () async {
+      // The disposition drops the plugin rows and folders, but `localToolIds`
+      // is inside the assistant payload, not an entity kind. A plugin id left
+      // there would name a row the archive deliberately did not ship.
+      final payload = {
+        'id': 'a1',
+        'name': 'Othello player',
+        'localToolIds': [
+          'current_time',
+          'plg__cpl_othello__board',
+          'plg__ghost__x',
+          'health_summary',
+        ],
+      };
+      await database.customStatement(
+        'INSERT INTO assistant_rows (id, sort_order, payload, updated_at) '
+        'VALUES (?, 0, ?, 1)',
+        ['a1', jsonEncode(payload)],
+      );
+
+      await BackupPortability.sanitizeDatabase(
+        database,
+        target: BackupTarget.kelivo,
+      );
+
+      final row = await database
+          .customSelect(
+            'SELECT payload FROM assistant_rows WHERE id = ?',
+            variables: [Variable<String>('a1')],
+          )
+          .getSingle();
+      final after = jsonDecode(row.read<String>('payload')) as Map;
+      expect(after['localToolIds'], ['current_time', 'health_summary']);
+      expect(after['name'], 'Othello player');
+    },
+  );
+
   test('the default target keeps the group and the link to it', () async {
     final kind = BusinessEntityKind.groupChat.extensionKind!;
     await store.upsert(kind, 'g1', {'id': 'g1', 'name': 'topic'});

@@ -57,6 +57,11 @@ class _LocalToolsTab extends StatelessWidget {
     final remindersCompleteEnabled = assistant.localToolIds.contains(
       LocalToolNames.remindersComplete,
     );
+    final pluginCreatorEnabled = assistant.localToolIds.contains(
+      LocalToolNames.pluginCreator,
+    );
+    final pluginProvider = context.watch<PluginProvider?>();
+    final pluginTools = pluginsWithTools(pluginProvider);
 
     Future<void> toggleTool(String toolId, bool value) {
       return setLocalToolEnabled(
@@ -149,6 +154,23 @@ class _LocalToolsTab extends StatelessWidget {
                 enabled: screenTimeEnabled,
                 onChanged: (value) =>
                     toggleTool(LocalToolNames.screenTime, value),
+              ),
+            ],
+            if (LocalToolsService.isAvailableOnThisPlatform(
+              LocalToolNames.pluginCreator,
+            )) ...[
+              _iosDivider(context),
+              // One switch for three tools and one prompt: "off" is the whole
+              // feature gone from the request, not a narrower mode.
+              _LocalToolRow(
+                icon: Lucide.Puzzle,
+                title: l10n.pluginCreatorRowTitle,
+                subtitle: l10n.pluginCreatorRowSubtitle,
+                enabled: pluginCreatorEnabled,
+                onChanged: (value) =>
+                    toggleTool(LocalToolNames.pluginCreator, value),
+                onOpenSettings: () => showPluginCreatorPromptEditor(context),
+                settingsLabel: l10n.pluginCreatorPromptNavTitle,
               ),
             ],
             if (DeviceLocalTools.calendarSupported) ...[
@@ -293,7 +315,392 @@ class _LocalToolsTab extends StatelessWidget {
               ),
           ],
         ),
+        if (pluginTools.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              l10n.assistantLocalPluginToolsSectionTitle,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: AppFontWeights.semibold,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.62),
+              ),
+            ),
+          ),
+          SectionCard(
+            children: [
+              for (var i = 0; i < pluginTools.length; i++) ...[
+                if (i > 0) _iosDivider(context),
+                _PluginToolRow(
+                  summary: pluginTools[i],
+                  enabled: pluginToolIds(
+                    pluginTools[i],
+                  ).any(assistant.localToolIds.contains),
+                  onOpenTools: () => _openPluginTools(
+                    context,
+                    assistantId: assistantId,
+                    summary: pluginTools[i],
+                  ),
+                  onChanged: (value) {
+                    unawaited(
+                      setPluginToolsEnabled(
+                        context,
+                        assistantId: assistantId,
+                        summary: pluginTools[i],
+                        value: value,
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ],
       ],
+    );
+  }
+}
+
+Future<void> _openPluginTools(
+  BuildContext context, {
+  required String assistantId,
+  required PluginSummary summary,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) =>
+        _PluginToolsDialog(assistantId: assistantId, summary: summary),
+  );
+}
+
+class _PluginToolsDialog extends StatefulWidget {
+  const _PluginToolsDialog({required this.assistantId, required this.summary});
+
+  final String assistantId;
+  final PluginSummary summary;
+
+  @override
+  State<_PluginToolsDialog> createState() => _PluginToolsDialogState();
+}
+
+class _PluginToolsDialogState extends State<_PluginToolsDialog> {
+  PluginToolApproval? _approval;
+  final _approvals = <String, bool>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadApprovals());
+  }
+
+  Future<void> _loadApprovals() async {
+    final preferences = context.read<BusinessPreferences>();
+    await preferences.load();
+    if (!mounted) return;
+    final approval = PluginToolApproval(preferences);
+    setState(() {
+      _approval = approval;
+      for (final tool in widget.summary.tools) {
+        _approvals[tool.name] = approval.needsApproval(
+          widget.summary.id,
+          tool.name,
+        );
+      }
+    });
+  }
+
+  void _setApproval(String toolName, bool value) {
+    setState(() => _approvals[toolName] = value);
+    final approval = _approval;
+    if (approval == null) return;
+    unawaited(approval.setNeedsApproval(widget.summary.id, toolName, value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final assistant = context.watch<AssistantProvider>().getById(
+      widget.assistantId,
+    );
+    if (assistant == null) return const SizedBox.shrink();
+    final ids = assistant.localToolIds;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: Material(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.assistantLocalPluginToolsSheetTitle(
+                              widget.summary.name,
+                            ),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: AppFontWeights.semibold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.assistantLocalPluginToolsHelp,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: cs.onSurface.withValues(alpha: 0.62),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Lucide.X, size: 18),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final tool in widget.summary.tools)
+                        _PluginToolDialogRow(
+                          title: (tool.card?.title.isNotEmpty ?? false)
+                              ? tool.card!.title
+                              : tool.name,
+                          description: tool.description,
+                          enabled: ids.contains(
+                            pluginFunctionName(widget.summary.id, tool.name),
+                          ),
+                          onChanged: (value) {
+                            final id = pluginFunctionName(
+                              widget.summary.id,
+                              tool.name,
+                            );
+                            unawaited(
+                              setPluginToolEnabled(
+                                context,
+                                assistantId: widget.assistantId,
+                                toolId: id,
+                                value: value,
+                              ),
+                            );
+                          },
+                          needsApproval: _approvals[tool.name] ?? false,
+                          onApprovalChanged: (value) =>
+                              _setApproval(tool.name, value),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.assistantLocalPluginToolsCaution,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.45,
+                        color: cs.onSurface.withValues(alpha: 0.62),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.assistantLocalPluginToolsNewOff,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: cs.onSurface.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PluginToolDialogRow extends StatelessWidget {
+  const _PluginToolDialogRow({
+    required this.title,
+    required this.description,
+    required this.enabled,
+    required this.onChanged,
+    required this.needsApproval,
+    required this.onApprovalChanged,
+  });
+
+  final String title;
+  final String description;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+  final bool needsApproval;
+  final ValueChanged<bool> onApprovalChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        InkWell(
+          onTap: () => onChanged(!enabled),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: AppFontWeights.medium,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.35,
+                          color: cs.onSurface.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IosSwitch(value: enabled, onChanged: onChanged),
+              ],
+            ),
+          ),
+        ),
+        // Approval belongs to the tool and follows MCP's card: one compact row,
+        // only while the tool is on, because asking to approve a tool that is
+        // off asks about something that cannot run.
+        if (enabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+            child: Row(
+              children: [
+                Icon(
+                  Lucide.Shield,
+                  size: 13,
+                  color: needsApproval
+                      ? cs.primary
+                      : cs.onSurface.withValues(alpha: 0.4),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l10n.mcpToolNeedsApproval,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ),
+                IosSwitch(value: needsApproval, onChanged: onApprovalChanged),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PluginToolRow extends StatelessWidget {
+  const _PluginToolRow({
+    required this.summary,
+    required this.enabled,
+    required this.onOpenTools,
+    required this.onChanged,
+  });
+
+  final PluginSummary summary;
+  final bool enabled;
+  final VoidCallback onOpenTools;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => onChanged(!enabled),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            PluginIcon(summary: summary, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    summary.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: AppFontWeights.semibold,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    l10n.assistantLocalPluginToolsCount(summary.tools.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurface.withValues(alpha: 0.62),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              icon: const Icon(Lucide.Settings, size: 18),
+              tooltip: l10n.assistantLocalPluginToolsGear,
+              onPressed: onOpenTools,
+            ),
+            IosSwitch(value: enabled, onChanged: onChanged),
+          ],
+        ),
+      ),
     );
   }
 }

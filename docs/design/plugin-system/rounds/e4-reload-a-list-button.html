@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A｜行上多一个「重载」</title>
+<style>
+  :root { color-scheme: light; --ink:#1b1c1f; --muted:#777b85; --line:#e6e7eb; --card:#f7f7f9; --accent:#4b6bfb; --warn:#9a6200; --warnBg:#fff4db; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:18px; background:#edeef2; font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif; color:var(--ink); }
+  .stage { width:324px; margin:0 auto; }
+  .caption { margin:0 0 10px; color:#5c616d; font-size:12px; letter-spacing:.02em; }
+  .caption b { color:var(--ink); }
+  .sheet { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 10px 28px rgba(20,24,40,.08); }
+  .head { padding:14px 14px 10px; border-bottom:1px solid var(--line); }
+  .title { font-weight:650; font-size:15px; }
+  .sub { color:var(--muted); font-size:12px; margin-top:2px; }
+  .row { display:flex; align-items:center; gap:11px; padding:12px 14px; border-bottom:1px solid var(--line); background:#fff; }
+  .row:last-child { border-bottom:0; }
+  .icon { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#dfe5ff,#eef1ff); border:1px solid #d7ddf5; display:grid; place-items:center; font-size:15px; flex:0 0 auto; }
+  .body { flex:1; min-width:0; }
+  .name { font-weight:600; font-size:13.5px; }
+  .desc { color:var(--muted); font-size:11.5px; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .desc em { color:var(--warn); font-style:normal; font-weight:600; }
+  .actions { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+  .reload { border:1px solid #c9d2ff; color:#3450d6; background:#f2f5ff; border-radius:8px; padding:4px 8px; font-size:11.5px; font-weight:600; }
+  .gear { color:#8b8f99; font-size:16px; line-height:1; padding:2px; }
+  .note { margin:14px 2px 0; padding:11px 12px; border-radius:10px; background:#fff; border:1px solid var(--line); color:#545967; font-size:12px; }
+  .note b { color:var(--ink); }
+  .danger { color:#a33; }
+  .tag { display:inline-block; padding:1px 6px; border-radius:20px; background:var(--warnBg); color:var(--warn); font-size:10.5px; font-weight:650; vertical-align:1px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <p class="caption"><b>A｜行上多一个「重载」</b><br>用户先看到「重载」，点它才生效。</p>
+  <div class="sheet">
+    <div class="head">
+      <div class="title">插件</div>
+      <div class="sub">已安装 3 个 · 1 个改过</div>
+    </div>
+    <div class="row">
+      <div class="icon">◔</div>
+      <div class="body">
+        <div class="name">用量与峰谷</div>
+        <div class="desc"><span class="tag">已改过</span> 改过代码，点「重载」后生效</div>
+      </div>
+      <div class="actions">
+        <span class="reload">重载</span>
+        <span class="gear">⚙</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="icon">✎</div>
+      <div class="body">
+        <div class="name">生词本</div>
+        <div class="desc">查词、复习与导出</div>
+      </div>
+      <div class="actions"><span class="gear">⚙</span></div>
+    </div>
+  </div>
+  <div class="note">
+    <b>行为</b>：点行仍打开面板/工作区；只有「重载」会丢弃旧页面并重新读 <code>main.js</code>。
+    面板开着时按「重载」，当前页面的内存状态会丢；这是显式动作，用户看得见。
+  </div>
+</div>
+</body>
+</html>

@@ -48,6 +48,7 @@ class AppSelectionArea extends StatefulWidget {
     this.session,
     this.clipboardWriter,
     this.copyByteLimit,
+    this.pluginActions = const <AppSelectionPluginAction>[],
   });
 
   final Widget child;
@@ -59,8 +60,31 @@ class AppSelectionArea extends StatefulWidget {
   /// What this selection can do. Null leaves the platform's own menu to it.
   final SelectionSession? session;
 
+  /// Extra actions a caller contributes — the plugin a message's selection can
+  /// run. The area itself knows nothing about plugins: a caller that has none
+  /// passes nothing, and the toolbar is exactly what it was.
+  final List<AppSelectionPluginAction> pluginActions;
+
   @override
   State<AppSelectionArea> createState() => _AppSelectionAreaState();
+}
+
+/// One contributed action, with the label and id its owner chose.
+class AppSelectionPluginAction {
+  const AppSelectionPluginAction({
+    required this.id,
+    required this.label,
+    required this.onTap,
+    this.iconPath,
+  });
+
+  /// The manifest action id; also what reaches the page as `inputs.action`.
+  final String id;
+  final String label;
+
+  /// Absolute path to the action's own SVG, when it declared one.
+  final String? iconPath;
+  final void Function(String selectedText) onTap;
 }
 
 class _AppSelectionAreaState extends State<AppSelectionArea>
@@ -780,6 +804,18 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
                     onTranslate: () => _runQuickAction(
                       (snapshot) => _translate(snapshot, anchor),
                     ),
+                    pluginActions: [
+                      for (final action in widget.pluginActions)
+                        SelectionPluginAction(
+                          id: action.id,
+                          label: action.label,
+                          iconPath: action.iconPath,
+                          onTap: () => _runQuickAction((snapshot) {
+                            _hideQuickToolbar();
+                            action.onTap(snapshot.text);
+                          }),
+                        ),
+                    ],
                   ),
                 ),
               ),

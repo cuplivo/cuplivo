@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11j · 方案 B：只做动画</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11.5px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .page{background:#0f1115;color:#dbe2ee;border-radius:12px;padding:12px;margin:0 0 10px}
+  .eyebrow{font-size:10px;color:#a9b2c5;margin:0 0 4px}
+  .t{font-size:15px;font-weight:700;margin:0 0 6px}
+  .meta{font-size:11.5px;color:#a9b2c5;margin:0 0 8px}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;background:#1c3d2c;border:2px solid #264b3a;border-radius:5px;padding:2px}
+  .sq{aspect-ratio:1;background:#2f6b4f}.sq:nth-child(odd){background:#357553}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11j · 方案 B</p>
+  <h1>只加动画，终局还是文字</h1>
+  <p class="lede">不做结算卡：终局时页面顶部照旧是「这一局」，状态行写「终局 · 白胜 38 : 26」，棋盘留在下面。落子与翻面加动画，脚注压成一句。</p>
+
+  <h2>终局时页面长这样</h2>
+  <div class="page">
+    <p class="eyebrow">黑白棋 · 这一局</p>
+    <p class="t">这一局</p>
+    <p class="meta">黑 26 · 白 38 · <span style="color:#4f8cff">终局 · 白方胜</span></p>
+    <div class="board">
+      <div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div>
+      <div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div>
+      <div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div>
+      <div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div>
+    </div>
+  </div>
+
+  <h2>动画照做</h2>
+  <pre>落子：translateY(-22px) → 0，scale .6 → 1，160 ms
+翻面：rotateY 0 → 180，中间 90° 换色，240 ms，逐子错开 40 ms
+减少动态：prefers-reduced-motion 时不播，直接重画</pre>
+
+  <h2>好处</h2>
+  <ul>
+    <li>页面结构不变：还是标题 + 比分 + 棋盘 + 一句脚注，改动只在 `render()` 与几个 CSS 类。</li>
+    <li>没有「结算卡要不要有按钮」「手数从哪来」这些新问题。</li>
+    <li>与其它插件页面的信息密度一致：一张页一屏，不做仪式感。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>终局的可读性一般：只是一行状态字，看不出「这一局结束了」，尤其在长对话里翻回旧卡片时。</li>
+    <li>「再来一局」没有任何落点，用户仍要在对话里自己说。</li>
+    <li>翻转动画仍需要 `last.flipped` 的格子列表（这一项两个方案都要）。</li>
+  </ul>
+
+  <h2>它比 A 好在哪</h2>
+  <ul>
+    <li>少一张卡、少一套布局与文案，先让棋能下、看得下去。</li>
+    <li>和样例其它页面（小手机、用量面板）保持同一种克制。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">当前终局只在脚注里：<code>cpl-othello/ui/index.html</code> 的 <code>render()</code>（「终局，白方胜」那一段）；<code>drawBoard</code> 每次整块 <code>innerHTML</code>，要做动画必须改成按格子更新。</p>
+</main>
+</body>
+</html>

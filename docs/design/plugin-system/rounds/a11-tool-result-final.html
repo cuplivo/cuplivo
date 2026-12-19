@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11 · 工具结果入口：桌面侧栏 / 手机全屏</title>
+<style>
+  :root{--page:#e9ebf0;--ink:#1b1c1f;--muted:#737884;--line:#e2e4e9;--card:#fff;--soft:#f5f6f9;--primary:#4b6bfb;--ok:#2f7a4c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--page);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+  h1{font-size:15px;margin:0 0 3px}
+  .lede{margin:0 0 14px;color:#5b616d;font-size:12px;max-width:960px}
+  .frames{display:flex;flex-wrap:wrap;gap:12px}
+  .frame{width:360px}
+  .flabel{font-size:10.5px;color:#666c78;margin:0 0 5px 2px}
+  .phone{position:relative;width:360px;height:540px;border-radius:18px;overflow:hidden;background:#fff;
+    border:1px solid var(--line);box-shadow:0 8px 20px rgba(22,26,40,.09);color:var(--ink)}
+  .phone.dark{background:#151922;border-color:#2b3240;--card:#151922;--line:#2b3240;--soft:#1b202b;--muted:#9aa3b3;--ink:#dbe2ee}
+  .status{height:27px;display:flex;justify-content:space-between;align-items:center;padding:0 13px;color:var(--muted);font-size:10px;flex:none}
+  .under{position:absolute;left:0;right:0;top:27px;bottom:0;padding:12px 13px}
+  .under.dim{opacity:.35;filter:blur(.4px)}
+  .day{text-align:center;font-size:10px;color:var(--muted);margin-bottom:12px}
+  .msg{display:flex;gap:8px;margin-bottom:10px}
+  .avatar{width:25px;height:25px;border-radius:50%;flex:none;background:var(--soft);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px}
+  .txt{font-size:12.5px;margin:0 0 7px;line-height:1.5}
+  .tool{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:8px 9px;max-width:296px}
+  .toolhead{display:flex;align-items:center;gap:6px}
+  .ticon{width:20px;height:20px;border-radius:5px;background:#e7edf8;color:#45536b;display:flex;align-items:center;justify-content:center;font-size:10px;flex:none}
+  .dark .ticon{background:#23304a;color:#c2cee4}
+  .tname{font-size:11.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .done{margin-left:auto;font-size:9px;color:var(--ok);border:1px solid #cbe9d6;background:#eaf7ef;border-radius:99px;padding:1px 6px;flex:none}
+  .dark .done{color:#7fdaa9;border-color:#24533b;background:#173426}
+  .toolbody{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .entry{display:flex;align-items:center;gap:5px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--primary)}
+  .entry .arrow{margin-left:auto}
+  .entry b{font-weight:650}
+  .scrim{position:absolute;inset:0;background:rgba(12,16,26,.28)}
+  .panel{position:absolute;top:0;right:0;bottom:0;width:296px;background:var(--card);border-left:1px solid var(--line);
+    box-shadow:-8px 0 22px rgba(14,18,28,.16);display:flex;flex-direction:column}
+  .tabbar{height:38px;display:flex;align-items:center;gap:5px;padding:0 8px;border-bottom:1px solid var(--line);flex:none}
+  .tab{font-size:10.5px;color:var(--muted);padding:4px 7px;border-radius:6px;white-space:nowrap}
+  .tab.on{background:#eef3ff;color:#3557c9;font-weight:650}
+  .dark .tab.on{background:#1d2b47;color:#9fbaff}
+  .tabbar .x{margin-left:auto;color:var(--muted);font-size:14px;padding:2px 5px}
+  .panelbody{flex:1;overflow:hidden;padding:10px 11px}
+  .kicker{font-size:9.5px;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
+  .title{font-size:15px;font-weight:700;margin:2px 0 3px}
+  .source{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);
+    border:1px solid var(--line);background:var(--soft);border-radius:99px;padding:4px 8px;margin:5px 0 8px}
+  .source .back{color:var(--primary);font-size:11px}
+  .source .chev{margin-left:auto;color:var(--muted)}
+  .banter{font-size:11.5px;line-height:1.5;color:var(--ink);background:#f3f6ff;border:1px solid #dbe5ff;
+    border-radius:8px;padding:7px 8px;margin:0 0 8px}
+  .dark .banter{background:#1a2438;border-color:#31466e}
+  .board{width:240px;margin:8px auto 7px;display:grid;grid-template-columns:repeat(8,1fr);gap:1px;
+    background:#1c3d2c;border:2px solid #264b3a;border-radius:4px;padding:2px}
+  .sq{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center;background:#2f6b4f}
+  .sq:nth-child(odd){background:#357553}
+  .piece{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .piece.black{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a);border:1px solid #05070a}
+  .piece.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d8dde5 62%,#aab2be);border:1px solid #b8c0cb}
+  .meta{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);margin:0 0 4px}
+  .meta .turn{color:var(--primary);font-weight:650}
+  .note{font-size:10px;color:var(--muted);line-height:1.45;margin-top:6px}
+  .mobilepage{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--card)}
+  .mbar{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);flex:none}
+  .mbar .back{font-size:17px;color:var(--primary)}
+  .mbar .mname{font-size:13.5px;font-weight:700}
+  .mbar .x{margin-left:auto;font-size:16px;color:var(--muted);padding:2px 5px}
+  .mbody{flex:1;overflow:hidden;padding:12px 14px}
+  .mbody .board{width:300px;margin:10px auto 8px}
+  .spec{margin-top:20px;max-width:960px;background:#fff;border:1px solid #dfe2e9;border-radius:12px;padding:14px 16px}
+  .spec h2{font-size:13px;margin:0 0 8px}
+  .spec h3{font-size:12px;margin:13px 0 5px}
+  .spec p,.spec li{font-size:11.5px;line-height:1.6;color:#454a56;margin:3px 0}
+  .spec ul{padding-left:18px;margin:4px 0}
+  .spec pre{background:#f6f7fa;border:1px solid #e4e7ee;border-radius:8px;padding:9px 10px;overflow:auto;font-size:10.5px;line-height:1.5}
+  .spec code{background:#f1f3f7;border-radius:3px;padding:0 3px;font-size:10.5px}
+  .spec .warn{color:#8a5100}
+</style>
+</head>
+<body>
+<h1>A11 · 工具结果入口：桌面侧栏 / 手机全屏</h1>
+<p class="lede">工具结果本身带结构化数据；宿主只取字段、排版、绑定打开。入口是一行 pill。桌面打开独立侧栏 tab；手机按仓库既有做法打开全屏页（Browser 在手机也是全屏），不留 296px 的缝。棋盘为真实黑白棋方格，无提示点。</p>
+<div class="frames" id="frames"></div>
+
+<div class="spec">
+  <h2>工具结果的数据形状（示例 payload）</h2>
+  <pre><code>{
+  "black": 34,
+  "white": 30,
+  "turn": "black",
+  "line": "这局我先占角，别客气。"
+}</code></pre>
+  <p><b>宿主只做三件事：</b>取上述字段、按现有工具结果排版、把“打开棋盘”绑定到这次 <code>callId</code>。宿主不计算黑/白数量，不拼对局文案，不改轮到谁——任何在宿主里现算的展示数字都越界。</p>
+  <p><code>black</code>/<code>white</code>/<code>turn</code>/<code>line</code> 都是工具返回的字段；AI 对战说话也是 <code>line</code>，不是宿主编的。侧栏 tab 的标题、棋盘和上方那句话都来自这次结果。</p>
+
+  <h2>工具声明</h2>
+  <pre><code>"tools": [{
+  "name": "new_game",
+  "description": "Start a black-and-white game.",
+  "parameters": {},
+  "card": {
+    "title": "黑白棋",
+    "subtitle": "轮到你",
+    "open": "side-panel"
+  },
+  "page": "ui/index.html"
+}]</code></pre>
+  <ul>
+    <li><code>card</code> 是可选声明；没有它的工具仍是普通结果，不画 pill。</li>
+    <li><code>card.title</code>/<code>card.subtitle</code> 是入口的展示文案；<code>card.open</code> 目前只接受 <code>"side-panel"</code>，手机由宿主映射成全屏路由。</li>
+    <li><code>page</code> 是打开哪一页；<code>card</code> 存在但缺 <code>page</code>（或为空）→ 清单错误，插件不安装。</li>
+    <li>一个 <code>callId</code> 一个实例：<code>plugin:&lt;pluginId&gt;:&lt;callId&gt;</code>。结果被折叠或历史分页移出构建窗口，页面不释放；侧栏 tab/全屏页关掉才释放。</li>
+  </ul>
+
+  <h2>桌面与手机</h2>
+  <ul>
+    <li>桌面：入口 pill 点开现有 <code>DesktopSidePanelController</code> 的新 plugin tab，标题“黑白棋 · 第 12 条消息”，释放态复用 <code>sidePanelEvicted*</code>。</li>
+    <li>手机：没有桌面侧栏壳，按 Browser 的既有做法打开全屏页：顶部返回 + 插件名 + 关闭，下方才是棋盘；不是 296px 侧栏留缝。</li>
+    <li>两种形态共用同一个实例 key；关掉页面/tab 只释放这次调用，不动同插件另一局。</li>
+  </ul>
+
+  <h2>入口为什么只一行</h2>
+  <p>工具结果已经把数据说完了；入口只需要一个动作。卡片版会把“工具名 + 状态摘要”再抄一遍，占高度且没有新信息。</p>
+</div>
+
+<script>
+function board() {
+  let cells = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    let p = '';
+    if ((x === 3 && y === 3) || (x === 4 && y === 4)) p = '<i class="piece black"></i>';
+    if ((x === 3 && y === 4) || (x === 4 && y === 3)) p = '<i class="piece white"></i>';
+    cells += '<div class="sq">' + p + '</div>';
+  }
+  return '<div class="board">' + cells + '</div>';
+}
+function desktop(dark) {
+  return '<div class="phone' + (dark ? ' dark' : '') + '">' +
+    '<div class="status"><span>9:41</span><span>◒ ▮</span></div>' +
+    '<div class="under dim"><div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div><p class="txt">我开了一局黑白棋，轮到你。</p>' +
+      '<div class="tool"><div class="toolhead"><span class="ticon">⚙</span><span class="tname">黑白棋 · new_game</span><span class="done">完成</span></div>' +
+      '<div class="toolbody">黑 34 · 白 30 · 轮到黑方</div>' +
+      '<div class="entry"><span>↩</span><b>打开棋盘</b><span class="arrow">›</span></div></div></div></div></div>' +
+    '<div class="scrim"></div>' +
+    '<div class="panel"><div class="tabbar"><span class="tab">话题</span><span class="tab">文件</span><span class="tab">网页</span>' +
+      '<span class="tab on">黑白棋</span><span class="x">×</span></div>' +
+      '<div class="panelbody"><div class="kicker">插件页面 · 侧栏</div><div class="title">黑白棋</div>' +
+      '<div class="source"><span class="back">↩</span><span>第 12 条消息 · 工具调用</span><span class="chev">›</span></div>' +
+      '<div class="banter">“这局我先占角，别客气。”</div>' +
+      '<div class="meta"><span>黑 34</span><span>·</span><span>白 30</span><span class="turn">轮到你（黑）</span></div>' +
+      board() +
+      '<div class="note">棋局与上方那句话都来自本次工具结果；切走再回来从 store 恢复。</div></div></div>' +
+    '</div>';
+}
+function mobile(dark) {
+  return '<div class="phone' + (dark ? ' dark' : '') + '">' +
+    '<div class="status"><span>9:41</span><span>◒ ▮</span></div>' +
+    '<div class="mobilepage"><div class="mbar"><span class="back">‹</span><span class="mname">黑白棋</span><span class="x">×</span></div>' +
+      '<div class="mbody"><div class="kicker">插件页面 · 全屏</div><div class="title">黑白棋</div>' +
+      '<div class="source"><span class="back">↩</span><span>第 12 条消息 · 工具调用</span><span class="chev">›</span></div>' +
+      '<div class="banter">“这局我先占角，别客气。”</div>' +
+      '<div class="meta"><span>黑 34</span><span>·</span><span>白 30</span><span class="turn">轮到你（黑）</span></div>' +
+      board() +
+      '<div class="note">手机没有桌面侧栏壳，按 Browser 的既有做法开全屏页；顶部返回/关闭只关这一次调用。</div></div></div>' +
+    '</div>';
+}
+function frame(label, html) {
+  return '<div class="frame"><div class="flabel">' + label + '</div>' + html + '</div>';
+}
+document.getElementById('frames').innerHTML =
+  frame('桌面 · 侧栏打开（浅色）', desktop(false)) +
+  frame('桌面 · 侧栏打开（深色）', desktop(true)) +
+  frame('手机 · 全屏页（浅色）', mobile(false)) +
+  frame('手机 · 全屏页（深色）', mobile(true));
+</script>
+</body>
+</html>

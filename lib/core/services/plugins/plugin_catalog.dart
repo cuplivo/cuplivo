@@ -38,9 +38,18 @@ class PluginEntry {
 /// The marker is dot-prefixed so it is not part of the code hash or a
 /// Kelivo-compatible export; the old unprefixed name is read once and renamed.
 class PluginCatalog {
-  PluginCatalog({required this.directory});
+  PluginCatalog({
+    required this.directory,
+    Future<ByteData> Function(String key)? assets,
+  }) : assets = assets ?? rootBundle.load;
 
   final Directory directory;
+
+  /// Where the bundled samples are read from. Injected so a test can serve the
+  /// same bytes `installBuiltin` and the update check compare — a check that
+  /// read the real bundle while the installer read a fixture would compare two
+  /// different worlds.
+  final Future<ByteData> Function(String key) assets;
 
   static const String manifestName = 'plugin.json';
   static const String disabledMarker = '.disabled';
@@ -217,6 +226,48 @@ class PluginCatalog {
     Future<ByteData> Function(String key)? load,
   }) async {
     final read = load ?? rootBundle.load;
+    final files = await _builtinFiles(id, load: load, indexAsset: indexAsset);
+    final manifestBytes = files[manifestName];
+    if (manifestBytes == null) {
+      throw FormatException('builtin "$id" ships no $manifestName');
+    }
+    final decoded = jsonDecode(utf8.decode(manifestBytes));
+    if (decoded is! Map) {
+      throw const FormatException('plugin.json must be an object');
+    }
+    final manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
+    if (manifest.id != id) {
+      throw FormatException('builtin "$id" declares id "${manifest.id}"');
+    }
+
+    await directory.create(recursive: true);
+    final staging = _staging(id);
+    if (await staging.exists()) await staging.delete(recursive: true);
+    await staging.create(recursive: true);
+    for (final entry in files.entries) {
+      final destination = File(p.join(staging.path, entry.key));
+      await destination.parent.create(recursive: true);
+      await destination.writeAsBytes(entry.value);
+    }
+    await _commitInstall(
+      manifest,
+      staging,
+      source: 'builtin',
+      bundledCodeHash: PluginInstallRecord.hashTree(files),
+    );
+    return manifest;
+  }
+
+  /// The files a bundled sample ships, read from the asset bundle: name → bytes.
+  ///
+  /// One reader for the installer and for the update check, so "what the package
+  /// has" means the same set of files on both sides.
+  Future<Map<String, List<int>>> _builtinFiles(
+    String id, {
+    Future<ByteData> Function(String key)? load,
+    String indexAsset = builtinIndexAsset,
+  }) async {
+    final read = load ?? assets;
     final indexRaw = await read(indexAsset);
     final index = jsonDecode(utf8.decode(_bytesOf(indexRaw)));
     if (index is! Map || index['plugins'] is! List) {
@@ -232,39 +283,45 @@ class PluginCatalog {
     if (entry == null) {
       throw FormatException('no builtin plugin named "$id"');
     }
-    final files = entry['files'];
-    if (files is! List || files.isEmpty) {
+    final listed = entry['files'];
+    if (listed is! List || listed.isEmpty) {
       throw FormatException('builtin plugin "$id" lists no files');
     }
-
     final base = '$builtinRoot$id/';
-    final manifestBytes = await read('$base$manifestName');
-    final decoded = jsonDecode(utf8.decode(_bytesOf(manifestBytes)));
-    if (decoded is! Map) {
-      throw const FormatException('plugin.json must be an object');
-    }
-    final manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
-    if (manifest.id != id) {
-      throw FormatException('builtin "$id" declares id "${manifest.id}"');
-    }
-
-    await directory.create(recursive: true);
-    final staging = _staging(id);
-    if (await staging.exists()) await staging.delete(recursive: true);
-    await staging.create(recursive: true);
-    for (final file in files) {
+    final files = <String, List<int>>{};
+    for (final file in listed) {
       final name = '$file';
       if (name.contains('..')) {
         throw FormatException('builtin "$id" lists an unsafe file: $name');
       }
-      final data = await read('$base$name');
-      final destination = File(p.join(staging.path, name));
-      await destination.parent.create(recursive: true);
-      await destination.writeAsBytes(_bytesOf(data));
+      files[name] = _bytesOf(await read('$base$name'));
     }
-    await _commitInstall(manifest, staging, source: 'builtin');
-    return manifest;
+    return files;
   }
+
+  /// The hash of the files the package ships for [id] right now, or null when
+  /// the sample is not bundled or its assets cannot be read.
+  ///
+  /// A sample's handful of files is cheap next to the scan `refresh` already
+  /// does, and this is what makes "the author edited the sample and forgot the
+  /// version" visible instead of invisible.
+  Future<String?> builtinCodeHash(
+    String id, {
+    Future<ByteData> Function(String key)? load,
+    String indexAsset = builtinIndexAsset,
+  }) async {
+    try {
+      return PluginInstallRecord.hashTree(
+        await _builtinFiles(id, load: load, indexAsset: indexAsset),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The hash of the code on disk for [id].
+  Future<String?> installedCodeHash(String id) =>
+      PluginInstallRecord.codeHashOf(_dir(id));
 
   /// Replaces the code of [manifest]'s id with [staging] and records its origin.
   ///
@@ -276,6 +333,7 @@ class PluginCatalog {
     PluginManifest manifest,
     Directory staging, {
     required String source,
+    String? bundledCodeHash,
   }) async {
     final id = manifest.id;
     final target = _dir(id);
@@ -287,7 +345,12 @@ class PluginCatalog {
       }
     }
     await _swapIn(id, staging, target);
-    await _recordInstall(id, source: source, version: manifest.version);
+    await _recordInstall(
+      id,
+      source: source,
+      version: manifest.version,
+      bundledCodeHash: bundledCodeHash,
+    );
   }
 
   /// Removes a plugin's code, keeping its own `data/` and the sync stash.
@@ -398,6 +461,7 @@ class PluginCatalog {
     String id, {
     required String source,
     required String version,
+    String? bundledCodeHash,
   }) async {
     final dir = _dir(id);
     final hash = await PluginInstallRecord.codeHashOf(dir);
@@ -409,6 +473,7 @@ class PluginCatalog {
         version: version,
         installedAt: DateTime.now().toUtc(),
         codeHash: hash,
+        bundledCodeHash: bundledCodeHash,
       ),
     );
   }

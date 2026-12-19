@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.4.0] - 2026-12-19
+
+> ⚠️⚠️ Upgrading from v5.x? You need to **pair again**.
+> ⚠️ Sync protocol 15: all devices must be **upgraded together** before they can sync again; no re-pairing is needed.
+> **Plugins are experimental**: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.
+
+### Added
+
+- **Plugins**: a WebView + JavaScript plugin system — install, run and write your own (#1156 by @cup113)
+  - **Install from a folder, a `.zip` or a GitHub repository**, or start from the six built-in samples
+  - **Capabilities**: (1) keep its own data, (2-6) read chats and token counts, read the provider list and balances, write into chats, offer tools to the model, receive events, (7-10) appear in the footer, have a panel of its own, add a settings section, open a workspace page, (11) reach allowed sites, (12-13) run in the background, send notifications, (14) use stored secrets, (15) override theme tokens, (16) use a model on your behalf
+  - **Plugin creator**: open the creator kit from Local Tools and let the assistant write, simulate and install a plugin
+  - **Data sync**: plugin data syncs between devices automatically, and individual plugins can be set to stay on this device
+  - Android, iOS, macOS and Windows only: plugins need an embedded browser; Linux is not supported yet
+
+### Changed
+
+- **Sync protocol 15** (#1156 by @cup113)
+
 ## [6.3.0] - 2026-12-19
 
 > ⚠️⚠️ Upgrading from v5.x? You need to **pair again**.

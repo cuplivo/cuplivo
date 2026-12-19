@@ -1,4 +1,4 @@
-// The model-facing tool handler for cpl-othello. The page itself is
+// The model-facing tool handlers for cpl-othello. The page itself is
 // ui/index.html.
 //
 // The board is the game. `game.json` holds the 64 cells and whose turn it is;
@@ -6,13 +6,22 @@
 // the page counts the cells it draws again. So no number in this file can
 // disagree with the board on screen.
 //
-// The line is the model's, not this file's: every call must carry `line`, it is
-// appended to `steps` beside the move it belongs to, and the page reads the
-// entry its own result names. A line invented here would be dialogue the model
-// never said.
+// Round A11i: what the model and the page read is eight rows of `.BW`, not a 64
+// entry JSON array. The rules still use 64 cells internally — the encoding is a
+// wire shape, not a second board — and `rowsOf` / `boardFromRows` are the only
+// two places that translate.
+//
+// Round A11h: there are two tools, and the difference is whether the call
+// blocks. `wait` opens the board and does not return until the user moves there;
+// its result IS the user's move. `play` returns immediately with the new board.
+// One name for both jobs was what made the model ask the user for coordinates.
 
 var SIZE = 8;
 var FILES = 'abcdefgh';
+
+// The model plays black (the opening side); the user plays white on the page.
+var MODEL = 'black';
+var USER = 'white';
 
 // The eight lines through a square, as [file, rank] steps.
 var DIRECTIONS = [
@@ -99,18 +108,64 @@ function parseSquare(text) {
   return square(FILES.indexOf(match[1].toLowerCase()), Number(match[2]) - 1);
 }
 
-function isBoard(board) {
-  if (!Array.isArray(board) || board.length !== SIZE * SIZE) return false;
-  for (var i = 0; i < board.length; i++) {
-    var cell = board[i];
-    if (cell !== '' && cell !== 'black' && cell !== 'white') return false;
+// 64 cells -> the eight rows the model reads. Row 0 is rank 1 (the top of the
+// page), so a1 is the first character of the first line.
+function rowsOf(board) {
+  var rows = [];
+  for (var r = 0; r < SIZE; r++) {
+    var line = '';
+    for (var f = 0; f < SIZE; f++) {
+      var cell = board[r * SIZE + f];
+      line += cell === 'black' ? 'B' : cell === 'white' ? 'W' : '.';
+    }
+    rows.push(line);
   }
-  return true;
+  return rows;
+}
+
+// The inverse. Null for anything that is not exactly eight rows of eight `.BW`
+// characters — a half-read board is worse than a refused one.
+function boardFromRows(rows) {
+  if (!Array.isArray(rows) || rows.length !== SIZE) return null;
+  var board = [];
+  for (var r = 0; r < SIZE; r++) {
+    var line = rows[r];
+    if (typeof line !== 'string' || line.length !== SIZE) return null;
+    for (var f = 0; f < SIZE; f++) {
+      var ch = line.charAt(f);
+      if (ch === 'B') board.push('black');
+      else if (ch === 'W') board.push('white');
+      else if (ch === '.') board.push('');
+      else return null;
+    }
+  }
+  return board;
+}
+
+// 64 cells, from either the current eight rows or the 64-entry array a 0.3.x
+// file stored. Null for anything else.
+function cellsOf(value) {
+  if (!Array.isArray(value)) return null;
+  if (value.length === SIZE && typeof value[0] === 'string') {
+    return boardFromRows(value);
+  }
+  if (value.length !== SIZE * SIZE) return null;
+  var board = [];
+  for (var i = 0; i < value.length; i++) {
+    var cell = value[i];
+    if (cell !== '' && cell !== 'black' && cell !== 'white') return null;
+    board.push(cell);
+  }
+  return board;
+}
+
+function turnIsPlayable(turn) {
+  return turn === 'black' || turn === 'white';
 }
 
 // One entry per successful call, in order: the line it carried and the move it
-// played (null when it only looked). The index is the call's address into this
-// log, which is what a page opened from an older card reads.
+// played (null when the user was asked to move). The index is the call's address
+// into this log, which is what a page reads its own line from.
 function isSteps(steps) {
   if (!Array.isArray(steps)) return false;
   for (var i = 0; i < steps.length; i++) {
@@ -122,27 +177,36 @@ function isSteps(steps) {
   return true;
 }
 
-// The stored document, or a fresh opening.
+// The stored document, or null when it cannot be read.
 //
-// A 0.1.x file stored a painted score and no cells, so it is replaced — a game
-// with no board cannot be played. A 0.2.x file has a board but one shared
-// `line` instead of a `steps` log; its board is kept and the log starts empty,
-// because moving a field is not a reason to throw away a game in progress.
+// A 0.3.x file stored the board as 64 cells and a `pendingUser` flag; the cells
+// are converted here (that flag is gone — a blocking call *is* the wait now), so
+// a game in progress survives the upgrade. A game past that is refused, which
+// starts a fresh one rather than playing half a board.
 function normalize(stored) {
-  if (!isBoard(stored.board)) return null;
+  var board = Array.isArray(stored.board) ? cellsOf(stored.board) : null;
+  if (!board) return null;
   if (stored.turn !== 'black' && stored.turn !== 'white' && stored.turn !== '') {
     return null;
   }
   return {
-    version: 3,
-    board: stored.board,
+    version: 4,
+    board: board,
     turn: stored.turn,
     last: stored.last && typeof stored.last === 'object' ? stored.last : null,
     skipped: stored.skipped === true,
-    steps: isSteps(stored.steps) ? stored.steps : [],
-    // A11d: whose move the game is waiting for. True means the model has just
-    // played and only the user may move now.
-    pendingUser: stored.pendingUser === true
+    steps: isSteps(stored.steps) ? stored.steps : []
+  };
+}
+
+function documentOf(game) {
+  return {
+    version: 4,
+    board: rowsOf(game.board),
+    turn: game.turn,
+    last: game.last,
+    skipped: !!game.skipped,
+    steps: game.steps
   };
 }
 
@@ -153,32 +217,29 @@ async function loadGame() {
     if (normalized) return normalized;
   }
   var fresh = {
-    version: 3,
+    version: 4,
     board: opening(),
-    turn: 'black',
+    turn: MODEL,
     last: null,
     skipped: false,
-    steps: [],
-    pendingUser: false
+    steps: []
   };
-  await cuplivo.store('set', 'game.json', fresh);
+  await cuplivo.store('set', 'game.json', documentOf(fresh));
   return fresh;
 }
 
 // The same game with one more step. The steps array is copied rather than
-// appended to, so the document the handler is caching and the one a caller
-// holds never change under each other.
+// appended to, so the document a caller holds never changes under it.
 function withStep(game, line, move) {
   var steps = game.steps.slice();
   steps.push({ line: line, move: move });
   return {
-    version: 3,
+    version: 4,
     board: game.board,
     turn: game.turn,
     last: game.last,
     skipped: game.skipped,
-    steps: steps,
-    pendingUser: game.pendingUser === true
+    steps: steps
   };
 }
 
@@ -204,27 +265,42 @@ function play(game, index) {
     }
   }
   return {
-    version: 3,
+    version: 4,
     board: board,
     turn: turn,
     last: { move: nameOf(index), color: mover, flipped: flips.length },
     skipped: skipped,
-    steps: game.steps,
-    pendingUser: game.pendingUser === true
+    steps: game.steps
   };
 }
 
-// What the model and the page see: the cells themselves, the score counted
-// from them, and the moves that are actually available. The line is not here —
-// `step` names the entry in the store's log that a page reads its own line from,
-// so the result cannot put words in the model's mouth and an older card keeps
-// the line that call actually used.
+// The transition that is not a move: the side to move has no legal square, so
+// the other side continues. The page uses this for its "you have nothing to
+// play, skipped" exit; if neither side can move the game is over.
+function passTurn(game) {
+  var next = other(game.turn);
+  var otherHasMove = legalMoves(game.board, next).length > 0;
+  return {
+    version: 4,
+    board: game.board,
+    turn: otherHasMove ? next : '',
+    last: game.last,
+    skipped: otherHasMove,
+    steps: game.steps
+  };
+}
+
+// What the model and the page see: the board as eight rows, the score counted
+// from the cells, and the moves that are actually available. The line is not
+// here — `step` names the entry in the store's log that a page reads its own
+// line from, so the result cannot put words in the model's mouth and an older
+// card keeps the line that call actually used.
 function viewOf(game) {
   var score = scoreOf(game.board);
   var over = game.turn === '';
   return {
     ok: true,
-    board: game.board,
+    board: rowsOf(game.board),
     black: score.black,
     white: score.white,
     turn: game.turn,
@@ -232,35 +308,57 @@ function viewOf(game) {
     legal: over ? [] : legalMoves(game.board, game.turn),
     last: game.last,
     skipped: !!game.skipped,
-    step: game.steps.length - 1,
-    pendingUser: game.pendingUser === true
+    step: game.steps.length - 1
   };
 }
 
+function lineOf(args) {
+  var line = typeof args.line === 'string'
+    ? args.line.replace(/^\s+|\s+$/g, '')
+    : '';
+  return line;
+}
+
+var MISSING_LINE = '缺少「line」：这一步你要说的一句话（非空字符串）。';
+
 window.cuplivoTool = async function (name, args) {
-  if (name !== 'board') {
+  if (name !== 'wait' && name !== 'play') {
     return { ok: false, error: 'unknown tool: ' + name };
   }
   args = args || {};
-  var line = typeof args.line === 'string' ? args.line.replace(/^\s+|\s+$/g, '') : '';
-  if (!line) {
+  var line = lineOf(args);
+  if (!line) return { ok: false, error: MISSING_LINE };
+
+  // Read the document on every call: the page writes the same file when the
+  // user moves, and a cached copy here would show a stale board.
+  var game = await loadGame();
+
+  if (name === 'wait') {
+    if (game.turn !== USER) {
+      return {
+        ok: false,
+        error: game.turn === ''
+          ? '这一局已经结束了。'
+          : '现在轮到你（黑方）落子，用户还没有可走的这一手：先用 play 走一手。'
+      };
+    }
+    // The line is this call's, and the snapshot is what the page opens on. The
+    // result is not this: the call stays open until the page answers it.
+    var asked = withStep(game, line, null);
+    await cuplivo.store('set', 'game.json', documentOf(asked));
+    return viewOf(asked);
+  }
+
+  if (game.turn !== MODEL) {
     return {
       ok: false,
-      error: '缺少「line」：这一步你要说的一句话（非空字符串）。'
+      error: game.turn === ''
+        ? '这一局已经结束了。'
+        : '现在轮到用户（白方）：用 wait 让用户在棋盘上落子。'
     };
   }
-  // Read the document on every call: the page writes the same file when the
-  // user moves, and a cached copy here would keep refusing that move as
-  // "waiting for the user" long after the user made it.
-  var game = await loadGame();
   var move = args.move;
-  if (move === undefined || move === null || move === '') {
-    // Looking only: the board does not move, but the line is still this step's.
-    var looked = withStep(game, line, null);
-    await cuplivo.store('set', 'game.json', looked);
-    return viewOf(looked);
-  }
-  if (typeof move !== 'string') {
+  if (typeof move !== 'string' || !move) {
     return { ok: false, error: '「move」要用坐标写法，例如 d3（列 a–h、行 1–8）。' };
   }
   var index = parseSquare(move);
@@ -270,40 +368,19 @@ window.cuplivoTool = async function (name, args) {
       error: '「' + move + '」不是一个格子：列用 a–h，行用 1–8，例如 d3。'
     };
   }
-  var score = scoreOf(game.board);
-  if (game.turn === '') {
-    return {
-      ok: false,
-      error: '这一局已经结束（黑 ' + score.black + ' : 白 ' + score.white +
-        '），不再接受着法。'
-    };
-  }
-  if (game.pendingUser) {
-    // A11d, one move per turn: after the model plays, the next move is the
-    // user's, taken on the page. A second move in the same generation would be
-    // the model playing against itself.
-    return {
-      ok: false,
-      error: 'waiting for the user\'s move: the page has to play this turn.'
-    };
-  }
   if (game.board[index] !== '') {
     return { ok: false, error: nameOf(index) + ' 上已经有棋子了。' };
   }
   if (!flipsFor(game.board, index, game.turn)) {
     return {
       ok: false,
-      error: nameOf(index) + ' 不是合法着法：必须夹住对方至少一子（现在轮到' +
-        (game.turn === 'black' ? '黑方' : '白方') + '）。'
+      error: nameOf(index) + ' 不是合法着法：必须夹住对方至少一子。合法点：' +
+        legalMoves(game.board, game.turn).join('、')
     };
   }
   var played = play(game, index);
-  if (!played) {
-    return { ok: false, error: nameOf(index) + ' 不是合法着法。' };
-  }
+  if (!played) return { ok: false, error: nameOf(index) + ' 不是合法着法。' };
   var stepped = withStep(played, line, nameOf(index));
-  // The model just moved: the game is now waiting for the user's move.
-  stepped.pendingUser = true;
-  await cuplivo.store('set', 'game.json', stepped);
+  await cuplivo.store('set', 'game.json', documentOf(stepped));
   return viewOf(stepped);
 };

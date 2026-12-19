@@ -6,10 +6,10 @@
     "en": "Othello"
   },
   "description": {
-    "zh": "下一手黑白棋并打开棋盘：台词由模型给出，盘面与比分由规则算出来",
-    "en": "Play the next Othello move and open the board: your line, the rules' score"
+    "zh": "在棋盘上与模型下一局：它走一手后停下，等你落子再继续",
+    "en": "Play Othello with the model: it moves, then waits for you"
   },
-  "version": "0.3.1",
+  "version": "0.4.0",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -18,29 +18,49 @@
   "capabilities": [
     "tools",
     "panel",
-    "storage",
-    "chat.submit"
+    "storage"
   ],
   "tools": [
     {
-      "name": "board",
-      "description": "下一手黑白棋，并打开棋盘看盘面与比分。",
+      "name": "wait",
+      "description": "打开棋盘并停在这里，直到用户在页面上落子；返回用户的那一手。不要向用户索要坐标。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "string",
+            "description": "你这步的台词，一句话（会显示在棋盘上方）。"
+          }
+        },
+        "required": ["line"]
+      },
+      "card": {
+        "title": "轮到你落子",
+        "subtitle": "棋盘已打开，这一手等你",
+        "open": "side-panel"
+      },
+      "page": "ui/index.html",
+      "wait": "user"
+    },
+    {
+      "name": "play",
+      "description": "按当前轮次落一手；返回新盘面、比分与合法点。用户会在棋盘上下他的一手。",
       "parameters": {
         "type": "object",
         "properties": {
           "move": {
             "type": "string",
-            "description": "可选。落子坐标：列 a–h + 行 1–8，例如 d3。不填就只看当前盘面。"
+            "description": "落子坐标：列 a–h + 行 1–8，例如 d3。"
           },
           "line": {
             "type": "string",
             "description": "你这步的台词，一句话。"
           }
         },
-        "required": ["line"]
+        "required": ["move", "line"]
       },
       "card": {
-        "title": "下一手并看棋盘",
+        "title": "下一手",
         "subtitle": "这一手的台词与盘面",
         "open": "side-panel"
       },

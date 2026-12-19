@@ -27,7 +27,7 @@ import '../../browser/browser_panel_controller.dart';
 import '../../browser/widgets/browser_window_chrome.dart';
 import '../../workspace/widgets/desktop_workspace_bar.dart';
 import '../desktop_side_panel_controller.dart';
-import '../desktop_side_panel_route_scope.dart';
+import '../desktop_side_panel_scope.dart';
 import 'side_panel_browser.dart';
 import 'side_panel_file_preview.dart';
 import 'side_panel_plugin_page.dart';
@@ -91,7 +91,7 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
     _controller.addListener(_changed);
     // Round A11l: a full-screen page in front of the window is not this
     // conversation any more.
-    DesktopSidePanelRouteScope.instance.addListener(_scopeChanged);
+    DesktopSidePanelScope.instance.addListener(_scopeChanged);
     _scope.addListener(_focusChanged);
     _browserPanel.attachHost();
     _hotkeys = HotkeyEventBus.instance.stream.listen(_hotkey);
@@ -134,7 +134,7 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
   void _syncScope() {
     final onConversation =
         widget.conversationId != null &&
-        !DesktopSidePanelRouteScope.instance.covered;
+        DesktopSidePanelScope.instance.onConversation;
     if (_controller.isSuspended == !onConversation) return;
     // A covering route changes `ModalRoute` above us while this widget is being
     // built; changing the panel in the same frame would rebuild a sibling that
@@ -493,7 +493,7 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
   @override
   void dispose() {
     _controller.removeListener(_changed);
-    DesktopSidePanelRouteScope.instance.removeListener(_scopeChanged);
+    DesktopSidePanelScope.instance.removeListener(_scopeChanged);
     _controller.attachFocusScope(null);
     _browserPanel.detachHost();
     if (widget.controller != null) _browserPanel.dispose();

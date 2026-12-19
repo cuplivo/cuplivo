@@ -677,3 +677,13 @@ Hello from a plugin · drawn 2 times
 - 代价与 A11k 的「切页即销毁」同一个：从设置切回对话会看见侧栏重建（200–400 ms）。
 - 落地：`desktop_side_panel_route_scope.dart`、控制器 `isSuspended/setSuspended`、面板 `_syncScope`；
   测试 `desktop_side_panel_test.dart`（进设置 → 不悬挂时有的 pin 归零；弹窗不算离开；回来重建；空首页不挂页面）。
+
+- **第八次验收的修正（A11l 续）**：桌面端根本不走路由——`desktop_home_page.dart` 的主区域是
+  `IndexedStack` + `DesktopTab`，「切到设置」是一次 `setState`，`NavigatorObserver` 永远看不到。
+  所以「看不看得见」有**两个输入、一个答案**：`DesktopSidePanelScope.onConversation =
+  chatTab && !covered`。`covered` 仍是路由那一半（设置二级页、搜索、工作区仍是 `PageRoute`）；
+  `chatTab` 由 shell 报进度：`_selectTab`/通知/热键三处都走 `tabShowsConversation(tab)`（公开的
+  单一映射，测试按 `DesktopTab.values` 逐个走，新 tab 必须自己回答），面板不读 tab index。
+  悬挂仍走同一条路：`setSuspended` → TickerMode 关 → 释放 `side-panel` 引用 → cancel/unmount/stop。
+  设置里那个 `TickerMode` 注释所说的「插件页挂在设置里」是 `surface:settings` 自己的 key，
+  与侧栏的 `conv:<id>` 互不相干：悬挂只释放会话 key，两者不会互相误杀（`plugin_pages_test` 有专门一条）。

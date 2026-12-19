@@ -6,6 +6,9 @@ import 'dart:async';
 import 'package:Cuplivo/core/services/browser/browser_service.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
+import 'package:Cuplivo/desktop/desktop_tab.dart';
+import 'package:Cuplivo/desktop/desktop_home_page.dart'
+    show tabShowsConversation;
 import 'package:Cuplivo/desktop/hotkeys/hotkey_event_bus.dart';
 import 'package:Cuplivo/features/browser/widgets/browser_controls.dart';
 import 'package:Cuplivo/features/browser/pages/browser_page.dart';
@@ -13,7 +16,7 @@ import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/features/side_panel/desktop_side_panel_controller.dart';
-import 'package:Cuplivo/features/side_panel/desktop_side_panel_route_scope.dart';
+import 'package:Cuplivo/features/side_panel/desktop_side_panel_scope.dart';
 import 'package:Cuplivo/features/side_panel/widgets/desktop_side_panel.dart';
 import 'package:Cuplivo/features/side_panel/widgets/side_panel_tab_bar.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
@@ -500,7 +503,7 @@ void main() {
       panel.openPluginTab(tab);
 
       Widget tree({required String? conversationId}) => MaterialApp(
-        navigatorObservers: [DesktopSidePanelRouteScope.instance],
+        navigatorObservers: [DesktopSidePanelScope.instance],
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
@@ -580,6 +583,134 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('every main-area tab that is not the chat releases the panel page', (
+    tester,
+  ) async {
+    await size(tester, 1126);
+    final provider = _ReadyProvider();
+    addTearDown(provider.dispose);
+    addTearDown(() => DesktopSidePanelScope.instance.setChatTab(true));
+    const tab = PluginTab(
+      pluginId: 'cpl-panel',
+      instanceId: 'conv:a',
+      pluginName: 'Panel',
+      anchorLabel: 'first message',
+      page: 'ui/index.html',
+    );
+    final key = tab.runtimeKey;
+    panel.setContext(conversationId: 'a', topicsOnRight: false);
+    panel.openPluginTab(tab);
+
+    // The desktop shell's main area: an `IndexedStack` (so the chat subtree
+    // stays mounted when another tab is chosen), one `TickerMode` per tab, and
+    // the side panel inside the chat tab. Switching tabs is a `setState` on the
+    // index — not a route — which is why the shell reports it to the panel.
+    Widget shell(DesktopTab active) => MaterialApp(
+      navigatorObservers: [DesktopSidePanelScope.instance],
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      home: PluginWebHost(
+        mountable: false,
+        child: ChangeNotifierProvider<PluginProvider>.value(
+          value: provider,
+          child: IndexedStack(
+            index: active.index,
+            children: [
+              for (final each in DesktopTab.values)
+                TickerMode(
+                  enabled: each == active,
+                  child: each == DesktopTab.chat
+                      ? DesktopSidePanel(
+                          controller: panel,
+                          conversationId: 'a',
+                          topicsOnRight: false,
+                          topicsBuilder: (_, _) => const SizedBox.shrink(),
+                          filesBuilder: (_) => const SizedBox.shrink(),
+                          previewBuilder: (_, _) => const SizedBox.shrink(),
+                          child: const ColoredBox(color: Colors.white),
+                        )
+                      : const ColoredBox(color: Colors.white),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // The chat tab: the page is mounted and holds its reference.
+    DesktopSidePanelScope.instance.setChatTab(true);
+    await tester.pumpWidget(shell(DesktopTab.chat));
+    await tester.pumpAndSettle();
+    expect(panel.isSuspended, isFalse);
+    expect(provider.prepared, hasLength(1));
+    expect(PluginPages.instance.ownersOf(key), {PluginPageOwner.sidePanel});
+
+    // Every other tab leaves the conversation — walked over the enum, so a tab
+    // added later has to answer for itself.
+    final others = [
+      for (final each in DesktopTab.values)
+        if (!tabShowsConversation(each)) each,
+    ];
+    expect(others, isNotEmpty);
+    for (final each in others) {
+      DesktopSidePanelScope.instance.setChatTab(tabShowsConversation(each));
+      await tester.pumpWidget(shell(each));
+      await tester.pumpAndSettle();
+      expect(panel.isSuspended, isTrue, reason: '${each.name} is not the chat');
+      expect(
+        PluginPages.instance.ownersOf(key),
+        isEmpty,
+        reason: 'a page nobody can see holds no reference (${each.name})',
+      );
+      expect(
+        provider.prepared,
+        hasLength(1),
+        reason: 'nothing is rebuilt while the tab is hidden (${each.name})',
+      );
+    }
+
+    // Back on the chat tab: the same tab, the page rebuilt.
+    DesktopSidePanelScope.instance.setChatTab(true);
+    await tester.pumpWidget(shell(DesktopTab.chat));
+    await tester.pumpAndSettle();
+    expect(panel.isSuspended, isFalse);
+    expect(provider.prepared, hasLength(2), reason: 'rebuilt, not reused');
+    expect(PluginPages.instance.ownersOf(key), {PluginPageOwner.sidePanel});
+
+    // A settings sub-page is a `PageRoute`: it is leaving even while the
+    // settings tab is the one showing, so both halves of the answer agree.
+    DesktopSidePanelScope.instance.setChatTab(false);
+    await tester.pumpWidget(shell(DesktopTab.settings));
+    await tester.pumpAndSettle();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('sub-page')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('sub-page'), findsOneWidget);
+    expect(DesktopSidePanelScope.instance.chatTab, isFalse);
+    expect(DesktopSidePanelScope.instance.covered, isTrue);
+    expect(panel.isSuspended, isTrue);
+    expect(PluginPages.instance.ownersOf(key), isEmpty);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(DesktopSidePanelScope.instance.covered, isFalse);
+    expect(
+      panel.isSuspended,
+      isTrue,
+      reason: 'the settings tab is still the one showing',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'tight overflow keeps active tab and searchable list closes directly',

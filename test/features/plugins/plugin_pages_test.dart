@@ -125,6 +125,33 @@ void main() {
         );
       },
     );
+
+    test('the settings page and the conversation page are two keys', () async {
+      // Round A11l: suspending the side panel releases the *conversation* key.
+      // The settings pane's own plugin page (A11k's `surface:settings`) is a
+      // different key with a different owner, so one must never stop the other.
+      final conversation = PluginRuntimeKey.conversation('cpl-panel', 'conv-1');
+      final settings = PluginRuntimeKey(
+        pluginId: 'cpl-panel',
+        instanceId: PluginRuntimeKey.surfaceInstanceId('settings'),
+      );
+      await pages.acquire(conversation, PluginPageOwner.sidePanel);
+      await pages.acquire(settings, PluginPageOwner.settingsPanel);
+
+      // The main area switched tabs: the side panel drops its reference.
+      await pages.release(conversation, PluginPageOwner.sidePanel);
+
+      expect(pages.isPinned(conversation), isFalse);
+      expect(
+        pages.isPinned(settings),
+        isTrue,
+        reason: 'the settings page is not the conversation page',
+      );
+      expect(calls.where((call) => call.startsWith('stop:')), [
+        'stop:plugin:cpl-panel:conv:conv-1',
+      ]);
+      expect(pages.ownersOf(settings), {PluginPageOwner.settingsPanel});
+    });
   });
 
   group('no orphans', () {

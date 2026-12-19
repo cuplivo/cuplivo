@@ -34,27 +34,28 @@ Cuplivo is a community fork of Kelivo: a cross-platform LLM client built with Fl
 
 Cuplivo goes beyond chat. Models can search the web, call MCP servers, follow skills and remember what matters to you. Bind a conversation to a **workspace** and the model can read and edit files and run commands: inside a Linux sandbox on your phone, or in a native shell on your computer.
 
-Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
+Conversations, settings and files are stored locally. Cuplivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose, and sync chats between your own devices directly or through a relay.
 
-## ✨ What's new in 6.2
+See the [changelog](CHANGELOG.md) for the details.
 
-- **Re-based on Kelivo v1.3.10** — everything upstream shipped since v1.3.8: concurrent assistant delegation, AI app control, rebuilt model pickers and LaTeX parser, more Creation options, and many fixes.
-- **Delegation comes from upstream now** — concurrent subtasks, a favorite model per task, follow-ups and promotion to standalone chats replace Cuplivo's own subagent. Subagents need to be configured again, old data does not migrate, and Cuplivo's asynchronous context injection and collaboration, depth limit and per-assistant model choice are dropped; the changed tools and prompts may affect prompt-cache hits within a conversation.
-- **Sync and data stay put** — sync protocol 13, schema 9 and backup format 4 are unchanged, so existing pairings, data and backups carry over.
+## 📲 Your Kelivo data comes with you
 
-> **Subagents need reconfiguring.** See the [changelog](CHANGELOG.md) for the details.
+Export a backup in Kelivo, import it in Cuplivo, and the move is done. Cuplivo and Kelivo can live side by side without touching each other. Under Data backup → Backup target, Cuplivo also offers an export aimed back at Kelivo, so trying it costs you little.
 
-The [changelog](CHANGELOG.md) carries 6.1 and everything before it.
+Coming from DeepSeek, ChatBox or another client? Cuplivo and Kelivo share the same data conversion toolbox.
 
-## ✨ Since 4.0
+## ✨ What Cuplivo adds
 
-Cuplivo 4.0 moves the whole code base onto the **Kelivo v1.3.0** baseline and re-implements Cuplivo's own features on top of it. From here on the repository re-bases on upstream's own line instead of diverging permanently, so upstream's work keeps arriving.
+> With fewer users, Cuplivo moves faster: here you get features Kelivo does not have yet, and Kelivo's own features and fixes reach Cuplivo within 1–14 days of their release.
 
-- **Sync** — conversations, the business data behind them, attachments and skills follow you across your own devices, on the same network or across networks, through an embedded tailcat WireGuard tunnel. Pair once by QR code (the device's tailcat address and a one-shot PIN), then sync without restarting: no Cuplivo server, no hub device, no manual merge.
-- **Input draft** — the unsent composer content (text, image paths and document attachments) is kept across restarts, so an accidental exit no longer loses what you were writing.
-- **Manual-first image compression** — alongside Kelivo's automatic pipeline you can compress by hand: pick JPEG / PNG / original, set the long edge and quality, and compare before and after 1:1 with a real full-image size estimate.
-
-4.0 installs **side by side** with Kelivo and Cuplivo 3.x: nothing is overwritten and data is not migrated automatically. The [changelog](CHANGELOG.md) has the migration steps (from 3.x, use **Data Migration → Export Kelivo-Compatible Backup**, not the plain export).
+1. 🔄️ **Data sync** — syncing Kelivo data between devices means uploading and re-downloading 100 MB+ archives over WebDAV/S3, burning bandwidth and time, then restarting afterwards. In Cuplivo you pair the two devices once and data syncs more or less seamlessly.
+2. 💌 **Letters from them** — only you can start a conversation, or a scheduled task has to be set up by hand? Letters from them lets the AI decide when to write to you. (Best on Windows and Android; needs system-level keep-alive and background-start configuration; not supported on HarmonyOS; may cost about 30% more model calls.)
+3. 💬 **Multi-assistant group chat** — put several assistants in one group and let them reason and use their own tools with each other.
+4. 🗑️ **Recycle bin** — deleted the wrong thing? Had another device's settings change overwrite yours through sync? The recycle bin can bring them back.
+5. 📄 **Export a conversation to PDF** — balancing readability against file size.
+6. 🖼️ **A dedicated Markdown preview and render view** — reusing Kelivo's file rendering and image export.
+7. 🐋 **Remote DeepSeek Control** — install the matching plugin on the DSH running on your computer and drive it remotely.
+8. ↩️ **Everything in Kelivo v1.3.10** — we keep building on that baseline, so nothing that was there is lost.
 
 ## 💖 Sponsors
 

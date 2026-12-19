@@ -162,6 +162,8 @@
 | 验收 | 同会话两次调用只产生一个实例；推送到达后页面收到一次并就地重画；轮到用户时（`turn` 为白）带 `move` 的 `play` 被拒并提示用 `wait`，轮到模型时 `wait` 被拒并提示先 `play`。（**真机尚未验证**） |
 | 出处 | `plugin_runtime_pool.dart` 的 `PluginRuntimeKey.conversation`；`plugin_web_client.dart` 的 `pushResult`；`tool_handler_service.dart` 的插件分支；`main.js` 的 `MODEL`/`USER` 回合判定（`pendingUser` 已由 A11h 删除）；`cpl-othello/ui/index.html` 的 `cuplivoResult`；round `clarity-mxt5m87r-dc1773`（[`rounds/a11d-one-page-per-game.html`](rounds/a11d-one-page-per-game.html)） |
 
+**移动端的欠账（2026-12-19 记录，本轮不做）**：同一会话的第二次 `wait` 会再 push 一层路由，同一个 instance 于是有两层页面叠着；应当是复用已有路由，或先弹回再压入。桌面侧栏不受影响（聚焦同一个 tab）。
+
 ### A11e. 插件工具的审批照 MCP
 
 | | |

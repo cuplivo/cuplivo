@@ -39,10 +39,18 @@
     border:1px dashed rgba(255,255,255,.55)}
   .sq.playable:hover::after{border-color:var(--warn);border-style:solid}
   .piece{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4);
-    position:relative;z-index:1}
+    position:relative;z-index:1;transform-origin:center}
   .piece.black{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a);border:1px solid #05070a}
   .piece.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d8dde5 62%,#aab2be);border:1px solid #b8c0cb}
-  .piece.just::after{content:"";position:absolute;inset:-3px;border:1.5px solid var(--warn);border-radius:50%}
+  /* The stone falls in; a flipped stone turns edge-on and back, and because the
+     colour class is already the new one, the turn itself does the swap at 90°. */
+  .piece.drop{animation:drop 180ms cubic-bezier(.22,.9,.3,1.15) both}
+  @keyframes drop{from{transform:translateY(-22px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+  .piece.flip{animation:flip 260ms ease-in-out both;animation-delay:var(--flip-delay,0ms)}
+  @keyframes flip{0%{transform:rotateY(0)}45%{transform:rotateY(90deg)}55%{transform:rotateY(90deg)}100%{transform:rotateY(180deg)}}
+  @media (prefers-reduced-motion: reduce){
+    .piece.drop,.piece.flip{animation:none}
+  }
   .note{font-size:calc(11px * var(--scale));line-height:1.5;margin:10px 0 0;padding:8px 10px;
     border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
   .note.err{border-color:var(--warn);color:var(--warn)}
@@ -53,9 +61,22 @@
 </head>
 <body>
 <main class="wrap" id="root">
-  <p class="eyebrow">黑白棋 · 工具结果</p>
-  <h1 class="title">这一局</h1>
-  <div class="missing" id="waiting">正在读取这次工具结果…</div>
+  <p class="eyebrow">黑白棋 · 这一局</p>
+  <h1 class="title" id="title">这一局</h1>
+  <p class="line" id="line" hidden></p>
+  <div class="meta">
+    <span id="score-black">黑 0</span><span>·</span><span id="score-white">白 0</span>
+    <span class="turn" id="turn"></span>
+  </div>
+  <div class="board-shell">
+    <div class="corner"></div>
+    <div class="cols"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+    <div class="rows"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+    <div class="board" id="board"></div>
+  </div>
+  <p class="note" id="note" hidden></p>
+  <p class="foot" id="foot"></p>
+  <p class="missing" id="waiting" hidden>正在读取这次工具结果…</p>
 </main>
 
 <script>
@@ -63,6 +84,7 @@
   var FILES = 'abcdefgh';
   var MODEL = 'black';
   var USER = 'white';
+  var FLIP_STAGGER_MS = 40;
   var REASONS = {
     'no call is waiting here': '没人在等这一手了。',
     'already answered': '这一手已经交过了。',
@@ -73,12 +95,15 @@
 
   var state = {
     board: null,
+    shown: null,
     turn: '',
     over: false,
     last: null,
+    flipped: [],
     skipped: false,
     legal: [],
     step: null,
+    moves: 0,
     line: '',
     waiting: false,
     busy: false,
@@ -86,6 +111,18 @@
     autoPass: false,
     message: '',
     error: false
+  };
+
+  var el = {
+    title: document.getElementById('title'),
+    line: document.getElementById('line'),
+    black: document.getElementById('score-black'),
+    white: document.getElementById('score-white'),
+    turn: document.getElementById('turn'),
+    board: document.getElementById('board'),
+    note: document.getElementById('note'),
+    foot: document.getElementById('foot'),
+    waiting: document.getElementById('waiting')
   };
 
   function esc(v) {
@@ -98,112 +135,136 @@
     return FILES.charAt(index % 8) + String(Math.floor(index / 8) + 1);
   }
 
-  function turnLabel() {
-    if (state.over) return '终局';
-    if (state.turn === USER) return state.waiting ? '该你了' : '只读';
-    if (state.turn === MODEL) return '等模型';
-    return '';
-  }
-
-  function shell(body) {
-    var cols = [];
-    var rows = [];
-    for (var i = 0; i < 8; i++) {
-      cols.push('<span>' + FILES.charAt(i) + '</span>');
-      rows.push('<span>' + (i + 1) + '</span>');
+  function reducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (error) {
+      return false;
     }
-    return '<div class="board-shell">' +
-      '<div class="corner"></div>' +
-      '<div class="cols">' + cols.join('') + '</div>' +
-      '<div class="rows">' + rows.join('') + '</div>' +
-      body +
-      '</div>';
   }
 
-  // The cells are the only source of the score: the numbers under the board are
-  // counted while the pieces are drawn, so they always describe what is there.
-  // A square is playable when the tool's own `legal` list names it and a call is
-  // actually waiting for this answer.
-  function drawBoard(cells, last, playable) {
-    var squares = [];
-    var black = 0;
-    var white = 0;
-    var legal = playable || [];
+  // The board is 64 divs that keep their identity for the life of the page. This
+  // is what makes the animations possible at all: re-writing `innerHTML` would
+  // replace every square, and every render would replay the animation on all 64.
+  var squares = [];
+  (function buildBoard() {
     for (var i = 0; i < 64; i++) {
-      var cell = cells[i];
-      if (cell === 'black') black++;
-      if (cell === 'white') white++;
-      var name = nameOf(i);
-      var can = legal.indexOf(name) >= 0;
-      var just = last && last.move === name;
-      squares.push(
-        '<div class="sq' + (can ? ' playable' : '') + '" data-square="' + i + '">' +
-        (cell === 'black'
-          ? '<div class="piece black' + (just ? ' just' : '') + '"></div>'
-          : cell === 'white'
-          ? '<div class="piece white' + (just ? ' just' : '') + '"></div>'
-          : '') +
-        '</div>'
-      );
+      var square = document.createElement('div');
+      square.className = 'sq';
+      square.setAttribute('data-i', String(i));
+      var piece = document.createElement('div');
+      piece.className = 'piece';
+      square.appendChild(piece);
+      el.board.appendChild(square);
+      squares.push({ square: square, piece: piece, cell: '', playable: false });
     }
-    return {
-      html: '<div class="board">' + squares.join('') + '</div>',
-      black: black,
-      white: white
-    };
-  }
+    el.board.addEventListener('click', function (event) {
+      var target = event.target && event.target.closest ? event.target.closest('[data-i]') : null;
+      if (!target) return;
+      clickSquare(Number(target.getAttribute('data-i')));
+    });
+  })();
 
   function canPlay() {
     return !!state.board && state.waiting && state.turn === USER &&
       !state.over && !state.busy && !state.locked;
   }
 
-  function render() {
-    var root = document.getElementById('root');
-    if (!root || !state.board) return;
-    var playable = canPlay() ? state.legal : [];
-    var drawn = drawBoard(state.board, state.last, playable);
+  // Only the cells that changed are touched. A stone that just landed drops; a
+  // stone named in `flipped` turns over and takes its place in the stagger; a
+  // changed cell in neither list (a board that arrived without a hand) just
+  // changes colour.
+  function paintBoard() {
+    var next = state.board;
+    var prev = state.shown;
+    var lastMove = state.last && typeof state.last.move === 'string' ? state.last.move : '';
+    var flipped = state.flipped || [];
+    var animate = prev !== null && !reducedMotion();
+    for (var i = 0; i < 64; i++) {
+      var slot = squares[i];
+      var cell = next[i];
+      if (cell !== slot.cell) {
+        slot.piece.className = 'piece' + (cell ? ' ' + cell : '');
+        slot.cell = cell;
+        if (animate && cell) {
+          var name = nameOf(i);
+          var kind = name === lastMove ? 'drop' : (flipped.indexOf(name) >= 0 ? 'flip' : '');
+          if (kind === 'flip') {
+            slot.piece.style.setProperty('--flip-delay', (flipped.indexOf(name) * FLIP_STAGGER_MS) + 'ms');
+          }
+          if (kind) {
+            // Force a reflow so the same class re-runs next time this cell moves.
+            void slot.piece.offsetWidth;
+            slot.piece.classList.add(kind);
+          } else {
+            slot.piece.style.removeProperty('--flip-delay');
+          }
+        }
+      }
+      var playable = canPlay() && state.legal.indexOf(nameOf(i)) >= 0;
+      if (playable !== slot.playable) {
+        slot.square.className = 'sq' + (playable ? ' playable' : '');
+        slot.playable = playable;
+      }
+    }
+    state.shown = next.slice();
+  }
 
-    // One short clause per fact the user cannot see from the board alone: the
-    // move just made, a skip, the result, and whose move it is. Nothing that
-    // explains the mechanism — that belongs in the docs, not under a board.
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function turnLabel() {
+    if (state.over) return '终局';
+    if (state.turn === USER) {
+      return state.waiting ? '轮到你' : '只读';
+    }
+    if (state.turn === MODEL) return '轮到模型';
+    return '';
+  }
+
+  function render() {
+    if (!el.board || !state.board) return;
+    paintBoard();
+
+    var black = 0;
+    var white = 0;
+    for (var i = 0; i < 64; i++) {
+      if (state.board[i] === 'black') black++;
+      else if (state.board[i] === 'white') white++;
+    }
+
+    setText(el.black, '黑 ' + black);
+    setText(el.white, '白 ' + white);
+    setText(el.turn, turnLabel());
+    setText(el.title, state.over ? '对局结束' : '这一局');
+
+    if (state.line) {
+      setText(el.line, '“' + state.line + '”');
+      el.line.hidden = false;
+    } else {
+      el.line.hidden = true;
+    }
+
+    if (state.message) {
+      setText(el.note, state.message);
+      el.note.hidden = false;
+      el.note.className = 'note' + (state.error ? ' err' : '');
+    } else {
+      el.note.hidden = true;
+    }
+
+    // One short clause per fact the board cannot show by itself.
     var foot = [];
     if (state.over) {
-      foot.push('终局 ' + drawn.black + ':' + drawn.white);
-      foot.push(
-        drawn.black === drawn.white
-          ? '平局'
-          : (drawn.black > drawn.white ? '黑方胜' : '白方胜')
-      );
+      foot.push('终局 ' + black + ':' + white);
     } else if (state.last && typeof state.last.move === 'string' && state.last.move) {
-      foot.push('本步 ' + esc(state.last.move) + '，翻 ' + Number(state.last.flipped || 0) + ' 子');
+      foot.push('本步 ' + state.last.move + '，翻 ' + Number(state.last.flipped || 0) + ' 子');
     }
     if (state.skipped) foot.push('跳过一手');
-    if (!state.over) foot.push(state.waiting ? '该你了' : '等模型');
+    if (!state.over) foot.push(state.turn === USER ? '轮到你' : (state.turn === MODEL ? '轮到模型' : ''));
+    setText(el.foot, foot.filter(function (part) { return part; }).join(' · '));
 
-    var turn = turnLabel();
-    root.innerHTML =
-      '<p class="eyebrow">黑白棋 · 工具结果</p>' +
-      '<h1 class="title">这一局</h1>' +
-      (state.line ? '<p class="line">“' + esc(state.line) + '”</p>' : '') +
-      '<div class="meta"><span>黑 ' + drawn.black + '</span><span>·</span>' +
-      '<span>白 ' + drawn.white + '</span>' +
-      (turn ? '<span class="turn">' + esc(turn) + '</span>' : '') +
-      '</div>' +
-      shell(drawn.html) +
-      (state.message
-        ? '<p class="note' + (state.error ? ' err' : '') + '">' + esc(state.message) + '</p>'
-        : '') +
-      '<p class="foot">' + foot.join(' · ') + '</p>';
-
-    var board = root.querySelector('.board');
-    if (board) {
-      board.addEventListener('click', function (event) {
-        var square = event.target.closest ? event.target.closest('[data-square]') : null;
-        if (!square) return;
-        clickSquare(Number(square.getAttribute('data-square')));
-      });
-    }
     if (canPlay() && state.legal.length === 0) passIfStuck();
   }
 
@@ -236,6 +297,17 @@
     await cuplivo.reply(payload);
   }
 
+  function adopt(view) {
+    state.board = cellsOf(view.board);
+    state.turn = typeof view.turn === 'string' ? view.turn : '';
+    state.over = view.over === true || state.turn === '';
+    state.last = view.last && typeof view.last === 'object' ? view.last : null;
+    state.flipped = Array.isArray(view.flipped) ? view.flipped.slice() : [];
+    state.skipped = view.skipped === true;
+    state.legal = Array.isArray(view.legal) ? view.legal.slice() : [];
+    state.moves = typeof view.moves === 'number' && isFinite(view.moves) ? view.moves : 0;
+  }
+
   async function clickSquare(index) {
     if (!canPlay()) return;
     var name = nameOf(index);
@@ -263,22 +335,17 @@
       payload.step = state.step;
       payload.move = name;
       await answerHost(payload);
-      state.board = next.board;
-      state.turn = next.turn;
-      state.over = next.turn === '';
-      state.last = next.last;
-      state.skipped = next.skipped;
-      state.legal = state.over ? [] : legalMoves(next.board, next.turn);
+      adopt(payload);
       state.locked = true;
       state.waiting = false;
-      state.message = '已交回模型，等它接着走。';
+      state.message = '已交回模型，等它接着走';
       state.error = false;
     } catch (error) {
       // Only undo our own write: if something else wrote in between, that is
       // the newer truth and must not be thrown away.
       if (next) await restore(before, documentOf(next));
       var text = error && error.message ? String(error.message) : String(error);
-      state.message = REASONS[text] || ('没有交回去：' + text);
+      state.message = REASONS[text] || ('没交回去：' + text);
       state.error = true;
     }
     state.busy = false;
@@ -294,7 +361,7 @@
     }
     state.autoPass = true;
     state.busy = true;
-    state.message = '你无子可落，已跳过。';
+    state.message = '你无子可落，已跳过';
     state.error = false;
     render();
     var before = null;
@@ -309,19 +376,15 @@
       payload.pass = true;
       payload.move = null;
       await answerHost(payload);
-      state.board = next.board;
-      state.turn = next.turn;
-      state.over = next.turn === '';
-      state.skipped = next.skipped;
-      state.legal = state.over ? [] : legalMoves(next.board, next.turn);
+      adopt(payload);
       state.locked = true;
       state.waiting = false;
-      state.message = '你无子可落，已跳过。';
+      state.message = '你无子可落，已跳过';
       state.error = false;
     } catch (error) {
       if (next) await restore(before, documentOf(next));
       var text = error && error.message ? String(error.message) : String(error);
-      state.message = REASONS[text] || ('没有跳过：' + text);
+      state.message = REASONS[text] || ('没交回去：' + text);
       state.error = true;
     }
     state.busy = false;
@@ -352,9 +415,11 @@
     state.turn = typeof params.turn === 'string' ? params.turn : '';
     state.over = params.over === true || state.turn === '';
     state.last = params.last && typeof params.last === 'object' ? params.last : null;
+    state.flipped = Array.isArray(params.flipped) ? params.flipped.slice() : [];
     state.skipped = params.skipped === true;
     state.legal = Array.isArray(params.legal) ? params.legal.slice() : [];
     state.step = typeof params.step === 'number' && isFinite(params.step) ? params.step : null;
+    state.moves = typeof params.moves === 'number' && isFinite(params.moves) ? params.moves : 0;
     state.locked = false;
     state.busy = false;
     state.message = '';
@@ -366,8 +431,13 @@
   // The host pushes the model's next result into the page it already has open.
   // The context is re-read because it is the host that knows whether a call is
   // waiting on this page — that is what decides whether the board is playable.
+  var pushedAhead = null;
   window.cuplivoResult = async function (payload) {
     var p = payload || {};
+    // A fresh page is opened and pushed to at almost the same moment; if the
+    // push wins the race against the page's own start, it must stay the newer
+    // truth rather than be overwritten by the params the page loaded with.
+    pushedAhead = p;
     if (!applyResult(p.params)) return;
     try {
       var ctx = await cuplivo.context();
@@ -382,9 +452,10 @@
   (async function () {
     await cuplivo.ready;
     var ctx = await cuplivo.context();
-    if (!applyResult(ctx.params)) {
-      document.getElementById('waiting').textContent =
-        '这次工具结果里没有可显示的棋盘（需要 8 行 × 8 个 . B W）。';
+    var params = pushedAhead && pushedAhead.params ? pushedAhead.params : ctx.params;
+    if (!applyResult(params)) {
+      el.waiting.hidden = false;
+      el.waiting.textContent = '这次工具结果里没有可显示的棋盘（需要 8 行 × 8 个 . B W）。';
       return;
     }
     state.waiting = ctx && ctx.waiting === true;
@@ -395,8 +466,8 @@
     }
     render();
   })().catch(function (error) {
-    var el = document.getElementById('waiting');
-    if (el) el.textContent = '读不到这次工具结果：' + String(error);
+    el.waiting.hidden = false;
+    el.waiting.textContent = '读不到这次工具结果：' + String(error);
   });
 })();
 </script>

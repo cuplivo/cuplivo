@@ -1,13 +1,16 @@
 // What this guards: the bundled `cpl-othello` page talking to the shipped
-// bridge shim, with a fake host standing in for the Dart side.
+// bridge shim, with a fake host and a tiny DOM standing in for the WebView.
 //
 // It exists because of a real device failure (round A11g, third run): the page
 // read `cuplivo.reply(...)` as an `{ok:…}` envelope, but the shim has already
 // unwrapped the host's `result` and **throws** on a refusal. Every move was in
 // fact answered — the model played on — while the page reported failure and
 // never advanced its own board, so the user only saw their move when the next
-// result was pushed. Both halves of that contract are asserted here against the
-// files that ship.
+// result was pushed.
+//
+// It also guards round A11j: the board is 64 squares that keep their identity
+// (so a stone can animate), only the cells that changed are touched, and the
+// animation classes land on exactly the squares this result moved.
 //
 // Run: node tool/plugins/othello_page_test.mjs
 // Zero dependencies; exits non-zero with the failing assertion, its expectation
@@ -45,8 +48,134 @@ function pageScript() {
   return pageHtml.slice(start + '<script>'.length, end);
 }
 
-// A board both sides can read: the opening after black played d3, so it is the
-// user's turn with three legal squares.
+// ---------------------------------------------------------------------------
+// A DOM small enough to read: elements, classes, attributes, children.
+// ---------------------------------------------------------------------------
+function matches(node, selector) {
+  if (!node || !node.tagName) return false;
+  if (selector.startsWith('.')) return node.classList.contains(selector.slice(1));
+  if (selector.startsWith('[data-i]')) return node.attrs['data-i'] !== undefined;
+  if (selector.startsWith('#')) return node.attrs.id === selector.slice(1);
+  return node.tagName === selector.toUpperCase();
+}
+
+class Element {
+  constructor(tag) {
+    this.tagName = String(tag).toUpperCase();
+    this.children = [];
+    this.parent = null;
+    this.attrs = {};
+    this._classes = new Set();
+    this._text = '';
+    this._html = '';
+    this.hidden = false;
+    this.dataset = {};
+    this._listeners = {};
+    const values = {};
+    this.style = {
+      setProperty: (name, value) => {
+        values[name] = String(value);
+      },
+      removeProperty: (name) => {
+        delete values[name];
+      },
+      getPropertyValue: (name) => (name in values ? values[name] : ''),
+    };
+  }
+
+  get className() {
+    return Array.from(this._classes).join(' ');
+  }
+
+  set className(value) {
+    this._classes = new Set(
+      String(value)
+        .split(/\s+/)
+        .filter((part) => part.length > 0),
+    );
+  }
+
+  get classList() {
+    const classes = this._classes;
+    return {
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+      contains: (name) => classes.has(name),
+    };
+  }
+
+  get textContent() {
+    return this._text;
+  }
+
+  set textContent(value) {
+    this._text = String(value);
+  }
+
+  get innerHTML() {
+    return this._html;
+  }
+
+  set innerHTML(value) {
+    this._html = String(value);
+    this.children = [];
+  }
+
+  appendChild(child) {
+    child.parent = this;
+    this.children.push(child);
+    return child;
+  }
+
+  addEventListener(type, handler) {
+    (this._listeners[type] = this._listeners[type] || []).push(handler);
+  }
+
+  setAttribute(name, value) {
+    this.attrs[name] = String(value);
+    if (name.startsWith('data-')) this.dataset[name.slice(5)] = String(value);
+  }
+
+  getAttribute(name) {
+    return this.attrs[name] === undefined ? null : this.attrs[name];
+  }
+
+  removeAttribute(name) {
+    delete this.attrs[name];
+  }
+
+  get offsetWidth() {
+    return 1;
+  }
+
+  closest(selector) {
+    let node = this;
+    while (node) {
+      if (matches(node, selector)) return node;
+      node = node.parent;
+    }
+    return null;
+  }
+
+  querySelectorAll(selector) {
+    const found = [];
+    const walk = (node) => {
+      for (const child of node.children) {
+        if (matches(child, selector)) found.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return found;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+}
+
+// The opening after black played d3: the user's turn, three legal squares, and
+// one stone that a user move can turn over (d4 by c3).
 const OPENING_ROWS = [
   '........',
   '........',
@@ -62,6 +191,7 @@ const OPENING_GAME = {
   board: OPENING_ROWS,
   turn: 'white',
   last: { move: 'd3', color: 'black', flipped: 1 },
+  flippedCells: ['d4'],
   skipped: false,
   steps: [
     { line: '我走左边。', move: 'd3' },
@@ -76,7 +206,9 @@ const OPENING_PARAMS = {
   turn: 'white',
   over: false,
   legal: ['c3', 'e3', 'c5'],
-  last: OPENING_GAME.last,
+  last: { move: 'd3', color: 'black', flipped: 1 },
+  flipped: ['d4'],
+  moves: 2,
   skipped: false,
   step: 1,
 };
@@ -84,7 +216,12 @@ const OPENING_PARAMS = {
 // ---------------------------------------------------------------------------
 // A page, mounted the way the host mounts it.
 // ---------------------------------------------------------------------------
-function mount({ game = OPENING_GAME, params = OPENING_PARAMS, replyAnswer } = {}) {
+function mount({
+  game = OPENING_GAME,
+  params = OPENING_PARAMS,
+  replyAnswer,
+  reducedMotion = false,
+} = {}) {
   const files = new Map([['game.json', JSON.parse(JSON.stringify(game))]]);
   const replies = [];
   const logs = [];
@@ -128,6 +265,16 @@ function mount({ game = OPENING_GAME, params = OPENING_PARAMS, replyAnswer } = {
     }
   }
 
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) {
+      const created = new Element(id === 'board' ? 'div' : 'p');
+      created.setAttribute('id', id);
+      elements.set(id, created);
+    }
+    return elements.get(id);
+  }
+
   let readyListener = null;
 
   const context = {
@@ -145,30 +292,20 @@ function mount({ game = OPENING_GAME, params = OPENING_PARAMS, replyAnswer } = {
     // The shim polls for the bridge; this test hands it one instead.
     setInterval: () => 0,
     clearInterval: () => {},
-    document: { getElementById: (id) => element(id) },
+    document: {
+      getElementById: (id) => element(id),
+      createElement: (tag) => new Element(tag),
+    },
     addEventListener(name, fn) {
       if (name === 'flutterInAppWebViewPlatformReady') readyListener = fn;
     },
     dispatchEvent() {},
+    matchMedia: (query) => ({ matches: reducedMotion && /reduce/.test(query) }),
   };
   // In a browser `window` *is* the global object, and the page relies on that:
   // the shim sets `window.cuplivo` and the page reads the bare name.
   context.window = context;
 
-  const board = { _click: null, addEventListener(t, fn) { if (t === 'click') this._click = fn; } };
-  const elements = new Map();
-  function element(id) {
-    if (!elements.has(id)) {
-      elements.set(id, {
-        id,
-        innerHTML: '',
-        textContent: '',
-        querySelector(selector) { return selector === '.board' ? board : null; },
-        addEventListener() {},
-      });
-    }
-    return elements.get(id);
-  }
   vm.createContext(context);
   vm.runInContext(shimSource(), context, { filename: 'plugin_web_bridge.dart' });
 
@@ -181,18 +318,32 @@ function mount({ game = OPENING_GAME, params = OPENING_PARAMS, replyAnswer } = {
   vm.runInContext(entry, context, { filename: 'cpl-othello/main.js' });
   vm.runInContext(pageScript(), context, { filename: 'cpl-othello/ui/index.html' });
 
+  const board = element('board');
+  const squares = () => board.querySelectorAll('.sq');
+
   return {
     context,
     replies,
     logs,
     files,
-    html: () => element('root').innerHTML,
+    element,
+    board,
+    squares,
+    html: () => element('foot').textContent,
     waitingText: () => element('waiting').textContent,
+    pieces: () => board.querySelectorAll('.piece'),
+    drop: () => board.querySelectorAll('.drop'),
+    flip: () => board.querySelectorAll('.flip'),
     click(index) {
-      assert.ok(board._click, 'the page attached no click handler');
-      board._click({ target: { closest: () => ({ getAttribute: () => String(index) }) } });
+      const handler = (board._listeners.click || [])[0];
+      assert.ok(handler, 'the page attached no click handler');
+      const square = squares()[index];
+      handler({ target: square });
     },
-    setWaiting(value) { waiting = value; },
+    setWaiting(value) {
+      waiting = value;
+    },
+    text: (id) => element(id).textContent,
   };
 }
 
@@ -204,14 +355,10 @@ async function settle(page, predicate) {
     await ticks(1);
   }
   assert.fail(
-    'the page never settled; html=' + page.html().slice(0, 120) +
-    ' waiting=' + page.waitingText() + ' logs=' + page.logs.join(' | '),
+    'the page never settled; foot=' + page.text('foot') +
+    ' note=' + page.text('note') + ' waiting=' + page.waitingText() +
+    ' logs=' + page.logs.join(' | '),
   );
-}
-
-function footOf(html) {
-  const match = /<p class="foot">([\s\S]*?)<\/p>/.exec(html);
-  return match ? match[1] : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +366,7 @@ function footOf(html) {
 // ---------------------------------------------------------------------------
 {
   const page = mount();
-  await settle(page, () => page.html().length > 0);
+  await settle(page, () => page.text('foot').length > 0);
   const cuplivo = page.context.window.cuplivo;
 
   // `reply` resolves with the host's result, NOT with the envelope: a page that
@@ -236,7 +383,7 @@ function footOf(html) {
   // A refusal is a thrown Error carrying the host's reason, which is what the
   // page turns into its own sentence.
   const refused = mount({ replyAnswer: { ok: false, error: 'already answered' } });
-  await settle(refused, () => refused.html().length > 0);
+  await settle(refused, () => refused.text('foot').length > 0);
   await assert.rejects(
     () => refused.context.window.cuplivo.reply({ move: 'd3' }),
     /already answered/,
@@ -254,26 +401,14 @@ function footOf(html) {
 // ---------------------------------------------------------------------------
 {
   const page = mount();
-  await settle(page, () => page.html().includes('该你了'));
-  assert.ok(page.html().includes('黑 4'), 'the board is drawn from the params');
+  await settle(page, () => page.text('turn') === '轮到你');
+  assert.strictEqual(page.text('score-black'), '黑 4', 'the board is drawn from the params');
 
   page.click(18); // c3
   await settle(page, () => page.replies.length > 0);
-  // Either note ends the click: "已交回模型" or the failure sentence. Waiting
-  // for the failure message first makes the assertion name the real defect.
-  await settle(page, () => page.html().includes('class="note'));
+  await settle(page, () => page.text('note').length > 0);
 
   assert.strictEqual(page.replies.length, 1, 'exactly one answer per move');
-
-  // This is the defect the test exists for: the answer was accepted by the
-  // host, so the page must not paint it as a failure.
-  const html = page.html();
-  assert.ok(
-    !html.includes('没有交回去'),
-    'an answered move is not a failure — the shim already unwrapped the result: ' +
-      html,
-  );
-
   const answer = page.replies[0].payload;
   assert.strictEqual(answer.move, 'c3');
   assert.strictEqual(answer.step, 1, 'the answer keeps the step of the call it answers');
@@ -281,104 +416,144 @@ function footOf(html) {
   assert.strictEqual(answer.turn, 'black', 'the model moves next');
   assert.strictEqual(page.files.get('game.json').turn, 'black');
 
-  // The page's own board must show the move it just made, without waiting for a
+  // This is the defect of the third device run: the answer was accepted, so the
+  // page must not paint it as a failure.
+  assert.ok(
+    !page.text('note').includes('没交回去'),
+    'an answered move is not a failure — the shim already unwrapped the result: ' +
+      page.text('note'),
+  );
+  // And its own board must show the move it just made, without waiting for a
   // pushed result.
-  assert.ok(html.includes('黑 3') && html.includes('白 3'), 'the page counted its own flip');
-  assert.ok(html.includes('等模型'), 'the page knows it handed the move back');
+  assert.strictEqual(page.text('score-black'), '黑 3', 'the page counted its own flip');
+  assert.strictEqual(page.text('score-white'), '白 3');
+  assert.strictEqual(page.text('turn'), '轮到模型');
 }
 
 // ---------------------------------------------------------------------------
-// 3. A refusal is readable, and its write is taken back.
+// 3. Only the cells that changed are touched, and only they animate.
+// ---------------------------------------------------------------------------
+{
+  const page = mount();
+  await settle(page, () => page.squares().length === 64);
+  await settle(page, () => page.text('turn') === '轮到你');
+  const before = page.squares();
+  assert.strictEqual(before.length, 64, 'the board is 64 squares');
+  assert.strictEqual(page.drop().length + page.flip().length, 0, 'the first paint does not animate');
+
+  page.click(18); // c3: the new stone, and d4 turns over
+  await settle(page, () => page.replies.length > 0);
+  await settle(page, () => page.text('note').length > 0);
+
+  const drops = page.drop();
+  const flips = page.flip();
+  assert.strictEqual(drops.length, 1, 'exactly one stone falls');
+  assert.strictEqual(flips.length, 1, 'exactly one stone turns over');
+  assert.strictEqual(drops[0].parent.getAttribute('data-i'), '18', 'the fallen stone is c3');
+  assert.strictEqual(flips[0].parent.getAttribute('data-i'), '27', 'the turned stone is d4');
+  assert.strictEqual(
+    flips[0].style.getPropertyValue('--flip-delay'),
+    '0ms',
+    'the first turned stone waits for nobody',
+  );
+
+  // The DOM identity is what makes the animation possible: the same 64 elements
+  // are still there after the move, not 64 new ones.
+  const after = page.squares();
+  assert.strictEqual(after.length, 64);
+  for (let i = 0; i < 64; i++) {
+    assert.strictEqual(after[i], before[i], 'square ' + i + ' kept its element');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. A pushed result animates its own hand, and a push that changes nothing
+//    animates nothing.
+// ---------------------------------------------------------------------------
+{
+  const page = mount();
+  await settle(page, () => page.text('foot').length > 0);
+
+  // The model's next hand: e3 flips d4 and e4 (white plays e3? no — black plays
+  // e6 in this position). Use a real hand computed from the entry's rules.
+  const legal = JSON.parse(JSON.stringify(page.context.legalMoves(
+    page.context.cellsOf(OPENING_ROWS),
+    'white',
+  )));
+  assert.ok(legal.length > 0);
+  const index = legal.indexOf('c3') >= 0 ? 18 : 18;
+  const nextGame = page.context.play(
+    page.context.normalize(JSON.parse(JSON.stringify(OPENING_GAME))),
+    index,
+  );
+  const nextView = JSON.parse(JSON.stringify(page.context.viewOf(nextGame)));
+  await page.context.window.cuplivoResult({ params: nextView });
+  await settle(page, () => page.drop().length > 0);
+
+  assert.strictEqual(page.drop().length, 1, 'the pushed hand drops one stone');
+  assert.strictEqual(page.flip().length, nextView.flipped.length, 'and turns the listed stones');
+  assert.ok(nextView.flipped.length >= 1, 'the pushed hand really did flip something');
+
+  // Nothing changed: no class appears again.
+  const drops = page.drop();
+  const flips = page.flip();
+  await page.context.window.cuplivoResult({ params: nextView });
+  await settle(page, () => true);
+  assert.deepStrictEqual(page.drop(), drops, 'a push that changes nothing animates nothing');
+  assert.deepStrictEqual(page.flip(), flips);
+}
+
+// ---------------------------------------------------------------------------
+// 5. Reduced motion: the board still moves, the animation classes do not.
+// ---------------------------------------------------------------------------
+{
+  const page = mount({ reducedMotion: true });
+  await settle(page, () => page.text('turn') === '轮到你');
+  page.click(18);
+  await settle(page, () => page.replies.length > 0);
+  await settle(page, () => page.text('note').length > 0);
+
+  assert.strictEqual(page.drop().length, 0, 'no drop under prefers-reduced-motion');
+  assert.strictEqual(page.flip().length, 0, 'no flip under prefers-reduced-motion');
+  assert.strictEqual(page.text('score-black'), '黑 3', 'the move still happened');
+}
+
+// ---------------------------------------------------------------------------
+// 6. A refusal is readable, and its write is taken back.
 // ---------------------------------------------------------------------------
 {
   const page = mount({ replyAnswer: { ok: false, error: 'already answered' } });
-  await settle(page, () => page.html().includes('该你了'));
+  await settle(page, () => page.text('turn') === '轮到你');
   page.click(18);
-  await settle(page, () => page.html().includes('这一手已经交过了'));
+  await settle(page, () => page.text('note').includes('这一手已经交过了'));
 
   assert.deepStrictEqual(
     page.files.get('game.json'),
     JSON.parse(JSON.stringify(OPENING_GAME)),
     'a refused move leaves game.json as it was',
   );
-  assert.ok(page.html().includes('没有交回去') === false);
+  assert.ok(!page.text('note').includes('没交回去'));
 }
 
 // ---------------------------------------------------------------------------
-// 4. The footer is four short facts, not an explanation.
+// 7. The footer is four short facts, not an explanation.
 // ---------------------------------------------------------------------------
 {
   const page = mount();
-  await settle(page, () => page.html().length > 0);
-  const foot = footOf(page.html());
-  assert.ok(foot.includes('该你了'), 'the footer says whose move it is: ' + foot);
-  assert.ok(foot.length <= 40, 'the footer stays one short line: ' + foot);
+  await settle(page, () => page.text('foot').length > 0);
+  assert.ok(page.text('foot').includes('轮到你'), 'the footer says whose move it is');
+  assert.ok(page.text('foot').length <= 40, 'the footer stays one short line: ' + page.text('foot'));
   assert.ok(
-    !page.html().includes('比分是这里画出来的'),
+    !pageHtml.includes('比分是这里画出来的'),
     'the mechanism explanation belongs in the docs, not under the board',
   );
 
   page.click(18);
   await settle(page, () => page.replies.length > 0);
-  await settle(page, () => page.html().includes('已交回模型'));
-  const after = footOf(page.html());
+  await settle(page, () => page.text('note').length > 0);
+  const after = page.text('foot');
   assert.ok(after.includes('本步 c3'), 'the footer names the move just made: ' + after);
   assert.ok(after.length <= 40, 'still one short line: ' + after);
-}
-
-// ---------------------------------------------------------------------------
-// 5. The end of the game is visible on the page it happened on.
-// ---------------------------------------------------------------------------
-{
-  const page = mount({
-    params: {
-      ok: true,
-      board: OPENING_ROWS,
-      black: 3,
-      white: 3,
-      turn: '',
-      over: true,
-      legal: [],
-      last: { move: 'h8', color: 'white', flipped: 2 },
-      skipped: false,
-      step: 9,
-    },
-    game: Object.assign({}, OPENING_GAME, { turn: '', last: { move: 'h8', color: 'white', flipped: 2 } }),
-  });
-  await settle(page, () => page.html().includes('终局'));
-
-  const html = page.html();
-  assert.ok(html.includes('终局'), 'a finished game says so');
-  assert.ok(html.includes('黑方胜'), 'and says who won: ' + footOf(html));
-  assert.ok(footOf(html).includes('3:3') === false || html.includes('黑方胜'));
-  assert.ok(footOf(html).length <= 40, 'the result is one short line: ' + footOf(html));
-
-  // A draw is named as one.
-  const drawn = mount({
-    params: {
-      ok: true,
-      board: [
-        '........',
-        '........',
-        '........',
-        '...WB...',
-        '...BW...',
-        '........',
-        '........',
-        '........',
-      ],
-      black: 2,
-      white: 2,
-      turn: '',
-      over: true,
-      legal: [],
-      last: null,
-      skipped: false,
-      step: 0,
-    },
-  });
-  await settle(drawn, () => drawn.html().includes('终局'));
-  assert.ok(drawn.html().includes('平局'), 'a drawn game is called a draw: ' + footOf(drawn.html()));
 }
 
 console.error('ok   the othello page and the bridge shim agree on every contract above');

@@ -177,6 +177,18 @@ function isSteps(steps) {
   return true;
 }
 
+// The cells one result turned over, by coordinate. Anything else is no list:
+// a page animating a stale or half-read list would turn the wrong stones.
+function isCells(cells) {
+  if (!Array.isArray(cells)) return false;
+  for (var i = 0; i < cells.length; i++) {
+    if (typeof cells[i] !== 'string' || parseSquare(cells[i]) === null) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // The stored document, or null when it cannot be read.
 //
 // A 0.3.x file stored the board as 64 cells and a `pendingUser` flag; the cells
@@ -194,6 +206,7 @@ function normalize(stored) {
     board: board,
     turn: stored.turn,
     last: stored.last && typeof stored.last === 'object' ? stored.last : null,
+    flippedCells: isCells(stored.flippedCells) ? stored.flippedCells : [],
     skipped: stored.skipped === true,
     steps: isSteps(stored.steps) ? stored.steps : []
   };
@@ -205,6 +218,7 @@ function documentOf(game) {
     board: rowsOf(game.board),
     turn: game.turn,
     last: game.last,
+    flippedCells: game.flippedCells || [],
     skipped: !!game.skipped,
     steps: game.steps
   };
@@ -221,6 +235,7 @@ async function loadGame() {
     board: opening(),
     turn: MODEL,
     last: null,
+    flippedCells: [],
     skipped: false,
     steps: []
   };
@@ -239,7 +254,9 @@ function withStep(game, line, move) {
     turn: game.turn,
     last: game.last,
     skipped: game.skipped,
-    steps: steps
+    steps: steps,
+    // The same hand, one more log entry: whatever it turned over stays its own.
+    flippedCells: game.flippedCells || []
   };
 }
 
@@ -269,6 +286,10 @@ function play(game, index) {
     board: board,
     turn: turn,
     last: { move: nameOf(index), color: mover, flipped: flips.length },
+    // Which squares this hand turned over, by name. `last.flipped` stays the
+    // count (a test and the footer read it); the page needs the squares to
+    // animate exactly those, and nothing else (round A11j).
+    flippedCells: flips.map(nameOf),
     skipped: skipped,
     steps: game.steps
   };
@@ -285,6 +306,7 @@ function passTurn(game) {
     board: game.board,
     turn: otherHasMove ? next : '',
     last: game.last,
+    flippedCells: [],
     skipped: otherHasMove,
     steps: game.steps
   };
@@ -305,6 +327,10 @@ function viewOf(game) {
     white: score.white,
     turn: game.turn,
     over: over,
+    // The squares this result turned over, and how many hands the game has had
+    // (one step per hand: a `play`, or the `wait` that produced the user's move).
+    flipped: game.flippedCells || [],
+    moves: game.steps.length,
     legal: over ? [] : legalMoves(game.board, game.turn),
     last: game.last,
     skipped: !!game.skipped,
@@ -345,6 +371,9 @@ window.cuplivoTool = async function (name, args) {
     // The line is this call's, and the snapshot is what the page opens on. The
     // result is not this: the call stays open until the page answers it.
     var asked = withStep(game, line, null);
+    // A snapshot plays no hand: whatever the previous hand turned over is not
+    // this result's to animate.
+    asked.flippedCells = [];
     await cuplivo.store('set', 'game.json', documentOf(asked));
     return viewOf(asked);
   }

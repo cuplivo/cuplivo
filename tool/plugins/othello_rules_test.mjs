@@ -135,6 +135,21 @@ function stateOf(game) {
   return plain(game.viewOf(game.normalize(game.stored() ?? {})));
 }
 
+/// The cells whose character differs between two eight-row boards, by name.
+/// The page animates exactly the squares a result names in `flipped`, so this is
+/// the ground truth it must agree with.
+function changedCells(before, after) {
+  const names = [];
+  for (let r = 0; r < 8; r++) {
+    for (let f = 0; f < 8; f++) {
+      if (before[r].charAt(f) !== after[r].charAt(f)) {
+        names.push(String.fromCharCode(97 + f) + (r + 1));
+      }
+    }
+  }
+  return names.sort();
+}
+
 // ---------------------------------------------------------------------------
 // 1. The model plays black first, and the opening is the standard four stones.
 // ---------------------------------------------------------------------------
@@ -152,6 +167,36 @@ function stateOf(game) {
     'the user\'s three legal squares are c3, c5 and e3',
   );
   same(game.steps(), [{ line: '开局。', move: 'd3' }], 'the opening call recorded its line and move');
+  // A11j: the result names the squares it turned over, and they are exactly the
+  // ones that changed — the page animates that list and nothing else.
+  const openingRows = [
+    '........',
+    '........',
+    '........',
+    '...WB...',
+    '...BW...',
+    '........',
+    '........',
+    '........',
+  ];
+  same(after.flipped, ['d4'], 'd3 turns over d4, and the result says so');
+  same(
+    changedCells(openingRows, after.board),
+    ['d3', 'd4'],
+    'the board changed on d3 and d4 only',
+  );
+  check(
+    after.flipped.every((name) => changedCells(openingRows, after.board).includes(name)),
+    'every flipped square really changed',
+    'a subset of the changed cells',
+    JSON.stringify(after.flipped),
+  );
+  check(
+    after.flipped.length === after.last.flipped,
+    'the list and the count agree',
+    String(after.last.flipped),
+    String(after.flipped.length),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +321,9 @@ function stateOf(game) {
     String(snapshot.board && snapshot.board.length),
   );
   // The step that wait added carries no move: the user has not moved yet.
+  // And a snapshot plays no hand, so nothing is listed as turned over — a page
+  // that animated a stale list would turn stones the user did not move.
+  same(snapshot.flipped, [], 'a snapshot turns nothing over');
   same(
     game.steps(),
     [
@@ -310,6 +358,20 @@ function stateOf(game) {
     game.steps().map((step) => step.move),
     ['d3', null],
     'the user\'s move is not a step in the model\'s log',
+  );
+  // A11j: the user's answer names the square it landed on and the stones it
+  // turned over, and the list equals the cells that changed.
+  same(answer.flipped, ['d4'], 'c3 turns over d4, and the answer says so');
+  same(
+    changedCells(snapshot.board, answer.board),
+    ['c3', 'd4'],
+    'c3 and d4 are the only cells that changed',
+  );
+  check(
+    answer.flipped.length === answer.last.flipped,
+    'the list and the count agree',
+    String(answer.last.flipped),
+    String(answer.flipped.length),
   );
 }
 

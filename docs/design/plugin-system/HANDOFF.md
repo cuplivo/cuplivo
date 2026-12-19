@@ -148,8 +148,26 @@ master 重跑闸口，要么至少在合并后确认 CI 与 changelog 的落点�
 | 状态 | 未开始；**阻塞在一轮决策**：A=`cuplivo.submit(result)`（窄，只作用于这次工具调用）vs B=`chat.write`（宽，能发消息） |
 | 下一步 | 开 `clarity_round` 定 A/B（审批文案、能力名、失败回显一起定），再实现；页面加可点棋盘与「该你了」提示 |
 | 验收 | 用户点一个合法点 → 会话里出现一条由这次落子驱动的回复；拒绝/超时给出可读结果且盘面不脏；插件没有超出所选能力 |
-| 出处 | `plugin_capability_gate.dart:213`（`chat.send` 是 `_todo`）；round `clarity-mxpx7bl8-110007` 的 ⑤ |
 ```
+
+> 2026-12-19 追记：⑤ 最后选的既不是 A 也不是 B——`chat.submit` 加了又被删，真正的形状是**阻塞调用**，见下一节。
+
+## 6b. A11c 之后：回传从「补写」改成「阻塞」（2026-12-19）
+
+A11c 按 **A（`cuplivo.submit` + `chat.submit` 能力）** 落地了，也能跑通，但用户看了不满意，原话是：
+**“写回 tool call 太抽象、不符合上下文进展。”** 这句话不是嫌实现糙，是说形状错了：一手棋被塞进一条已经结束的记录里，
+模型读到的是“某次调用的结果后来被改过”，而对话的真实形状是“它还在等”。
+
+所以整条路被删掉，换成：**工具调用自己不结束，用户在页面上的动作就是它的结果。**
+
+- `chat.submit` 与它的文案、`cuplivo.submit`、`invitation`（`callId#turn`）、`pluginTurn` 全部删除；能力回到 17 条。
+  留给下一位的判断是：**一条只服务于“补写已结束结果”的能力，本来就是不该存在的门**——用户还得为它授权。
+- 工具侧声明 `"wait": "user"`（作者写，模型不能要求暂停），宿主先取一份**快照**当页面开场，再登记、开页面、等回答；
+  页面的 `cuplivo.reply(payload)` 就是工具结果，模型在同一轮里接着说。样例因此拆成 `wait` 与 `play` 两个工具（0.4.0）。
+- 三个出口都是答案：回答、页面消失（关标签/收侧栏/换页）、停止生成（`ToolCallCancellation.onCancel`）。**没有超时**。
+- 盘面在 wire 上改成八行 `.BW`（a1 左上），分量仍由字符数出来。
+- 细化在 `rounds/decisions.md` 的 A11f/A11g/A11h/A11i；验收在 `todo.md` 的 A11c/A11d。
+  代码入口：`plugin_tool_replies.dart`、`features/plugins/services/plugin_wait_call.dart`、`plugin_capability_gate.dart` 的 `tool.reply`。
 
 ## 7. 环境与命令（每条都踩过）
 

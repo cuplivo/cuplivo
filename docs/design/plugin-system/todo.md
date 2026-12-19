@@ -179,7 +179,7 @@
 |---|---|
 | 状态 | 已完成（2026-12-19）：round `clarity-mxtwvut0-bcbfd4` 选了 **A2（含设置 panel）**；`PluginPages` 一个入口、引用归零才停 |
 | 下一步 | 无。`by` 只有五个名字（`side-panel` / `route` / `settings-panel` / `workspace` / `wait`）；新表面一律 `acquire/release`，不要自己 `stopInstance` |
-| 验收 | 四个出口各自释放后池里没有该 key；**切页即销毁**（侧栏从插件页切到别的 tab、设置里离开 panel、手机返回、工作区退出，都不再留着 WebView）；设置里再进一次是**重建**（新 runtime），不是复用；显示与 `wait` 两条引用：留一条页面就活着，两条都没了才停；删会话 → 该会话所有 key 停掉、别的不受影响；`assertNoOrphans` 在故意漏 release 的用例里会红（证明它不是空转）。（**真机尚未验证**） |
+| 验收 | 四个出口各自释放后池里没有该 key；**切页即销毁**（侧栏从插件页切到别的 tab、设置里离开 panel、手机返回、工作区退出，都不再留着 WebView）；**主区域离开对话即释放**（进设置、进搜索、进任一全屏页、回到空首页——侧栏不显示、该会话的插件运行时不在池里，A11l）；设置里再进一次是**重建**（新 runtime），不是复用；显示与 `wait` 两条引用：留一条页面就活着，两条都没了才停；删会话 → 该会话所有 key 停掉、别的不受影响；`assertNoOrphans` 在故意漏 release 的用例里会红（证明它不是空转）。（**真机尚未验证**） |
 | 出处 | `lib/features/plugins/services/plugin_pages.dart`；四条出口 `desktop_side_panel_controller.dart` / `side_panel_plugin_page.dart` / `plugin_panel_page.dart` / `plugins_settings_pane.dart`；`plugin_wait_call.dart` 的 `wait` 引用；`chat_service.dart` 的 `onConversationRemoved`；`test/features/plugins/plugin_pages_test.dart`；round `rounds/a11k-page-owner-a2.html` |
 
 ### A12. 槽位 `chat.message.actions`

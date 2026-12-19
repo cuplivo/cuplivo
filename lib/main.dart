@@ -160,6 +160,7 @@ import 'core/services/conversation_tool_permissions.dart';
 import 'core/services/plugins/plugin_llm.dart';
 import 'core/services/plugins/plugin_model_bindings.dart';
 import 'features/plugins/widgets/plugin_web_host.dart';
+import 'features/side_panel/desktop_side_panel_route_scope.dart';
 
 final RouteObserver<ModalRoute<dynamic>> routeObserver =
     RouteObserver<ModalRoute<dynamic>>();
@@ -1769,7 +1770,13 @@ class MyApp extends StatelessWidget {
                 theme: themedLight,
                 darkTheme: themedDark,
                 themeMode: settings.themeMode,
-                navigatorObservers: <NavigatorObserver>[routeObserver],
+                navigatorObservers: <NavigatorObserver>[
+                  routeObserver,
+                  // Round A11l: the side panel listens here to learn that a
+                  // full-screen page (settings, search, a workspace) is in
+                  // front of the conversation.
+                  DesktopSidePanelRouteScope.instance,
+                ],
                 home: RestoreOutcomeNotice(
                   outcome: restoreOutcome,
                   child: _selectHome(safeChat),

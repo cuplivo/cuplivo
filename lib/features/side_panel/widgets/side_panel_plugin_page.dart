@@ -169,8 +169,11 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
   }
 
   void _closePage() {
-    final host = PluginWebHostState.instance;
-    if (host != null && host.panelKey == _key) host.closePanel();
+    // `dropPanelInstance`, not `closePanel`: this runs from a page that is being
+    // torn down — a replaced pane, a closed window — where the host may be
+    // finalizing its tree and a `setState` would assert. The drop still clears
+    // the panel's id and frame now, which is the part that cannot wait.
+    PluginWebHostState.instance?.dropPanelInstance(_key);
   }
 
   @override

@@ -543,6 +543,10 @@ class PluginCatalog {
   /// The stash the sync plane keeps beside a plugin's own files.
   static const String supersededDirName = '.superseded';
 
+  /// How many replaced folders are kept per plugin. Each one is the whole
+  /// previous code tree, so this is a recovery window, not an archive.
+  static const int maxTrashRuns = 5;
+
   Future<Directory?> _stageForUpdate(String id) async {
     final dir = _dir(id);
     if (!await dir.exists()) return null;
@@ -557,14 +561,53 @@ class PluginCatalog {
       if (name == dataDirName || name == supersededDirName) continue;
       await entity.rename(p.join(trash.path, name));
     }
+    await _pruneTrash(id);
     return trash;
+  }
+
+  /// Keeps the newest [maxTrashRuns] folders this file staged for [id].
+  ///
+  /// Every install over a copy the package did not write lands here, so without
+  /// a bound a folder imported twice a day keeps every tree it ever replaced.
+  /// It is a recovery window, not an archive — the same rule the sync stash
+  /// follows. Only entries named `<id>-<stamp>` are candidates: another plugin's
+  /// stash, and anything else a user put in `.trash/`, are not this method's.
+  Future<void> _pruneTrash(String id) async {
+    final root = Directory(p.join(directory.path, '.trash'));
+    if (!await root.exists()) return;
+    final runs = <Directory>[];
+    for (final entity in await root.list(followLinks: false).toList()) {
+      if (entity is! Directory) continue;
+      if (!p.basename(entity.path).startsWith('$id-')) continue;
+      runs.add(entity);
+    }
+    if (runs.length <= maxTrashRuns) return;
+    // By the filesystem's own clock: the name's fractional digits are 3 or 6
+    // depending on whether the microsecond happened to be zero, so two runs in
+    // one millisecond do not sort by name.
+    runs.sort((a, b) {
+      final at = a.statSync().modified;
+      final bt = b.statSync().modified;
+      final byTime = at.compareTo(bt);
+      return byTime != 0
+          ? byTime
+          : p.basename(a.path).compareTo(p.basename(b.path));
+    });
+    for (final run in runs.take(runs.length - maxTrashRuns)) {
+      try {
+        await run.delete(recursive: true);
+      } catch (error) {
+        debugPrint('plugin update: could not prune ${run.path}: $error');
+      }
+    }
   }
 
   /// Installs [id], replacing whatever is there and keeping `data/`.
   ///
-  /// Returns the folder a modified copy was moved to, or null when nothing had
-  /// been edited. An update never merges: a new version's files are the whole
-  /// program, and half of one is not a program (U-Versioning B).
+  /// Returns the folder the previous copy was moved to, or null when that copy
+  /// was the package's own and untouched (nothing had to be kept). An update
+  /// never merges: a new version's files are the whole program, and half of one
+  /// is not a program (U-Versioning B).
   Future<Directory?> updateBuiltin(String id) async {
     // `installBuiltin` replaces the code through the same all-or-nothing path a
     // folder import uses; a file the old version left behind cannot survive.

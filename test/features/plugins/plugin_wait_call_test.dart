@@ -287,37 +287,96 @@ void main() {
     },
   );
 
-  test('every wait on a page ends when that page is released', () async {
-    // One rule for "the page is gone": `PluginPages.release` cancels by
-    // plugin + conversation, so two calls blocked on the same page both end —
-    // not only the one whose call id the client happened to remember.
-    final key = PluginRuntimeKey.conversation('cpl-othello', 'c1');
-    final pages = PluginPages(
-      cancelWaits: (key, reason) => replies.cancelPage(
-        pluginId: key.pluginId,
-        conversationId: key.conversationId,
-        reason: reason,
-      ),
-    );
-    await pages.acquire(key, PluginPageOwner.sidePanel);
-    final first = replies.wait(
-      conversationId: 'c1',
-      callId: 'call-a',
-      pluginId: 'cpl-othello',
-    );
-    final second = replies.wait(
-      conversationId: 'c1',
-      callId: 'call-b',
-      pluginId: 'cpl-othello',
-    );
-    expect(replies.pendingCount, 2);
+  group('a blocked wait owns its page', () {
+    Future<void> letItRegister() => Future<void>.delayed(Duration.zero);
 
-    await pages.release(key, PluginPageOwner.sidePanel);
+    test(
+      'the surface leaving does not end it — the user is about to answer',
+      () async {
+        // Round A11k: the `wait` call takes its own pin, so collapsing the panel
+        // or leaving the route must not withdraw the board under a user who was
+        // about to make a move. Only the call's own exit (below) ends it.
+        final key = PluginRuntimeKey.conversation('cpl-othello', 'c1');
+        addTearDown(() async {
+          for (final owner in PluginPageOwner.values) {
+            await PluginPages.instance.release(key, owner);
+          }
+        });
+        await PluginPages.instance.acquire(key, PluginPageOwner.sidePanel);
+        final call = awaitToolReply(
+          pluginId: 'cpl-othello',
+          conversationId: 'c1',
+          callId: 'call-1',
+          openPage: () async => true,
+        );
+        await letItRegister();
+        expect(PluginPages.instance.ownersOf(key), {
+          PluginPageOwner.sidePanel,
+          PluginPageOwner.wait,
+        });
 
-    for (final call in [first, second]) {
-      expect(await call, containsPair('error', 'cancelled'));
-      expect(await call, containsPair('reason', 'the page was released'));
-    }
-    expect(replies.pendingCount, 0);
+        // Collapsing the panel …
+        await PluginPages.instance.release(key, PluginPageOwner.sidePanel);
+        // … and leaving the route.
+        await PluginPages.instance.acquire(key, PluginPageOwner.route);
+        await PluginPages.instance.release(key, PluginPageOwner.route);
+
+        expect(
+          PluginPages.instance.ownersOf(key),
+          {PluginPageOwner.wait},
+          reason: 'the blocked call is the last owner and it is still waiting',
+        );
+        expect(
+          replies.isWaiting('c1', 'call-1'),
+          isTrue,
+          reason: 'a surface leaving is not an answer and not a cancellation',
+        );
+
+        // And the answer still arrives.
+        expect(
+          replies.reply(
+            conversationId: 'c1',
+            callId: 'call-1',
+            pluginId: 'cpl-othello',
+            payload: const <String, Object?>{'move': 'c4'},
+          )['ok'],
+          isTrue,
+        );
+        expect(await call, {'move': 'c4'});
+        expect(PluginPages.instance.ownersOf(key), isEmpty);
+      },
+    );
+
+    test('the page being dropped does end it', () async {
+      // The crash path: the host tells the plugin layer the page is gone, and
+      // that announcement ends every wait of that plugin + conversation — the
+      // exit `cancelWaitForInstance` used to be a second, narrower copy of.
+      final key = PluginRuntimeKey.conversation('cpl-othello', 'c1');
+      addTearDown(() async {
+        for (final owner in PluginPageOwner.values) {
+          await PluginPages.instance.release(key, owner);
+        }
+      });
+      final call = awaitToolReply(
+        pluginId: 'cpl-othello',
+        conversationId: 'c1',
+        callId: 'call-2',
+        openPage: () async => true,
+      );
+      await letItRegister();
+      expect(replies.isWaiting('c1', 'call-2'), isTrue);
+
+      // What the host calls when the platform kills the content process.
+      replies.cancelPage(
+        pluginId: 'cpl-othello',
+        conversationId: 'c1',
+        reason: 'the page crashed',
+      );
+
+      final result = await call;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the page crashed');
+      expect(replies.pendingCount, 0);
+    });
   });
 }

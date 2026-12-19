@@ -734,10 +734,10 @@ class PluginProvider extends ChangeNotifier {
 
   /// Applies the bundled version of [summary], replacing what is installed.
   ///
-  /// Returns the folder a modified copy was moved to, so the page can say where
-  /// it went. The caller has already asked the user when [PluginSummary.modified];
-  /// this method does not prompt.
-  Future<Directory?> update(PluginSummary summary) async {
+  /// A copy the package did not write is staged into `.trash` by the catalog;
+  /// nothing reads where it went, so nothing is returned. The caller has already
+  /// asked the user when [PluginSummary.modified]; this method does not prompt.
+  Future<void> update(PluginSummary summary) async {
     await _prepare();
     _reloaded.remove(summary.id);
     await _client?.stop(summary.id);
@@ -746,14 +746,13 @@ class PluginProvider extends ChangeNotifier {
     _themeStore.remove(summary.id);
     _themeRevision++;
     notifyListeners();
-    final staged = await catalog.updateBuiltin(summary.id);
+    await catalog.updateBuiltin(summary.id);
     await refresh();
     final refreshed = installed.where((entry) => entry.id == summary.id);
     if (refreshed.isNotEmpty) {
       await writeSyncRow?.call(summary.id, null);
     }
     await _publishRow(summary);
-    return staged;
   }
 
   Future<void> install(PluginSummary summary) async {

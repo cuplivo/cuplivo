@@ -285,4 +285,74 @@ void main() {
 
     expect(provider.installed.single.canUpdate, isFalse);
   });
+
+  test('the .trash keeps the newest runs and prunes the rest', () async {
+    // Every install over a copy the package did not write stages the previous
+    // tree. Without a bound, a folder imported twice a day keeps every version
+    // of the whole tree forever.
+    final root = await Directory.systemTemp.createTemp('plugin_trash_bound_');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final catalog = PluginCatalog(directory: root, assets: packaged);
+
+    // What an update must never touch, in place from the first install.
+    final data = File(p.join(root.path, id, 'data', 'keep.txt'));
+    final superseded = File(
+      p.join(root.path, id, PluginCatalog.supersededDirName, 'run', 'old.js'),
+    );
+
+    for (var i = 0; i <= PluginCatalog.maxTrashRuns; i++) {
+      final source = await importFolder(
+        root,
+        version: '0.3.1',
+        code: 'var run = "$i";',
+      );
+      await catalog.install(source, source: 'folder');
+      await source.delete(recursive: true);
+      await data.parent.create(recursive: true);
+      await data.writeAsString('the user\'s data');
+      await superseded.parent.create(recursive: true);
+      await superseded.writeAsString('a peer overwrote this');
+      // Over the folder copy: stages it, every time.
+      await catalog.installBuiltin(id, load: packaged);
+    }
+
+    final runs = (await Directory(
+      p.join(root.path, '.trash'),
+    ).list().toList()).whereType<Directory>().toList();
+    expect(
+      runs,
+      hasLength(PluginCatalog.maxTrashRuns),
+      reason: 'the bound is what stops the stash from growing per install',
+    );
+
+    final codes = <String>{};
+    for (final run in runs) {
+      codes.add(await File(p.join(run.path, 'main.js')).readAsString());
+    }
+    expect(codes, isNot(contains('var run = "0";')), reason: 'the oldest went');
+    expect(
+      codes,
+      contains('var run = "${PluginCatalog.maxTrashRuns}";'),
+      reason: 'the newest stayed, with its bytes',
+    );
+
+    // The two things the update path promises never to move are still in place.
+    expect(await data.readAsString(), 'the user\'s data');
+    expect(await superseded.readAsString(), 'a peer overwrote this');
+    for (final run in runs) {
+      expect(
+        Directory(p.join(run.path, 'data')).existsSync(),
+        isFalse,
+        reason: 'data/ is never part of a staged code tree',
+      );
+      expect(
+        Directory(
+          p.join(run.path, PluginCatalog.supersededDirName),
+        ).existsSync(),
+        isFalse,
+      );
+    }
+  });
 }

@@ -85,6 +85,12 @@ class PluginPages {
   }) async {
     final pins = _pins[key];
     if (pins == null || !pins.remove(owner)) return;
+    // Another surface still holds this page, or — the case that is not a leak —
+    // a blocked `wait` tool does: a call waiting for the user's move takes its
+    // own pin (`PluginPageOwner.wait`, round A11k) so that closing the panel or
+    // leaving the route does not withdraw the board from under the answer. Such
+    // a call ends on its own exits (the answer, a stopped generation, a deleted
+    // conversation, or the page being dropped), never on a surface leaving.
     if (pins.isNotEmpty) return;
     _pins.remove(key);
     cancelWaits?.call(key, reason);

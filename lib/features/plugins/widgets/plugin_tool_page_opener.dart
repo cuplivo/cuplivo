@@ -6,10 +6,12 @@ import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_page_context.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
 import '../../side_panel/desktop_side_panel_controller.dart';
 import '../pages/plugin_panel_page.dart';
 import '../providers/plugin_provider.dart';
+import 'plugin_tool_context.dart';
 
 /// Opens one plugin tool's page for the conversation that call belongs to.
 ///
@@ -31,10 +33,17 @@ Future<bool> openPluginToolPage(
   required PluginSummary summary,
   required PluginToolSpec tool,
   required PluginPageContext pageContext,
-  required String anchorLabel,
 }) async {
   final page = tool.page;
   if (page == null || page.isEmpty) return false;
+  // The tab's other half of its title. It is read here, from the context this
+  // function already needs for `ResponsiveHelper` and the route push, so the
+  // tool handler — which may run with no localization scope — never has to
+  // translate anything.
+  final anchorLabel = pluginAnchorLabel(
+    AppLocalizations.of(context)!,
+    pageContext.messageIndex,
+  );
   final key = PluginRuntimeKey.conversation(
     summary.id,
     pageContext.conversationId,

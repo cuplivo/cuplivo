@@ -55,7 +55,6 @@ class PluginToolResultEntry extends StatelessWidget {
       params: params,
       locale: Localizations.localeOf(context).toLanguageTag(),
     );
-    final anchorLabel = pluginAnchorLabel(l, index);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: InkWell(
@@ -66,7 +65,6 @@ class PluginToolResultEntry extends StatelessWidget {
           summary: summary,
           tool: tool,
           pageContext: pageContext,
-          anchorLabel: anchorLabel,
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
@@ -105,13 +103,11 @@ class PluginToolResultEntry extends StatelessWidget {
     required PluginSummary summary,
     required PluginToolSpec tool,
     required PluginPageContext pageContext,
-    required String anchorLabel,
   }) => openPluginToolPage(
     context,
     provider,
     summary: summary,
     tool: tool,
     pageContext: pageContext,
-    anchorLabel: anchorLabel,
   );
 }

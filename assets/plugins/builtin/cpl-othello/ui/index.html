@@ -246,9 +246,10 @@
       var game = normalize(before || {});
       var moved = play(game, index);
       if (!moved) throw new Error('这一步不合法。');
-      // The user's step carries no line: the words are the model's, and the
-      // card keeps showing the line of the call it is answering.
-      next = withStep(moved, '', name);
+      // The user's move is not a step in the model's log: the words are the
+      // model's, and the card keeps showing the line of the call it is
+      // answering (`state.step`). Only the board moves.
+      next = moved;
       // Write first, answer second: the page's own state must not move on
       // without the move being the one on disk.
       await cuplivo.store('set', 'game.json', documentOf(next));

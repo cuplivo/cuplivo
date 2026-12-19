@@ -51,7 +51,6 @@ class PluginWebClient implements PluginRenderer {
     this.locale,
     this.themeTokens,
     this.applyTheme,
-    this.submit,
     this.log,
     this.unmountView,
   }) {
@@ -95,16 +94,6 @@ class PluginWebClient implements PluginRenderer {
   /// One plugin's theme submission; returns a refusal, or null.
   final String? Function(String pluginId, Map<String, Object?> tokens)?
   applyTheme;
-
-  /// One step handed back from a page to the call that opened it. The page's
-  /// own context names the call; this callback only writes and answers.
-  final Future<Map<String, Object?>> Function(
-    String pluginId,
-    PluginPageContext context,
-    String invitation,
-    Map<String, Object?> result,
-  )?
-  submit;
 
   final void Function(String pluginId, String message)? log;
 
@@ -328,8 +317,8 @@ class PluginWebClient implements PluginRenderer {
   /// A page is loaded once for the life of its runtime (round
   /// U-WebView-Instances), so a newer result cannot arrive as a new document: it
   /// goes to `window.cuplivoResult` when the page defines one, and a page that
-  /// does not is simply left alone. The stored context moves with it, so the
-  /// page's next `cuplivo.submit` carries the newest call id and invitation.
+  /// does not is simply left alone. The stored context moves with it, so a page
+  /// asking `cuplivo.context()` next sees the newest call id and params.
   ///
   /// Returns false when no page is open for the key — a result pushed to nobody
   /// is the normal case, not an error.
@@ -337,7 +326,6 @@ class PluginWebClient implements PluginRenderer {
     PluginRuntimeKey key, {
     required String conversationId,
     required String callId,
-    required String invitation,
     required Map<String, Object?> params,
   }) async {
     final previous = _contexts[key];
@@ -348,14 +336,12 @@ class PluginWebClient implements PluginRenderer {
       messageIndex: previous?.messageIndex,
       params: params,
       locale: previous?.locale ?? '',
-      invitation: invitation,
     );
     final runtime = _runtimes[key];
     if (runtime == null) return false;
     final payload = jsonEncode(<String, Object?>{
       'conversationId': conversationId,
       'callId': callId,
-      'invitation': invitation,
       'params': params,
     });
     try {
@@ -551,7 +537,6 @@ class PluginWebClient implements PluginRenderer {
         applyTheme: applyTheme == null
             ? null
             : (tokens) => applyTheme!(pluginId, tokens),
-        submit: submit,
       ),
       view: view,
       timeout: timeout,

@@ -4,10 +4,11 @@ import 'dart:convert';
 ///
 /// The set was frozen at 17 (round 4+5): the ten the prototype carried, plus
 /// the six that let a plugin read usage, speak, observe events, notify, keep
-/// secrets and restyle the app. `chat.submit` is the eighteenth, added by A11c:
-/// it is the narrow half of `chat.write` — one step back to the tool call that
-/// opened the page, never an arbitrary message. Grants happen once, at install;
-/// adding a capability in a later version asks again.
+/// secrets and restyle the app. (`chat.submit`, an eighteenth added by A11c, was
+/// removed by round A11g: a page no longer writes into a finished result — it
+/// answers the call that is still blocking on it, which needs no grant.)
+/// Grants happen once, at install; adding a capability in a later version asks
+/// again.
 abstract final class PluginCapabilities {
   static const String tools = 'tools';
   static const String panel = 'panel';
@@ -43,13 +44,6 @@ abstract final class PluginCapabilities {
   /// without it gets a refusal rather than a silent empty string.
   static const String llm = 'llm';
 
-  /// Hand one step back to the tool call that opened the page.
-  ///
-  /// Narrower than [chatWrite] on purpose: the page holds an invitation
-  /// (`callId#turn`) it was given, and the host only writes into the call that
-  /// instance belongs to. It cannot choose a conversation or invent a message.
-  static const String chatSubmit = 'chat.submit';
-
   static const Set<String> all = {
     tools,
     panel,
@@ -68,7 +62,6 @@ abstract final class PluginCapabilities {
     secrets,
     theme,
     llm,
-    chatSubmit,
   };
 }
 

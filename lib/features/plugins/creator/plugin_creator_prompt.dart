@@ -34,10 +34,10 @@ What works (no more):
 - Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
-  llm.generate, theme.apply, chat.submit, tool.reply. context() is read-only {conversationId,
-  conversationTitle, callId, invitation, anchor, params, locale}; params is the tool result.
-  submit({invitation, result}) hands one step back to the opening call. A `wait: "user"` tool
-  stays open until cuplivo.reply(payload), and that payload becomes its result.
+  llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,
+  conversationTitle, callId, anchor, params, locale}; params is the tool result. A tool
+  declared with `wait: "user"` stays open until cuplivo.reply(payload), and that payload
+  becomes its result.
 - Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
   assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
   cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also

@@ -104,7 +104,7 @@ void main() {
     PluginCapabilityGate gateForContext(PluginPageContext? context) =>
         PluginCapabilityGate(
           pluginId: 'dev.test.gate',
-          // No `chat.submit` capability: answering a call is not a new door.
+          // No capability at all: answering a call is not a new door.
           manifest: manifestWith(const <String>[]),
           store: PluginDataStore(root: root.path),
           log: (_) {},
@@ -167,17 +167,16 @@ void main() {
           messageIndex: 12,
           params: {'black': 34, 'white': 30, 'line': 'hi'},
           locale: 'zh-Hans',
-          invitation: 'call-42#3',
         ),
       );
       final result = await gate.call('context', const {});
       final value = result['result']! as Map;
       expect(value['conversationId'], 'c1');
       expect(value['conversationTitle'], '周末下棋');
-      // The address is top level and the invitation is the only thing a page
-      // may hand back; the anchor keeps the display index.
+      // The address is top level (the host resolves the waiting call from it),
+      // and the anchor keeps the display index.
       expect(value['callId'], 'call-42');
-      expect(value['invitation'], 'call-42#3');
+      expect(value['waiting'], isFalse);
       expect(value['anchor'], {'messageIndex': 12});
       expect(value['params'], {'black': 34, 'white': 30, 'line': 'hi'});
       expect(value['locale'], 'zh-Hans');
@@ -300,9 +299,6 @@ void main() {
       // The seventeenth: `llm.generate` is a host_call, so it is in the set
       // the gate answers for rather than one enforced elsewhere.
       PluginCapabilities.llm,
-      // The eighteenth: `chat.submit` is the narrow write, and it is the gate
-      // that decides whether a page may make it at all.
-      PluginCapabilities.chatSubmit,
     };
     expect(capabilities, surfaced);
   });
@@ -330,98 +326,5 @@ void main() {
     final theme = await gate.call('theme.apply', const {'tokens': {}});
     expect(theme['ok'], isFalse);
     expect(theme['error'], contains('not granted in a dry run'));
-  });
-
-  test('chat.submit needs its grant, an anchor and a wired write', () async {
-    // No capability: refused before the handler is even asked.
-    var calls = 0;
-    final denied = await gateFor(const [PluginCapabilities.tools]).call(
-      'chat.submit',
-      {
-        'invitation': 'call#0',
-        'result': const <String, Object?>{'black': 4},
-      },
-    );
-    expect(denied['ok'], isFalse);
-    expect(denied['error'], contains('"chat.submit" capability'));
-
-    PluginCapabilityGate granted({bool anchored = true}) =>
-        PluginCapabilityGate(
-          pluginId: 'dev.test.gate',
-          manifest: manifestWith(const [PluginCapabilities.chatSubmit]),
-          store: PluginDataStore(root: root.path),
-          log: (_) {},
-          pageContext: anchored
-              ? () => const PluginPageContext(
-                  conversationId: 'c1',
-                  conversationTitle: '周末下棋',
-                  callId: 'call-7',
-                  messageIndex: 1,
-                  params: {'pluginTurn': 0},
-                  locale: 'zh-Hans',
-                  invitation: 'call-7#0',
-                )
-              : null,
-          submit: (pluginId, context, invitation, result) async {
-            calls++;
-            expect(pluginId, 'dev.test.gate');
-            expect(context.callId, 'call-7');
-            expect(invitation, 'call-7#0');
-            expect(result['black'], 4);
-            return <String, Object?>{
-              'ok': true,
-              'result': <String, Object?>{
-                'accepted': true,
-                'duplicate': false,
-                'invitation': 'call-7#1',
-              },
-            };
-          },
-        );
-
-    final accepted = await granted().call('chat.submit', {
-      'invitation': 'call-7#0',
-      'result': const <String, Object?>{'black': 4},
-    });
-    expect(accepted['ok'], isTrue);
-    expect((accepted['result']! as Map)['invitation'], 'call-7#1');
-    expect(calls, 1);
-
-    // The pieces of the call itself: everything missing is named.
-    final blank = await granted().call('chat.submit', {
-      'invitation': '   ',
-      'result': const <String, Object?>{},
-    });
-    expect(blank['error'], contains('invitation is required'));
-    final notObject = await granted().call('chat.submit', {
-      'invitation': 'call-7#0',
-      'result': 'black 4',
-    });
-    expect(notObject['error'], contains('result must be an object'));
-    final unanchored = await granted(anchored: false).call('chat.submit', {
-      'invitation': 'call-7#0',
-      'result': const <String, Object?>{},
-    });
-    expect(unanchored['error'], contains('not anchored to a tool call'));
-    final unwired =
-        await PluginCapabilityGate(
-          pluginId: 'dev.test.gate',
-          manifest: manifestWith(const [PluginCapabilities.chatSubmit]),
-          store: PluginDataStore(root: root.path),
-          log: (_) {},
-          pageContext: () => const PluginPageContext(
-            conversationId: 'c1',
-            conversationTitle: '',
-            callId: 'call-7',
-            messageIndex: 1,
-            params: <String, Object?>{},
-            locale: 'en',
-          ),
-        ).call('chat.submit', {
-          'invitation': 'call-7#0',
-          'result': const <String, Object?>{},
-        });
-    expect(unwired['error'], contains('not wired on this surface'));
-    expect(calls, 1);
   });
 }

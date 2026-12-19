@@ -25,7 +25,6 @@ import 'features/group_chat/services/group_transcript.dart';
 import 'features/harness/harness_navigation.dart';
 import 'features/home/pages/home_page.dart';
 import 'features/plugins/providers/plugin_provider.dart';
-import 'features/plugins/services/plugin_submit_service.dart';
 import 'features/migration/hive_to_sqlite_migration_page.dart';
 import 'features/migration/hive_to_sqlite_migration_service.dart';
 import 'desktop/desktop_home_page.dart';
@@ -1289,48 +1288,6 @@ class MyApp extends StatelessWidget {
             // written under. Both sources are already above this provider.
             final settings = ctx.read<SettingsProvider>();
             final assistants = ctx.read<AssistantProvider>();
-            final chatService = ctx.read<ChatService>();
-            // A page's one write: a step back to the tool call that opened it.
-            // The reply is started, not awaited — the page's submit already
-            // succeeded once the step is stored, and a generation can take
-            // longer than the page's bridge timeout.
-            final submit = PluginSubmitService(
-              chat: chatService,
-              replyBlocker: (conversationId) {
-                final actions = ChatActions.current;
-                if (actions == null) return 'no_chat_surface';
-                if (actions.isSendInFlight(conversationId) ||
-                    actions.activeStreamingMessageId(conversationId) != null ||
-                    chatService.contextCompression.blocksSending(
-                      conversationId,
-                    )) {
-                  return 'conversation_busy';
-                }
-                return null;
-              },
-              triggerReply: (message, conversation) {
-                final actions = ChatActions.current;
-                if (actions == null) return;
-                // `assistantAsNewReply` + `preserveFollowingMessages` is the
-                // narrow shape A11c needs: a new assistant reply is anchored
-                // after the tool result, and nothing below it is removed.
-                unawaited(
-                  actions
-                      .regenerateAtMessage(
-                        message: message,
-                        conversation: conversation,
-                        assistantAsNewReply: true,
-                        preserveFollowingMessages: true,
-                      )
-                      .then<void>(
-                        (_) {},
-                        onError: (Object error) {
-                          debugPrint('plugin submit: reply failed: $error');
-                        },
-                      ),
-                );
-              },
-            );
             final pluginProvider = PluginProvider(
               directoryLoader: AppDirectories.getPluginsDirectory,
               // Read per call, not copied: the shell rebuilds when the user
@@ -1361,12 +1318,6 @@ class MyApp extends StatelessWidget {
               // app reads; the bindings themselves are device-local.
               modelBindings: bindings,
               llm: PluginLlm(ctx.read<SettingsProvider>(), bindings),
-              submit: (pluginId, context, invitation, result) => submit.submit(
-                pluginId: pluginId,
-                context: context,
-                invitation: invitation,
-                result: result,
-              ),
               // The row is what tells a paired device the plugin exists; the
               // folder rides sync on its own schedule, as a skill body does.
               writeSyncRow: (id, row) async {

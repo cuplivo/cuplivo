@@ -30064,10 +30064,6 @@
   "@pluginCapLlm": {
     "description": "Plugin detail page: pluginCapLlm. The one capability that spends the user's tokens, so it is listed with the others on the install card."
   },
-  "pluginCapChatSubmit": "Send a step back to the call that asked",
-  "@pluginCapChatSubmit": {
-    "description": "Plugin detail page: pluginCapChatSubmit. The capability writes one step into the tool result that opened the page and starts a reply, so the copy says 'a step', never 'messages'."
-  },
   "pluginManageLabel": "Manage plugin",
   "@pluginManageLabel": {
     "description": "Tooltip of the settings button on a plugin row that also opens its own page."

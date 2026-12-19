@@ -228,7 +228,6 @@ void main() {
           key,
           conversationId: 'conv-1',
           callId: 'call-1',
-          invitation: 'call-1#0',
           params: const <String, Object?>{'black': 2},
         ),
         isFalse,
@@ -243,7 +242,6 @@ void main() {
           key,
           conversationId: 'conv-1',
           callId: 'call-1',
-          invitation: 'call-1#0',
           params: const <String, Object?>{'black': 2},
         ),
         isTrue,
@@ -252,7 +250,7 @@ void main() {
           .where((script) => script.contains('cuplivoResult'))
           .toList();
       expect(pushed, hasLength(1));
-      expect(pushed.single, contains('"invitation":"call-1#0"'));
+      expect(pushed.single, contains('"callId":"call-1"'));
       expect(pushed.single, contains('"black":2'));
 
       // A second result is a second push to the same page.
@@ -261,7 +259,6 @@ void main() {
           key,
           conversationId: 'conv-1',
           callId: 'call-2',
-          invitation: 'call-2#0',
           params: const <String, Object?>{'black': 4},
         ),
         isTrue,

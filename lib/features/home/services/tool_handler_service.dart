@@ -345,22 +345,22 @@ class ToolHandlerService {
       pluginId: summary.id,
       conversationId: conversation,
       callId: call,
-      openPage: () => openPluginToolPage(
-        contextProvider,
-        pluginProvider,
-        summary: summary,
-        tool: tool,
-        pageContext: pageContext,
-        anchorLabel: pluginAnchorLabel(pageContext.messageIndex),
-      ).then(
-        (_) => pluginProvider.pushResult(
-          pluginId: summary.id,
-          conversationId: conversation,
-          callId: call,
-          invitation: '$call#0',
-          params: pageContext.params,
-        ),
-      ),
+      openPage: () =>
+          openPluginToolPage(
+            contextProvider,
+            pluginProvider,
+            summary: summary,
+            tool: tool,
+            pageContext: pageContext,
+            anchorLabel: pluginAnchorLabel(pageContext.messageIndex),
+          ).then(
+            (_) => pluginProvider.pushResult(
+              pluginId: summary.id,
+              conversationId: conversation,
+              callId: call,
+              params: pageContext.params,
+            ),
+          ),
     );
     if (reply['error'] == 'cancelled') return jsonEncode(reply);
     return jsonEncode(<String, Object?>{'ok': true, ...reply});
@@ -1031,7 +1031,6 @@ class ToolHandlerService {
                     pluginId: match.summary.id,
                     conversationId: conversation,
                     callId: call,
-                    invitation: '$call#0',
                     params: pluginParamsFromResult(result),
                   ),
                 );

@@ -112,4 +112,84 @@ void main() {
     // A light app and a dark app must not produce the same background.
     expect(light['--cpl-bg'], isNot(dark['--cpl-bg']));
   });
+
+  group('a panel claim belongs to a page that exists', () {
+    late List<(PluginRuntimeKey, bool)> claims;
+    setUp(() {
+      claims = <(PluginRuntimeKey, bool)>[];
+      PluginWebHostState.onInstancePanelChanged = (key, open) =>
+          claims.add((key, open));
+    });
+    tearDown(() => PluginWebHostState.onInstancePanelChanged = null);
+
+    // Two shapes of the same defect. A claim — the host's `_panelKey` and
+    // `_panelFrame` — is what tells the host *where* to paint a page it also
+    // holds in `_mounted`. Without a page those two numbers paint nothing the
+    // user can see for a full-window claim, and paint the *last* measured
+    // rectangle for a framed one, over whatever screen replaced the page.
+    testWidgets('unmounting the claimed instance drops the claim', (
+      tester,
+    ) async {
+      PluginWebHostState? host;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PluginWebHost(
+            // No engine: the claim is state, not a platform view.
+            mountable: false,
+            buildHost: (state) => host = state,
+            child: const SizedBox.shrink(),
+          ),
+        ),
+      );
+      final key = PluginRuntimeKey(pluginId: 'cpl-ghost', instanceId: 'conv:a');
+
+      await host!.openPanelInstance(key);
+      host!.setPanelFrame(const Rect.fromLTWH(0, 0, 320, 480));
+      await tester.pump();
+      expect(host!.panelOpen, isTrue);
+      expect(host!.panelFrame, isNotNull);
+
+      host!.unmountInstance(key);
+      await tester.pump();
+
+      expect(host!.panelOpen, isFalse);
+      expect(host!.panelFrame, isNull);
+      expect(claims, [(key, true), (key, false)]);
+    });
+
+    testWidgets('a page that times out while claimed leaves no claim', (
+      tester,
+    ) async {
+      PluginWebHostState? host;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PluginWebHost(
+            mountable: true,
+            mountTimeout: const Duration(milliseconds: 50),
+            buildHost: (state) => host = state,
+            child: const SizedBox.shrink(),
+          ),
+        ),
+      );
+      final key = PluginRuntimeKey(pluginId: 'cpl-ghost', instanceId: 'conv:a');
+
+      // Nobody ever answers `onWebViewCreated`: the shape of the mount timeout
+      // that drops the page, and of the provider's own `stop` (both call the
+      // same `unmountInstance`).
+      final pending = expectLater(
+        host!.viewForInstance(key),
+        throwsA(isA<PluginHostException>()),
+      );
+      await host!.openPanelInstance(key);
+      host!.setPanelFrame(const Rect.fromLTWH(0, 0, 320, 480));
+      await tester.pump(const Duration(milliseconds: 60));
+      await pending;
+      await tester.pump();
+
+      expect(host!.mountedKeys, isNot(contains(key)));
+      expect(host!.panelOpen, isFalse);
+      expect(host!.panelFrame, isNull);
+      expect(claims, [(key, true), (key, false)]);
+    });
+  });
 }

@@ -667,7 +667,8 @@ Hello from a plugin · drawn 2 times
   **弹窗与菜单不算**：它们是同一屏上的一刻，不是离开（拿 `isCurrent` 判会把打开「+」菜单当成离开，
   侧栏会随之失去焦点与按键）。
 - 离开对话：控制器 `setSuspended(true)`——`presentationFor` 返回 hidden，面板内容的 `TickerMode` 关掉，
-  A11k 那条「TickerMode 关 = 释放 side-panel 引用」于是照常把运行时停掉；**`_open` 与 tab 记录不动**，
+  A11k 那条「TickerMode 关 = 释放 side-panel 引用」于是照常释放引用（`wait` 还 pin 着时运行时因此不停）；
+  **`_open` 与 tab 记录不动**，
   也不写偏好（这是视图状态，不是设置）。
 - 回到对话：`setSuspended(false)`，同一个 tab 重建（棋局从 `games/<会话>.json` 恢复）。
 - 没有对话打开的首页同样 `conversationId == null` → 悬挂。
@@ -682,8 +683,11 @@ Hello from a plugin · drawn 2 times
   `IndexedStack` + `DesktopTab`，「切到设置」是一次 `setState`，`NavigatorObserver` 永远看不到。
   所以「看不看得见」有**两个输入、一个答案**：`DesktopSidePanelScope.onConversation =
   chatTab && !covered`。`covered` 仍是路由那一半（设置二级页、搜索、工作区仍是 `PageRoute`）；
-  `chatTab` 由 shell 报进度：`_selectTab`/通知/热键三处都走 `tabShowsConversation(tab)`（公开的
+   `chatTab` 由 shell 报进度：`_selectTab`/通知/热键三处都走 `tabShowsConversation(tab)`（公开的
   单一映射，测试按 `DesktopTab.values` 逐个走，新 tab 必须自己回答），面板不读 tab index。
-  悬挂仍走同一条路：`setSuspended` → TickerMode 关 → 释放 `side-panel` 引用 → cancel/unmount/stop。
+  悬挂仍走同一条路：`setSuspended` → TickerMode 关 → 释放 `side-panel` 引用 **+ 撤回宿主的 panel claim
+  （key 与 frame）**。后一步不能省：插件页不是侧栏里的 widget，而是宿主按 rect 画的原生视图，
+  「看不见」若只撤引用，棋盘就留在原处（第九次验收的真机缺陷）。有 `wait` pin 时 cancel/unmount/stop
+  三件都不发生——那是 A11k 的既定语义——所以屏幕那一半只能由面板自己撤。
   设置里那个 `TickerMode` 注释所说的「插件页挂在设置里」是 `surface:settings` 自己的 key，
   与侧栏的 `conv:<id>` 互不相干：悬挂只释放会话 key，两者不会互相误杀（`plugin_pages_test` 有专门一条）。

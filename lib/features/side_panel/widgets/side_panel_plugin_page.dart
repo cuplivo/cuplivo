@@ -89,6 +89,13 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
       // Left the page. The tab stays; the page does not (round A11k) — a
       // WebView nobody can see is a process nobody needs. If a tool call is
       // still waiting on it, its own `wait` reference keeps the page alive.
+      //
+      // The host's claim goes back first, and whether or not this page ever
+      // started: the host draws the page where it last measured it, so a claim
+      // left behind is a board still painted beside the next screen. The
+      // reference below is a different question — it stops the runtime — and
+      // `wait` may hold it, which is why the two are separate.
+      PluginWebHostState.instance?.dropPanelInstance(_key);
       if (_started || _starting) {
         _started = false;
         _starting = false;
@@ -147,8 +154,22 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
       setState(() => _failed = true);
       return;
     }
+    // Measure now, claim second: `openPanelInstance` publishes the panel id at
+    // once, and a frame with an id and no frame is a page drawn over the whole
+    // window, under the host's bar, before the post-frame measurement lands.
+    // The hole is already laid out — it is what the panel is showing.
+    _syncFrame(immediate: true);
     await host.openPanelInstance(_key, title: widget.tab.pluginName);
-    if (!mounted) return;
+    if (!mounted || !TickerMode.valuesOf(context).enabled) {
+      // Collapsed while the panel was being claimed. Give the claim back and
+      // keep nothing: a claim for a tab nobody is looking at is the board over
+      // the next screen, and it outlives this widget's `dispose` because the
+      // dispose already ran before the claim existed.
+      _started = false;
+      host.dropPanelInstance(_key);
+      unawaited(_dropPage());
+      return;
+    }
     setState(() {
       _started = true;
       _failed = false;
@@ -156,16 +177,28 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     _syncFrame();
   }
 
-  void _syncFrame() {
+  /// Reports this hole's box to the host, now or after the next layout.
+  ///
+  /// [immediate] is for the moment before a claim is published: the box is
+  /// already laid out, and waiting a frame would leave the panel id pointing at
+  /// a page with no rect.
+  void _syncFrame({bool immediate = false}) {
+    if (immediate) {
+      _reportFrame();
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final host = PluginWebHostState.instance;
-      final box = _frameKey.currentContext?.findRenderObject() as RenderBox?;
-      final space = host?.frameSpace;
-      if (host == null || box == null || space == null) return;
-      final local = box.localToGlobal(Offset.zero, ancestor: space);
-      host.setPanelFrame(local & box.size);
+      if (mounted) _reportFrame();
     });
+  }
+
+  void _reportFrame() {
+    final host = PluginWebHostState.instance;
+    final box = _frameKey.currentContext?.findRenderObject() as RenderBox?;
+    final space = host?.frameSpace;
+    if (host == null || box == null || space == null || !box.hasSize) return;
+    final local = box.localToGlobal(Offset.zero, ancestor: space);
+    host.setPanelFrame(local & box.size);
   }
 
   void _closePage() {

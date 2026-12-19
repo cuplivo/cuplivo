@@ -453,9 +453,25 @@ class PluginWebHostState extends State<PluginWebHost> {
   }
 
   /// Drops one page instance, leaving every other instance of the plugin alive.
+  ///
+  /// The claim goes with the page: a key with no mounted page cannot be what the
+  /// host draws. Every path here — a mount timeout, a content process the
+  /// platform killed, the pool stopping a runtime nobody references — otherwise
+  /// leaves `_panelKey`/`_panelFrame` behind, and those two numbers are a hole
+  /// drawn over whatever screen is showing.
   void unmountInstance(PluginRuntimeKey key) {
     final mounted = _mounted.remove(key);
-    if (mounted == null) return;
+    if (mounted == null) {
+      // Never mounted, or already dropped: only a claim can be left to give
+      // back. `dropPanelInstance` is the one close, so both paths announce it
+      // in the same words (`onInstancePanelChanged(key, false)`).
+      if (_panelKey == key) dropPanelInstance(key);
+      return;
+    }
+    // The claim goes first, before anything below can re-enter here (a disposed
+    // view calls back through `onTerminated`) or observe the host still drawing
+    // a page it no longer holds.
+    if (_panelKey == key) dropPanelInstance(key);
     if (!mounted.ready.isCompleted) {
       // Anyone already waiting must hear about it; a dropped page that leaves
       // its callers hanging is the bug this whole timeout exists for.
@@ -495,6 +511,9 @@ class PluginWebHostState extends State<PluginWebHost> {
   void debugDropInstance(PluginRuntimeKey key) {
     _mounted.remove(key)?.view?.dispose();
     _notifyDropped(key);
+    // The same claim rule as `unmountInstance`, without completing `ready` with
+    // an error: a test drops a page that may still have a `prepare` listening.
+    if (_panelKey == key) dropPanelInstance(key);
     if (mounted) setState(() {});
   }
 

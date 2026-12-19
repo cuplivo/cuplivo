@@ -99,6 +99,12 @@ jobs:
       - name: Othello sample rules (bundled plugin JavaScript)
         run: node tool/plugins/othello_rules_test.mjs
 
+      # The same sample's page, talking to the real bridge shim with a fake host:
+      # the device run that shipped a page reading `cuplivo.reply` as an envelope
+      # the bridge had already unwrapped reported every answered move as failed.
+      - name: Othello sample page (page + bridge contract)
+        run: node tool/plugins/othello_page_test.mjs
+
       - name: dart analyze (app and development tools)
         run: dart analyze --fatal-infos lib test integration_test tool
 

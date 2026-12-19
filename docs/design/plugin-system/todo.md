@@ -150,7 +150,7 @@
 | 状态 | 已按**阻塞口径重做**（2026-12-19）：A11c 的补写被 A11f 否决，整条路（`chat.submit`）已删；现在是「调用不结束，用户落子即结果」——`77d3d99a3`、`9d2ac7ecc` |
 | 下一步 | 无。`cpl-othello` 0.4.0：`wait` 阻塞到用户落子，`play` 立即返回；页面只在一份正在等它的调用上可点，其余情况写明只读 |
 | 验收 | 模型调 `wait` → 侧栏出现棋盘且调用**没有结束**（工具卡仍在进行中）；用户点一个合法点 → 那一手成为工具结果，模型在同一轮里接着说；关掉页面 / 收起侧栏 / 停止生成 → 结果是 `{ok:false,error:"cancelled",reason:…}`，不挂起、盘面不脏；同一调用第二次回答被拒（`already answered`）。（**真机尚未验证**，host 侧由 `plugin_wait_call_test.dart` 七个出口与网关 `tool.reply` 用例覆盖） |
-| 已知限制 | 没有超时是**有意的**：离开键盘的人没有撤回他那一手。页面关闭也算取消，所以“关掉再看一眼”会结束这一次等待，模型需要重新 `wait`。`wait` 的审批发生在打开页面之前（A11e 的开着才算），阻塞期间不再问第二次 |
+| 已知限制 | 没有超时是**有意的**：离开键盘的人没有撤回他那一手。页面关闭也算取消，所以“关掉再看一眼”会结束这一次等待，模型需要重新 `wait`。`wait` 的审批发生在打开页面之前（A11e 的开着才算），阻塞期间不再问第二次。**回答案的契约是“解包 + 抛错”**：`cuplivo.reply` resolve 的就是宿主的 `result`，拒绝才抛 `Error`；页面读 `.ok` 会把每一手都判成失败（0.4.1 修的就是这个，`tool/plugins/othello_page_test.mjs` 守着） |
 | 出处 | 登记表：`plugin_tool_replies.dart`；等待与出口：`features/plugins/services/plugin_wait_call.dart`；网关 `tool.reply` 与 `context().waiting`：`plugin_capability_gate.dart`；页面通道 `cuplivo.reply`：`plugin_web_bridge.dart`（shim 4）；页面 `cpl-othello/ui/index.html`；rounds `rounds/a11g-blocking-a.html`、`rounds/a11f-single-source-a.html` |
 
 ### A11d. 一局一页、一手一回合

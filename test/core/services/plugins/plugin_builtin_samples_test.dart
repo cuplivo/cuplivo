@@ -111,6 +111,12 @@ void main() {
         p.join(root.path, 'cpl-othello', 'ui', 'index.html'),
       ).readAsStringSync();
       expect(page, contains('cuplivo.context()'));
+      // The bridge unwraps a host call's `result` and throws on a refusal, so
+      // there is no `{ok:…}` envelope to read from `cuplivo.reply`. A page that
+      // checked one reported every answered move as a failure while the host had
+      // already accepted it (round A11g's third device run); the real proof is
+      // `tool/plugins/othello_page_test.mjs`, this is the cheap tripwire.
+      expect(page, isNot(contains('answer.ok')));
       // The mock's 34/30 and line are tool-result data, not page literals.
       expect(page, isNot(contains('"black":34')));
       expect(page, isNot(contains('"white":30')));

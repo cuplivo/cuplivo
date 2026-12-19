@@ -40,6 +40,7 @@ class DesktopSidePanelController extends ChangeNotifier {
   int? _subtaskRevision;
   String _conversationId = '';
   bool _open = false;
+  bool _suspended = false;
   int _openEpoch = 0;
   bool _disposed = false;
   bool _expanded = false;
@@ -78,7 +79,8 @@ class DesktopSidePanelController extends ChangeNotifier {
   String get conversationId => _conversationId;
   bool hostVisible = true;
   bool hostIsCurrent = true;
-  bool get isAvailable => hostVisible && hostIsCurrent && _focusScope != null;
+  bool get isAvailable =>
+      !_suspended && hostVisible && hostIsCurrent && _focusScope != null;
   bool get hasFocus => isAvailable && _open && (_focusScope?.hasFocus ?? false);
   List<SidePanelTab> get tabs => tabsFor(_conversationId);
   SidePanelTab get activeTab => tabs.firstWhere(
@@ -312,7 +314,7 @@ class DesktopSidePanelController extends ChangeNotifier {
   }
 
   SidePanelPresentation presentationFor(double availableWidth) {
-    if (!_open) return SidePanelPresentation.hidden;
+    if (!_open || _suspended) return SidePanelPresentation.hidden;
     if (_expanded) return SidePanelPresentation.expanded;
     return availableWidth >= dockThreshold
         ? SidePanelPresentation.docked
@@ -368,6 +370,20 @@ class DesktopSidePanelController extends ChangeNotifier {
     final active = wasOpen ? activeTab : null;
     if (active is PluginTab) onPluginPageLeft?.call(active);
     _changed();
+  }
+
+  /// The main area is not on a conversation: settings, search, an empty home.
+  ///
+  /// The panel is not shown and its pages are released — but `_open` and the
+  /// tabs are untouched, so coming back to a conversation shows the same panel
+  /// with the same tabs, rebuilt (round A11l). This is view state, not a
+  /// preference: nothing here reaches the store.
+  bool get isSuspended => _suspended;
+
+  void setSuspended(bool value) {
+    if (_suspended == value) return;
+    _suspended = value;
+    notifyListeners();
   }
 
   void activate(String tabId) {

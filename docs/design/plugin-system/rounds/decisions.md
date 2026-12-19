@@ -656,3 +656,24 @@ Hello from a plugin · drawn 2 times
      无会话时 `conversationId` 为 `''`；
   2. 样例按会话存：`games/<conversationId>.json`（空 id 用 `games/default.json`），名字只在一个
      `gameKey()` 里生成——页面与工具都调它（入口被内联进文档），所以两边不可能漂成两个文件。
+
+## A11l — 侧栏只在对话里（2026-12-19）
+
+**已定**：**A**｜侧栏只在「正在看某个对话」时存在。第七次验收只剩一个残留：主区域进了设置页，右侧那块
+侧栏还挂着棋盘，WebView 继续活着，于是「切设置 / 切对话」都能触发它。
+
+- 判定源是**路由栈**，不是 `ModalRoute.isCurrent`：`DesktopSidePanelRouteScope`（一个 `NavigatorObserver`，
+  在 `main.dart` 注册）只数 `PageRoute`——窗口自己的屏是第一条，上面还有 `PageRoute` 就是「没在看对话」。
+  **弹窗与菜单不算**：它们是同一屏上的一刻，不是离开（拿 `isCurrent` 判会把打开「+」菜单当成离开，
+  侧栏会随之失去焦点与按键）。
+- 离开对话：控制器 `setSuspended(true)`——`presentationFor` 返回 hidden，面板内容的 `TickerMode` 关掉，
+  A11k 那条「TickerMode 关 = 释放 side-panel 引用」于是照常把运行时停掉；**`_open` 与 tab 记录不动**，
+  也不写偏好（这是视图状态，不是设置）。
+- 回到对话：`setSuspended(false)`，同一个 tab 重建（棋局从 `games/<会话>.json` 恢复）。
+- 没有对话打开的首页同样 `conversationId == null` → 悬挂。
+- 顺带修一处 A11k 的坑：`SidePanelPluginPage.dispose` 原来自已 `closePanel()`（`setState`），页面在
+  整棵树被 finalize 时销毁就会断言；现在用宿主自己的 `dropPanelInstance`（它本来就是为「被拆掉的页面」
+  写的：状态当场改，重画排到下一帧）。
+- 代价与 A11k 的「切页即销毁」同一个：从设置切回对话会看见侧栏重建（200–400 ms）。
+- 落地：`desktop_side_panel_route_scope.dart`、控制器 `isSuspended/setSuspended`、面板 `_syncScope`；
+  测试 `desktop_side_panel_test.dart`（进设置 → 不悬挂时有的 pin 归零；弹窗不算离开；回来重建；空首页不挂页面）。

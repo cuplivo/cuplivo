@@ -1,18 +1,28 @@
 import '../../core/services/browser/browser_service_test.dart'
     show FakeBrowserEngine;
 import 'package:Cuplivo/core/providers/hotkey_provider.dart';
+import 'dart:io';
 import 'dart:async';
 import 'package:Cuplivo/core/services/browser/browser_service.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/desktop/hotkeys/hotkey_event_bus.dart';
 import 'package:Cuplivo/features/browser/widgets/browser_controls.dart';
 import 'package:Cuplivo/features/browser/pages/browser_page.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/features/side_panel/desktop_side_panel_controller.dart';
+import 'package:Cuplivo/features/side_panel/desktop_side_panel_route_scope.dart';
+import 'package:Cuplivo/features/side_panel/widgets/desktop_side_panel.dart';
 import 'package:Cuplivo/features/side_panel/widgets/side_panel_tab_bar.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'side_panel_test_support.dart';
 
 class _RetryPanelStore extends SidePanelMemoryStore {
@@ -28,6 +38,23 @@ class _RetainedEngine extends FakeBrowserEngine {
   _RetainedEngine(super.tab, super.onChanged);
   @override
   Future<Uint8List?> screenshot() async => null;
+}
+
+/// A plugin layer that always says yes to a page, so the panel's scope is what
+/// the test measures — not whether a WebView can mount in a widget test.
+final class _ReadyProvider extends PluginProvider {
+  _ReadyProvider() : super(directoryLoader: () async => Directory.systemTemp);
+
+  final prepared = <PluginRuntimeKey>[];
+
+  @override
+  Future<bool> preparePageInstance(
+    PluginRuntimeKey key, {
+    PluginPageContext? context,
+  }) async {
+    prepared.add(key);
+    return true;
+  }
 }
 
 void main() {
@@ -454,6 +481,106 @@ void main() {
     await browser.flush();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'the panel belongs to a conversation: leaving releases, returning rebuilds',
+    (tester) async {
+      await size(tester, 1126);
+      final provider = _ReadyProvider();
+      addTearDown(provider.dispose);
+      const tab = PluginTab(
+        pluginId: 'cpl-panel',
+        instanceId: 'conv:a',
+        pluginName: 'Panel',
+        anchorLabel: 'first message',
+        page: 'ui/index.html',
+      );
+      final key = tab.runtimeKey;
+      panel.setContext(conversationId: 'a', topicsOnRight: false);
+      panel.openPluginTab(tab);
+
+      Widget tree({required String? conversationId}) => MaterialApp(
+        navigatorObservers: [DesktopSidePanelRouteScope.instance],
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: PluginWebHost(
+          mountable: false,
+          child: ChangeNotifierProvider<PluginProvider>.value(
+            value: provider,
+            child: DesktopSidePanel(
+              controller: panel,
+              conversationId: conversationId,
+              topicsOnRight: false,
+              topicsBuilder: (_, _) => const SizedBox.shrink(),
+              filesBuilder: (_) => const SizedBox.shrink(),
+              previewBuilder: (_, _) => const SizedBox.shrink(),
+              child: const ColoredBox(color: Colors.white),
+            ),
+          ),
+        ),
+      );
+
+      // On a conversation: the page is mounted and holds its reference.
+      await tester.pumpWidget(tree(conversationId: 'a'));
+      await tester.pumpAndSettle();
+      expect(panel.isSuspended, isFalse);
+      expect(provider.prepared, hasLength(1));
+      expect(PluginPages.instance.ownersOf(key), {PluginPageOwner.sidePanel});
+
+      // A dialog over the panel is not leaving the conversation — it is a moment
+      // on the same screen. Only a full-screen page counts (round A11l).
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(DesktopSidePanel)),
+          builder: (_) => const AlertDialog(title: Text('temporary')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('temporary'), findsOneWidget);
+      expect(panel.isSuspended, isFalse);
+      expect(PluginPages.instance.ownersOf(key), {PluginPageOwner.sidePanel});
+      Navigator.of(tester.element(find.text('temporary'))).pop();
+      await tester.pumpAndSettle();
+      expect(panel.isSuspended, isFalse);
+
+      // Entering settings: the main area is not on a conversation any more.
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('settings')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('settings'), findsOneWidget);
+      expect(panel.isSuspended, isTrue);
+      expect(
+        PluginPages.instance.ownersOf(key),
+        isEmpty,
+        reason: 'a page nobody can see holds no reference (round A11k rule)',
+      );
+
+      // Back to the conversation: the same tab, the page rebuilt.
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(panel.isSuspended, isFalse);
+      expect(provider.prepared, hasLength(2), reason: 'rebuilt, not reused');
+      expect(PluginPages.instance.ownersOf(key), {PluginPageOwner.sidePanel});
+
+      // An empty home has no conversation, so it has no panel page either.
+      await tester.pumpWidget(tree(conversationId: null));
+      await tester.pumpAndSettle();
+      expect(panel.isSuspended, isTrue);
+      expect(PluginPages.instance.ownersOf(key), isEmpty);
+      expect(find.byType(SidePanelTabBar), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets(
     'tight overflow keeps active tab and searchable list closes directly',
     (tester) async {

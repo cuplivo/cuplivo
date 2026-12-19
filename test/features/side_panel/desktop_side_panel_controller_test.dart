@@ -525,4 +525,44 @@ void main() {
     panel.dispose();
     service.dispose();
   });
+
+  test('a suspended panel hides but keeps its tabs and its preference', () async {
+    final harness = await createBusinessTestHarness();
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..bindPreferences(harness.preferences)
+      ..setContext(conversationId: 'a', topicsOnRight: false);
+    const tab = PluginTab(
+      pluginId: 'cpl-othello',
+      instanceId: 'conv:a',
+      pluginName: '黑白棋',
+      anchorLabel: '第 1 条消息',
+      page: 'ui/index.html',
+    );
+    panel.openPluginTab(tab);
+    expect(panel.presentationFor(1200), SidePanelPresentation.docked);
+
+    // Round A11l: the main area left the conversation. The panel is not shown,
+    // and its content is released by the `TickerMode` the panel switches off —
+    // but nothing about the panel itself is forgotten.
+    panel.setSuspended(true);
+    expect(panel.isSuspended, isTrue);
+    expect(panel.isOpen, isTrue, reason: 'the preference is not a view state');
+    expect(panel.isAvailable, isFalse);
+    expect(panel.presentationFor(1200), SidePanelPresentation.hidden);
+    expect(panel.tabs.whereType<PluginTab>().single.id, tab.id);
+    expect(panel.activeTab.id, tab.id);
+
+    // Back on a conversation: the same panel, the same tab.
+    panel.setSuspended(false);
+    expect(panel.isOpen, isTrue);
+    expect(panel.presentationFor(1200), SidePanelPresentation.docked);
+    expect(panel.activeTab.id, tab.id);
+
+    panel.dispose();
+    service.dispose();
+  });
 }

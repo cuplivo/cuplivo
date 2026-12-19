@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,13 +18,75 @@ void main() {
   setUp(() => replies.cancelAll(reason: 'test reset'));
   tearDown(() => replies.cancelAll(reason: 'test reset'));
 
+  group("a wait tool's first call", () {
+    test('blocks only on a success payload, and hands a refusal back', () async {
+      // The fifth device run: the model asked to wait on its own turn, the tool
+      // answered `{ok:false,error:…}`, and the host still registered a call and
+      // opened a board drawn from the error. A refusal is the tool's answer.
+      final refusal = jsonEncode(<String, Object?>{
+        'ok': false,
+        'error': '现在轮到你（黑方）落子，用户还没有可走的这一手：先用 play 走一手。',
+      });
+      var blocked = 0;
+      final returned = await runPluginWaitTool(
+        result: refusal,
+        block: (_) async {
+          blocked++;
+          return 'the page answered';
+        },
+      );
+      expect(returned, refusal, reason: 'the model reads why, unchanged');
+      expect(blocked, 0, reason: 'no page opens on an error payload');
+      expect(replies.pendingCount, 0, reason: 'and nothing stays registered');
+
+      final snapshot = jsonEncode(<String, Object?>{
+        'ok': true,
+        'board': <String>['........'],
+        'turn': 'white',
+      });
+      Map<String, Object?>? seen;
+      final answered = await runPluginWaitTool(
+        result: snapshot,
+        block: (params) async {
+          seen = params;
+          return 'the page answered';
+        },
+      );
+      expect(answered, 'the page answered');
+      expect(seen, isNotNull);
+      expect(seen!['turn'], 'white');
+    });
+
+    test('cannot be talked into blocking by a payload that is not one', () {
+      // Not JSON, not a map, or a map that says it failed: all no snapshot.
+      for (final result in <String>[
+        'not json',
+        '[]',
+        '"ok"',
+        '{}',
+        jsonEncode(<String, Object?>{'ok': false, 'error': 'no'}),
+        jsonEncode(<String, Object?>{'board': <String>[]}),
+      ]) {
+        expect(pluginWaitSnapshot(result), isNull, reason: result);
+      }
+      expect(
+        pluginWaitSnapshot(jsonEncode(<String, Object?>{'ok': true}))?.keys,
+        contains('ok'),
+        reason: 'a success payload is a snapshot even without extra fields',
+      );
+    });
+  });
+
   test('the answer is the result; the snapshot never is', () async {
     var opened = 0;
     final call = awaitToolReply(
       pluginId: 'cpl-othello',
       conversationId: 'c1',
       callId: 'call-1',
-      openPage: () async => opened++,
+      openPage: () async {
+        opened++;
+        return true;
+      },
     );
     expect(replies.isWaiting('c1', 'call-1'), isTrue);
 
@@ -45,7 +108,7 @@ void main() {
       pluginId: 'cpl-othello',
       conversationId: 'c1',
       callId: 'call-2',
-      openPage: () async {},
+      openPage: () async => true,
     );
     replies.reply(
       conversationId: 'c1',
@@ -72,7 +135,7 @@ void main() {
         pluginId: 'cpl-othello',
         conversationId: 'c1',
         callId: 'call-3',
-        openPage: () async {},
+        openPage: () async => true,
       );
       replies.cancel(
         conversationId: 'c1',
@@ -98,7 +161,7 @@ void main() {
       pluginId: 'cpl-othello',
       conversationId: 'c1',
       callId: 'call-4',
-      openPage: () async {},
+      openPage: () async => true,
       cancellation: cancellation,
     );
     expect(replies.pendingCount, 1);
@@ -125,6 +188,22 @@ void main() {
     expect(replies.pendingCount, 0);
   });
 
+  test('a page that says it did not open cancels the call', () async {
+    // The opener must report whether a page is actually on screen: a call that
+    // stays registered for a page nobody can see is a generation that never ends.
+    final call = awaitToolReply(
+      pluginId: 'cpl-othello',
+      conversationId: 'c1',
+      callId: 'call-5b',
+      openPage: () async => false,
+    );
+
+    final result = await call;
+    expect(result['error'], 'cancelled');
+    expect('${result['reason']}', contains('could not be opened'));
+    expect(replies.pendingCount, 0);
+  });
+
   test('a page is not opened for a call already cancelled', () async {
     final cancelled = Completer<void>();
     final cancellation = ToolCallCancellation(
@@ -136,7 +215,10 @@ void main() {
       pluginId: 'cpl-othello',
       conversationId: 'c1',
       callId: 'call-6',
-      openPage: () async => opened++,
+      openPage: () async {
+        opened++;
+        return true;
+      },
       cancellation: cancellation,
     );
 
@@ -152,7 +234,7 @@ void main() {
         pluginId: 'cpl-othello',
         conversationId: 'c1',
         callId: 'call-7',
-        openPage: () async {},
+        openPage: () async => true,
       );
 
       // Nothing is waiting under another call id.

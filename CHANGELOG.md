@@ -1,5 +1,23 @@
 # Changelog
 
+## [6.3.0] - 2026-12-19
+
+> ⚠️⚠️ Upgrading from v5.x? You need to **pair again**.
+> ⚠️ Sync protocol 14: from v6.x, every device must be **upgraded together** before it can sync again; no re-pairing is needed.
+> ⚠️ 6.2.0 replaced the subagent with Kelivo's implementation, which is breaking in places.
+
+### Changed
+
+- **Sync protocol 14**: both ends must run this version; `/sync/wsfile` becomes `/sync/file`, with `kind` telling the file roots apart (#1163 by @cup113)
+- Workspace file downloads are capped at 4 in flight (#1163 by @cup113)
+
+### Fixed
+
+- **Conversation outputs sync between devices**: the files a conversation's tools produce (`outputs`) now travel with sync (#1163 by @cup113)
+- **Workspace file name case**: names that differ only by case converge in one sync round instead of retrying forever (#1163 by @cup113)
+- **Cancelling ends on the answering side immediately**: no more getting stuck on "cancelling" (#1163 by @cup113)
+- Sync pairing is hardened (#1163 by @cup113)
+
 ## [6.2.0] - 2026-12-18
 
 > ⚠️ **Delegation now uses upstream's implementation**: upstream's concurrent assistant delegation replaces Cuplivo's subagent. **Subagents need to be configured again**, old data is not migrated automatically, and the changed tools and prompts may affect prompt-cache hits within a conversation. Cuplivo's asynchronous context injection and collaboration, depth limit, per-assistant model choice and similar features are dropped.

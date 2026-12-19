@@ -76,6 +76,11 @@ class PluginProvider extends ChangeNotifier {
 
   /// Follows the UI: the page sets it before each refresh.
   String locale;
+
+  /// The locale [installed]/[available] were labelled in.
+  String _labelsLocale = '';
+  List<PluginEntry> _entries = const <PluginEntry>[];
+  List<PluginManifest> _builtins = const <PluginManifest>[];
   final Future<ByteData> Function(String key) _assets;
 
   Directory? _directory;
@@ -546,6 +551,9 @@ class PluginProvider extends ChangeNotifier {
       await _prepare();
       final entries = await catalog.scan();
       final builtins = await _builtinManifests();
+      _entries = entries;
+      _builtins = builtins;
+      _labelsLocale = locale;
       final installedIds = {for (final entry in entries) entry.id};
 
       final installedList = <PluginSummary>[];
@@ -606,6 +614,59 @@ class PluginProvider extends ChangeNotifier {
       loading = false;
       _notify();
     }
+  }
+
+  /// Relabels the lists in [tag] without reading the folder again.
+  ///
+  /// A summary's name is a string baked when the list was resolved, so a
+  /// language switch only reaches it through another pass. The scan and the
+  /// bundled manifests are kept for this, which makes the pass synchronous: the
+  /// shell runs it from a settings notification and the panels simply rebuild
+  /// with the new labels — no disk read, no flash of the old language.
+  void applyLocale(String tag) {
+    if (tag.isEmpty) return;
+    locale = tag;
+    if (tag == _labelsLocale) return;
+    _labelsLocale = tag;
+    final manifests = <String, PluginManifest>{
+      for (final manifest in _builtins) manifest.id: manifest,
+      for (final entry in _entries)
+        if (entry.manifest != null) entry.id: entry.manifest!,
+    };
+    if (manifests.isEmpty) return;
+    installed = [
+      for (final summary in installed)
+        _relabeled(summary, manifests[summary.id]),
+    ];
+    // The selection toolbar and the usage recipients hold the same objects; they
+    // are rebuilt from the relabelled list so a right-click menu follows the
+    // language too.
+    selectionActions = [
+      for (final summary in installed)
+        if (summary.enabled && summary.slots.contains('selection.actions'))
+          summary,
+    ];
+    final directory = _directory;
+    if (directory != null) {
+      available = [
+        for (final manifest in _builtins)
+          if (!installed.any((summary) => summary.id == manifest.id))
+            PluginSummary.fromBuiltin(
+              manifest,
+              root: directory,
+              locale: locale,
+            ),
+      ];
+    }
+    _notify();
+  }
+
+  PluginSummary _relabeled(PluginSummary summary, PluginManifest? manifest) {
+    if (manifest == null) return summary;
+    return summary.copyWith(
+      name: manifest.displayName(locale),
+      description: manifest.displayDescription(locale),
+    );
   }
 
   /// True when [available] is a strictly newer version than [installed].

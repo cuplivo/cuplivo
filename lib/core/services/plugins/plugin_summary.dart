@@ -102,26 +102,31 @@ class PluginSummary {
   }
 
   /// A copy with one row-level fact changed; the rest stays resolved.
-  PluginSummary copyWith({bool? modified}) => PluginSummary(
-    id: id,
-    name: name,
-    description: description,
-    installed: installed,
-    enabled: enabled,
-    availableBuiltin: availableBuiltin,
-    iconPath: iconPath,
-    error: error,
-    slotCount: slotCount,
-    hasPanel: hasPanel,
-    slotRefreshSeconds: slotRefreshSeconds,
-    capabilities: capabilities,
-    slots: slots,
-    actions: actions,
-    tools: tools,
-    version: version,
-    updateVersion: updateVersion,
-    modified: modified ?? this.modified,
-  );
+  ///
+  /// [name] and [description] are here for a language switch: they are strings
+  /// baked at construction, and the row has to be able to say the same plugin in
+  /// another language without re-reading the folder.
+  PluginSummary copyWith({bool? modified, String? name, String? description}) =>
+      PluginSummary(
+        id: id,
+        name: name ?? this.name,
+        description: description ?? this.description,
+        installed: installed,
+        enabled: enabled,
+        availableBuiltin: availableBuiltin,
+        iconPath: iconPath,
+        error: error,
+        slotCount: slotCount,
+        hasPanel: hasPanel,
+        slotRefreshSeconds: slotRefreshSeconds,
+        capabilities: capabilities,
+        slots: slots,
+        actions: actions,
+        tools: tools,
+        version: version,
+        updateVersion: updateVersion,
+        modified: modified ?? this.modified,
+      );
 
   static PluginSummary fromEntry(
     PluginEntry entry, {

@@ -1331,7 +1331,7 @@ class MyApp extends StatelessWidget {
                 );
               },
             );
-            return PluginProvider(
+            final pluginProvider = PluginProvider(
               directoryLoader: AppDirectories.getPluginsDirectory,
               // Read per call, not copied: the shell rebuilds when the user
               // switches language, and the next plugin render must see it.
@@ -1379,6 +1379,17 @@ class MyApp extends StatelessWidget {
                 }
               },
             );
+            // A plugin's display name is a string baked into its summary, so a
+            // language switch has to relabel the list; the folders are not read
+            // again. The same function the pages use answers here, so the first
+            // label is already the language the app is showing.
+            String localeTag() =>
+                (settings.appLocaleForMaterialApp ??
+                        WidgetsBinding.instance.platformDispatcher.locale)
+                    .toLanguageTag();
+            pluginProvider.applyLocale(localeTag());
+            settings.addListener(() => pluginProvider.applyLocale(localeTag()));
+            return pluginProvider;
           },
         ),
         ChangeNotifierProvider(

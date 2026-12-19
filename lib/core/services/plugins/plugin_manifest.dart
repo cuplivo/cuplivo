@@ -101,6 +101,7 @@ class PluginToolSpec {
     this.approval = false,
     this.card,
     this.page,
+    this.wait,
   });
 
   final String name;
@@ -114,6 +115,16 @@ class PluginToolSpec {
 
   /// Plugin-relative page path opened by [card]. Required when [card] is set.
   final String? page;
+
+  /// Blocks this call until the page answers (`"user"` is the only value).
+  ///
+  /// Declared by the author, never chosen by the model: a model that could ask
+  /// to be suspended would be deciding how long a generation may sit still.
+  /// When set, the tool's result **is** what the page hands back — the call has
+  /// not finished until the user acted, so the context has not moved on either.
+  final String? wait;
+
+  bool get waitsForUser => wait == 'user';
 
   Map<String, dynamic> toModelDefinition(
     String pluginId, {
@@ -665,9 +676,18 @@ class PluginManifest {
         final schemaMap = parameters is Map
             ? Map<String, dynamic>.from(parameters)
             : <String, dynamic>{'type': 'object', 'properties': {}};
+        // `page` is read whether or not there is a card: a `wait` tool needs a
+        // page to answer it, and that page is the one the card opens.
+        final page = _string(t['page']).trim();
+        final wait = t['wait'] == null ? null : _string(t['wait']).trim();
+        if (wait != null && wait != 'user') {
+          errors.add('tool $name wait must be "user"');
+        }
+        if (wait != null && page.isEmpty) {
+          errors.add('tool $name declares wait but no page');
+        }
         final rawCard = t['card'];
         PluginToolCardSpec? card;
-        String? page;
         if (rawCard != null) {
           if (rawCard is! Map) {
             errors.add('tool $name card must be an object');
@@ -675,7 +695,6 @@ class PluginManifest {
             final title = _string(rawCard['title']).trim();
             final subtitle = _string(rawCard['subtitle']).trim();
             final open = _string(rawCard['open']).trim();
-            page = _string(t['page']).trim();
             if (title.isEmpty) {
               errors.add('tool $name card needs a title');
             }
@@ -699,7 +718,8 @@ class PluginManifest {
             parameters: schemaMap,
             approval: t['approval'] == true,
             card: card,
-            page: page,
+            page: page.isEmpty ? null : page,
+            wait: wait == 'user' ? wait : null,
           ),
         );
       }

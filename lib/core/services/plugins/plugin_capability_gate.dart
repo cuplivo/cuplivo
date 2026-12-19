@@ -6,6 +6,7 @@ import 'plugin_data_store.dart';
 import 'plugin_display_metrics.dart';
 import 'plugin_manifest.dart';
 import 'plugin_page_context.dart';
+import 'plugin_tool_replies.dart';
 
 /// One host call a plugin may make.
 typedef PluginCallHandler =
@@ -144,9 +145,23 @@ class PluginCapabilityGate {
       };
     }),
     'context': PluginOperation(null, (payload) async {
+      final context = pageContext?.call();
+      final json = <String, Object?>{
+        ...?context?.toJson(),
+      };
+      // Whether a tool call is blocked on this page right now. The page needs
+      // it to know the difference between "your move" and "the model is only
+      // showing you the board": only the first may be answered.
+      final callId = context?.callId;
+      if (context != null && callId != null && callId.isNotEmpty) {
+        json['waiting'] = PluginToolReplies.instance.isWaiting(
+          context.conversationId,
+          callId,
+        );
+      }
       return <String, Object?>{
         'ok': true,
-        'result': pageContext?.call()?.toJson() ?? const <String, Object?>{},
+        'result': json,
       };
     }),
     'store': PluginOperation(PluginCapabilities.storage, _storeCall),
@@ -270,6 +285,33 @@ class PluginCapabilityGate {
         context,
         invitation.trim(),
         Map<String, Object?>.from(result),
+      );
+    }),
+    // The page answers the call that is blocking on it (round A11g). No
+    // capability gates it: this is not a new door onto the app — it finishes a
+    // call the model already made and the user already answered by acting on
+    // the page. The page could not name another call if it wanted to: the
+    // address is its own `pageContext`, which the host wrote.
+    'tool.reply': PluginOperation(null, (payload) async {
+      final context = pageContext?.call();
+      if (context == null || (context.callId ?? '').isEmpty) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'this page is not answering a tool call',
+        };
+      }
+      final body = payload['payload'];
+      if (body is! Map) {
+        return <String, Object?>{
+          'ok': false,
+          'error': 'reply needs an object payload',
+        };
+      }
+      return PluginToolReplies.instance.reply(
+        conversationId: context.conversationId,
+        callId: context.callId,
+        pluginId: pluginId,
+        payload: Map<String, Object?>.from(body),
       );
     }),
     'events.subscribe': PluginOperation(PluginCapabilities.events, (

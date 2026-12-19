@@ -4,15 +4,12 @@ import 'package:provider/provider.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/plugins/plugin_page_context.dart';
-import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/responsive/screen_type_helper.dart';
-import '../../side_panel/desktop_side_panel_controller.dart';
-import '../pages/plugin_panel_page.dart';
 import '../providers/plugin_provider.dart';
 import 'plugin_tool_context.dart';
+import 'plugin_tool_page_opener.dart';
 
 /// The one-line entry under a plugin tool result that declared a `card`.
 ///
@@ -114,37 +111,12 @@ class PluginToolResultEntry extends StatelessWidget {
     required PluginToolSpec tool,
     required PluginPageContext pageContext,
     required String anchorLabel,
-  }) async {
-    final page = tool.page;
-    if (page == null || page.isEmpty) return;
-    // One page per conversation (A11d): a second tool call in this conversation
-    // opens the same board instead of a second copy of it.
-    final key = PluginRuntimeKey.conversation(summary.id, conversationId);
-    if (ResponsiveHelper.isDesktop(context)) {
-      DesktopSidePanelController.instance.openPluginTab(
-        PluginTab(
-          pluginId: summary.id,
-          instanceId: key.instanceId,
-          pluginName: summary.name,
-          anchorLabel: anchorLabel,
-          page: page,
-          params: pageContext.params,
-          context: pageContext,
-        ),
-      );
-      return;
-    }
-    final ready = await provider.preparePageInstance(key, context: pageContext);
-    if (!context.mounted || !ready) return;
-    await Navigator.of(context).push<void>(
-      pluginWorkspaceRoute(
-        pluginId: summary.id,
-        instanceKey: key,
-        title: (tool.card?.title.isNotEmpty ?? false)
-            ? tool.card!.title
-            : summary.name,
-        prepare: () => provider.preparePageInstance(key, context: pageContext),
-      ),
-    );
-  }
+  }) => openPluginToolPage(
+    context,
+    provider,
+    summary: summary,
+    tool: tool,
+    pageContext: pageContext,
+    anchorLabel: anchorLabel,
+  );
 }

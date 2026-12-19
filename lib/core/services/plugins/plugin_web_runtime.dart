@@ -181,8 +181,14 @@ class PluginWebRuntime implements DisposableRuntime {
   Future<Object?> _onMessage(Object? raw) async {
     final message = PluginWebMessage.decode(raw);
     if (message == null) return null;
-    if (message is PluginHostCallMessage && message.op == 'tool.reply') {
-      final token = message.payload['token']?.toString() ?? '';
+    if (message is PluginHostCallMessage &&
+        message.op == 'tool.reply' &&
+        (message.payload['token']?.toString() ?? '').isNotEmpty) {
+      // A page answering one of *its own* tool invocations: the runtime holds
+      // the completer, so this never reaches the gate. A reply with no token is
+      // the other direction — a page finishing a call that is blocking on it —
+      // and that one belongs to the gate (round A11g).
+      final token = message.payload['token']!.toString();
       final response = message.payload['payload'];
       final completer = _tools[token];
       if (completer != null && !completer.isCompleted) {

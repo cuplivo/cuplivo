@@ -78,6 +78,57 @@ void main() {
     expect(() => PluginManifest.fromJson(badOpen), throwsFormatException);
   });
 
+  test('wait accepts "user" only, and needs the page that answers it', () {
+    final json = validJson();
+    json['tools'] = [
+      {
+        'name': 'wait',
+        'description': 'Open the board and wait for the user',
+        'parameters': {'type': 'object', 'properties': {}},
+        'card': {'title': '轮到你', 'subtitle': '', 'open': 'side-panel'},
+        'page': 'ui/index.html',
+        'wait': 'user',
+      },
+    ];
+    final tool = PluginManifest.fromJson(json).tools.single;
+    expect(tool.wait, 'user');
+    expect(tool.waitsForUser, isTrue);
+
+    // A second value would be a wait the host cannot honour.
+    final wrongValue = validJson();
+    wrongValue['tools'] = [
+      {
+        'name': 'wait',
+        'description': 'Wait for something',
+        'parameters': {'type': 'object', 'properties': {}},
+        'page': 'ui/index.html',
+        'wait': 'page',
+      },
+    ];
+    expect(
+      () => PluginManifest.fromJson(wrongValue),
+      throwsFormatException,
+      reason: 'only "user" is a wait the host knows how to end',
+    );
+
+    // A blocking call with no page has nobody to answer it.
+    final noPage = validJson();
+    noPage['tools'] = [
+      {
+        'name': 'wait',
+        'description': 'Wait for the user',
+        'parameters': {'type': 'object', 'properties': {}},
+        'wait': 'user',
+      },
+    ];
+    expect(() => PluginManifest.fromJson(noPage), throwsFormatException);
+
+    // A tool that does not declare it never blocks.
+    final plain = PluginManifest.fromJson(validJson()).tools.single;
+    expect(plain.wait, isNull);
+    expect(plain.waitsForUser, isFalse);
+  });
+
   test('rejects dot-dot ids and unsafe entries', () {
     final badId = validJson()..['id'] = 'dev..evil';
     expect(() => PluginManifest.fromJson(badId), throwsFormatException);

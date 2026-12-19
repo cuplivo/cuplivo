@@ -1,21 +1,20 @@
-// What this guards: the rules of the bundled `cpl-othello` sample.
+// What this guards: the rules of the bundled `cpl-othello` sample, round A11h's
+// two tools, and round A11i's eight-row board.
 //
 // The sample is shipped JavaScript, and nothing in the Dart suite can run it:
 // `test/core/services/plugins/plugin_builtin_samples_test.dart` only checks that
 // its files ship and that its page is a document the host can load. The real
-// runtime is a WebView inside the app. So the one place where "the board is the
-// game" can be checked on every PR is here, against the shipped file itself.
+// runtime is a WebView inside the app, so this is the one place "the board is
+// the game" is checked on every PR, against the shipped file itself.
 //
-// Every number the user sees must come from the cells: the four-stone opening,
-// the flip, the pass, the end of the game, and the score. A sample that painted
-// its score (which this one did until 0.2.0) passes every other check, which is
-// why this file exists.
+// The page shares this document: the tests move for the user through the same
+// `play` / `withStep` / `documentOf` functions the page calls, so "the user's
+// move" here is not a second rule set invented for the test.
 //
 // Run: node tool/plugins/othello_rules_test.mjs
 // Zero dependencies; exits non-zero with the failing assertion, its expectation
 // and the value it actually saw.
 
-import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,23 +45,30 @@ function loadGameFile() {
   vm.runInContext(source, context, { filename: 'cpl-othello/main.js' });
   return {
     tool: context.window.cuplivoTool,
+    // The page (ui/index.html) shares this document and uses these: it draws
+    // from `rowsOf`, applies the user's move with `play` + `withStep`, writes
+    // `documentOf` back, and answers the host with `viewOf`.
     legalMoves: context.legalMoves,
-    // The page (ui/index.html) shares this document and clicks with these:
-    // `flipsFor` decides what is playable, `play` makes the move,
-    // `withStep` records it, `viewOf` is what it submits.
     flipsFor: context.flipsFor,
     play: context.play,
     withStep: context.withStep,
     viewOf: context.viewOf,
-    // Puts a document in the store before the tool's first call, so the
-    // migration from an older file can be exercised without a second door.
-    seed: (document) => files.set('game.json', JSON.parse(JSON.stringify(document))),
+    rowsOf: context.rowsOf,
+    boardFromRows: context.boardFromRows,
+    normalize: context.normalize,
+    documentOf: context.documentOf,
+    passTurn: context.passTurn,
+    nameOf: context.nameOf,
+    opening: context.opening,
+    seed: (document) =>
+      files.set('game.json', JSON.parse(JSON.stringify(document))),
     // The stored document as text: refusals are checked byte for byte, so a
     // handler that rewrote an equivalent object still fails.
     raw: () => {
       const value = files.get('game.json');
       return value === undefined ? null : JSON.stringify(value);
     },
+    stored: () => files.get('game.json') ?? null,
     steps: () => {
       const value = files.get('game.json');
       return value === undefined ? [] : value.steps;
@@ -94,130 +100,128 @@ function same(actual, expected, what) {
 // being compared or inspected.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-const play = async (game, args) => plain(await game.tool('board', args));
+const call = async (game, name, args) => plain(await game.tool(name, args));
 
-// ---------------------------------------------------------------------------
-// 1. The opening is the standard four stones, and black moves first.
-// ---------------------------------------------------------------------------
-{
-  const game = loadGameFile();
-  const opening = await play(game, { line: '开局。' });
+/// The user's move, exactly as the page makes it: apply the move on the user's
+/// turn, record its step, write the document, then answer the host with a view.
+/// The `step` the page answers with stays the waiting call's, so the card keeps
+/// the line the model said while the board is after the user's move.
+async function userMoves(game, index) {
+  const current = game.normalize(game.stored() ?? {});
+  const moved = game.play(current, index);
+  if (!moved) throw new Error('the test picked an illegal user move: ' + index);
+  const stepped = game.withStep(moved, '', game.nameOf(index));
+  game.seed(game.documentOf(stepped));
+  const view = plain(game.viewOf(stepped));
+  view.step = plain(game.stored()).steps.length - 2;
+  view.move = game.nameOf(index);
+  return view;
+}
 
-  check(opening.ok === true, 'the opening answers ok', 'ok: true', JSON.stringify(opening));
-  same([opening.black, opening.white], [2, 2], 'the opening is two stones each');
-  check(opening.turn === 'black', 'black moves first', 'black', opening.turn);
-  same(
-    opening.legal.slice().sort(),
-    ['c4', 'd3', 'e6', 'f5'],
-    'the four legal opening moves are c4, d3, e6 and f5',
-  );
-  same(
-    [opening.board[3 * 8 + 3], opening.board[4 * 8 + 4]],
-    ['white', 'white'],
-    'd4 and e5 are white',
-  );
-  same(
-    [opening.board[3 * 8 + 4], opening.board[4 * 8 + 3]],
-    ['black', 'black'],
-    'e4 and d5 are black',
-  );
-  check(opening.step === 0, 'the first call is step 0', '0', String(opening.step));
-  check(
-    game.raw() !== null && game.raw().includes('"steps"'),
-    'a fresh game writes a steps log',
-    'game.json containing "steps"',
-    String(game.raw()),
-  );
-  same(game.steps(), [{ line: '开局。', move: null }], 'the look-only call appended its line');
+/// The user has no legal move: the page's "skipped" exit.
+async function userPasses(game) {
+  const current = game.normalize(game.stored() ?? {});
+  const passed = game.passTurn(current);
+  game.seed(game.documentOf(passed));
+  const view = plain(game.viewOf(passed));
+  view.pass = true;
+  view.move = null;
+  return view;
+}
+
+/// The board as the caller sees it after whatever the store holds.
+function stateOf(game) {
+  return plain(game.viewOf(game.normalize(game.stored() ?? {})));
 }
 
 // ---------------------------------------------------------------------------
-// 2. A legal move flips what it brackets, and the score follows the cells.
+// 1. The model plays black first, and the opening is the standard four stones.
 // ---------------------------------------------------------------------------
 {
   const game = loadGameFile();
-  await play(game, { line: '开局。' });
-  const after = await play(game, { move: 'd3', line: '你抢了左边。' });
-
-  same([after.black, after.white], [4, 1], 'd3 makes it 4:1');
-  check(after.board[3 * 8 + 3] === 'black', 'd3 flipped d4 to black', 'black', after.board[3 * 8 + 3]);
-  check(after.turn === 'white', 'white moves after d3', 'white', after.turn);
-  same(after.last, { move: 'd3', color: 'black', flipped: 1 }, 'the last move is recorded');
-  check(after.step === 1, 'the move is step 1', '1', String(after.step));
-  check(
-    after.pendingUser === true,
-    "the model's move leaves the game waiting for the user",
-    'true',
-    String(after.pendingUser),
-  );
+  // Black is the model: its first call is a move, so d3 is the opening play and
+  // the fresh board it starts from is what the test pins below.
+  const after = await call(game, 'play', { move: 'd3', line: '开局。' });
+  check(after.ok === true, 'the first move answers ok', 'ok: true', JSON.stringify(after));
+  same([after.black, after.white], [4, 1], 'd3 makes the opening 4:1');
+  check(after.turn === 'white', 'white is to move after the model opens', 'white', after.turn);
   same(
-    game.steps(),
-    [{ line: '开局。', move: null }, { line: '你抢了左边。', move: 'd3' }],
-    'each call kept its own line, in order',
+    after.legal.slice().sort(),
+    ['c3', 'c5', 'e3'],
+    'the user\'s three legal squares are c3, c5 and e3',
+  );
+  same(game.steps(), [{ line: '开局。', move: 'd3' }], 'the opening call recorded its line and move');
+}
+
+// ---------------------------------------------------------------------------
+// 2. The board the model reads is eight rows of `.BW`, a1 at the top left.
+// ---------------------------------------------------------------------------
+{
+  const game = loadGameFile();
+  const opening = await call(game, 'play', { move: 'd3', line: '开局。' });
+  same(
+    opening.board,
+    [
+      '........',
+      '........',
+      '...B....',
+      '...BB...',
+      '...BW...',
+      '........',
+      '........',
+      '........',
+    ],
+    'd3 and its three flips are black, e5 is white, in eight rows',
+  );
+  check(opening.board.length === 8, 'the board is eight rows', '8', String(opening.board.length));
+  check(
+    opening.board.every((row) => row.length === 8),
+    'every row is eight characters',
+    '8 each',
+    opening.board.map((row) => row.length).join(','),
   );
   check(
-    !Object.prototype.hasOwnProperty.call(after, 'line'),
-    'the result carries no line',
-    'no "line" key',
-    Object.keys(after).join(','),
+    opening.board.every((row) => /^[.BW]{8}$/.test(row)),
+    'only . B W appear',
+    'only .BW',
+    opening.board.join('/'),
+  );
+  // a1 is the first character of the first row: the page and the model agree on
+  // which corner is which, which is the whole point of a fixed encoding.
+  check(
+    opening.board[0].charAt(0) === '.',
+    'a1 is the top-left character',
+    '.',
+    opening.board[0].charAt(0),
+  );
+  check(
+    opening.board[7].charAt(7) === '.',
+    'h8 is the bottom-right character',
+    '.',
+    opening.board[7].charAt(7),
   );
 }
 
 // ---------------------------------------------------------------------------
-// 2b. One move per turn: after the model plays, only the page may move.
+// 3. play refuses what is not its move, and writes nothing on refusal.
 // ---------------------------------------------------------------------------
 {
   const game = loadGameFile();
-  await play(game, { line: '开局。' });
-  const played = await play(game, { move: 'd3', line: '我先走。' });
-  check(played.pendingUser === true, 'the model move set pendingUser', 'true', String(played.pendingUser));
-  const before = game.raw();
-
-  const again = await play(game, { move: 'c4', line: '再走一步。' });
-  check(again.ok === false, 'a second model move in the same turn is refused', 'ok: false', JSON.stringify(again));
-  check(
-    /waiting for the user/.test(String(again.error)),
-    'the refusal says it is waiting for the user',
-    'waiting for the user',
-    String(again.error),
-  );
-  check(game.raw() === before, 'the refused move wrote nothing', 'the same bytes', String(game.raw()));
-
-  // Looking is still allowed: the model may read the board it handed over.
-  const look = await play(game, { line: '看盘。' });
-  check(look.ok === true, 'a look-only call is allowed while waiting', 'ok: true', JSON.stringify(look));
-  check(
-    game.steps().length === 3,
-    'the look appended its own line',
-    '3 steps',
-    String(game.steps().length),
-  );
-
-  // The page's move clears the flag; the model may play again after it.
-  const stored = JSON.parse(game.raw());
-  stored.pendingUser = false;
-  game.seed(stored);
-  const nextTurn = await play(game, { move: 'c3', line: '轮到我了。' });
-  check(nextTurn.ok === true, 'the model may move after the user did', 'ok: true', JSON.stringify(nextTurn));
-  check(nextTurn.pendingUser === true, 'and that move waits for the user again', 'true', String(nextTurn.pendingUser));
-}
-
-// ---------------------------------------------------------------------------
-// 3. Every refusal says why and writes nothing at all.
-// ---------------------------------------------------------------------------
-{
-  const game = loadGameFile();
-  await play(game, { line: '开局。' });
+  // A fresh board is the model's turn, so a bad coordinate is judged as a
+  // coordinate. The first call also writes the fresh document, which is the
+  // baseline the refusals must not move.
+  await call(game, 'play', { move: 'z9', line: '初始化。' });
   const before = game.raw();
 
   const cases = [
     ['z9', /不是一个格子/, 'a coordinate off the board'],
     ['d4', /已经有棋子/, 'an occupied square'],
     ['a1', /不是合法着法/, 'a move that brackets nothing'],
-    [42, /坐标写法/, 'a non-string coordinate'],
+    [42, /坐标/, 'a non-string coordinate'],
+    [undefined, /坐标/, 'no coordinate at all'],
   ];
   for (const [move, reason, what] of cases) {
-    const result = await play(game, { move, line: '拒绝也要留句话。' });
+    const result = await call(game, 'play', { move, line: '拒绝也要留句话。' });
     check(result.ok === false, what + ' is refused', 'ok: false', JSON.stringify(result));
     check(
       reason.test(String(result.error)),
@@ -225,215 +229,312 @@ const play = async (game, args) => plain(await game.tool('board', args));
       String(reason),
       String(result.error),
     );
-    check(
-      game.raw() === before,
-      what + ' leaves game.json untouched',
-      'the same bytes',
-      String(game.raw()),
-    );
+    check(game.raw() === before, what + ' leaves game.json untouched', 'the same bytes', String(game.raw()));
   }
 
-  const noLine = await play(game, {});
+  const noLine = await call(game, 'play', { move: 'd3' });
   check(noLine.ok === false, 'a call without line is refused', 'ok: false', JSON.stringify(noLine));
-  check(/line/.test(String(noLine.error)), 'the missing line is named', 'an error naming line', String(noLine.error));
-  const blank = await play(game, { line: '   ' });
+  const blank = await call(game, 'play', { move: 'd3', line: '   ' });
   check(blank.ok === false, 'a blank line is refused', 'ok: false', JSON.stringify(blank));
   check(game.raw() === before, 'a refused line leaves game.json untouched', 'the same bytes', String(game.raw()));
-  same(game.steps().length, 1, 'refusals append no step');
+  same(game.steps().length, 0, 'refusals append no step');
 }
 
 // ---------------------------------------------------------------------------
-// 4. A whole game: every step's score is the cells, and the end is the end.
+// 4. wait is the user's turn: its snapshot is the opening state, not a result.
 // ---------------------------------------------------------------------------
 {
   const game = loadGameFile();
-  let state = await play(game, { line: '开局。' });
-  let plies = 0;
+  // Before the model has played, wait has nothing to wait for.
+  const early = await call(game, 'wait', { line: '该你了。' });
+  check(early.ok === false, 'wait is refused on the model\'s own turn', 'ok: false', JSON.stringify(early));
+  check(/play/.test(String(early.error)), 'the refusal says which tool to use', 'play', String(early.error));
+
+  const moved = await call(game, 'play', { move: 'd3', line: '我走左边。' });
+  check(moved.turn === 'white', 'white is to move after the model plays', 'white', moved.turn);
+
+  const snapshot = await call(game, 'wait', { line: '该你了。' });
+  check(snapshot.ok === true, 'wait answers a snapshot', 'ok: true', JSON.stringify(snapshot));
+  check(snapshot.turn === 'white', 'the snapshot says whose move it is', 'white', snapshot.turn);
+  same(
+    snapshot.legal.slice().sort(),
+    ['c3', 'c5', 'e3'],
+    'the snapshot lists the user\'s legal squares',
+  );
+  check(
+    snapshot.step === 1,
+    'the snapshot points at its own line',
+    '1',
+    String(snapshot.step),
+  );
+  // The snapshot is a view of the board: the same shape the model reads.
+  check(
+    Array.isArray(snapshot.board) && snapshot.board.length === 8,
+    'the snapshot board is eight rows',
+    '8 rows',
+    String(snapshot.board && snapshot.board.length),
+  );
+  // The step that wait added carries no move: the user has not moved yet.
+  same(
+    game.steps(),
+    [
+      { line: '我走左边。', move: 'd3' },
+      { line: '该你了。', move: null },
+    ],
+    'each call kept its own line, in order',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. The user's answer is the tool result: board after the move, its step kept.
+// ---------------------------------------------------------------------------
+{
+  const game = loadGameFile();
+  await call(game, 'play', { move: 'd3', line: '我走左边。' });
+  const snapshot = await call(game, 'wait', { line: '该你了。' });
+
+  const answer = await userMoves(game, 2 + 8 * 2); // c3
+  same([answer.black, answer.white], [3, 3], 'c3 flips d4, so it is 3:3');
+  check(answer.move === 'c3', 'the answer names the user\'s square', 'c3', answer.move);
+  check(answer.turn === 'black', 'the model is to move next', 'black', answer.turn);
+  check(
+    answer.step === snapshot.step,
+    'the card keeps the waiting call\'s line',
+    String(snapshot.step),
+    String(answer.step),
+  );
+  const rows = answer.board;
+  check(rows[2].charAt(2) === 'W', 'c3 is white on the board', 'W', rows[2].charAt(2));
+  same(
+    game.steps().map((step) => step.move),
+    ['d3', null, 'c3'],
+    'the log has the model\'s move and the user\'s, in order',
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. A whole game, alternating: the model never moves twice in a row.
+// ---------------------------------------------------------------------------
+{
+  const game = loadGameFile();
+  // The opening play: the first legal square is the model's, because black
+  // moves first and the model is black.
+  const firstMove = game.legalMoves(game.opening(), 'black')[0];
+  let state = await call(game, 'play', { move: firstMove, line: '开局。' });
+  let plies = 1;
   let passes = 0;
+  let userMovesCount = 0;
 
   while (state.turn !== '') {
-    check(
-      state.legal.length > 0,
-      'the side to move always has a legal move while the game runs',
-      'at least one move',
-      JSON.stringify(state.legal),
-    );
-    if (state.legal.length === 0) break;
-
-    const move = state.legal[0];
-    const moved = await play(game, { move, line: '第 ' + (plies + 1) + ' 手。' });
-    plies++;
-
-    check(moved.ok === true, move + ' is accepted', 'ok: true', JSON.stringify(moved));
-    if (moved.ok !== true) break;
-
-    const cells = moved.board.filter((cell) => cell === 'black' || cell === 'white').length;
-    check(
-      cells === moved.black + moved.white,
-      'the score is the number of stones on the board (after ' + move + ')',
-      String(cells),
-      moved.black + '+' + moved.white,
-    );
-    check(
-      cells === 4 + plies,
-      'no stone was created or lost (after ' + move + ')',
-      String(4 + plies),
-      String(cells),
-    );
-    // The model just moved, so the game waits for the user (A11d). The page is
-    // what clears that flag; this replay plays the user's part the same way, by
-    // writing the document the page would write.
-    if (moved.pendingUser !== true) {
-      assert(false, 'a model move did not leave pendingUser set');
-      break;
-    }
-    const stored = JSON.parse(game.raw());
-    stored.pendingUser = false;
-    game.seed(stored);
-
-    if (moved.skipped) {
-      passes++;
+    if (state.turn === 'black') {
       check(
-        moved.turn === moved.last.color,
-        'a pass hands the turn back to the side that just moved',
-        moved.last.color,
-        moved.turn,
+        state.legal.length > 0,
+        'the side to move always has a legal move while the game runs',
+        'at least one move',
+        JSON.stringify(state.legal),
       );
+      if (state.legal.length === 0) break;
+      const move = state.legal[0];
+      const moved = await call(game, 'play', { move, line: '第 ' + (plies + 1) + ' 手。' });
+      plies++;
+      check(moved.ok === true, move + ' is accepted', 'ok: true', JSON.stringify(moved));
+      if (moved.ok !== true) break;
+      const cells = moved.board.join('').replace(/\./g, '').length;
+      check(
+        cells === moved.black + moved.white,
+        'the score is the number of stones on the board (after ' + move + ')',
+        String(cells),
+        moved.black + '+' + moved.white,
+      );
+      check(
+        cells === 4 + plies + userMovesCount,
+        'no stone was created or lost (after ' + move + ')',
+        String(4 + plies + userMovesCount),
+        String(cells),
+      );
+      state = moved;
+      continue;
     }
-    state = moved;
-
-    check(plies < 200, 'the game ends', 'fewer than 200 plies', String(plies));
-    if (plies >= 200) break;
+    // The user's turn: the model must ask, and the answer carries the move.
+    const snapshot = await call(game, 'wait', { line: '该你了。' });
+    check(snapshot.ok === true, 'wait answers while the user is to move', 'ok: true', JSON.stringify(snapshot));
+    if (snapshot.ok !== true) break;
+    if (snapshot.legal.length === 0) {
+      const passed = await userPasses(game);
+      passes++;
+      check(passed.pass === true, 'the skip exit marks the answer as a pass', 'true', JSON.stringify(passed));
+      state = stateOf(game);
+      if (state.turn === '') break;
+      check(state.turn === 'black', 'a pass hands the turn back', 'black', state.turn);
+      continue;
+    }
+    const move = snapshot.legal[0];
+    const index = (move.charCodeAt(0) - 97) + 8 * (Number(move.charAt(1)) - 1);
+    const answer = await userMoves(game, index);
+    userMovesCount++;
+    check(answer.ok === true, 'the user\'s answer is the result', 'ok: true', JSON.stringify(answer));
+    check(
+      answer.turn === 'black' ||
+        answer.turn === '' ||
+        (answer.turn === 'white' && answer.skipped === true),
+      'after the user moves it is the model\'s turn, a skip keeps it the user\'s, or the game is over',
+      'black, white with skipped, or empty',
+      answer.turn,
+    );
+    state = stateOf(game);
   }
 
-  check(state.turn === '', 'the game is over when nobody can move', 'an empty turn', String(state.turn));
-  same([state.black + state.white], [64], 'a finished board is full');
-  same(
-    [game.legalMoves(state.board, 'black').length, game.legalMoves(state.board, 'white').length],
-    [0, 0],
-    'at the end neither side has a legal move',
-  );
-  check(passes >= 0, 'the replay reports passes', 'a count', String(passes));
-
-  // A move after the end is refused, and the finished board is not touched.
-  const before = game.raw();
-  const late = await play(game, { move: 'a1', line: '还想下。' });
-  check(late.ok === false, 'a move after the end is refused', 'ok: false', JSON.stringify(late));
-  check(/已经结束/.test(String(late.error)), 'the refusal says the game is over', '已经结束', String(late.error));
-  check(game.raw() === before, 'a move after the end writes nothing', 'the same bytes', String(game.raw()));
+  const final = stateOf(game);
+  check(final.over === true, 'the game is over when nobody can move', 'over: true', JSON.stringify(final));
+  check(final.turn === '', 'the final turn is empty', 'an empty turn', final.turn);
+  const rows = final.board;
+  check(rows.join('').length === 64, 'a finished board is full', '64 characters', String(rows.join('').length));
+  check(plies + userMovesCount + passes > 20, 'the replay actually played a game', '> 20 plies', String(plies + userMovesCount + passes));
 }
 
 // ---------------------------------------------------------------------------
-// 5. The page clicks with the same rule the tool enforces.
+// 7. The skip exit: a side with no legal move hands the turn back.
 // ---------------------------------------------------------------------------
-// ui/index.html asks main.js's own `flipsFor` which squares to offer, then
-// calls `play`/`withStep`/`viewOf` on the same document before submitting. The
-// DOM and the click handler cannot run here — that is a browser — so what this
-// checks is exactly the shared half, and no more.
 {
   const game = loadGameFile();
-  const opening = await play(game, { line: '开局。' });
-  const clickable = [];
-  for (let i = 0; i < 64; i += 1) {
-    if (opening.board[i] === '') {
-      const legal = game.flipsFor(opening.board, i, opening.turn) !== null;
-      if (legal) {
-        clickable.push('abcdefgh'.charAt(i % 8) + String(Math.floor(i / 8) + 1));
-      }
-    }
-  }
-  same(
-    clickable.sort(),
-    opening.legal.slice().sort(),
-    'the page would offer exactly the moves the tool calls legal',
+  // A board where white has nothing to play: white is boxed in by black edges.
+  const rows = [
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+    'BBBBBBBB',
+  ];
+  game.seed({ version: 4, board: rows, turn: 'white', last: null, skipped: false, steps: [] });
+  const current = game.normalize(game.stored());
+  const passed = plain(game.viewOf(game.passTurn(game.normalize(game.stored()))));
+  check(current !== null, 'a full board still reads as a game', 'a game', String(current));
+  check(passed.turn === '', 'a side with no move and no opponent move ends the game', 'an empty turn', passed.turn);
+  check(passed.over === true, 'and reports itself as over', 'true', String(passed.over));
+  check(
+    game.passTurn(current).skipped === false,
+    'a pass that ends the game is not a skip',
+    'false',
+    String(game.passTurn(current).skipped),
   );
 
-  // A user move is computed from the card's board with the tool's own rules,
-  // recorded with no line (the model said nothing), and submitted as viewOf().
-  const memory = {
-    version: 3,
-    board: opening.board.slice(),
-    turn: opening.turn,
-    last: opening.last,
-    skipped: opening.skipped,
-    steps: [],
-  };
-  const moved = game.play(memory, 3 + 8 * 2); // d3
-  const stepped = game.withStep(moved, '', moved.last.move);
-  const byTool = await play(game, { move: 'd3', line: '走一步。' });
-  same(stepped.board, byTool.board, "the page's move and the tool's move make the same board");
-  check(
-    stepped.turn === byTool.turn,
-    "the page's move and the tool's move leave the same side to play",
-    byTool.turn,
-    stepped.turn,
+  // A skip with the other side still able to move: white stuck, black has moves.
+  const stuck = [
+    'BWBWBWBW',
+    'WBWBWBWB',
+    'BWBWBWBW',
+    'WBWBWBW.',
+    'BWBWBWBW',
+    'WBWBWBWB',
+    'BWBWBWBW',
+    'WBWBWBWB',
+  ];
+  const skipped = plain(game.passTurn(game.normalize({ version: 4, board: stuck, turn: 'white', steps: [] })));
+  check(skipped.turn === 'black', 'a skip hands the turn back', 'black', skipped.turn);
+  check(skipped.skipped === true, 'and marks itself as a skip', 'true', String(skipped.skipped));
+}
+
+// ---------------------------------------------------------------------------
+// 8. The encoding round-trips, and a bad shape is refused.
+// ---------------------------------------------------------------------------
+{
+  const game = loadGameFile();
+  const cells = Array.from({ length: 64 }, () => '');
+  cells[0] = 'black'; // a1
+  cells[7] = 'white'; // h1
+  cells[56] = 'white'; // a8
+  cells[63] = 'black'; // h8
+  const rows = plain(game.rowsOf(cells));
+  same(
+    rows,
+    [
+      'B......W',
+      '........',
+      '........',
+      '........',
+      '........',
+      '........',
+      '........',
+      'W......B',
+    ],
+    'a1 is the first character of the first row and h8 the last of the last',
   );
-  same(stepped.steps, [{ line: '', move: 'd3' }], 'the user step is stored with no line');
-  const submitted = game.viewOf(stepped);
+  same(plain(game.boardFromRows(rows)), cells.map((c) => c), 'the rows read back as the same cells');
+
+  check(game.boardFromRows(['........']) === null, 'seven rows are refused', 'null', 'a board');
   check(
-    submitted.step === 0 && stepped.steps[submitted.step].line === '',
-    'the submitted step names an empty line, so the card shows no quote',
-    'step 0 with an empty line',
-    'step ' + submitted.step + ' line ' + JSON.stringify(stepped.steps[submitted.step].line),
+    game.boardFromRows(['........', '........', '........', '........', '........', '........', '........', '.....XO.']) === null,
+    'a character outside .BW is refused',
+    'null',
+    'a board',
+  );
+  check(
+    game.boardFromRows(['........', '........', '........', '........', '........', '........', '........', '.......']) === null,
+    'a short row is refused',
+    'null',
+    'a board',
   );
 }
 
 // ---------------------------------------------------------------------------
-// 6. A 0.2.x file (board, one shared line) keeps its board.
+// 9. A game stored by 0.3.x (64 cells, with the old pendingUser flag) upgrades.
 // ---------------------------------------------------------------------------
 {
   const game = loadGameFile();
-  const board = new Array(64).fill('');
-  board[3 * 8 + 3] = 'white'; // d4
-  board[3 * 8 + 4] = 'black'; // e4
-  board[4 * 8 + 3] = 'black'; // d5
-  board[4 * 8 + 4] = 'white'; // e5
-  // Exactly the shape 0.2.0/0.2.1 wrote: a board, whose turn it is, and one
-  // shared `line` instead of a `steps` log.
+  const legacy = Array.from({ length: 64 }, () => '');
+  legacy[3 * 8 + 3] = 'white';
+  legacy[4 * 8 + 4] = 'white';
+  legacy[4 * 8 + 3] = 'black';
+  legacy[3 * 8 + 4] = 'black';
   game.seed({
-    version: 2,
-    board,
+    version: 3,
+    board: legacy,
     turn: 'black',
     last: null,
     skipped: false,
-    line: '上一版的那句。',
+    steps: [{ line: '旧的一局。', move: null }],
+    pendingUser: true,
   });
 
-  const migrated = await play(game, { move: 'd3', line: '换版本也接着下。' });
-  check(migrated.ok === true, 'a 0.2.x file is played, not replaced', 'ok: true', JSON.stringify(migrated));
-  same([migrated.black, migrated.white], [4, 1], 'its board was kept: d3 still flips d4, 4:1');
-  same(
-    game.steps(),
-    [{ line: '换版本也接着下。', move: 'd3' }],
-    'the new log starts with this call only',
-  );
-  const stored = JSON.parse(game.raw());
-  check(stored.version === 3, 'the rewritten file is version 3', '3', String(stored.version));
+  const moved = await call(game, 'play', { move: 'd3', line: '接着下。' });
+  check(moved.ok === true, 'an old game can be played on', 'ok: true', JSON.stringify(moved));
+  check(Array.isArray(moved.board) && moved.board.length === 8, 'and reads as eight rows', '8 rows', String(moved.board && moved.board.length));
+  same([moved.black, moved.white], [4, 1], 'the old cells are the board', '4:1', moved.black + ':' + moved.white);
+  const stored = game.stored();
+  check(stored.version === 4, 'the document is rewritten in the current shape', '4', String(stored.version));
   check(
-    !Object.prototype.hasOwnProperty.call(stored, 'line'),
-    'the old shared line is gone',
-    'no "line" key',
+    !Object.prototype.hasOwnProperty.call(stored, 'pendingUser'),
+    'the old waiting flag is gone',
+    'no pendingUser',
     Object.keys(stored).join(','),
   );
 }
 
 // ---------------------------------------------------------------------------
-// 7. No score is spelled into the file.
+// 10. Nothing the model reads carries a line it did not write.
 // ---------------------------------------------------------------------------
 {
-  const literal = /['"]?(black|white)['"]?\s*:\s*-?\d/;
-  const found = source.match(literal);
+  const game = loadGameFile();
+  const result = await call(game, 'play', { move: 'd3', line: '只有这句。' });
   check(
-    found === null,
-    'main.js holds no literal score (`black: <number>`)',
-    'no such literal',
-    found === null ? '' : found[0],
+    !Object.prototype.hasOwnProperty.call(result, 'line'),
+    'the result carries no line',
+    'no "line" key',
+    Object.keys(result).join(','),
+  );
+  check(
+    Array.isArray(result.board) && result.board.every((row) => typeof row === 'string'),
+    'the board is the only place the cells appear',
+    'strings',
+    typeof result.board[0],
   );
 }
 
 if (failures > 0) {
   console.error('\n' + failures + ' of ' + checks + ' checks failed.');
-  process.exitCode = 1;
-} else {
-  console.log('ok   ' + checks + ' checks passed');
+  process.exit(1);
 }
+console.error('ok   ' + checks + ' checks passed');

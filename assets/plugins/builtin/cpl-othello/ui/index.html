@@ -61,17 +61,14 @@
 <script>
 (function () {
   var FILES = 'abcdefgh';
+  var MODEL = 'black';
+  var USER = 'white';
   var REASONS = {
-    conversation_missing: '这个会话已经不在了。',
-    call_not_found: '找不到发起这个页面的工具调用。',
-    conversation_mismatch: '这次调用属于别的会话。',
-    not_this_plugin: '这次调用属于别的插件。',
-    no_chat_surface: '这个界面现在无法发起回复。',
-    conversation_busy: '正在生成回复，等它结束再落子。',
-    call_not_current: '这条消息不是当前版本。',
-    not_this_call: '这个邀请不属于这次调用。',
-    'that turn is already answered': '这一手已经交过了。',
-    call_finished_or_missing: '这次工具调用已经结束了。'
+    'no call is waiting here': '这张棋盘现在是只读的：模型没有在等你这一手。',
+    'already answered': '这一手已经交过了。',
+    cancelled: '这次等待已经结束（页面关掉过，或生成被停止）。',
+    'that call belongs to another plugin': '这次调用不属于这个插件。',
+    'this page is not answering a tool call': '这张页面不是在回答某次工具调用。'
   };
 
   var state = {
@@ -80,12 +77,13 @@
     over: false,
     last: null,
     skipped: false,
+    legal: [],
     step: null,
     line: '',
-    pendingUser: false,
-    invitation: '',
+    waiting: false,
     busy: false,
     locked: false,
+    autoPass: false,
     message: '',
     error: false
   };
@@ -100,10 +98,12 @@
     return FILES.charAt(index % 8) + String(Math.floor(index / 8) + 1);
   }
 
-  function turnLabel(turn, over) {
-    if (over) return '终局';
-    if (turn === 'black') return '黑方回合';
-    if (turn === 'white') return '白方回合';
+  function turnLabel() {
+    if (state.over) return '终局';
+    if (state.turn === USER) {
+      return state.waiting ? '该你了' : '白方回合（模型没有在等你）';
+    }
+    if (state.turn === MODEL) return '黑方回合（等模型）';
     return '';
   }
 
@@ -124,27 +124,29 @@
 
   // The cells are the only source of the score: the numbers under the board are
   // counted while the pieces are drawn, so they always describe what is there.
-  // A square is playable when the entry's own rule says the move is legal — the
-  // page does not keep a second copy of the rule.
-  function drawBoard(cells, last, canPlay) {
+  // A square is playable when the tool's own `legal` list names it and a call is
+  // actually waiting for this answer.
+  function drawBoard(cells, last, playable) {
     var squares = [];
     var black = 0;
     var white = 0;
+    var legal = playable || [];
     for (var i = 0; i < 64; i++) {
       var cell = cells[i];
-      var piece = '';
-      var playable = '';
-      if (cell === 'black' || cell === 'white') {
-        if (cell === 'black') black++;
-        else white++;
-        var just = last && last.move === nameOf(i) ? ' just' : '';
-        piece = '<i class="piece ' + cell + just + '"></i>';
-      } else if (canPlay && typeof flipsFor === 'function' &&
-                 flipsFor(cells, i, state.turn)) {
-        playable = ' playable';
-      }
-      squares.push('<div class="sq' + playable + '" data-square="' + i + '">' +
-        piece + '</div>');
+      if (cell === 'black') black++;
+      if (cell === 'white') white++;
+      var name = nameOf(i);
+      var can = legal.indexOf(name) >= 0;
+      var just = last && last.move === name;
+      squares.push(
+        '<div class="sq' + (can ? ' playable' : '') + '" data-square="' + i + '">' +
+        (cell === 'black'
+          ? '<div class="piece black' + (just ? ' just' : '') + '"></div>'
+          : cell === 'white'
+          ? '<div class="piece white' + (just ? ' just' : '') + '"></div>'
+          : '') +
+        '</div>'
+      );
     }
     return {
       html: '<div class="board">' + squares.join('') + '</div>',
@@ -153,13 +155,16 @@
     };
   }
 
+  function canPlay() {
+    return !!state.board && state.waiting && state.turn === USER &&
+      !state.over && !state.busy && !state.locked;
+  }
+
   function render() {
     var root = document.getElementById('root');
-    // One move per turn (A11d): squares are offered only while the game waits
-    // for the user, which is after the model has played.
-    var canPlay = !!state.invitation && state.pendingUser &&
-      !state.over && !state.busy && !state.locked;
-    var drawn = drawBoard(state.board, state.last, canPlay);
+    if (!root || !state.board) return;
+    var playable = canPlay() ? state.legal : [];
+    var drawn = drawBoard(state.board, state.last, playable);
 
     var notes = [];
     if (state.over) {
@@ -171,11 +176,11 @@
         Number(state.last.flipped || 0) + ' 子。');
       if (state.skipped) notes.push('对方无子可下，跳过一手。');
     } else {
-      notes.push('开局：d4 / e5 白，e4 / d5 黑，黑先。');
+      notes.push('黑先。点有虚线圈的格子落子。');
     }
     notes.push('比分是这里画出来的棋子数；盘面来自这次工具结果，台词来自这一步的入参。');
 
-    var turn = turnLabel(state.turn, state.over);
+    var turn = turnLabel();
     root.innerHTML =
       '<p class="eyebrow">黑白棋 · 工具结果</p>' +
       '<h1 class="title">这一局</h1>' +
@@ -188,113 +193,23 @@
       (state.message
         ? '<p class="note' + (state.error ? ' err' : '') + '">' + esc(state.message) + '</p>'
         : '') +
-      '<p class="foot">' + notes.join('') + '</p>';
+      '<p class="foot">' + notes.join(' ') +
+      (state.waiting
+        ? ' 这一手交回之后，模型会在同一轮里接着说。'
+        : ' 模型没有在等这一手，所以棋盘现在是只读的。') +
+      '</p>';
 
     var board = root.querySelector('.board');
-    if (board && canPlay) {
+    if (board) {
       board.addEventListener('click', function (event) {
-        var square = event.target.closest
-          ? event.target.closest('[data-square]')
-          : null;
-        if (!square || !square.classList.contains('playable')) return;
-        submitMove(parseInt(square.getAttribute('data-square'), 10));
+        var square = event.target.closest ? event.target.closest('[data-square]') : null;
+        if (!square) return;
+        clickSquare(Number(square.getAttribute('data-square')));
       });
     }
+    if (canPlay() && state.legal.length === 0) passIfStuck();
   }
 
-  function sameJson(a, b) {
-    return JSON.stringify(a) === JSON.stringify(b);
-  }
-
-  async function submitMove(index) {
-    if (state.busy || state.locked || !state.invitation) return;
-    if (typeof flipsFor !== 'function' || typeof play !== 'function' ||
-        typeof withStep !== 'function' || typeof viewOf !== 'function') {
-      state.message = '规则代码没有加载，不能落子。';
-      state.error = true;
-      render();
-      return;
-    }
-    state.busy = true;
-    state.message = '';
-    state.error = false;
-    render();
-
-    var before = null;
-    var next = null;
-    try {
-      // The plugin's own game state carries the steps log; the card's params
-      // carry the board this page is showing. The step this page resolves its
-      // line from is the card's, not the newest one in the store.
-      before = await cuplivo.store('get', 'game.json');
-      var steps = before && Array.isArray(before.steps) ? before.steps : [];
-      var game = {
-        version: 3,
-        board: state.board.slice(),
-        turn: state.turn,
-        last: state.last,
-        skipped: state.skipped,
-        steps: steps,
-        pendingUser: state.pendingUser
-      };
-      // `play`, `withStep` and `viewOf` belong to the entry, which shares this
-      // document, so the page clicks with the same rule the tool uses instead
-      // of keeping a second copy of it.
-      var moved = play(game, index);
-      if (!moved) {
-        throw new Error('这一步不合法。');
-      }
-      // The user's step has no model line, so its entry stays empty and the
-      // next card shows no quote for it.
-      next = withStep(moved, '', moved.last.move);
-      // The user just played, so the game is waiting for the model again — this
-      // is the other half of A11d's one-move-per-turn.
-      next.pendingUser = false;
-      // Write first, submit second: the page's own state must not move on
-      // without the step it just showed being the one on disk.
-      await cuplivo.store('set', 'game.json', next);
-      var answer = await cuplivo.submit({
-        invitation: state.invitation,
-        result: viewOf(next)
-      });
-      if (answer && answer.accepted && answer.duplicate) {
-        await restore(before, next);
-        state.message = '这一手之前已经交过了，盘面没有写回。';
-        state.error = false;
-        state.busy = false;
-        render();
-        return;
-      }
-      if (!answer || !answer.accepted) {
-        throw new Error('submit was not accepted');
-      }
-      state.board = next.board;
-      state.turn = next.turn;
-      state.over = next.turn === '';
-      state.last = next.last;
-      state.skipped = next.skipped;
-      state.step = viewOf(next).step;
-      state.pendingUser = false;
-      if (typeof answer.invitation === 'string' && answer.invitation) {
-        state.invitation = answer.invitation;
-      }
-      state.locked = true;
-      state.message = '这一手已回到对话，等模型回应；下一步在新卡片里。';
-      state.error = false;
-    } catch (error) {
-      // Only undo our own write: if something else wrote in between, that is
-      // the newer truth and must not be thrown away.
-      if (next) await restore(before, next);
-      var reason = error && error.message ? String(error.message) : String(error);
-      state.message = REASONS[reason] || ('没有写回去：' + reason);
-      state.error = true;
-    }
-    state.busy = false;
-    render();
-  }
-
-  // Put the previous document back, but only while the one on disk is still the
-  // one this page wrote.
   async function restore(before, written) {
     try {
       var now = await cuplivo.store('get', 'game.json');
@@ -303,50 +218,117 @@
       }
     } catch (error) {
       // A store that cannot be read back is the host's to report; the page
-      // still shows why the step was not taken.
+      // still shows why the move was not taken.
     }
   }
 
-  function validBoard(cells) {
-    if (Object.prototype.toString.call(cells) !== '[object Array]' ||
-        cells.length !== 64) {
+  function sameJson(a, b) {
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch (error) {
       return false;
     }
-    for (var i = 0; i < cells.length; i++) {
-      if (cells[i] !== '' && cells[i] !== 'black' && cells[i] !== 'white') {
-        return false;
-      }
-    }
-    return true;
   }
 
-  // One place that turns a result (the first load's params, or a pushed one)
-  // into what the page shows.
-  function applyResult(params, invitation) {
-    var p = params || {};
-    state.board = p.board.slice();
-    state.turn = typeof p.turn === 'string' ? p.turn : '';
-    state.over = p.over === true;
-    state.last = p.last && typeof p.last === 'object' ? p.last : null;
-    state.skipped = p.skipped === true;
-    state.step = typeof p.step === 'number' && isFinite(p.step) ? p.step : null;
-    state.pendingUser = p.pendingUser === true;
-    state.invitation = typeof invitation === 'string' ? invitation : '';
-    state.locked = false;
-    state.busy = false;
+  async function clickSquare(index) {
+    if (!canPlay()) return;
+    var name = nameOf(index);
+    if (state.legal.indexOf(name) < 0) return;
+    state.busy = true;
     state.message = '';
     state.error = false;
-    if (!state.invitation) {
-      // An older card (or a panel opened without a call) has nowhere to send a
-      // step, so it is read-only and says why.
-      state.message = '这张卡片没有可回传的邀请（旧结果），只能看。';
+    render();
+
+    var before = null;
+    var next = null;
+    try {
+      before = await cuplivo.store('get', 'game.json');
+      var game = normalize(before || {});
+      var moved = play(game, index);
+      if (!moved) throw new Error('这一步不合法。');
+      // The user's step carries no line: the words are the model's, and the
+      // card keeps showing the line of the call it is answering.
+      next = withStep(moved, '', name);
+      // Write first, answer second: the page's own state must not move on
+      // without the move being the one on disk.
+      await cuplivo.store('set', 'game.json', documentOf(next));
+      var payload = viewOf(next);
+      payload.step = state.step;
+      payload.move = name;
+      var answer = await cuplivo.reply(payload);
+      if (!answer || !answer.ok) {
+        var reason = (answer && answer.error) || 'submit was not accepted';
+        throw new Error(reason);
+      }
+      state.board = next.board;
+      state.turn = next.turn;
+      state.over = next.turn === '';
+      state.last = next.last;
+      state.skipped = next.skipped;
+      state.legal = state.over ? [] : legalMoves(next.board, next.turn);
+      state.locked = true;
+      state.waiting = false;
+      state.message = '这一手已交回模型，等它接着走。';
+      state.error = false;
+    } catch (error) {
+      // Only undo our own write: if something else wrote in between, that is
+      // the newer truth and must not be thrown away.
+      if (next) await restore(before, documentOf(next));
+      var text = error && error.message ? String(error.message) : String(error);
+      state.message = REASONS[text] || ('没有交回去：' + text);
+      state.error = true;
     }
+    state.busy = false;
+    render();
   }
 
-  // The line is this step's argument. The result names which entry of the
-  // store's log it is (`step`) and does not carry the words; reading that exact
-  // entry — never the newest one — is what makes an older card show the line
-  // that call actually used.
+  // There is no square to click: the user's turn has no legal move. The rules
+  // say the other side continues, so one answer is enough and it says so.
+  async function passIfStuck() {
+    if (state.autoPass || state.locked || state.busy) return;
+    if (!state.waiting || state.turn !== USER || state.over || state.legal.length !== 0) {
+      return;
+    }
+    state.autoPass = true;
+    state.busy = true;
+    state.message = '你无子可落，已跳过。';
+    state.error = false;
+    render();
+    var before = null;
+    var next = null;
+    try {
+      before = await cuplivo.store('get', 'game.json');
+      var game = normalize(before || {});
+      next = passTurn(game);
+      await cuplivo.store('set', 'game.json', documentOf(next));
+      var payload = viewOf(next);
+      payload.step = state.step;
+      payload.pass = true;
+      payload.move = null;
+      var answer = await cuplivo.reply(payload);
+      if (!answer || !answer.ok) {
+        var reason = (answer && answer.error) || 'the pass was not accepted';
+        throw new Error(reason);
+      }
+      state.board = next.board;
+      state.turn = next.turn;
+      state.over = next.turn === '';
+      state.skipped = next.skipped;
+      state.legal = state.over ? [] : legalMoves(next.board, next.turn);
+      state.locked = true;
+      state.waiting = false;
+      state.message = '你无子可落，已跳过；等模型接着走。';
+      state.error = false;
+    } catch (error) {
+      if (next) await restore(before, documentOf(next));
+      var text = error && error.message ? String(error.message) : String(error);
+      state.message = REASONS[text] || ('没有跳过：' + text);
+      state.error = true;
+    }
+    state.busy = false;
+    render();
+  }
+
   async function refreshLine() {
     state.line = '';
     if (state.step === null) return;
@@ -362,29 +344,56 @@
     }
   }
 
-  // A11d: the host pushes the model's next result into the page it already has
-  // open, so the board follows the conversation without a reload. A host that
-  // never calls this — an older build, or a page opened later — still shows the
-  // newest result, because that is what its own card carries.
-  window.cuplivoResult = function (payload) {
+  // One place that turns a tool result (the first load's params, or a pushed
+  // one) into what the page shows.
+  function applyResult(params) {
+    var cells = cellsOf(params && params.board);
+    if (!cells) return false;
+    state.board = cells;
+    state.turn = typeof params.turn === 'string' ? params.turn : '';
+    state.over = params.over === true || state.turn === '';
+    state.last = params.last && typeof params.last === 'object' ? params.last : null;
+    state.skipped = params.skipped === true;
+    state.legal = Array.isArray(params.legal) ? params.legal.slice() : [];
+    state.step = typeof params.step === 'number' && isFinite(params.step) ? params.step : null;
+    state.locked = false;
+    state.busy = false;
+    state.message = '';
+    state.error = false;
+    state.autoPass = false;
+    return true;
+  }
+
+  // The host pushes the model's next result into the page it already has open.
+  // The context is re-read because it is the host that knows whether a call is
+  // waiting on this page — that is what decides whether the board is playable.
+  window.cuplivoResult = async function (payload) {
     var p = payload || {};
-    var params = p.params || {};
-    if (!validBoard(params.board)) return;
-    applyResult(params, p.invitation);
-    refreshLine().then(render, render);
+    if (!applyResult(p.params)) return;
+    try {
+      var ctx = await cuplivo.context();
+      state.waiting = ctx && ctx.waiting === true;
+    } catch (error) {
+      state.waiting = false;
+    }
+    await refreshLine();
+    render();
   };
 
   (async function () {
     await cuplivo.ready;
     var ctx = await cuplivo.context();
-    var params = (ctx && ctx.params) || {};
-    if (!validBoard(params.board)) {
+    if (!applyResult(ctx.params)) {
       document.getElementById('waiting').textContent =
-        '这次工具结果里没有可显示的棋盘。';
+        '这次工具结果里没有可显示的棋盘（需要 8 行 × 8 个 . B W）。';
       return;
     }
-    applyResult(params, ctx.invitation);
+    state.waiting = ctx && ctx.waiting === true;
     await refreshLine();
+    if (!state.waiting && state.turn === USER && !state.over) {
+      state.message = '模型没有在等这一手：棋盘只能看。';
+      state.error = false;
+    }
     render();
   })().catch(function (error) {
     var el = document.getElementById('waiting');

@@ -147,7 +147,7 @@ class PluginProvider extends ChangeNotifier {
     if (directory == null) {
       throw StateError('PluginProvider is not prepared yet');
     }
-    return _catalog ??= PluginCatalog(directory: directory);
+    return _catalog ??= PluginCatalog(directory: directory, assets: _assets);
   }
 
   PluginWebClient? get client => _client;
@@ -560,9 +560,11 @@ class PluginProvider extends ChangeNotifier {
       for (final entry in entries) {
         final bundled = builtins.where((m) => m.id == entry.id).firstOrNull;
         final version = await catalog.installedVersion(entry.id);
-        final update = _isNewer(bundled?.version, version)
-            ? bundled!.version
-            : null;
+        final update = await _updateVersionFor(
+          id: entry.id,
+          bundled: bundled,
+          version: version,
+        );
         installedList.add(
           PluginSummary.fromEntry(
             entry,
@@ -667,6 +669,31 @@ class PluginProvider extends ChangeNotifier {
       name: manifest.displayName(locale),
       description: manifest.displayDescription(locale),
     );
+  }
+
+  /// The version to offer as an update, or null when there is nothing to do.
+  ///
+  /// Two questions, one answer. Is the package's version newer — and does the
+  /// package still ship the files this device has? The second is the one that
+  /// catches a sample edited without a version bump: the case where both sides
+  /// read `0.3.0`, the app concluded "already latest", and a machine kept running
+  /// the old `main.js` forever (round A11d's `pendingUser` never arrived). It
+  /// compares the package's tree hash with what is on disk, so an untouched
+  /// plugin never offers anything, and an edited copy offers the package back —
+  /// through the existing all-or-nothing update, which moves the user's files to
+  /// `.trash` instead of overwriting them silently.
+  Future<String?> _updateVersionFor({
+    required String id,
+    required PluginManifest? bundled,
+    required String? version,
+  }) async {
+    if (bundled == null) return null;
+    if (_isNewer(bundled.version, version)) return bundled.version;
+    final packaged = await catalog.builtinCodeHash(id);
+    if (packaged == null) return null;
+    final onDisk = await catalog.installedCodeHash(id);
+    if (onDisk == null) return null;
+    return packaged == onDisk ? null : bundled.version;
   }
 
   /// True when [available] is a strictly newer version than [installed].

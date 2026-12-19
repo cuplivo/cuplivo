@@ -23,6 +23,7 @@ class PluginInstallRecord {
     required this.version,
     required this.installedAt,
     required this.codeHash,
+    this.bundledCodeHash,
   });
 
   /// Where the bytes came from: `builtin`, `folder`, `zip` or `github`.
@@ -35,6 +36,17 @@ class PluginInstallRecord {
   /// Hash of the code files as written — the baseline an update compares to.
   final String codeHash;
 
+  /// For a bundled sample: the hash of the files the **package** shipped when
+  /// this install happened.
+  ///
+  /// [codeHash] answers "did the user edit this copy"; this one answers "has the
+  /// package changed since". They differ only for a sample whose author edited
+  /// it without bumping the version — the case that left a device running the
+  /// old `main.js` forever because both sides read `0.3.0`. Null for a plugin
+  /// that did not come from the package (a folder, a zip, a GitHub import), and
+  /// null on a record written before this field existed.
+  final String? bundledCodeHash;
+
   static const String fileName = '.install.json';
 
   Map<String, Object?> toJson() => {
@@ -42,6 +54,7 @@ class PluginInstallRecord {
     'version': version,
     'installedAt': installedAt.toUtc().toIso8601String(),
     'codeHash': codeHash,
+    if (bundledCodeHash != null) 'bundledCodeHash': bundledCodeHash,
   };
 
   static PluginInstallRecord? fromJson(Object? raw) {
@@ -53,6 +66,7 @@ class PluginInstallRecord {
     if (source is! String || version is! String || codeHash is! String) {
       return null;
     }
+    final bundledCodeHash = raw['bundledCodeHash'];
     return PluginInstallRecord(
       source: source,
       version: version,
@@ -60,6 +74,9 @@ class PluginInstallRecord {
           DateTime.tryParse(installedAt is String ? installedAt : '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       codeHash: codeHash,
+      bundledCodeHash: bundledCodeHash is String && bundledCodeHash.isNotEmpty
+          ? bundledCodeHash
+          : null,
     );
   }
 
@@ -86,7 +103,7 @@ class PluginInstallRecord {
   /// the same shape so a person reading two hashes sees the same rule.
   static Future<String?> codeHashOf(Directory pluginDir) async {
     if (!await pluginDir.exists()) return null;
-    final digests = <String>[];
+    final files = <String, List<int>>{};
     await for (final entity in pluginDir.list(
       recursive: true,
       followLinks: false,
@@ -96,10 +113,23 @@ class PluginInstallRecord {
         p.split(p.relative(entity.path, from: pluginDir.path)),
       );
       if (_isUserData(relative)) continue;
-      digests.add(
-        '$relative\u0000${sha256.convert(await entity.readAsBytes())}',
-      );
+      files[relative] = await entity.readAsBytes();
     }
+    return hashTree(files);
+  }
+
+  /// The same hash over files this device never wrote: a bundled sample's assets,
+  /// before they are installed.
+  ///
+  /// One rule for both sides is what makes the two numbers comparable — a
+  /// package hash computed differently from an installed-folder hash would
+  /// report an update on every untouched plugin.
+  static String? hashTree(Map<String, List<int>> files) {
+    if (files.isEmpty) return null;
+    final digests = <String>[
+      for (final entry in files.entries)
+        '${entry.key}\u0000${sha256.convert(entry.value)}',
+    ];
     if (digests.isEmpty) return null;
     digests.sort();
     return sha256.convert(utf8.encode(digests.join('\n'))).toString();

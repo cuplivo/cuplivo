@@ -51,11 +51,12 @@ Coming from DeepSeek, ChatBox or another client? Cuplivo and Kelivo share the sa
 1. 🔄️ **Data sync** — syncing Kelivo data between devices means uploading and re-downloading 100 MB+ archives over WebDAV/S3, burning bandwidth and time, then restarting afterwards. In Cuplivo you pair the two devices once and data syncs more or less seamlessly.
 2. 💌 **Letters from them** — only you can start a conversation, or a scheduled task has to be set up by hand? Letters from them lets the AI decide when to write to you. (Best on Windows and Android; needs system-level keep-alive and background-start configuration; not supported on HarmonyOS; may cost about 30% more model calls.)
 3. 💬 **Multi-assistant group chat** — put several assistants in one group and let them reason and use their own tools with each other.
-4. 🗑️ **Recycle bin** — deleted the wrong thing? Had another device's settings change overwrite yours through sync? The recycle bin can bring them back.
-5. 📄 **Export a conversation to PDF** — balancing readability against file size.
-6. 🖼️ **A dedicated Markdown preview and render view** — reusing Kelivo's file rendering and image export.
-7. 🐋 **Remote DeepSeek Control** — install the matching plugin on the DSH running on your computer and drive it remotely.
-8. ↩️ **Everything in Kelivo v1.3.10** — we keep building on that baseline, so nothing that was there is lost.
+4. 🧩 **Plugins** — still experimental: plug in your own tools and pages, no Linux sandbox needed.
+5. 🗑️ **Recycle bin** — deleted the wrong thing? Had another device's settings change overwrite yours through sync? The recycle bin can bring them back.
+6. 📄 **Export a conversation to PDF** — balancing readability against file size.
+7. 🖼️ **A dedicated Markdown preview and render view** — reusing Kelivo's file rendering and image export.
+8. 🐋 **Remote DeepSeek Control** — install the matching plugin on the DSH running on your computer and drive it remotely.
+9. ↩️ **Everything in Kelivo v1.3.10** — we keep building on that baseline, so nothing that was there is lost.
 
 ## 💖 Sponsors
 

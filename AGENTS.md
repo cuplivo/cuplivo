@@ -11,6 +11,7 @@ Cuplivo is a cross-platform LLM chat client built with Flutter, targeting iOS, A
 - **State management**: Provider (`lib/core/providers/`).
 - **Database**: Drift (`lib/core/database/`). Schema versions tracked in `drift_schemas/`.
 - **Localization**: ARB-based (`lib/l10n/`), English template (`app_en.arb`). Run `flutter gen-l10n` after editing ARB files and commit the generated output exactly as it is written — the generator formats its own files, so never hand-edit or reformat them. CI regenerates and compares (`pr-check.yml`), and a generated file that was reformatted outside the package (e.g. a copy under the system temp directory, where the package's language version does not apply) fails that comparison.
+- **Plugins**: a plugin is a folder of data, not Dart — `<appData>/plugins/<id>/` (`plugin.json` plus JavaScript, optionally `ui/index.html`) runs in the repository's own `flutter_inappwebview`. The feature lives in `lib/features/plugins/` (list, detail, pages, creator) and the host in `lib/core/services/plugins/` (manifest, capability gate, runtime pool, directory sync). `CONTEXT.md` → Plugins is the vocabulary; the rules below are the ones that bite.
 
 ## Data, versions and generated files
 
@@ -397,6 +398,49 @@ business-face row (`MessageFavoriteSyncStore`), not a conversation document and
 not a `BusinessEntityKind`: an absent peer row is an `iDelete`, and the bin
 never receives one. `MessageFavoritesProvider` sweeps what is left at startup,
 and the list query joins `message_rows` so an orphan is never shown.
+
+## Plugins
+
+Installing or updating a plugin never rebuilds the app, so **no plugin id may be
+hard-coded in `lib/`** — the samples are assets, and everything a plugin ships is
+data under `<appData>/plugins/<id>/`.
+
+- **A bundled sample is listed twice.** `assets/plugins/builtin/<id>/` must
+  appear in `pubspec.yaml` (Flutter lists a directory, it does not recurse) and
+  in `builtin/index.json`; `plugin_builtin_samples_test` fails when the pair
+  disagrees, so a new sample is one directory plus two entries, never one.
+- **Host calls have one choke point.** The 17 names in `PluginCapabilities` are
+  granted once at install and checked in `PluginCapabilityGate.operations`; a
+  new bridge call is a row there, never a branch in a caller, and the page's CSP
+  mirrors the grant (no `http` means `connect-src 'none'`).
+- **A plugin names a purpose, not a model.** It asks by `llm.roles` and the host
+  resolves the role; `<appData>/plugin-models.json` is deliberately outside
+  `BusinessKeyRegistry` and outside `<plugin>/data/` — device-local, never
+  synced, never archived. Do not "fix" it into a preference key.
+- **Tool ids are `plg__<id>__<tool>`** (`pluginFunctionName`). Assistant settings
+  enables them per assistant, `plugin_tool_approval_v1` records approval per
+  tool, and every path that writes an assistant payload for a Kelivo target
+  strips them by `pluginToolPrefix` — a surviving id would name a row the
+  archive deliberately did not ship.
+- **Two carriers, two answers.** The folder (code and `data/`) rides sync as a
+  `plugin-dir` blob under protocol 15 unless the plugin is held local-only, while
+  a backup archive carries neither; a Kelivo-target archive also drops the plugin
+  row and folder, recorded as `plugins_v1` in `unreadableKindDispositions`.
+- **An update may delete only the package's own copy.** `<plugin>/.install.json`
+  answers "did the user edit this?"; a folder import, a hand-copied folder or a
+  record from before the field existed is staged into `<plugins>/.trash/`
+  instead, and only the newest five runs per id are kept.
+- **One list body, several mounts.** `PluginListView` is what both the mobile
+  settings page and the desktop settings pane mount. A plugin's own page is
+  painted in a panel on desktop (the side panel's tab, or the settings pane) and
+  pushed as a route on a phone; a panel never reloads a document it already
+  holds.
+- **Bundled JavaScript is tested outside `flutter test`.** `pr-check.yml` runs
+  `node tool/plugins/othello_rules_test.mjs` and
+  `node tool/plugins/othello_page_test.mjs` against the shipped sample; run them
+  after touching `assets/plugins/builtin/cpl-othello/`.
+- **Android, iOS, macOS and Windows only.** A plugin page needs an embedded
+  browser; a Linux build says so instead of offering the list.
 
 ## App control
 

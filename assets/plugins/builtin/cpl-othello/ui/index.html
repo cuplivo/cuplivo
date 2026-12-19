@@ -114,6 +114,7 @@
     legal: [],
     step: null,
     moves: 0,
+    conversationId: '',
     line: '',
     waiting: false,
     busy: false,
@@ -146,6 +147,13 @@
 
   function nameOf(index) {
     return FILES.charAt(index % 8) + String(Math.floor(index / 8) + 1);
+  }
+
+  // The tool and the page must agree on the file: `gameKey` is the entry's, and
+  // the entry is inlined into this document, so there is one implementation of
+  // the name (round A11k's sixth device run: one game.json for every chat).
+  function storeKey() {
+    return gameKey(state.conversationId);
   }
 
   function reducedMotion() {
@@ -296,9 +304,9 @@
 
   async function restore(before, written) {
     try {
-      var now = await cuplivo.store('get', 'game.json');
+      var now = await cuplivo.store('get', storeKey());
       if (before && sameJson(now, written)) {
-        await cuplivo.store('set', 'game.json', before);
+        await cuplivo.store('set', storeKey(), before);
       }
     } catch (error) {
       // A store that cannot be read back is the host's to report; the page
@@ -346,7 +354,7 @@
     var before = null;
     var next = null;
     try {
-      before = await cuplivo.store('get', 'game.json');
+      before = await cuplivo.store('get', storeKey());
       var game = normalize(before || {});
       var moved = play(game, index);
       if (!moved) throw new Error('这一步不合法。');
@@ -356,7 +364,7 @@
       next = moved;
       // Write first, answer second: the page's own state must not move on
       // without the move being the one on disk.
-      await cuplivo.store('set', 'game.json', documentOf(next));
+      await cuplivo.store('set', storeKey(), documentOf(next));
       var payload = viewOf(next);
       payload.step = state.step;
       payload.move = name;
@@ -393,10 +401,10 @@
     var before = null;
     var next = null;
     try {
-      before = await cuplivo.store('get', 'game.json');
+      before = await cuplivo.store('get', storeKey());
       var game = normalize(before || {});
       next = passTurn(game);
-      await cuplivo.store('set', 'game.json', documentOf(next));
+      await cuplivo.store('set', storeKey(), documentOf(next));
       var payload = viewOf(next);
       payload.step = state.step;
       payload.pass = true;
@@ -421,7 +429,7 @@
     state.line = '';
     if (state.step === null) return;
     try {
-      var game = await cuplivo.store('get', 'game.json');
+      var game = await cuplivo.store('get', storeKey());
       var steps = game && game.steps;
       if (steps && state.step >= 0 && state.step < steps.length &&
           steps[state.step] && typeof steps[state.step].line === 'string') {
@@ -467,6 +475,8 @@
     if (!applyResult(p.params)) return;
     try {
       var ctx = await cuplivo.context();
+      state.conversationId =
+        ctx && typeof ctx.conversationId === 'string' ? ctx.conversationId : '';
       state.waiting = ctx && ctx.waiting === true;
     } catch (error) {
       state.waiting = false;
@@ -487,6 +497,8 @@
       el.waiting.textContent = '还没有棋盘，等模型先走一手。';
       return;
     }
+    state.conversationId =
+      ctx && typeof ctx.conversationId === 'string' ? ctx.conversationId : '';
     state.waiting = ctx && ctx.waiting === true;
     await refreshLine();
     if (!state.waiting && state.turn === USER && !state.over) {

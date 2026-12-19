@@ -288,6 +288,16 @@ class ToolHandlerService {
     });
   }
 
+  /// The app's language, for anything the host hands to a page or a tool. A
+  /// surface without a localization scope (a headless run) gets `en`.
+  String _localeTag() {
+    try {
+      return Localizations.localeOf(contextProvider).toLanguageTag();
+    } catch (_) {
+      return 'en';
+    }
+  }
+
   /// Waits for the page a `wait: "user"` tool opened (round A11g).
   ///
   /// [params] is the handler's successful first call: it becomes the page's
@@ -325,12 +335,7 @@ class ToolHandlerService {
     } catch (_) {
       chat = null;
     }
-    String locale = 'en';
-    try {
-      locale = Localizations.localeOf(contextProvider).toLanguageTag();
-    } catch (_) {
-      // A surface without a localization scope still gets an honest default.
-    }
+    final locale = _localeTag();
     final pageContext = PluginPageContext(
       conversationId: conversation,
       conversationTitle: chat?.getConversation(conversation)?.title ?? '',
@@ -1007,6 +1012,15 @@ class ToolHandlerService {
                 match.summary.id,
                 match.tool.name,
                 args,
+                // The facts only the host knows about this call. A plugin's
+                // data store is per plugin, so per-conversation state (a game,
+                // a checklist) needs the conversation id here — otherwise every
+                // conversation shares one file (round A11k's sixth device run).
+                context: <String, Object?>{
+                  'conversationId': conversationId ?? '',
+                  'callId': toolCallId ?? '',
+                  'locale': _localeTag(),
+                },
               );
               // Round A11g: a tool that declares `wait: "user"` does not return
               // yet. The snapshot above is the page's opening state, not the

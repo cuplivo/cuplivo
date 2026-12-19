@@ -649,3 +649,10 @@ Hello from a plugin · drawn 2 times
   没用的进程」的对价。
 - 落地：见 `plugin_pages.dart` 与 `plugin_pages_test.dart`（十个用例：四条出口、两向引用、删会话、孤儿断言、
   真实 client 上的进出池）。
+- **第六次验收又补一刀（0.4.4）**：页面身份早就是「会话 + 插件」（A11d），可**插件自己的数据**还停在
+  「全局一份」——`game.json` 是每插件一个文件，于是上一个对话下到 `turn === ''`，新对话开局就被
+  「这一局已经结束了」。修法两层：
+  1. 宿主把这次调用知道的事实交给工具：`window.cuplivoTool(name, args, ctx)`，`ctx = {conversationId, callId, locale}`，
+     无会话时 `conversationId` 为 `''`；
+  2. 样例按会话存：`games/<conversationId>.json`（空 id 用 `games/default.json`），名字只在一个
+     `gameKey()` 里生成——页面与工具都调它（入口被内联进文档），所以两边不可能漂成两个文件。

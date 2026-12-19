@@ -5,6 +5,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_capability_gate.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_data_store.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_bridge.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_sandbox.dart';
 import 'package:flutter/services.dart';
@@ -305,5 +306,71 @@ void main() {
     await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
     expect(await view.callFromPage('not a message'), isNull);
     expect(await view.callFromPage(<String, Object?>{'kind': 'call'}), isNull);
+  });
+
+  test('the tool script carries the host context, empty when there is none', () {
+    // The third argument is how a plugin learns which conversation it is in: its
+    // store is per plugin, so per-conversation state needs the id here (round
+    // A11k's sixth device run: one finished game answered in every chat).
+    final withContext = invokeToolScript(
+      token: 't',
+      name: 'wait',
+      args: const <String, Object?>{'line': 'hi'},
+      context: const <String, Object?>{
+        'conversationId': 'conv-7',
+        'callId': 'call-1',
+        'locale': 'zh-CN',
+      },
+    );
+    expect(withContext, contains('"conversationId":"conv-7"'));
+    expect(withContext, contains('"callId":"call-1"'));
+    expect(withContext, contains('handler(name, args, ctx)'));
+
+    final without = invokeToolScript(
+      token: 't',
+      name: 'wait',
+      args: const <String, Object?>{},
+    );
+    expect(without, contains('ctx = {}'));
+  });
+
+  test('invokeTool passes the conversation through to the page', () async {
+    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    String? script;
+    view.onEvaluate = (ran) {
+      if (!ran.contains('cuplivoTool')) return;
+      script = ran;
+      final token = RegExp(r'var token = "([^"]+)"').firstMatch(ran)!.group(1)!;
+      unawaited(
+        view.callFromPage(<String, Object?>{
+          'kind': 'call',
+          'op': 'tool.reply',
+          'payload': <String, Object?>{
+            'token': token,
+            // What `invokeToolScript` posts back: the handler's answer wrapped
+            // in the runtime's own envelope.
+            'payload': <String, Object?>{
+              'ok': true,
+              'value': <String, Object?>{'ok': true, 'board': <String>[]},
+            },
+          },
+        }),
+      );
+    };
+
+    final result = await runtime.invokeTool(
+      'wait',
+      const <String, Object?>{'line': 'hi'},
+      context: const <String, Object?>{
+        'conversationId': 'conv-9',
+        'callId': 'call-3',
+        'locale': 'en',
+      },
+    );
+
+    expect(result['ok'], isTrue);
+    expect(script, isNotNull);
+    expect(script, contains('"conversationId":"conv-9"'));
+    expect(script, contains('"callId":"call-3"'));
   });
 }

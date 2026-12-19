@@ -121,8 +121,9 @@ class PluginWebRuntime implements DisposableRuntime {
   /// non-object return is an error the model can read, never an empty object.
   Future<Map<String, Object?>> invokeTool(
     String name,
-    Map<String, Object?> args,
-  ) async {
+    Map<String, Object?> args, {
+    Map<String, Object?> context = const <String, Object?>{},
+  }) async {
     final token = 'tool-${_nextTool++}';
     final completer = Completer<Map<String, Object?>>();
     _tools[token] = completer;
@@ -130,7 +131,12 @@ class PluginWebRuntime implements DisposableRuntime {
       await view.ready;
       try {
         await view.evaluate(
-          invokeToolScript(token: token, name: name, args: args),
+          invokeToolScript(
+            token: token,
+            name: name,
+            args: args,
+            context: context,
+          ),
         );
       } catch (error) {
         throw PluginHostException(

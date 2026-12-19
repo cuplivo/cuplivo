@@ -269,7 +269,10 @@ function mount({
   replyAnswer,
   reducedMotion = false,
 } = {}) {
-  const files = new Map([['game.json', JSON.parse(JSON.stringify(game))]]);
+  // One file per conversation, named by the entry's own `gameKey`: the page and
+  // the tool must agree on it (round A11k's sixth device run).
+  const fileKey = 'games/conv-1.json';
+  const files = new Map([[fileKey, JSON.parse(JSON.stringify(game))]]);
   const replies = [];
   const logs = [];
   let waiting = true;
@@ -376,6 +379,7 @@ function mount({
     element,
     board,
     squares,
+    fileKey,
     html: () => element('foot').textContent,
     waitingText: () => element('waiting').textContent,
     pieces: () => board.querySelectorAll('.piece'),
@@ -456,12 +460,24 @@ async function settle(page, predicate) {
   await settle(page, () => page.text('note').length > 0);
 
   assert.strictEqual(page.replies.length, 1, 'exactly one answer per move');
+
+  // The page wrote the conversation's file, and it is the one the tool side
+  // names: a plugin's store is per plugin, so the conversation has to be in the
+  // name or two chats share one game.
+  assert.strictEqual(
+    page.context.gameKey('conv-1'),
+    page.fileKey,
+    'the page and the tool compute the same file',
+  );
+  assert.ok(page.files.has(page.fileKey), 'the move was written to ' + page.fileKey);
+  assert.ok(!page.files.has('game.json'), 'nothing writes the shared file any more');
+
   const answer = page.replies[0].payload;
   assert.strictEqual(answer.move, 'c3');
   assert.strictEqual(answer.step, 1, 'the answer keeps the step of the call it answers');
   assert.strictEqual(answer.board.length, 8, 'the answer carries eight rows');
   assert.strictEqual(answer.turn, 'black', 'the model moves next');
-  assert.strictEqual(page.files.get('game.json').turn, 'black');
+  assert.strictEqual(page.files.get(page.fileKey).turn, 'black');
 
   // This is the defect of the third device run: the answer was accepted, so the
   // page must not paint it as a failure.
@@ -575,7 +591,7 @@ async function settle(page, predicate) {
   await settle(page, () => page.text('note').includes('这一手已经交过了'));
 
   assert.deepStrictEqual(
-    page.files.get('game.json'),
+    page.files.get(page.fileKey),
     JSON.parse(JSON.stringify(OPENING_GAME)),
     'a refused move leaves game.json as it was',
   );
@@ -617,7 +633,7 @@ async function settle(page, predicate) {
   await settle(page, () => page.element('settle').hidden === false);
 
   // The card appears from the move itself — no host push afterwards.
-  const stored = page.files.get('game.json');
+  const stored = page.files.get(page.fileKey);
   const flat = stored.board.join('');
   const black = (flat.match(/B/g) || []).length;
   const white = (flat.match(/W/g) || []).length;

@@ -1,14 +1,16 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../skills/skill_body_policy.dart';
 import 'sync_limits.dart';
 import 'sync_models.dart';
+import 'workspace_path_key.dart';
 
 /// The content index of one managed workspace: every file that rides, as
-/// relative path → (size, mtime).
+/// canonical path key → (size, mtime), with the on-disk spelling beside it.
 ///
 /// Deliberately stat-only. A workspace can hold gigabytes, and sync has to
 /// answer "did anything change here?" without reading a byte: the size and the
@@ -20,14 +22,29 @@ import 'sync_models.dart';
 class WorkspaceContentIndex {
   const WorkspaceContentIndex(
     this.files, {
+    this.paths = const {},
     required this.totalBytes,
     this.truncated = false,
     this.incomplete = false,
   });
 
-  /// Relative path (posix separators, always) → version stamp. Empty for a
-  /// workspace that holds nothing that rides.
+  /// Canonical path key ([workspacePathKey]) → version stamp, posix separators
+  /// throughout. Empty for a workspace that holds nothing that rides.
+  ///
+  /// Keyed by the fold rather than by the spelling on disk because the same
+  /// file can be advertised to the peer under either spelling: `bank/c001.md`
+  /// here and `bank/C001.md` there are one plan, not two (#1161). Nothing that
+  /// touches the disk may use this key as a path — [paths] holds the spelling
+  /// that names the real file.
   final Map<String, WorkspaceFileStamp> files;
+
+  /// Canonical path key → the spelling the file actually has on this disk.
+  ///
+  /// The wire keeps casing (`tablesOf` advertises the file under this spelling,
+  /// and a request names the peer's real file), while the plan and the ledger
+  /// stay on [files]' keys. A hand-built index that has no spellings (a test's
+  /// empty one) falls back to the key itself.
+  final Map<String, String> paths;
 
   /// Sum of the indexed files' sizes. A lower bound when [truncated].
   final int totalBytes;
@@ -38,8 +55,9 @@ class WorkspaceContentIndex {
   final bool truncated;
 
   /// Something under the root could not be read (a directory that refused to
-  /// list, a file that refused to stat), so this index is a *subset* of what
-  /// the workspace holds.
+  /// list, a file that refused to stat), or two of its paths fold to one key
+  /// (a genuinely case-sensitive tree holding both `A.md` and `a.md`), so this
+  /// index is not a table the peer may act on.
   ///
   /// An incomplete index must never be shared, and that is a data-safety rule
   /// rather than a courtesy: a table missing a file says "I do not have this",
@@ -47,7 +65,9 @@ class WorkspaceContentIndex {
   /// could not be read is indistinguishable from a deleted one in a table, so
   /// the whole workspace sits this session out — nothing is deleted on either
   /// side, and the next session (with the directory readable again) resumes
-  /// normal service.
+  /// normal service. A key collision is the same refusal for the same reason:
+  /// advertising one of the two spellings tells the peer the other was deleted,
+  /// and advertising both is a table one end cannot resolve to one file.
   final bool incomplete;
 
   bool get isEmpty => files.isEmpty;
@@ -174,6 +194,7 @@ WorkspaceContentIndex indexWorkspaceContentSync(
   int maxFiles = kMaxWorkspaceFiles,
 }) {
   final files = <String, WorkspaceFileStamp>{};
+  final paths = <String, String>{};
   var totalBytes = 0;
   var incomplete = false;
   final stack = <String>[rootPath];
@@ -211,14 +232,30 @@ WorkspaceContentIndex indexWorkspaceContentSync(
         continue;
       }
       final rel = p.relative(entity.path, from: rootPath).replaceAll('\\', '/');
-      files[rel] = WorkspaceFileStamp(
+      final key = workspacePathKey(rel);
+      final prior = paths[key];
+      if (prior != null && prior != rel) {
+        // Two real paths in one tree that a case-insensitive volume would call
+        // one file. There is no correct table to advertise — see
+        // [WorkspaceContentIndex.incomplete] — so the root sits the session out
+        // and the collision is named for the log.
+        incomplete = true;
+        debugPrint(
+          'sync workspace: "$prior" and "$rel" are one path key on a '
+          'case-insensitive filesystem; not sharing $rootPath this session',
+        );
+        continue;
+      }
+      files[key] = WorkspaceFileStamp(
         size: stat.size,
         mtimeMs: stat.modified.millisecondsSinceEpoch,
       );
+      paths[key] = rel;
       totalBytes += stat.size;
       if (files.length > maxFiles) {
         return WorkspaceContentIndex(
           files,
+          paths: paths,
           totalBytes: totalBytes,
           truncated: true,
           incomplete: incomplete,
@@ -228,6 +265,7 @@ WorkspaceContentIndex indexWorkspaceContentSync(
   }
   return WorkspaceContentIndex(
     files,
+    paths: paths,
     totalBytes: totalBytes,
     incomplete: incomplete,
   );

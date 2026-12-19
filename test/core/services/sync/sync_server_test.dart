@@ -483,17 +483,19 @@ class _RecordingHandler implements SyncServerHandler {
   }) async => null;
 
   @override
-  Future<File?> handleFetchWorkspaceFile(
+  Future<File?> handleFetchFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required SyncAdmission admission,
   }) async => null;
 
   @override
-  Future<bool> handlePutWorkspaceFile(
+  Future<bool> handlePutFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required int size,
     required Stream<List<int>> body,

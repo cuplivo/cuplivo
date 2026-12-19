@@ -21695,6 +21695,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => 'Workspace file';
 
   @override
+  String get recycleBinKindSessionOutput => 'Conversation output';
+
+  @override
   String get recycleBinKindConfig => 'Configuration';
 
   @override
@@ -22159,6 +22162,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '$count workspace folders kept (switch off)';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count session output files';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count session output files could not be applied';
   }
 
   @override

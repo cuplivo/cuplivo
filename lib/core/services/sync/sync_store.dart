@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../storage/private_file_modes.dart';
 import 'sync_identity.dart';
 import 'sync_models.dart';
 import 'sync_transport.dart';
@@ -28,10 +29,54 @@ class SyncStore {
   Directory get _checkpointsDir =>
       Directory('${root.path}${Platform.pathSeparator}checkpoints');
 
+  /// Creates the tree this store owns and makes it private.
+  ///
+  /// Every path under [root] holds device-local state, and the peer records
+  /// hold the bearer secret that authenticates the pairing: 0700 directories
+  /// and 0600 files, on POSIX, with Windows inheriting the Application Support
+  /// ACL (see [PrivateFileModes]).
+  ///
+  /// The repair is part of the start, not a one-off migration: a tree an
+  /// earlier build wrote is 0755/0644, and those files stay readable until
+  /// something rewrites them. One walk of this small tree is cheaper than that
+  /// window, and it also covers the identity files this store does not own.
+  ///
+  /// The modes are best effort and the creation is not: a sync directory on a
+  /// root-owned, CIFS or exFAT volume can refuse `chmod` while being perfectly
+  /// writable, and a standing write that threw there would disable sync instead
+  /// of narrowing one exposure. A directory that cannot be *created* still
+  /// throws, because sync genuinely cannot work without it.
   Future<void> ensureDirectories() async {
+    await PrivateFileModes.tryEnsurePrivateDirectory(root.path);
     await _peersDir.create(recursive: true);
     await _checkpointsDir.create(recursive: true);
     await _blobCacheDir.create(recursive: true);
+    await _repairFileModes();
+  }
+
+  /// Makes every existing directory 0700 and every file 0600, best effort.
+  ///
+  /// A path that cannot be restricted — a read-only mount, a filesystem without
+  /// POSIX modes, a file held open by another process — is logged at debug and
+  /// left alone: refusing to start sync because a mode repair failed would
+  /// trade a local-read exposure for a disabled feature.
+  Future<void> _repairFileModes() async {
+    try {
+      await for (final entity in root.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (entity is Directory) {
+          await PrivateFileModes.tryRestrictDirectory(entity);
+        } else if (entity is File) {
+          await PrivateFileModes.tryRestrictFile(entity);
+        }
+      }
+    } on FileSystemException catch (error) {
+      debugPrint(
+        'sync store: could not repair file modes: ${error.runtimeType}',
+      );
+    }
   }
 
   // ---- blob transfer scratch space ----
@@ -281,6 +326,14 @@ class SyncStore {
     try {
       await file.parent.create(recursive: true);
       await temp.writeAsBytes(bytes, flush: true);
+      // Before the rename, never after: the record's final name must not exist
+      // at the mode a plain write leaves. Best effort, deliberately: a volume
+      // that refuses chmod (a root-owned tree, CIFS, exFAT) must still get its
+      // peer record and checkpoint written, or one narrowed exposure would
+      // become a sync that cannot keep state at all. A write whose tree vanished
+      // under it is still the dropped write below — the refusal is logged and
+      // the rename then answers [PathNotFoundException].
+      await PrivateFileModes.tryRestrictFile(temp);
       try {
         await temp.rename(file.path);
       } on PathNotFoundException {

@@ -12,15 +12,16 @@ import '../../../utils/app_directories.dart';
 /// Small row sets (`businessEntity`, `preference`) keep their tables inside
 /// `entry.json` itself, so a losing settings row or memory entry is exactly one
 /// file. The three shapes that can be large travel beside it: a conversation
-/// subtree as `body.json`, a workspace file's bytes as `body`, and a skill's
-/// whole directory as `body.d` — the last two *moved*, never re-encoded, because
-/// a rename keeps the bytes, the mtimes and the tree in O(1) where a copy is
-/// O(size).
+/// subtree as `body.json`, a workspace file's or a conversation output's bytes as
+/// `body`, and a skill's whole directory as `body.d` — the last two *moved*,
+/// never re-encoded, because a rename keeps the bytes, the mtimes and the tree in
+/// O(1) where a copy is O(size).
 enum RecycleEntryType {
   conversation('conversation'),
   businessEntity('businessEntity'),
   preference('preference'),
   workspaceFile('workspaceFile'),
+  sessionOutput('sessionOutput'),
   skillBody('skillBody');
 
   const RecycleEntryType(this.wire);
@@ -29,7 +30,8 @@ enum RecycleEntryType {
 
   RecycleBodyKind get bodyKind => switch (this) {
     RecycleEntryType.conversation => RecycleBodyKind.jsonFile,
-    RecycleEntryType.workspaceFile => RecycleBodyKind.byteFile,
+    RecycleEntryType.workspaceFile ||
+    RecycleEntryType.sessionOutput => RecycleBodyKind.byteFile,
     RecycleEntryType.skillBody => RecycleBodyKind.directory,
     RecycleEntryType.businessEntity ||
     RecycleEntryType.preference => RecycleBodyKind.inline,
@@ -159,6 +161,7 @@ class RecycleEntry {
     required this.bodyKind,
     this.kindWire,
     this.workspaceId,
+    this.sessionId,
     this.relPath,
     this.mtimeMs,
     this.group,
@@ -171,8 +174,9 @@ class RecycleEntry {
   final RecycleReason reason;
 
   /// Identity inside [type]: a conversation id, entity id, preference key, or
-  /// `workspaceId\u0000relPath`. Restoring one entry retires every entry that
-  /// shares it, so a repeated delete cannot leave two live rows competing.
+  /// `ownerId\u0000relPath` — a workspace's id or a file session's id followed by
+  /// the file's path inside that root. Restoring one entry retires every entry
+  /// that shares it, so a repeated delete cannot leave two live rows competing.
   final String key;
   final String title;
   final DateTime deletedAt;
@@ -185,6 +189,13 @@ class RecycleEntry {
 
   /// Workspace file entries only.
   final String? workspaceId;
+
+  /// Session-output entries only: the file session — a conversation id, which is
+  /// the parent's id for a subagent that shares its parent's files — whose
+  /// `outputs/` held the file.
+  final String? sessionId;
+
+  /// Byte-file entries only: the file's path inside its root.
   final String? relPath;
   final int? mtimeMs;
 
@@ -227,6 +238,9 @@ class RecycleEntry {
       workspaceId: decoded['workspaceId'] is String
           ? decoded['workspaceId'] as String
           : null,
+      sessionId: decoded['sessionId'] is String
+          ? decoded['sessionId'] as String
+          : null,
       relPath: decoded['relPath'] is String
           ? decoded['relPath'] as String
           : null,
@@ -254,9 +268,9 @@ class RecycleEntry {
 /// * **Uncompressed and self-describing.** An entry is a directory holding an
 ///   `entry.json`; small row sets inline their tables there, and only the shapes
 ///   that can be large get a separate body. A conversation subtree is JSON,
-///   exactly the column maps the database stores; a workspace file and a skill's
-///   directory are moved, so the bytes, the mtimes and the tree are preserved
-///   rather than re-encoded.
+///   exactly the column maps the database stores; a workspace file, a
+///   conversation output and a skill's directory are moved, so the bytes, the
+///   mtimes and the tree are preserved rather than re-encoded.
 /// * **Best effort, never a veto.** Staging is called on the delete/apply path,
 ///   so it fails open: an unwritable bin logs and returns null, and the
 ///   deletion or the merge proceeds. The bin is a safety net, not a write
@@ -326,7 +340,9 @@ class RecycleStore {
     String? kindWire,
     RecycleGroup? group,
   }) async {
-    if (type == RecycleEntryType.workspaceFile || key.isEmpty) return null;
+    // Only a row-shaped entry belongs on this path: a byte file and a directory
+    // are *moved*, and have their own staging calls.
+    if (type.bodyKind == RecycleBodyKind.byteFile || key.isEmpty) return null;
     final deletedAt = DateTime.now().toUtc();
     final id = _entryId(deletedAt);
     final bodyKind = type.bodyKind;
@@ -403,7 +419,7 @@ class RecycleStore {
     );
   }
 
-  /// Moves [source] into the bin, preserving its bytes and its mtime.
+  /// Moves one workspace file into the bin, preserving its bytes and its mtime.
   ///
   /// Used by the workspace-file side of sync, which owns both the four gates
   /// that keep a landed path inside its workspace root and the decision of
@@ -418,8 +434,67 @@ class RecycleStore {
     required RecycleReason reason,
     String? title,
     RecycleGroup? group,
+  }) {
+    if (workspaceId.isEmpty) return Future<RecycleEntry?>.value();
+    return _stageByteFile(
+      type: RecycleEntryType.workspaceFile,
+      key: '$workspaceId\u0000$relPath',
+      relPath: relPath,
+      source: source,
+      origin: origin,
+      reason: reason,
+      title: title ?? relPath,
+      workspaceId: workspaceId,
+      group: group,
+    );
+  }
+
+  /// Moves one conversation output into the bin, the way [stageFile] moves a
+  /// workspace file.
+  ///
+  /// The owner is a *file session* — a conversation id, or the parent's id for a
+  /// subagent that shares its parent's files — so the entry records the session
+  /// rather than a workspace, and restoring it resolves
+  /// `<appData>/sessions/<sessionId>/outputs` instead of a workspace folder.
+  Future<RecycleEntry?> stageSessionOutput({
+    required String sessionId,
+    required String relPath,
+    required File source,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+    String? title,
+    RecycleGroup? group,
+  }) {
+    if (sessionId.isEmpty) return Future<RecycleEntry?>.value();
+    return _stageByteFile(
+      type: RecycleEntryType.sessionOutput,
+      key: '$sessionId\u0000$relPath',
+      relPath: relPath,
+      source: source,
+      origin: origin,
+      reason: reason,
+      title: title ?? relPath,
+      sessionId: sessionId,
+      group: group,
+    );
+  }
+
+  /// The one move + envelope implementation behind [stageFile] and
+  /// [stageSessionOutput]: they differ only in which owner field the entry
+  /// carries and which type it names.
+  Future<RecycleEntry?> _stageByteFile({
+    required RecycleEntryType type,
+    required String key,
+    required String relPath,
+    required File source,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+    required String title,
+    String? workspaceId,
+    String? sessionId,
+    RecycleGroup? group,
   }) async {
-    if (workspaceId.isEmpty || relPath.isEmpty) return null;
+    if (relPath.isEmpty) return null;
     final FileStat stat;
     try {
       stat = await source.stat();
@@ -431,24 +506,24 @@ class RecycleStore {
     final deletedAt = DateTime.now().toUtc();
     final id = _entryId(deletedAt);
     final mtimeMs = stat.modified.millisecondsSinceEpoch;
-    final key = '$workspaceId\u0000$relPath';
     final String entryJson;
     final int sizeBytes;
     try {
       var encoded = jsonEncode(
         _envelope(
           id: id,
-          type: RecycleEntryType.workspaceFile,
+          type: type,
           bodyKind: RecycleBodyKind.byteFile,
           origin: origin,
           reason: reason,
           key: key,
-          title: title ?? relPath,
+          title: title,
           kindWire: null,
           deletedAt: deletedAt,
           sizeBytes: stat.size,
           tables: null,
           workspaceId: workspaceId,
+          sessionId: sessionId,
           relPath: relPath,
           mtimeMs: mtimeMs,
           group: group,
@@ -458,17 +533,18 @@ class RecycleStore {
       encoded = jsonEncode(
         _envelope(
           id: id,
-          type: RecycleEntryType.workspaceFile,
+          type: type,
           bodyKind: RecycleBodyKind.byteFile,
           origin: origin,
           reason: reason,
           key: key,
-          title: title ?? relPath,
+          title: title,
           kindWire: null,
           deletedAt: deletedAt,
           sizeBytes: sizeBytes,
           tables: null,
           workspaceId: workspaceId,
+          sessionId: sessionId,
           relPath: relPath,
           mtimeMs: mtimeMs,
           group: group,
@@ -476,7 +552,7 @@ class RecycleStore {
       );
       entryJson = encoded;
     } catch (error) {
-      debugPrint('recycle: encoding a workspace file entry failed: $error');
+      debugPrint('recycle: encoding a ${type.wire} entry failed: $error');
       return null;
     }
     final staged = await _stage(
@@ -489,16 +565,17 @@ class RecycleStore {
     requestSweep(id);
     return _entry(
       id: id,
-      type: RecycleEntryType.workspaceFile,
+      type: type,
       bodyKind: RecycleBodyKind.byteFile,
       origin: origin,
       reason: reason,
       key: key,
-      title: title ?? relPath,
+      title: title,
       kindWire: null,
       deletedAt: deletedAt,
       sizeBytes: sizeBytes,
       workspaceId: workspaceId,
+      sessionId: sessionId,
       relPath: relPath,
       mtimeMs: mtimeMs,
       group: group,
@@ -636,8 +713,8 @@ class RecycleStore {
     }
   }
 
-  /// The moved file of a [RecycleEntryType.workspaceFile] entry, or null when
-  /// it is not there any more.
+  /// The moved file of a byte-file entry — a workspace file or a conversation
+  /// output — or null when it is not there any more.
   Future<File?> bodyFile(RecycleEntry entry) async {
     if (entry.bodyKind != RecycleBodyKind.byteFile) return null;
     final directory = await _entryDirectory(entry.id);
@@ -841,6 +918,7 @@ class RecycleStore {
     required int sizeBytes,
     required Map<String, List<Map<String, Object?>>>? tables,
     String? workspaceId,
+    String? sessionId,
     String? relPath,
     int? mtimeMs,
     RecycleGroup? group,
@@ -858,6 +936,7 @@ class RecycleStore {
     'deletedAtUs': deletedAt.microsecondsSinceEpoch,
     'sizeBytes': sizeBytes,
     if (workspaceId != null) 'workspaceId': workspaceId,
+    if (sessionId != null) 'sessionId': sessionId,
     if (relPath != null) 'relPath': relPath,
     if (mtimeMs != null) 'mtimeMs': mtimeMs,
     if (group != null)
@@ -882,6 +961,7 @@ class RecycleStore {
     required DateTime deletedAt,
     required int sizeBytes,
     String? workspaceId,
+    String? sessionId,
     String? relPath,
     int? mtimeMs,
     RecycleGroup? group,
@@ -897,6 +977,7 @@ class RecycleStore {
     bodyKind: bodyKind,
     kindWire: kindWire,
     workspaceId: workspaceId,
+    sessionId: sessionId,
     relPath: relPath,
     mtimeMs: mtimeMs,
     group: group,

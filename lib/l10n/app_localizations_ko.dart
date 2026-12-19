@@ -21027,6 +21027,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => '작업 공간 파일';
 
   @override
+  String get recycleBinKindSessionOutput => '대화 출력';
+
+  @override
   String get recycleBinKindConfig => '구성';
 
   @override
@@ -21480,6 +21483,16 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '작업 공간 폴더 $count개 보관(스위치 꺼짐)';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '세션 출력 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '세션 출력 파일 $count개를 적용하지 못했습니다';
   }
 
   @override

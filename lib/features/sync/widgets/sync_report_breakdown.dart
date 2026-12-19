@@ -107,7 +107,8 @@ class _SuccessBreakdown extends StatelessWidget {
         report.workspaceFiles > 0 ||
         // A deletion that arrived here is movement too: the file is gone from
         // this device, and the chip has to say so rather than claim currency.
-        report.workspaceFilesRemoved > 0;
+        report.workspaceFilesRemoved > 0 ||
+        report.sessionFiles > 0;
 
     // A withheld item is not "up to date": the blob that never arrived and the
     // conversation this device deferred are data this card does not hold, and
@@ -118,6 +119,9 @@ class _SuccessBreakdown extends StatelessWidget {
         report.deferred > 0 ||
         report.blobsMissing > 0 ||
         report.workspaceFilesMissing > 0 ||
+        // Conversation outputs are owed by the same rule: a file this device
+        // could not apply is data the card does not hold, whatever its root.
+        report.sessionFilesMissing > 0 ||
         // A workspace whose files did not ride — the switch is off, or its walk
         // hit the file cap — is owed to a later round too: its record crossed
         // and its content did not.
@@ -208,6 +212,11 @@ class _SuccessBreakdown extends StatelessWidget {
               report.workspaceFilesRemoved,
             ),
           ),
+        if (report.sessionFiles > 0)
+          _ReportChip(
+            icon: Lucide.FileOutput,
+            text: l10n.lanSyncReportSessionFiles(report.sessionFiles),
+          ),
       ],
     ];
 
@@ -253,6 +262,11 @@ class _SuccessBreakdown extends StatelessWidget {
         (
           Lucide.Folder,
           l10n.lanSyncReportWorkspacesOmitted(report.workspacesOmitted),
+        ),
+      if (report.sessionFilesMissing > 0)
+        (
+          Lucide.FileQuestion,
+          l10n.lanSyncReportSessionMissing(report.sessionFilesMissing),
         ),
       // A file the peer asked for and this session could not deliver is owed,
       // not lost — but it is the one thing a "sync succeeded" line must not

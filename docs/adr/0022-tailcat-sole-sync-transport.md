@@ -156,6 +156,27 @@ built by CI, and the sync content exactly as it is.
 13. **No new dependency, one fewer.** `libtailcat` stays. `basic_utils` is removed from
     `pubspec.yaml`; it existed only to build and parse the sync certificate.
 
+14. **The sync directory is private to the user's account.** Every secret sync keeps on disk — the
+    per-peer bearer secret in `peers/<deviceId>.json`, the tailcat private key and pre-shared key in
+    `tailcat-identity.json`, the checkpoints, the device id — lives under the app's `sync/`
+    directory, which is device-local and outside the backup face. `dart:io` writes them at the
+    process umask (0644 files in a 0755 directory; 0664/0775 under umask 002), so on a shared POSIX
+    host any other local account could read the key that is the device's address and a secret that
+    authenticates every `/sync/*` request. `PrivateFileModes` is now the one chokepoint: directories
+    are 0700, files 0600, the temporary file is made 0600 **before** the rename so the final name
+    never exists at a default mode, and `SyncStore.ensureDirectories` repairs the files an earlier
+    build left behind. A volume that refuses `chmod` (a root-owned tree, a CIFS mount, an exFAT
+    card) is *not* a reason to fail: every sync writer treats the mode as best effort — logged at
+    debug — because a standing write that throws there would disable sync instead of narrowing one
+    exposure, while a real I/O failure still reaches the caller. The restore path keeps the strict
+    variant, because a restore promises the permissions it lands. Windows has no mode bits and a
+    path under Application Support already inherits the user's ACL, so the primitive is a
+    documented no-op there. `flutter_secure_storage` was not adopted now: the tailcat keys *are* the
+    address, so a key-store entry that a reinstall or an OS migration drops would mint a new
+    address and kill every pairing, with no recovery story — while the mode boundary is the
+    guarantee this threat model actually asks for (another local account, not the user's own
+    account).
+
 ## What is removed
 
 The whole LAN connection layer, and the remote layer that wrapped it:

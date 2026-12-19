@@ -6214,6 +6214,7 @@
   "recycleBinKindMemory": "Memory",
   "recycleBinKindPreference": "Setting",
   "recycleBinKindWorkspaceFile": "Workspace file",
+  "recycleBinKindSessionOutput": "Conversation output",
   "recycleBinKindConfig": "Configuration",
   "recycleBinOriginLocal": "Deleted here",
   "recycleBinOriginRemote": "Deleted by sync",
@@ -6338,6 +6339,8 @@
   "lanSyncReportWorkspaceMissing": "{count} workspace files could not be applied",
   "lanSyncReportWorkspacesOmitted": "{count} workspaces not syncing files",
   "lanSyncReportWorkspacesKept": "{count} workspace folders kept (switch off)",
+  "lanSyncReportSessionFiles": "{count} session output files",
+  "lanSyncReportSessionMissing": "{count} session output files could not be applied",
   "lanSyncReportRowsLost": "{n} local rows replaced by newer versions on the peer (recoverable in the recycle bin)",
   "lanSyncReportClockSkew": "Clocks differ by ~{n} min — fix the device clock, then sync again",
   "lanSyncReportUnreachable": "Sync failed: the other device could not be reached. It may be offline — try again later, or pair again.",
@@ -28257,6 +28260,9 @@
   "@recycleBinKindWorkspaceFile": {
     "description": "Kind label on a recycle-bin entry that is a file from a workspace folder."
   },
+  "@recycleBinKindSessionOutput": {
+    "description": "Kind label on a recycle-bin entry that is a file the assistant produced during a conversation, which lives in that conversation's outputs folder rather than in a workspace."
+  },
   "@recycleBinKindConfig": {
     "description": "Fallback kind label for a recycle-bin entry whose stored type is not otherwise recognised."
   },
@@ -28628,6 +28634,12 @@
   },
   "@lanSyncReportWorkspacesKept": {
     "description": "Sync report count of workspace folders kept on this device because their switch is off; count is that number."
+  },
+  "@lanSyncReportSessionFiles": {
+    "description": "Sync report count of a conversation's output files exchanged between two paired devices; count is that number."
+  },
+  "@lanSyncReportSessionMissing": {
+    "description": "Sync report count of a conversation's output files that arrived but could not be written on this device; count is that number."
   },
   "@lanSyncReportRowsLost": {
     "description": "Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count."

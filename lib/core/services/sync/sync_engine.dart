@@ -19,7 +19,8 @@ import 'sync_server.dart';
 import 'sync_session_log.dart';
 import 'sync_store.dart';
 import 'sync_transport.dart';
-import 'workspace_content_sync.dart';
+import 'sync_file_plane.dart';
+import 'workspace_path_key.dart';
 
 /// One beat of an initiator session, for the card's progress line.
 enum SyncSessionPhase {
@@ -179,6 +180,14 @@ class SyncSessionReport {
   final int workspaceFilesMissing;
   final int workspacesOmitted;
 
+  /// Conversation outputs (#1160) in either direction: what this device landed
+  /// or pushed, what it still owes, and what it delivered over the push the
+  /// responder asked for. The workspace counters' three-number shape, on the
+  /// second root kind the same file plane serves.
+  final int sessionFiles;
+  final int sessionFilesMissing;
+  final int sessionFilesPushed;
+
   /// Managed workspace *folders* this device kept on disk after the peer deleted
   /// their row: the user had switched content sync off for them, or the folder
   /// holds a file the two sides never agreed on and removing it would have
@@ -225,6 +234,9 @@ class SyncSessionReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.sessionFiles = 0,
+    this.sessionFilesMissing = 0,
+    this.sessionFilesPushed = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.clockSkewMs,
@@ -258,6 +270,9 @@ class SyncSessionReport {
     workspaceFilesMissing: workspaceFilesMissing,
     workspaceFoldersKept: workspaceFoldersKept,
     workspacesOmitted: workspacesOmitted,
+    sessionFiles: sessionFiles,
+    sessionFilesMissing: sessionFilesMissing,
+    sessionFilesPushed: sessionFilesPushed,
     workspacePushFailed: workspacePushFailed,
     blobsPushFailed: blobsPushFailed,
     clockSkewMs: clockSkewMs,
@@ -572,9 +587,43 @@ class SyncEngine implements SyncServerHandler {
   String? _pairingPin;
   DateTime? _pairingExpiresAt;
   int _pairingFailures = 0;
+
+  /// Earliest instant the next pairing attempt is answered on its merits.
+  ///
+  /// A wrong PIN costs the next attempt a delay, so a client cannot spend the
+  /// whole five-minute window guessing at wire speed: the five-guess close
+  /// bounds how many guesses a window is worth, and this bounds how fast they
+  /// can arrive. Null means "no wrong attempt has been made in this window".
+  DateTime? _pairingNextAttemptAt;
+
   SyncSessionReport? lastReport;
 
   static const _pairingWindow = Duration(minutes: 5);
+
+  /// Wrong PINs a window tolerates before it closes. Reopening mints a fresh
+  /// PIN and resets the counter.
+  static const _pairingMaxFailures = 5;
+
+  /// The first wrong PIN costs the next attempt half a second, and each further
+  /// one adds the same again.
+  static const _pairingRetryBaseMs = 500;
+
+  /// The delay never exceeds this, whatever the failure count.
+  ///
+  /// It cannot bind while [_pairingMaxFailures] is 5 (five guesses are 2.5 s of
+  /// summed delay), and that is the point of deriving the wait from a count
+  /// whose own limit closes the window: raising the tolerance must not turn a
+  /// legitimate retry after a typo into an unbounded stall.
+  static const _pairingRetryCap = Duration(seconds: 5);
+
+  /// How long the next pairing attempt must wait after [failures] wrong PINs:
+  /// 500 ms x the failures, capped.
+  static Duration pairingRetryDelay(int failures) => Duration(
+    milliseconds: min(
+      _pairingRetryBaseMs * failures,
+      _pairingRetryCap.inMilliseconds,
+    ),
+  );
 
   /// How long an accepted session may go untouched before it is swept. Two
   /// minutes is far longer than any healthy beat, and short enough that a
@@ -629,6 +678,16 @@ class SyncEngine implements SyncServerHandler {
 
   DateTime? get pairingExpiresAt => isPairingOpen ? _pairingExpiresAt : null;
 
+  /// Whether an attempt right now would be refused by the pairing throttle
+  /// rather than judged on its PIN.
+  @visibleForTesting
+  bool get isPairingThrottled {
+    final nextAttemptAt = _pairingNextAttemptAt;
+    return isPairingOpen &&
+        nextAttemptAt != null &&
+        DateTime.now().isBefore(nextAttemptAt);
+  }
+
   /// Starts serving on [listener], the socket the tailcat service opened.
   ///
   /// The listener is created by the transport, not here: the engine has no
@@ -669,6 +728,7 @@ class SyncEngine implements SyncServerHandler {
     _pairingPin = null;
     _pairingExpiresAt = null;
     _pairingFailures = 0;
+    _pairingNextAttemptAt = null;
     await sessionLog?.close();
   }
 
@@ -679,6 +739,7 @@ class SyncEngine implements SyncServerHandler {
     _pairingPin = pin;
     _pairingExpiresAt = DateTime.now().add(_pairingWindow);
     _pairingFailures = 0;
+    _pairingNextAttemptAt = null;
     onStateChanged();
     return pin;
   }
@@ -686,6 +747,7 @@ class SyncEngine implements SyncServerHandler {
   void cancelPairing() {
     _pairingPin = null;
     _pairingExpiresAt = null;
+    _pairingNextAttemptAt = null;
     onStateChanged();
   }
 
@@ -743,6 +805,7 @@ class SyncEngine implements SyncServerHandler {
     // what was acknowledged; an answered session is dropped, which the peer
     // reads as the pairing going away.
     await cancelSession(deviceId);
+    forgetPeer(deviceId);
     final peer = await store.findPeer(deviceId);
     if (peer != null) {
       unawaited(client.revoke(peer: peer).catchError((_) {}));
@@ -751,7 +814,7 @@ class SyncEngine implements SyncServerHandler {
     server.forgetPeer(deviceId);
     // The pairing is gone, so the files this device advertised for it are not
     // promised to anyone any more.
-    dataPlane.clearWorkspacePublication(deviceId);
+    dataPlane.clearFilePublication(deviceId);
     onStateChanged();
   }
 
@@ -770,9 +833,43 @@ class SyncEngine implements SyncServerHandler {
     // session finds it too and revokes again.
     admission.check();
     await cancelSession(peerDeviceId);
-    dataPlane.clearWorkspacePublication(peerDeviceId);
+    forgetPeer(peerDeviceId);
+    dataPlane.clearFilePublication(peerDeviceId);
     await store.deletePeer(peerDeviceId);
     server.forgetPeer(peerDeviceId);
+    onStateChanged();
+  }
+
+  /// Drops every fact this engine still holds about [deviceId].
+  ///
+  /// A pairing can end while a session or a round for it is still unwinding,
+  /// and those are keyed by the device id — which a re-pair does **not** change.
+  /// Leaving them behind is how the new pairing inherits the old one's state: a
+  /// progress entry nobody owns is the provider's `busyDeviceIds`, so the card
+  /// spins and the button stays disabled until the app is restarted, and a
+  /// tombstone sends the new session's first beat to `session_cancelled`.
+  ///
+  /// Called by [unpair] and [handleRevoke] once the session has been cancelled
+  /// and before the record is deleted. A live answered session is ended through
+  /// [_endSession] rather than discarded, so its log line and its counters are
+  /// not lost; everything else is dropped outright, because a pairing that no
+  /// longer exists owns no state.
+  ///
+  /// That live session is a race, not a misuse: [unpair] awaits the cancel's own
+  /// peer-record write, and the peer — which does not know yet that the pairing
+  /// is going — can land a fresh hello inside that window, installing a session
+  /// for the same device id. It ends here exactly as a cancel would have ended
+  /// it, because by this point the pairing it belongs to no longer exists.
+  void forgetPeer(String deviceId) {
+    final session = _sessions[deviceId];
+    if (session != null) {
+      _endSession(deviceId, session, cancelled: true, summary: 'cancelled');
+    }
+    _sessions.remove(deviceId);
+    _initiatorRounds.remove(deviceId);
+    _progressOwners.remove(deviceId);
+    sessionProgress.remove(deviceId);
+    _cancelledPeers.remove(deviceId);
     onStateChanged();
   }
 
@@ -810,7 +907,7 @@ class SyncEngine implements SyncServerHandler {
         peer: peer,
       );
     }
-    final round = _InitiatorRound(startedAt: now());
+    final round = _InitiatorRound(startedAt: now(), now: now);
     // Taken before the first await: Dart's single isolate makes the insertion
     // the whole lock, so a hello arriving during the dial either finds this
     // round or finds nothing.
@@ -945,10 +1042,8 @@ class SyncEngine implements SyncServerHandler {
       receivedBusiness: progress.receivedBusiness,
       appliedBusiness: progress.appliedBusiness,
       blobPull: progress.blobPull,
-      workspace: progress.workspace,
-      workspacePushed: progress.workspacePushed,
-      workspacePushedBytes: progress.workspacePushedBytes,
-      workspacePushFailed: progress.workspacePushFailed,
+      files: progress.files,
+      pushes: progress.filePushes,
       blobsPushed: progress.blobsPushed,
       blobBytesPushed: progress.blobBytesPushed,
       blobsPushFailed: progress.blobsPushFailed,
@@ -972,12 +1067,15 @@ class SyncEngine implements SyncServerHandler {
   /// say "cancelling" during the short unwind.
   ///
   /// The answering half has no round to flag — the peer drives the beats — so it
-  /// is marked instead: no new beat is accepted, the beat already in flight
-  /// finishes (an apply inside a transaction is not interruptible), and the
-  /// session is finalized the moment the last beat ends. The peer's next beat
-  /// is answered `sync_session_cancelled`, which it reports as cancelled rather
-  /// than as a failure — the whole reason this side keeps a short-lived
-  /// tombstone after the session is gone.
+  /// is ended here, locally, in this call. Cancelling is not a verdict about the
+  /// peer and does not wait for it: the session is written off, its progress
+  /// entry is released (that entry *is* the card's "cancelling" line) and its
+  /// tombstone is left so the peer's next beat is answered
+  /// `sync_session_cancelled` — which it reports as cancelled rather than as a
+  /// failure. The beat that was in flight keeps running against a dead session;
+  /// it cannot be interrupted inside a transaction, and every frame it publishes
+  /// afterwards is dropped by ownership ([_setProgress]) while its commit points
+  /// refuse to run ([_ResponderSession.cancelling]).
   Future<bool> cancelSession(String deviceId) async {
     // The live session first, then this device's round. A round the peer's hello
     // superseded can still sit in [_initiatorRounds] for the few milliseconds
@@ -987,12 +1085,13 @@ class SyncEngine implements SyncServerHandler {
     // true while the live session ran on.
     final session = _sessions[deviceId];
     if (session != null) {
-      if (session.cancelling) return true;
       session.cancelling = true;
-      _markCancelling(deviceId);
-      if (session.beatsInFlight == 0) {
-        await _finalizeCancelledSession(deviceId, session);
-      }
+      // Not "until the last beat ends": a beat inside an apply can run for as
+      // long as the peer keeps one transaction open, and the user's cancel is
+      // not about that beat. The session leaves [_sessions] in this call, which
+      // is also why there is no cancel deadline to sweep: the only thing left to
+      // unwind is the beat's own body, and it holds its own reference.
+      await _finalizeCancelledSession(deviceId, session);
       return true;
     }
     final round = _initiatorRounds[deviceId];
@@ -1006,55 +1105,94 @@ class SyncEngine implements SyncServerHandler {
 
   /// Ends an answering session the user cancelled and records it.
   ///
-  /// Called either immediately (nothing is running) or from [_endBeat] when the
-  /// last beat unwinds. The report has the same shape a finished session writes,
-  /// with `cancelled` set: the card says what the user did, not that the peer
-  /// failed. The tombstone stays for a short window so the peer's next beat is
-  /// told *why* it is refused.
+  /// Called from [cancelSession] in the same call, not from the beat that was in
+  /// flight. The report has the same shape a finished session writes, with
+  /// `cancelled` set: the card says what the user did, not that the peer failed.
+  /// The tombstone stays for a short window so the peer's next beat is told
+  /// *why* it is refused.
   Future<void> _finalizeCancelledSession(
     String deviceId,
     _ResponderSession session,
   ) async {
-    if (!identical(_sessions[deviceId], session)) return;
-    _forgetSession(session);
-    _cancelledPeers[deviceId] = now();
-    onStateChanged();
-    final report = _report(
+    final report = _endSession(
+      deviceId,
+      session,
       cancelled: true,
-      sent: 0,
-      received: session.outcomes.length,
-      outcomes: session.outcomes.values,
-      deferred: session.outcomes.values.where((out) => out.deferred).length,
-      deletedLocally: 0,
-      business: session.pushedBusiness,
-      receivedBusiness: session.receivedBusiness,
-      appliedBusiness: session.businessOutcome,
-      blobPull: session.blobPull,
-      workspace: session.workspaceOutcome,
-      workspacePushed: session.pushedFiles,
-      workspacePushedBytes: session.pushedBytes,
-      workspaceMissesRepaired: session.pushedFiles,
-      workspaceReplacements: session.pushedReplacements,
-      clockSkewMs: session.clockSkewMs,
+      summary: 'cancelled',
     );
-    _closeSessionLog(session, report);
+    if (report == null) return;
     await _finish(report, peer: await store.findPeer(deviceId));
+  }
+
+  /// The one place an answering session ends: a cancel, a sweep, and the
+  /// unpair that clears a pairing all leave through this door.
+  ///
+  /// It writes the terminal report, removes the session and *its own* progress
+  /// entry (by identity — a newer session for the same peer keeps its entry),
+  /// closes the log line, and leaves the cancelled-peer tombstone when the user
+  /// is the reason. One `onStateChanged` follows, because the card's "syncing"
+  /// line and its disabled button are both derived from those two maps.
+  ///
+  /// [cancelled] decides the report: a user stop keeps the counters the session
+  /// actually reached, while a swept session proved nothing and says [summary]
+  /// with a timeout. The tombstone is likewise only for a cancel — that is the
+  /// verdict the peer's next beat has to hear.
+  ///
+  /// Returns the report it wrote, or null when this session had already ended
+  /// ([_ResponderSession.ended]). A beat that unwinds after its session was
+  /// cancelled therefore produces no second report, and an unpair that clears a
+  /// pairing the cancel had already ended does not record it twice.
+  SyncSessionReport? _endSession(
+    String deviceId,
+    _ResponderSession session, {
+    required bool cancelled,
+    required String summary,
+  }) {
+    if (session.ended) return null;
+    session.ended = true;
+    final report = cancelled
+        ? _report(
+            cancelled: true,
+            sent: 0,
+            received: session.outcomes.length,
+            outcomes: session.outcomes.values,
+            deferred: session.outcomes.values
+                .where((out) => out.deferred)
+                .length,
+            deletedLocally: 0,
+            business: session.pushedBusiness,
+            receivedBusiness: session.receivedBusiness,
+            appliedBusiness: session.businessOutcome,
+            blobPull: session.blobPull,
+            files: session.fileOutcomes,
+            pushes: session.filePushes,
+            clockSkewMs: session.clockSkewMs,
+          )
+        : SyncSessionReport(
+            success: false,
+            summary: summary,
+            failure: SyncFailureReason.timeout,
+          );
+    if (identical(_sessions[deviceId], session)) {
+      _sessions.remove(deviceId);
+    }
+    _releaseProgress(deviceId, session);
+    _closeSessionLog(session, report);
+    if (cancelled) _cancelledPeers[deviceId] = now();
+    onStateChanged();
+    return report;
   }
 
   /// The session a beat belongs to, or the refusal that says why it has none.
   ///
   /// The tombstone is checked before the generic miss: a peer whose session this
   /// side cancelled is told *that*, so its report says "cancelled by the other
-  /// device" instead of a generic failure. A session already marked cancelling
-  /// takes no new beat either.
+  /// device" instead of a generic failure. The cancelled session itself is
+  /// already out of [_sessions] by then ([_endSession] removes it in the call),
+  /// so there is no "marked cancelling" state to test for here.
   _ResponderSession _liveSession(String peerDeviceId) {
     final session = _sessions[peerDeviceId];
-    if (session != null) {
-      if (session.cancelling) {
-        throw const SyncRequestRefusal.sessionCancelled();
-      }
-      return session;
-    }
+    if (session != null) return session;
     if (_cancelledPeers.remove(peerDeviceId) != null) {
       throw const SyncRequestRefusal.sessionCancelled();
     }
@@ -1323,13 +1461,33 @@ class SyncEngine implements SyncServerHandler {
       // between) is not sent, and must not advance the checkpoint.
       final sentBusiness = outgoingRead.keys;
 
-      // Workspace content (slice 18): the file tables travel in the body too, so
-      // the walk has to happen before the budget is measured. The publish stays
-      // just before the push, because the responder fetches whatever it decides
-      // it needs *inside* that beat: a file this device has not advertised and
-      // published by then cannot be served.
-      final myWorkspaceSnapshots = await dataPlane.workspaceSnapshots();
-      final advertised = dataPlane.workspaceTables(myWorkspaceSnapshots);
+      // File content: the tables travel in the body too, so every kind's walk has
+      // to happen before the budget is measured. The publish stays just before
+      // the push, because the responder fetches whatever it decides it needs
+      // *inside* that beat: a file this device has not advertised and published
+      // by then cannot be served.
+      final fileSnapshots = <SyncFileRootKind, List<SyncFileRootSnapshot>>{};
+      final fileTables = <SyncFileRootKind, SyncWorkspaceFileTables>{};
+      final droppedRoots = <SyncFileRootKind, int>{};
+      for (final kind in dataPlane.filePlanes.keys) {
+        // A root the ledger still remembers is advertised even when it now holds
+        // nothing, so the peer's copy of a file this device deleted is deleted
+        // too instead of being read as "no opinion".
+        final snapshots = await dataPlane.fileSnapshots(
+          kind,
+          includeRoots: _ledgerOf(previous, kind).keys.toSet(),
+        );
+        final advertised = dataPlane.fileTables(kind, snapshots);
+        fileSnapshots[kind] = snapshots;
+        fileTables[kind] = advertised.tables;
+        droppedRoots[kind] = advertised.droppedRoots;
+      }
+      final advertisedTables =
+          fileTables[SyncFileRootKind.workspace] ??
+          const <String, SyncWorkspaceFileTable>{};
+      final advertisedSessionTables =
+          fileTables[SyncFileRootKind.sessionOutputs] ??
+          const <String, SyncWorkspaceFileTable>{};
 
       // Only the skill bodies this push actually carries advertise a hash.
       final sentSkillIds =
@@ -1343,14 +1501,15 @@ class SyncEngine implements SyncServerHandler {
           if (mySkillHashes[id] != null) id: mySkillHashes[id]!,
       };
 
-      // The fixed part of the first page: business rows, skill hashes and the
-      // workspace tables. Measured, never capped (ADR-0003) — and it rides page
-      // 0 only, so the session pays for it once rather than once per page.
+      // The fixed part of the first page: business rows, skill hashes and every
+      // root kind's tables. Measured, never capped (ADR-0003) — and it rides
+      // page 0 only, so the session pays for it once rather than once per page.
       final firstPageEnvelope = pushEnvelopeBytes(
         business: outgoingBusiness,
         assets: const [],
         skillHashes: pushedSkillHashes,
-        workspaceFiles: advertised.tables,
+        workspaceFiles: advertisedTables,
+        sessionFiles: advertisedSessionTables,
       );
       // A quarter of a page is held back for the asset manifest, which can only
       // be built from the page's own rows: the old code measured one manifest
@@ -1361,7 +1520,9 @@ class SyncEngine implements SyncServerHandler {
       // Published before the first beat, because the responder decides what it
       // needs *inside* that beat: a file this device has not advertised and
       // published by then cannot be served.
-      dataPlane.publishWorkspaceContent(peer.deviceId, myWorkspaceSnapshots);
+      for (final mapEntry in fileSnapshots.entries) {
+        dataPlane.publishFiles(peer.deviceId, mapEntry.key, mapEntry.value);
+      }
 
       final skippedSends = <String>{};
       final sent = <String, _TransferProgress>{};
@@ -1372,7 +1533,7 @@ class SyncEngine implements SyncServerHandler {
       // pulls its blobs and files inside each push beat, so its asks arrive with
       // the page it made them on. One set per kind, because a page that asks
       // twice for the same file would otherwise push it twice.
-      final workspaceRequests = <String, SyncWorkspaceFileRequest>{};
+      final fileRequests = <String, SyncFileRequest>{};
       final blobRequests = <String, SyncBlobEntry>{};
       // What the responder acknowledged about this push: a conversation it
       // deferred is *not* state the peer holds, and an entry advanced as if it
@@ -1455,7 +1616,8 @@ class SyncEngine implements SyncServerHandler {
                   : const SyncBusinessPayload(),
               assets: assets,
               skillHashes: firstPush ? pushedSkillHashes : const {},
-              workspaceFiles: firstPush ? advertised.tables : const {},
+              workspaceFiles: firstPush ? advertisedTables : const {},
+              sessionFiles: firstPush ? advertisedSessionTables : const {},
             );
             // The guard the arithmetic in `sync_budget_test.dart` cannot give:
             // this measures the very batch `pushDelta` sends, so an edit that
@@ -1505,10 +1667,11 @@ class SyncEngine implements SyncServerHandler {
             // One choke point for both ask lists (see [mergeCappedRequests]):
             // the acknowledgement is peer input, and each entry costs this side
             // a push. Truncated entries stay owed on the peer's ledger.
-            mergeCappedRequests(workspaceRequests, {
-              for (final request in ack.workspaceRequests)
-                '${request.workspaceId}\u0000${request.relPath}': request,
-            }, maxWorkspaceRequestsPerSession);
+            mergeCappedRequests(
+              fileRequests,
+              _fileRequestsOf(ack.fileRequests),
+              maxWorkspaceRequestsPerSession,
+            );
             mergeCappedRequests(blobRequests, {
               for (final entry in ack.blobRequests)
                 '${entry.kind}\u0000${entry.key}\u0000'
@@ -1573,7 +1736,8 @@ class SyncEngine implements SyncServerHandler {
             business: outgoingBusiness,
             assets: assets,
             skillHashes: pushedSkillHashes,
-            workspaceFiles: advertised.tables,
+            workspaceFiles: advertisedTables,
+            sessionFiles: advertisedSessionTables,
           );
           assert(() {
             assertPushFits(batch, pageBytes, envelopeBytes: firstPageEnvelope);
@@ -1583,10 +1747,11 @@ class SyncEngine implements SyncServerHandler {
           peerBusinessDeferred = ack.businessDeferred;
           peerDeferredSkills = ack.deferredSkills;
           peerAcceptedBusiness = ack.businessAccepted;
-          mergeCappedRequests(workspaceRequests, {
-            for (final request in ack.workspaceRequests)
-              '${request.workspaceId}\u0000${request.relPath}': request,
-          }, maxWorkspaceRequestsPerSession);
+          mergeCappedRequests(
+            fileRequests,
+            _fileRequestsOf(ack.fileRequests),
+            maxWorkspaceRequestsPerSession,
+          );
           mergeCappedRequests(blobRequests, {
             for (final entry in ack.blobRequests)
               '${entry.kind}\u0000${entry.key}\u0000${entry.contentHash}':
@@ -1606,7 +1771,7 @@ class SyncEngine implements SyncServerHandler {
         // card frozen on the last `sending` frame: no counters, no bytes, a peer
         // that could not be dialled back receiving up to 2,000 files in silence.
         var pushDone = 0;
-        final pushTotal = workspaceRequests.length + blobRequests.length;
+        final pushTotal = fileRequests.length + blobRequests.length;
         var pushBytes = 0;
         void publishPushProgress() {
           if (pushTotal == 0) return;
@@ -1621,19 +1786,19 @@ class SyncEngine implements SyncServerHandler {
         }
 
         publishPushProgress();
-        final pushed = await _pushRequestedWorkspaceFiles(
+        final pushed = await _pushRequestedFiles(
           session: session,
           peerDeviceId: peer.deviceId,
-          requests: workspaceRequests.values.toList(growable: false),
+          requests: fileRequests.values.toList(growable: false),
           onPushed: (bytes) {
             pushDone++;
             pushBytes += bytes;
             publishPushProgress();
           },
         );
-        round.progress.workspacePushed = pushed.files;
-        round.progress.workspacePushedBytes = pushed.bytes;
-        round.progress.workspacePushFailed = pushed.failed;
+        for (final entry in pushed.entries) {
+          _recordPush(round.progress.filePushes, entry.key, entry.value);
+        }
 
         // The blobs the responder could not fetch for itself (slice 24), for the
         // same reason and in the same place: a message's image, an avatar or a
@@ -1818,37 +1983,47 @@ class SyncEngine implements SyncServerHandler {
         // session for content the peer is advertising right now. The pre-push walk
         // stays what it is for (what this device serves inside the push beat), and
         // the responder walks twice per session in exactly the same way.
-        final planningSnapshots = await dataPlane.workspaceSnapshots();
-        final workspaceOutcome = await dataPlane.applyWorkspaceContent(
-          myDeviceId: identity.deviceId,
-          peerDeviceId: peer.deviceId,
-          mine: planningSnapshots,
-          peerTables: incoming.workspaceFiles,
-          ledger: previous.workspaceFiles,
-          // A bulk-replaced peer's missing files prove nothing: they were
-          // dropped, not deleted, so they are re-offered rather than removed
-          // here.
-          allowDeletes: !peerReplaced,
-          fetch: (workspaceId, relPath, destination) =>
-              session.fetchWorkspaceFile(
-                workspaceId: workspaceId,
-                relPath: relPath,
-                destination: destination,
-              ),
-          // The workspace walk is the initiator's longest silent stretch: it
-          // runs between this fetch response and the apply, file after file,
-          // and without a frame per file a media-heavy workspace looks exactly
-          // like a wedged round to the stall timer.
-          onProgress: (done, total, bytes) => _setProgress(
-            round,
-            peer.deviceId,
-            SyncSessionPhase.files,
-            done: done,
-            total: total,
-            bytes: bytes,
-          ),
-        );
-        round.progress.workspace = workspaceOutcome;
+        final fileOutcomes = <SyncFileRootKind, SyncFileOutcome>{};
+        for (final kind in dataPlane.filePlanes.keys) {
+          final planningSnapshots = await dataPlane.fileSnapshots(
+            kind,
+            includeRoots: {
+              ..._ledgerOf(previous, kind).keys,
+              ..._peerTablesOf(incoming, kind).keys,
+            },
+          );
+          fileOutcomes[kind] = await dataPlane.applyFiles(
+            kind: kind,
+            myDeviceId: identity.deviceId,
+            peerDeviceId: peer.deviceId,
+            mine: planningSnapshots,
+            peerTables: _peerTablesOf(incoming, kind),
+            ledger: _ledgerOf(previous, kind),
+            // A bulk-replaced peer's missing files prove nothing: they were
+            // dropped, not deleted, so they are re-offered rather than removed
+            // here.
+            allowDeletes: !peerReplaced,
+            fetch: (rootId, relPath, destination) => session.fetchFile(
+              kind: kind,
+              rootId: rootId,
+              relPath: relPath,
+              destination: destination,
+            ),
+            // A file walk is the initiator's longest silent stretch: it runs
+            // between this fetch response and the apply, file after file, and
+            // without a frame per file a media-heavy root looks exactly like a
+            // wedged round to the stall timer.
+            onProgress: (done, total, bytes) => _setProgress(
+              round,
+              peer.deviceId,
+              SyncSessionPhase.files,
+              done: done,
+              total: total,
+              bytes: bytes,
+            ),
+          );
+        }
+        round.progress.files = fileOutcomes;
 
         final deleted = <String>{};
         final failedDeletes = <String>{};
@@ -1967,10 +2142,14 @@ class SyncEngine implements SyncServerHandler {
             preferences: nextBusiness.preferences,
             pendingBlobs: pulled.failed,
             skillHashes: nextSkillHashes,
-            // What both sides now demonstrably hold of every workspace's files.
-            // The content plan reads it next session, and it is the only thing
-            // that lets a missing file be read as a deletion.
-            workspaceFiles: workspaceOutcome.ledger,
+            // What both sides now demonstrably hold of every root's files. The
+            // content plan reads it next session, and it is the only thing that
+            // lets a missing file be read as a deletion.
+            workspaceFiles:
+                fileOutcomes[SyncFileRootKind.workspace]?.ledger ?? const {},
+            sessionFiles:
+                fileOutcomes[SyncFileRootKind.sessionOutputs]?.ledger ??
+                const {},
             // What this device could not apply is owed to the peer as a report
             // on the next hello: it is the only way the peer can tell "never
             // delivered" from "deleted on the other device".
@@ -2006,18 +2185,15 @@ class SyncEngine implements SyncServerHandler {
             blobPull: pulled,
             skillConflicts: adoptions.conflicts.length,
             deferredSkills: deferredSkills.length,
-            workspace: workspaceOutcome,
+            files: fileOutcomes,
+            pushes: round.progress.filePushes,
             workspaceFoldersKept: keptWorkspaceFolders,
-            workspacePushed: pushed.files,
-            workspacePushedBytes: pushed.bytes,
             // The tables this device advertised are the ones it could have dropped
-            // a shared workspace from: the peer then reads that workspace as "not
-            // shared" and plans nothing, so this is where the silence has to be
-            // counted.
-            workspacesDroppedByCap: advertised.droppedWorkspaces,
+            // a shared root from: the peer then reads that root as "not shared"
+            // and plans nothing, so this is where the silence has to be counted.
+            workspacesDroppedByCap: droppedRoots,
             blobsPushed: pushedBlobs.blobs,
             blobBytesPushed: pushedBlobs.bytes,
-            workspacePushFailed: pushed.failed,
             blobsPushFailed: pushedBlobs.failed,
             clockSkewMs: clockSkewMs,
           ),
@@ -2081,7 +2257,7 @@ class SyncEngine implements SyncServerHandler {
       // done by now (they run inside the push beat, before this device's fetch
       // beat), and a table that outlived the round would answer a later request
       // from a walk taken before the user switched the workspace off.
-      dataPlane.clearWorkspacePublication(peer.deviceId);
+      dataPlane.clearFilePublication(peer.deviceId);
       onStateChanged();
     }
   }
@@ -2104,7 +2280,7 @@ class SyncEngine implements SyncServerHandler {
     // pulls the files this device advertised *after* the fetch response — a table
     // dropped when that response was written would 404 the very pull it exists
     // for.
-    dataPlane.clearWorkspacePublication(peerDeviceId);
+    dataPlane.clearFilePublication(peerDeviceId);
     // The authenticated identity is the only one this session may act as:
     // [peerDeviceId] is the device whose per-peer secret authenticated the
     // request, and a hello body naming some other paired device would
@@ -2542,39 +2718,48 @@ class SyncEngine implements SyncServerHandler {
       // then empty, which is exactly what tells the plan to fetch everything
       // the caller advertised.
       if (firstBeat) {
-        final myWorkspaceSnapshots = await dataPlane.workspaceSnapshots();
-        session.workspaceOutcome = await dataPlane.applyWorkspaceContent(
-          myDeviceId: identity.deviceId,
-          peerDeviceId: peerDeviceId,
-          mine: myWorkspaceSnapshots,
-          peerTables: batch.workspaceFiles,
-          ledger: session.checkpoint.workspaceFiles,
-          allowDeletes: !session.peerReplaced,
-          // Per file, because that is the commit: a landing that has not
-          // started is not owed once the beat is cancelled, while one
-          // already landing is atomic (staging, then a rename).
-          cancelled: () => !admission.alive,
-          fetch: reverse == null
-              ? null
-              : (workspaceId, relPath, destination) =>
-                    reverse.fetchWorkspaceFile(
-                      workspaceId: workspaceId,
-                      relPath: relPath,
-                      destination: destination,
-                    ),
-          // The same per-file beat the initiator publishes on its own walk:
-          // this device's walk fetches the caller's files one at a time inside
-          // the push beat, and a media-heavy workspace can hold it open for
-          // longer than the stall window.
-          onProgress: (done, total, bytes) => _setProgress(
-            session,
-            peerDeviceId,
-            SyncSessionPhase.files,
-            done: done,
-            total: total,
-            bytes: bytes,
-          ),
-        );
+        for (final kind in dataPlane.filePlanes.keys) {
+          final snapshots = await dataPlane.fileSnapshots(
+            kind,
+            includeRoots: {
+              ..._ledgerOf(session.checkpoint, kind).keys,
+              ..._peerTablesOf(batch, kind).keys,
+            },
+          );
+          session.fileOutcomes[kind] = await dataPlane.applyFiles(
+            kind: kind,
+            myDeviceId: identity.deviceId,
+            peerDeviceId: peerDeviceId,
+            mine: snapshots,
+            peerTables: _peerTablesOf(batch, kind),
+            ledger: _ledgerOf(session.checkpoint, kind),
+            allowDeletes: !session.peerReplaced,
+            // Per file, because that is the commit: a landing that has not
+            // started is not owed once the beat is cancelled, while one already
+            // landing is atomic (staging, then a rename).
+            cancelled: () => !admission.alive,
+            fetch: reverse == null
+                ? null
+                : (rootId, relPath, destination) => reverse.fetchFile(
+                    kind: kind,
+                    rootId: rootId,
+                    relPath: relPath,
+                    destination: destination,
+                  ),
+            // The same per-file beat the initiator publishes on its own walk:
+            // this device's walk fetches the caller's files one at a time inside
+            // the push beat, and a media-heavy root can hold it open for longer
+            // than the stall window.
+            onProgress: (done, total, bytes) => _setProgress(
+              session,
+              peerDeviceId,
+              SyncSessionPhase.files,
+              done: done,
+              total: total,
+              bytes: bytes,
+            ),
+          );
+        }
       }
       // Whatever this beat could not land becomes the ask the initiator answers
       // before its fetch beat (slice 23). Every pair named here was advertised
@@ -2585,20 +2770,23 @@ class SyncEngine implements SyncServerHandler {
         // leaves this device (see [kMaxWorkspaceRequestsPerSession]). An entry
         // that falls off is simply not asked for this session; its ledger entry
         // stays unadvanced and the next session asks again.
-        final asks = <String, SyncWorkspaceFileRequest>{
-          for (final workspace in session.workspaceOutcome!.unlanded.entries)
-            for (final file in workspace.value.entries)
-              WorkspaceContentSync.serveKey(
-                workspace.key,
-                file.key,
-              ): SyncWorkspaceFileRequest(
-                workspaceId: workspace.key,
+        final asks = <String, SyncFileRequest>{};
+        for (final kindEntry in session.fileOutcomes.entries) {
+          final plane = dataPlane.filePlane(kindEntry.key);
+          if (plane == null) continue;
+          for (final root in kindEntry.value.unlanded.entries) {
+            for (final file in root.value.entries) {
+              asks[plane.serveKey(root.key, file.key)] = SyncFileRequest(
+                kind: kindEntry.key,
+                rootId: root.key,
                 relPath: file.key,
                 stamp: file.value,
-              ),
-        };
+              );
+            }
+          }
+        }
         mergeCappedRequests(
-          session.workspaceRequests,
+          session.fileRequests,
           asks,
           maxWorkspaceRequestsPerSession,
         );
@@ -2608,9 +2796,9 @@ class SyncEngine implements SyncServerHandler {
       // the action — and the landing is the moment the edit is actually lost, so
       // the set is kept until then and the report counts what landed.
       if (firstBeat) {
-        session.workspaceReplacements.addAll(
-          session.workspaceOutcome!.replacedUnlanded,
-        );
+        for (final outcome in session.fileOutcomes.values) {
+          session.fileReplacements.addAll(outcome.replacedUnlanded);
+        }
       }
     } finally {
       reverse?.close();
@@ -2650,9 +2838,7 @@ class SyncEngine implements SyncServerHandler {
       // Files this side wanted and could not take: the initiator pushes them
       // over the connection it already holds, which is the direction that is
       // known to work.
-      workspaceRequests: session.workspaceRequests.values.toList(
-        growable: false,
-      ),
+      fileRequests: session.fileRequests.values.toList(growable: false),
       // The same for blobs, which is what carries a message's images to the
       // side that cannot be dialled back.
       blobRequests: session.blobRequests.values.toList(growable: false),
@@ -2921,15 +3107,29 @@ class SyncEngine implements SyncServerHandler {
     // table is what tells the initiator what this device now holds: a stale one
     // would leave its ledger permanently behind, and it would re-offer the same
     // files every session.
-    final myWorkspaceSnapshots = await dataPlane.workspaceSnapshots();
-    dataPlane.publishWorkspaceContent(peerDeviceId, myWorkspaceSnapshots);
-    final advertised = dataPlane.workspaceTables(myWorkspaceSnapshots);
+    final fileTables = <SyncFileRootKind, SyncWorkspaceFileTables>{};
+    final droppedRoots = <SyncFileRootKind, int>{};
+    for (final kind in dataPlane.filePlanes.keys) {
+      final snapshots = await dataPlane.fileSnapshots(
+        kind,
+        includeRoots: _ledgerOf(session.checkpoint, kind).keys.toSet(),
+      );
+      dataPlane.publishFiles(peerDeviceId, kind, snapshots);
+      final advertised = dataPlane.fileTables(kind, snapshots);
+      fileTables[kind] = advertised.tables;
+      droppedRoots[kind] = advertised.droppedRoots;
+    }
     final responseBatch = SyncDeltaBatch(
       outgoing,
       business: businessRead.payload,
       assets: responseAssets,
       skillHashes: responseSkillHashes,
-      workspaceFiles: advertised.tables,
+      workspaceFiles:
+          fileTables[SyncFileRootKind.workspace] ??
+          const <String, SyncWorkspaceFileTable>{},
+      sessionFiles:
+          fileTables[SyncFileRootKind.sessionOutputs] ??
+          const <String, SyncWorkspaceFileTable>{},
     );
     // The user stopped this session while the beat was in flight. Nothing below
     // may promise the peer a completed session: no success report and no
@@ -2969,7 +3169,11 @@ class SyncEngine implements SyncServerHandler {
         // `?? const {}` here would erase everything both sides had agreed — the
         // review's second finding — and an empty ledger reads as "never agreed",
         // not as "nothing to say".
-        workspaceFiles: _finalWorkspaceLedger(session),
+        workspaceFiles: _finalFileLedger(session, SyncFileRootKind.workspace),
+        sessionFiles: _finalFileLedger(
+          session,
+          SyncFileRootKind.sessionOutputs,
+        ),
         // The responder answers the initiator with the same report on its next
         // hello: an apply it deferred here must not read as a deletion there.
         unappliedConversations: [
@@ -3002,17 +3206,14 @@ class SyncEngine implements SyncServerHandler {
       blobPull: session.blobPull,
       skillConflicts: session.skillConflicts.length,
       deferredSkills: session.deferredSkills.length,
-      workspace: session.workspaceOutcome,
-      workspaceFoldersKept: keptWorkspaceFolders,
-      workspacePushed: session.pushedFiles,
-      workspacePushedBytes: session.pushedBytes,
+      files: session.fileOutcomes,
       // The responder is the side that can record a miss and then watch a push
-      // repair it; the initiator's own misses are never repaired this way.
-      workspaceMissesRepaired: session.pushedFiles,
-      // The `peerWins` replacements this beat's pushes actually performed: the
-      // fetch's own counter never saw them arrive.
-      workspaceReplacements: session.pushedReplacements,
-      workspacesDroppedByCap: advertised.droppedWorkspaces,
+      // repair it; the initiator's own misses are never repaired this way, and
+      // the `peerWins` replacements this beat's pushes performed are counted
+      // here because the fetch's own counter never saw them arrive.
+      pushes: session.filePushes,
+      workspaceFoldersKept: keptWorkspaceFolders,
+      workspacesDroppedByCap: droppedRoots,
       clockSkewMs: session.clockSkewMs,
     );
     // Merged into the record as it stands now, not written onto the copy read
@@ -3038,17 +3239,33 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     if (!isPairingOpen) return null;
-    if (request.pin != _pairingPin) {
+    // A wrong PIN just cost the next attempt a delay. The refusal is the one a
+    // wrong PIN already gets — the wire has no "too fast" code, and telling an
+    // attacker that it was throttled (rather than wrong) is free information.
+    // A throttled attempt is not a guess: it does not advance the failure
+    // count, because counting it would let an attacker close the window the
+    // user is standing in front of with five requests it never had to answer.
+    final nextAttemptAt = _pairingNextAttemptAt;
+    if (nextAttemptAt != null && DateTime.now().isBefore(nextAttemptAt)) {
+      return null;
+    }
+    if (!syncSecretsMatch(_pairingPin!, request.pin)) {
       // A 6-digit PIN is brute-forceable inside the window unless wrong
       // guesses cost something: five of them close the window (reopening
-      // resets the counter and mints a fresh PIN).
-      if (++_pairingFailures >= 5) {
+      // resets the counter and mints a fresh PIN), and each one delays the
+      // next attempt so a client cannot spend the window at wire speed.
+      final failures = ++_pairingFailures;
+      if (failures >= _pairingMaxFailures) {
         _pairingPin = null;
         _pairingExpiresAt = null;
+        _pairingNextAttemptAt = null;
         onStateChanged();
+      } else {
+        _pairingNextAttemptAt = DateTime.now().add(pairingRetryDelay(failures));
       }
       return null;
     }
+    _pairingNextAttemptAt = null;
     // Before the PIN is spent: a pairing the deadline abandoned must not close a
     // window the user is standing in front of. (A cancellation that lands after
     // this point but before the write below loses the PIN without installing
@@ -3455,6 +3672,7 @@ class SyncEngine implements SyncServerHandler {
         pendingBlobs: previous.pendingBlobs,
         skillHashes: previous.skillHashes,
         workspaceFiles: previous.workspaceFiles,
+        sessionFiles: previous.sessionFiles,
         unappliedConversations: previous.unappliedConversations,
         unappliedBusiness: previous.unappliedBusiness,
         peerEpoch: previous.peerEpoch,
@@ -4233,7 +4451,7 @@ class SyncEngine implements SyncServerHandler {
   /// The responder only ever asks for pairs it planned to fetch and could not
   /// land — no reverse connection to this device, or a transfer that failed —
   /// and each request names the version this device advertised in the push. A
-  /// file that is no longer that version is skipped here: [WorkspaceContentSync.serve]
+  /// file that is no longer that version is skipped here: [SyncFilePlane.serve]
   /// re-stats it against the advertised stamp, and pushing bytes the receiver
   /// would refuse only wastes the transfer. A failed push is owed, not fatal:
   /// the file keeps its unadvanced ledger entry and is asked for again next
@@ -4243,65 +4461,73 @@ class SyncEngine implements SyncServerHandler {
   /// connection, and a workspace's misses are a handful of files; running them
   /// concurrently would buy nothing and make the failure story per-file
   /// unclear.
-  Future<({int files, int bytes, int failed})> _pushRequestedWorkspaceFiles({
+  Future<Map<SyncFileRootKind, ({int files, int bytes, int failed})>>
+  _pushRequestedFiles({
     required SyncClientSession session,
     required String peerDeviceId,
-    required List<SyncWorkspaceFileRequest> requests,
+    required List<SyncFileRequest> requests,
     void Function(int bytes)? onPushed,
   }) async {
-    if (requests.isEmpty) return (files: 0, bytes: 0, failed: 0);
-    final content = dataPlane.workspaceContent;
-    if (content == null) return (files: 0, bytes: 0, failed: 0);
-    var files = 0;
-    var bytes = 0;
-    var failed = 0;
+    final totals = <SyncFileRootKind, ({int files, int bytes, int failed})>{};
+    ({int files, int bytes, int failed}) of(SyncFileRootKind kind) =>
+        totals[kind] ?? (files: 0, bytes: 0, failed: 0);
     for (final request in requests) {
+      final kind = request.kind;
+      final content = dataPlane.filePlane(kind);
       var pushed = 0;
+      var landed = false;
       try {
-        final file = await content.serve(
-          peerDeviceId: peerDeviceId,
-          workspaceId: request.workspaceId,
-          relPath: request.relPath,
-        );
+        final file = content == null
+            ? null
+            : await content.serve(
+                peerDeviceId: peerDeviceId,
+                rootId: request.rootId,
+                relPath: request.relPath,
+              );
         if (file == null) {
           // Not a silent skip: the peer asked for this version and it is not
           // servable any more. The peer keeps the entry owed and asks again, so
           // the session is not a failure — but it is a push this session did not
           // deliver, and the report says so.
-          failed++;
           debugPrint(
-            'sync workspace: not pushing ${request.workspaceId}/'
+            'sync ${kind.wire}: not pushing ${request.rootId}/'
             '${request.relPath}: it is no longer the advertised version',
           );
-          continue;
+        } else {
+          await session.pushFile(
+            kind: kind,
+            rootId: request.rootId,
+            relPath: request.relPath,
+            source: file,
+            advertised: request.stamp,
+          );
+          landed = true;
+          pushed = request.stamp.size;
+          debugPrint(
+            'sync ${kind.wire}: pushed ${request.rootId}/'
+            '${request.relPath} (${request.stamp.size} B) to the peer',
+          );
         }
-        await session.pushWorkspaceFile(
-          workspaceId: request.workspaceId,
-          relPath: request.relPath,
-          source: file,
-          advertised: request.stamp,
-        );
-        files++;
-        pushed = request.stamp.size;
-        bytes += pushed;
-        debugPrint(
-          'sync workspace: pushed ${request.workspaceId}/${request.relPath} '
-          '(${request.stamp.size} B) to the peer',
-        );
       } catch (error) {
         // Owed, not fatal: the peer's ledger keeps the entry and the next
         // session asks again. Counted so a transfer that moved nothing is not
         // reported as a session that moved everything.
-        failed++;
+        landed = false;
         debugPrint(
-          'sync workspace: pushing ${request.workspaceId}/${request.relPath} '
-          'failed: ${redactSyncText('$error')}',
+          'sync ${kind.wire}: pushing ${request.rootId}/'
+          '${request.relPath} failed: ${redactSyncText('$error')}',
         );
       } finally {
-        onPushed?.call(pushed);
+        final prior = of(kind);
+        totals[kind] = (
+          files: prior.files + (landed ? 1 : 0),
+          bytes: prior.bytes + (landed ? pushed : 0),
+          failed: prior.failed + (landed ? 0 : 1),
+        );
+        onPushed?.call(landed ? pushed : 0);
       }
     }
-    return (files: files, bytes: bytes, failed: failed);
+    return totals;
   }
 
   /// Pushes the blobs the responder could not take for itself, over the
@@ -4546,20 +4772,21 @@ class SyncEngine implements SyncServerHandler {
       (await dataPlane.fileHasher.hashOf(file)) == contentHash;
 
   @override
-  Future<File?> handleFetchWorkspaceFile(
+  Future<File?> handleFetchFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required SyncAdmission admission,
   }) async {
-    final content = dataPlane.workspaceContent;
-    // No content support in this build (conversation-only tests): the route
+    final content = dataPlane.filePlane(kind);
+    // No plane for this kind in this build (conversation-only tests): the route
     // answers 404 and the caller counts an unapplied file, which is exactly
     // what "this device cannot serve it" means.
     if (content == null) return null;
     return content.serve(
       peerDeviceId: peerDeviceId,
-      workspaceId: workspaceId,
+      rootId: rootId,
       relPath: relPath,
     );
   }
@@ -4586,18 +4813,20 @@ class SyncEngine implements SyncServerHandler {
   /// which is the version this device asked for, and that is the only stamp the
   /// landing may put on the file.
   @override
-  Future<bool> handlePutWorkspaceFile(
+  Future<bool> handlePutFile(
     String peerDeviceId,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required int size,
     required Stream<List<int>> body,
     required SyncAdmission admission,
   }) async {
     final session = _sessions[peerDeviceId];
-    // A session on its way out takes no more bodies: the upload would land on a
-    // session already written off, and the peer is told why by its own next beat.
-    if (session == null || session.cancelling) {
+    // A cancelled session takes no more bodies: [cancelSession] removed it from
+    // the map in the call, so the lookup alone refuses an upload that arrives
+    // after the user stopped it — and the peer is told why by its own next beat.
+    if (session == null) {
       await _discard(body, size);
       return false;
     }
@@ -4610,9 +4839,10 @@ class SyncEngine implements SyncServerHandler {
     // other end.
     _beginBeat(session);
     try {
-      return await _receivePutWorkspaceFile(
+      return await _receivePutFile(
         session,
-        workspaceId,
+        kind,
+        rootId,
         relPath,
         size: size,
         body: body,
@@ -4624,9 +4854,10 @@ class SyncEngine implements SyncServerHandler {
   }
 
   /// [handlePutWorkspaceFile]'s body, run inside that put's beat.
-  Future<bool> _receivePutWorkspaceFile(
+  Future<bool> _receivePutFile(
     _ResponderSession session,
-    String workspaceId,
+    SyncFileRootKind kind,
+    String rootId,
     String relPath, {
     required int size,
     required Stream<List<int>> body,
@@ -4636,17 +4867,20 @@ class SyncEngine implements SyncServerHandler {
       await _discard(body, size);
       return false;
     }
-    final key = WorkspaceContentSync.serveKey(workspaceId, relPath);
-    final requested = session.workspaceRequests[key];
+    // A request names the file the way the initiator advertised it: this key is
+    // wire identity, never the canonical path key, and both the ask and the put
+    // that answers it must spell it the same way.
+    final key = dataPlane.filePlane(kind)?.serveKey(rootId, relPath);
+    final requested = key == null ? null : session.fileRequests[key];
     if (requested == null || requested.stamp.size != size) {
       await _discard(body, size);
       debugPrint(
-        'sync workspace: refusing a push for $workspaceId/$relPath: this '
+        'sync ${kind.wire}: refusing a push for $rootId/$relPath: this '
         'session did not ask for that version',
       );
       return false;
     }
-    final content = dataPlane.workspaceContent;
+    final content = dataPlane.filePlane(kind);
     if (content == null) {
       await _discard(body, size);
       return false;
@@ -4670,8 +4904,8 @@ class SyncEngine implements SyncServerHandler {
       }
       if (received != size) {
         debugPrint(
-          'sync workspace: refusing a push for $workspaceId/$relPath: $received '
-          'bytes arrived, $size were asked for',
+          'sync ${kind.wire}: refusing a push for $rootId/$relPath: '
+          '$received bytes arrived, $size were asked for',
         );
         return false;
       }
@@ -4680,7 +4914,7 @@ class SyncEngine implements SyncServerHandler {
       // is not state — the whole body arrived, and it is thrown away either way.
       admission.check();
       final landed = await content.acceptPushed(
-        workspaceId: workspaceId,
+        rootId: rootId,
         relPath: relPath,
         staged: staged,
         advertised: requested.stamp,
@@ -4688,29 +4922,52 @@ class SyncEngine implements SyncServerHandler {
         // about this path, carried from the checkpoint read at session start. A
         // file written here since makes the arrival refuse itself rather than
         // replace the user's edit.
-        agreed: session.checkpoint.workspaceFiles[workspaceId]?[relPath],
+        //
+        // The ledger is keyed canonically (a spelling is a fact about one disk,
+        // see `workspacePathKey`), while [relPath] is the spelling the pusher
+        // advertised. Looking the raw path up here missed every case variant,
+        // and the landing then fell back to mtime alone.
+        agreed: _ledgerOf(
+          session.checkpoint,
+          kind,
+        )[rootId]?[workspacePathKey(relPath)],
         myDeviceId: identity.deviceId,
         peerDeviceId: session.initiatorHello.deviceId,
       );
       if (landed == null) return false;
-      session.pushedWorkspace.putIfAbsent(
-        workspaceId,
-        () => <String, SyncAgreedFile>{},
-      )[relPath] = SyncAgreedFile(
+      // The ledger half of this event is canonical for the same reason: this map
+      // is merged into the checkpoint by `ledgerWithPushed`, and one file has one
+      // entry there whatever either side called it.
+      session.pushedFiles
+          .putIfAbsent(kind, () => {})
+          .putIfAbsent(
+            rootId,
+            () => <String, SyncAgreedFile>{},
+          )[workspacePathKey(relPath)] = SyncAgreedFile(
         landed,
         requested.stamp,
       );
-      session.pushedFiles++;
-      session.pushedBytes += landed.size;
+      session.filePushes[kind] = (session.filePushes[kind] ?? const _FilePush())
+          .plus(
+            files: 1,
+            bytes: landed.size,
+            // Every file this side pushes is one its own fetch counted missing:
+            // the push is the repair, and reporting both would name the same
+            // file absent and arrived.
+            repaired: 1,
+          );
       // A push that lands a `peerWins` is the replacement the fetch could not
       // perform, and the card has to say so: `peerWins` promises "counted, never
       // silent", and this is the one arrival the fetch's own counter never sees.
-      if (session.workspaceReplacements.remove(key)) {
-        session.pushedReplacements++;
+      if (session.fileReplacements.remove(key)) {
+        session.filePushes[kind] =
+            (session.filePushes[kind] ?? const _FilePush()).plus(
+              replacements: 1,
+            );
       }
       // Asked for and delivered: nothing may write that pair again this
       // session, and the next one re-plans from the ledger this produced.
-      session.workspaceRequests.remove(key);
+      session.fileRequests.remove(key);
       return true;
     } on SyncAdmissionLost {
       // Not a failed transfer: the request is over, and the caller must hear
@@ -4718,7 +4975,7 @@ class SyncEngine implements SyncServerHandler {
       rethrow;
     } catch (error) {
       debugPrint(
-        'sync workspace: receiving the pushed $workspaceId/$relPath failed: '
+        'sync ${kind.wire}: receiving the pushed $rootId/$relPath failed: '
         '${redactSyncText('$error')}',
       );
       return false;
@@ -4779,7 +5036,9 @@ class SyncEngine implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     final session = _sessions[peerDeviceId];
-    if (session == null || session.cancelling) {
+    // Same refusal as the file plane's: the map is the session, and a cancelled
+    // one is already gone.
+    if (session == null) {
       await _discard(body, size);
       return false;
     }
@@ -4963,19 +5222,75 @@ class SyncEngine implements SyncServerHandler {
     session.deferredSkills.remove(skillId);
   }
 
+  /// One batch's file table for [kind]. The switch is here so a second kind is
+  /// an added arm rather than a second table reader.
+  static SyncWorkspaceFileTables _peerTablesOf(
+    SyncDeltaBatch batch,
+    SyncFileRootKind kind,
+  ) => switch (kind) {
+    SyncFileRootKind.workspace => batch.workspaceFiles,
+    SyncFileRootKind.sessionOutputs => batch.sessionFiles,
+  };
+
+  /// One kind's ledger out of a checkpoint, for the session that is planning
+  /// against it.
+  static Map<String, Map<String, SyncAgreedFile>> _ledgerOf(
+    SyncCheckpoint checkpoint,
+    SyncFileRootKind kind,
+  ) => switch (kind) {
+    SyncFileRootKind.workspace => checkpoint.workspaceFiles,
+    SyncFileRootKind.sessionOutputs => checkpoint.sessionFiles,
+  };
+
+  /// The acknowledgement's asks as this session's request set, keyed by the
+  /// plane's `serveKey`.
+  ///
+  /// Every entry is a file the initiator advertised in the push this session
+  /// accepted, which is what makes the set the write authorization for a pushed
+  /// file. An entry whose kind this build has no plane for cannot be served, so
+  /// it is dropped here rather than asked for and then refused at the route.
+  Map<String, SyncFileRequest> _fileRequestsOf(List<SyncFileRequest> requests) {
+    final keyed = <String, SyncFileRequest>{};
+    for (final request in requests) {
+      final plane = dataPlane.filePlane(request.kind);
+      if (plane == null) continue;
+      keyed[plane.serveKey(request.rootId, request.relPath)] = request;
+    }
+    return keyed;
+  }
+
+  /// Folds one completed push run into the round's per-kind totals.
+  static void _recordPush(
+    Map<SyncFileRootKind, _FilePush> into,
+    SyncFileRootKind kind,
+    ({int files, int bytes, int failed}) pushed, {
+    int repaired = 0,
+  }) {
+    into[kind] = (into[kind] ?? const _FilePush()).plus(
+      files: pushed.files,
+      bytes: pushed.bytes,
+      failed: pushed.failed,
+      repaired: repaired,
+    );
+  }
+
   /// The file ledger this session ends with: everything the push beat agreed,
   /// plus every file the initiator pushed afterwards.
   ///
   /// One place, at the fetch beat, because a pushed file arrives *after* the
   /// beat that produced the ledger's base — two writers for one checkpoint is
   /// exactly how an advance gets lost.
-  Map<String, Map<String, SyncAgreedFile>> _finalWorkspaceLedger(
+  Map<String, Map<String, SyncAgreedFile>> _finalFileLedger(
     _ResponderSession session,
+    SyncFileRootKind kind,
   ) {
-    final ledger = session.workspaceOutcome!.ledger;
-    final content = dataPlane.workspaceContent;
-    if (content == null || session.pushedWorkspace.isEmpty) return ledger;
-    return content.ledgerWithPushed(ledger, session.pushedWorkspace);
+    final ledger =
+        session.fileOutcomes[kind]?.ledger ??
+        _ledgerOf(session.checkpoint, kind);
+    final content = dataPlane.filePlane(kind);
+    final pushed = session.pushedFiles[kind];
+    if (content == null || pushed == null || pushed.isEmpty) return ledger;
+    return content.ledgerWithPushed(ledger, pushed);
   }
 
   SyncSessionReport _report({
@@ -4992,16 +5307,12 @@ class SyncEngine implements SyncServerHandler {
     _BlobPullOutcome? blobPull,
     int skillConflicts = 0,
     int deferredSkills = 0,
-    WorkspaceContentOutcome? workspace,
+    Map<SyncFileRootKind, SyncFileOutcome> files = const {},
+    Map<SyncFileRootKind, _FilePush> pushes = const {},
     int workspaceFoldersKept = 0,
-    int workspacePushed = 0,
-    int workspacePushedBytes = 0,
-    int workspaceMissesRepaired = 0,
-    int workspaceReplacements = 0,
-    int workspacesDroppedByCap = 0,
+    Map<SyncFileRootKind, int> workspacesDroppedByCap = const {},
     int blobsPushed = 0,
     int blobBytesPushed = 0,
-    int workspacePushFailed = 0,
     int blobsPushFailed = 0,
     int? clockSkewMs,
   }) {
@@ -5027,12 +5338,18 @@ class SyncEngine implements SyncServerHandler {
     final blobsMissing = blobPull?.failed.length ?? 0;
     final entityRowsLost = appliedBusiness?.entityRowsLost ?? 0;
     final preferencesLost = appliedBusiness?.preferencesLost ?? 0;
-    // Everything the workspace plane moved, whichever side asked for it: a file
-    // this device pulled and one the peer pushed both arrived here, and the
-    // count is what the user sees on the card.
+    // Everything the file plane moved for one kind, whichever side asked for it:
+    // a file this device pulled and one the peer pushed both arrived here, and
+    // the count is what the user sees on the card.
+    final workspace = files[SyncFileRootKind.workspace];
+    final workspacePush =
+        pushes[SyncFileRootKind.workspace] ?? const _FilePush();
+    final sessionOutputs = files[SyncFileRootKind.sessionOutputs];
+    final sessionPush =
+        pushes[SyncFileRootKind.sessionOutputs] ?? const _FilePush();
     final workspaceFetched = workspace?.filesLanded ?? 0;
-    final workspaceFiles = workspaceFetched + workspacePushed;
-    final workspaceBytes = (workspace?.bytesLanded ?? 0) + workspacePushedBytes;
+    final workspaceFiles = workspaceFetched + workspacePush.files;
+    final workspaceBytes = (workspace?.bytesLanded ?? 0) + workspacePush.bytes;
     // A file the peer pushed is a miss that was repaired: the fetch failed when
     // this device counted it, and the bytes arrived over the other direction.
     // Reporting both would name the same file missing and present in one card,
@@ -5041,20 +5358,29 @@ class SyncEngine implements SyncServerHandler {
     // arrived.
     final workspaceMissing = max(
       0,
-      (workspace?.filesMissing ?? 0) - workspaceMissesRepaired,
+      (workspace?.filesMissing ?? 0) - workspacePush.repaired,
     );
     // A local edit replaced by the peer's version, however the bytes arrived: the
     // fetch counts what it lands, and the push counts a `peerWins` the fetch
     // could not land and this device asked for instead.
     final workspaceReplaced =
-        (workspace?.filesReplaced ?? 0) + workspaceReplacements;
+        (workspace?.filesReplaced ?? 0) + workspacePush.replacements;
     // "Shared no content for this session", both reasons in one number: the
-    // switch/caps the plan recorded, plus the shared workspaces the advertised
-    // tables had to drop to stay inside their own cap. The second is the reason
-    // nobody could see — the peer reads a dropped workspace as "not shared" and
-    // plans nothing — which is exactly the silence this count exists against.
+    // switch/caps the plan recorded, plus the shared roots the advertised tables
+    // had to drop to stay inside their own cap. The second is the reason nobody
+    // could see — the peer reads a dropped root as "not shared" and plans
+    // nothing — which is exactly the silence this count exists against.
     final workspacesOmitted =
-        (workspace?.workspacesOmitted ?? 0) + workspacesDroppedByCap;
+        (workspace?.rootsOmitted ?? 0) +
+        (workspacesDroppedByCap[SyncFileRootKind.workspace] ?? 0);
+    // The same three numbers for the conversation-outputs face, counted the same
+    // way: what this device moved, what it still owes, and what it pushed.
+    final sessionFiles = (sessionOutputs?.filesLanded ?? 0) + sessionPush.files;
+    final sessionFilesMissing = max(
+      0,
+      (sessionOutputs?.filesMissing ?? 0) - sessionPush.repaired,
+    );
+    final sessionFilesPushed = sessionPush.files;
     final skewMinutes = clockSkewMs == null
         ? null
         : (clockSkewMs.abs() / 60000).round();
@@ -5072,8 +5398,8 @@ class SyncEngine implements SyncServerHandler {
       if (skillsUpdated > 0) 'skills $skillsUpdated',
       if (workspaceFetched > 0)
         'workspace files $workspaceFetched (${workspace!.bytesLanded} B)',
-      if (workspacePushed > 0)
-        'workspace files pushed $workspacePushed ($workspacePushedBytes B)',
+      if (workspacePush.files > 0)
+        'workspace files pushed ${workspacePush.files} (${workspacePush.bytes} B)',
       if ((workspace?.filesRemoved ?? 0) > 0)
         'workspace files removed ${workspace!.filesRemoved}',
       if (workspaceReplaced > 0) 'workspace files replaced $workspaceReplaced',
@@ -5082,11 +5408,16 @@ class SyncEngine implements SyncServerHandler {
       // the raw gate printed for the one case the fallback exists for.
       if (workspaceMissing > 0) 'workspace files missing $workspaceMissing',
       if (workspacesOmitted > 0) 'workspaces omitted $workspacesOmitted',
+      if (sessionFiles > 0)
+        'session files $sessionFiles'
+            ' (${(sessionOutputs?.bytesLanded ?? 0) + sessionPush.bytes} B)',
+      if (sessionFilesMissing > 0) 'session files missing $sessionFilesMissing',
+      if (sessionFilesPushed > 0) 'session files pushed $sessionFilesPushed',
       if (skillConflicts > 0) '$skillConflicts skill conflicts',
       if (blobsMissing > 0) '$blobsMissing blobs missing',
       if (deferredSkills > 0) 'deferred $deferredSkills skills',
-      if (workspacePushFailed > 0)
-        'workspace pushes failed $workspacePushFailed',
+      if ((workspacePush.failed) > 0)
+        'workspace pushes failed ${workspacePush.failed}',
       if (blobsPushFailed > 0) 'blob pushes failed $blobsPushFailed',
       if (deferred > 0) 'deferred $deferred',
       if (appliedBusiness?.deferred == true) 'business deferred',
@@ -5126,7 +5457,10 @@ class SyncEngine implements SyncServerHandler {
       workspaceFilesMissing: workspaceMissing,
       workspaceFoldersKept: workspaceFoldersKept,
       workspacesOmitted: workspacesOmitted,
-      workspacePushFailed: workspacePushFailed,
+      sessionFiles: sessionFiles,
+      sessionFilesMissing: sessionFilesMissing,
+      sessionFilesPushed: sessionFilesPushed,
+      workspacePushFailed: workspacePush.failed,
       blobsPushFailed: blobsPushFailed,
       clockSkewMs: clockSkewMs,
     );
@@ -5262,6 +5596,12 @@ class SyncEngine implements SyncServerHandler {
   ///   yielding its own dial which the peer never came back to drive, after the
   ///   short [yieldedSessionTtl].
   ///
+  /// A stopped initiator round is reaped on a deadline of its own by
+  /// [_dropExpiredRounds]: an entry in [_initiatorRounds] is the pair's
+  /// single-flight lock, and its own `finally` is the only thing that used to
+  /// release it. A round whose socket never returns held the pair for the rest
+  /// of the launch.
+  ///
   /// The idle rule used to be the only one and was keyed on `startedAt`, which
   /// is why a twenty-minute first sync was swept out from under its own beat.
   /// Called from the top of [handleHello] and, more importantly, from the top of
@@ -5275,6 +5615,7 @@ class SyncEngine implements SyncServerHandler {
     _dropIdleSessions();
     _dropStalledSessions();
     _dropAbandonedYieldedSessions();
+    _dropExpiredRounds();
     _assertSessionInvariants();
     final dropped = <String, _ResponderSession>{
       for (final entry in before.entries)
@@ -5288,19 +5629,16 @@ class SyncEngine implements SyncServerHandler {
       // dropped session will publish more frames; they are dropped at
       // [_setProgress] because the owner is gone.
       for (final entry in dropped.entries) {
-        // A swept session still gets an ended line: it was not a crash, and a
-        // started-only record is reserved for a process that died.
-        _closeSessionLog(
+        _endSession(
+          entry.key,
           entry.value,
-          const SyncSessionReport(
-            success: false,
-            summary: 'stalled',
-            failure: SyncFailureReason.timeout,
-          ),
+          // A cancelled session never reaches this loop: [cancelSession] ends it
+          // in the call that marks it, so what a sweep drops is always a session
+          // nobody stopped by hand.
+          cancelled: false,
+          summary: 'stalled',
         );
-        _releaseProgress(entry.key, entry.value);
       }
-      onStateChanged();
     }
     // A cancelled-session tombstone nobody came back for is just stale state:
     // the peer either started a new session (which clears it) or is gone.
@@ -5348,6 +5686,52 @@ class SyncEngine implements SyncServerHandler {
     });
   }
 
+  /// Reaps a stopped initiator round that has outlived [kSyncCancelGrace].
+  ///
+  /// A round is the pair's single-flight lock until its own body returns, and
+  /// the body is what removes it. A round stopped by the user — or by the peer's
+  /// hello, or by the stall backstop — normally returns within milliseconds;
+  /// one that is waiting on a socket nobody closes was never removed by
+  /// anything else, and every later round for that peer was refused `busy`.
+  ///
+  /// The report is the one the round's own exit would have written, so the log
+  /// and the card agree whichever of the two got there first (the round's own
+  /// `finish` sees a cleared trace and writes nothing).
+  void _dropExpiredRounds() {
+    final now = this.now();
+    final reaped = <String, _InitiatorRound>{};
+    _initiatorRounds.removeWhere((deviceId, round) {
+      final stoppedAt = round.stoppedAt;
+      if (stoppedAt == null) return false;
+      if (!syncCancelGraceExpired(stoppedAt: stoppedAt, now: now)) return false;
+      reaped[deviceId] = round;
+      return true;
+    });
+    for (final entry in reaped.entries) {
+      final round = entry.value;
+      round.session?.close();
+      switch (round.stop) {
+        case _RoundStop.cancelled:
+          _closeSessionLog(round, _cancelledInitiatorReport(round));
+        case _RoundStop.expired:
+          _closeSessionLog(
+            round,
+            const SyncSessionReport(
+              success: false,
+              summary: 'timeout',
+              failure: SyncFailureReason.timeout,
+            ),
+          );
+        // A superseded round never became a session and records nothing, just
+        // as its own exit would have.
+        case _RoundStop.superseded || _RoundStop.running:
+          break;
+      }
+      _releaseProgress(entry.key, round);
+      onStateChanged();
+    }
+  }
+
   /// Debug-only: the facts every session in [_sessions] has to satisfy,
   /// whichever path put it there.
   ///
@@ -5373,7 +5757,7 @@ class SyncEngine implements SyncServerHandler {
           'a beat in flight is a session the peer has touched',
         );
         assert(
-          session.pushSeen || session.workspaceRequests.isEmpty,
+          session.pushSeen || session.fileRequests.isEmpty,
           'the upload requests are the push beat\'s product: a session that '
           'has not taken it has nothing to ask for',
         );
@@ -5383,7 +5767,8 @@ class SyncEngine implements SyncServerHandler {
           'has not taken it has nothing to ask for',
         );
         assert(
-          session.pushedWorkspace.isEmpty || session.pushSeen,
+          session.pushedFiles.values.every((roots) => roots.isEmpty) ||
+              session.pushSeen,
           'a pushed file can only land on a session that has taken its push',
         );
         assert(
@@ -5401,6 +5786,12 @@ class SyncEngine implements SyncServerHandler {
       }
       for (final entry in _initiatorRounds.entries) {
         if (_sessions.containsKey(entry.key)) continue;
+        // A round that has already stopped no longer publishes: its frames are
+        // dropped at [_setProgress], and a cancel may legitimately have taken
+        // the entry with the answered session that superseded it while this
+        // round is still unwinding. The invariant is about which session owns
+        // the key, and a stopped round claims nothing.
+        if (entry.value.cancelled) continue;
         assert(
           identical(_progressOwners[entry.key], entry.value),
           'a round without an answered session owns its peer\'s progress entry',
@@ -5439,46 +5830,6 @@ class SyncEngine implements SyncServerHandler {
     session.beatsInFlight--;
     session.lastBeatAt = now();
     _assertSessionInvariants();
-    // The cancel waits for the beat it cannot interrupt. This is where that
-    // wait ends: the session is written off now, not by a timer somewhere else.
-    if (session.cancelling && session.beatsInFlight == 0) {
-      unawaited(
-        _finalizeCancelledSessionInBackground(
-          session.initiatorHello.deviceId,
-          session,
-        ),
-      );
-    }
-  }
-
-  /// [_finalizeCancelledSession] as the fire-and-forget tail [_endBeat] owns.
-  ///
-  /// Nothing awaits this future: the beat's `finally` is already returning, and
-  /// the caller is done with the session. A failure would therefore land in the
-  /// zone as an *unhandled* async error, attributed to whatever test or frame
-  /// happens to run next — the CI failure this method exists for, where the
-  /// chain's last step (the peer-record write) threw because a test's teardown
-  /// had removed the store's temporary directory underneath it. The store now
-  /// drops that particular case itself (see `SyncStore._writeAtomic`), and this
-  /// is the backstop for every other failure: the record write is best-effort
-  /// at this point — the report is already in memory and the log has its
-  /// `ended` line — so one debug line is the right record.
-  ///
-  /// [cancelSession] keeps awaiting [_finalizeCancelledSession] directly: its
-  /// caller asked for the cancel and still sees its failures, which is why the
-  /// catch lives on this wrapper rather than inside the session method.
-  Future<void> _finalizeCancelledSessionInBackground(
-    String deviceId,
-    _ResponderSession session,
-  ) async {
-    try {
-      await _finalizeCancelledSession(deviceId, session);
-    } catch (error) {
-      debugPrint(
-        'sync: the cancelled session for $deviceId could not be recorded: '
-        '${redactSyncText('$error')}',
-      );
-    }
   }
 
   static String platformTag() {
@@ -5658,9 +6009,24 @@ class _ResponderSession extends _ProgressOwner {
   /// alive to drive it — see [SyncEngine.kYieldedSessionTtl].
   final bool yielded;
 
-  /// The user stopped this session: no new beat is accepted, the one in flight
-  /// finishes, and the session is finalized when the last beat ends.
+  /// The user stopped this session. [SyncEngine.cancelSession] writes the
+  /// session off in the same call ([SyncEngine._endSession] removes it from the
+  /// map), so the only reader of a true value is the beat that was already
+  /// running: it holds its own reference and cannot be interrupted inside a
+  /// transaction. Its commit points test the flag — before the checkpoint write
+  /// and before a report — so what it had applied stays but nothing it was told
+  /// to abandon is promised, and its late frames are dropped by ownership at
+  /// [SyncEngine._setProgress].
   bool cancelling = false;
+
+  /// Whether this session has already been written off by
+  /// [SyncEngine._endSession].
+  ///
+  /// A cancel, a sweep and a beat's own unwind can all reach the end of the same
+  /// session. This is what makes the terminal report, the log line and the
+  /// tombstone happen once; the map lookup is not enough, because the sweep
+  /// drops its sessions before it ends them. [SyncEngine._endSession] reads it.
+  bool ended = false;
 
   @override
   bool get progressCancelling => cancelling;
@@ -5753,43 +6119,39 @@ class _ResponderSession extends _ProgressOwner {
   int pushedBlobs = 0;
   int pushedBlobBytes = 0;
 
-  /// Workspace content this responder moved in this session, and the file
-  /// ledger that came out of it. Its snapshot is re-walked at the fetch beat:
+  /// File content this responder moved in this session, per root kind, and the
+  /// ledger that came out of it. A kind's roots are re-walked at the fetch beat:
   /// the response table has to describe the files this side holds *now*,
   /// including the ones that landed a moment ago, or the initiator would never
   /// learn its transfer arrived.
-  WorkspaceContentOutcome? workspaceOutcome;
+  final Map<SyncFileRootKind, SyncFileOutcome> fileOutcomes = {};
 
-  /// The workspace files this session asked the initiator to push, keyed by
-  /// `WorkspaceContentSync.serveKey`.
+  /// The files this session asked the initiator to push, keyed by the plane's
+  /// `serveKey` (kind, root and path).
   ///
   /// Built by the push beat from the files it planned and could not land; it is
   /// the write authorization for [handlePutWorkspaceFile] — a push for a pair
   /// this map does not hold is refused, so the route can never write a file the
   /// peer never advertised (slice 23). An entry is removed once its file lands.
-  final Map<String, SyncWorkspaceFileRequest> workspaceRequests = {};
+  final Map<String, SyncFileRequest> fileRequests = {};
 
-  /// The serve keys among [workspaceRequests] whose plan action was `peerWins`:
-  /// if one of those lands, a local edit was replaced by the peer's version.
+  /// The serve keys among [fileRequests] whose plan action was `peerWins`: if
+  /// one of those lands, a local edit was replaced by the peer's version.
   ///
   /// Kept beside the request set rather than inside it: the request's job is the
   /// write authorization, and the owner of the *action* is the plan
-  /// ([WorkspaceContentOutcome.replacedUnlanded]).
-  final Set<String> workspaceReplacements = {};
+  /// ([SyncFileOutcome.replacedUnlanded]).
+  final Set<String> fileReplacements = {};
 
-  /// Files the initiator pushed and this device landed, by workspace then path,
-  /// with both sides' stamps. Merged into the ledger at the fetch beat, which is
-  /// the one place this side writes it.
-  final Map<String, Map<String, SyncAgreedFile>> pushedWorkspace = {};
+  /// Files the initiator pushed and this device landed, by kind then root then
+  /// path, with both sides' stamps. Merged into the ledger at the fetch beat,
+  /// which is the one place this side writes it.
+  final Map<SyncFileRootKind, Map<String, Map<String, SyncAgreedFile>>>
+  pushedFiles = {};
 
-  /// What those pushes moved, for the report — counted separately from the
-  /// fetch half so the log can tell the two directions apart.
-  int pushedFiles = 0;
-  int pushedBytes = 0;
-
-  /// How many of [pushedFiles] landed in place of a local edit, for the report's
-  /// "edits replaced" row.
-  int pushedReplacements = 0;
+  /// What those pushes moved, for the report — counted separately from the fetch
+  /// half so the log can tell the two directions apart.
+  final Map<SyncFileRootKind, _FilePush> filePushes = {};
 
   /// Skill records the push carried whose body could not be verified here.
   Set<String> deferredSkills = {};
@@ -5948,10 +6310,12 @@ class _InitiatorProgress {
   SyncBusinessPayload receivedBusiness = const SyncBusinessPayload();
   SyncBusinessApplyOutcome? appliedBusiness;
   _BlobPullOutcome? blobPull;
-  WorkspaceContentOutcome? workspace;
-  int workspacePushed = 0;
-  int workspacePushedBytes = 0;
-  int workspacePushFailed = 0;
+  Map<SyncFileRootKind, SyncFileOutcome> files = const {};
+
+  /// Filled in place while the round runs: the push loop is where a pushed file
+  /// becomes a fact, and the cancelled report may be built before the beat that
+  /// would have replaced this map whole.
+  final Map<SyncFileRootKind, _FilePush> filePushes = {};
   int blobsPushed = 0;
   int blobBytesPushed = 0;
   int blobsPushFailed = 0;
@@ -5971,7 +6335,12 @@ class _InitiatorProgress {
 }
 
 class _InitiatorRound extends _ProgressOwner {
-  _InitiatorRound({required super.startedAt});
+  _InitiatorRound({required super.startedAt, required this.now});
+
+  /// The engine's clock. The stop deadline is measured by the same clock the
+  /// sweep that compares against it reads, so a test can move time instead of
+  /// waiting it out.
+  final DateTime Function() now;
 
   /// What the round has proved so far, for the report a stop needs while the
   /// body is still unwinding (see [_InitiatorProgress]).
@@ -5980,6 +6349,14 @@ class _InitiatorRound extends _ProgressOwner {
   bool answered = false;
 
   _RoundStop stop = _RoundStop.running;
+
+  /// When this round was stopped — by the user, by the peer's hello, or by the
+  /// stall backstop — or null while it is still running.
+  ///
+  /// The deadline [SyncEngine._dropExpiredRounds] reads: a stopped round is
+  /// supposed to unwind at its next await, and one that never does is holding
+  /// the pair's single-flight lock for nothing.
+  DateTime? stoppedAt;
 
   /// Whether the round must stop at its next await, whatever the reason. The
   /// body's checks read this; which reason it was is [stop]'s answer, and only
@@ -6012,10 +6389,55 @@ class _InitiatorRound extends _ProgressOwner {
     // cancelled must not turn a cancel into a failure.
     if (stop != _RoundStop.running) return;
     stop = reason;
+    stoppedAt = now();
     final open = session;
     session = null;
     open?.close();
   }
+}
+
+/// What this session pushed for one root kind, and what those pushes repaired
+/// or replaced.
+///
+/// Per kind because the report counts each kind's face separately, and because
+/// a push that repaired a miss must not also be reported as a miss.
+class _FilePush {
+  const _FilePush({
+    this.files = 0,
+    this.bytes = 0,
+    this.failed = 0,
+    this.repaired = 0,
+    this.replacements = 0,
+  });
+
+  final int files;
+  final int bytes;
+
+  /// Pushes the peer asked for and this session could not deliver. Owed, not
+  /// lost: the peer keeps its ledger entry and asks again next session.
+  final int failed;
+
+  /// Pushed files that the fetch half had counted missing. Subtracted from the
+  /// card's "missing" so one file is not reported as both absent and arrived.
+  final int repaired;
+
+  /// Pushed files that landed in place of a local edit (`peerWins`), counted on
+  /// the side that watched the edit disappear.
+  final int replacements;
+
+  _FilePush plus({
+    int files = 0,
+    int bytes = 0,
+    int failed = 0,
+    int repaired = 0,
+    int replacements = 0,
+  }) => _FilePush(
+    files: this.files + files,
+    bytes: this.bytes + bytes,
+    failed: this.failed + failed,
+    repaired: this.repaired + repaired,
+    replacements: this.replacements + replacements,
+  );
 }
 
 /// Thrown inside a sending loop when the round stopped, so the catch that

@@ -6548,6 +6548,53 @@ FROM conversation_rows;
     ];
   }
 
+  /// Every file session some conversation on this device resolves to.
+  ///
+  /// A file session is `Conversation.fileSessionId`: the conversation's own id,
+  /// or its parent's when the conversation is a subagent that shares its
+  /// parent's files. The set is deduplicated, so a parent and the children that
+  /// share its files name one session — which is what makes the sync file plane
+  /// advertise one outputs root for them instead of one per conversation.
+  ///
+  /// Used to enumerate the roots a device may share. The session directory
+  /// itself is resolved through [syncOwnsFileSession], never from a peer's id
+  /// alone.
+  Future<Set<String>> syncFileSessionOwners() async {
+    final rows = await _db
+        .customSelect('SELECT id FROM conversation_rows;')
+        .get();
+    final shared = await _db.customSelect(sharedFileSessionsSql).get();
+    final owners = decodeSharedFileSessions(
+      shared.map((row) => (row.read<String>('id'), row.data['parent'])),
+    );
+    return {
+      for (final row in rows)
+        owners[row.read<String>('id')] ?? row.read<String>('id'),
+    };
+  }
+
+  /// Whether [fileSessionId] is a file session some conversation here resolves
+  /// to — the conversation itself, or a subagent that shares its parent's files.
+  ///
+  /// One query, read at the moment a peer's file is about to land: the wire
+  /// names a root id, and a root this device has no conversation for must not
+  /// become a directory, let alone a file.
+  Future<bool> syncOwnsFileSession(String fileSessionId) async {
+    if (fileSessionId.isEmpty) return false;
+    final rows = await _db
+        .customSelect(
+          r'''SELECT 1 FROM conversation_rows WHERE id = ?1
+  OR (CASE WHEN json_valid(extras_json)
+           AND json_type(extras_json, '$.subagent.shareParentFiles') = 'true'
+           AND json_type(extras_json, '$.subagent.parent') = 'text'
+      THEN json_extract(extras_json, '$.subagent.parent') = ?1 END)
+  LIMIT 1;''',
+          variables: [Variable<String>(fileSessionId)],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
+
   /// The digest input every conversation's [family] contributes, in one query.
   ///
   /// Aggregated in SQL so a manifest never materialises one Dart object per

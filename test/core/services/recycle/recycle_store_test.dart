@@ -358,6 +358,49 @@ void main() {
       expect(await store.list(), isEmpty);
     });
 
+    test(
+      'staging a conversation output records its session, not a workspace',
+      () async {
+        final source = File(p.join(work.path, 'report.md'));
+        await source.writeAsString('made');
+        final mtime = await source.lastModified();
+
+        final entry = await store.stageSessionOutput(
+          sessionId: 'conv-1',
+          relPath: 'deep/report.md',
+          source: source,
+          origin: RecycleOrigin.remote,
+          reason: RecycleReason.deleted,
+        );
+
+        expect(entry, isNotNull);
+        expect(await source.exists(), isFalse, reason: 'moved, not copied');
+        expect(entry!.type, RecycleEntryType.sessionOutput);
+        expect(entry.bodyKind, RecycleBodyKind.byteFile);
+        expect(entry.key, 'conv-1\u0000deep/report.md');
+        expect(entry.sessionId, 'conv-1');
+        expect(entry.workspaceId, isNull);
+        expect(entry.relPath, 'deep/report.md');
+        expect(entry.mtimeMs, mtime.millisecondsSinceEpoch);
+        final body = await store.bodyFile(entry);
+        expect(await body!.readAsString(), 'made');
+      },
+    );
+
+    test('a row set cannot be staged as a conversation output', () async {
+      final entry = await store.stageRows(
+        type: RecycleEntryType.sessionOutput,
+        origin: RecycleOrigin.local,
+        reason: RecycleReason.deleted,
+        key: 'conv-1\u0000a.txt',
+        title: 'a.txt',
+        tables: const {},
+      );
+
+      expect(entry, isNull);
+      expect(await store.list(), isEmpty);
+    });
+
     test('concurrent writes are never reaped by each other\'s sweep', () async {
       // The shape an assistant's cascade produces: several detached writes, each
       // of which runs eviction when it lands, so one write's sweep scans while

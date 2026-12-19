@@ -105,6 +105,20 @@ void main() {
         reason: 'the entry that fell off is counted, not silently lost',
       );
     });
+
+    test(
+      'the file plane keeps a small, bounded number of transfers in flight',
+      () {
+        // The bound hides the relay's round trip without multiplying peak
+        // memory: a walk is thousands of files, each staged on disk while it
+        // lands, and this runs on phones. It is a plain number rather than one
+        // derived from another bound, so what is asserted is the shape: more than
+        // the serial walk it replaced, and small enough to keep the staging peak
+        // flat.
+        expect(kMaxFileTransfersInFlight, greaterThan(1));
+        expect(kMaxFileTransfersInFlight, lessThanOrEqualTo(8));
+      },
+    );
   });
 
   group('one session', () {
@@ -182,5 +196,65 @@ void main() {
         expect(now.difference(t0), greaterThan(const Duration(hours: 2)));
       },
     );
+  });
+
+  group('a stopped round', () {
+    test('the cancel grace is short and positive', () {
+      // This bound is only for the initiator's side: a stop the user asked for
+      // normally unwinds at the round's next await, and this is the ceiling for
+      // the one that does not. It is not a session deadline — the answering side
+      // ends locally in the call — so anything near the idle window would put
+      // the stuck card back.
+      expect(kSyncCancelGrace, greaterThan(Duration.zero));
+      expect(
+        kSyncCancelGrace,
+        lessThanOrEqualTo(const Duration(minutes: 1)),
+        reason: 'a stopped round must not wait like an abandoned session',
+      );
+    });
+
+    test('the grace expires after it, not at it', () {
+      final t0 = DateTime(2026, 12, 10, 9);
+      expect(
+        syncCancelGraceExpired(stoppedAt: t0, now: t0.add(kSyncCancelGrace)),
+        isFalse,
+        reason: 'the last instant of the grace is still inside it',
+      );
+      expect(
+        syncCancelGraceExpired(
+          stoppedAt: t0,
+          now: t0.add(kSyncCancelGrace).add(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+      // The predicate takes the grace so a caller cannot silently restate it.
+      expect(
+        syncCancelGraceExpired(
+          stoppedAt: t0,
+          now: t0.add(const Duration(seconds: 2)),
+          grace: const Duration(seconds: 1),
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('path readings', () {
+    test('a reading is forgiven for several presence ticks', () {
+      // One lost `discoPing` is the same kind of event as one lost ping, which
+      // the online dot forgives; the chip keeps the reading across a few ticks
+      // and stops being a claim about the present inside a minute or two.
+      expect(kSyncPathReadingTtl, greaterThan(Duration.zero));
+      expect(
+        kSyncPathReadingTtl,
+        greaterThanOrEqualTo(const Duration(seconds: 30)),
+        reason: 'a transient miss must not blink the chip away',
+      );
+      expect(
+        kSyncPathReadingTtl,
+        lessThanOrEqualTo(const Duration(minutes: 2)),
+        reason: 'an old figure is not a current one either',
+      );
+    });
   });
 }

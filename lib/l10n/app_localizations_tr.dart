@@ -21808,6 +21808,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recycleBinKindWorkspaceFile => 'Çalışma alanı dosyası';
 
   @override
+  String get recycleBinKindSessionOutput => 'Sohbet çıktısı';
+
+  @override
   String get recycleBinKindConfig => 'Yapılandırma';
 
   @override
@@ -22273,6 +22276,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '$count çalışma alanı klasörü korundu (anahtar kapalı)';
+  }
+
+  @override
+  String lanSyncReportSessionFiles(Object count) {
+    return '$count oturum çıktı dosyası';
+  }
+
+  @override
+  String lanSyncReportSessionMissing(Object count) {
+    return '$count oturum çıktı dosyası uygulanamadı';
   }
 
   @override

@@ -37385,6 +37385,12 @@ abstract class AppLocalizations {
   /// **'Workspace file'**
   String get recycleBinKindWorkspaceFile;
 
+  /// Kind label on a recycle-bin entry that is a file the assistant produced during a conversation, which lives in that conversation's outputs folder rather than in a workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation output'**
+  String get recycleBinKindSessionOutput;
+
   /// Fallback kind label for a recycle-bin entry whose stored type is not otherwise recognised.
   ///
   /// In en, this message translates to:
@@ -38128,6 +38134,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} workspace folders kept (switch off)'**
   String lanSyncReportWorkspacesKept(Object count);
+
+  /// Sync report count of a conversation's output files exchanged between two paired devices; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} session output files'**
+  String lanSyncReportSessionFiles(Object count);
+
+  /// Sync report count of a conversation's output files that arrived but could not be written on this device; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} session output files could not be applied'**
+  String lanSyncReportSessionMissing(Object count);
 
   /// Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count.
   ///

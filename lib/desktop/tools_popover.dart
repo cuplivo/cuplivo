@@ -487,8 +487,7 @@ class _ToolsContent extends StatelessWidget {
               key: ValueKey('desktop-tools-plugin-${plugin.id}'),
               leading: PluginIcon(summary: plugin, size: 16),
               label: plugin.name,
-              subtitle: tappable ? null : pluginToolSubtitle(l10n, plugin),
-              detail: tappable ? '$onCount/${ids.length}' : null,
+              subtitle: pluginToolSubtitle(l10n, plugin),
               selected: selected,
               onTap: tappable
                   ? () {

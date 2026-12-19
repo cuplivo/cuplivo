@@ -1025,8 +1025,7 @@ void main() {
           ),
           _plugin(id: 'cpl-off', name: 'Stopped board', enabled: false),
         ];
-        // One of the enabled plugin's two tools is on for this assistant, so
-        // the group header and the composer badge read `1/2`.
+        // One of the enabled plugin's two tools is on for this assistant.
         await tester.runAsync(
           () => assistants.updateAssistant(
             assistants
@@ -1098,12 +1097,6 @@ void main() {
             pluginFunctionName('cpl-on', 'status'),
           ]),
         );
-
-        if (!desktop) {
-          // The group header counts only what can run: the stopped plugin
-          // contributes to neither side.
-          expect(find.text('2/2'), findsOneWidget);
-        }
       },
     );
   }

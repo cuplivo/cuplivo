@@ -225,7 +225,6 @@ class PluginCatalog {
     String indexAsset = builtinIndexAsset,
     Future<ByteData> Function(String key)? load,
   }) async {
-    final read = load ?? rootBundle.load;
     final files = await _builtinFiles(id, load: load, indexAsset: indexAsset);
     final manifestBytes = files[manifestName];
     if (manifestBytes == null) {

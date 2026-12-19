@@ -27,6 +27,7 @@ class SidePanelPluginPage extends StatefulWidget {
 class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
   final _frameKey = GlobalKey();
   bool _started = false;
+  bool _starting = false;
   bool _failed = false;
   StreamSubscription<String>? _dropped;
 
@@ -45,7 +46,19 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
     if (oldWidget.tab.id == widget.tab.id) return;
     _closePage();
     _started = false;
+    _starting = false;
     _failed = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The panel keeps this widget (and its tab) alive while collapsed
+    // (`Visibility(maintainState: true)`), so collapsing does not dispose it.
+    // What changes is `TickerMode`: on the way back in, the page's runtime was
+    // released, and this is the moment to mount it again.
+    if (!TickerMode.of(context) || _started || _starting) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
   }
 
@@ -58,9 +71,11 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
   }
 
   Future<void> _start() async {
-    if (!mounted) return;
+    if (!mounted || _starting || _started) return;
+    _starting = true;
     final provider = context.read<PluginProvider?>();
     if (provider == null) {
+      _starting = false;
       setState(() => _failed = true);
       return;
     }
@@ -68,6 +83,7 @@ class _SidePanelPluginPageState extends State<SidePanelPluginPage> {
       _key,
       context: widget.tab.context,
     );
+    _starting = false;
     if (!mounted) return;
     if (!ok) {
       setState(() => _failed = true);

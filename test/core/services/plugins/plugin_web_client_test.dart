@@ -670,6 +670,64 @@ void main() {
       expect(views[second]!.documents, hasLength(1));
     });
 
+    test(
+      'a page released by leaving the panel mounts again on return',
+      () async {
+        final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-collapse'));
+        await pluginDir.create(recursive: true);
+        await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+          jsonEncode(<String, Object?>{
+            'schema': 1,
+            'id': 'cpl-collapse',
+            'name': 'Collapse',
+            'description': 'test',
+            'version': '1.0.0',
+            'api': 1,
+            'runtime': 'js',
+            'entry': 'main.js',
+            'capabilities': <String>[],
+          }),
+        );
+        await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+          'function render() { return "root = Text(text=\\"ok\\")"; }',
+        );
+
+        final views = <FakeWebView>[];
+        final client = PluginWebClient(
+          catalog: PluginCatalog(directory: catalogRoot),
+          storeRoot: (_) => storeRoot.path,
+          mountView: (_) async {
+            final view = FakeWebView();
+            answerWith(view, 'root = Text(text="ok")');
+            views.add(view);
+            return view;
+          },
+        );
+        final key = PluginRuntimeKey.conversation('cpl-collapse', 'conv-1');
+
+        await client.prepareInstance(key);
+        expect(client.runtimeForKey(key), isNotNull);
+        expect(views, hasLength(1));
+        expect(views.single.documents, hasLength(1));
+
+        // What collapsing the side panel does: the page is not kept alive behind
+        // a hidden panel. The engine goes, and so does the page view.
+        await client.stopInstance(key);
+        expect(
+          client.runtimeForKey(key),
+          isNull,
+          reason: 'released, not parked',
+        );
+        expect(views.single.disposed, isTrue);
+
+        // Coming back mounts exactly one new page; nothing is duplicated.
+        await client.prepareInstance(key);
+        expect(client.runtimeForKey(key), isNotNull);
+        expect(views, hasLength(2));
+        expect(views.last.documents, hasLength(1));
+      },
+    );
+
     test('a capability the dry run did not grant is refused', () async {
       final view = FakeWebView();
       answerWith(view, 'root = Text(text="ok")');

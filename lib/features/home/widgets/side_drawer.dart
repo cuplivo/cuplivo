@@ -83,6 +83,7 @@ import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
 import '../../../core/services/conversation_link.dart';
 import '../../plugins/widgets/plugin_footer_slot.dart';
+import '../../plugins/pages/plugins_page.dart';
 
 typedef _MobileTopicLayout = Widget Function(Widget sliver, int rowCount);
 
@@ -2148,6 +2149,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => const MarkdownExportPage()),
         );
+      case SidebarEntry.plugins:
+        Navigator.of(
+          context,
+        ).push<void>(MaterialPageRoute(builder: (_) => const PluginsPage()));
     }
   }
 

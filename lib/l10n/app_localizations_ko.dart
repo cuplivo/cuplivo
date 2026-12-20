@@ -22544,6 +22544,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginDetailData => '데이터';
 
   @override
+  String get pluginDetailDescription => '설명';
+
+  @override
   String get pluginDetailOpenPanel => '패널 열기';
 
   @override

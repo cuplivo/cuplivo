@@ -6642,6 +6642,7 @@
   "pluginErrorNotGenUi": "Плагин не вернул интерфейс",
   "pluginDetailCapabilities": "Что ему разрешено",
   "pluginDetailData": "Данные",
+  "pluginDetailDescription": "Описание",
   "pluginDetailOpenPanel": "Открыть панель",
   "pluginGranted": "Разрешено",
   "pluginDetailDataNote": "Хранится на этом устройстве и не попадает в резервную копию.",

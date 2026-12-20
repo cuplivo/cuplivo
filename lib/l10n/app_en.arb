@@ -29923,6 +29923,10 @@
   "@pluginDetailData": {
     "description": "Plugin detail page: pluginDetailData."
   },
+  "pluginDetailDescription": "Description",
+  "@pluginDetailDescription": {
+    "description": "Plugin detail page: section label above the plugin's own description."
+  },
   "pluginDetailOpenPanel": "Open panel",
   "@pluginDetailOpenPanel": {
     "description": "Plugin detail page: pluginDetailOpenPanel."

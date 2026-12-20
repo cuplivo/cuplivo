@@ -6642,6 +6642,7 @@
   "pluginErrorNotGenUi": "這個外掛沒有回傳介面",
   "pluginDetailCapabilities": "它能做什麼",
   "pluginDetailData": "資料",
+  "pluginDetailDescription": "描述",
   "pluginDetailOpenPanel": "開啟面板",
   "pluginGranted": "已授權",
   "pluginDetailDataNote": "存在本機，不隨備份匯出。",

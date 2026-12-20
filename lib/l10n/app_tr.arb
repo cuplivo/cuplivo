@@ -6642,6 +6642,7 @@
   "pluginErrorNotGenUi": "Bu eklenti bir arayüz döndürmedi",
   "pluginDetailCapabilities": "Neler yapabilir",
   "pluginDetailData": "Veriler",
+  "pluginDetailDescription": "Açıklama",
   "pluginDetailOpenPanel": "Paneli aç",
   "pluginGranted": "İzinli",
   "pluginDetailDataNote": "Bu cihazda saklanır, yedeklemeye dahil olmaz.",

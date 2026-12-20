@@ -12,8 +12,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
-import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
+import 'package:Cuplivo/features/plugins/pages/plugin_panel_page.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,22 +78,24 @@ void main() {
       'window.__hits++;});</script></body></html>',
     );
 
-    PluginWebHostState? host;
     await tester.pumpWidget(
       MaterialApp(
-        home: PluginWebHost(
-          buildHost: (state) => host = state,
-          child: const Scaffold(body: Text('under the panel')),
-        ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: const Scaffold(body: Text('under the panel')),
       ),
     );
 
     final client = PluginWebClient(
       catalog: PluginCatalog(directory: plugins),
       storeRoot: (id) => p.join(plugins.path, id, PluginCatalog.dataDirName),
-      mountView: host!.viewForInstance,
+      mountView: PluginPageEngines.instance.viewFor,
     );
-    addTearDown(client.dispose);
+    addTearDown(() async {
+      await client.dispose();
+      await PluginPageEngines.instance.debugReset();
+    });
 
     Future<String> renderNow() async {
       late String source;
@@ -124,12 +129,44 @@ void main() {
     final before = await renderNow();
     expect(before, contains('loads=1'), reason: 'the document loaded once');
 
-    // Open the panel: the same page, a bigger box. The app's own tree stays
-    // mounted underneath, because this is not a route.
-    await tester.runAsync(() => host!.openPanel(_pluginId));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(host!.panelOpen, isTrue);
-    expect(find.text('under the panel'), findsOneWidget);
+    // Open the panel: the same page, a bigger box, on a normal route whose body
+    // hosts the runtime's engine (round U-WebView-Host A).
+    final key = PluginRuntimeKey.plugin(_pluginId);
+    final context = tester.element(find.text('under the panel'));
+    unawaited(
+      Navigator.of(context).push<void>(
+        pluginWorkspaceRoute(
+          pluginId: _pluginId,
+          title: 'Panel',
+          instanceKey: key,
+          prepare: () async {
+            await client.prepareInstance(key);
+            return true;
+          },
+        ),
+      ),
+    );
+    for (
+      var i = 0;
+      i < 60 && find.byType(InAppWebView).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(InAppWebView), findsOneWidget);
+    // The page is a route now (round U-WebView-Host A), so the app's tree stays
+    // mounted but offstage beneath it.
+    expect(find.byType(PluginPanelPage), findsOneWidget);
+    expect(find.text('under the panel', skipOffstage: false), findsOneWidget);
+
+    // Wait for the headless → visible conversion and the document before
+    // hit-testing: until then the page view is covered by its theme surface.
+    await tester.runAsync(() async {
+      final engine = await PluginPageEngines.instance.viewFor(key);
+      await engine.viewReady;
+      await engine.ready;
+    });
+    await tester.pump();
 
     // The panel is interactive: a slot page is one invisible pixel and ignores
     // pointers, the panel is the same page at full size and must not.
@@ -139,14 +176,9 @@ void main() {
     // report zero either way. `IgnorePointer` works by removing its subtree
     // from the hit path, so the panel's own render object being *in* the path
     // at the centre of the screen is exactly the property under test.
-    final panelPage = tester.renderObject(
-      find.descendant(
-        of: find.byType(IgnorePointer).last,
-        matching: find.byType(InAppWebView),
-      ),
-    );
+    final panelPage = tester.renderObject(find.byType(InAppWebView));
     final hit = tester.hitTestOnBinding(
-      tester.getCenter(find.byType(MaterialApp)),
+      tester.getCenter(find.byType(InAppWebView)),
     );
     expect(
       hit.path.map((entry) => entry.target),
@@ -154,9 +186,15 @@ void main() {
       reason: 'the panel page must be hit-testable once it is open',
     );
 
-    await tester.runAsync(() async => host!.closePanel());
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(host!.panelOpen, isFalse);
+    Navigator.of(context).pop();
+    for (
+      var i = 0;
+      i < 40 && find.byType(InAppWebView).evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(InAppWebView), findsNothing);
 
     final after = await renderNow();
     expect(

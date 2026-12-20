@@ -11,8 +11,8 @@ import '../../../core/services/plugins/plugin_drafts.dart';
 import '../../../core/services/plugins/plugin_page_context.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
+import '../../../core/services/plugins/plugin_page_engines.dart';
 import '../../../core/services/plugins/plugin_web_client.dart';
-import '../widgets/plugin_web_host.dart';
 import '../services/plugin_pages.dart';
 import '../../side_panel/desktop_side_panel_controller.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
@@ -28,11 +28,13 @@ import '../../../core/services/plugins/plugin_model_bindings.dart';
 import '../../../utils/app_directories.dart';
 import '../../../utils/platform_utils.dart';
 
-/// Owns the plugin services for the whole app: one catalog, one host, one
+/// Owns the plugin services for the whole app: one catalog, one client, one
 /// creator, created on first use.
 ///
-/// The kernel is ~600 KB, so it is loaded once and kept; the host is only built
-/// when a slot or a tool actually needs it.
+/// The kernel is ~600 KB, so it is loaded once and kept; the client is only
+/// built when a slot or a tool actually needs it. The native engine belongs to
+/// `PluginPageEngines`, which an ordinary page view drives (round
+/// U-WebView-Host A).
 class PluginProvider extends ChangeNotifier {
   PluginProvider({
     required this.directoryLoader,
@@ -89,8 +91,9 @@ class PluginProvider extends ChangeNotifier {
   PluginWebClient? _client;
   PluginDrafts? _draftsStore;
 
-  /// The colours the app is using right now, as the host read them. Kept so a
-  /// runtime created after a theme switch is composed with the current ones.
+  /// The colours the app is using right now, as the theme scope read them. Kept
+  /// so a runtime created after a theme switch is composed with the current
+  /// ones.
   Map<String, String> _themeTokens = const <String, String>{};
 
   /// What enabled plugins have asked the bubbles to look like. Recomputed from
@@ -422,16 +425,6 @@ class PluginProvider extends ChangeNotifier {
       reason: 'the conversation was deleted',
     );
     DesktopSidePanelController.instance.forgetConversation(conversationId);
-  }
-
-  /// Opens [pluginId]'s page in the host overlay, preparing it first. This is
-  /// the mobile path; the desktop settings pane frames the same page instead
-  /// (see `PluginPanelPage`).
-  Future<void> openPage(String pluginId) async {
-    if (!await preparePage(pluginId)) return;
-    // The full-window panel draws its own bar, and the name is the only thing
-    // on it besides the way back.
-    PluginWebHostState.instance?.openPanel(pluginId, title: nameOf(pluginId));
   }
 
   /// The manifest of the bundled copy of [id], or null when it is not shipped.
@@ -850,7 +843,6 @@ class PluginProvider extends ChangeNotifier {
     // Close first: replacing a document under a visible panel would show a
     // frame of mixed old/new state, and the user asked for the new copy.
     closePanel?.call(id);
-    PluginWebHostState.instance?.dropPanel(id);
     await _invalidateRuntime(id);
     _reloaded.add(id);
     await refresh();
@@ -1022,17 +1014,13 @@ class PluginProvider extends ChangeNotifier {
 
   Future<void> _prepareOnce() async {
     _directory = await directoryLoader();
-    // A WebView is a widget, so the pages are mounted by the shell and this
-    // client only asks for one by id (see PluginWebHost). Until a shell
-    // attaches, a render reports "not wired" instead of pretending.
-    PluginWebHostState.onPanelChanged = (pluginId, open) {
-      _client?.setPanelOpen(pluginId, open);
-      // The page was loaded once and then only its rectangle changed; opening
-      // the panel is the moment its numbers have to be current.
-      if (open) unawaited(_client?.panelOpened(pluginId));
-    };
-    PluginWebHostState.onInstancePanelChanged = (key, open) {
+    // The page engine registry is the one owner of every plugin view now; a
+    // surface tells it when one is on screen, and it tells this provider so the
+    // pool can pin the page the user is looking at (round U-WebView-Host A).
+    PluginPageEngines.instance.onVisibilityChanged = (key, open) {
       _client?.setPanelOpenInstance(key, open);
+      // The page was loaded once and then only its visibility changed; showing
+      // it is the moment its numbers have to be current.
       if (open) {
         unawaited(_client?.panelOpenedInstance(key));
       }
@@ -1040,7 +1028,7 @@ class PluginProvider extends ChangeNotifier {
     // The engine died under an open page. Its runtime — and with it the page's
     // context — is gone, so a call waiting on that page cannot be answered any
     // more: end it instead of keeping it for a page that is being rebuilt.
-    PluginWebHostState.onPageDropped = (key) {
+    PluginPageEngines.instance.onPageDropped = (key) {
       PluginToolReplies.instance.cancelPage(
         pluginId: key.pluginId,
         conversationId: key.conversationId,
@@ -1057,7 +1045,7 @@ class PluginProvider extends ChangeNotifier {
         conversationId: key.conversationId,
         reason: reason,
       ),
-      unmount: (key) => PluginWebHostState.instance?.unmountInstance(key),
+      unmount: (key) => PluginPageEngines.instance.unmount(key),
       stop: (key) async {
         final client = _client;
         if (client == null) return;
@@ -1070,6 +1058,7 @@ class PluginProvider extends ChangeNotifier {
         PluginPages.instance.release(
           tab.runtimeKey,
           PluginPageOwner.sidePanel,
+          token: tab.id,
           reason: 'the page was closed',
         ),
       );
@@ -1078,18 +1067,22 @@ class PluginProvider extends ChangeNotifier {
     // this surface's reference. The tab stays; the page comes back when the
     // surface does, unless a blocked call kept it alive meanwhile.
     DesktopSidePanelController.instance.onPluginPageLeft = (tab) {
-      final host = PluginWebHostState.instance;
-      if (host != null && host.panelKey == tab.runtimeKey) host.closePanel();
       unawaited(
         PluginPages.instance.release(
           tab.runtimeKey,
           PluginPageOwner.sidePanel,
+          token: tab.id,
           reason: 'the page was closed',
         ),
       );
     };
     PluginThemeStore.instance = _themeStore;
-    PluginWebHostState.onThemeChanged = (tokens) {
+    // The theme scope pushes before this provider exists (it is part of the app
+    // shell), so seed the map a newly composed document reads.
+    if (PluginPageEngines.instance.themeTokens.isNotEmpty) {
+      _themeTokens = PluginPageEngines.instance.themeTokens;
+    }
+    PluginPageEngines.instance.onThemeChanged = (tokens) {
       _themeTokens = tokens;
       final client = _client;
       if (client != null) unawaited(client.updateTheme(tokens));
@@ -1098,21 +1091,10 @@ class PluginProvider extends ChangeNotifier {
       catalog: catalog,
       storeRoot: (pluginId) =>
           p.join(_directory!.path, pluginId, PluginCatalog.dataDirName),
-      mountView: (key) async {
-        final host = PluginWebHostState.instance;
-        if (host == null) {
-          // ignore: avoid_print
-          debugPrint('plugin: no host attached when ${key.id} asked');
-          throw PluginHostException(
-            PluginHostErrorCode.failed,
-            'plugin pages need a mounted host',
-          );
-        }
-        return host.viewForInstance(key);
-      },
-      // Drafts never enter the pool, so the host that mounted their throwaway
-      // page is also the one that must forget it when the run ends.
-      unmountView: (key) => PluginWebHostState.instance?.unmountInstance(key),
+      mountView: PluginPageEngines.instance.viewFor,
+      // Drafts never enter the pool, so the registry that created their
+      // throwaway engine is also the one that must forget it when the run ends.
+      unmountView: PluginPageEngines.instance.unmount,
       complete: (pluginId, prompt, role) {
         final service = llm;
         if (service == null || role == null) return Future<String?>.value();
@@ -1180,6 +1162,12 @@ class PluginProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // The engine registry outlives this provider (it is a process-wide
+    // singleton); callbacks into a disposed provider would reach a disposed
+    // client. The next provider binds its own when it prepares.
+    PluginPageEngines.instance.onVisibilityChanged = null;
+    PluginPageEngines.instance.onPageDropped = null;
+    PluginPageEngines.instance.onThemeChanged = null;
     if (identical(PluginThemeStore.instance, _themeStore)) {
       PluginThemeStore.instance = null;
     }

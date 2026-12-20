@@ -62,9 +62,9 @@ class PluginWebClient implements PluginRenderer {
   final String Function(String pluginId) storeRoot;
 
   /// Mounts (or returns) the page behind one runtime key. In the app this is
-  /// `PluginWebHostState.viewForInstance`; in a test it is a fake. The key
-  /// carries both the plugin and the page instance, so two side-panel tabs of
-  /// one plugin get two views.
+  /// `PluginPageEngines.viewFor`; in a test it is a fake. The key carries both
+  /// the plugin and the page instance, so two side-panel tabs of one plugin get
+  /// two views.
   final Future<PluginWebView> Function(PluginRuntimeKey key) mountView;
 
   /// Drops a page the host mounted for a draft. A draft never enters the pool,
@@ -106,6 +106,17 @@ class PluginWebClient implements PluginRenderer {
   static const int eventQueueLimit = 256;
 
   static const Duration eventTimeout = Duration(seconds: 2);
+
+  /// The cap on a one-shot `evaluate` that is not a render round trip — a
+  /// panel-open notice, a theme rewrite, a result push.
+  ///
+  /// A stalled WKWebView answers a platform call with nothing, and the old
+  /// unbounded await turned that into a `wait` tool that never finished (#1170).
+  /// A page that cannot take a script within this window is treated as gone for
+  /// that call; the next render still has its own timeout. Same value the engine
+  /// registry uses for its own theme push — one source in
+  /// [pluginEvaluateTimeout].
+  static const Duration evaluateTimeout = pluginEvaluateTimeout;
 
   late final PluginRuntimePool _pool;
 
@@ -248,7 +259,7 @@ class PluginWebClient implements PluginRenderer {
     final runtime = _runtimes[key];
     if (runtime == null) return;
     try {
-      await runtime.view.evaluate(panelOpenedScript);
+      await runtime.view.evaluate(panelOpenedScript).timeout(evaluateTimeout);
     } catch (error) {
       // A page can go away between the check and the call; that is the host's
       // news to log, not the user's to see.
@@ -265,7 +276,7 @@ class PluginWebClient implements PluginRenderer {
     final script = PluginSandbox.themeScript(tokens);
     for (final entry in _runtimes.entries) {
       try {
-        await entry.value.view.evaluate(script);
+        await entry.value.view.evaluate(script).timeout(evaluateTimeout);
       } catch (error) {
         debugPrint('${entry.key.id}: theme update failed: $error');
       }
@@ -345,9 +356,9 @@ class PluginWebClient implements PluginRenderer {
       'params': params,
     });
     try {
-      await runtime.view.evaluate(
-        'window.cuplivoResult && window.cuplivoResult($payload);',
-      );
+      await runtime.view
+          .evaluate('window.cuplivoResult && window.cuplivoResult($payload);')
+          .timeout(evaluateTimeout);
       return true;
     } catch (error) {
       debugPrint('${key.id}: result push failed: $error');
@@ -508,40 +519,48 @@ class PluginWebClient implements PluginRenderer {
       throw StateError('plugin $pluginId is not installed');
     }
     final view = await mountView(key);
-    final runtime = PluginWebRuntime(
-      pluginId: pluginId,
-      manifest: manifest,
-      gate: PluginCapabilityGate(
+    try {
+      final runtime = PluginWebRuntime(
         pluginId: pluginId,
         manifest: manifest,
-        store: PluginDataStore(root: storeRoot(pluginId)),
-        log: (message) => log?.call(pluginId, message),
-        complete: complete,
-        openPanel: openPanel == null ? null : () => openPanel!(pluginId),
-        locale: locale,
-        pageContext: () => _contexts[key],
-        applyTheme: applyTheme == null
-            ? null
-            : (tokens) => applyTheme!(pluginId, tokens),
-      ),
-      view: view,
-      timeout: timeout,
-    );
-    final html = await documentFor(
-      pluginId,
-      manifest: manifest,
-      themeTokens: themeTokens?.call(),
-      readFile: (relative) async {
-        final file = File(p.join(catalog.dirOf(pluginId), relative));
-        return await file.exists() ? file.readAsString() : null;
-      },
-    );
-    await runtime.load(
-      html: html,
-      baseUrl: 'file://${catalog.dirOf(pluginId)}/',
-    );
-    _runtimes[key] = runtime;
-    return runtime;
+        gate: PluginCapabilityGate(
+          pluginId: pluginId,
+          manifest: manifest,
+          store: PluginDataStore(root: storeRoot(pluginId)),
+          log: (message) => log?.call(pluginId, message),
+          complete: complete,
+          openPanel: openPanel == null ? null : () => openPanel!(pluginId),
+          locale: locale,
+          pageContext: () => _contexts[key],
+          applyTheme: applyTheme == null
+              ? null
+              : (tokens) => applyTheme!(pluginId, tokens),
+        ),
+        view: view,
+        timeout: timeout,
+      );
+      final html = await documentFor(
+        pluginId,
+        manifest: manifest,
+        themeTokens: themeTokens?.call(),
+        readFile: (relative) async {
+          final file = File(p.join(catalog.dirOf(pluginId), relative));
+          return await file.exists() ? file.readAsString() : null;
+        },
+      );
+      await runtime.load(
+        html: html,
+        baseUrl: 'file://${catalog.dirOf(pluginId)}/',
+      );
+      _runtimes[key] = runtime;
+      return runtime;
+    } catch (_) {
+      // A page that never became a runtime must not leave its engine in the
+      // registry: nothing owns it, and the pool has no entry that could ever
+      // release it.
+      await view.dispose();
+      rethrow;
+    }
   }
 
   /// The one document a plugin runs in.

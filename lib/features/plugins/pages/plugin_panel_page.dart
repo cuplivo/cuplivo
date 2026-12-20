@@ -4,20 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
+import '../../../core/services/plugins/plugin_page_engines.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
 import '../services/plugin_pages.dart';
-import '../widgets/plugin_web_host.dart';
+import '../widgets/plugin_page_view.dart';
 
-/// A plugin's page as a workspace: its own route, the whole window, and the
-/// host framing the document inside it.
+/// A plugin's page as a workspace: its own route, the whole window, and the page
+/// itself as the route's body.
 ///
-/// The page widget is the same one a settings pane mounts — the difference is
-/// only the box, which is the whole point of U-Panel-Surface. Leaving the route
-/// closes the box **and** stops the page (round A11k): the document comes back
+/// The page widget is the same one a settings pane or the side panel mounts — the
+/// difference is only the box, which is the point of U-Panel-Surface. The native
+/// view belongs to this route's subtree (round U-WebView-Host A), so anything the
+/// app draws later — a drawer, search suggestions, a dialog — is above it by
+/// Flutter's own paint order, on every platform.
+///
+/// Leaving the route still stops the page (round A11k): the document comes back
 /// from the plugin's own store and `cuplivo.context()`, so a kept-alive WebView
-/// bought nothing but a process.
+/// would buy nothing but a process. Closing a *panel* while the runtime has other
+/// references (a blocked `wait` call) leaves the document alive.
 Route<void> pluginWorkspaceRoute({
   required String pluginId,
   required String title,
@@ -55,13 +61,37 @@ Future<void> openPluginWorkspace(BuildContext context, PluginSummary summary) {
   );
 }
 
+/// Pushes one plugin page on its default instance. This is what "open the panel"
+/// means now: a normal route whose body hosts the view, never an overlay claim.
+/// A page already on screen is reused — the runtime's one document is handed no
+/// second host.
+Future<void> openPluginPageRoute(
+  BuildContext context, {
+  required String pluginId,
+  required String title,
+  PluginRuntimeKey? instanceKey,
+}) async {
+  final provider = context.read<PluginProvider>();
+  final key = instanceKey ?? PluginRuntimeKey.plugin(pluginId);
+  if (PluginPageEngines.instance.isVisible(key)) {
+    await provider.preparePageInstance(key);
+    return;
+  }
+  await Navigator.of(context).push<void>(
+    pluginWorkspaceRoute(
+      pluginId: pluginId,
+      title: title,
+      instanceKey: key,
+      prepare: () => provider.preparePageInstance(key),
+    ),
+  );
+}
+
 /// One plugin's page, hosted by the surface that opened it.
 ///
-/// The engine is not mounted here — the host owns every page, above the app's
-/// routes — so this page is a measured hole: it reports its rect and the host
-/// draws the page there (U-Panel-Surface A, narrowed for desktop). That is why
-/// opening a panel never reloads it, and why closing this page leaves the
-/// document alive for the slot it also renders.
+/// The engine is not mounted by the app shell any more: this page asks
+/// `PluginPageView` for the runtime's engine and puts its view in its own body,
+/// which is why opening a plugin from the list never covers the rest of the app.
 class PluginPanelPage extends StatefulWidget {
   const PluginPanelPage({
     super.key,
@@ -87,9 +117,9 @@ class PluginPanelPage extends StatefulWidget {
 
   /// Makes the page showable: the runtime mounts and loads its document.
   ///
-  /// It has to happen before the panel opens, because a plugin opened from the
+  /// It has to happen before the view attaches, because a plugin opened from the
   /// list may never have rendered a slot, and a page over an empty document is
-  /// a black rectangle. False means it could not start here.
+  /// a spinner that never ends. False means it could not start here.
   final Future<bool> Function() prepare;
 
   @override
@@ -97,61 +127,39 @@ class PluginPanelPage extends StatefulWidget {
 }
 
 class _PluginPanelPageState extends State<PluginPanelPage> {
-  final _frameKey = GlobalKey();
   PluginRuntimeKey get _key =>
       widget.instanceKey ?? PluginRuntimeKey.plugin(widget.pluginId);
+
   bool _started = false;
-  PluginProvider? _panelProvider;
-  void Function(String pluginId)? _closeCallback;
   bool _ready = false;
   bool _failed = false;
 
-  /// How many times this page has been rebuilt after the platform killed it.
-  /// One: a page that keeps dying is a broken plugin, not a page worth
-  /// remounting forever.
-  int _recoveries = 0;
-  StreamSubscription<String>? _dropped;
+  PluginProvider? _panelProvider;
+  void Function(String pluginId)? _closeCallback;
 
   @override
   void initState() {
     super.initState();
-    // The engine can go away under an open panel — Android kills a renderer,
-    // WebKit terminates a content process, both without asking. The page
-    // cannot come back by itself, and blank is the worst possible answer.
-    _dropped = PluginWebHostState.instance?.pageDropped.listen(_onPageDropped);
+    // Acquire before preparing, so a call that starts waiting while the document
+    // loads is not the only owner.
+    // This page instance is its own surface: two routes of the same owner share
+    // one key, and each must hold its own reference.
+    unawaited(PluginPages.instance.acquire(_key, widget.owner, token: this));
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
   }
 
-  void _onPageDropped(String pluginId) {
-    if (pluginId != widget.pluginId || !_started || !mounted) return;
-    if (_recoveries >= 1) {
-      setState(() => _failed = true);
-      return;
-    }
-    _recoveries++;
-    setState(() {
-      _started = false;
-      _ready = false;
-      _failed = false;
-    });
-    // The host drops the page during this frame; mounting a new one inside it
-    // would re-enter the host's build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_start());
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _registerClosePanel();
   }
 
   @override
   void dispose() {
-    _dropped?.cancel();
     final provider = _panelProvider;
     if (provider != null && identical(provider.closePanel, _closeCallback)) {
       provider.closePanel = null;
     }
-    // Close now, not from a callback. The host is the only place that knows a
-    // page is on screen, and a close that waits for the next frame is one that
-    // never happens when the pane is replaced mid-build: the WebView then stays
-    // over the chat with whatever state it was showing.
-    PluginWebHostState.instance?.dropPanelInstance(_key);
     // Leaving the surface ends the page (round A11k). If a tool call is waiting
     // on it, that call holds its own reference and the page survives until the
     // answer arrives — but a page nobody references is stopped here, not kept
@@ -161,12 +169,12 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   }
 
   Future<void> _dropPage() async {
-    await PluginPages.instance.release(_key, widget.owner);
+    await PluginPages.instance.release(_key, widget.owner, token: this);
     await PluginPages.instance.stopIfUnpinned(_key);
   }
 
   /// Lets the provider close this surface before it swaps the code behind it.
-  /// Absent in the host-only widget tests, where nothing can reload.
+  /// Absent in widget tests, where nothing can reload.
   void _registerClosePanel() {
     final provider = context.read<PluginProvider?>();
     if (provider == null || identical(_panelProvider, provider)) return;
@@ -178,97 +186,39 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   }
 
   Future<void> _start() async {
-    if (_started) return;
+    if (_started || !mounted) return;
     _started = true;
-    await PluginPages.instance.acquire(_key, widget.owner);
     final ready = await widget.prepare();
-    if (!mounted) return;
+    if (!mounted) {
+      // The surface left while its document loaded: a runtime created after the
+      // release is exactly the orphan round A11k exists to prevent.
+      await PluginPages.instance.stopIfUnpinned(_key);
+      return;
+    }
     if (!ready) {
       unawaited(_dropPage());
       setState(() => _failed = true);
       return;
     }
-    if (_visible) {
-      PluginWebHostState.instance?.openPanelInstance(_key);
-    }
-    if (mounted) setState(() => _ready = true);
+    setState(() => _ready = true);
   }
-
-  /// Whether this page is actually on screen.
-  ///
-  /// The host draws the page's WebView at a rect this page reports, and a page
-  /// that is merely *kept* in the tree — an `IndexedStack`, a route pushed on
-  /// top — still builds, so it would keep reporting and keep the WebView on top
-  /// of whatever replaced it. Disposal cannot cover that: the shell keeps the
-  /// subtree alive on purpose. These two inherited values are the app's own
-  /// signals for "this tab is not the one" and "another route covers me"
-  /// (`home_page.dart:624` reads the same `TickerMode` for the same reason).
-  bool _visible = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _registerClosePanel();
-    final route = ModalRoute.of(context);
-    final visible =
-        TickerMode.valuesOf(context).enabled && (route?.isCurrent ?? true);
-    if (visible == _visible) return;
-    _visible = visible;
-    final host = PluginWebHostState.instance;
-    if (!visible) {
-      host?.dropPanelInstance(_key);
-      return;
-    }
-    if (!_ready) return;
-    // Back on screen with the document still loaded: measure the box again and
-    // show the same page, rather than mounting a second one.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _reportFrame();
-      PluginWebHostState.instance?.openPanelInstance(_key);
-    });
-  }
-
-  void _reportFrame() => PluginWebHostState.instance?.reportPanelFrameFrom(
-    _frameKey.currentContext?.findRenderObject(),
-  );
 
   @override
   Widget build(BuildContext context) {
-    // The box is only known after layout, so the frame is reported first and
-    // the page opened second: opening first would flash a window-sized page
-    // for a frame. Reporting on every build also keeps the frame right when
-    // the window is resized or the sidebar is dragged.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_visible) return;
-      _reportFrame();
-      unawaited(_start());
-    });
     return Scaffold(
-      // The page itself is painted by the host over this box; a scaffold
-      // colour here would show as a seam around the app bar.
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         leading: BackButton(onPressed: widget.onClose),
         title: Text(widget.title),
       ),
-      body: ColoredBox(
-        // The page paints its own background, but only once its CSS is in
-        // place and its first frame is drawn. Until then this shows through,
-        // and a fixed colour here is the difference between "the panel opens"
-        // and "the panel flashes black in a light app".
-        color: Theme.of(context).colorScheme.surface,
-        child: SizedBox.expand(
-          key: _frameKey,
-          child: _failed
-              ? Center(
-                  child: Text(AppLocalizations.of(context)!.pluginStateBroken),
-                )
-              : (_ready
-                    ? null
-                    : const Center(child: CircularProgressIndicator())),
-        ),
-      ),
+      body: _failed
+          ? Center(child: Text(AppLocalizations.of(context)!.pluginStateBroken))
+          : (_ready
+                ? PluginPageView(
+                    key: ValueKey(_key),
+                    runtimeKey: _key,
+                    prepare: widget.prepare,
+                  )
+                : const Center(child: CircularProgressIndicator())),
     );
   }
 }

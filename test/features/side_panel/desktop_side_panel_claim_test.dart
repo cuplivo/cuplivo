@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/desktop/desktop_home_page.dart';
 import 'package:Cuplivo/desktop/desktop_nav_rail.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
-import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/features/side_panel/desktop_side_panel_controller.dart';
 import 'package:Cuplivo/features/side_panel/desktop_side_panel_scope.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
@@ -19,14 +19,11 @@ import '../../support/home_page_test_app.dart';
 
 /// The *screen* half of round A11k, on the app's own shell.
 ///
-/// A side-panel plugin page is not a widget in the panel: it is a native view the
-/// host paints at the rect the panel reports (`plugin_web_host.dart`, plus
-/// `PluginPanelPage` and `SidePanelPluginPage` measuring themselves). So "this
-/// page is not visible" is two facts, not one — the surface drops its reference
-/// *and* the host withdraws the claim that says which page is on screen and
-/// where. With only the reference gone, the WebView keeps painting where it last
-/// was: a Reversi board still drawn beside the translate page. That is the
-/// reported defect, and the release half is why the earlier suite was green.
+/// A side-panel plugin page is a widget in the panel whose body hosts the
+/// runtime's engine (round U-WebView-Host A). So "this page is not visible" is
+/// two facts, not one — the surface drops its reference *and* the page view
+/// gives back the claim that says which host owns the one native view. With only
+/// the reference gone, a second host would mount the same WebView twice.
 ///
 /// The shell here is the real `DesktopHomePage`, driven through its rail, because
 /// the suspend decision is made by the shell's tab switch
@@ -43,12 +40,14 @@ final class _ReadyProvider extends PluginProvider {
 
 void main() {
   final panel = DesktopSidePanelController.instance;
-  late PluginWebHostState host;
   late _ReadyProvider provider;
   PluginTab? open;
   late String conversationId;
 
   setUp(() {
+    // No platform view in a widget test; the claim bookkeeping is what these
+    // cases measure.
+    PluginPageEngines.instance.mountable = false;
     provider = _ReadyProvider();
     addTearDown(provider.dispose);
   });
@@ -65,10 +64,14 @@ void main() {
       await PluginPages.instance.release(
         tab.runtimeKey,
         PluginPageOwner.sidePanel,
+        token: tab.id,
       );
+      // The blocked-call pin in these cases has no token of its own; the owner
+      // default is what it acquired under.
       await PluginPages.instance.release(tab.runtimeKey, PluginPageOwner.wait);
     }
     await panel.flush();
+    await PluginPageEngines.instance.debugReset();
   });
 
   Future<bool> pumpFrames(WidgetTester tester, bool Function() done) async {
@@ -106,7 +109,6 @@ void main() {
       home: const DesktopHomePage(),
       plugins: provider,
       navigatorObservers: [DesktopSidePanelScope.instance],
-      onPluginHost: (state) => host = state,
       withCreation: true,
       seed: (chat, assistantId) async {
         final conversation = await chat.createConversation(
@@ -134,10 +136,9 @@ void main() {
     panel.openPluginTab(tab);
     final claimed = await pumpFrames(
       tester,
-      () => host.panelKey == tab.runtimeKey && host.panelFrame != null,
+      () => PluginPageEngines.instance.isClaimed(tab.runtimeKey),
     );
     expect(claimed, isTrue, reason: 'the panel page claims the screen');
-    expect(host.panelFrame, isNotNull, reason: 'and reports its box');
   }
 
   Future<void> tapRail(WidgetTester tester, String tooltip) async {
@@ -191,27 +192,19 @@ void main() {
       expect(panel.isSuspended, isTrue);
       expect(PluginPages.instance.ownersOf(key), isEmpty);
       expect(
-        host.panelKey,
-        isNull,
+        PluginPageEngines.instance.isClaimed(key),
+        isFalse,
         reason: 'the claim is what draws the board',
       );
-      expect(host.panelFrame, isNull);
 
       // Back on the conversation: the same tab, the same page, and — the part
       // the page's own ordering owns — never a frame with a key and no box,
       // which the host would draw full-window under its bar.
       await tapRail(tester, l10n.desktopNavChatTooltip);
-      final claimed = await pumpFrames(tester, () {
-        if (host.panelKey != null) {
-          expect(host.panelKey, key);
-          expect(
-            host.panelFrame,
-            isNotNull,
-            reason: 'a claim without a frame is a window-sized flash',
-          );
-        }
-        return host.panelKey == key && host.panelFrame != null;
-      });
+      final claimed = await pumpFrames(
+        tester,
+        () => PluginPageEngines.instance.isClaimed(key),
+      );
       expect(claimed, isTrue, reason: 'the page claims the screen again');
       expect(panel.isSuspended, isFalse);
     });
@@ -242,8 +235,11 @@ void main() {
       expect(PluginPages.instance.ownersOf(key), {
         PluginPageOwner.wait,
       }, reason: 'the call is still waiting, so the page lives on');
-      expect(host.panelKey, isNull, reason: 'nobody is looking at it any more');
-      expect(host.panelFrame, isNull);
+      expect(
+        PluginPageEngines.instance.isClaimed(key),
+        isFalse,
+        reason: 'nobody is looking at it any more',
+      );
     });
   });
 
@@ -265,7 +261,11 @@ void main() {
       };
 
       for (final entry in entries.entries) {
-        expect(host.panelKey, key, reason: 'on the chat before ${entry.key}');
+        expect(
+          PluginPageEngines.instance.isClaimed(key),
+          isTrue,
+          reason: 'on the chat before ${entry.key}',
+        );
         await tapRail(tester, entry.value);
         await tester.pump();
         await tester.pump();
@@ -273,16 +273,17 @@ void main() {
         expect(panel.isSuspended, isTrue, reason: entry.key);
         expect(PluginPages.instance.ownersOf(key), isEmpty, reason: entry.key);
         expect(
-          host.panelKey,
-          isNull,
+          PluginPageEngines.instance.isClaimed(key),
+          isFalse,
           reason: '${entry.key}: the claim is the screen',
         );
-        expect(host.panelFrame, isNull, reason: entry.key);
 
         await tapRail(tester, l10n.desktopNavChatTooltip);
-        final back = await pumpFrames(tester, () => host.panelKey == key);
+        final back = await pumpFrames(
+          tester,
+          () => PluginPageEngines.instance.isClaimed(key),
+        );
         expect(back, isTrue, reason: 'back on the chat after ${entry.key}');
-        expect(host.panelFrame, isNotNull, reason: entry.key);
         expect(panel.isSuspended, isFalse, reason: entry.key);
       }
     });

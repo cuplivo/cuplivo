@@ -46,6 +46,7 @@
 | A11i | 盘面在 wire 上的形状 | **A｜八行 `.BW`**（a1 左上），内部仍是 64 格；入口只收 8×8，旧 64 格文件读进来、写回新形状 | `rowsOf`/`boardFromRows`/`cellsOf`；页面与 `viewOf` 都读八行 |
 | A11j | 终局要不要一张卡，落子要不要动画 | **A｜结算卡 + 按格更新 + 纯 CSS 动画**。不做「再来一局」按钮（叫醒模型是另一轮） | 页面按 64 个不变的格子重画；`drop`/`flip` 只落在本手变化的格子上；`flipped` 给出被翻的坐标；`cpl-othello` 0.4.2 |
 | A11k | 四个出页面口怎么回收 | **A2｜一个所有者 + 引用归零才停**：`acquire/release(key, by)`，`by` = 侧栏 / 路由 / 设置面板 / 工作区 / `wait`；`assertNoOrphans` 把「池里有、pin 没有」变成可断言 | `PluginPages`；四条出口只转调；删会话 `releaseConversation`；等待调用自己拿一条 `wait` pin |
+| U-WebView-Host | 插件页的宿主放在哪 | **A1｜页面内宿主**（两轮 clarity 后选定）：WebView 属于页面；从未显示过 = headless，首次显示只转换一次，之后用 Visibility/Offstage 或 keepAlive 拆装；删除 App 级覆盖层、1×1 隐藏页与 `panelFrame` | `plugin_page_engine.dart`、`plugin_page_engines.dart`、`plugin_page_view.dart`；稿 `rounds/u-webview-host-a.html`；解 #1169/#1170 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 
@@ -686,8 +687,34 @@ Hello from a plugin · drawn 2 times
   `chatTab` 由 shell 报进度：`_selectTab`/通知/热键三处都走 `tabShowsConversation(tab)`（公开的
   单一映射，测试按 `DesktopTab.values` 逐个走，新 tab 必须自己回答），面板不读 tab index。
   悬挂仍走同一条路：`setSuspended` → TickerMode 关 → 释放 `side-panel` 引用 **+ 撤回宿主的 panel claim
-  （key 与 frame）**。后一步不能省：插件页不是侧栏里的 widget，而是宿主按 rect 画的原生视图，
+ （key 与 frame）**。后一步不能省：插件页不是侧栏里的 widget，而是宿主按 rect 画的原生视图，
   「看不见」若只撤引用，棋盘就留在原处（第九次验收的真机缺陷）。有 `wait` pin 时 cancel/unmount/stop
   三件都不发生——那是 A11k 的既定语义——所以屏幕那一半只能由面板自己撤。
   设置里那个 `TickerMode` 注释所说的「插件页挂在设置里」是 `surface:settings` 自己的 key，
   与侧栏的 `conv:<id>` 互不相干：悬挂只释放会话 key，两者不会互相误杀（`plugin_pages_test` 有专门一条）。
+
+## U-WebView-Host A — 插件页回到页面子树（2026-12-20）
+
+**已定：A1。** 两轮 clarity 后的结论；稿与代价表在 `rounds/u-webview-host-a.html`，
+备选（保留覆盖层、完全不用 headless）在 `u-webview-host-b.html` / `u-webview-host-a2.html`。
+
+- **根因不是某个 z-index 数字**：插件 WebView 是 App 级覆盖层（`main.dart` 里包住整个 Navigator），
+  隐藏时仍是 1×1 的**可见平台视图**，面板在路由转场中量框、直接创建 WKWebView。遮挡、闪烁、
+  #1169（首次排版在 1×1 视口里完成，之后只拉伸不重载）、#1170（转场中量框/建视图 + wait 工具的
+  `evaluate` 无超时）都是同一结构的结果。
+- **抄浏览器的三段式**：从未显示过 = `HeadlessInAppWebView`（真实初始视口，槽位/页脚永不转换）；
+  第一次显示 = `headlessWebView` 一次性转换成可见 `InAppWebView`；之后隐藏/显示只切
+  `Visibility`/`Offstage`（非 macOS）或压在 opaque backing 下（macOS）；宿主被 pop 时用
+  `InAppWebViewKeepAlive` 拆卸，重挂不重载。纹理/hybrid 是 Android 的合成模式，不是可见性开关，
+  本版不切。
+- **页面自己承载视图**：`PluginPanelPage` / `SidePanelPluginPage` / 设置面板 / 工作区在 body 里挂
+  `PluginPageView`；删除 `PluginWebHost` 的 Stack、1×1 `Positioned`、52 pt bar、`panelFrame` 与
+  `reportPanelFrameFrom`。抽屉、搜索建议、对话框因此在 WebView 之上，是 Flutter 场景顺序，不是补丁。
+- **一次文档的约束不变**：`PluginRuntimeKey` 仍是身份；同一 runtime 只允许一个可见宿主；第二个宿主
+  先等，当前宿主不在屏上时让位（keepAlive 重挂，不重载）。`PluginPages` 的 pin 从「按出口名」改为
+  **按表面 token 计数**：两条路由/两个 wait 调用是两条引用，弹掉一条不会停掉另一条。
+- **顺带修的**：`evaluate` 的 5 s 上限（面板通知/主题/结果推送）、运行时池同一 key 的并发创建合并、
+  页面持有者在引擎被正常停掉时的可读恢复（一次重建，第二次显示 broken）。
+- **仍需真机验收**：iOS 的 headless→visible 转换、Android 的 1×1 → 真实视口、macOS 的 offstage
+  remount、Windows 的 keepAlive 重挂。本机只完成分析器、聚焦测试与 Windows debug 构建；
+  iOS/Android 的成功构建不等于运行时正确。

@@ -4,6 +4,7 @@ import 'package:Cuplivo/core/providers/hotkey_provider.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:Cuplivo/core/services/browser/browser_service.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/desktop/desktop_tab.dart';
@@ -14,7 +15,6 @@ import 'package:Cuplivo/features/browser/widgets/browser_controls.dart';
 import 'package:Cuplivo/features/browser/pages/browser_page.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
-import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:Cuplivo/features/side_panel/desktop_side_panel_controller.dart';
 import 'package:Cuplivo/features/side_panel/desktop_side_panel_scope.dart';
 import 'package:Cuplivo/features/side_panel/widgets/desktop_side_panel.dart';
@@ -64,10 +64,14 @@ void main() {
   late BrowserService browser;
   late DesktopSidePanelController panel;
   setUp(() {
+    // No platform view in a widget test: a page view must not try to build a
+    // headless WebView here.
+    PluginPageEngines.instance.mountable = false;
     browser = BrowserService(store: SidePanelMemoryStore(), supported: false);
     panel = DesktopSidePanelController(browser: browser);
   });
   tearDown(() {
+    PluginPageEngines.instance.mountable = null;
     panel.dispose();
     browser.dispose();
   });
@@ -507,19 +511,16 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
-        home: PluginWebHost(
-          mountable: false,
-          child: ChangeNotifierProvider<PluginProvider>.value(
-            value: provider,
-            child: DesktopSidePanel(
-              controller: panel,
-              conversationId: conversationId,
-              topicsOnRight: false,
-              topicsBuilder: (_, _) => const SizedBox.shrink(),
-              filesBuilder: (_) => const SizedBox.shrink(),
-              previewBuilder: (_, _) => const SizedBox.shrink(),
-              child: const ColoredBox(color: Colors.white),
-            ),
+        home: ChangeNotifierProvider<PluginProvider>.value(
+          value: provider,
+          child: DesktopSidePanel(
+            controller: panel,
+            conversationId: conversationId,
+            topicsOnRight: false,
+            topicsBuilder: (_, _) => const SizedBox.shrink(),
+            filesBuilder: (_) => const SizedBox.shrink(),
+            previewBuilder: (_, _) => const SizedBox.shrink(),
+            child: const ColoredBox(color: Colors.white),
           ),
         ),
       );
@@ -611,30 +612,27 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
-      home: PluginWebHost(
-        mountable: false,
-        child: ChangeNotifierProvider<PluginProvider>.value(
-          value: provider,
-          child: IndexedStack(
-            index: active.index,
-            children: [
-              for (final each in DesktopTab.values)
-                TickerMode(
-                  enabled: each == active,
-                  child: each == DesktopTab.chat
-                      ? DesktopSidePanel(
-                          controller: panel,
-                          conversationId: 'a',
-                          topicsOnRight: false,
-                          topicsBuilder: (_, _) => const SizedBox.shrink(),
-                          filesBuilder: (_) => const SizedBox.shrink(),
-                          previewBuilder: (_, _) => const SizedBox.shrink(),
-                          child: const ColoredBox(color: Colors.white),
-                        )
-                      : const ColoredBox(color: Colors.white),
-                ),
-            ],
-          ),
+      home: ChangeNotifierProvider<PluginProvider>.value(
+        value: provider,
+        child: IndexedStack(
+          index: active.index,
+          children: [
+            for (final each in DesktopTab.values)
+              TickerMode(
+                enabled: each == active,
+                child: each == DesktopTab.chat
+                    ? DesktopSidePanel(
+                        controller: panel,
+                        conversationId: 'a',
+                        topicsOnRight: false,
+                        topicsBuilder: (_, _) => const SizedBox.shrink(),
+                        filesBuilder: (_) => const SizedBox.shrink(),
+                        previewBuilder: (_, _) => const SizedBox.shrink(),
+                        child: const ColoredBox(color: Colors.white),
+                      )
+                    : const ColoredBox(color: Colors.white),
+              ),
+          ],
         ),
       ),
     );

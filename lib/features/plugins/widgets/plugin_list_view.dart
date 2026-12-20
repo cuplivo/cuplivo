@@ -16,9 +16,9 @@ import '../../../l10n/app_localizations.dart';
 class PluginListView extends StatefulWidget {
   const PluginListView({super.key, this.onOpen});
 
-  /// How a row opens the plugin's own page. Null means the host overlay, which
-  /// fills the window; the desktop settings pane passes a page so the panel
-  /// stays inside its column.
+  /// How a row opens the plugin's own page. Null means a full-window route on
+  /// the default instance; the desktop settings pane passes its own opener so
+  /// the page stays inside its column.
   final void Function(PluginSummary summary)? onOpen;
 
   @override
@@ -158,7 +158,11 @@ class _PluginListViewState extends State<PluginListView> {
             } else {
               // The provider prepares the page first: a plugin the user opens
               // before any slot drew has no document yet.
-              context.read<PluginProvider>().openPage(tile.summary.id);
+              openPluginPageRoute(
+                context,
+                pluginId: tile.summary.id,
+                title: tile.summary.name,
+              );
             }
           },
           onManage: (tile) => Navigator.of(context).push(

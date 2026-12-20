@@ -17,8 +17,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
-import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -133,23 +133,19 @@ void main() {
     );
     await File(p.join(dir.path, 'main.js')).writeAsString(_entry);
 
-    PluginWebHostState? host;
     await tester.pumpWidget(
-      MaterialApp(
-        home: PluginWebHost(
-          buildHost: (state) => host = state,
-          child: const Scaffold(body: SizedBox.shrink()),
-        ),
-      ),
+      const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
     );
-    expect(host, isNotNull);
 
     final client = PluginWebClient(
       catalog: PluginCatalog(directory: plugins),
       storeRoot: (id) => p.join(plugins.path, id, PluginCatalog.dataDirName),
-      mountView: host!.viewForInstance,
+      mountView: PluginPageEngines.instance.viewFor,
     );
-    addTearDown(client.dispose);
+    addTearDown(() async {
+      await client.dispose();
+      await PluginPageEngines.instance.debugReset();
+    });
 
     await tester.runAsync(() async {
       final pending = client.render(_pluginId, slot: 'chat.footer');

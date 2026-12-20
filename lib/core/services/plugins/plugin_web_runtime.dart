@@ -6,6 +6,11 @@ import 'plugin_manifest.dart';
 import 'plugin_renderer.dart';
 import 'plugin_web_bridge.dart';
 
+/// The cap on one one-shot `evaluate` — a result push, a panel notice, a theme
+/// rewrite. A stalled page answers a platform call with nothing; without this,
+/// a wait tool or a theme push would wait forever (#1170).
+const Duration pluginEvaluateTimeout = Duration(seconds: 5);
+
 /// The one engine surface the runtime needs, so the protocol can be tested
 /// without a browser.
 ///

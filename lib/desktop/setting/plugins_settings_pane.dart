@@ -14,9 +14,9 @@ import '../../l10n/app_localizations.dart';
 ///
 /// The pane owns a nested [Navigator] so the management page replaces the right
 /// column instead of covering the whole window with a phone-shaped route. A
-/// plugin's own page is a body of this pane for the same reason — and because
-/// its engine lives in the host above the app, that body is a frame this pane
-/// measures, not a page it mounts.
+/// plugin's own page is a body of this pane for the same reason: the page hosts
+/// the runtime's engine inside the pane's own subtree (round U-WebView-Host A),
+/// so it stays in the column instead of covering the window.
 class DesktopPluginsPane extends StatelessWidget {
   const DesktopPluginsPane({super.key, this.navigatorKey});
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,15 @@ final class FakeRuntime implements DisposableRuntime {
   Future<void> dispose() async {
     disposed = true;
   }
+}
+
+final class _GatedRuntime implements DisposableRuntime {
+  _GatedRuntime(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> dispose() => gate.future;
 }
 
 PluginRuntimeKey key(String pluginId, [String instance = 'default']) =>
@@ -98,6 +109,60 @@ void main() {
       expect(made, hasLength(1));
     },
   );
+
+  test('two concurrent acquires for one key create one runtime', () async {
+    final gate = Completer<void>();
+    var creates = 0;
+    pool = PluginRuntimePool(
+      create: (key) async {
+        creates++;
+        await gate.future;
+        return FakeRuntime(key.id);
+      },
+    );
+    final a = key('cpl-a');
+    final first = pool.acquire(a);
+    final second = pool.acquire(a);
+
+    gate.complete();
+    final runtimes = await Future.wait([first, second]);
+
+    // The two surfaces share one runtime, not two: the second acquire joins
+    // the in-flight creation instead of loading the same engine again.
+    expect(creates, 1);
+    expect(identical(runtimes[0], runtimes[1]), isTrue);
+    expect(pool.liveCount, 1);
+  });
+
+  test('a full pool still coalesces concurrent acquires for one key', () async {
+    final gate = Completer<void>();
+    final creates = <String, int>{};
+    pool = PluginRuntimePool(
+      limit: 1,
+      create: (key) async {
+        creates[key.id] = (creates[key.id] ?? 0) + 1;
+        if (key.pluginId == 'cpl-victim') return _GatedRuntime(gate);
+        return FakeRuntime(key.id);
+      },
+    );
+    await pool.acquire(key('cpl-victim'));
+    final a = key('cpl-a');
+    final first = pool.acquire(a);
+    final second = pool.acquire(a);
+
+    // The first acquire is blocked in the victim's dispose; the second must
+    // have joined it rather than starting its own creation.
+    await Future<void>.delayed(Duration.zero);
+    expect(creates[a.id] ?? 0, 0, reason: 'the eviction is still disposing');
+
+    gate.complete();
+    final runtimes = await Future.wait([first, second]);
+
+    expect(creates[a.id], 1);
+    expect(identical(runtimes[0], runtimes[1]), isTrue);
+    expect(pool.liveCount, 1);
+    expect(pool.liveKeys, {a});
+  });
 
   test('the oldest unpinned runtime is the one evicted', () async {
     for (final id in ['a', 'b', 'c']) {

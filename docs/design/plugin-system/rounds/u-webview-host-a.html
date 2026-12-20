@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案 A · 页面内宿主</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#fff; --ink:#1b2030; --muted:#5b6476; --line:#e2e6ef;
+    --accent:#2f6bff; --accent-soft:#eaf0ff; --ok:#1d7a4d; --ok-soft:#e8f5ee;
+    --warn:#9a5b00; --warn-soft:#fff4e2; --bad:#b42318; --bad-soft:#fdecea;
+    --soft:#f0f3fa; --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 14px 44px; background:var(--bg); color:var(--ink);
+    font:14px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
+    letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);
+    border:1px solid #cfdcff;border-radius:999px;padding:3px 10px}
+  .badge.recommend{color:#fff;background:var(--accent);border-color:var(--accent)}
+  h1{font-size:clamp(21px,4.4vw,30px);line-height:1.25;margin:6px 0 8px;letter-spacing:-.01em}
+  .lead{margin:0 0 22px;color:var(--muted);max-width:74ch}
+  h2{font-size:16px;margin:26px 0 10px;letter-spacing:.01em}
+  p{margin:0 0 10px}
+  code{font-family:var(--mono);font-size:.92em;background:var(--soft);border-radius:4px;padding:1px 4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr} body{padding:20px 12px 36px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+  .card h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  ul{margin:0;padding-left:18px}
+  li{margin:0 0 6px}
+  li:last-child{margin-bottom:0}
+  .tree{
+    background:#0f1420;color:#d7e0f2;border-radius:12px;padding:14px;overflow:auto;
+    font:12px/1.55 var(--mono);margin:0;white-space:pre;
+  }
+  .tree .hl{color:#8fb4ff;font-weight:700}
+  .tree .dim{color:#7c879e}
+  .tree .bad{color:#ff9f97}
+  .tree .good{color:#8fe0b0}
+  .note{font-size:12.5px;color:var(--muted)}
+  .callout{border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;
+    padding:10px 12px;margin:12px 0}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+  .tag.ok{color:var(--ok);background:var(--ok-soft)}
+  .tag.warn{color:var(--warn);background:var(--warn-soft)}
+  .tag.bad{color:var(--bad);background:var(--bad-soft)}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+  tr:last-child td{border-bottom:0}
+  .foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .k{color:var(--ink);font-weight:600}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="badge recommend">推荐 · 方案 A</span>
+    <span class="badge">重构量最大</span>
+    <span class="badge">z-order 由构造保证</span>
+  </header>
+
+  <h1>方案 A：WebView 属于页面，不再覆盖整个 App</h1>
+  <p class="lead">
+    把内置浏览器已经跑通的那套宿主机制交给插件：每个 runtime 一个引擎，槽位只在后台跑
+    headless，面板/侧栏/设置页在自己的 body 里挂载视图。删掉 <code>PluginWebHost</code>
+    的全 App 覆盖层、1×1 隐藏页和“量洞报矩形”。
+  </p>
+
+  <h2>为什么现在必须改（v6.4.0 代码与 issue 证据）</h2>
+  <div class="callout bad">
+    <p><span class="tag bad">z-order</span>
+    <code>PluginWebHost</code> 在 <code>main.dart:1936-1942</code> 包住整个 Navigator，
+    插件页是 Stack 里后一个 child，永远画在 App 之上。iOS/macOS 的原生视图由系统合成，
+    Flutter 后画也盖不上去——所以侧栏、搜索建议、对话框都会落在 WebView 下面。</p>
+    <p><span class="tag bad">闪烁</span>
+    页面在路由转场中直接创建可见 WebView，1×1 → 全窗一次跳变，且 <code>transparentBackground:true</code>
+    没有封面；<code>prepare()</code> 在 <code>loadData</code> 返回后就撤掉 spinner
+    （<code>plugin_web_client.dart:539-542</code>），而不是文档 <code>onLoadStop</code>。</p>
+    <p><span class="tag bad">#1169</span>
+    文档第一次排版发生在 1×1 视口里，之后再放大且从不重载；<code>supportZoom:false</code>，
+    没有 <code>initialScale</code>/<code>textZoom</code>。示例自身的 <code>max-width:420px</code>
+    只是次要因素。</p>
+    <p><span class="tag bad">#1170</span>
+    面板在路由转场中量 body 矩形（<code>plugin_panel_page.dart:242-246</code>），
+    转场中的 <code>localToGlobal</code> 会偏移，之后不再修正；同时 wait 工具的
+    <code>evaluate</code> 没有超时（<code>plugin_web_client.dart:347-355</code>），
+    WKWebView 一卡，调用就永远不结束——看起来就是“卡死”。</p>
+  </div>
+
+  <h2>结构对比</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>当前：覆盖层在 App 之外</h3>
+      <pre class="tree">MaterialApp.builder
+└─ <span class="bad">PluginWebHost</span>（Stack）
+   ├─ child = App Navigator
+   │  ├─ 聊天页
+   │  ├─ 侧栏 / 搜索 / 对话框
+   │  └─ 插件面板路由（只量一个洞）
+   └─ <span class="bad">WebView 覆盖层</span>
+      · 隐藏 = 1×1
+      · 显示 = 全窗或面板矩形
+      <span class="dim">（永远在 Navigator 之上）</span></pre>
+    </div>
+    <div class="card">
+      <h3>方案 A：视图在页面子树里</h3>
+      <pre class="tree">MaterialApp
+└─ App Navigator
+   ├─ 聊天页
+   └─ <span class="good">插件面板路由</span>
+      ├─ AppBar（Flutter）
+      ├─ body: <span class="good">PluginPageView</span>
+      │   └─ InAppWebView
+      ├─ 抽屉 / 搜索 / 对话框
+      │   <span class="dim">（Flutter 后画 → 天然在上）</span>
+      └─ 关闭后 keepAlive 拆卸
+
+槽位 runtime → <span class="good">Headless 引擎</span>
+              <span class="dim">没有平台视图，不参与合成</span></pre>
+    </div>
+  </div>
+
+  <h2>不活跃时怎么渲染：浏览器自己就是“三段式”</h2>
+  <p class="note">
+    内置浏览器并不是“不活跃就转回 headless”。它按三种状态处理，转换只发生在第一次显示：
+  </p>
+  <table>
+    <tr><th>状态</th><th>内置浏览器的做法</th><th>方案 A 的做法</th></tr>
+    <tr>
+      <td>从未显示过（后台 tab、纯槽位插件）</td>
+      <td><code>HeadlessInAppWebView</code>：有引擎、没有可见宿主</td>
+      <td>同左。槽位/页脚 runtime 一直 headless，永不转换</td>
+    </tr>
+    <tr>
+      <td>显示过，但当前不在前台（仍在树里的 tab / 桌面 pane）</td>
+      <td>Android/iOS 用 <code>Visibility</code>/<code>Offstage</code>，只停绘制；
+          macOS 把隐藏 NSView 留在场景里、压在 opaque backing 下</td>
+      <td>同左。只切可见性，<span class="k">不转换、不重载</span></td>
+    </tr>
+    <tr>
+      <td>显示过，宿主被 pop（路由关闭）</td>
+      <td><code>InAppWebViewKeepAlive</code> 拆卸；再打开时重挂，文档不重载</td>
+      <td>同左</td>
+    </tr>
+    <tr>
+      <td>第一次显示</td>
+      <td>headless → 可见，一次性转换</td>
+      <td>同左，一生一次</td>
+    </tr>
+  </table>
+  <div class="callout ok">
+    <p>所以“Headless 和显示态转换”不是每次开关面板都做，而是每个引擎一生一次；之后的面板开关、
+    侧栏收起、路由 pop 全部是 <code>Visibility</code>/<code>Offstage</code> 或 keepAlive 拆卸。
+    这已经是浏览器在 tab 不活跃时的那套渲染。</p>
+  </div>
+
+  <h2>改什么</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>引擎</h3>
+      <ul>
+        <li>每个 <code>PluginRuntimeKey</code> 一个引擎对象：先 <code>HeadlessInAppWebView</code>，
+            用真实 <code>initialSize</code>（≥ 320×320）完成第一次排版与 <code>loadDocument</code>。</li>
+        <li>第一次显示时才用 <code>headlessWebView</code> 转成可见 <code>InAppWebView</code>——一生一次，
+            不是每次开关都转。之后隐藏/显示只切 <code>Visibility</code>/<code>Offstage</code>；
+            宿主被 pop 时用 <code>InAppWebViewKeepAlive</code> 拆卸，重挂不重载。</li>
+        <li>转换是单向的：一旦显示过，就不再回到 headless，只做可见性切换/keepAlive 拆卸（和浏览器一样）。</li>
+        <li>槽位/页脚 runtime 永远不挂可见视图——它们本来就只产出 GenUI。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>宿主与页面</h3>
+      <ul>
+        <li>删除 <code>PluginWebHost</code> 的 app 级 Stack、1×1 <code>Positioned</code>、
+            <code>reportPanelFrameFrom</code> 和宿主自绘的 52pt bar。</li>
+        <li>面板页、设置面板、侧栏 tab、workspace 各自在 body 里挂 <code>PluginPageView</code>；
+            可见性交给路由、<code>TickerMode</code> 与 <code>Visibility</code>。</li>
+        <li>同一 runtime 只允许一个可见宿主；第二个宿主显示快照/占位，避免同一个 WebView 被挂两次。</li>
+        <li>转场结束（<code>route.animation</code> completed）后再创建/挂载；attach 期间用上次预览或
+            页面底色盖住；<code>onLoadStop</code> 之后才算 ready。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>它解决什么</h2>
+  <table>
+    <tr><th>问题</th><th>为什么 A 能解决</th></tr>
+    <tr><td>侧栏/搜索/对话框被 WebView 遮住</td><td>它们和 WebView 在同一个页面/路由场景里，按 Flutter 的绘制顺序得到正确层序；不再需要“记住每个浮层”的补丁。</td></tr>
+    <tr><td>#1169 手机端黑白棋缩放异常</td><td>文档从真实视口开始排版，不再先 1×1 再拉伸；换页/换面板只 reflow，不重置 page scale。</td></tr>
+    <tr><td>#1170 iOS 进面板卡死</td><td>不在路由转场中量框、不在转场中直建 WKWebView；同时给 wait 工具那条 <code>evaluate</code> 补超时（本方案内必做）。</td></tr>
+    <tr><td>打开闪烁</td><td>延迟创建 + 封面 + ready gating：先画页面骨架，再换原生像素；不再出现“透明全窗 WebView”。</td></tr>
+    <tr><td>一整类“补洞”代码</td><td><code>dropPanelInstance</code>/<code>closePanel</code> 清 frame、<code>TickerMode</code> 同步、面板矩形在拖侧栏后重报等都可以删。</td></tr>
+  </table>
+
+  <h2>代价与风险</h2>
+  <div class="callout warn">
+    <p><span class="tag warn">范围</span>
+    触及 <code>plugin_web_host.dart</code>（删除）、<code>plugin_panel_page.dart</code>、
+    <code>side_panel_plugin_page.dart</code>、<code>plugins_settings_pane.dart</code>、
+    <code>plugin_provider.dart</code>、<code>plugin_web_client.dart</code>/<code>plugin_web_runtime.dart</code>、
+    <code>main.dart</code>；现有 host/panel 测试多数要重写。</p>
+    <p><span class="tag warn">平台差异</span>
+    iOS 转换单向，之后只能 keepAlive 拆卸；macOS 的隐藏视图要么留在场景里，要么整体 detach；
+    Windows 只有纹理路径；Android 可在 hybrid/texture 之间切，vendored patch 保证不重载文档。</p>
+    <p><span class="tag warn">验证</span>
+    #1170 的精确根因目前仍是排序假设（转场量框 + 无超时）。实现后必须在 iOS 真机、Android 手机、
+    Windows 桌面上各跑一遍：面板打开/关闭、侧栏覆盖、搜索框、拖拽改宽、重复打开同一插件。</p>
+  </div>
+
+  <h2>不解决 / 仍需单独做</h2>
+  <ul>
+    <li>示例页自身的响应式（<code>max-width:420px</code>）不改；那是插件内容，不是宿主。</li>
+    <li>并发与内存仍受 pool 3/6 限制；A 只是让“不可见”不再等于“一个 1×1 原生视图”。</li>
+    <li>主题 token / textScale 的推送要从 <code>PluginWebHost.didChangeDependencies</code> 搬到
+        provider 或一个小 scope，否则删掉 host 后没人更新。</li>
+  </ul>
+
+  <h2>你问的 headless / 纹理，在 A 里是什么答案</h2>
+  <div class="callout ok">
+    <p><span class="k">“不活跃只留 Headless Engine”：</span>
+    效果上可行，但只在第一次显示之前。Headless → 可见是一次性转换；之后靠 keepAlive 把同一个
+    WebView 从树上摘下——原生视图不再参与合成，文档和 JS 还在，等价于“没有平台视图”。</p>
+    <p><span class="k">“活跃时再启用纹理渲染”：</span>
+    纹理是 Android 的合成模式，不是可见性开关。切模式要重建宿主 widget，但 vendored Android
+    patch 能保留文档；Windows 只有纹理；iOS/macOS 是 UiKitView/AppKitView，没有纹理可切。
+    所以纹理解决不了遮挡——<span class="k">“视图归页面所有”才解决</span>。</p>
+  </div>
+
+  <p class="foot">
+    依据：v6.4.0 源码与四份 Explorer 报告（browser / plugin host / engine / iOS）。
+    本页是方案说明，不是真机结果；示意图为抽象结构。
+  </p>
+</div>
+</body>
+</html>

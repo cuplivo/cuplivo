@@ -78,9 +78,15 @@ Future<Map<String, Object?>> awaitToolReply({
   );
   // The page this call waits on is kept alive by the call itself: releasing the
   // side panel or the route must not pull the board out from under a user who
-  // is about to answer (round A11k).
+  // is about to answer (round A11k). Each blocked call is its own reference:
+  // two `wait` calls in one conversation must not share one pin.
   final pageKey = PluginRuntimeKey.conversation(pluginId, conversationId);
-  await PluginPages.instance.acquire(pageKey, PluginPageOwner.wait);
+  final pageToken = Object();
+  await PluginPages.instance.acquire(
+    pageKey,
+    PluginPageOwner.wait,
+    token: pageToken,
+  );
   void cancel(String reason) => replies.cancel(
     conversationId: conversationId,
     callId: callId,
@@ -108,6 +114,10 @@ Future<Map<String, Object?>> awaitToolReply({
     return await answer;
   } finally {
     unregister?.call();
-    await PluginPages.instance.release(pageKey, PluginPageOwner.wait);
+    await PluginPages.instance.release(
+      pageKey,
+      PluginPageOwner.wait,
+      token: pageToken,
+    );
   }
 }

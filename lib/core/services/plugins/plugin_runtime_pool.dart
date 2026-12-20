@@ -101,6 +101,11 @@ class PluginRuntimePool {
   final Duration idleRelease;
 
   final _entries = <PluginRuntimeKey, _Entry>{};
+
+  /// One in-flight [create] per key. Two surfaces preparing the same page share
+  /// one runtime: without this, `acquire` called twice creates two runtimes for
+  /// one engine, and stopping the orphaned one would kill the live page.
+  final _creating = <PluginRuntimeKey, Future<Object>>{};
   final _panels = <PluginRuntimeKey>{};
   Timer? _idle;
 
@@ -129,15 +134,38 @@ class PluginRuntimePool {
       _scheduleIdle();
       return existing.runtime;
     }
-    if (_entries.length >= limit) {
-      await _evictOne(key);
+    final pending = _creating[key];
+    if (pending != null) {
+      // Join the creation already in flight; the first acquire owns the limit
+      // check and the entry. This one only counts as another use.
+      final runtime = await pending;
+      _entries.putIfAbsent(key, () => _Entry(runtime)).touch();
+      _scheduleIdle();
+      return runtime;
     }
-    final runtime = await create(key);
-    _entries[key] = _Entry(runtime);
-    // Every acquire restarts the idle window, so a pool that is used stays
-    // alive and one that is only ever created still gets reclaimed.
-    _scheduleIdle();
-    return runtime;
+    // Register the in-flight creation *before* the eviction await: a concurrent
+    // acquire for this key must join it even while a victim is still disposing,
+    // or a full pool would create two runtimes for one page.
+    final completer = Completer<Object>();
+    completer.future.ignore();
+    _creating[key] = completer.future;
+    try {
+      if (_entries.length >= limit) {
+        await _evictOne(key);
+      }
+      final runtime = await create(key);
+      _entries.putIfAbsent(key, () => _Entry(runtime)).touch();
+      // Every acquire restarts the idle window, so a pool that is used stays
+      // alive and one that is only ever created still gets reclaimed.
+      _scheduleIdle();
+      if (!completer.isCompleted) completer.complete(runtime);
+      return runtime;
+    } catch (error, stack) {
+      if (!completer.isCompleted) completer.completeError(error, stack);
+      rethrow;
+    } finally {
+      _creating.remove(key);
+    }
   }
 
   /// A panel is the only surface that is ever *shown*, so it is what pins a

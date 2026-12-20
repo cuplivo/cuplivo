@@ -33,7 +33,8 @@ enum PluginPageOwner {
 /// The three steps when the last reference goes are ordered:
 /// 1. cancel the tool calls blocked on that page (`wait`), so a generation does
 ///    not sit forever on a page that is gone;
-/// 2. unmount the host's view (the WebView over the app);
+/// 2. dispose the page's engine — the native view — including a throwaway
+///    engine a failed prepare created that never entered the pool;
 /// 3. stop the client's runtime (the document itself).
 class PluginPages {
   PluginPages({this.cancelWaits, this.unmount, this.stop});
@@ -49,7 +50,7 @@ class PluginPages {
   Future<void> Function(PluginRuntimeKey key)? stop;
 
   /// Where "stop it" actually happens. Called once by the provider, which is the
-  /// only object holding both the host and the client.
+  /// only object holding both the engine registry and the client.
   void bind({
     required void Function(PluginRuntimeKey key, String reason) cancelWaits,
     required void Function(PluginRuntimeKey key) unmount,
@@ -60,18 +61,34 @@ class PluginPages {
     this.stop = stop;
   }
 
-  final _pins = <PluginRuntimeKey, Set<PluginPageOwner>>{};
+  /// Who holds each page, one entry per *surface*, not per owner name.
+  ///
+  /// A token identifies a live surface (a page widget, a side-panel tab, one
+  /// blocked `wait` call). Two mobile routes on one key both say
+  /// `PluginPageOwner.route`; keyed by owner alone the second one would share
+  /// the first's reference, so popping one would stop the runtime under the
+  /// other. Two surfaces of one owner are two entries here.
+  final _pins = <PluginRuntimeKey, Map<Object, PluginPageOwner>>{};
 
   /// The owners currently keeping [key] alive. Empty means nothing does.
   Set<PluginPageOwner> ownersOf(PluginRuntimeKey key) =>
-      Set<PluginPageOwner>.of(_pins[key] ?? const <PluginPageOwner>{});
+      Set<PluginPageOwner>.of(_pins[key]?.values ?? const <PluginPageOwner>[]);
 
   bool isPinned(PluginRuntimeKey key) => (_pins[key]?.isNotEmpty ?? false);
 
-  /// Keeps [key] alive for [owner]. The same owner twice is still one reference:
-  /// a surface that rebuilds does not double-pin its own page.
-  Future<void> acquire(PluginRuntimeKey key, PluginPageOwner owner) async {
-    _pins.putIfAbsent(key, () => <PluginPageOwner>{}).add(owner);
+  /// Keeps [key] alive for one surface.
+  ///
+  /// [token] is the surface's stable identity; it defaults to [owner] for
+  /// callers that only know the owner. The same token twice is still one
+  /// reference — a surface that rebuilds does not double-pin its own page —
+  /// while two tokens are two live surfaces.
+  Future<void> acquire(
+    PluginRuntimeKey key,
+    PluginPageOwner owner, {
+    Object? token,
+  }) async {
+    _pins.putIfAbsent(key, () => <Object, PluginPageOwner>{})[token ?? owner] =
+        owner;
   }
 
   /// Drops [owner]'s reference. When it was the last one, the page stops.
@@ -81,10 +98,13 @@ class PluginPages {
   Future<void> release(
     PluginRuntimeKey key,
     PluginPageOwner owner, {
+    Object? token,
     String reason = 'the page was released',
   }) async {
     final pins = _pins[key];
-    if (pins == null || !pins.remove(owner)) return;
+    final id = token ?? owner;
+    if (pins == null || pins[id] != owner) return;
+    pins.remove(id);
     // Another surface still holds this page, or — the case that is not a leak —
     // a blocked `wait` tool does: a call waiting for the user's move takes its
     // own pin (`PluginPageOwner.wait`, round A11k) so that closing the panel or

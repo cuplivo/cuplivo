@@ -17,8 +17,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_engine.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
-import 'package:Cuplivo/features/plugins/widgets/plugin_web_host.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -67,32 +69,34 @@ void main() {
 
     final catalog = PluginCatalog(directory: plugins);
 
-    // The host is the app's own: one page per plugin, mounted above the tree.
-    PluginWebHostState? host;
+    // A real app tree, because a platform view needs one; the page itself is
+    // headless until something shows it.
     await tester.pumpWidget(
       MaterialApp(
-        home: PluginWebHost(
-          buildHost: (state) => host = state,
-          child: const Scaffold(body: SizedBox.shrink()),
-        ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: const Scaffold(body: SizedBox.shrink()),
       ),
     );
-    expect(host, isNotNull, reason: 'the host mounts with the app');
 
     final client = PluginWebClient(
       catalog: catalog,
       storeRoot: (id) => p.join(dir.path, PluginCatalog.dataDirName),
-      mountView: host!.viewForInstance,
+      mountView: PluginPageEngines.instance.viewFor,
     );
-    addTearDown(client.dispose);
+    addTearDown(() async {
+      await client.dispose();
+      await PluginPageEngines.instance.debugReset();
+    });
 
     // Before asking for a render, ask the page what it actually is. A shim that
     // silently failed to run looks exactly like a fast render from the outside.
     await tester.runAsync(() async {
       final runtime = client.runtimeFor(_pluginId);
       final view = runtime?.view;
-      if (view is InAppWebViewPluginView) {
-        final probe = await view.controller.evaluateJavascript(
+      if (view is PluginPageEngine) {
+        final probe = await view.controller?.evaluateJavascript(
           source:
               'JSON.stringify({'
               'scripts: document.scripts.length,'

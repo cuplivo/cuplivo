@@ -34,7 +34,7 @@ void main() {
     });
 
     test(
-      'a reference is one per surface, and releasing is idempotent',
+      'the same surface does not double-pin, and releasing is idempotent',
       () async {
         await pages.acquire(key, PluginPageOwner.settingsPanel);
         await pages.acquire(key, PluginPageOwner.settingsPanel);
@@ -54,6 +54,32 @@ void main() {
         expect(calls, hasLength(3));
       },
     );
+
+    test('two live routes on one key are two references', () async {
+      await pages.acquire(key, PluginPageOwner.route, token: 'route-a');
+      await pages.acquire(key, PluginPageOwner.route, token: 'route-b');
+      expect(pages.ownersOf(key), {PluginPageOwner.route});
+
+      // Popping the top route must not stop the runtime under the one below.
+      await pages.release(key, PluginPageOwner.route, token: 'route-a');
+      expect(calls, isEmpty, reason: 'the other route still shows the page');
+      expect(pages.isPinned(key), isTrue);
+
+      await pages.release(key, PluginPageOwner.route, token: 'route-b');
+      expect(calls, hasLength(3));
+      expect(pages.isPinned(key), isFalse);
+    });
+
+    test('two blocked wait calls on one key are two references', () async {
+      await pages.acquire(key, PluginPageOwner.wait, token: 'wait-a');
+      await pages.acquire(key, PluginPageOwner.wait, token: 'wait-b');
+
+      await pages.release(key, PluginPageOwner.wait, token: 'wait-a');
+      expect(calls, isEmpty, reason: 'the second call is still waiting');
+      await pages.release(key, PluginPageOwner.wait, token: 'wait-b');
+      expect(calls, hasLength(3));
+      expect(pages.isPinned(key), isFalse);
+    });
 
     test('two surfaces: the last one to leave stops the page', () async {
       await pages.acquire(key, PluginPageOwner.sidePanel);

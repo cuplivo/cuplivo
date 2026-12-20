@@ -32,8 +32,9 @@ abstract final class PluginSandbox {
   /// | `--cpl-primary` | `ColorScheme.primary` |
   /// | `--cpl-text-scale` | `MediaQuery.textScaler.scale(1)`; a number, not a colour |
   ///
-  /// The producer is `pluginThemeTokens` in `plugin_web_host.dart`, which is
-  /// the only place that can see the app's theme.
+  /// The producer is `pluginThemeTokens` in
+  /// `features/plugins/widgets/plugin_theme_scope.dart`, which is the only place
+  /// that can see the app's theme.
   static const List<String> themeVariables = <String>[
     '--cpl-bg',
     '--cpl-card',

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../../core/services/plugins/plugin_page_engines.dart';
 import '../../../core/services/plugins/plugin_page_context.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_summary.dart';
@@ -64,6 +65,11 @@ Future<bool> openPluginToolPage(
   }
   final ready = await provider.preparePageInstance(key, context: pageContext);
   if (!context.mounted || !ready) return false;
+  // One page per key. A page that is on screen already answers this call, so
+  // hand it the new call context and do not put a second host on the same
+  // engine — that host could not attach (the first one owns the claim) and the
+  // blocked call would sit in front of an empty page.
+  if (PluginPageEngines.instance.isVisible(key)) return true;
   // Push and return: the caller may be a tool call blocked on this page, and it
   // must not be held open until the user closes the route. The page stays
   // prepared here; what finishes the call is the page's own answer.

@@ -67,3 +67,10 @@ A 的机制不变——**还是同一份页面，还是宿主管着它**——�
 
 移动端不变：没有面板页报矩形，`panelFrame` 为 null，面板照旧铺满窗口。
 全屏时的浮动返回键也只在没有矩形时出现——有矩形时返回在面板页自己的 AppBar 上。
+
+## 被 U-WebView-Host A 取代（2026-12-20）
+
+覆盖层 + `panelFrame` 的方案已删除。现在 WebView 挂在面板页自己的子树里（`PluginPageView`），
+引擎从 headless 起步、首次显示转换一次，之后只切可见性或 keepAlive 重挂；不再有 1×1 页面、
+App 级 Stack 和「量洞报矩形」。详见 `rounds/u-webview-host-a.html` 与 `decisions.md`
+的 U-WebView-Host 条。本文的 A 方案描述保留为历史。

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,8 +7,8 @@ import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../shared/widgets/app_selection_area.dart';
 import '../../../shared/widgets/custom_bottom_sheet.dart';
 import '../../../utils/platform_utils.dart';
+import '../pages/plugin_panel_page.dart';
 import '../providers/plugin_provider.dart';
-import 'plugin_web_host.dart';
 import 'plugin_slot_view.dart';
 
 /// Runs one `selection.actions` contribution and shows what it produced.
@@ -69,9 +71,17 @@ Future<void> showPluginSelectionAction(
   // "Open the word book" from inside the result: the page push needs this
   // context, and the provider only knows the plugin id.
   provider.openPanel = (id) {
-    // The panel is the plugin's own page made visible, not a route: pushing one
-    // would mount a second document (round U-Panel-Surface).
-    PluginWebHostState.instance?.openPanel(id, title: provider.nameOf(id));
+    // The plugin's page is a normal route now (round U-WebView-Host A); its
+    // body hosts the document the runtime already holds, so this is not a
+    // second document either.
+    if (!context.mounted) return;
+    unawaited(
+      openPluginPageRoute(
+        context,
+        pluginId: id,
+        title: provider.nameOf(id) ?? '',
+      ),
+    );
   };
   final host = await provider.renderer();
   if (!context.mounted) return;

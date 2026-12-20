@@ -11,7 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../providers/plugin_provider.dart';
 import '../widgets/plugin_capability_labels.dart';
 import '../widgets/plugin_consent_card.dart';
-import '../widgets/plugin_web_host.dart';
+import 'plugin_panel_page.dart';
 import '../widgets/plugin_list.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart'
@@ -211,10 +211,14 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
           if (manifest != null && manifest.ui.isNotEmpty) ...[
             const SizedBox(height: 6),
             FilledButton(
-              // The host shows the page that already exists; no route, no second
-              // document (round U-Panel-Surface).
-              onPressed: () =>
-                  PluginWebHostState.instance?.openPanel(widget.pluginId),
+              // The page is a normal route now (round U-WebView-Host A): its
+              // body hosts the view that the runtime already holds, so opening
+              // it never mounts a second document.
+              onPressed: () => openPluginPageRoute(
+                context,
+                pluginId: widget.pluginId,
+                title: summary?.name ?? widget.pluginId,
+              ),
               child: Text(l10n.pluginDetailOpenPanel),
             ),
           ],

@@ -159,7 +159,7 @@ import 'core/services/workspace/workspace_paths.dart';
 import 'core/services/conversation_tool_permissions.dart';
 import 'core/services/plugins/plugin_llm.dart';
 import 'core/services/plugins/plugin_model_bindings.dart';
-import 'features/plugins/widgets/plugin_web_host.dart';
+import 'features/plugins/widgets/plugin_theme_scope.dart';
 import 'features/side_panel/desktop_side_panel_scope.dart';
 
 final RouteObserver<ModalRoute<dynamic>> routeObserver =
@@ -1931,15 +1931,17 @@ class MyApp extends StatelessWidget {
                             // itself wherever the user is; the announcer renders
                             // nothing of its own.
                             child: SyncArrivalAnnouncer(
-                              child: PlatformUtils.isMobile
-                                  ? SafeLaunchHost(
-                                      child: PluginWebHost(
+                              // The plugin pages live in their own surfaces
+                              // now; this only pushes the app's theme and text
+                              // scale into them, where the old app-level
+                              // WebView host used to.
+                              child: PluginThemeScope(
+                                child: PlatformUtils.isMobile
+                                    ? SafeLaunchHost(
                                         child: child ?? const SizedBox.shrink(),
-                                      ),
-                                    )
-                                  : PluginWebHost(
-                                      child: child ?? const SizedBox.shrink(),
-                                    ),
+                                      )
+                                    : child ?? const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         ),

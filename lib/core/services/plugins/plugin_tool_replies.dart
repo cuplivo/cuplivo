@@ -34,15 +34,23 @@ class PluginToolReplies {
   bool isWaiting(String conversationId, String callId) =>
       _waiting.containsKey(_key(conversationId, callId));
 
-  /// The call waiting in [conversationId], or null when none is.
+  /// The call waiting on [pluginId]'s page in [conversationId], or null.
   ///
-  /// A page holds one call context and answers by page key alone, so two waits
-  /// in one conversation cannot both be answered. The tool handler asks this
-  /// before it registers a new one, so the second call is refused instead of
-  /// taking the page away from the call already waiting.
-  String? waitingCallId(String conversationId) {
+  /// A page is (plugin, conversation) — the same key the page context and the
+  /// answer path use — and one page holds one call context, so two waits on it
+  /// cannot both be answered. Two *different* plugins in one conversation own
+  /// two pages and may each wait. The tool handler asks this before it registers
+  /// a new call, so a second wait on one page is refused instead of taking the
+  /// page away from the call already waiting.
+  String? waitingCallId({
+    required String pluginId,
+    required String conversationId,
+  }) {
     for (final waiting in _waiting.values) {
-      if (waiting.conversationId == conversationId) return waiting.callId;
+      if (waiting.pluginId == pluginId &&
+          waiting.conversationId == conversationId) {
+        return waiting.callId;
+      }
     }
     return null;
   }

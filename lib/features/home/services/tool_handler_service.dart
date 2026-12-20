@@ -308,10 +308,12 @@ class ToolHandlerService {
   /// (`{ok:false, error:"cancelled", reason:…}`) rather than a tool error: the
   /// user left, they did not fail.
   ///
-  /// A second wait in one conversation is refused here, before it registers or
-  /// opens anything (`{ok:false, error:"another call is already waiting on this
-  /// page"}`): the page holds one call context, so the older call could never be
-  /// answered. That refusal is also a plain answer the model can act on.
+  /// A second wait on the same page — plugin *and* conversation — is refused
+  /// here, before it registers or opens anything
+  /// (`{ok:false, error:"another call is already waiting on this page"}`): the
+  /// page holds one call context, so the older call could never be answered.
+  /// Two different plugins in one conversation own two pages and may each wait.
+  /// That refusal is also a plain answer the model can act on.
   Future<String> _blockForPageReply({
     required PluginProvider pluginProvider,
     required PluginSummary summary,
@@ -336,13 +338,15 @@ class ToolHandlerService {
       );
     }
     // One page, one wait: the page holds a single call context and an answer
-    // resolves by page key alone, so a second registered wait could never be
-    // answered and would take the page away from the call already waiting.
+    // resolves by page key — plugin and conversation — so a second registered
+    // wait on it could never be answered and would take the page away from the
+    // call already waiting. (Another plugin owns another page and may wait.)
     // Refuse before anything registers, pins or opens. The check is synchronous
     // against the same registry `awaitToolReply` writes before its first await,
-    // so a retry of the *same* call still passes (idempotent), and two calls
-    // cannot both pass.
+    // so a retry of the *same* call still passes (idempotent), and two calls for
+    // one page cannot both pass.
     final refusal = pluginWaitRefusal(
+      pluginId: summary.id,
       conversationId: conversation,
       callId: call,
     );

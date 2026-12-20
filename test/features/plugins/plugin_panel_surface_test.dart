@@ -611,11 +611,12 @@ void main() {
   });
 
   testWidgets(
-    'a second wait in one conversation is refused and opens no page',
+    'a second wait on one page is refused, and another plugin may wait',
     (tester) async {
-      // #1166: a page holds one call context, so a second wait must be refused
-      // before it registers, pins or pushes. This drives the real tool handler
-      // rather than calling the opener directly.
+      // #1166: a page is (plugin, conversation) and holds one call context, so
+      // a second wait on it must be refused before it registers, pins or
+      // pushes — while a different plugin's page may still wait. This drives
+      // the real tool handler rather than calling the opener directly.
       final preferences = createBusinessTestPreferences();
       final settings = SettingsProvider(preferences);
       final assistants = AssistantProvider(preferences: preferences);
@@ -666,7 +667,10 @@ void main() {
             const Assistant(
               id: 'a1',
               name: 'Assistant',
-              localToolIds: <String>['plg__cpl_game__play'],
+              localToolIds: <String>[
+                'plg__cpl_game__play',
+                'plg__cpl_other__play',
+              ],
             ),
             approvalService: approvals,
             conversationId: 'c1',
@@ -701,15 +705,38 @@ void main() {
       expect(PluginToolReplies.instance.pendingCount, 1);
       expect(PluginToolReplies.instance.isWaiting('c1', 'call-2'), isFalse);
 
-      // The first call is still the one the page can answer.
-      final answered = PluginToolReplies.instance.reply(
-        conversationId: 'c1',
-        callId: 'call-1',
-        pluginId: 'cpl-game',
-        payload: const <String, Object?>{'move': 'd3'},
+      // Another plugin in the same conversation owns another page and may wait.
+      final other = handler('plg__cpl_other__play', args, toolCallId: 'call-3');
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(PluginPanelPage, skipOffstage: false),
+        findsNWidgets(2),
+        reason: 'another plugin opens its own page',
       );
-      expect(answered['ok'], isTrue);
+      expect(pushes.length - before, 2, reason: 'and its own route');
+      expect(PluginToolReplies.instance.pendingCount, 2);
+
+      // Both pages still answer their own call, and neither call is orphaned.
+      expect(
+        PluginToolReplies.instance.reply(
+          conversationId: 'c1',
+          callId: 'call-1',
+          pluginId: 'cpl-game',
+          payload: const <String, Object?>{'move': 'd3'},
+        )['ok'],
+        isTrue,
+      );
+      expect(
+        PluginToolReplies.instance.reply(
+          conversationId: 'c1',
+          callId: 'call-3',
+          pluginId: 'cpl-other',
+          payload: const <String, Object?>{'move': 'e5'},
+        )['ok'],
+        isTrue,
+      );
       expect(jsonDecode((await first)! as String), {'ok': true, 'move': 'd3'});
+      expect(jsonDecode((await other)! as String), {'ok': true, 'move': 'e5'});
       expect(PluginToolReplies.instance.pendingCount, 0);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -864,7 +891,10 @@ final class _ReadyProvider extends PluginProvider {
 /// a successful opening snapshot and never touching a client.
 final class _WaitToolProvider extends _ReadyProvider {
   _WaitToolProvider() {
-    installed = const <PluginSummary>[_gameSummaryWithTools];
+    installed = const <PluginSummary>[
+      _gameSummaryWithTools,
+      _otherSummaryWithTools,
+    ];
   }
 
   int pushes = 0;
@@ -923,6 +953,16 @@ const _playTool = PluginToolSpec(
 const _gameSummaryWithTools = PluginSummary(
   id: 'cpl-game',
   name: 'Game',
+  description: '',
+  installed: true,
+  enabled: true,
+  availableBuiltin: false,
+  tools: <PluginToolSpec>[_playTool],
+);
+
+const _otherSummaryWithTools = PluginSummary(
+  id: 'cpl-other',
+  name: 'Other',
   description: '',
   installed: true,
   enabled: true,

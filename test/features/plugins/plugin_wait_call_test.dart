@@ -211,11 +211,12 @@ void main() {
   });
 
   test(
-    'a second wait in one conversation is refused, and the first still answers',
+    'a second wait on one page is refused, and the first still answers',
     () async {
-      // One page, one wait (#1166): the page holds a single call context and
-      // `tool.reply` resolves by page key alone, so registering a second call
-      // would leave the older one answerable by nobody.
+      // One page, one wait (#1166): a page is (plugin, conversation), holds a
+      // single call context, and `tool.reply` resolves by that page key, so
+      // registering a second call would leave the older one answerable by
+      // nobody.
       final key = PluginRuntimeKey.conversation('cpl-othello', 'c1');
       addTearDown(() async {
         replies.cancelAll(reason: 'test cleanup');
@@ -238,11 +239,19 @@ void main() {
 
       // What the tool handler asks before it registers the next call.
       expect(
-        pluginWaitRefusal(conversationId: 'c1', callId: 'call-1'),
+        pluginWaitRefusal(
+          pluginId: 'cpl-othello',
+          conversationId: 'c1',
+          callId: 'call-1',
+        ),
         isNull,
         reason: 'the same call id is a retry, not a second wait',
       );
-      final refusal = pluginWaitRefusal(conversationId: 'c1', callId: 'call-2');
+      final refusal = pluginWaitRefusal(
+        pluginId: 'cpl-othello',
+        conversationId: 'c1',
+        callId: 'call-2',
+      );
       expect(jsonDecode(refusal!), {
         'ok': false,
         'error': 'another call is already waiting on this page',
@@ -274,6 +283,83 @@ void main() {
         isEmpty,
         reason: 'the pin went with the call',
       );
+      expect(replies.pendingCount, 0);
+    },
+  );
+
+  test(
+    'two plugins may wait on one conversation, and each page answers its own',
+    () async {
+      // The refusal is per page, not per conversation. Two plugins in one
+      // conversation own two pages, so refusing the second because the first is
+      // waiting would break a legitimate pair of waits.
+      final gameKey = PluginRuntimeKey.conversation('cpl-game', 'c1');
+      final abyssKey = PluginRuntimeKey.conversation('cpl-abyss', 'c1');
+      addTearDown(() async {
+        replies.cancelAll(reason: 'test cleanup');
+        await PluginPages.instance.releaseConversation('c1');
+      });
+      final opened = <String>[];
+      final game = awaitToolReply(
+        pluginId: 'cpl-game',
+        conversationId: 'c1',
+        callId: 'call-1',
+        openPage: () async {
+          opened.add('game');
+          return true;
+        },
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(opened, ['game']);
+      expect(
+        pluginWaitRefusal(
+          pluginId: 'cpl-abyss',
+          conversationId: 'c1',
+          callId: 'call-2',
+        ),
+        isNull,
+        reason: 'another plugin owns another page and may wait',
+      );
+
+      final abyss = awaitToolReply(
+        pluginId: 'cpl-abyss',
+        conversationId: 'c1',
+        callId: 'call-2',
+        openPage: () async {
+          opened.add('abyss');
+          return true;
+        },
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(opened, ['game', 'abyss']);
+      expect(replies.pendingCount, 2);
+      expect(PluginPages.instance.ownersOf(gameKey), {PluginPageOwner.wait});
+      expect(PluginPages.instance.ownersOf(abyssKey), {PluginPageOwner.wait});
+      PluginPages.instance.assertNoOrphans([gameKey, abyssKey]);
+
+      // Each page still answers the call that opened it.
+      expect(
+        replies.reply(
+          conversationId: 'c1',
+          callId: 'call-1',
+          pluginId: 'cpl-game',
+          payload: const <String, Object?>{'move': 'd3'},
+        )['ok'],
+        isTrue,
+      );
+      expect(
+        replies.reply(
+          conversationId: 'c1',
+          callId: 'call-2',
+          pluginId: 'cpl-abyss',
+          payload: const <String, Object?>{'move': 'e5'},
+        )['ok'],
+        isTrue,
+      );
+      expect(await game, {'move': 'd3'});
+      expect(await abyss, {'move': 'e5'});
+      expect(PluginPages.instance.ownersOf(gameKey), isEmpty);
+      expect(PluginPages.instance.ownersOf(abyssKey), isEmpty);
       expect(replies.pendingCount, 0);
     },
   );

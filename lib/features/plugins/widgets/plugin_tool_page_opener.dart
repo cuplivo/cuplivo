@@ -16,13 +16,15 @@ import 'plugin_tool_context.dart';
 
 /// Opens one plugin tool's page for the conversation that call belongs to.
 ///
-/// One page per conversation (round A11d): a second call focuses the tab that is
-/// already there instead of loading another copy. Desktop puts it in the side
-/// panel; a phone pushes the page as a route.
+/// One page per conversation (round A11d) and one route per page key (#1164): a
+/// second call focuses the tab that is already there on desktop, and on a phone
+/// it brings back the route this opener pushed — popping anything above it —
+/// instead of putting a second host on one engine. Desktop puts the page in the
+/// side panel; a phone pushes the page as a route.
 ///
-/// Returns whether a page is actually on screen for this call. A caller that
-/// blocks a tool call on the page must cancel when it is false: the call would
-/// otherwise wait for an answer nobody can give.
+/// Returns whether a page is on screen for this call, or is about to be. A
+/// caller that blocks a tool call on the page must cancel when it is false: the
+/// call would otherwise wait for an answer nobody can give.
 ///
 /// One implementation because two callers must open the *same* page the same
 /// way: the result card's entry (a finished call) and a `wait` tool (a call that
@@ -65,25 +67,67 @@ Future<bool> openPluginToolPage(
   }
   final ready = await provider.preparePageInstance(key, context: pageContext);
   if (!context.mounted || !ready) return false;
+  // One page per key from the first frame of the push. `isVisible` only becomes
+  // true once the page view has settled into its route and reported itself
+  // (plugin_page_view.dart's `_reportVisible`), so during the push transition it
+  // cannot tell "coming up" from "not here" and a second call would stack a
+  // second route whose view could not claim the engine. The remembered route can
+  // tell: it is written before the push and removed when that route completes,
+  // whichever way it popped (the page's close button, a system back, a pop from
+  // above, an external remove).
+  final pushed = _pushedRoutes[key];
+  if (pushed != null && pushed.isActive) {
+    // A route for this page is already on the stack. Something may sit above it
+    // (a result card, a dialog); come back to the page rather than stacking.
+    if (!pushed.isCurrent) {
+      pushed.navigator!.popUntil((route) => identical(route, pushed));
+    }
+    return true;
+  }
+  // The route was popped and its completion callback has not run yet.
+  _pushedRoutes.remove(key);
   // One page per key. A page that is on screen already answers this call, so
   // hand it the new call context and do not put a second host on the same
   // engine — that host could not attach (the first one owns the claim) and the
   // blocked call would sit in front of an empty page.
   if (PluginPageEngines.instance.isVisible(key)) return true;
+  final route = pluginWorkspaceRoute(
+    pluginId: summary.id,
+    instanceKey: key,
+    title: (tool.card?.title.isNotEmpty ?? false)
+        ? tool.card!.title
+        : summary.name,
+    prepare: () => provider.preparePageInstance(key, context: pageContext),
+  );
+  _pushedRoutes[key] = route;
   // Push and return: the caller may be a tool call blocked on this page, and it
   // must not be held open until the user closes the route. The page stays
   // prepared here; what finishes the call is the page's own answer.
   unawaited(
-    Navigator.of(context).push<void>(
-      pluginWorkspaceRoute(
-        pluginId: summary.id,
-        instanceKey: key,
-        title: (tool.card?.title.isNotEmpty ?? false)
-            ? tool.card!.title
-            : summary.name,
-        prepare: () => provider.preparePageInstance(key, context: pageContext),
-      ),
-    ),
+    Navigator.of(context).push<void>(route).whenComplete(() {
+      // Only this route's own completion may forget the entry: a later push for
+      // the same key has already replaced it.
+      if (identical(_pushedRoutes[key], route)) _pushedRoutes.remove(key);
+    }),
   );
   return true;
 }
+
+/// The route this opener pushed for each page key, while it is still installed.
+///
+/// Process-wide like the engines it guards: the opener is a function called from
+/// the tool loop and the result card, and neither has a widget that could own
+/// the state. Tests reset it so one case cannot inherit a route handle.
+final _pushedRoutes = <PluginRuntimeKey, Route<void>>{};
+
+/// Forgets every remembered route.
+///
+/// Production forgets an entry exactly when its route completes; this is the
+/// test hook for a case that ends with a route still pushed.
+@visibleForTesting
+void debugResetPluginToolPageRoutes() => _pushedRoutes.clear();
+
+/// Whether [key] has a remembered route. Test hook only.
+@visibleForTesting
+bool debugHasPluginToolPageRoute(PluginRuntimeKey key) =>
+    _pushedRoutes.containsKey(key);

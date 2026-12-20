@@ -37,9 +37,13 @@ void main() {
       unmount: (key) {},
       stop: (key) async {},
     );
+    // The opener remembers the route it pushed; it must not leak from one case
+    // into the next.
+    debugResetPluginToolPageRoutes();
   });
 
   tearDown(() async {
+    debugResetPluginToolPageRoutes();
     await PluginPageEngines.instance.debugReset();
   });
 
@@ -435,42 +439,111 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a visible page answers a second wait call without a route', (
+  testWidgets(
+    'two opens in one transition push one route, and a later open pushes again',
+    (tester) async {
+      final provider = _ReadyProvider();
+      addTearDown(provider.dispose);
+      final pageKey = PluginRuntimeKey.conversation('cpl-game', 'c1');
+      final navigator = GlobalKey<NavigatorState>();
+      final pushes = <Route<dynamic>>[];
+      late BuildContext page;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<PluginProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            navigatorKey: navigator,
+            navigatorObservers: [_RouteLog(pushes)],
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Builder(
+              builder: (context) {
+                page = context;
+                return const Scaffold(body: Text('chat'));
+              },
+            ),
+          ),
+        ),
+      );
+      final before = pushes.length;
+
+      final first = openPluginToolPage(
+        page,
+        provider,
+        summary: _gameSummary,
+        tool: _playTool,
+        pageContext: _gameContext('call-1'),
+      );
+      final second = openPluginToolPage(
+        page,
+        provider,
+        summary: _gameSummary,
+        tool: _playTool,
+        pageContext: _gameContext('call-2'),
+      );
+      expect(await first, isTrue);
+      expect(await second, isTrue);
+      // The window the old guard could not see: the route is remembered, the
+      // page view has not reported itself visible yet.
+      expect(debugHasPluginToolPageRoute(pageKey), isTrue);
+      expect(PluginPageEngines.instance.isVisible(pageKey), isFalse);
+      expect(pushes.length - before, 1, reason: 'one route for the page key');
+
+      await tester.pump();
+      // The first frame of a push builds the new route offstage (Flutter's
+      // Hero-measurement frame), so the mid-transition count must include it.
+      expect(
+        find.byType(PluginPanelPage, skipOffstage: false),
+        findsOneWidget,
+        reason: 'a second route would put a second host on one engine',
+      );
+      await tester.pumpAndSettle();
+
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(
+        debugHasPluginToolPageRoute(pageKey),
+        isFalse,
+        reason: 'the entry goes when the route completes',
+      );
+
+      final third = await openPluginToolPage(
+        page,
+        provider,
+        summary: _gameSummary,
+        tool: _playTool,
+        pageContext: _gameContext('call-3'),
+      );
+      await tester.pumpAndSettle();
+      expect(third, isTrue);
+      expect(pushes.length - before, 2, reason: 'a popped page opens again');
+      expect(find.byType(PluginPanelPage), findsOneWidget);
+
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('a second open returns to the page instead of stacking a route', (
     tester,
   ) async {
     final provider = _ReadyProvider();
     addTearDown(provider.dispose);
-    final key = PluginRuntimeKey.conversation('cpl-game', 'c1');
-    final pageContext = const PluginPageContext(
-      conversationId: 'c1',
-      conversationTitle: 'Game',
-      callId: 'call-2',
-      messageIndex: 2,
-      params: <String, Object?>{},
-      locale: 'en',
-    );
-    const summary = PluginSummary(
-      id: 'cpl-game',
-      name: 'Game',
-      description: '',
-      installed: true,
-      enabled: true,
-      availableBuiltin: false,
-    );
-    const tool = PluginToolSpec(
-      name: 'play',
-      description: '',
-      parameters: <String, dynamic>{},
-      page: 'ui/index.html',
-      wait: 'user',
-    );
+    final navigator = GlobalKey<NavigatorState>();
+    final pushes = <Route<dynamic>>[];
     late BuildContext page;
+
     await tester.pumpWidget(
       ChangeNotifierProvider<PluginProvider>.value(
         value: provider,
         child: MaterialApp(
+          navigatorKey: navigator,
+          navigatorObservers: [_RouteLog(pushes)],
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: Builder(
             builder: (context) {
               page = context;
@@ -481,29 +554,47 @@ void main() {
       ),
     );
 
-    PluginPageEngines.instance.reportVisibility(key, 'host', true);
-    final opened = await openPluginToolPage(
+    await openPluginToolPage(
       page,
       provider,
-      summary: summary,
-      tool: tool,
-      pageContext: pageContext,
+      summary: _gameSummary,
+      tool: _playTool,
+      pageContext: _gameContext('call-1'),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(PluginPanelPage), findsOneWidget);
 
-    expect(opened, isTrue);
-    expect(provider.prepares, 1);
-    expect(provider.keys.single, key);
-    expect(
-      provider.contexts.single?.callId,
-      'call-2',
-      reason: 'the new call context reached the page already on screen',
+    // Something unrelated above the page, as a result card or a dialog would be.
+    unawaited(
+      navigator.currentState!.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('above')),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('above'), findsOneWidget);
+    final before = pushes.length;
+
+    final reopened = await openPluginToolPage(
+      page,
+      provider,
+      summary: _gameSummary,
+      tool: _playTool,
+      pageContext: _gameContext('call-2'),
+    );
+    await tester.pumpAndSettle();
+    expect(reopened, isTrue);
     expect(
-      find.byType(PluginPanelPage),
+      find.text('above'),
       findsNothing,
-      reason: 'a second route would put a second host on one engine',
+      reason: 'it came back to the page',
     );
+    expect(find.byType(PluginPanelPage), findsOneWidget);
+    expect(pushes.length, before, reason: 'and pushed no second page');
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a workspace opens on its own route and closes back to the app', (
@@ -648,3 +739,41 @@ final class _ReadyProvider extends PluginProvider {
     return true;
   }
 }
+
+/// Counts the routes a navigator pushed, so "one route" is a number.
+final class _RouteLog extends NavigatorObserver {
+  _RouteLog(this.pushes);
+
+  final List<Route<dynamic>> pushes;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushes.add(route);
+  }
+}
+
+const _gameSummary = PluginSummary(
+  id: 'cpl-game',
+  name: 'Game',
+  description: '',
+  installed: true,
+  enabled: true,
+  availableBuiltin: false,
+);
+
+const _playTool = PluginToolSpec(
+  name: 'play',
+  description: '',
+  parameters: <String, dynamic>{},
+  page: 'ui/index.html',
+  wait: 'user',
+);
+
+PluginPageContext _gameContext(String callId) => PluginPageContext(
+  conversationId: 'c1',
+  conversationTitle: 'Game',
+  callId: callId,
+  messageIndex: 1,
+  params: const <String, Object?>{},
+  locale: 'en',
+);

@@ -34,6 +34,19 @@ class PluginToolReplies {
   bool isWaiting(String conversationId, String callId) =>
       _waiting.containsKey(_key(conversationId, callId));
 
+  /// The call waiting in [conversationId], or null when none is.
+  ///
+  /// A page holds one call context and answers by page key alone, so two waits
+  /// in one conversation cannot both be answered. The tool handler asks this
+  /// before it registers a new one, so the second call is refused instead of
+  /// taking the page away from the call already waiting.
+  String? waitingCallId(String conversationId) {
+    for (final waiting in _waiting.values) {
+      if (waiting.conversationId == conversationId) return waiting.callId;
+    }
+    return null;
+  }
+
   /// Blocks until the page answers [callId] in [conversationId].
   ///
   /// Never throws: a cancellation is an answer the model reads

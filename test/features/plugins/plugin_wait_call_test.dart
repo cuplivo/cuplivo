@@ -210,6 +210,74 @@ void main() {
     expect(replies.pendingCount, 0);
   });
 
+  test(
+    'a second wait in one conversation is refused, and the first still answers',
+    () async {
+      // One page, one wait (#1166): the page holds a single call context and
+      // `tool.reply` resolves by page key alone, so registering a second call
+      // would leave the older one answerable by nobody.
+      final key = PluginRuntimeKey.conversation('cpl-othello', 'c1');
+      addTearDown(() async {
+        replies.cancelAll(reason: 'test cleanup');
+        await PluginPages.instance.releaseConversation('c1');
+      });
+      var opened = 0;
+      final call = awaitToolReply(
+        pluginId: 'cpl-othello',
+        conversationId: 'c1',
+        callId: 'call-1',
+        openPage: () async {
+          opened++;
+          return true;
+        },
+      );
+      // Registered synchronously; the pin and the page follow one microtask.
+      expect(replies.isWaiting('c1', 'call-1'), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(opened, 1);
+
+      // What the tool handler asks before it registers the next call.
+      expect(
+        pluginWaitRefusal(conversationId: 'c1', callId: 'call-1'),
+        isNull,
+        reason: 'the same call id is a retry, not a second wait',
+      );
+      final refusal = pluginWaitRefusal(conversationId: 'c1', callId: 'call-2');
+      expect(jsonDecode(refusal!), {
+        'ok': false,
+        'error': 'another call is already waiting on this page',
+      });
+      expect(
+        replies.isWaiting('c1', 'call-2'),
+        isFalse,
+        reason: 'a refused wait leaves no registration behind',
+      );
+      expect(opened, 1, reason: 'and opens no second page');
+      expect(PluginPages.instance.ownersOf(key), {
+        PluginPageOwner.wait,
+      }, reason: 'the refused call never took a pin of its own');
+      PluginPages.instance.assertNoOrphans([key]);
+
+      // The first call is still the page's call, and its answer still lands.
+      expect(
+        replies.reply(
+          conversationId: 'c1',
+          callId: 'call-1',
+          pluginId: 'cpl-othello',
+          payload: const <String, Object?>{'move': 'd3'},
+        )['ok'],
+        isTrue,
+      );
+      expect(await call, {'move': 'd3'});
+      expect(
+        PluginPages.instance.ownersOf(key),
+        isEmpty,
+        reason: 'the pin went with the call',
+      );
+      expect(replies.pendingCount, 0);
+    },
+  );
+
   test('a page is not opened for a call already cancelled', () async {
     final cancelled = Completer<void>();
     final cancellation = ToolCallCancellation(

@@ -301,11 +301,17 @@ class ToolHandlerService {
   /// Waits for the page a `wait: "user"` tool opened (round A11g).
   ///
   /// [params] is the handler's successful first call: it becomes the page's
-  /// opening context and nothing else. Only [runPluginWaitTool] calls this, so a
-  /// refusal can never reach here. The returned JSON is the page's answer — the
-  /// tool result the model reads — or a cancellation, which is deliberately a
-  /// plain answer (`{ok:false, error:"cancelled", reason:…}`) rather than a tool
-  /// error: the user left, they did not fail.
+  /// opening context and nothing else. Only [runPluginWaitTool] calls this, so
+  /// the tool handler's own refusal payload can never reach here. The returned
+  /// JSON is the page's answer — the tool result the model reads — or a
+  /// cancellation, which is deliberately a plain answer
+  /// (`{ok:false, error:"cancelled", reason:…}`) rather than a tool error: the
+  /// user left, they did not fail.
+  ///
+  /// A second wait in one conversation is refused here, before it registers or
+  /// opens anything (`{ok:false, error:"another call is already waiting on this
+  /// page"}`): the page holds one call context, so the older call could never be
+  /// answered. That refusal is also a plain answer the model can act on.
   Future<String> _blockForPageReply({
     required PluginProvider pluginProvider,
     required PluginSummary summary,
@@ -329,6 +335,18 @@ class ToolHandlerService {
         tool: toolName,
       );
     }
+    // One page, one wait: the page holds a single call context and an answer
+    // resolves by page key alone, so a second registered wait could never be
+    // answered and would take the page away from the call already waiting.
+    // Refuse before anything registers, pins or opens. The check is synchronous
+    // against the same registry `awaitToolReply` writes before its first await,
+    // so a retry of the *same* call still passes (idempotent), and two calls
+    // cannot both pass.
+    final refusal = pluginWaitRefusal(
+      conversationId: conversation,
+      callId: call,
+    );
+    if (refusal != null) return refusal;
     ChatService? chat;
     try {
       chat = contextProvider.read<ChatService?>();

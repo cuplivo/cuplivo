@@ -43,6 +43,30 @@ Future<String> runPluginWaitTool({
   return block(snapshot);
 }
 
+/// Refuses a second `wait` in one conversation, or returns null to let it wait.
+///
+/// A plugin page holds one call context (`plugin_web_client.dart:507`, `:318-324`)
+/// and an answer resolves by page key alone
+/// (`plugin_capability_gate.dart:233-254`), so a second registered wait could
+/// never be answered and would take the page away from the call already waiting.
+/// The handler asks this synchronously right before [awaitToolReply], whose
+/// registration happens before its first await: one conversation cannot slip two
+/// calls past the check.
+///
+/// The same call id is not a second wait — a retry of one tool call is
+/// idempotent — so it is left to the registry's own deduplication.
+String? pluginWaitRefusal({
+  required String conversationId,
+  required String callId,
+}) {
+  final waiting = PluginToolReplies.instance.waitingCallId(conversationId);
+  if (waiting == null || waiting == callId) return null;
+  return jsonEncode(<String, Object?>{
+    'ok': false,
+    'error': 'another call is already waiting on this page',
+  });
+}
+
 /// Runs the blocking half of a `wait` tool: registers the call, opens the page
 /// that will answer it, and returns the page's answer as the tool's result.
 ///
@@ -78,8 +102,9 @@ Future<Map<String, Object?>> awaitToolReply({
   );
   // The page this call waits on is kept alive by the call itself: releasing the
   // side panel or the route must not pull the board out from under a user who
-  // is about to answer (round A11k). Each blocked call is its own reference:
-  // two `wait` calls in one conversation must not share one pin.
+  // is about to answer (round A11k). Each blocked call is its own reference, and
+  // the handler refuses a second wait in one conversation (`pluginWaitRefusal`),
+  // so a page usually holds exactly one.
   final pageKey = PluginRuntimeKey.conversation(pluginId, conversationId);
   final pageToken = Object();
   await PluginPages.instance.acquire(

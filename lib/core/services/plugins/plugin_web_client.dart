@@ -319,12 +319,32 @@ class PluginWebClient implements PluginRenderer {
   /// One page answers one call: while the stored context's call is still
   /// waiting on this page, a different incoming call id keeps the stored
   /// context, so a page that is mid-answer cannot be rebound to another call.
+  /// A refresh for the same call keeps the params already stored, so a caller
+  /// with no result payload yet cannot erase the arguments the page was opened
+  /// with.
   Future<void> prepareInstance(
     PluginRuntimeKey key, {
     PluginPageContext? context,
   }) async {
     if (context != null && _acceptsContext(key, context)) {
-      _contexts[key] = context;
+      final previous = _contexts[key];
+      // A refresh for the same call keeps the params already stored: a caller
+      // that has no result payload yet must not erase the arguments the page
+      // was opened with.
+      final sameCall =
+          previous != null &&
+          context.callId != null &&
+          context.callId == previous.callId;
+      _contexts[key] = sameCall && context.params.isEmpty
+          ? PluginPageContext(
+              conversationId: context.conversationId,
+              conversationTitle: context.conversationTitle,
+              callId: context.callId,
+              messageIndex: context.messageIndex,
+              params: previous.params,
+              locale: context.locale,
+            )
+          : context;
     }
     await _pool.acquire(key);
   }

@@ -23644,4 +23644,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       'Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir.';
+
+  @override
+  String get recycleBinKindPlugin => 'Eklenti';
+
+  @override
+  String get recycleBinDetailVersion => 'Sürüm';
+
+  @override
+  String get recycleBinRestorePluginConsent =>
+      'Eklenti kodu bildirdiği izinlerle çalışır, bu yüzden geri yüklemek için onayınız gerekir.';
 }

@@ -199,8 +199,8 @@ void main() {
       await service.handle(
         context,
         'write_file',
-        {'path': '/plugins/.trash/demo/main.js', 'content': '// no\n'},
-        toolCallId: 'trash-write',
+        {'path': '/plugins/.superseded/demo/main.js', 'content': '// no\n'},
+        toolCallId: 'superseded-write',
         approvalService: approval,
       ),
     );

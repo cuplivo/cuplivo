@@ -9,6 +9,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:path/path.dart' as p;
 
 /// A bin whose folder cannot be read at all.
 ///
@@ -263,6 +264,31 @@ void main() {
     });
   }
 
+  /// A plugin's code folder, the kind that carries a folder body and metadata of
+  /// its own. Staged through the store, like every other kind here.
+  Future<void> stagePluginFolder(
+    WidgetTester tester,
+    String id,
+    String name, {
+    String version = '1.0.0',
+  }) async {
+    await tester.runAsync(() async {
+      final folder = Directory(p.join(binRoot.parent.path, 'plugins', id));
+      await folder.create(recursive: true);
+      await File(p.join(folder.path, 'plugin.json')).writeAsString('{}');
+      await File(p.join(folder.path, 'main.js')).writeAsString('var v = 1;');
+      await store.stagePluginFolder(
+        pluginId: id,
+        name: name,
+        version: version,
+        source: folder,
+        origin: RecycleOrigin.local,
+        reason: RecycleReason.deleted,
+        tables: const <String, List<Map<String, Object?>>>{},
+      );
+    });
+  }
+
   testWidgets('an entry shows what it is, who removed it and when', (
     tester,
   ) async {
@@ -275,6 +301,47 @@ void main() {
     // The restore and permanent-delete actions are the row's whole vocabulary.
     expect(find.byTooltip('Restore'), findsOneWidget);
     expect(find.byTooltip('Delete permanently'), findsOneWidget);
+  });
+
+  testWidgets('a plugin folder is named as a plugin, under Settings', (
+    tester,
+  ) async {
+    await stagePluginFolder(tester, 'cpl-a', 'My plugin');
+
+    await pumpPage(tester);
+    await pumpUntilFound(tester, find.text('My plugin'));
+
+    expect(find.text('Plugin · Deleted here'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('My plugin'), findsOneWidget);
+  });
+
+  testWidgets('a plugin entry shows the version it staged', (tester) async {
+    await stagePluginFolder(tester, 'cpl-a', 'Versioned plugin');
+
+    await pumpPage(tester);
+    await pumpUntilFound(tester, find.text('Versioned plugin'));
+    await tester.tap(find.text('Versioned plugin'));
+    await pumpUntilFound(tester, find.text('Contents'));
+
+    expect(find.text('Version'), findsOneWidget);
+    expect(find.text('1.0.0'), findsOneWidget);
+  });
+
+  testWidgets('a plugin entry with no version draws no Version row', (
+    tester,
+  ) async {
+    // An unreadable manifest leaves the version unknown; the detail page must
+    // not draw a label with nothing after it.
+    await stagePluginFolder(tester, 'cpl-b', 'Unversioned plugin', version: '');
+
+    await pumpPage(tester);
+    await pumpUntilFound(tester, find.text('Unversioned plugin'));
+    await tester.tap(find.text('Unversioned plugin'));
+    await pumpUntilFound(tester, find.text('Contents'));
+
+    expect(find.text('Version'), findsNothing);
   });
 
   testWidgets('each tab shows one kind, and settings keep assistants out', (

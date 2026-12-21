@@ -6720,5 +6720,8 @@
   "pluginCreatorPromptReset": "恢復預設",
   "pluginCreatorPromptSave": "儲存",
   "pluginConsentGeneratedBasic": "每次回覆結束時，會把這一輪的 token 用量、供應商/模型/助手名稱與對話標題傳給它；不含訊息內文。",
-  "pluginConsentGeneratedContent": "同時授權讀取聊天，因此還會收到這一輪的使用者訊息與回覆內文。"
+  "pluginConsentGeneratedContent": "同時授權讀取聊天，因此還會收到這一輪的使用者訊息與回覆內文。",
+  "recycleBinKindPlugin": "外掛",
+  "recycleBinDetailVersion": "版本",
+  "recycleBinRestorePluginConsent": "外掛程式碼會以它宣告的權限執行，因此還原前需要你確認。"
 }

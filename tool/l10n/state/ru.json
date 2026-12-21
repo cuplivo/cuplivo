@@ -6721,5 +6721,8 @@
   "pluginConsentGeneratedContent": "0ec650df4043834727de19cb8021419657c3f8290a724b9d62b9489955040fe3",
   "pluginsExperimentalNotice": "5509a0d9674f9cbbb8832a3d2cad83201c7074199fd49952622a375f67b4e652",
   "pluginAnchorCall": "7a632fa1a6df7e0847d0f9dbc3a9bc8c4ddcd1bbd11abf4a8c787d4adbe1eaa2",
-  "pluginAnchorMessage": "5c15ae55fcd52e1ba829a34ea18a7b2f5d713a006beee187dae6a6f03f20c547"
+  "pluginAnchorMessage": "5c15ae55fcd52e1ba829a34ea18a7b2f5d713a006beee187dae6a6f03f20c547",
+  "recycleBinKindPlugin": "dfb859ae846a5da0b9882da4392d7800cac1e2b52c33d8fbbf538e439fc24faa",
+  "recycleBinDetailVersion": "a28cdb5f82a5f6f8e597528340a07711852e883fbc3b3b6d99b7f4f64e94da8d",
+  "recycleBinRestorePluginConsent": "a1c9c33d25c61dfa8510a895c16bfa7de8bbf1b86fa499443d12ee0a22e06707"
 }

@@ -161,8 +161,8 @@ class WorkspaceFileAccess {
   }
 
   /// The only writable shapes under `/plugins`: `.drafts/<draftId>/…` and
-  /// installed `<id>/…`. Everything else (the root, `.trash`, `.superseded`,
-  /// `.sync-*`, a file directly in the root) is bookkeeping, not plugin code.
+  /// installed `<id>/…`. Everything else (the root, `.superseded`, `.sync-*`, a
+  /// file directly in the root) is bookkeeping, not plugin code.
   void _checkPluginWrite(ResolvedPath target) {
     if (target.zone != WorkspaceZone.plugins) return;
     final root = paths.pluginsHostDir;

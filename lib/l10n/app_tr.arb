@@ -6720,5 +6720,8 @@
   "pluginCreatorPromptReset": "Varsayılana sıfırla",
   "pluginCreatorPromptSave": "Kaydet",
   "pluginConsentGeneratedBasic": "Her yanıtın sonunda bu turun token sayıları, sağlayıcı/model/asistan adları ve sohbet başlığı iletilir; mesaj metni iletilmez.",
-  "pluginConsentGeneratedContent": "Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir."
+  "pluginConsentGeneratedContent": "Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir.",
+  "recycleBinKindPlugin": "Eklenti",
+  "recycleBinDetailVersion": "Sürüm",
+  "recycleBinRestorePluginConsent": "Eklenti kodu bildirdiği izinlerle çalışır, bu yüzden geri yüklemek için onayınız gerekir."
 }

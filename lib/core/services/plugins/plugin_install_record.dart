@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'plugin_folder_policy.dart';
+
 /// What this device installed, and what it looked like right afterwards.
 ///
 /// The one question an update has to answer is "did the user change anything?",
@@ -26,9 +28,11 @@ class PluginInstallRecord {
     this.bundledCodeHash,
   });
 
-  /// Where the bytes came from: `builtin`, `folder`, `zip` or `github`.
-  /// (`creator` is reserved for the creator-mode tools, which do not exist
-  /// yet.)
+  /// Where the bytes came from: `builtin`, `folder`, `zip`, `github` or
+  /// `restored` (the code came back from the recycle bin). (`creator` is
+  /// reserved for the creator-mode tools, which do not exist yet.) Only
+  /// `builtin` marks a copy the package wrote and may therefore delete in
+  /// place; every other value means "the user's or the bin's, stage it first".
   final String source;
   final String version;
   final DateTime installedAt;
@@ -47,7 +51,7 @@ class PluginInstallRecord {
   /// null on a record written before this field existed.
   final String? bundledCodeHash;
 
-  static const String fileName = '.install.json';
+  static const String fileName = pluginInstallRecordName;
 
   Map<String, Object?> toJson() => {
     'source': source,

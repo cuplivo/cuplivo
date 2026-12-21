@@ -30281,5 +30281,17 @@
   "pluginConsentGeneratedContent": "Because it can also read chats, it additionally receives this round's user message and reply text.",
   "@pluginConsentGeneratedContent": {
     "description": "Consent line added when the same plugin also holds chat.read: the content tier includes this round's message text."
+  },
+  "recycleBinKindPlugin": "Plugin",
+  "@recycleBinKindPlugin": {
+    "description": "Kind label on a recycle-bin entry that is an installed plugin's code folder: the folder was replaced by an update or removed with the plugin, and it can be put back from here."
+  },
+  "recycleBinDetailVersion": "Version",
+  "@recycleBinDetailVersion": {
+    "description": "Row label on the recycle-bin detail page showing which version of the plugin the staged code folder is."
+  },
+  "recycleBinRestorePluginConsent": "A plugin's code runs with the capabilities it declares, so restoring one needs your confirmation.",
+  "@recycleBinRestorePluginConsent": {
+    "description": "Toast shown when a plugin folder in the recycle bin was not restored because putting it back installs code that runs with the capabilities in its manifest; the restore asks through the plugin consent card first, and declining leaves the entry in the bin."
   }
 }

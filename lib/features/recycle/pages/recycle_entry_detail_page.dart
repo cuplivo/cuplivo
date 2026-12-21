@@ -379,6 +379,9 @@ class _RecycleEntryDetailPageState extends State<RecycleEntryDetailPage> {
               l10n.recycleBinDetailOrigin,
               '${_kindLabel(l10n)} · ${_originLabel(l10n)}',
             ),
+            if (_entry.pluginVersion case final version?
+                when version.isNotEmpty)
+              _field(l10n.recycleBinDetailVersion, version),
             _field(
               // A losing comparison was replaced, not deleted: a "Deleted" label
               // above an origin line that says "replaced by a newer copy" reads
@@ -684,6 +687,7 @@ class _RecycleEntryDetailPageState extends State<RecycleEntryDetailPage> {
     RecycleEntryType.workspaceFile => l10n.recycleBinKindWorkspaceFile,
     RecycleEntryType.sessionOutput => l10n.recycleBinKindSessionOutput,
     RecycleEntryType.skillBody => l10n.recycleBinKindSkill,
+    RecycleEntryType.pluginFolder => l10n.recycleBinKindPlugin,
     RecycleEntryType.businessEntity => switch (_entry.kindWire) {
       'assistant_rows' => l10n.recycleBinKindAssistant,
       'groupChat' => l10n.recycleBinKindGroup,

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/recycle/recycle_store.dart';
@@ -399,6 +400,33 @@ void main() {
 
       expect(entry, isNull);
       expect(await store.list(), isEmpty);
+    });
+
+    test('an empty plugin version reads as absent', () async {
+      // Entries written by the first cut of the plugin kind could carry `""`, and
+      // a detail page matching "not null" drew a Version label with nothing
+      // after it. Absent is the only honest reading of an empty version.
+      final directory = Directory(
+        p.join(root.path, '1700000000000001-empty-version'),
+      );
+      await directory.create(recursive: true);
+      await File(p.join(directory.path, 'entry.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'v': 1,
+          'type': 'pluginFolder',
+          'body': 'dir',
+          'origin': 'local',
+          'reason': 'deleted',
+          'key': 'cpl-a',
+          'title': 'A plugin',
+          'deletedAtUs': 1,
+          'sizeBytes': 0,
+          'pluginVersion': '',
+        }),
+      );
+
+      final listed = (await store.list()).single;
+      expect(listed.pluginVersion, isNull);
     });
 
     test('concurrent writes are never reaped by each other\'s sweep', () async {

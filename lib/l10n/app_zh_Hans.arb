@@ -8318,5 +8318,8 @@
   "pluginCreatorPromptReset": "恢复默认",
   "pluginCreatorPromptSave": "保存",
   "pluginConsentGeneratedBasic": "每次回复结束时，会把这一轮的 token 用量、供应商/模型/助手名称与会话标题发给它；不含消息正文。",
-  "pluginConsentGeneratedContent": "同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。"
+  "pluginConsentGeneratedContent": "同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。",
+  "recycleBinKindPlugin": "插件",
+  "recycleBinDetailVersion": "版本",
+  "recycleBinRestorePluginConsent": "插件代码会以它声明的权限运行，因此还原前需要你确认。"
 }

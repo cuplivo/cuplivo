@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A — 自动取名，就地修复</title>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --ink: #1b1c1e;
+    --ink-soft: #5f6368;
+    --line: #e3e5e8;
+    --accent: #3f6fd8;
+    --ok: #2f9e5f;
+    --chip: #eef1f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 40px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, "Segoe UI", "Noto Sans SC", "PingFang SC", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+  }
+  .lead { width: 360px; }
+  h1 { font-size: 17px; margin: 0 0 6px; letter-spacing: .01em; }
+  .lead p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+  .frame {
+    width: 360px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .caption {
+    width: 360px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin: -10px 0 0 4px;
+  }
+  .strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px;
+  }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--chip);
+    display: grid; place-items: center;
+    font-size: 16px;
+  }
+  .strip .meta { flex: 1; min-width: 0; }
+  .name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+  .sub { font-size: 12px; color: var(--ink-soft); }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--ink-soft); letter-spacing: .04em; padding: 8px 4px 0; }
+  .peer {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px; border: 1px solid var(--line); border-radius: 14px;
+  }
+  .peer .avatar { background: #e8f5ec; }
+  .tag { font-size: 11px; color: var(--ink-soft); background: var(--chip); border-radius: 999px; padding: 1px 8px; }
+  .was { font-size: 12px; color: #b1443a; text-decoration: line-through; }
+  .arrow { font-size: 12px; color: var(--ink-soft); }
+  .note {
+    width: 360px; font-size: 13px; color: var(--ink-soft);
+    border-left: 3px solid var(--accent); padding: 2px 0 2px 10px;
+  }
+  .note b { color: var(--ink); }
+  ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink-soft); }
+  li { margin: 3px 0; }
+  .pc { width: 360px; }
+  .pc .frame { padding: 12px 14px; }
+  .pc-row { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+  .pc-row + .pc-row { margin-top: 8px; }
+  .pill { font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--chip); color: var(--ink-soft); }
+</style>
+</head>
+<body>
+
+  <div class="lead">
+    <h1>A — 自动取名，就地修复</h1>
+    <p>配对时按平台取一次真名，旧安装里存成 <code>localhost</code> 的名字当作“没设过”重新取；对端记录在下一次会话里跟着 hello 更新。</p>
+  </div>
+
+  <div class="frame" aria-label="同步面板：本机">
+    <div class="strip">
+      <div class="avatar">📱</div>
+      <div class="meta">
+        <div class="name">Pixel 8 Pro</div>
+        <div class="sub"><span class="dot"></span>监听中 · 已配对 1 台设备</div>
+      </div>
+    </div>
+    <div class="section-title">已配对</div>
+    <div class="peer">
+      <div class="avatar">💻</div>
+      <div class="meta">
+        <div class="name">DESKTOP-7QK2</div>
+        <div class="sub">Direct · 12 ms</div>
+      </div>
+      <span class="tag">在线</span>
+    </div>
+  </div>
+  <div class="caption">本机：面板顶部那一行从 <span class="was">localhost</span> 变成手机自己的名字，没有新增控件。</div>
+
+  <div class="pc">
+    <div class="frame" aria-label="对端看到的设备列表">
+      <div class="section-title" style="padding-top:0">在 PC 上看到的这台手机</div>
+      <div class="pc-row"><span>📱</span><b>Pixel 8 Pro</b><span class="pill">在线</span></div>
+      <div class="pc-row" style="opacity:.55"><span>📱</span><span class="was">localhost</span><span class="pill">旧记录</span></div>
+    </div>
+  </div>
+  <div class="caption">对端：配对那一行原本写死为 <code>localhost</code>，下一次同步后自己改成同一个名字，不用重新配对。</div>
+
+  <div class="note">
+    <b>名字从哪来</b>：Android 取系统里的设备名，取不到退到机型；iOS 取本机名字，macOS / Windows 取电脑名；桌面其余平台仍是主机名；全都拿不到才是 <code>Cuplivo</code>。
+  </div>
+
+  <div class="frame">
+    <div class="section-title" style="padding-top:0">验收（人眼可判）</div>
+    <ul>
+      <li>一台新装的安卓机配对 PC：PC 的列表里出现的是手机名，不是 <code>localhost</code>。</li>
+      <li>已经配过对的旧安卓机，装上新版同步一次：PC 上那台旧记录自己改名，不需要重新扫码。</li>
+      <li>名字叫 <code>DESKTOP-7QK2</code> 这类真名的桌面端不受影响，不会被改写。</li>
+    </ul>
+  </div>
+
+</body>
+</html>

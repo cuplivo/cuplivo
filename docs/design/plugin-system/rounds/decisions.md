@@ -47,6 +47,13 @@
 | A11j | 终局要不要一张卡，落子要不要动画 | **A｜结算卡 + 按格更新 + 纯 CSS 动画**。不做「再来一局」按钮（叫醒模型是另一轮） | 页面按 64 个不变的格子重画；`drop`/`flip` 只落在本手变化的格子上；`flipped` 给出被翻的坐标；`cpl-othello` 0.4.2 |
 | A11k | 四个出页面口怎么回收 | **A2｜一个所有者 + 引用归零才停**：`acquire/release(key, by)`，`by` = 侧栏 / 路由 / 设置面板 / 工作区 / `wait`；`assertNoOrphans` 把「池里有、pin 没有」变成可断言 | `PluginPages`；四条出口只转调；删会话 `releaseConversation`；等待调用自己拿一条 `wait` pin |
 | U-WebView-Host | 插件页的宿主放在哪 | **A1｜页面内宿主**（两轮 clarity 后选定）：WebView 属于页面；从未显示过 = headless，首次显示只转换一次，之后用 Visibility/Offstage 或 keepAlive 拆装；删除 App 级覆盖层、1×1 隐藏页与 `panelFrame` | `plugin_page_engine.dart`、`plugin_page_engines.dart`、`plugin_page_view.dart`；稿 `rounds/u-webview-host-a.html`；解 #1169/#1170 |
+| I-1164/#1166 | 插件页的路由与等待 | **A｜一页一个 key、一个 key 一次等待**（rev2 后选定）：路由按页面 key 持有并用 `popUntil` 回退，同一页面（插件+会话）第二次等待直接拒绝 | `plugin_pages.dart`、`plugin_wait_call.dart`；`plugin_web_client.dart` 的 `_acceptsContext`；稿 `rounds/i1164-a-one-page-one-wait.md` |
+| I-1165 | 工具卡什么时候收起 | **B2｜只在调用进行中内联，结束后交给详情页**；估高由一条规则推导（reviewer 指出 +46 px 误差后重做） | `timeline_visibility.dart`；`chat_message_widget.dart`；`rounds/i1165-b2-collapsed-after-settle.md` |
+| I-1167 | 被覆盖的插件旧副本去哪 | **A｜并入回收站**为一条 `pluginFolder` 条目，退役 `<plugins>/.trash/` 与「最近五次」 | `plugin_catalog.dart` 的 `_preserveCode`、`plugin_folder_policy.dart`、`recycle_service.dart`；`rounds/i1167-a-unify-into-bin.md` |
+| I-1168 | 插件文件夹被删，同步为何不跟着删 | **B｜让「缺席」可读**：停掉行 digest 的抖动、两份清单一致才推进 checkpoint、`deleteBusinessRow` 补插件分支、blob 落地后重载页面 | `plugin_provider.dart`、`sync_engine.dart`、`main.dart` 的 reloader；`rounds/i1168-b-absence-readable.md` |
+| I-1172 | 改一个已安装插件从哪儿开始 | **A｜从已装副本起草**（`plugin_new {from}`）：改草稿不审批，`plugin_try` 试跑，一次 `plugin_install` 重设基线 | `plugin_drafts.dart` 的 `seedFromInstalled`；`creator-tools.md` §4；`rounds/i1172-a-redraft.md` |
+| Device-Name | 局域网配对里那台设备叫什么 | **A′｜本机取真名，hello 镜像给对端**（判 revise 后选定）：不做改名入口，对端名字用已有的重命名 | `sync_device_name.dart`、`sync_identity.dart` 的 heal、`sync_engine.dart` 的 `_refreshPeerName`；`design/device-name/` |
+| Sync-Provider | provider 行的冲突，以及「被拒也算收下」 | **待定**：普查后重开（把本机运行状态搬出这一行 vs 按字段三方合并），用户「之后再考虑」 | `design/sync-provider-merge/` 的 a/b/b2/b3/b4 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 
@@ -719,3 +726,102 @@ Hello from a plugin · drawn 2 times
 - **仍需真机验收**：iOS 的 headless→visible 转换、Android 的 1×1 → 真实视口、macOS 的 offstage
   remount、Windows 的 keepAlive 重挂。本机只完成分析器、聚焦测试与 Windows debug 构建；
   iOS/Android 的成功构建不等于运行时正确。
+
+## I-1164/#1166 A — 一页一 key，一 key 一等待（2026-12-21）
+
+**已定：A（rev2）。** 稿与两次修订在 `rounds/i1164-a-one-page-one-wait.md`，被否的排队方案在
+`i1164-b-queued-waits.md`。
+
+- **一条路由一个页面 key**：打开同一个插件页不再叠第二份路由，返回用 `popUntil` 回到已有那一条；
+  这样「页面在不在」与「谁在等」是同一个 key 上的问题，而不是两套状态。
+- **一个 key 一次等待**：同一页面（插件+会话）上的第二次等待被拒绝，返回
+  `{"ok":false,"error":"another call is already waiting on this page"}` —— 排队会让两个工具调用
+  抢同一份页面状态，且先到的那个永远不知道自己排了多久。
+- **reviewer 抓到的第二个缺陷**：等待挂起期间页面上下文还能被更早的那次调用重新绑定。
+  `PluginWebClient.prepareInstance` 现在只接受同一页面 key 的上下文，同调用内的空刷新保留原 params。
+- 落点：`plugin_pages.dart`、`plugin_wait_call.dart`、`plugin_web_client.dart`；PR #1176。
+
+## I-1165 B2 — 工具卡只在调用进行中内联（2026-12-21）
+
+**已定：B2。** 稿 `rounds/i1165-b2-collapsed-after-settle.md`；被否的 A（真实估高）、B（默认收起）
+在 `i1165-a-real-estimate.md` / `i1165-b-collapsed-default.md`。
+
+- 插件工具卡只在 `part.loading` 为真时内联展开；调用结束后卡片收起，内容交给执行详情页。
+  理由：一张卡的高度不该由一段流式输出决定，而「结束后还想看」是详情页的问题。
+- **估高只留一条规则**：带摘要的工具步骤统一按同一条 extent 规则测量，不再为每种卡各写一份。
+  reviewer 发现原稿的估算比实测少 46 px，这一轮由此简化为单条规则（`timeline_visibility.dart`）。
+- 落点：`chat_message_widget.dart`、`plugin_tool_result_entry.dart`、`message_list_view.dart`；
+  PR #1177。
+
+## I-1167 A — 被覆盖的插件副本并入回收站（2026-12-21）
+
+**已定：A。** 稿 `rounds/i1167-a-unify-into-bin.md`；被否的 B（保留独立 owner 记录）在
+`i1167-b-owner-record.md`。
+
+- **两套「保存被替换的东西」的机制合成一套**：插件旧副本进回收站，条目类型
+  `RecycleEntryType.pluginFolder`，条目里带 id、名字、版本；`data/`、`.superseded/` 与
+  `.install.json` 留在原处。`<plugins>/.trash/` 与「每个插件保留最近五次」整套退役。
+- **回收站自己的上限就是唯一上限**：90 天 / 256 MB / 1000 条（`recycle_store.dart`）。
+- **fail closed**：回收站拒绝（没空间、被锁、只读根目录）时取消这次更新，而不是就地删除——
+  同意卡刚承诺过的代码不能因为回收站不可用就消失。
+- **恢复要先问能力卡**：从回收站恢复一个插件目录等于重新装一次，能力清单要再确认。
+- 落点：`plugin_catalog.dart` 的 `_preserveCode`、`plugin_folder_policy.dart`、
+  `recycle_service.dart`、`recycle_bin_page.dart`、`data_plane` 的 `deleteBusinessRow` 插件分支；
+  PR #1179。
+
+## I-1168 B — 让「缺席」可读（2026-12-21）
+
+**已定：B。** 稿 `rounds/i1168-b-absence-readable.md`；被否的 A（把删除当业务事件广播）在
+`i1168-a-announce-business-deletes.md`。
+
+- 问题不是「没有删除机制」，而是**两端清单说不清谁删了谁**：一行每轮都被重新盖章（digest 抖动），
+  checkpoint 就在「我有了 / 你有了」之间来回推进，缺席于是既可能是删除也可能是没送到。
+- **四件事一起做**：停掉 `_publishRow` 每次刷新重写 `installedAt/updatedAt`；插件行与其目录两份清单
+  一致时才推进 checkpoint；`deleteBusinessRow` 补上插件分支；blob 落地后让运行中的页面重载
+  （`landedPluginIds` 从死代码变成 reloader 的输入）。
+- 落点：`plugin_provider.dart`、`sync_engine.dart`、`main.dart` 的 `_wireSyncReloaders`。
+
+## I-1172 A — 从已安装的副本起草（2026-12-21）
+
+**已定：A。** 稿 `rounds/i1172-a-redraft.md`；被否的 B（把改造交给对话里的信任）在
+`i1172-b-chat-trust.md`。
+
+- `plugin_new {from: "<id>"}` 从已装副本种子出一份草稿：**代码与清单复制，`data/` 不复制**；
+  改草稿不需要审批（它还没生效），`plugin_try` 用来试跑，一次 `plugin_install` 落下并重设
+  `.install.json` 基线。
+- 一个会话里同一插件只留一份草稿；装完草稿即被消耗。
+- 创建器里这一入口叫「编辑插件」，与「新建」并列。
+- 落点：`plugin_drafts.dart` 的 `seedFromInstalled`、`plugin_creator_service.dart`、
+  `creator-tools.md` §4；PR #1178。
+
+## Device-Name A′ — 配对里的设备名取真名，hello 镜像给对端（2026-12-21）
+
+**已定：A′。** 稿 `design/device-name/a2-derive-local-only.html` 与 `c-refresh-peer-name.md`。
+
+- 身份原来用 `Platform.localHostname` 播种，Android 上它就是 `localhost`，写进 `identity.json` 后再也不变；
+  对端的副本又只在配对那一刻取一次，于是存量设备永远显示占位名。
+- **取真名**：Android 用系统设备名、取不到退机型；iOS 用 `UIDevice.name`（16+ 无 entitlement 时是通用
+  `iPhone`/`iPad`，已在注释里写明）；macOS/Windows 用电脑名；其余主机名；最后落到品牌名。
+  占位主机名当作「没有主机名」，所以推导值永远不会是 `localhost`。
+- **就地修**：存成 `localhost` 或品牌名的名字视为「没设过」，换成推导值一次，`deviceId` 不动；
+  真名字一个字节都不改。
+- **对端跟着 hello 走**：名字本来就在 hello 里传（protocol 15），`handleHello` 收到却丢掉。现在两个角色
+  都把它镜像进对端记录（`mutatePeer`，空值/同名不写），`customName` 从不被碰——这是存量配对自动变好的那一半。
+- 落点：`sync_device_name.dart`、`sync_identity.dart`、`sync_engine.dart`、`sync_panel_body.dart`；PR #1180。
+
+## Sync-Provider — 待定：行被「非用户的写入」盖住（2026-12-21）
+
+**未定。** 四稿在 `design/sync-provider-merge/`：a（只修回执）、b/b2（按字段合并）、
+b3（把本机运行状态搬出这一行）、b4（合并方案的对照）。
+
+已查明的事实，留给下一次决策：
+
+- 反馈里说的「回执在判定之前就记了、双方都以为对方是变过的那个人」成立；但 `peerSends` 是**拉**，
+  所以结局不是双方干等，而是 PC 的编辑被拉回去（可见、进回收站）或每轮重复拒收（静默）。
+- 更深的根因是**一行一个墙上时钟**：provider 行里既有用户改的 `baseUrl`，也有本机运行期写的
+  `oauthCredentials`（token 刷新，每次请求都可能触发）、`requiresLogin`、`learnedContextWindows`。
+  行 payload 就是 `ProviderConfig.toJson()`，同步时没有剥离——**OAuth 凭证正在被同步给对端**。
+- 19 种 business kind 里 8 种有程序写入者（`plugin` 每次启动、`skill` 每次读 SKILL.md、`provider`、
+  `mcpServer`、`memoryEntry`、`userProfileField`、`workspace`、`assistant`），但只有 provider 是
+  「自动写入的字段」与「对端独立编辑的字段」共处一行。
+

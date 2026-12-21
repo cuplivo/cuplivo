@@ -428,8 +428,12 @@ data under `<appData>/plugins/<id>/`.
   row and folder, recorded as `plugins_v1` in `unreadableKindDispositions`.
 - **An update may delete only the package's own copy.** `<plugin>/.install.json`
   answers "did the user edit this?"; a folder import, a hand-copied folder or a
-  record from before the field existed is staged into `<plugins>/.trash/`
-  instead, and only the newest five runs per id are kept.
+  record from before the field existed is staged into the recycle bin as one
+  `pluginFolder` entry instead — the entry carries the plugin's id, name and
+  version, while `data/`, `.superseded/` and `.install.json` stay in place, and
+  the bin's own retention (90 days / 256 MB / 1000 entries,
+  `recycle_store.dart`) is the only cap. A bin that refuses cancels the update
+  rather than deleting the copy; a restore asks for the capability card first.
 - **One list body, several mounts.** `PluginListView` is what both the mobile
   settings page and the desktop settings pane mount. A plugin's own page is
   painted in a panel on desktop (the side panel's tab, or the settings pane) and

@@ -39857,6 +39857,12 @@ abstract class AppLocalizations {
   /// **'Message {index}'**
   String pluginAnchorMessage(int index);
 
+  /// Label on a plugin tool's card row in the chat timeline and its detail sheet; it opens the plugin's own page for that tool call. The row belongs to a plugin, not to the browser, which is why it has its own key.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get pluginCardOpen;
+
   /// Retry action on a plugin slot that failed to render.
   ///
   /// In en, this message translates to:

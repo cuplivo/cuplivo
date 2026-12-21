@@ -7638,6 +7638,28 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     return entries.join(', ') + suffix;
   }
 
+  /// The plugin card the detail sheet carries after the call settles.
+  ///
+  /// The timeline draws the card only while the call is open; the sheet is
+  /// where it stays afterwards, so the page remains one tap away. A plugin
+  /// that declared no card adds nothing to the sheet.
+  Widget? _pluginCardForDetail(BuildContext context) {
+    if (!widget.part.toolName.startsWith(pluginToolPrefix)) return null;
+    final card = context
+        .read<PluginProvider?>()
+        ?.toolForFunction(widget.part.toolName)
+        ?.tool
+        .card;
+    if (card == null) return null;
+    return PluginToolResultEntry(
+      toolName: widget.part.toolName,
+      callId: widget.part.id,
+      conversationId: widget.conversationId,
+      rawResult: widget.part.content,
+      loading: widget.part.loading,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final workspacePart = _workspacePartFromUi(widget.part);
@@ -7827,17 +7849,24 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
             request: approvalRequest,
             conversationId: widget.conversationId,
           );
+    // A plugin card exists to reach the page a call is waiting on, so it is
+    // drawn only while the call is open. Once the result lands the summary
+    // above takes over, and the same card stays one tap away in the detail
+    // sheet the step opens. A plugin that declared no card draws no row.
+    final bool showPluginCard =
+        widget.part.loading &&
+        widget.part.toolName.startsWith(pluginToolPrefix) &&
+        context
+                .watch<PluginProvider?>()
+                ?.toolForFunction(widget.part.toolName)
+                ?.tool
+                .card !=
+            null;
     final Widget? content =
         (summaryContent == null &&
             imageThumbnails == null &&
             approvalActions == null &&
-            (widget.part.loading ||
-                context
-                        .watch<PluginProvider?>()
-                        ?.toolForFunction(widget.part.toolName)
-                        ?.tool
-                        .card ==
-                    null))
+            !showPluginCard)
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7849,13 +7878,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               if (summaryContent != null && imageThumbnails != null)
                 const SizedBox(height: 8),
               if (imageThumbnails != null) imageThumbnails,
-              PluginToolResultEntry(
-                toolName: widget.part.toolName,
-                callId: widget.part.id,
-                conversationId: widget.conversationId,
-                rawResult: widget.part.content,
-                loading: widget.part.loading,
-              ),
+              if (showPluginCard)
+                PluginToolResultEntry(
+                  toolName: widget.part.toolName,
+                  callId: widget.part.id,
+                  conversationId: widget.conversationId,
+                  rawResult: widget.part.content,
+                  loading: widget.part.loading,
+                ),
             ],
           );
 
@@ -7885,7 +7915,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           ? () => setState(() => _askUserExpanded = !askUserExpanded)
           : awaitingWorkspaceApproval
           ? null
-          : () => _showToolDetail(context, widget.part),
+          : () => _showToolDetail(
+              context,
+              widget.part,
+              header: _pluginCardForDetail(context),
+            ),
       extra: extra,
       indicator: _isAskUser
           ? Icon(

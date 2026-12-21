@@ -11,10 +11,15 @@ import '../providers/plugin_provider.dart';
 import 'plugin_tool_context.dart';
 import 'plugin_tool_page_opener.dart';
 
-/// The one-line entry under a plugin tool result that declared a `card`.
+/// The one-line entry for a plugin tool that declared a `card`.
 ///
 /// The host only reads the card declaration, lays it out, and binds the open
 /// action to this call id. The tool result's own JSON is never recomputed here.
+///
+/// Whether the row is on screen is the caller's decision: the chat timeline
+/// draws it only while the call is still open, where it is the way to the page
+/// a `wait` tool is blocked on, and the detail sheet keeps it after the call
+/// settles. A plugin that declared no card draws nothing here either way.
 class PluginToolResultEntry extends StatelessWidget {
   const PluginToolResultEntry({
     super.key,
@@ -36,7 +41,7 @@ class PluginToolResultEntry extends StatelessWidget {
     final provider = context.watch<PluginProvider?>();
     final match = provider?.toolForFunction(toolName);
     final card = match?.tool.card;
-    if (card == null || loading) return const SizedBox.shrink();
+    if (card == null) return const SizedBox.shrink();
     final summary = match!.summary;
     final tool = match.tool;
     final l = AppLocalizations.of(context)!;
@@ -46,7 +51,11 @@ class PluginToolResultEntry extends StatelessWidget {
       chat?.getMessages(conversationId) ?? const [],
       callId,
     );
-    final params = pluginParamsFromResult(rawResult);
+    // A call that has not answered yet has no result to hand the page: the
+    // page a `wait` tool opened already holds the snapshot it was given.
+    final params = loading
+        ? const <String, Object?>{}
+        : pluginParamsFromResult(rawResult);
     final pageContext = PluginPageContext(
       conversationId: conversationId,
       conversationTitle: chat?.getConversation(conversationId)?.title ?? '',
@@ -85,7 +94,7 @@ class PluginToolResultEntry extends StatelessWidget {
                 ),
               ),
               Text(
-                l.browserCardOpen,
+                l.pluginCardOpen,
                 style: TextStyle(fontSize: 11, color: scheme.primary),
               ),
               const SizedBox(width: 2),

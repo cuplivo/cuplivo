@@ -23192,6 +23192,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pluginCardOpen => 'Open';
+
+  @override
   String get pluginRetry => 'Retry';
 
   @override

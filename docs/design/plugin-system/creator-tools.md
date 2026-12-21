@@ -21,21 +21,35 @@
 
 | | |
 |---|---|
-| 参数 | `template`: `footer` \| `panel`；`id`: 插件 id（小写、连字符，≤64）；`name`: 显示名 |
-| 返回 | 一行 JSON：`{"draftId":"d-4f2a9c1e","id":"daily-tokens","template":"footer","path":"plugin-drafts/d-4f2a9c1e","files":["plugin.json","main.js"],"next":"plugin_write"}` |
-| 副作用 | 在草稿根下建 `<draftId>/`，写入模板文件；同一会话里同一插件 id 的旧草稿会被整个替换 |
+| 参数 | `from`: 已装插件的 id（改它时用，见下）；或 `template`: `footer` \| `panel` + `id`: 插件 id（小写、连字符，≤64）+ `name`: 显示名（新插件）。两种形状都不 required，由服务端拒绝「都没给」 |
+| 返回 | 一行 JSON：`{"draftId":"d-4f2a9c1e","id":"daily-tokens","template":"footer","path":"/plugins/.drafts/d-4f2a9c1e","files":["plugin.json","main.js"],"next":"write_file"}`；`from` 形状是 `{"draftId":"d-4f2a9c1e","id":"cpl-othello","from":"cpl-othello","path":"/plugins/.drafts/d-4f2a9c1e","files":["main.js","plugin.json","ui/index.html"],"next":"read_file"}` |
+| 副作用 | 在草稿根下建 `<draftId>/`，写入模板文件（或复制已装副本的代码）；同一会话里同一插件 id 的旧草稿会被整个替换 |
 
 模板只有两份，都是「能跑的最小版本」：`footer`（清单 + 一个 `render` 返回一行文字）、
 `panel`（清单 + 最小 `main.js` + `ui/index.html`，页面里用 `--cpl-*` 上色）。
 **所谓「读模板」就是这一步**：模型不背清单字段，宿主把可用的最小样板读出来落成草稿，
 模型只改内容。版本号从 `0.1.0` 起；`description` 先放一句占位，模型必须改成 ≤80 字符的一句人话。
 
+**改一个已装插件**：`plugin_new {"from":"cpl-othello"}` 把 `<plugins>/cpl-othello/` 的代码
+（`plugin.json`、入口、`ui/`、图标……）复制进草稿，`id` 与 `version` 保持不变；`data/`、
+`.install.json`、`.trash`、`.superseded` 以及其它点开头的宿主文件不复制——数据留在已装副本里，
+由安装时的「代码整体替换、`data/` 原地保留」接管。源目录先按安装同一套规则校验
+（`plugin.json` 可读、清单通过、入口文件存在），不是可运行的插件就回一行 `error · …`。
+之后照常改草稿、`plugin_try`，最后 `plugin_install`：**整个流程只有安装那一次授权卡**，
+`.install.json` 重新基线化，列表里的「已修改」随之消失。写 `/plugins/<id>/` 里的文件才会
+逐个问用户，所以改插件不要在已装目录上动手。
+
 调用示例：
 
 ```json
 plugin_new {"template":"footer","id":"daily-tokens","name":"每日用量"}
 → {"draftId":"d-4f2a9c1e","id":"daily-tokens","template":"footer",
-   "path":"plugin-drafts/d-4f2a9c1e","files":["plugin.json","main.js"],"next":"plugin_write"}
+   "path":"/plugins/.drafts/d-4f2a9c1e","files":["plugin.json","main.js"],"next":"write_file"}
+
+plugin_new {"from":"cpl-othello"}
+→ {"draftId":"d-8b31c0aa","id":"cpl-othello","from":"cpl-othello",
+   "path":"/plugins/.drafts/d-8b31c0aa",
+   "files":["main.js","plugin.json","ui/index.html"],"next":"read_file"}
 ```
 
 ### 1.2 `plugin_write`（写文件）

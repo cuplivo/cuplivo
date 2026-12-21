@@ -66,11 +66,15 @@ class PluginCreatorService {
     String conversationId,
     Map<String, dynamic> args,
   ) async {
+    final from = '${args['from'] ?? ''}'.trim();
+    if (from.isNotEmpty) return _seedFromInstalled(conversationId, from);
     final template = '${args['template'] ?? ''}';
     final id = '${args['id'] ?? ''}';
     final name = '${args['name'] ?? ''}';
     if (template != 'footer' && template != 'panel') {
-      return 'error · template must be "footer" or "panel"';
+      return 'error · pass from: "<installed plugin id>" to edit an installed '
+          'plugin, or template ("footer" or "panel"), id and name to make a '
+          'new one';
     }
     final drafts = await provider.drafts();
     final draft = await drafts.create(
@@ -83,9 +87,7 @@ class PluginCreatorService {
       'draftId': draft.id,
       'id': draft.pluginId,
       'template': draft.template,
-      'path': pluginsModelRoot == null
-          ? draft.directory.path
-          : '$pluginsModelRoot/${PluginDrafts.draftsDirName}/${draft.id}',
+      'path': _modelPath(draft),
       'files': <String>[
         'plugin.json',
         'main.js',
@@ -94,6 +96,38 @@ class PluginCreatorService {
       'next': 'write_file',
     });
   }
+
+  /// `plugin_new(from: "<id>")` turns the installed copy into a draft.
+  ///
+  /// The copies are code only; the installed `data/` stays where it is, and
+  /// `plugin_install` over the same id replaces the code and keeps it.
+  Future<String> _seedFromInstalled(
+    String conversationId,
+    String pluginId,
+  ) async {
+    final source = await provider.installedDirectory(pluginId);
+    if (source == null) {
+      return 'error · no installed plugin named "$pluginId"; '
+          'plugin_new(from:) takes the id of a plugin the user installed';
+    }
+    final drafts = await provider.drafts();
+    final seeded = await drafts.seedFromInstalled(
+      source,
+      conversationId: conversationId,
+    );
+    return jsonEncode(<String, Object?>{
+      'draftId': seeded.draft.id,
+      'id': seeded.draft.pluginId,
+      'from': pluginId,
+      'path': _modelPath(seeded.draft),
+      'files': seeded.files,
+      'next': 'read_file',
+    });
+  }
+
+  String _modelPath(PluginDraft draft) => pluginsModelRoot == null
+      ? draft.directory.path
+      : '$pluginsModelRoot/${PluginDrafts.draftsDirName}/${draft.id}';
 
   Future<String> _try(String conversationId, Map<String, dynamic> args) async {
     final draftId = '${args['draftId'] ?? ''}';
@@ -194,6 +228,8 @@ class PluginCreatorService {
         'error · no such draft in this conversation',
       PluginDraftFailure.invalidManifest =>
         'error · ${error.message ?? 'plugin.json is not valid'}',
+      PluginDraftFailure.notInstalled =>
+        'error · ${error.message ?? 'that folder is not an installed plugin'}',
     };
   }
 }

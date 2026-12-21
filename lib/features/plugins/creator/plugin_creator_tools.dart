@@ -27,33 +27,44 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
     'function': <String, dynamic>{
       'name': PluginCreatorToolNames.create,
       'description':
-          'Start a plugin draft from a template. Returns a draftId and the '
-          'draft path under /plugins/.drafts; plugin_try and plugin_install '
-          'take the draftId. Write the draft files with write_file/edit_file. '
-          'A footer plugin draws one line in the chat; a panel plugin opens '
-          'a page of its own from Settings.',
+          'Start a plugin draft. To change a plugin that is already installed, '
+          'call plugin_new(from: "<id>"): it copies the installed code and '
+          'manifest into a draft under /plugins/.drafts with the same plugin '
+          'id and version. Then edit the draft files with write_file/edit_file, '
+          'run plugin_try, and finish with plugin_install — that one approval '
+          'replaces the installed code and keeps its data. To make a new '
+          'plugin, pass template, id and name instead. Returns a draftId and '
+          'the draft path; plugin_try and plugin_install take the draftId.',
       'parameters': <String, dynamic>{
         'type': 'object',
         'properties': <String, dynamic>{
+          'from': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'An installed plugin id to edit. Its code and manifest are '
+                'copied into the draft with the same id and version; use this '
+                'instead of template, id and name.',
+          },
           'template': <String, dynamic>{
             'type': 'string',
             'enum': <String>['footer', 'panel'],
             'description':
-                'footer: one line under a chat. panel: a page the user '
-                'opens from Settings.',
+                'For a new plugin only. footer: one line under a chat. panel: '
+                'a page the user opens from Settings.',
           },
           'id': <String, dynamic>{
             'type': 'string',
             'description':
-                'Plugin id: lowercase words with dashes, at most 64 chars, '
-                'for example daily-tokens.',
+                'For a new plugin only. Plugin id: lowercase words with '
+                'dashes, at most 64 chars, for example daily-tokens.',
           },
           'name': <String, dynamic>{
             'type': 'string',
-            'description': 'The name the plugin list shows.',
+            'description':
+                'For a new plugin only. The name the plugin list shows.',
           },
         },
-        'required': <String>['template', 'id', 'name'],
+        'required': <String>[],
       },
     },
   },

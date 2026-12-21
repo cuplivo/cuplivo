@@ -112,11 +112,20 @@ class PluginInstallRecord {
       final relative = p.posix.joinAll(
         p.split(p.relative(entity.path, from: pluginDir.path)),
       );
-      if (_isUserData(relative)) continue;
+      if (!isCodeFile(relative)) continue;
       files[relative] = await entity.readAsBytes();
     }
     return hashTree(files);
   }
+
+  /// Whether [relative] is plugin code: every file except the plugin's own
+  /// `data/` and the host's bookkeeping beside the code (`.install.json`,
+  /// `.trash`, `.superseded`, `.disabled`, any dot-entry).
+  ///
+  /// One rule for [codeHashOf] and for a draft seeded from an installed copy:
+  /// two answers would make a seed-and-install round trip change a hash that
+  /// nothing in the code changed.
+  static bool isCodeFile(String relative) => !_isUserData(relative);
 
   /// The same hash over files this device never wrote: a bundled sample's assets,
   /// before they are installed.

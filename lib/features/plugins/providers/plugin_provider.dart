@@ -318,6 +318,23 @@ class PluginProvider extends ChangeNotifier {
     return _draftsStore = PluginDrafts(root: root);
   }
 
+  /// The installed folder `plugin_new(from:)` copies into a draft, or null
+  /// when [id] is not an installed plugin.
+  ///
+  /// Null rather than a throw for every miss — an unsafe id would otherwise
+  /// reach the model as `FormatException: unsafe plugin id: …`, and a folder
+  /// the installer is midway through writing (`.new`, `.old`, `.data-stash`)
+  /// is not an installed plugin either.
+  Future<Directory?> installedDirectory(String id) async {
+    if (!PluginDrafts.isPluginId(id) ||
+        !PluginCatalog.isInstalledFolderName(id)) {
+      return null;
+    }
+    await _prepare();
+    if ((await catalog.read(id))?.manifest == null) return null;
+    return Directory(catalog.dirOf(id));
+  }
+
   /// Installs a creator draft: the ordinary all-or-nothing install, with the
   /// record saying the code came from the creator tools.
   ///

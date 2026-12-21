@@ -24487,6 +24487,9 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get pluginCardOpen => 'Открыть';
+
+  @override
   String get pluginRetry => 'Повторить';
 
   @override

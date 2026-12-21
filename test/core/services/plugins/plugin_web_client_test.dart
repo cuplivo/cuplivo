@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_events.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
@@ -272,6 +273,93 @@ void main() {
         hasLength(1),
         reason: 'a push repaints the page in place; it never reloads it',
       );
+    },
+  );
+
+  test(
+    'a context refresh for the same call keeps the params already stored',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'refresh_context_test',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-page'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-page',
+          'name': 'Page',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['storage'],
+        }),
+      );
+      await File(
+        p.join(pluginDir.path, 'main.js'),
+      ).writeAsString('var ready = true;');
+
+      final view = FakeWebView();
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async => view,
+      );
+      addTearDown(client.dispose);
+      final key = PluginRuntimeKey.conversation('cpl-page', 'conv-1');
+
+      PluginPageContext context(String callId, Map<String, Object?> params) =>
+          PluginPageContext(
+            conversationId: 'conv-1',
+            conversationTitle: 'Board',
+            callId: callId,
+            messageIndex: 1,
+            params: params,
+            locale: 'en',
+          );
+      Future<Map<String, Object?>> pageContext() async {
+        final answer = await view.callFromPage(<String, Object?>{
+          'kind': 'call',
+          'op': 'context',
+          'payload': <String, Object?>{},
+        });
+        return ((answer! as Map)['result'] as Map).cast<String, Object?>();
+      }
+
+      // The wait handler opens the page with the call's own snapshot.
+      await client.prepareInstance(
+        key,
+        context: context('call-1', const <String, Object?>{
+          'step': 1,
+          'turn': 'white',
+        }),
+      );
+
+      // The card has no result payload while the call is open, so opening the
+      // page again prepares the same call with empty params (issue #1165).
+      await client.prepareInstance(
+        key,
+        context: context('call-1', const <String, Object?>{}),
+      );
+      final kept = await pageContext();
+      expect(kept['callId'], 'call-1');
+      expect(kept['params'], <String, Object?>{'step': 1, 'turn': 'white'});
+
+      // A different call with no result is a real context, not a refresh: there
+      // is nothing of its own to keep.
+      await client.prepareInstance(
+        key,
+        context: context('call-2', const <String, Object?>{}),
+      );
+      final next = await pageContext();
+      expect(next['callId'], 'call-2');
+      expect(next['params'], isEmpty);
     },
   );
 

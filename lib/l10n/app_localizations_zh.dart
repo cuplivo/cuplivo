@@ -22491,6 +22491,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get pluginCardOpen => '打开';
+
+  @override
   String get pluginRetry => '重试';
 
   @override
@@ -45309,6 +45312,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String pluginAnchorMessage(int index) {
     return '第 $index 条消息';
   }
+
+  @override
+  String get pluginCardOpen => '打开';
 
   @override
   String get pluginRetry => '重试';
@@ -68322,6 +68328,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String pluginAnchorMessage(int index) {
     return '第 $index 則訊息';
   }
+
+  @override
+  String get pluginCardOpen => '打開';
 
   @override
   String get pluginRetry => '重試';

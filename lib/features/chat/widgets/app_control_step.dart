@@ -161,7 +161,7 @@ double estimateAppControlStepExtent(
   required double bodyWidth,
   required double fontScale,
 }) {
-  final header = 16.0 + math.max(18.0, 19.0 * fontScale);
+  final header = timelineStepHeaderExtent(fontScale);
   if (approval == null) {
     return header +
         (showSummary && _hasControlPreview(data) ? 12 + 17 * fontScale : 0);

@@ -4,12 +4,15 @@ import 'dart:io';
 
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_drafts.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_service.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/utils/platform_utils.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -76,6 +79,9 @@ void main() {
 
   late Directory appData;
   late Directory plugins;
+  late Directory bin;
+  late AppDatabase database;
+  late RecycleService recycle;
   late PluginProvider provider;
   late ToolApprovalService approvals;
   late PluginCatalog catalog;
@@ -97,17 +103,29 @@ void main() {
     plugins = Directory(p.join(appData.path, 'plugins'));
     if (await plugins.exists()) await plugins.delete(recursive: true);
     await plugins.create(recursive: true);
+    // A redraft's install replaces a copy the user edited, and since #1179 that
+    // needs the bin the app always wires — without one the catalog fails closed
+    // and the install is cancelled.
+    bin = Directory(p.join(appData.path, 'bin'));
+    database = AppDatabase(NativeDatabase.memory());
+    recycle = RecycleService(
+      database,
+      store: RecycleStore(directory: () async => bin),
+      pluginsRoot: () async => plugins,
+    );
     provider = PluginProvider(
       directoryLoader: () async => plugins,
       assets: (_) async => throw StateError('no bundled samples in this test'),
+      recycle: recycle,
     );
     approvals = ToolApprovalService();
-    catalog = PluginCatalog(directory: plugins);
+    catalog = PluginCatalog(directory: plugins, recycle: recycle);
   });
 
-  tearDown(() {
+  tearDown(() async {
     provider.dispose();
     approvals.dispose();
+    await database.close();
   });
 
   PluginCreatorService creatorService() => PluginCreatorService(

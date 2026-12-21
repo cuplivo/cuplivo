@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_drafts.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -544,7 +547,21 @@ void main() {
       final fixture = await writePluginFolder(
         Directory(p.join(plugins.path, '.fixture')),
       );
-      final catalog = PluginCatalog(directory: plugins);
+      // The catalog runs with the bin the app always wires: this test's premise
+      // is that the user edited the installed copy, and an update over a copy
+      // the package did not write keeps that copy instead of deleting it.
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final bin = await Directory.systemTemp.createTemp('plugin_seed_bin');
+      addTearDown(() async {
+        if (await bin.exists()) await bin.delete(recursive: true);
+      });
+      final recycle = RecycleService(
+        database,
+        store: RecycleStore(directory: () async => bin),
+        pluginsRoot: () async => plugins,
+      );
+      final catalog = PluginCatalog(directory: plugins, recycle: recycle);
       await catalog.install(fixture, source: 'folder');
       final installed = Directory(p.join(plugins.path, 'daily-tokens'));
       await File(
@@ -594,6 +611,10 @@ void main() {
         await File(p.join(installed.path, PluginDrafts.metaName)).exists(),
         isFalse,
       );
+      final kept = await recycle.list();
+      expect(kept, hasLength(1));
+      expect(kept.single.type, RecycleEntryType.pluginFolder);
+      expect(kept.single.key, 'daily-tokens');
     });
   });
 }

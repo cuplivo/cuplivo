@@ -30216,6 +30216,10 @@
   "@pluginCreatorNew": {
     "description": "Title of the creator tool that starts a new plugin draft from a template."
   },
+  "pluginCreatorEdit": "Edit plugin",
+  "@pluginCreatorEdit": {
+    "description": "Title of the creator tool when it reopens an installed plugin as a draft for editing."
+  },
   "pluginCreatorTry": "Simulate plugin",
   "@pluginCreatorTry": {
     "description": "Title of the creator tool that simulates a draft once and returns one line."

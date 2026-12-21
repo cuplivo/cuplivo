@@ -23924,6 +23924,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginCreatorNew => 'Новый плагин';
 
   @override
+  String get pluginCreatorEdit => 'Изменить плагин';
+
+  @override
   String get pluginCreatorTry => 'Симулировать плагин';
 
   @override

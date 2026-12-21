@@ -121,8 +121,18 @@ void main() {
   );
 
   test('an unknown or unsafe from id stays a sentence', () async {
-    expect(await provider.installedDirectory('../escape'), isNull);
-    expect(await provider.installedDirectory('daily-tokens.new'), isNull);
+    for (final id in <String>['missing', '../escape', 'daily-tokens.new']) {
+      await expectLater(
+        provider.installedDirectory(id),
+        throwsA(
+          isA<PluginDraftException>().having(
+            (error) => error.reason,
+            'reason',
+            PluginDraftFailure.notInstalled,
+          ),
+        ),
+      );
+    }
 
     final service = creatorService();
     for (final id in <String>['missing', '../escape']) {
@@ -141,6 +151,64 @@ void main() {
     }
     expect(await Directory(p.join(plugins.path, '.drafts')).exists(), isFalse);
   });
+
+  test(
+    'a broken installed manifest answers with the validator sentence',
+    () async {
+      final fixture = await writeFixture(
+        Directory(p.join(plugins.path, '.fixture')),
+      );
+      await catalog.install(fixture, source: 'folder');
+      final installed = Directory(p.join(plugins.path, 'daily-tokens'));
+      // The edit an in-place write_file can leave: valid JSON, invalid manifest.
+      await File(p.join(installed.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{'schema': 1, 'id': 'daily-tokens'}),
+      );
+
+      // The list the user sees still shows the plugin, with this sentence.
+      final listed = await catalog.scan();
+      expect(listed.single.manifest, isNull);
+      expect(listed.single.error, contains('version is required'));
+
+      // The folder is there, so the classification is "invalid", not "absent".
+      await expectLater(
+        provider.installedDirectory('daily-tokens'),
+        throwsA(
+          isA<PluginDraftException>()
+              .having(
+                (error) => error.reason,
+                'reason',
+                PluginDraftFailure.invalidManifest,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('version is required'),
+              ),
+        ),
+      );
+
+      final answer = (await creatorService().handle('plugin_new', {
+        'from': 'daily-tokens',
+      }))!;
+      if (!canRunPages) {
+        expect(answer, contains('no embedded browser'));
+        return;
+      }
+      expect(answer, startsWith('error · '));
+      expect(answer, contains('version is required'));
+      expect(
+        answer,
+        isNot(contains('no installed plugin named')),
+        reason: 'a broken manifest is not an absent plugin',
+      );
+      expect(
+        await Directory(p.join(plugins.path, '.drafts')).exists(),
+        isFalse,
+        reason: 'a refused seed creates nothing',
+      );
+    },
+  );
 
   test('from seeds the draft and install replaces code, keeping data', () async {
     final fixture = await writeFixture(

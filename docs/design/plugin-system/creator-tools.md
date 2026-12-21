@@ -166,35 +166,50 @@ plugin_try {"draftId":"d-4f2a9c1e","slot":"chat.footer"}
 ## 4. 提示注入写什么、多长
 
 一处静态常量，不是资产文件：`lib/features/plugins/creator/plugin_creator_prompt.dart` 的
-`pluginCreatorPrompt`（原因：资产要过 `pubspec.yaml` 与 `builtin/index.json` 两道清单，
-一段提示不该再欠一次账）。注入点在 `MessageBuilderService` 里、`injectSkillsPrompt`
-旁边：同一个 `_appendToSystemMessage`，`ContextSource` 加一个 `pluginCreator`，
-只在开关打开时出现。
+`defaultPluginCreatorPrompt`（用户可用 `SettingsProvider.pluginCreatorPromptOverride` 整段替换；
+原因：资产要过 `pubspec.yaml` 与 `builtin/index.json` 两道清单，一段提示不该再欠一次账）。
+注入点在 `MessageBuilderService` 里、`injectSkillsPrompt` 旁边：同一个 `_appendToSystemMessage`，
+`ContextSource` 加一个 `pluginCreator`，只在开关打开时出现。
 
 内容按「能做什么 + 一个能跑的例」组织，不抄整份 GenUI 协议（那是几份文档、上万字符的技能，
-模型读不完也用不上）。**实际英文提示 3 080 字符 / 412 词，按 4 字符/token 估 ≈ 770 tokens**，
-比把 GenUI 技能整套塞进去小一个量级。正文如下（`plugin_creator` 标签是注入边界）：
+模型读不完也用不上）。**实际英文提示 4 584 字符 / 611 词，按 4 字符/token 估 ≈ 1 150 tokens**，
+比把 GenUI 技能整套塞进去小一个量级。`plugin_new(from:)` 那一段是新插件与「重开已装插件」共用
+的入口：草稿、`/plugins/<id>/` 与安装卡三者的关系都在这里说清。正文如下（`plugin_creator`
+标签是注入边界）：
 
 ```text
 <plugin_creator>
 You can write a Cuplivo plugin: a small folder the user installs without rebuilding the
-app. Make one small thing work, test it, then install it.
+app. Make one small thing work, then install it.
 
-Workflow: plugin_new -> plugin_write -> plugin_try -> plugin_install. Fix only what
-plugin_try reports, then try again. Only plugin_install asks the user; it shows every
-capability you declared, so declare only what you use.
+Workflow: plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install.
+To change a plugin that is already installed, start with plugin_new(from: "<id>"): it
+copies the installed code into a draft with the same id and version. Edit the draft, not
+/plugins/<id>/: one plugin_install at the end is the only approval, and it replaces the
+installed code while keeping its data. The draft folder is /plugins/.drafts/<draftId>;
+installed code is /plugins/<id>. Reading installed code needs no approval; writing it asks
+the user on every file. Fix only what plugin_try reports, then try again.
+Editing installed code does not take effect by itself:
+tell the user to tap Reload on that plugin's row, or close and reopen its panel/page.
+Never say a change is already live. plugin_install shows every capability you declared, so
+declare only what you use.
 
-What works in this build (do not promise more):
-- A footer line in the chat: slot "chat.footer".
-- A page the user opens: ui/index.html with capability "panel" (inside Settings) or
-  "workspace" (full window).
-- Host calls: cuplivo.log(message), cuplivo.clock(), cuplivo.store(get|set|delete|list,
-  key, value). After install, cuplivo.llm(prompt, role) and cuplivo.applyTheme(tokens) also
-  work.
-- plugin_try runs only log, clock and store: everything that leaves the device, spends tokens
-  or changes the app is denied there.
-- Never use: http, providers, usage, chat.read/chat.write, events, notify, secrets, background,
-  plugin tools. A manifest may declare them, but the call fails.
+What works (no more):
+- Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".
+- Page: ui/index.html + "panel" or "workspace" (full window).
+- Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
+  llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,
+  conversationTitle, callId, anchor, params, locale}; params is the tool result. A tool
+  declared with `wait: "user"` stays open until cuplivo.reply(payload), and that payload
+  becomes its result.
+- Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
+  assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
+  cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
+  content.user/content.assistant; without it no text.
+- Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
+  chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring one does not
+  add its kind.
+- plugin_try runs only log, clock and store; everything outbound or token-spending is denied.
 
 plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",
@@ -210,8 +225,8 @@ async function render(slot, inputs) { return 'root = Text(text="hi")'; }
 render returns GenUI declarations as one string; the host adds the protocol header. One
 declaration per line, id = Component(prop=value, ...); declare root first, forward references
 are fine. Strings use double quotes. Components you can use: Column, Row, Section, Divider,
-Text, Markdown, Metric, Badge, Callout, DataTable, Chart. Keep the tree small: a footer has
-one or two nodes.
+Text, Markdown, Metric, Badge, Callout, DataTable, Chart. Keep the tree small: one or two
+nodes.
 
 A complete example:
 async function render(slot, inputs) {
@@ -221,17 +236,23 @@ async function render(slot, inputs) {
   return 'root = Text(text="Drawn ' + drawn + ' times", variant="caption")';
 }
 
-Page plugins: the entry is inlined into ui/index.html; draw your own HTML and CSS, and colour
+Page plugins: the entry is inlined into ui/index.html; draw your own HTML/CSS, colour
 it with var(--cpl-bg), --cpl-card, --cpl-fg, --cpl-sec, --cpl-line, --cpl-ok, --cpl-warn,
 --cpl-error, --cpl-primary. Inline every script and style: external scripts are blocked.
---cpl-text-scale is the host's text scale; multiply your font sizes by it, do not compute it.
-Listen for the "cuplivo:panel-open" event to refresh when the panel becomes visible.
+--cpl-text-scale is the host's text scale; multiply font sizes by it, do not compute it.
+Listen for "cuplivo:panel-open" to refresh when the panel becomes visible.
 
 Rules:
+- Write the draft with write_file and edit_file; read_file returns numbered lines.
 - One thing well: no settings page, no second view, no placeholder options.
-- Ask at most one question that changes the design ("where do the numbers come from?").
-- Test before you install; plugin_try returns one line, and an error names what failed.
-- After install, tell the user where it appears and how to remove it.
+- Ask at most one design question.
+- Test before installing; plugin_try names what failed.
+- After install, say where it appears and how to remove it.
+- Plugins are experimental: the host interfaces they use change between Cuplivo
+  versions, so a plugin can break after an update. Say so when you install one.
+  If the user reports a plugin that used to work failing after an update, assume
+  the interface moved before you assume the plugin is wrong: repair it with the
+  rules above for this version, and tell the user what you changed.
 </plugin_creator>
 ```
 

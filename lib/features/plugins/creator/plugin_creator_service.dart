@@ -106,10 +106,6 @@ class PluginCreatorService {
     String pluginId,
   ) async {
     final source = await provider.installedDirectory(pluginId);
-    if (source == null) {
-      return 'error · no installed plugin named "$pluginId"; '
-          'plugin_new(from:) takes the id of a plugin the user installed';
-    }
     final drafts = await provider.drafts();
     final seeded = await drafts.seedFromInstalled(
       source,

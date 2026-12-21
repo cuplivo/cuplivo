@@ -6707,6 +6707,7 @@
   "pluginImportDownloading": "正在下載…",
   "pluginImportAction": "匯入",
   "pluginCreatorNew": "新建外掛",
+  "pluginCreatorEdit": "編輯外掛",
   "pluginCreatorTry": "模擬外掛",
   "pluginCreatorInstall": "安裝外掛",
   "pluginCreatorReplaces": "會替換已安裝的 {version}",

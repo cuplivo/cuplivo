@@ -6707,6 +6707,7 @@
   "pluginImportDownloading": "İndiriliyor…",
   "pluginImportAction": "İçe aktar",
   "pluginCreatorNew": "Yeni eklenti",
+  "pluginCreatorEdit": "Eklentiyi düzenle",
   "pluginCreatorTry": "Eklentiyi simüle et",
   "pluginCreatorInstall": "Eklentiyi yükle",
   "pluginCreatorReplaces": "Yüklü {version} sürümünün yerini alır",

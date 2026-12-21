@@ -8305,6 +8305,7 @@
   "pluginImportDownloading": "正在下载…",
   "pluginImportAction": "导入",
   "pluginCreatorNew": "新建插件",
+  "pluginCreatorEdit": "编辑插件",
   "pluginCreatorTry": "模拟插件",
   "pluginCreatorInstall": "安装插件",
   "pluginCreatorReplaces": "会替换已安装的 {version}",

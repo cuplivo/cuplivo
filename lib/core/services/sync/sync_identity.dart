@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../storage/private_file_modes.dart';
+import 'sync_device_name.dart';
 
 /// Per-install sync identity.
 ///
@@ -35,6 +36,15 @@ class SyncDeviceIdentity {
   /// Loads the identity from `directory/identity.json`, creating it on first
   /// use. [fallbackName] seeds the human-readable device name.
   ///
+  /// A stored name that is only a placeholder — the `localhost` hostname
+  /// Android reports, or the brand fallback — was never a device name, so it is
+  /// replaced by [fallbackName] and persisted once. Healing this file does not
+  /// repair a pairing on its own: the name already travels in the hello, so the
+  /// next session mirrors the new name to peers (`sync_engine.dart`), and that
+  /// is the half that reaches the copies taken at pairing time. Any other
+  /// stored name is preserved verbatim; on a desktop it is a real computer
+  /// name.
+  ///
   /// An existing identity written before the tailcat takeover still carries
   /// `certPem`/`keyPem`/`p12Base64`. Its `deviceId` is kept — it is a random
   /// value derived once from the certificate, and it names this device in every
@@ -65,6 +75,7 @@ class SyncDeviceIdentity {
       if (stored != null) {
         final storedId = stored['deviceId'];
         if (storedId is String && isSyncDeviceId(storedId)) {
+          final storedName = stored['name'];
           final identity = SyncDeviceIdentity._(
             deviceId: storedId,
             name: _readName(stored, fallbackName),
@@ -79,7 +90,15 @@ class SyncDeviceIdentity {
               stored.containsKey('certPem') ||
               stored.containsKey('keyPem') ||
               stored.containsKey('p12Base64');
-          if (legacyKeyMaterial) {
+          // A placeholder is healed in the same single rewrite the legacy key
+          // material needs, so a file that carries both is still written once.
+          // A name that already equals what this build would derive is left
+          // alone rather than rewritten on every launch.
+          final healsName =
+              storedName is String &&
+              isSyncDeviceNamePlaceholder(storedName) &&
+              identity.name != storedName.trim();
+          if (legacyKeyMaterial || healsName) {
             // Best effort on the mode: a device id is not a secret on its own,
             // and a volume that refuses chmod must not turn a readable identity
             // into a lost one.
@@ -91,8 +110,9 @@ class SyncDeviceIdentity {
       }
       // An unreadable or shapeless identity is replaced, never repaired from
       // guesses: a deviceId this file cannot prove is a deviceId the peer
-      // records cannot either. The name is not a guess — it is the human tag
-      // the user chose — so a readable one survives the replacement.
+      // records cannot either. The name is not a guess — it is the name the
+      // device reported for itself — so a readable one survives the
+      // replacement.
     }
 
     final identity = SyncDeviceIdentity._(
@@ -106,14 +126,18 @@ class SyncDeviceIdentity {
 
   static String _readName(Map<String, dynamic>? map, String fallback) {
     final stored = map?['name'];
-    if (stored is! String) return _sanitizeName(fallback);
-    final trimmed = stored.trim();
-    return trimmed.isEmpty ? _sanitizeName(fallback) : trimmed;
+    final trimmed = stored is String ? stored.trim() : '';
+    if (trimmed.isEmpty || isSyncDeviceNamePlaceholder(trimmed)) {
+      return _sanitizeName(fallback);
+    }
+    return trimmed;
   }
 
   static String _sanitizeName(String raw) {
-    final trimmed = raw.trim();
-    return trimmed.isEmpty ? 'Cuplivo' : trimmed;
+    // A derived name that is missing or still a placeholder is never stored:
+    // the identity is the one answer every reader of "what is this device
+    // called" trusts.
+    return syncDeviceNameOrFallback(raw);
   }
 
   /// 32 random bytes as lowercase hex. A tie-break in the merge compares

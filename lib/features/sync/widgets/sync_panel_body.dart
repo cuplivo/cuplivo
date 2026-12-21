@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/sync_provider.dart';
+import '../../../core/services/sync/sync_device_name.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/format_bytes.dart';
@@ -432,7 +433,11 @@ class _ThisDeviceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  provider.deviceName ?? Platform.localHostname,
+                  // The identity is the answer once it is loaded; before setup
+                  // finishes there is none, and the hostname is not a stand-in
+                  // for it (`localhost` on Android). Same rule as the identity
+                  // stores, so the row never invents a second answer.
+                  syncDeviceNameOrFallback(provider.deviceName),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

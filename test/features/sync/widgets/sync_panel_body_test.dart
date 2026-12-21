@@ -13,6 +13,7 @@ import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
+import 'package:Cuplivo/core/services/sync/sync_device_name.dart';
 import 'package:Cuplivo/features/sync/widgets/sync_panel_body.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/utils/format_bytes.dart';
@@ -58,6 +59,13 @@ class _PanelCountingProvider extends SyncProvider {
 
   int openedPanels = 0;
   int closedPanels = 0;
+
+  /// What the identity says this device is called. Null is the state before
+  /// setup finishes; a placeholder is what an earlier build's file held.
+  String? displayName;
+
+  @override
+  String? get deviceName => displayName;
 
   /// The workspace switch's wiring: which workspace was toggled, and to what.
   /// The persistence behind it is `WorkspaceContentSync.setEnabled`, covered in
@@ -208,7 +216,9 @@ void main() {
     expect(provider.closedPanels, 1);
   });
 
-  testWidgets('the this-device row shows no address at all', (tester) async {
+  testWidgets('the this-device row shows no address and no hostname', (
+    tester,
+  ) async {
     final (:provider, :app) = await _harness(tester);
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     // A running listener is the state the row is *for*.
@@ -220,7 +230,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.remoteSyncThisDevice), findsOneWidget);
-    expect(find.text(Platform.localHostname), findsOneWidget);
+    // Before setup finishes there is no identity name; the row says the brand
+    // rather than the hostname, which on Android is the literal `localhost`.
+    expect(find.text(kSyncDeviceFallbackName), findsOneWidget);
+    expect(find.text(Platform.localHostname), findsNothing);
+    expect(find.text('localhost'), findsNothing);
     expect(find.text(l10n.remoteSyncStatusRunning), findsOneWidget);
     // The tailcat address is a capability: it lives only in the pairing dialog.
     // The row's job is "am I reachable", not "what is my address".
@@ -231,6 +245,36 @@ void main() {
       findsNothing,
       reason: 'the platform is an icon here, not a line',
     );
+  });
+
+  testWidgets('a placeholder identity name never reaches the row', (
+    tester,
+  ) async {
+    final (:provider, :app) = await _harness(tester);
+    provider.started = true;
+    provider.displayName = 'localhost';
+
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(kSyncDeviceFallbackName), findsOneWidget);
+    expect(find.text('localhost'), findsNothing);
+  });
+
+  testWidgets('a real identity name is the row title', (tester) async {
+    final (:provider, :app) = await _harness(tester);
+    provider.started = true;
+    provider.displayName = 'Jason phone';
+
+    await tester.pumpWidget(
+      app(const Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jason phone'), findsOneWidget);
+    expect(find.text(kSyncDeviceFallbackName), findsNothing);
   });
 
   testWidgets('every section that needs rules keeps them behind an ⓘ', (

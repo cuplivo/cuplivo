@@ -13,6 +13,7 @@ import 'plugin_manifest.dart';
 import 'plugin_page_context.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
+import 'plugin_tool_replies.dart';
 import 'plugin_web_bridge.dart';
 import 'plugin_web_runtime.dart';
 import 'plugin_web_sandbox.dart';
@@ -315,13 +316,43 @@ class PluginWebClient implements PluginRenderer {
     return jsonEncode(result);
   }
 
+  /// One page answers one call: while the stored context's call is still
+  /// waiting on this page, a different incoming call id keeps the stored
+  /// context, so a page that is mid-answer cannot be rebound to another call.
   Future<void> prepareInstance(
     PluginRuntimeKey key, {
     PluginPageContext? context,
   }) async {
-    if (context != null) _contexts[key] = context;
+    if (context != null && _acceptsContext(key, context)) {
+      _contexts[key] = context;
+    }
     await _pool.acquire(key);
   }
+
+  /// Whether [incoming] may become the page's stored context.
+  ///
+  /// One page answers one call: while the stored call is still waiting
+  /// (`PluginToolReplies.isWaiting`), another call's context would take the
+  /// answer away from it, so the stored one stays until that call is answered.
+  /// A page with no waiting call — or the same call id — is replaced normally.
+  bool _acceptsContext(PluginRuntimeKey key, PluginPageContext incoming) {
+    final stored = _contexts[key];
+    if (stored == null) return true;
+    final storedCall = stored.callId;
+    if (storedCall == null || storedCall.isEmpty) return true;
+    final incomingCall = incoming.callId;
+    if (incomingCall == null || incomingCall.isEmpty) return true;
+    if (incomingCall == storedCall) return true;
+    return !PluginToolReplies.instance.isWaiting(
+      stored.conversationId,
+      storedCall,
+    );
+  }
+
+  /// The context the page currently answers with. Test hook: production reads
+  /// the same entry through the gate's `pageContext`.
+  @visibleForTesting
+  PluginPageContext? contextFor(PluginRuntimeKey key) => _contexts[key];
 
   /// Hands a new tool result to the page this conversation already shows.
   ///

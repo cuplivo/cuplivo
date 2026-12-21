@@ -7,6 +7,7 @@ import 'package:Cuplivo/core/providers/assistant_provider.dart';
 import 'package:Cuplivo/core/providers/mcp_provider.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/mcp/mcp_tool_service.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_context.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_engine.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
@@ -14,15 +15,19 @@ import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_tool_replies.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_runtime.dart';
 import 'package:Cuplivo/features/plugins/pages/plugin_panel_page.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
+import 'package:Cuplivo/features/plugins/services/plugin_wait_call.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_tool_page_opener.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
 import 'package:Cuplivo/features/home/services/tool_handler_service.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../support/business_test_harness.dart';
@@ -744,6 +749,149 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a page mid-answer is not rebound by an older call reopening it',
+    (tester) async {
+      // The review probe for #1166: the one-call rule belongs to the writer.
+      // With call-1 waiting and the route backed out (the wait's pin keeps the
+      // page alive), tapping a finished call-0 card re-enters
+      // openPluginToolPage -> preparePageInstance. If that overwrote the page's
+      // context, the user's answer would resolve to call-0 and call-1 would
+      // wait forever (there is no timeout on purpose).
+      late Directory root;
+      late PluginWebClient client;
+      await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp('plugin_rebind_test');
+        final catalogRoot = Directory(p.join(root.path, 'plugins'));
+        final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-game'));
+        await pluginDir.create(recursive: true);
+        await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+          jsonEncode(<String, Object?>{
+            'schema': 1,
+            'id': 'cpl-game',
+            'name': 'Game',
+            'description': 'test',
+            'version': '1.0.0',
+            'api': 1,
+            'runtime': 'js',
+            'entry': 'main.js',
+            'ui': 'ui/index.html',
+            'capabilities': <String>['storage', 'workspace'],
+          }),
+        );
+        await File(
+          p.join(pluginDir.path, 'main.js'),
+        ).writeAsString('var ok = 1;');
+        await Directory(p.join(pluginDir.path, 'ui')).create();
+        await File(p.join(pluginDir.path, 'ui', 'index.html')).writeAsString(
+          '<!doctype html><html><body><p id="root"></p></body></html>',
+        );
+        client = PluginWebClient(
+          catalog: PluginCatalog(directory: catalogRoot),
+          storeRoot: (_) => p.join(root.path, 'store'),
+          mountView: (_) async => _SurfaceView(),
+        );
+      });
+      var disposed = false;
+      addTearDown(() async {
+        if (!disposed) await client.dispose();
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final provider = _ClientPageProvider(client);
+      addTearDown(provider.dispose);
+      final key = PluginRuntimeKey.conversation('cpl-game', 'c1');
+      final navigator = GlobalKey<NavigatorState>();
+      late BuildContext page;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<PluginProvider>.value(
+          value: provider,
+          child: MaterialApp(
+            navigatorKey: navigator,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Builder(
+              builder: (context) {
+                page = context;
+                return const Scaffold(body: Text('chat'));
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Trigger first: with nothing waiting, a different call id *does*
+      // replace the stored context, so the guard below is what keeps call-1.
+      await tester.runAsync(() async {
+        await client.prepareInstance(key, context: _gameContext('call-1'));
+        await client.prepareInstance(key, context: _gameContext('call-0'));
+      });
+      expect(client.contextFor(key)?.callId, 'call-0');
+
+      // call-1 opens the page and starts waiting; the call holds its own pin.
+      final answer = awaitToolReply(
+        pluginId: 'cpl-game',
+        conversationId: 'c1',
+        callId: 'call-1',
+        openPage: () => openPluginToolPage(
+          page,
+          provider,
+          summary: _gameSummary,
+          tool: _playTool,
+          pageContext: _gameContext('call-1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PluginPanelPage), findsOneWidget);
+      expect(
+        client.contextFor(key)?.callId,
+        'call-1',
+        reason: 'an un-waited page still takes the open call',
+      );
+
+      // The user backs out of the route; the waiting call is what keeps the
+      // page (and its context) alive.
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(PluginPages.instance.ownersOf(key), {PluginPageOwner.wait});
+
+      // A finished older call's card reopens the same page while call-1 waits.
+      final reopened = await openPluginToolPage(
+        page,
+        provider,
+        summary: _gameSummary,
+        tool: _playTool,
+        pageContext: _gameContext('call-0'),
+      );
+      await tester.pumpAndSettle();
+      expect(reopened, isTrue);
+      expect(find.byType(PluginPanelPage), findsOneWidget);
+      expect(
+        client.contextFor(key)?.callId,
+        'call-1',
+        reason: 'a page that is mid-answer is not rebound to another call',
+      );
+      expect(PluginToolReplies.instance.isWaiting('c1', 'call-1'), isTrue);
+
+      // The page can still answer the call it was opened for.
+      expect(
+        PluginToolReplies.instance.reply(
+          conversationId: 'c1',
+          callId: 'call-1',
+          pluginId: 'cpl-game',
+          payload: const <String, Object?>{'move': 'd3'},
+        )['ok'],
+        isTrue,
+      );
+      expect(await answer, {'move': 'd3'});
+
+      disposed = true;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await client.dispose();
+    },
+  );
+
   testWidgets('a workspace opens on its own route and closes back to the app', (
     tester,
   ) async {
@@ -919,6 +1067,46 @@ final class _WaitToolProvider extends _ReadyProvider {
     pushes++;
     return true;
   }
+}
+
+/// A provider whose page preparation is the real client's — no fake — so the
+/// context writer is the code under test.
+final class _ClientPageProvider extends PluginProvider {
+  _ClientPageProvider(this._pageClient)
+    : super(directoryLoader: () async => Directory.systemTemp);
+
+  final PluginWebClient _pageClient;
+
+  @override
+  Future<bool> preparePageInstance(
+    PluginRuntimeKey key, {
+    PluginPageContext? context,
+  }) async {
+    await _pageClient.prepareInstance(key, context: context);
+    return true;
+  }
+}
+
+/// A page with no browser behind it: enough for the real client to load a
+/// document and keep one context.
+final class _SurfaceView implements PluginWebView {
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {}
+
+  @override
+  Future<void> loadDocument({
+    required String html,
+    required String baseUrl,
+  }) async {}
+
+  @override
+  Future<void> get ready async {}
+
+  @override
+  Future<void> evaluate(String script) async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 /// Counts the routes a navigator pushed, so "one route" is a number.

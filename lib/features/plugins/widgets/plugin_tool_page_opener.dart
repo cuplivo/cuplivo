@@ -67,14 +67,16 @@ Future<bool> openPluginToolPage(
   }
   final ready = await provider.preparePageInstance(key, context: pageContext);
   if (!context.mounted || !ready) return false;
-  // One page per key from the first frame of the push. `isVisible` only becomes
-  // true once the page view has settled into its route and reported itself
-  // (plugin_page_view.dart's `_reportVisible`), so during the push transition it
-  // cannot tell "coming up" from "not here" and a second call would stack a
-  // second route whose view could not claim the engine. The remembered route can
-  // tell: it is written before the push and removed when that route completes,
-  // whichever way it popped (the page's close button, a system back, a pop from
-  // above, an external remove).
+  // One page per key from the first frame of the push. `isVisible` is not a
+  // substitute: the view reports visible as soon as it builds and claims its
+  // engine (`_reportVisible` in plugin_page_view.dart is gated by the claim and
+  // TickerMode, not by `_presentationSettled`, which gates only the first
+  // attach), so it is still false before that build — and false again while an
+  // opaque route above disables TickerMode for the subtree, even though the page
+  // is still on the stack. The remembered route covers both windows: it is
+  // written before the push and removed when that route completes, whichever
+  // way it popped (the page's close button, a system back, a pop from above, an
+  // external remove).
   final pushed = _pushedRoutes[key];
   if (pushed != null && pushed.isActive) {
     // A route for this page is already on the stack. Something may sit above it
@@ -86,10 +88,12 @@ Future<bool> openPluginToolPage(
   }
   // The route was popped and its completion callback has not run yet.
   _pushedRoutes.remove(key);
-  // One page per key. A page that is on screen already answers this call, so
-  // hand it the new call context and do not put a second host on the same
-  // engine — that host could not attach (the first one owns the claim) and the
-  // blocked call would sit in front of an empty page.
+  // One page per key. A page that is on screen already has the engine, so do not
+  // put a second host on it — that host could not attach (the first one owns the
+  // claim) and the blocked call would sit in front of an empty page.
+  // `preparePageInstance` above decides whether it takes this call's context: a
+  // page that is still waiting on an answer keeps the call it was opened for
+  // rather than being rebound to this one.
   if (PluginPageEngines.instance.isVisible(key)) return true;
   final route = pluginWorkspaceRoute(
     pluginId: summary.id,

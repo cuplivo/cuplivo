@@ -3934,10 +3934,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               final showSummary = context.select<SettingsProvider, bool>(
                 (s) => s.showToolResultSummary,
               );
+              final showBrowserPageCards = context
+                  .select<SettingsProvider, bool>(
+                    (s) => s.showBrowserPageCards,
+                  );
               final textScale = MediaQuery.textScalerOf(context).scale(1);
               final widgets = <Widget>[
                 ViewportBlockList(
-                  storageId: ('body', showSummary),
+                  storageId: ('body', showSummary, showBrowserPageCards),
                   itemCount: visibleBlocks.length,
                   revealIndex: () {
                     final quote = QuoteInteractionScope.maybeOf(
@@ -4000,12 +4004,6 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                   .ceil();
                     }
                     final steps = block.thinkingSteps;
-                    if (!steps.any(
-                      (step) =>
-                          step.tool?.toolName == LocalToolNames.appControl,
-                    )) {
-                      return 8 + 36.0 * steps.length;
-                    }
                     final visible = collapseTimelineSteps(
                       groupTimelineSteps(steps, isPendingApproval: isPending),
                       collapseThinkingSteps:
@@ -4020,6 +4018,10 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     );
                     var height = 8.0 + (visible.hasExpandRow ? 36 : 0);
                     for (final step in visible.visibleSteps) {
+                      if (step.isReasoning) {
+                        height += timelineStepHeaderExtent(textScale);
+                        continue;
+                      }
                       final tool = step.tool;
                       if (tool != null &&
                           tool.toolName == LocalToolNames.appControl) {
@@ -4034,9 +4036,40 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                               timelineStepContentInset,
                           fontScale: textScale,
                         );
-                      } else {
-                        height += 36;
+                        continue;
                       }
+                      if (step.browserTools != null) {
+                        height +=
+                            timelineStepHeaderExtent(textScale) +
+                            (showBrowserPageCards
+                                ? estimateBrowserGroupBodyHeight(
+                                    lite: step.browserLite,
+                                  )
+                                : 0);
+                        continue;
+                      }
+                      if (tool == null || step.workspaceTools != null) {
+                        height += timelineStepHeaderExtent(textScale);
+                        continue;
+                      }
+                      final summary = toolStepSummaryText(
+                        toolName: tool.toolName,
+                        arguments: tool.arguments,
+                        content: tool.content,
+                        metadata: tool.metadata,
+                        showSummary: showSummary,
+                      );
+                      height += estimateToolStepExtent(
+                        context,
+                        text: summary,
+                        contentWidth:
+                            width -
+                            2 * timelineCardHorizontalPadding -
+                            timelineStepContentInset,
+                        fontScale: textScale,
+                        pendingApproval: isPending(tool),
+                        showSummary: summary.isNotEmpty,
+                      );
                     }
                     return height;
                   },
@@ -5857,11 +5890,35 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         fontScale: textScale,
                       );
                     }
-                    if (!showBrowserPageCards || step.browserTools == null) {
-                      return 36;
+                    if (step.isReasoning) {
+                      return timelineStepHeaderExtent(textScale);
                     }
-                    return 36 +
-                        estimateBrowserGroupBodyHeight(lite: step.browserLite);
+                    if (step.browserTools != null) {
+                      return timelineStepHeaderExtent(textScale) +
+                          (showBrowserPageCards
+                              ? estimateBrowserGroupBodyHeight(
+                                  lite: step.browserLite,
+                                )
+                              : 0);
+                    }
+                    if (tool == null || step.workspaceTools != null) {
+                      return timelineStepHeaderExtent(textScale);
+                    }
+                    final summary = toolStepSummaryText(
+                      toolName: tool.toolName,
+                      arguments: tool.arguments,
+                      content: tool.content,
+                      metadata: tool.metadata,
+                      showSummary: showToolResultSummary,
+                    );
+                    return estimateToolStepExtent(
+                      context,
+                      text: summary,
+                      contentWidth: width - timelineStepContentInset,
+                      fontScale: textScale,
+                      pendingApproval: pendingApprovalIds.contains(tool.id),
+                      showSummary: summary.isNotEmpty,
+                    );
                   },
                   keepAlive: (i) =>
                       visibleSteps[i].tool?.toolName ==
@@ -6056,7 +6113,7 @@ class _TimelineStepShell extends StatelessWidget {
     this.contentVisible = false,
     this.expectContent = false,
     this.stableKey,
-    this.contentBottomPadding = 8,
+    this.contentBottomPadding = timelineStepBodyBottomInset,
     this.contentHasOwnRail = false,
   });
 
@@ -6171,7 +6228,7 @@ class _TimelineStepBody extends StatelessWidget {
     required this.content,
     this.visible = true,
     this.animate = true,
-    this.bottomPadding = 8,
+    this.bottomPadding = timelineStepBodyBottomInset,
     this.contentHasOwnRail = false,
   });
 
@@ -6186,7 +6243,7 @@ class _TimelineStepBody extends StatelessWidget {
         ? Padding(
             padding: EdgeInsets.only(
               left: contentHasOwnRail ? 0 : timelineStepContentInset,
-              top: contentHasOwnRail ? 0 : 4,
+              top: contentHasOwnRail ? 0 : timelineStepBodyTopInset,
               bottom: bottomPadding,
             ),
             child: content,

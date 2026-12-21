@@ -1513,9 +1513,10 @@ List<String> _timelineStepKeys(WidgetTester tester) {
   return keys;
 }
 
-/// A finished workspace step is one line: the 44px timeline shell. `write_file`
-/// is used because adjacent look-only steps would fold into a single row.
-const double _workspaceStepCard = 44.0;
+/// A finished generic tool step is one line: the 35px timeline header.
+/// `write_file` is used because adjacent look-only steps would fold into a
+/// single row.
+const double _workspaceStepCard = 35.0;
 
 Future<double> _estimateExtent(
   WidgetTester tester, {

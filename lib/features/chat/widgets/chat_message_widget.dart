@@ -3934,10 +3934,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               final showSummary = context.select<SettingsProvider, bool>(
                 (s) => s.showToolResultSummary,
               );
+              final showBrowserPageCards = context
+                  .select<SettingsProvider, bool>(
+                    (s) => s.showBrowserPageCards,
+                  );
               final textScale = MediaQuery.textScalerOf(context).scale(1);
               final widgets = <Widget>[
                 ViewportBlockList(
-                  storageId: ('body', showSummary),
+                  storageId: ('body', showSummary, showBrowserPageCards),
                   itemCount: visibleBlocks.length,
                   revealIndex: () {
                     final quote = QuoteInteractionScope.maybeOf(
@@ -4000,12 +4004,6 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                   .ceil();
                     }
                     final steps = block.thinkingSteps;
-                    if (!steps.any(
-                      (step) =>
-                          step.tool?.toolName == LocalToolNames.appControl,
-                    )) {
-                      return 8 + 36.0 * steps.length;
-                    }
                     final visible = collapseTimelineSteps(
                       groupTimelineSteps(steps, isPendingApproval: isPending),
                       collapseThinkingSteps:
@@ -4020,6 +4018,10 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     );
                     var height = 8.0 + (visible.hasExpandRow ? 36 : 0);
                     for (final step in visible.visibleSteps) {
+                      if (step.isReasoning) {
+                        height += timelineStepHeaderExtent(textScale);
+                        continue;
+                      }
                       final tool = step.tool;
                       if (tool != null &&
                           tool.toolName == LocalToolNames.appControl) {
@@ -4034,9 +4036,40 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                               timelineStepContentInset,
                           fontScale: textScale,
                         );
-                      } else {
-                        height += 36;
+                        continue;
                       }
+                      if (step.browserTools != null) {
+                        height +=
+                            timelineStepHeaderExtent(textScale) +
+                            (showBrowserPageCards
+                                ? estimateBrowserGroupBodyHeight(
+                                    lite: step.browserLite,
+                                  )
+                                : 0);
+                        continue;
+                      }
+                      if (tool == null || step.workspaceTools != null) {
+                        height += timelineStepHeaderExtent(textScale);
+                        continue;
+                      }
+                      final summary = toolStepSummaryText(
+                        toolName: tool.toolName,
+                        arguments: tool.arguments,
+                        content: tool.content,
+                        metadata: tool.metadata,
+                        showSummary: showSummary,
+                      );
+                      height += estimateToolStepExtent(
+                        context,
+                        text: summary,
+                        contentWidth:
+                            width -
+                            2 * timelineCardHorizontalPadding -
+                            timelineStepContentInset,
+                        fontScale: textScale,
+                        pendingApproval: isPending(tool),
+                        showSummary: summary.isNotEmpty,
+                      );
                     }
                     return height;
                   },
@@ -5857,11 +5890,35 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         fontScale: textScale,
                       );
                     }
-                    if (!showBrowserPageCards || step.browserTools == null) {
-                      return 36;
+                    if (step.isReasoning) {
+                      return timelineStepHeaderExtent(textScale);
                     }
-                    return 36 +
-                        estimateBrowserGroupBodyHeight(lite: step.browserLite);
+                    if (step.browserTools != null) {
+                      return timelineStepHeaderExtent(textScale) +
+                          (showBrowserPageCards
+                              ? estimateBrowserGroupBodyHeight(
+                                  lite: step.browserLite,
+                                )
+                              : 0);
+                    }
+                    if (tool == null || step.workspaceTools != null) {
+                      return timelineStepHeaderExtent(textScale);
+                    }
+                    final summary = toolStepSummaryText(
+                      toolName: tool.toolName,
+                      arguments: tool.arguments,
+                      content: tool.content,
+                      metadata: tool.metadata,
+                      showSummary: showToolResultSummary,
+                    );
+                    return estimateToolStepExtent(
+                      context,
+                      text: summary,
+                      contentWidth: width - timelineStepContentInset,
+                      fontScale: textScale,
+                      pendingApproval: pendingApprovalIds.contains(tool.id),
+                      showSummary: summary.isNotEmpty,
+                    );
                   },
                   keepAlive: (i) =>
                       visibleSteps[i].tool?.toolName ==
@@ -6056,7 +6113,7 @@ class _TimelineStepShell extends StatelessWidget {
     this.contentVisible = false,
     this.expectContent = false,
     this.stableKey,
-    this.contentBottomPadding = 8,
+    this.contentBottomPadding = timelineStepBodyBottomInset,
     this.contentHasOwnRail = false,
   });
 
@@ -6171,7 +6228,7 @@ class _TimelineStepBody extends StatelessWidget {
     required this.content,
     this.visible = true,
     this.animate = true,
-    this.bottomPadding = 8,
+    this.bottomPadding = timelineStepBodyBottomInset,
     this.contentHasOwnRail = false,
   });
 
@@ -6186,7 +6243,7 @@ class _TimelineStepBody extends StatelessWidget {
         ? Padding(
             padding: EdgeInsets.only(
               left: contentHasOwnRail ? 0 : timelineStepContentInset,
-              top: contentHasOwnRail ? 0 : 4,
+              top: contentHasOwnRail ? 0 : timelineStepBodyTopInset,
               bottom: bottomPadding,
             ),
             child: content,
@@ -7638,6 +7695,28 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     return entries.join(', ') + suffix;
   }
 
+  /// The plugin card the detail sheet carries after the call settles.
+  ///
+  /// The timeline draws the card only while the call is open; the sheet is
+  /// where it stays afterwards, so the page remains one tap away. A plugin
+  /// that declared no card adds nothing to the sheet.
+  Widget? _pluginCardForDetail(BuildContext context) {
+    if (!widget.part.toolName.startsWith(pluginToolPrefix)) return null;
+    final card = context
+        .read<PluginProvider?>()
+        ?.toolForFunction(widget.part.toolName)
+        ?.tool
+        .card;
+    if (card == null) return null;
+    return PluginToolResultEntry(
+      toolName: widget.part.toolName,
+      callId: widget.part.id,
+      conversationId: widget.conversationId,
+      rawResult: widget.part.content,
+      loading: widget.part.loading,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final workspacePart = _workspacePartFromUi(widget.part);
@@ -7827,17 +7906,24 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
             request: approvalRequest,
             conversationId: widget.conversationId,
           );
+    // A plugin card exists to reach the page a call is waiting on, so it is
+    // drawn only while the call is open. Once the result lands the summary
+    // above takes over, and the same card stays one tap away in the detail
+    // sheet the step opens. A plugin that declared no card draws no row.
+    final bool showPluginCard =
+        widget.part.loading &&
+        widget.part.toolName.startsWith(pluginToolPrefix) &&
+        context
+                .watch<PluginProvider?>()
+                ?.toolForFunction(widget.part.toolName)
+                ?.tool
+                .card !=
+            null;
     final Widget? content =
         (summaryContent == null &&
             imageThumbnails == null &&
             approvalActions == null &&
-            (widget.part.loading ||
-                context
-                        .watch<PluginProvider?>()
-                        ?.toolForFunction(widget.part.toolName)
-                        ?.tool
-                        .card ==
-                    null))
+            !showPluginCard)
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7849,13 +7935,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               if (summaryContent != null && imageThumbnails != null)
                 const SizedBox(height: 8),
               if (imageThumbnails != null) imageThumbnails,
-              PluginToolResultEntry(
-                toolName: widget.part.toolName,
-                callId: widget.part.id,
-                conversationId: widget.conversationId,
-                rawResult: widget.part.content,
-                loading: widget.part.loading,
-              ),
+              if (showPluginCard)
+                PluginToolResultEntry(
+                  toolName: widget.part.toolName,
+                  callId: widget.part.id,
+                  conversationId: widget.conversationId,
+                  rawResult: widget.part.content,
+                  loading: widget.part.loading,
+                ),
             ],
           );
 
@@ -7885,7 +7972,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           ? () => setState(() => _askUserExpanded = !askUserExpanded)
           : awaitingWorkspaceApproval
           ? null
-          : () => _showToolDetail(context, widget.part),
+          : () => _showToolDetail(
+              context,
+              widget.part,
+              header: _pluginCardForDetail(context),
+            ),
       extra: extra,
       indicator: _isAskUser
           ? Icon(

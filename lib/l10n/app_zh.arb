@@ -8200,6 +8200,7 @@
   "pluginsExperimentalNotice": "插件是实验性功能：它依赖的宿主接口会随 Cuplivo 版本变化，更新 Cuplivo 后插件可能需要一并更新才能继续使用。",
   "pluginAnchorCall": "工具调用",
   "pluginAnchorMessage": "第 {index} 条消息",
+  "pluginCardOpen": "打开",
   "pluginRetry": "重试",
   "pluginStateRunning": "运行中",
   "pluginStateDisabled": "已停用",

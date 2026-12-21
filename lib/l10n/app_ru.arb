@@ -6708,6 +6708,7 @@
   "pluginImportDownloading": "Загрузка…",
   "pluginImportAction": "Импорт",
   "pluginCreatorNew": "Новый плагин",
+  "pluginCreatorEdit": "Изменить плагин",
   "pluginCreatorTry": "Симулировать плагин",
   "pluginCreatorInstall": "Установить плагин",
   "pluginCreatorReplaces": "Заменит установленную версию {version}",

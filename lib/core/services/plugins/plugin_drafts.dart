@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
+import 'plugin_install_record.dart';
 import 'plugin_manifest.dart';
 
 /// One plugin being written by the creator tools, before it is installed.
@@ -26,6 +27,9 @@ class PluginDraft {
   final String id;
   final Directory directory;
   final String conversationId;
+
+  /// The template the draft started from, or [PluginDrafts.installedTemplate]
+  /// when it was seeded from an installed plugin's code.
   final String template;
   final String pluginId;
 
@@ -40,6 +44,9 @@ enum PluginDraftFailure {
 
   /// `plugin.json` on disk does not pass the manifest rules.
   invalidManifest,
+
+  /// The folder a draft was seeded from is not a readable plugin.
+  notInstalled,
 }
 
 class PluginDraftException implements Exception {
@@ -75,6 +82,10 @@ class PluginDrafts {
   static const int maxDrafts = 20;
   static const Duration maxAge = Duration(days: 7);
 
+  /// The `template` a draft records when its files came from an installed copy
+  /// instead of one of the two templates.
+  static const String installedTemplate = 'installed';
+
   static final RegExp _draftIdPattern = RegExp(r'^d-[0-9a-f]{8}$');
   static final RegExp _pluginIdPattern = RegExp(
     r'^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)*$',
@@ -82,6 +93,10 @@ class PluginDrafts {
 
   /// Whether [id] is one of this store's draft folder names.
   static bool isDraftId(String id) => _draftIdPattern.hasMatch(id);
+
+  /// Whether [id] is a plugin id the manifest rules accept.
+  static bool isPluginId(String id) =>
+      id.length <= 64 && _pluginIdPattern.hasMatch(id);
 
   /// Whether [relative] is a file path under `.drafts/<valid draftId>/`.
   ///
@@ -117,7 +132,7 @@ class PluginDrafts {
         message: 'unknown template',
       );
     }
-    if (id.length > 64 || !_pluginIdPattern.hasMatch(id)) {
+    if (!isPluginId(id)) {
       throw const PluginDraftException(
         PluginDraftFailure.invalidManifest,
         message:
@@ -167,6 +182,87 @@ class PluginDrafts {
       template: template,
       pluginId: id,
       updatedAt: at,
+    );
+  }
+
+  /// Creates a draft from an installed plugin's code, so an installed plugin
+  /// can be edited where writes need no approval: the draft is not under
+  /// `<plugins>/<id>/`, and the install at the end is the one approval.
+  ///
+  /// [source] is the installed folder (`<plugins>/<id>`). It is validated with
+  /// the same rules an install uses — a readable `plugin.json`, a manifest that
+  /// passes [PluginManifest.fromJson], and the entry file beside it — and its
+  /// id and version become the draft's. Code files only: the plugin's own
+  /// `data/` and everything the host keeps beside the code (`.install.json`,
+  /// `.trash`, `.superseded`, any dot-entry) stay with the installed copy.
+  ///
+  /// Everything else matches [create]: the draft belongs to [conversationId],
+  /// the sweep runs before it is made, and a draft for the same plugin id in
+  /// the same conversation is replaced. Returns the draft and the code files
+  /// copied into it, so the caller can tell the model what it now has.
+  Future<({PluginDraft draft, List<String> files})> seedFromInstalled(
+    Directory source, {
+    required String conversationId,
+  }) async {
+    final manifest = await _readInstalledManifest(source);
+    await root.create(recursive: true);
+    await _sweep(conversationId: conversationId, pluginId: manifest.id);
+
+    String draftId;
+    Directory directory;
+    do {
+      draftId = 'd-${_randomHex(8)}';
+      directory = Directory(p.join(root.path, draftId));
+    } while (await directory.exists());
+    await directory.create(recursive: true);
+
+    final copied = <String>[];
+    try {
+      await for (final entity in source.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (entity is! File) continue;
+        final relative = p.relative(entity.path, from: source.path);
+        final posix = p.posix.joinAll(p.split(relative));
+        if (!PluginInstallRecord.isCodeFile(posix)) continue;
+        final destination = File(p.join(directory.path, relative));
+        await destination.parent.create(recursive: true);
+        await entity.copy(destination.path);
+        copied.add(posix);
+      }
+    } catch (error) {
+      // A half-copied draft would look editable and install a partial plugin.
+      try {
+        await directory.delete(recursive: true);
+      } catch (_) {}
+      throw PluginDraftException(
+        PluginDraftFailure.notInstalled,
+        message: 'could not read ${source.path}: $error',
+      );
+    }
+    copied.sort();
+    final at = _clock().toUtc();
+    await _writeMeta(
+      directory,
+      _draftMeta(
+        conversationId: conversationId,
+        template: installedTemplate,
+        pluginId: manifest.id,
+        createdAt: at,
+        updatedAt: at,
+      ),
+    );
+    return (
+      draft: PluginDraft(
+        id: draftId,
+        directory: directory,
+        conversationId: conversationId,
+        template: installedTemplate,
+        pluginId: manifest.id,
+        updatedAt: at,
+      ),
+      files: copied,
     );
   }
 
@@ -311,6 +407,51 @@ class PluginDrafts {
   DateTime _updated(Map<String, dynamic> meta) =>
       DateTime.tryParse('${meta['updatedAt'] ?? ''}') ??
       DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+  /// [source]'s manifest, read and validated the way an install reads it.
+  ///
+  /// The messages are the installer's own so the model reads the same reason a
+  /// hand-imported folder would get.
+  static Future<PluginManifest> _readInstalledManifest(Directory source) async {
+    if (!await source.exists()) {
+      throw PluginDraftException(
+        PluginDraftFailure.notInstalled,
+        message: 'no installed plugin folder at ${source.path}',
+      );
+    }
+    final manifestFile = File(p.join(source.path, 'plugin.json'));
+    if (!await manifestFile.exists()) {
+      throw const PluginDraftException(
+        PluginDraftFailure.notInstalled,
+        message: 'the folder has no plugin.json',
+      );
+    }
+    final PluginManifest manifest;
+    try {
+      final decoded = jsonDecode(await manifestFile.readAsString());
+      if (decoded is! Map) {
+        throw const FormatException('plugin.json must be an object');
+      }
+      manifest = PluginManifest.fromJson(decoded.cast<String, dynamic>());
+    } on FormatException catch (error) {
+      throw PluginDraftException(
+        PluginDraftFailure.invalidManifest,
+        message: error.message,
+      );
+    } on FileSystemException catch (error) {
+      throw PluginDraftException(
+        PluginDraftFailure.notInstalled,
+        message: 'could not read plugin.json: ${error.message}',
+      );
+    }
+    if (!await File(p.join(source.path, manifest.entry)).exists()) {
+      throw PluginDraftException(
+        PluginDraftFailure.invalidManifest,
+        message: 'the folder has no ${manifest.entry}',
+      );
+    }
+    return manifest;
+  }
 
   static Map<String, dynamic> _draftMeta({
     required String conversationId,

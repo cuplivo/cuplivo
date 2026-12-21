@@ -6708,6 +6708,7 @@
   "pluginImportDownloading": "다운로드 중…",
   "pluginImportAction": "가져오기",
   "pluginCreatorNew": "새 플러그인",
+  "pluginCreatorEdit": "플러그인 편집",
   "pluginCreatorTry": "플러그인 시뮬레이션",
   "pluginCreatorInstall": "플러그인 설치",
   "pluginCreatorReplaces": "설치된 {version} 버전을 교체합니다",

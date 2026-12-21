@@ -40385,6 +40385,12 @@ abstract class AppLocalizations {
   /// **'New plugin'**
   String get pluginCreatorNew;
 
+  /// Title of the creator tool when it reopens an installed plugin as a draft for editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit plugin'**
+  String get pluginCreatorEdit;
+
   /// Title of the creator tool that simulates a draft once and returns one line.
   ///
   /// In en, this message translates to:

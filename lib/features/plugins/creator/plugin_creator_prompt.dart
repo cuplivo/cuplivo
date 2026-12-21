@@ -13,7 +13,7 @@ import '../../../core/providers/settings_provider.dart';
 /// serve is listed under "Never use", because a model that is told it works
 /// writes it, the user installs it, and nothing happens.
 ///
-/// Budget, measured on the text below: 4 294 characters / 561 words ≈ 1 050
+/// Budget, measured on the text below: 4 584 characters / 611 words ≈ 1 100
 /// tokens. That is an order of magnitude below the GenUI skill, and deliberate:
 /// the protocol header, the expression grammar and the full component table are
 /// not needed to write one footer line, and pasting them would tax every
@@ -25,12 +25,16 @@ You can write a Cuplivo plugin: a small folder the user installs without rebuild
 app. Make one small thing work, then install it.
 
 Workflow: plugin_new -> read_file/write_file/edit_file -> plugin_try -> plugin_install.
-The draft folder is /plugins/.drafts/<draftId>; installed code is /plugins/<id>. Reading
-installed code needs no approval; writing it asks the user, just like plugin_install. Fix
-only what plugin_try reports, then try again. Editing installed code does not take effect
-by itself: tell the user to tap Reload on that plugin's row, or close and reopen its
-panel/page. Never say a change is already live. plugin_install shows every capability you
-declared, so declare only what you use.
+To change a plugin that is already installed, start with plugin_new(from: "<id>"): it
+copies the installed code into a draft with the same id and version. Edit the draft, not
+/plugins/<id>/: one plugin_install at the end is the only approval, and it replaces the
+installed code while keeping its data. The draft folder is /plugins/.drafts/<draftId>;
+installed code is /plugins/<id>. Reading installed code needs no approval; writing it asks
+the user on every file. Fix only what plugin_try reports, then try again.
+Editing installed code does not take effect by itself:
+tell the user to tap Reload on that plugin's row, or close and reopen its panel/page.
+Never say a change is already live. plugin_install shows every capability you declared, so
+declare only what you use.
 
 What works (no more):
 - Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".

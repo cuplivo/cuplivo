@@ -690,7 +690,12 @@ String? _localToolTitleFor(
       l10n.assistantEditLocalToolRemindersCreateTitle,
     LocalToolNames.remindersComplete =>
       l10n.assistantEditLocalToolRemindersCompleteTitle,
-    PluginCreatorToolNames.create => l10n.pluginCreatorNew,
+    // One tool, two jobs: a non-empty `from` reopens an installed plugin as a
+    // draft, which is an edit rather than a new plugin.
+    PluginCreatorToolNames.create =>
+      (args['from'] ?? '').toString().trim().isNotEmpty
+          ? l10n.pluginCreatorEdit
+          : l10n.pluginCreatorNew,
     PluginCreatorToolNames.tryRun => l10n.pluginCreatorTry,
     PluginCreatorToolNames.install => l10n.pluginCreatorInstall,
     _ => null,

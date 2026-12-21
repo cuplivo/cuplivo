@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/models/chat_message.dart';
@@ -9,6 +10,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/features/chat/widgets/chat_message_widget.dart';
 import 'package:Cuplivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
+import 'package:Cuplivo/features/plugins/creator/plugin_creator_tools.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -60,8 +62,9 @@ void main() {
 
   Future<void> pumpStep(
     WidgetTester tester, {
-    required PluginSummary summary,
     required String toolName,
+    PluginSummary? summary,
+    Map<String, dynamic> arguments = const <String, dynamic>{},
   }) async {
     final harness = await createBusinessTestHarness();
     final settings = SettingsProvider(harness.preferences);
@@ -69,7 +72,8 @@ void main() {
     addTearDown(settings.dispose);
     final plugins = PluginProvider(
       directoryLoader: () async => Directory.systemTemp,
-    )..installed = [summary];
+    );
+    if (summary != null) plugins.installed = [summary];
     addTearDown(plugins.dispose);
 
     final message = ChatMessage(
@@ -79,7 +83,12 @@ void main() {
       conversationId: 'c1',
       parts: [
         ToolCallPart(
-          '{"id":"call-1","name":"$toolName","arguments":{},"content":"ok"}',
+          jsonEncode(<String, Object?>{
+            'id': 'call-1',
+            'name': toolName,
+            'arguments': arguments,
+            'content': 'ok',
+          }),
         ),
       ],
     );
@@ -105,11 +114,11 @@ void main() {
               child: ChatMessageWidget(
                 message: message,
                 showModelIcon: false,
-                toolParts: const [
+                toolParts: [
                   ToolUIPart(
                     id: 'call-1',
-                    toolName: 'plg__cpl_othello__board',
-                    arguments: <String, dynamic>{},
+                    toolName: toolName,
+                    arguments: arguments,
                     content: 'ok',
                   ),
                 ],
@@ -148,5 +157,21 @@ void main() {
 
     expect(find.text('board'), findsOneWidget);
     expect(find.textContaining('plg__cpl_othello__board'), findsNothing);
+  });
+
+  testWidgets('plugin_new(from:) is an edit; a template call is new', (
+    tester,
+  ) async {
+    await pumpStep(
+      tester,
+      toolName: PluginCreatorToolNames.create,
+      arguments: <String, dynamic>{'from': 'cpl-othello'},
+    );
+    expect(find.text('Edit plugin'), findsWidgets);
+    expect(find.text('New plugin'), findsNothing);
+
+    await pumpStep(tester, toolName: PluginCreatorToolNames.create);
+    expect(find.text('New plugin'), findsWidgets);
+    expect(find.text('Edit plugin'), findsNothing);
   });
 }

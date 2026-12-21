@@ -23485,6 +23485,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginCreatorNew => 'New plugin';
 
   @override
+  String get pluginCreatorEdit => 'Edit plugin';
+
+  @override
   String get pluginCreatorTry => 'Simulate plugin';
 
   @override

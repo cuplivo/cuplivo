@@ -13,16 +13,22 @@ import '../../../utils/app_directories.dart';
 /// `entry.json` itself, so a losing settings row or memory entry is exactly one
 /// file. The three shapes that can be large travel beside it: a conversation
 /// subtree as `body.json`, a workspace file's or a conversation output's bytes as
-/// `body`, and a skill's whole directory as `body.d` — the last two *moved*,
-/// never re-encoded, because a rename keeps the bytes, the mtimes and the tree in
-/// O(1) where a copy is O(size).
+/// `body`, and a skill's or a plugin's whole folder as `body.d` — the last two
+/// *moved*, never re-encoded, because a rename keeps the bytes, the mtimes and
+/// the tree in O(1) where a copy is O(size).
 enum RecycleEntryType {
   conversation('conversation'),
   businessEntity('businessEntity'),
   preference('preference'),
   workspaceFile('workspaceFile'),
   sessionOutput('sessionOutput'),
-  skillBody('skillBody');
+  skillBody('skillBody'),
+
+  /// An installed plugin's code folder, staged when an update replaces a copy
+  /// the package did not write, when the user uninstalls it, and when a peer's
+  /// row deletion removes it. The plugin id is [RecycleEntry.key], so nothing
+  /// ever has to read it out of a folder name.
+  pluginFolder('pluginFolder');
 
   const RecycleEntryType(this.wire);
 
@@ -32,7 +38,8 @@ enum RecycleEntryType {
     RecycleEntryType.conversation => RecycleBodyKind.jsonFile,
     RecycleEntryType.workspaceFile ||
     RecycleEntryType.sessionOutput => RecycleBodyKind.byteFile,
-    RecycleEntryType.skillBody => RecycleBodyKind.directory,
+    RecycleEntryType.skillBody ||
+    RecycleEntryType.pluginFolder => RecycleBodyKind.directory,
     RecycleEntryType.businessEntity ||
     RecycleEntryType.preference => RecycleBodyKind.inline,
   };
@@ -165,6 +172,7 @@ class RecycleEntry {
     this.relPath,
     this.mtimeMs,
     this.group,
+    this.pluginVersion,
   });
 
   /// The entry directory's name, which is also its age sort key.
@@ -198,6 +206,15 @@ class RecycleEntry {
   /// Byte-file entries only: the file's path inside its root.
   final String? relPath;
   final int? mtimeMs;
+
+  /// Plugin-folder entries only: the version of the code the entry carries.
+  ///
+  /// The id is [key] and the display name is [title]; this is the third fact a
+  /// restored folder would otherwise have to be guessed at, and a folder put back
+  /// without it would read as "installed at some unknown version". Null when the
+  /// staged manifest carried no usable version — an empty string is not a
+  /// version, and a label with nothing beside it is worse than no label.
+  final String? pluginVersion;
 
   /// The deletion event this entry belongs to, when it was not the only row the
   /// act removed.
@@ -246,6 +263,10 @@ class RecycleEntry {
           : null,
       mtimeMs: decoded['mtimeMs'] is int ? decoded['mtimeMs'] as int : null,
       group: RecycleGroup.fromJson(decoded['group']),
+      pluginVersion: switch (decoded['pluginVersion']) {
+        final String version when version.trim().isNotEmpty => version,
+        _ => null,
+      },
     );
   }
 }
@@ -269,8 +290,9 @@ class RecycleEntry {
 ///   `entry.json`; small row sets inline their tables there, and only the shapes
 ///   that can be large get a separate body. A conversation subtree is JSON,
 ///   exactly the column maps the database stores; a workspace file, a
-///   conversation output and a skill's directory are moved, so the bytes, the
-///   mtimes and the tree are preserved rather than re-encoded.
+///   conversation output, a skill's directory and a plugin's code folder are
+///   moved, so the bytes, the mtimes and the tree are preserved rather than
+///   re-encoded.
 /// * **Best effort, never a veto.** Staging is called on the delete/apply path,
 ///   so it fails open: an unwritable bin logs and returns null, and the
 ///   deletion or the merge proceeds. The bin is a safety net, not a write
@@ -651,6 +673,85 @@ class RecycleStore {
     );
   }
 
+  /// Moves a plugin's code folder into the bin, with its record row inline, so
+  /// the folder and the row restore together.
+  ///
+  /// [keepInPlace] is the names of the top-level entries that are **not** code
+  /// and must not travel: a plugin's own `data/`, the sync stash beside it, and
+  /// the install record, which describes this device's installation rather than
+  /// the plugin. They stay exactly where they are, and everything else is moved
+  /// — so an update leaves the user's data behind in place, and a restore puts
+  /// the code back around it.
+  ///
+  /// The body is a moved directory like a skill's, and for the same reason: the
+  /// tree, its bytes and its mtimes survive in O(1). Returns null when the move
+  /// failed — or when [keepInPlace] left nothing to preserve, which is not a
+  /// plugin this bin could restore — so the caller falls back to its own delete
+  /// rather than assuming the folder is safe.
+  Future<RecycleEntry?> stagePluginFolder({
+    required String pluginId,
+    required String name,
+    required String version,
+    required Directory source,
+    required Map<String, List<Map<String, Object?>>> tables,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+    Set<String> keepInPlace = const <String>{},
+  }) async {
+    if (pluginId.isEmpty) return null;
+    final deletedAt = DateTime.now().toUtc();
+    final id = _entryId(deletedAt);
+    final sizeBytes = _stagedBytes(source, keepInPlace);
+    final title = name.trim().isEmpty ? pluginId : name;
+    // An unreadable manifest leaves the version unknown, and an empty string is
+    // not a version: it would render as a label with nothing after it.
+    final recordedVersion = version.trim().isEmpty ? null : version;
+    final String entryJson;
+    try {
+      entryJson = jsonEncode(
+        _envelope(
+          id: id,
+          type: RecycleEntryType.pluginFolder,
+          bodyKind: RecycleBodyKind.directory,
+          origin: origin,
+          reason: reason,
+          key: pluginId,
+          title: title,
+          kindWire: null,
+          deletedAt: deletedAt,
+          sizeBytes: sizeBytes,
+          tables: tables,
+          pluginVersion: recordedVersion,
+        ),
+      );
+    } catch (error) {
+      debugPrint('recycle: encoding a plugin folder entry failed: $error');
+      return null;
+    }
+    final staged = await _stage(
+      id: id,
+      entryJson: entryJson,
+      bodyJson: null,
+      moveSource: source,
+      keepInPlace: keepInPlace,
+    );
+    if (!staged) return null;
+    requestSweep(id);
+    return _entry(
+      id: id,
+      type: RecycleEntryType.pluginFolder,
+      bodyKind: RecycleBodyKind.directory,
+      origin: origin,
+      reason: reason,
+      key: pluginId,
+      title: title,
+      kindWire: null,
+      deletedAt: deletedAt,
+      sizeBytes: sizeBytes,
+      pluginVersion: recordedVersion,
+    );
+  }
+
   /// Every staged entry, newest first.
   ///
   /// Entries that stage the *same record* collapse to the newest one: a row
@@ -664,14 +765,21 @@ class RecycleStore {
   /// copies. `kindWire` is the discriminator the restore itself already uses to
   /// pick the row it writes.
   ///
+  /// A plugin folder is the one type that does not collapse at all: two entries
+  /// for one id are two *different code trees* (1.0 and 2.0 replaced in turn),
+  /// not two copies of one record, and the entry's id is already unique per
+  /// staged tree. Collapsing them would hide every version but the newest and
+  /// make restoring the visible one destroy the others' only bytes.
+  ///
   /// Unreadable directories are left for [evict] to reclaim, so listing stays
   /// read-only.
   Future<List<RecycleEntry>> list() async {
     final scan = await _scan();
     final newest = <String, RecycleEntry>{};
     for (final entry in scan.entries) {
-      final dedupeKey =
-          '${entry.type.wire}\u0000${entry.key}\u0000${entry.kindWire ?? ''}';
+      final dedupeKey = entry.type == RecycleEntryType.pluginFolder
+          ? '${entry.type.wire}\u0000${entry.id}'
+          : '${entry.type.wire}\u0000${entry.key}\u0000${entry.kindWire ?? ''}';
       final existing = newest[dedupeKey];
       if (existing == null || entry.deletedAt.isAfter(existing.deletedAt)) {
         newest[dedupeKey] = entry;
@@ -722,8 +830,8 @@ class RecycleStore {
     return await file.exists() ? file : null;
   }
 
-  /// The moved directory of a [RecycleEntryType.skillBody] entry, or null when
-  /// it is not there any more.
+  /// The moved directory of a [RecycleBodyKind.directory] entry — a skill's body
+  /// or a plugin's code folder — or null when it is not there any more.
   Future<Directory?> bodyDirectory(RecycleEntry entry) async {
     if (entry.bodyKind != RecycleBodyKind.directory) return null;
     final directory = await _entryDirectory(entry.id);
@@ -746,6 +854,10 @@ class RecycleStore {
   /// a purge that matched on (type, key) alone would delete the staged copies of
   /// the documents the restore did not touch. A kind-less entry (a conversation, a
   /// skill body) passes the null its own entries carry.
+  ///
+  /// A plugin folder never comes through here: its entries do not share a record
+  /// (each is one code tree), and a restore retires the one entry it restored
+  /// with [purge] instead.
   ///
   /// [exceptId] keeps one entry: a restore that replaced a live row stages the
   /// version it displaced, and that entry is the *result* of the restore rather
@@ -905,6 +1017,27 @@ class RecycleStore {
     return total;
   }
 
+  /// Bytes the child entries [keepInPlace] does not exclude, which are the ones
+  /// a plugin entry actually carries: a plugin's `data/` is not part of the
+  /// staged body, and counting it would spend the bin's byte budget on bytes the
+  /// entry does not hold.
+  static int _stagedBytes(Directory source, Set<String> keepInPlace) {
+    var total = 0;
+    try {
+      for (final entity in source.listSync(followLinks: false)) {
+        if (keepInPlace.contains(p.basename(entity.path))) continue;
+        total += entity is Directory
+            ? _directoryBytes(entity)
+            : entity is File
+            ? entity.statSync().size
+            : 0;
+      }
+    } catch (error) {
+      debugPrint('recycle: could not measure ${source.path}: $error');
+    }
+    return total;
+  }
+
   static Map<String, Object?> _envelope({
     required String id,
     required RecycleEntryType type,
@@ -922,6 +1055,7 @@ class RecycleStore {
     String? relPath,
     int? mtimeMs,
     RecycleGroup? group,
+    String? pluginVersion,
   }) => <String, Object?>{
     'v': 1,
     'type': type.wire,
@@ -939,6 +1073,7 @@ class RecycleStore {
     if (sessionId != null) 'sessionId': sessionId,
     if (relPath != null) 'relPath': relPath,
     if (mtimeMs != null) 'mtimeMs': mtimeMs,
+    if (pluginVersion != null) 'pluginVersion': pluginVersion,
     if (group != null)
       'group': <String, Object?>{
         'id': group.id,
@@ -965,6 +1100,7 @@ class RecycleStore {
     String? relPath,
     int? mtimeMs,
     RecycleGroup? group,
+    String? pluginVersion,
   }) => RecycleEntry(
     id: id,
     type: type,
@@ -981,6 +1117,7 @@ class RecycleStore {
     relPath: relPath,
     mtimeMs: mtimeMs,
     group: group,
+    pluginVersion: pluginVersion,
   );
 
   /// Writes one entry directory atomically: the whole entry is built under a
@@ -994,11 +1131,18 @@ class RecycleStore {
   /// answers it by doing its own delete — so a bin that deleted the body on its
   /// way out would turn the caller's fallback into a no-op over data that is
   /// already gone.
+  ///
+  /// [keepInPlace] narrows a directory move to the child entries it does not
+  /// name — a plugin's `data/`, its sync stash and its install record stay where
+  /// they are — and every child that did move is handed back on failure, in
+  /// reverse, for the same reason the whole directory is. It is empty for every
+  /// other caller, whose body is the whole folder.
   Future<bool> _stage({
     required String id,
     required String entryJson,
     required String? bodyJson,
     required FileSystemEntity? moveSource,
+    Set<String> keepInPlace = const <String>{},
   }) async {
     final root = await _directory();
     final staging = Directory(p.join(root.path, '$_stagingPrefix$id'));
@@ -1006,7 +1150,9 @@ class RecycleStore {
       staging.path,
       moveSource is Directory ? _bodyDirName : _fileBodyName,
     );
-    FileSystemEntity? movedFrom;
+    // Each child (or the whole source) that moved, with where it landed, so the
+    // failure path can put back exactly what it took.
+    final moved = <({FileSystemEntity source, String target})>[];
     // Registered before the directory exists and cleared once it is renamed, so
     // a sweep running in between cannot mistake this write for a crash leftover.
     // Staging is concurrent by design — an assistant's cascade launches one
@@ -1026,21 +1172,44 @@ class RecycleStore {
         ).writeAsString(bodyJson, flush: true);
       }
       if (moveSource != null) {
-        await _moveInto(moveSource, bodyPath);
-        movedFrom = moveSource;
+        if (keepInPlace.isEmpty || moveSource is! Directory) {
+          await _moveInto(moveSource, bodyPath);
+          moved.add((source: moveSource, target: bodyPath));
+        } else {
+          await Directory(bodyPath).create();
+          // Listed first: moving entries out while the platform's directory
+          // iterator is still walking it is how a Windows move skips a file.
+          final children = await moveSource.list(followLinks: false).toList();
+          for (final child in children) {
+            if (keepInPlace.contains(p.basename(child.path))) continue;
+            final target = p.join(bodyPath, p.basename(child.path));
+            await _moveInto(child, target);
+            moved.add((source: child, target: target));
+          }
+          if (moved.isEmpty) {
+            // Nothing here is code the entry could restore: the caller's own
+            // delete is the right answer, and an empty entry would only be one
+            // more thing to read.
+            await _deleteQuietly(staging);
+            return false;
+          }
+        }
       }
       await staging.rename(p.join(root.path, id));
       return true;
     } catch (error) {
       debugPrint('recycle: staging $id failed: $error');
-      if (movedFrom == null) {
+      if (moved.isEmpty) {
         await _deleteQuietly(staging);
         return false;
       }
-      if (await _putBack(
-        moveSource is Directory ? Directory(bodyPath) : File(bodyPath),
-        movedFrom,
-      )) {
+      var handedBack = true;
+      for (final item in moved.reversed) {
+        if (!await _putBack(await _entityAt(item.target), item.source)) {
+          handedBack = false;
+        }
+      }
+      if (handedBack) {
         await _deleteQuietly(staging);
       }
       // A failed put-back leaves the staging directory alone: the bytes are
@@ -1053,6 +1222,18 @@ class RecycleStore {
       _stagingNames.remove('$_stagingPrefix$id');
     }
   }
+
+  /// The staged entity at [path] as the type it is, for a put-back.
+  ///
+  /// A rollback moves what it moved, and `_moveInto` decides whether a rename
+  /// failure may fall back to a copy by looking at the entity's type — a
+  /// directory and a symlink must not be handed back as a `File`.
+  static Future<FileSystemEntity> _entityAt(String path) async =>
+      switch (await FileSystemEntity.type(path, followLinks: false)) {
+        FileSystemEntityType.directory => Directory(path),
+        FileSystemEntityType.link => Link(path),
+        _ => File(path),
+      };
 
   /// Moves a staged body back to [target], reporting whether it landed there.
   static Future<bool> _putBack(

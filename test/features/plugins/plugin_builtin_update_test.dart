@@ -5,9 +5,12 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:drift/native.dart';
 
 /// A bundled sample whose author edited it without bumping the version.
 ///
@@ -60,6 +63,31 @@ void main() {
     throw StateError('no bundled asset $key');
   }
 
+  /// A catalog wired to a temporary bin, which is what the app always has. An
+  /// update over a copy the package did not write needs it: with no bin there is
+  /// nowhere to keep the user's bytes, and the install now fails closed instead
+  /// of deleting them.
+  Future<PluginCatalog> catalogWithBin(
+    Directory root, {
+    Future<ByteData> Function(String key)? assets,
+  }) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final bin = await Directory.systemTemp.createTemp('plugin_update_bin_');
+    addTearDown(() async {
+      if (await bin.exists()) await bin.delete(recursive: true);
+    });
+    return PluginCatalog(
+      directory: root,
+      assets: assets,
+      recycle: RecycleService(
+        database,
+        store: RecycleStore(directory: () async => bin),
+        pluginsRoot: () async => root,
+      ),
+    );
+  }
+
   test('an edit under the same version still reads as an update', () async {
     final root = await Directory.systemTemp.createTemp(
       'plugin_builtin_update_',
@@ -67,7 +95,7 @@ void main() {
     addTearDown(() async {
       if (await root.exists()) await root.delete(recursive: true);
     });
-    final catalog = PluginCatalog(directory: root);
+    final catalog = await catalogWithBin(root);
     final provider = PluginProvider(
       directoryLoader: () async => root,
       assets: packaged,
@@ -207,45 +235,6 @@ void main() {
     );
   });
 
-  test(
-    'an update over a folder-imported copy keeps the bytes in .trash',
-    () async {
-      // The decision that actually saves the user's files. A copy the folder wrote
-      // is "unmodified" against its own record, so hashing alone said "ours to
-      // delete"; the previous record's source says otherwise.
-      final root = await Directory.systemTemp.createTemp(
-        'plugin_builtin_trash_',
-      );
-      addTearDown(() async {
-        if (await root.exists()) await root.delete(recursive: true);
-      });
-      final catalog = PluginCatalog(directory: root);
-      final mine = 'var version = "mine";';
-      final source = await importFolder(root, version: '0.3.1', code: mine);
-      await catalog.install(source, source: 'folder');
-      await source.delete(recursive: true);
-
-      final trash = await PluginCatalog(
-        directory: root,
-        assets: packaged,
-      ).updateBuiltin(id);
-      expect(
-        trash,
-        isNotNull,
-        reason: 'the imported copy is kept, not deleted',
-      );
-      expect(
-        await File(p.join(trash!.path, 'main.js')).readAsString(),
-        mine,
-        reason: 'the user\'s bytes are in .trash, byte for byte',
-      );
-      expect(
-        await File(p.join(root.path, id, 'main.js')).readAsString(),
-        entryPoint,
-      );
-    },
-  );
-
   test('a record written before the field existed claims no update', () async {
     // Older installs have no `bundledCodeHash`. They still compare by version,
     // which is what they always did — the fingerprint only adds a case, it does
@@ -284,75 +273,5 @@ void main() {
     await provider.refresh();
 
     expect(provider.installed.single.canUpdate, isFalse);
-  });
-
-  test('the .trash keeps the newest runs and prunes the rest', () async {
-    // Every install over a copy the package did not write stages the previous
-    // tree. Without a bound, a folder imported twice a day keeps every version
-    // of the whole tree forever.
-    final root = await Directory.systemTemp.createTemp('plugin_trash_bound_');
-    addTearDown(() async {
-      if (await root.exists()) await root.delete(recursive: true);
-    });
-    final catalog = PluginCatalog(directory: root, assets: packaged);
-
-    // What an update must never touch, in place from the first install.
-    final data = File(p.join(root.path, id, 'data', 'keep.txt'));
-    final superseded = File(
-      p.join(root.path, id, PluginCatalog.supersededDirName, 'run', 'old.js'),
-    );
-
-    for (var i = 0; i <= PluginCatalog.maxTrashRuns; i++) {
-      final source = await importFolder(
-        root,
-        version: '0.3.1',
-        code: 'var run = "$i";',
-      );
-      await catalog.install(source, source: 'folder');
-      await source.delete(recursive: true);
-      await data.parent.create(recursive: true);
-      await data.writeAsString('the user\'s data');
-      await superseded.parent.create(recursive: true);
-      await superseded.writeAsString('a peer overwrote this');
-      // Over the folder copy: stages it, every time.
-      await catalog.installBuiltin(id, load: packaged);
-    }
-
-    final runs = (await Directory(
-      p.join(root.path, '.trash'),
-    ).list().toList()).whereType<Directory>().toList();
-    expect(
-      runs,
-      hasLength(PluginCatalog.maxTrashRuns),
-      reason: 'the bound is what stops the stash from growing per install',
-    );
-
-    final codes = <String>{};
-    for (final run in runs) {
-      codes.add(await File(p.join(run.path, 'main.js')).readAsString());
-    }
-    expect(codes, isNot(contains('var run = "0";')), reason: 'the oldest went');
-    expect(
-      codes,
-      contains('var run = "${PluginCatalog.maxTrashRuns}";'),
-      reason: 'the newest stayed, with its bytes',
-    );
-
-    // The two things the update path promises never to move are still in place.
-    expect(await data.readAsString(), 'the user\'s data');
-    expect(await superseded.readAsString(), 'a peer overwrote this');
-    for (final run in runs) {
-      expect(
-        Directory(p.join(run.path, 'data')).existsSync(),
-        isFalse,
-        reason: 'data/ is never part of a staged code tree',
-      );
-      expect(
-        Directory(
-          p.join(run.path, PluginCatalog.supersededDirName),
-        ).existsSync(),
-        isFalse,
-      );
-    }
   });
 }

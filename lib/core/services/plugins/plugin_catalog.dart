@@ -7,7 +7,9 @@ import 'package:path/path.dart' as p;
 import 'plugin_manifest.dart';
 import 'package:flutter/foundation.dart';
 import 'plugin_drafts.dart';
+import 'plugin_folder_policy.dart';
 import 'plugin_install_record.dart';
+import '../recycle/recycle_service.dart';
 
 /// One directory under `<appData>/plugins`, whether or not it is a valid plugin.
 ///
@@ -41,6 +43,7 @@ class PluginCatalog {
   PluginCatalog({
     required this.directory,
     Future<ByteData> Function(String key)? assets,
+    this.recycle,
   }) : assets = assets ?? rootBundle.load;
 
   final Directory directory;
@@ -51,17 +54,23 @@ class PluginCatalog {
   /// different worlds.
   final Future<ByteData> Function(String key) assets;
 
-  static const String manifestName = 'plugin.json';
+  /// The bin a replaced or removed folder is preserved in. Null in a harness
+  /// with no bin, where the old copy is dropped instead — the bin is a safety
+  /// net, never a condition of the install or the delete.
+  final RecycleService? recycle;
+
+  static const String manifestName = pluginManifestName;
   static const String disabledMarker = '.disabled';
 
   /// The marker shipped before the dot rename. Read once, migrated in place;
   /// never written again.
   static const String legacyDisabledMarker = 'disabled';
-  static const String dataDirName = 'data';
+  static const String dataDirName = pluginDataDirName;
 
   Future<List<PluginEntry>> scan() async {
     if (!await directory.exists()) return const <PluginEntry>[];
     await _recoverAll();
+    await _adoptTrashIntoBin();
     final entries = <String, PluginEntry>{};
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is! Directory) continue;
@@ -165,10 +174,10 @@ class PluginCatalog {
   ///
   /// Validation happens before anything is written, so a bad manifest leaves the
   /// previous install untouched. A replacement is all-or-nothing (U-Versioning
-  /// B): the old code is either moved to `.trash` (when the user edited it) or
-  /// dropped, never half-replaced file by file, and `data/` never moves. [source]
-  /// is what `.install.json` records — `folder` for a picked directory, `zip`
-  /// for an unpacked archive.
+  /// B): the old code is either moved into the recycle bin (when the user edited
+  /// it) or dropped, never half-replaced file by file, and `data/` never moves.
+  /// [source] is what `.install.json` records — `folder` for a picked directory,
+  /// `zip` for an unpacked archive.
   Future<PluginManifest> install(
     Directory folder, {
     required String source,
@@ -234,7 +243,7 @@ class PluginCatalog {
   }
 
   /// The same install, reporting where a replaced copy went.
-  Future<({PluginManifest manifest, Directory? staged})> _installBuiltin(
+  Future<({PluginManifest manifest, RecycleEntry? staged})> _installBuiltin(
     String id, {
     String indexAsset = builtinIndexAsset,
     Future<ByteData> Function(String key)? load,
@@ -341,12 +350,20 @@ class PluginCatalog {
   /// This is the one place the all-or-nothing rule lives (U-Versioning B): a
   /// folder install and a bundled install both go through it, so neither can
   /// leave a file the new version dropped, and neither can take `data/` with it.
-  /// The user's own edits are moved to `.trash` rather than deleted.
+  /// The user's own edits are moved into the recycle bin rather than deleted.
   ///
-  /// Returns the `.trash` folder the previous copy was moved to, or null when
-  /// nothing had to be kept. The ownership decision is made here and nowhere
-  /// else, and the caller reports what it did.
-  Future<Directory?> _commitInstall(
+  /// **Fail closed.** A copy the package did not write is only replaced once it
+  /// is *in the bin*: a bin that refuses (no room, a lock, a read-only root) or
+  /// is not wired aborts the install with an error and leaves the folder alone.
+  /// Deleting it in place because the bin is unavailable is the one failure that
+  /// silently destroys code the consent card just promised to keep. The
+  /// in-place delete is reserved for the copy that has nothing of the user's in
+  /// it: the package's own, unmodified since it landed.
+  ///
+  /// Returns the bin entry the previous copy became, or null when nothing had to
+  /// be kept. The ownership decision is made here and nowhere else, and the
+  /// caller reports what it did.
+  Future<RecycleEntry?> _commitInstall(
     PluginManifest manifest,
     Directory staging, {
     required String source,
@@ -354,21 +371,42 @@ class PluginCatalog {
   }) async {
     final id = manifest.id;
     final target = _dir(id);
-    Directory? staged;
+    RecycleEntry? staged;
     if (await target.exists()) {
       // "Ours to delete" is a fact about the *previous* install, not about the
       // one being written: a copy the user imported from a folder records
       // itself as its own baseline, so hashing says "unmodified" and deleting
       // it would be silent data loss. Only a copy the package wrote, untouched
-      // since, can be replaced this way; everything else is staged into
-      // `.trash` first.
+      // since, can be replaced this way; everything else is staged into the
+      // recycle bin first.
       final previous = await PluginInstallRecord.read(target);
       final packageOwnsCopy = previous != null && previous.source == 'builtin';
       if (!packageOwnsCopy || await isModified(id)) {
-        staged = await _stageForUpdate(id);
-      } else {
-        await _deleteCodeFiles(target);
+        // The version being preserved is the *previous* one, which is what the
+        // folder's own manifest says — not the incoming manifest.
+        final live = await readPluginManifest(target);
+        staged = await _preserveCode(
+          target,
+          id: id,
+          name: live?.displayName() ?? id,
+          version: live?.version ?? previous?.version ?? '',
+          reason: RecycleReason.overwritten,
+        );
+        // Nothing came back *and* there was code to take: the bin refused, and
+        // the tree on disk is the user's. Stop before `_deleteCodeFiles`, and
+        // make the caller report why the update did not happen. A folder left
+        // with only `data/` is not that case — it has nothing to lose.
+        if (staged == null && await pluginFolderHasCode(target)) {
+          throw StateError(
+            'the installed copy of "$id" could not be moved into the recycle '
+            'bin, so the update was cancelled',
+          );
+        }
       }
+      // Whatever the bin kept, the old tree goes before the new one lands: a
+      // file the new version dropped must not survive as a surprise, and after
+      // this line the bin's copy is the only one that may.
+      await _deleteCodeFiles(target);
     }
     await _swapIn(id, staging, target);
     await _recordInstall(
@@ -543,81 +581,102 @@ class PluginCatalog {
   Future<PluginInstallRecord?> installRecord(String id) =>
       PluginInstallRecord.read(_dir(id));
 
-  /// Where a replaced folder goes: `<plugins>/.trash/<id>-<stamp>/`.
-  ///
-  /// Not the recycle bin service: that one stages typed bodies (a skill body, a
-  /// conversation) and a plugin folder is not one of its kinds yet. A folder the
-  /// user can rename back is the honest minimum, and it is visible in a listing
-  /// rather than buried.
   /// The stash the sync plane keeps beside a plugin's own files.
-  static const String supersededDirName = '.superseded';
+  static const String supersededDirName = pluginSupersededDirName;
 
-  /// How many replaced folders are kept per plugin. Each one is the whole
-  /// previous code tree, so this is a recovery window, not an archive.
-  static const int maxTrashRuns = 5;
-
-  Future<Directory?> _stageForUpdate(String id) async {
-    final dir = _dir(id);
-    if (!await dir.exists()) return null;
-    final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
-    final trash = Directory(p.join(directory.path, '.trash', '$id-$stamp'));
-    await trash.create(recursive: true);
-    // Code only: `data/` is the user's, and an update keeps it where it is. The
-    // sync stash is code-adjacent but is the only way back to a file a peer
-    // overwrote, so an update must not take it either.
-    await for (final entity in dir.list(followLinks: false)) {
-      final name = p.basename(entity.path);
-      if (name == dataDirName || name == supersededDirName) continue;
-      await entity.rename(p.join(trash.path, name));
+  /// Moves the code files of [folder] into the recycle bin, leaving `data/`, the
+  /// sync stash and the install record exactly where they are.
+  ///
+  /// The one call site shape behind every plugin staging: an update replacing a
+  /// copy the package did not write, the user's uninstall, and the retired
+  /// `.trash` runs being adopted. [reason] is the only thing that differs between
+  /// them, because what a restore may do depends on why the copy left.
+  Future<RecycleEntry?> _preserveCode(
+    Directory folder, {
+    required String id,
+    required String name,
+    required String version,
+    required RecycleReason reason,
+    Set<String> keepInPlace = pluginFolderKeepsInPlace,
+    RecycleOrigin origin = RecycleOrigin.local,
+  }) async {
+    final bin = recycle;
+    if (bin == null) return null;
+    try {
+      return await bin.stagePluginFolder(
+        pluginId: id,
+        name: name,
+        version: version,
+        source: folder,
+        origin: origin,
+        reason: reason,
+        keepInPlace: keepInPlace,
+      );
+    } catch (error) {
+      debugPrint('plugin update: staging $id in the bin failed: $error');
+      return null;
     }
-    await _pruneTrash(id);
-    return trash;
   }
 
-  /// Keeps the newest [maxTrashRuns] folders this file staged for [id].
+  /// Adopts what a device still holds in the retired `<plugins>/.trash/` into
+  /// the recycle bin, once, on the next scan.
   ///
-  /// Every install over a copy the package did not write lands here, so without
-  /// a bound a folder imported twice a day keeps every tree it ever replaced.
-  /// It is a recovery window, not an archive — the same rule the sync stash
-  /// follows. Only entries named `<id>-<stamp>` are candidates: another plugin's
-  /// stash, and anything else a user put in `.trash/`, are not this method's.
-  Future<void> _pruneTrash(String id) async {
-    final root = Directory(p.join(directory.path, '.trash'));
-    if (!await root.exists()) return;
-    final runs = <Directory>[];
-    for (final entity in await root.list(followLinks: false).toList()) {
-      if (entity is! Directory) continue;
-      if (!p.basename(entity.path).startsWith('$id-')) continue;
-      runs.add(entity);
-    }
-    if (runs.length <= maxTrashRuns) return;
-    // By the filesystem's own clock: the name's fractional digits are 3 or 6
-    // depending on whether the microsecond happened to be zero, so two runs in
-    // one millisecond do not sort by name.
-    runs.sort((a, b) {
-      final at = a.statSync().modified;
-      final bt = b.statSync().modified;
-      final byTime = at.compareTo(bt);
-      return byTime != 0
-          ? byTime
-          : p.basename(a.path).compareTo(p.basename(b.path));
-    });
-    for (final run in runs.take(runs.length - maxTrashRuns)) {
-      try {
-        await run.delete(recursive: true);
-      } catch (error) {
-        debugPrint('plugin update: could not prune ${run.path}: $error');
+  /// The directory is gone from this build: an update over a copy the package did
+  /// not write now lands in the bin, with the bin's retention (90 days, 256 MB,
+  /// 1000 entries) instead of the old five-run window. A run that still has a
+  /// readable `plugin.json` becomes one bin entry — the id comes from the
+  /// manifest, never from the `<id>-<stamp>` name, which is exactly the guess
+  /// that let `cpl-a` claim `cpl-a-b`'s runs — and a run without one is removed,
+  /// because nothing in it can be restored. The directory goes when it is empty;
+  /// a run the bin refused is left for the next scan rather than deleted.
+  Future<void> _adoptTrashIntoBin() async {
+    final trash = Directory(p.join(directory.path, '.trash'));
+    if (!await trash.exists()) return;
+    try {
+      final runs = await trash.list(followLinks: false).toList();
+      for (final run in runs) {
+        try {
+          if (run is Directory) {
+            final manifest = await readPluginManifest(run);
+            if (manifest != null) {
+              final staged = await _preserveCode(
+                run,
+                id: manifest.id,
+                name: manifest.displayName(),
+                version: manifest.version,
+                reason: RecycleReason.overwritten,
+                // The whole run: a trash run holds code, never `data/`.
+                keepInPlace: const <String>{},
+              );
+              // The bin refused: keep the bytes for the next scan rather than
+              // deleting the only copy the old build kept.
+              if (staged == null) continue;
+            }
+          }
+          // A run the bin took has already moved; a run with no readable
+          // manifest had nothing to restore. Either way, what is left goes.
+          if (await run.exists()) await run.delete(recursive: true);
+        } catch (error) {
+          debugPrint('plugin update: adopting ${run.path} failed: $error');
+        }
       }
+      if ((await trash.list(followLinks: false).toList()).isEmpty) {
+        await trash.delete(recursive: true);
+      }
+    } catch (error) {
+      // A directory already gone, or one entry this process cannot move: the
+      // next scan retries, and a failure here never blocks the plugin list.
+      debugPrint('plugin update: adopting the old trash folder failed: $error');
     }
   }
 
   /// Installs [id], replacing whatever is there and keeping `data/`.
   ///
-  /// Returns the folder the previous copy was moved to, or null when that copy
-  /// was the package's own and untouched (nothing had to be kept). An update
-  /// never merges: a new version's files are the whole program, and half of one
-  /// is not a program (U-Versioning B).
-  Future<Directory?> updateBuiltin(String id) async {
+  /// Returns the bin entry the previous copy became, or null when that copy was
+  /// the package's own and untouched (nothing had to be kept). An update never
+  /// merges: a new version's files are the whole program, and half of one is not
+  /// a program (U-Versioning B).
+  Future<RecycleEntry?> updateBuiltin(String id) async {
     // `installBuiltin` replaces the code through the same all-or-nothing path a
     // folder import uses; a file the old version left behind cannot survive.
     // Whether the previous copy may be deleted is decided there, once — this
@@ -629,15 +688,24 @@ class PluginCatalog {
   Future<void> remove(String id, {bool keepData = true}) async {
     final dir = _dir(id);
     if (!await dir.exists()) return;
+    // The code goes into the bin first, so an uninstall is reversible: the
+    // folder's `data/` stays where it is either way, and the entry carries the
+    // record row so a restore puts both halves back.
+    final live = await readPluginManifest(dir);
+    await _preserveCode(
+      dir,
+      id: id,
+      name: live?.displayName() ?? id,
+      version: live?.version ?? '',
+      reason: RecycleReason.deleted,
+    );
     if (!keepData) {
       await dir.delete(recursive: true);
       return;
     }
-    await for (final entity in dir.list(followLinks: false)) {
-      final name = p.basename(entity.path);
-      if (name == dataDirName) continue;
-      await entity.delete(recursive: true);
-    }
+    // The same code-only removal a peer's row deletion runs, so the two endings
+    // of an uninstall cannot disagree about what "keeping the data" leaves.
+    await deletePluginCode(dir);
   }
 
   /// True when the plugin left data behind after being removed.

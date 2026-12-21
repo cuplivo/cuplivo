@@ -18,6 +18,7 @@ import 'sync_models.dart';
 import 'sync_file_plane.dart';
 import 'sync_file_root_sources.dart';
 import '../plugins/plugin_directory_sync.dart';
+import '../plugins/plugin_folder_policy.dart';
 
 /// Everything sync needs from the stores, in one place: manifest building,
 /// subtree and business-row reading, transactional apply, and the reload tail
@@ -770,10 +771,35 @@ class SyncDataPlane {
               origin: RecycleOrigin.remote,
               reason: RecycleReason.deleted,
             );
+      // A plugin folder is the same shape one kind over: the record goes with
+      // the code, or this device reinstalls a plugin it never asked to keep.
+      // Without this branch the row went and the folder stayed, and the next
+      // `catalog.scan()` put the plugin — and its row — straight back.
+      final pluginFolder = kindWire == pluginWire
+          ? pluginDirectories?.folderOf(id)
+          : null;
+      final pluginManifest = pluginFolder == null
+          ? null
+          : await readPluginManifest(pluginFolder);
+      final preservedFolder = pluginFolder == null
+          ? null
+          : await recycle?.stagePluginFolder(
+              pluginId: id,
+              // The folder's own manifest names it and says which version the
+              // code is; the record row is device-local bookkeeping, not that.
+              name: pluginManifest?.displayName() ?? id,
+              version: pluginManifest?.version ?? '',
+              source: pluginFolder,
+              origin: RecycleOrigin.remote,
+              reason: RecycleReason.deleted,
+              keepInPlace: pluginFolderKeepsInPlace,
+            );
+      final carriesRow = kindWire == skillWire || kindWire == pluginWire;
+      final preserved = kindWire == skillWire ? preservedBody : preservedFolder;
       final removed = await businessRepository.syncDeleteEntity(
         kindWire,
         id,
-        stageRow: preservedBody == null,
+        stageRow: !carriesRow || preserved == null,
       );
       if (!removed) return const BusinessRowDeleteOutcome(removed: false);
       if (kindWire == skillWire) {
@@ -782,6 +808,22 @@ class SyncDataPlane {
         // resurrects what was just deleted as a fresh import.
         if (preservedBody == null) {
           await skillDirectories?.deleteDirectory(id);
+        }
+      } else if (kindWire == pluginWire) {
+        // The code has gone into the bin (or, when the bin refused, is dropped):
+        // what stays is the plugin's own `data/`, exactly as a local uninstall
+        // with "keep data" leaves it. Deleting the whole folder here would
+        // destroy data the bin never promised to carry — the entry holds code
+        // only — so the undo would restore a plugin whose user data vanished.
+        if (pluginFolder != null) {
+          try {
+            await deletePluginCode(pluginFolder);
+          } catch (error) {
+            // A folder another process is holding must not abort the session:
+            // the row is already gone, and the next scan is what notices a
+            // folder that outlived it.
+            debugPrint('sync: could not remove the code of plugin $id: $error');
+          }
         }
       } else if (managesFolder) {
         final content = filePlane(SyncFileRootKind.workspace);

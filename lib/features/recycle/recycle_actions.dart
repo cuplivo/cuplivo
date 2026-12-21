@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/chat/chat_service.dart';
+import '../../core/services/plugins/plugin_folder_policy.dart';
+import '../../core/services/plugins/plugin_summary.dart';
 import '../../core/services/recycle/recycle_service.dart';
 import '../../core/services/business_state_reloader.dart';
 import '../../core/services/skills/skills_service.dart';
+import '../../features/plugins/providers/plugin_provider.dart';
+import '../../features/plugins/widgets/plugin_consent_card.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/snackbar.dart';
 
@@ -30,7 +34,7 @@ Future<RecycleRestoreOutcome> restoreRecycleEntry(
   required RecycleService service,
   required RecycleEntry entry,
 }) async {
-  final outcome = await _restoreOne(service, entry);
+  final outcome = await _restoreWithPluginConsent(context, service, entry);
   if (outcome == RecycleRestoreOutcome.restored && context.mounted) {
     await _refreshAfterRestore(context, _RefreshTargets()..add(entry));
   }
@@ -45,6 +49,44 @@ Future<RecycleRestoreOutcome> restoreRecycleEntry(
         : NotificationType.warning,
   );
   return outcome;
+}
+
+/// Restores one entry, asking first for the one kind that needs an answer.
+///
+/// A plugin folder is code: putting it back installs a program that runs with
+/// the capabilities its `plugin.json` declares, so the consent card is shown
+/// *before* the service is asked to move anything. A declined card returns
+/// [`RecycleRestoreOutcome.consentRequired`] and leaves the entry, the bin and
+/// the plugins folder exactly as they were — never an unreviewed, enabled
+/// plugin. Every other kind is restored directly.
+Future<RecycleRestoreOutcome> _restoreWithPluginConsent(
+  BuildContext context,
+  RecycleService service,
+  RecycleEntry entry,
+) async {
+  if (entry.type != RecycleEntryType.pluginFolder) {
+    return _restoreOne(service, entry);
+  }
+  final body = await service.bodyDirectory(entry);
+  final manifest = body == null ? null : await readPluginManifest(body);
+  if (!context.mounted) return RecycleRestoreOutcome.failed;
+  if (manifest == null) {
+    // No readable manifest means no capability list to show, so there is nothing
+    // the user could consent to. The entry stays in the bin.
+    return RecycleRestoreOutcome.unreadable;
+  }
+  final agreed = await showPluginConsent(
+    context,
+    summary: PluginSummary.fromManifest(
+      manifest,
+      folder: body!,
+      locale: Localizations.localeOf(context).toLanguageTag(),
+    ),
+    capabilities: manifest.capabilities.toList(),
+    modelRoles: manifest.modelRoles,
+  );
+  if (!agreed) return RecycleRestoreOutcome.consentRequired;
+  return _restoreOne(service, entry, pluginConsent: true);
 }
 
 /// Restores a whole deletion event as one act: one refresh, one report.
@@ -76,6 +118,9 @@ Future<({int restored, int skipped, int failed})> restoreRecycleGroup(
       return y.deletedAt.compareTo(x.deletedAt);
     });
   for (final entry in ordered) {
+    // A plugin folder in a group cannot happen — only a conversation cascade
+    // stamps one — and if it ever did, restoring it without the consent card is
+    // exactly what must not happen. `consentRequired` counts as not restored.
     final outcome = await _restoreOne(service, entry);
     if (outcome == RecycleRestoreOutcome.restored) {
       restored++;
@@ -118,10 +163,11 @@ Future<({int restored, int skipped, int failed})> restoreRecycleGroup(
 /// untouched so the user can retry it.
 Future<RecycleRestoreOutcome> _restoreOne(
   RecycleService service,
-  RecycleEntry entry,
-) async {
+  RecycleEntry entry, {
+  bool pluginConsent = false,
+}) async {
   try {
-    return await service.restore(entry);
+    return await service.restore(entry, pluginConsent: pluginConsent);
   } catch (error) {
     debugPrint('recycle: restoring ${entry.id} failed: $error');
     return RecycleRestoreOutcome.failed;
@@ -226,6 +272,8 @@ String _outcomeMessage(RecycleRestoreOutcome outcome, AppLocalizations l10n) =>
       RecycleRestoreOutcome.conversationGone =>
         l10n.recycleBinRestoreNoConversation,
       RecycleRestoreOutcome.unsupported => l10n.recycleBinRestoreUnsupported,
+      RecycleRestoreOutcome.consentRequired =>
+        l10n.recycleBinRestorePluginConsent,
       RecycleRestoreOutcome.failed => l10n.recycleBinRestoreFailed,
     };
 
@@ -242,6 +290,10 @@ class _RefreshTargets {
   /// restored skill stays invisible until that list is rebuilt.
   bool skills = false;
 
+  /// Whether a plugin folder came back. The plugin list is read from disk too,
+  /// and a restored plugin is invisible — and not running — until it refreshes.
+  bool plugins = false;
+
   void add(RecycleEntry entry) {
     switch (entry.type) {
       case RecycleEntryType.conversation:
@@ -254,6 +306,10 @@ class _RefreshTargets {
         // skills list enumerates.
         business = true;
         skills = true;
+      case RecycleEntryType.pluginFolder:
+        // The code and the record row are both back; the plugin list has to be
+        // re-read before the restored plugin appears or starts.
+        plugins = true;
       case RecycleEntryType.workspaceFile:
       case RecycleEntryType.sessionOutput:
         // A file on disk: nothing to reload, and the bin's list is what shows it.
@@ -279,6 +335,7 @@ Future<void> _refreshAfterRestore(
       ? _maybe<BusinessStateReloader>(context)
       : null;
   final skills = targets.skills ? _maybe<SkillsService>(context) : null;
+  final plugins = targets.plugins ? _maybe<PluginProvider>(context) : null;
   try {
     // A restored conversation comes back with the draft its delete took, and the
     // delete fenced that id against the store for good: without taking it back
@@ -297,6 +354,7 @@ Future<void> _refreshAfterRestore(
     // After the row is back: the rescan reads the directory *and* the row, and
     // it is what rebuilds the list the skills pane and the composer read.
     if (skills != null) await skills.rescan();
+    if (plugins != null) await plugins.refresh();
   } catch (error) {
     // A provider that cannot reload must not make a completed restore look like
     // a failure; the rows are back and the next load picks them up.

@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.5.0] - 2026-12-21
+
+> ⚠️ Upgrading from v5? You need to **pair again**.
+> **Plugins are experimental**: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.
+
+### Added
+
+- **Redraft an installed plugin**: the installed copy is cloned into a temporary draft you can edit without a new approval per edit, and only the final overwrite install asks once (#1178 by @cup113)
+
+### Changed
+
+- **Plugin pages are re-rendered through the built-in browser**: each page owns its engine, which removes the flash and the wrong stacking order (#1174 by @cup113)
+
+### Fixed
+
+- **Device names in LAN sync**: Android no longer announces itself as `localhost`, it reports a meaningful device name (#1180 by @cup113)
+- **Plugin UI**: the detail page shows the full description, and the phone sidebar gained a plugin shortcut (#1175 by @cup113)
+- **No plugin tool-card height jumps when switching conversations**: the card only expands while its call is active (#1177 by @cup113)
+- An assistant can no longer open several side-panel tools at once (#1176 by @cup113)
+- A replaced plugin folder is moved to the recycle bin (#1179 by @cup113)
+
 ## [6.4.0] - 2026-12-19
 
 > ⚠️⚠️ Upgrading from v5.x? You need to **pair again**.

@@ -168,23 +168,6 @@ class PluginDirectorySync {
     return merged;
   }
 
-  /// Removes a plugin's folder after its record has left this device.
-  ///
-  /// A peer's row deletion is an uninstall here, and a folder that outlived its
-  /// row is one the next `refresh` publishes again — the plugin would come back
-  /// from a folder the bin was never asked to keep. A folder that is already
-  /// gone is the state this call wants, so it is not an error.
-  Future<void> deleteFolder(String pluginId) async {
-    final folder = _pluginDir(pluginId);
-    try {
-      if (await folder.exists()) await folder.delete(recursive: true);
-    } on PathNotFoundException {
-      // Gone between the check and the delete: already the end state.
-    } catch (error) {
-      debugPrint('plugin sync: could not delete ${folder.path}: $error');
-    }
-  }
-
   /// Which of two versions of the same file wins.
   ///
   /// The newer mtime wins. An exact tie — two writes inside the same second,

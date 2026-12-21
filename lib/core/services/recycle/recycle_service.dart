@@ -14,6 +14,7 @@ import '../../database/conversation_owned_kinds.dart';
 import '../../database/schema_columns.dart';
 import '../../../utils/app_directories.dart';
 import '../../../utils/workspace_paths.dart';
+import '../plugins/plugin_install_record.dart';
 import '../plugins/plugin_folder_policy.dart';
 import '../skills/skill_body_policy.dart';
 import '../sync/sync_family_registry.dart';
@@ -854,12 +855,19 @@ final class RecycleService {
         ),
       };
       if (outcome == RecycleRestoreOutcome.restored) {
-        await _store.purgeKey(
-          entry.type,
-          entry.key,
-          kindWire: entry.kindWire,
-          exceptId: keepEntryId,
-        );
+        if (entry.type == RecycleEntryType.pluginFolder) {
+          // One plugin entry is one code tree, and two entries for one id are
+          // two different versions — a sibling is not a second copy of this
+          // record. Retire the entry that was restored, and nothing else.
+          await _store.purge(entry);
+        } else {
+          await _store.purgeKey(
+            entry.type,
+            entry.key,
+            kindWire: entry.kindWire,
+            exceptId: keepEntryId,
+          );
+        }
       }
       return outcome;
     } catch (error, stack) {
@@ -1511,6 +1519,13 @@ final class RecycleService {
       debugPrint('recycle: restoring plugin ${entry.key} failed: $error');
       return _not(RecycleRestoreOutcome.failed);
     }
+    // The install record describes the installation that is here now. Leaving
+    // the displaced version's record behind made `installedVersion` name the
+    // version that just left and `isModified` report an edit nobody made, so
+    // this writes one from the manifest that was put back. The source is
+    // `restored`, never `builtin`: a later update must stage this copy into the
+    // bin rather than delete it in place as the package's own.
+    await _recordRestoredPlugin(target, fallbackVersion: entry.pluginVersion);
     final tables = await _store.readTables(entry);
     final row = tables == null
         ? null
@@ -1533,6 +1548,37 @@ final class RecycleService {
     // evict the very entry being restored.
     await _sweepWhenSettled();
     return (outcome: RecycleRestoreOutcome.restored, keepEntryId: keepEntryId);
+  }
+
+  /// Writes the install record that belongs to the folder now at [target].
+  ///
+  /// Best effort by the same contract every other bin write follows: the folder
+  /// is already back, and a record that could not be written is a stale label,
+  /// not a failed restore — the next install rewrites it.
+  static Future<void> _recordRestoredPlugin(
+    Directory target, {
+    String? fallbackVersion,
+  }) async {
+    try {
+      final manifest = await readPluginManifest(target);
+      final version = manifest?.version ?? fallbackVersion ?? '';
+      if (version.trim().isEmpty) return;
+      final hash = await PluginInstallRecord.codeHashOf(target);
+      if (hash == null) return;
+      await PluginInstallRecord.write(
+        target,
+        PluginInstallRecord(
+          source: 'restored',
+          version: version,
+          installedAt: DateTime.now().toUtc(),
+          codeHash: hash,
+        ),
+      );
+    } catch (error) {
+      debugPrint(
+        'recycle: writing ${target.path}/.install.json failed: $error',
+      );
+    }
   }
 
   /// Removes whatever occupies [path] before a restored child is moved onto it,

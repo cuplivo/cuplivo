@@ -810,10 +810,21 @@ class SyncDataPlane {
           await skillDirectories?.deleteDirectory(id);
         }
       } else if (kindWire == pluginWire) {
-        // With the code in the bin this removes the leftover `data/` and install
-        // record; with the bin refusing it this is the fallback the skill branch
-        // above describes — either way a folder whose row is gone cannot stay.
-        await pluginDirectories?.deleteFolder(id);
+        // The code has gone into the bin (or, when the bin refused, is dropped):
+        // what stays is the plugin's own `data/`, exactly as a local uninstall
+        // with "keep data" leaves it. Deleting the whole folder here would
+        // destroy data the bin never promised to carry — the entry holds code
+        // only — so the undo would restore a plugin whose user data vanished.
+        if (pluginFolder != null) {
+          try {
+            await deletePluginCode(pluginFolder);
+          } catch (error) {
+            // A folder another process is holding must not abort the session:
+            // the row is already gone, and the next scan is what notices a
+            // folder that outlived it.
+            debugPrint('sync: could not remove the code of plugin $id: $error');
+          }
+        }
       } else if (managesFolder) {
         final content = filePlane(SyncFileRootKind.workspace);
         final off =

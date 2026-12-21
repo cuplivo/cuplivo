@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:io';
 
+import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
@@ -38,22 +41,56 @@ Future<void> writePlugin(
   }
 }
 
+/// A catalog over [root] wired to a temporary bin, which is what the app always
+/// has: an update over a copy the package did not write needs somewhere to keep
+/// that copy.
+Future<PluginCatalog> catalogWithBin(Directory root) async {
+  final database = AppDatabase(NativeDatabase.memory());
+  addTearDown(database.close);
+  final bin = await Directory.systemTemp.createTemp('catalog_bin_');
+  addTearDown(() async {
+    if (await bin.exists()) await bin.delete(recursive: true);
+  });
+  return PluginCatalog(
+    directory: root,
+    recycle: RecycleService(
+      database,
+      store: RecycleStore(directory: () async => bin),
+      pluginsRoot: () async => root,
+    ),
+  );
+}
+
 void main() {
   // rootBundle needs the binding; the sample-install test reads assets.
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory temp;
   late Directory plugins;
+  late Directory bin;
+  late AppDatabase database;
+  late RecycleService recycle;
   late PluginCatalog catalog;
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('catalog_test');
     plugins = Directory(p.join(temp.path, 'plugins'));
+    bin = Directory(p.join(temp.path, 'bin'));
     await plugins.create(recursive: true);
-    catalog = PluginCatalog(directory: plugins);
+    database = AppDatabase(NativeDatabase.memory());
+    // The catalog runs with the bin the app always wires: an update over a copy
+    // the package did not write keeps that copy, and fails closed when it
+    // cannot.
+    recycle = RecycleService(
+      database,
+      store: RecycleStore(directory: () async => bin),
+      pluginsRoot: () async => plugins,
+    );
+    catalog = PluginCatalog(directory: plugins, recycle: recycle);
   });
 
   tearDown(() async {
+    await database.close();
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
@@ -323,7 +360,7 @@ void main() {
     addTearDown(() async {
       if (await root.exists()) await root.delete(recursive: true);
     });
-    final catalog = PluginCatalog(directory: root);
+    final catalog = await catalogWithBin(root);
     final source = await Directory.systemTemp.createTemp('catalog_src');
     addTearDown(() async {
       if (await source.exists()) await source.delete(recursive: true);
@@ -378,11 +415,11 @@ void main() {
     expect(await data.readAsString(), '[]');
   });
 
-  test('an edited copy is replaced, and nothing of it stays behind', () async {
-    // No bin is wired here, which is the catalog's fallback: the old copy is
-    // dropped rather than half-merged into the new one. Where it is preserved
-    // instead — the recycle bin, one entry, `data/` left in place — is
-    // `plugin_folder_recycle_test.dart`'s subject, because it needs a store.
+  test('an edited copy is replaced and kept in the bin', () async {
+    // Where the copy lands, entry shape included, is
+    // `plugin_folder_recycle_test.dart`'s subject; what this pins is the
+    // catalog's own promise: the old tree is not half-merged into the new one,
+    // and the sync stash beside it is not taken with it.
     final first = Directory(p.join(temp.path, 'edited'));
     await writePlugin(temp, 'edited');
     await catalog.install(first, source: 'folder');
@@ -413,6 +450,16 @@ void main() {
       await Directory(p.join(plugins.path, '.trash')).exists(),
       isFalse,
       reason: 'the retired stash is never created again',
+    );
+    final entries = await recycle.list();
+    expect(entries, hasLength(1));
+    expect(entries.single.type, RecycleEntryType.pluginFolder);
+    expect(entries.single.key, 'edited');
+    final body = await recycle.bodyDirectory(entries.single);
+    expect(
+      await File(p.join(body!.path, 'main.js')).readAsString(),
+      '-- mine',
+      reason: 'the user\'s bytes are in the bin, byte for byte',
     );
   });
 

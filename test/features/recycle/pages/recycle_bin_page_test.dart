@@ -269,8 +269,9 @@ void main() {
   Future<void> stagePluginFolder(
     WidgetTester tester,
     String id,
-    String name,
-  ) async {
+    String name, {
+    String version = '1.0.0',
+  }) async {
     await tester.runAsync(() async {
       final folder = Directory(p.join(binRoot.parent.path, 'plugins', id));
       await folder.create(recursive: true);
@@ -279,7 +280,7 @@ void main() {
       await store.stagePluginFolder(
         pluginId: id,
         name: name,
-        version: '1.0.0',
+        version: version,
         source: folder,
         origin: RecycleOrigin.local,
         reason: RecycleReason.deleted,
@@ -314,6 +315,33 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('My plugin'), findsOneWidget);
+  });
+
+  testWidgets('a plugin entry shows the version it staged', (tester) async {
+    await stagePluginFolder(tester, 'cpl-a', 'Versioned plugin');
+
+    await pumpPage(tester);
+    await pumpUntilFound(tester, find.text('Versioned plugin'));
+    await tester.tap(find.text('Versioned plugin'));
+    await pumpUntilFound(tester, find.text('Contents'));
+
+    expect(find.text('Version'), findsOneWidget);
+    expect(find.text('1.0.0'), findsOneWidget);
+  });
+
+  testWidgets('a plugin entry with no version draws no Version row', (
+    tester,
+  ) async {
+    // An unreadable manifest leaves the version unknown; the detail page must
+    // not draw a label with nothing after it.
+    await stagePluginFolder(tester, 'cpl-b', 'Unversioned plugin', version: '');
+
+    await pumpPage(tester);
+    await pumpUntilFound(tester, find.text('Unversioned plugin'));
+    await tester.tap(find.text('Unversioned plugin'));
+    await pumpUntilFound(tester, find.text('Contents'));
+
+    expect(find.text('Version'), findsNothing);
   });
 
   testWidgets('each tab shows one kind, and settings keep assistants out', (

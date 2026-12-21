@@ -211,7 +211,9 @@ class RecycleEntry {
   ///
   /// The id is [key] and the display name is [title]; this is the third fact a
   /// restored folder would otherwise have to be guessed at, and a folder put back
-  /// without it would read as "installed at some unknown version".
+  /// without it would read as "installed at some unknown version". Null when the
+  /// staged manifest carried no usable version — an empty string is not a
+  /// version, and a label with nothing beside it is worse than no label.
   final String? pluginVersion;
 
   /// The deletion event this entry belongs to, when it was not the only row the
@@ -261,9 +263,10 @@ class RecycleEntry {
           : null,
       mtimeMs: decoded['mtimeMs'] is int ? decoded['mtimeMs'] as int : null,
       group: RecycleGroup.fromJson(decoded['group']),
-      pluginVersion: decoded['pluginVersion'] is String
-          ? decoded['pluginVersion'] as String
-          : null,
+      pluginVersion: switch (decoded['pluginVersion']) {
+        final String version when version.trim().isNotEmpty => version,
+        _ => null,
+      },
     );
   }
 }
@@ -700,6 +703,9 @@ class RecycleStore {
     final id = _entryId(deletedAt);
     final sizeBytes = _stagedBytes(source, keepInPlace);
     final title = name.trim().isEmpty ? pluginId : name;
+    // An unreadable manifest leaves the version unknown, and an empty string is
+    // not a version: it would render as a label with nothing after it.
+    final recordedVersion = version.trim().isEmpty ? null : version;
     final String entryJson;
     try {
       entryJson = jsonEncode(
@@ -715,7 +721,7 @@ class RecycleStore {
           deletedAt: deletedAt,
           sizeBytes: sizeBytes,
           tables: tables,
-          pluginVersion: version,
+          pluginVersion: recordedVersion,
         ),
       );
     } catch (error) {
@@ -742,7 +748,7 @@ class RecycleStore {
       kindWire: null,
       deletedAt: deletedAt,
       sizeBytes: sizeBytes,
-      pluginVersion: version,
+      pluginVersion: recordedVersion,
     );
   }
 
@@ -759,14 +765,21 @@ class RecycleStore {
   /// copies. `kindWire` is the discriminator the restore itself already uses to
   /// pick the row it writes.
   ///
+  /// A plugin folder is the one type that does not collapse at all: two entries
+  /// for one id are two *different code trees* (1.0 and 2.0 replaced in turn),
+  /// not two copies of one record, and the entry's id is already unique per
+  /// staged tree. Collapsing them would hide every version but the newest and
+  /// make restoring the visible one destroy the others' only bytes.
+  ///
   /// Unreadable directories are left for [evict] to reclaim, so listing stays
   /// read-only.
   Future<List<RecycleEntry>> list() async {
     final scan = await _scan();
     final newest = <String, RecycleEntry>{};
     for (final entry in scan.entries) {
-      final dedupeKey =
-          '${entry.type.wire}\u0000${entry.key}\u0000${entry.kindWire ?? ''}';
+      final dedupeKey = entry.type == RecycleEntryType.pluginFolder
+          ? '${entry.type.wire}\u0000${entry.id}'
+          : '${entry.type.wire}\u0000${entry.key}\u0000${entry.kindWire ?? ''}';
       final existing = newest[dedupeKey];
       if (existing == null || entry.deletedAt.isAfter(existing.deletedAt)) {
         newest[dedupeKey] = entry;
@@ -841,6 +854,10 @@ class RecycleStore {
   /// a purge that matched on (type, key) alone would delete the staged copies of
   /// the documents the restore did not touch. A kind-less entry (a conversation, a
   /// skill body) passes the null its own entries carry.
+  ///
+  /// A plugin folder never comes through here: its entries do not share a record
+  /// (each is one code tree), and a restore retires the one entry it restored
+  /// with [purge] instead.
   ///
   /// [exceptId] keeps one entry: a restore that replaced a live row stages the
   /// version it displaced, and that entry is the *result* of the restore rather

@@ -5,9 +5,12 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:drift/native.dart';
 
 /// A bundled sample whose author edited it without bumping the version.
 ///
@@ -60,6 +63,31 @@ void main() {
     throw StateError('no bundled asset $key');
   }
 
+  /// A catalog wired to a temporary bin, which is what the app always has. An
+  /// update over a copy the package did not write needs it: with no bin there is
+  /// nowhere to keep the user's bytes, and the install now fails closed instead
+  /// of deleting them.
+  Future<PluginCatalog> catalogWithBin(
+    Directory root, {
+    Future<ByteData> Function(String key)? assets,
+  }) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final bin = await Directory.systemTemp.createTemp('plugin_update_bin_');
+    addTearDown(() async {
+      if (await bin.exists()) await bin.delete(recursive: true);
+    });
+    return PluginCatalog(
+      directory: root,
+      assets: assets,
+      recycle: RecycleService(
+        database,
+        store: RecycleStore(directory: () async => bin),
+        pluginsRoot: () async => root,
+      ),
+    );
+  }
+
   test('an edit under the same version still reads as an update', () async {
     final root = await Directory.systemTemp.createTemp(
       'plugin_builtin_update_',
@@ -67,7 +95,7 @@ void main() {
     addTearDown(() async {
       if (await root.exists()) await root.delete(recursive: true);
     });
-    final catalog = PluginCatalog(directory: root);
+    final catalog = await catalogWithBin(root);
     final provider = PluginProvider(
       directoryLoader: () async => root,
       assets: packaged,

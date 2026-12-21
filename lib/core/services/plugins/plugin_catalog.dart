@@ -352,6 +352,14 @@ class PluginCatalog {
   /// leave a file the new version dropped, and neither can take `data/` with it.
   /// The user's own edits are moved into the recycle bin rather than deleted.
   ///
+  /// **Fail closed.** A copy the package did not write is only replaced once it
+  /// is *in the bin*: a bin that refuses (no room, a lock, a read-only root) or
+  /// is not wired aborts the install with an error and leaves the folder alone.
+  /// Deleting it in place because the bin is unavailable is the one failure that
+  /// silently destroys code the consent card just promised to keep. The
+  /// in-place delete is reserved for the copy that has nothing of the user's in
+  /// it: the package's own, unmodified since it landed.
+  ///
   /// Returns the bin entry the previous copy became, or null when nothing had to
   /// be kept. The ownership decision is made here and nowhere else, and the
   /// caller reports what it did.
@@ -384,6 +392,16 @@ class PluginCatalog {
           version: live?.version ?? previous?.version ?? '',
           reason: RecycleReason.overwritten,
         );
+        // Nothing came back *and* there was code to take: the bin refused, and
+        // the tree on disk is the user's. Stop before `_deleteCodeFiles`, and
+        // make the caller report why the update did not happen. A folder left
+        // with only `data/` is not that case — it has nothing to lose.
+        if (staged == null && await pluginFolderHasCode(target)) {
+          throw StateError(
+            'the installed copy of "$id" could not be moved into the recycle '
+            'bin, so the update was cancelled',
+          );
+        }
       }
       // Whatever the bin kept, the old tree goes before the new one lands: a
       // file the new version dropped must not survive as a surprise, and after
@@ -676,11 +694,9 @@ class PluginCatalog {
       await dir.delete(recursive: true);
       return;
     }
-    await for (final entity in dir.list(followLinks: false)) {
-      final name = p.basename(entity.path);
-      if (name == dataDirName) continue;
-      await entity.delete(recursive: true);
-    }
+    // The same code-only removal a peer's row deletion runs, so the two endings
+    // of an uninstall cannot disagree about what "keeping the data" leaves.
+    await deletePluginCode(dir);
   }
 
   /// True when the plugin left data behind after being removed.

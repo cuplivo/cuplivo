@@ -308,6 +308,11 @@ void main() {
         'var v = 1;',
         reason: 'the update is undone',
       );
+      // The record has to describe the code that is here now, not the version
+      // that just left: otherwise the catalog reports 2.0.0 over 1.0.0 and a
+      // "modified" flag nobody earned.
+      expect(await catalog.installedVersion('cpl-a'), '1.0.0');
+      expect(await catalog.isModified('cpl-a'), isFalse);
       final displaced = (await recycle.list()).single;
       expect(displaced.key, 'cpl-a');
       expect(displaced.pluginVersion, '2.0.0');
@@ -317,8 +322,104 @@ void main() {
         'var v = 2;',
         reason: 'the version the restore displaced went to the bin first',
       );
+
+      // And the displaced copy gets the same treatment when it comes back.
+      expect(
+        await recycle.restore(displaced, pluginConsent: true),
+        RecycleRestoreOutcome.restored,
+      );
+      expect(await live('cpl-a', 'main.js').readAsString(), 'var v = 2;');
+      expect(await catalog.installedVersion('cpl-a'), '2.0.0');
+      expect(await catalog.isModified('cpl-a'), isFalse);
     },
   );
+
+  test('three staged versions are three restorable entries', () async {
+    // A plugin's staged folders are different trees, not copies of one record:
+    // 1.0, 2.0 and 3.0 replaced in turn are three versions, and collapsing them
+    // would hide two and then purge their bytes when the visible one was
+    // restored.
+    for (final version in ['1.0.0', '2.0.0', '3.0.0']) {
+      await install(
+        'cpl-a',
+        version: version,
+        code: 'var v = ${version.split('.').first};',
+      );
+    }
+    await publishRow('cpl-a');
+    await catalog.remove('cpl-a');
+    await entities.delete(BusinessEntityKind.plugin.extensionKind!, 'cpl-a');
+
+    final listed = await recycle.list();
+    expect(listed, hasLength(3));
+    expect(
+      listed.map((entry) => entry.pluginVersion),
+      unorderedEquals(<String>['1.0.0', '2.0.0', '3.0.0']),
+    );
+    for (final entry in listed) {
+      final body = await recycle.bodyDirectory(entry);
+      expect(body, isNotNull, reason: entry.pluginVersion);
+      expect(
+        await File(p.join(body!.path, 'main.js')).readAsString(),
+        'var v = ${entry.pluginVersion!.split('.').first};',
+      );
+    }
+
+    final oldest = listed.firstWhere((entry) => entry.pluginVersion == '1.0.0');
+    expect(
+      await recycle.restore(oldest, pluginConsent: true),
+      RecycleRestoreOutcome.restored,
+    );
+    expect(await live('cpl-a', 'main.js').readAsString(), 'var v = 1;');
+
+    final left = await recycle.list();
+    expect(left, hasLength(2), reason: 'the sibling versions are not purged');
+    expect(
+      left.map((entry) => entry.pluginVersion),
+      unorderedEquals(<String>['2.0.0', '3.0.0']),
+    );
+    for (final entry in left) {
+      expect(
+        (await recycle.bodyDirectory(entry))!.existsSync(),
+        isTrue,
+        reason: 'restoring one version leaves the others\' bytes',
+      );
+    }
+
+    // The entries are not dead rows either: another replaced version restores
+    // over the one that is live, while the *deletion* entry is refused because
+    // a plugin of that id is back — the ordinary rule, unchanged by the count.
+    final second = left.firstWhere((entry) => entry.pluginVersion == '2.0.0');
+    expect(
+      await recycle.restore(second, pluginConsent: true),
+      RecycleRestoreOutcome.restored,
+    );
+    expect(await live('cpl-a', 'main.js').readAsString(), 'var v = 2;');
+    final deleted = (await recycle.list()).firstWhere(
+      (entry) => entry.pluginVersion == '3.0.0',
+    );
+    expect(
+      await recycle.restore(deleted, pluginConsent: true),
+      RecycleRestoreOutcome.skippedExisting,
+    );
+  });
+
+  test('an unreadable manifest stages no version, not an empty one', () async {
+    await install('cpl-a', version: '1.0.0', code: 'var v = 1;');
+    await publishRow('cpl-a');
+    await live('cpl-a', 'plugin.json').writeAsString('{ not a manifest');
+
+    await catalog.remove('cpl-a');
+    await entities.delete(BusinessEntityKind.plugin.extensionKind!, 'cpl-a');
+
+    final entry = (await recycle.list()).single;
+    expect(entry.title, 'cpl-a', reason: 'the broken manifest cannot name it');
+    expect(
+      entry.pluginVersion,
+      isNull,
+      reason: 'an empty string would render a label with nothing after it',
+    );
+  });
 
   test('purging one entry leaves a prefix-identical id alone (#1167)', () async {
     // The bug the retired stash could not avoid: it owned a run by the `<id>-`
@@ -397,7 +498,7 @@ void main() {
   });
 
   test(
-    'a sync row deletion stages the folder and leaves nothing behind',
+    'a sync row deletion stages the code and keeps the plugin data',
     () async {
       final repository = ChatDatabaseRepository(database, recycle: recycle);
       await repository.ensureReady();
@@ -410,16 +511,24 @@ void main() {
         pluginDirectories: PluginDirectorySync(plugins),
         recycle: recycle,
       );
-      await install('cpl-a', version: '1.0.0', code: 'var v = 1;');
-      await publishRow('cpl-a');
+      for (final id in ['cpl-a', 'cpl-empty']) {
+        await install(id, version: '1.0.0', code: 'var v = 1;');
+        await publishRow(id);
+      }
+      // The plugin's own storage, which a bin entry never carries: a peer's
+      // uninstall must keep it exactly as a local "keep data" uninstall does.
+      await live('cpl-a', 'data/notes.json').parent.create(recursive: true);
+      await live('cpl-a', 'data/notes.json').writeAsString('["kept"]');
 
       final outcome = await plane.deleteBusinessRow('plugin', 'cpl-a');
 
       expect(outcome.removed, isTrue);
+      expect(await live('cpl-a', 'plugin.json').exists(), isFalse);
+      expect(await live('cpl-a', 'main.js').exists(), isFalse);
       expect(
-        await liveDir('cpl-a').exists(),
-        isFalse,
-        reason: 'the record is gone, so the folder cannot outlive it',
+        await live('cpl-a', 'data/notes.json').readAsString(),
+        '["kept"]',
+        reason: 'the undo must not be a plugin whose data vanished',
       );
       expect(
         await entities.get(BusinessEntityKind.plugin.extensionKind!, 'cpl-a'),
@@ -435,15 +544,87 @@ void main() {
         'var v = 1;',
       );
 
+      // A plugin with nothing to keep leaves no folder at all.
+      expect(
+        (await plane.deleteBusinessRow('plugin', 'cpl-empty')).removed,
+        isTrue,
+      );
+      expect(await liveDir('cpl-empty').exists(), isFalse);
+
       expect(
         await recycle.restore(entry, pluginConsent: true),
         RecycleRestoreOutcome.restored,
       );
       expect(await live('cpl-a', 'main.js').readAsString(), 'var v = 1;');
       expect(
+        await live('cpl-a', 'data/notes.json').readAsString(),
+        '["kept"]',
+        reason: 'the code comes back around the data that stayed',
+      );
+      expect(
         await entities.get(BusinessEntityKind.plugin.extensionKind!, 'cpl-a'),
         isNotNull,
       );
+    },
+  );
+
+  test('an update the bin cannot take is cancelled, not completed', () async {
+    // The bin's root is a *file*: creating an entry directory under it fails,
+    // which is the shape of a full disk, a lock or a read-only app data root.
+    final blocked = RecycleService(
+      database,
+      store: RecycleStore(
+        directory: () async => Directory(p.join(temp.path, 'not-a-dir')),
+      ),
+      pluginsRoot: () async => plugins,
+    );
+    await File(p.join(temp.path, 'not-a-dir')).writeAsString('x');
+    final blockedCatalog = PluginCatalog(directory: plugins, recycle: blocked);
+    await blockedCatalog.install(
+      await sourceFolder('cpl-d', version: '1.0.0', code: 'var v = 1;'),
+      source: 'folder',
+    );
+    await live('cpl-d', 'main.js').writeAsString('var mine = 1;');
+
+    await expectLater(
+      blockedCatalog.install(
+        await sourceFolder('cpl-d', version: '2.0.0', code: 'var v = 2;'),
+        source: 'folder',
+      ),
+      throwsA(isA<StateError>()),
+      reason: 'the install fails loudly instead of deleting the only copy',
+    );
+
+    expect(
+      await live('cpl-d', 'main.js').readAsString(),
+      'var mine = 1;',
+      reason: 'the user\'s edited copy is still where they left it',
+    );
+    expect(
+      await live('cpl-d', 'plugin.json').readAsString(),
+      contains('"version":"1.0.0"'),
+      reason: 'nothing of the new version was written',
+    );
+    expect(await blocked.list(), isEmpty);
+  });
+
+  test(
+    'a reinstalled plugin whose code was removed is still installable',
+    () async {
+      // A peer deletion keeps `data/` but takes the code, so the next install
+      // finds a folder with nothing of the user's code to preserve: it must not
+      // read as "the bin could not take it" and fail.
+      await install('cpl-a', version: '1.0.0', code: 'var v = 1;');
+      await publishRow('cpl-a');
+      await live('cpl-a', 'data/notes.json').parent.create(recursive: true);
+      await live('cpl-a', 'data/notes.json').writeAsString('["kept"]');
+      await catalog.remove('cpl-a');
+      await entities.delete(BusinessEntityKind.plugin.extensionKind!, 'cpl-a');
+
+      await install('cpl-a', version: '2.0.0', code: 'var v = 2;');
+
+      expect(await live('cpl-a', 'main.js').readAsString(), 'var v = 2;');
+      expect(await live('cpl-a', 'data/notes.json').readAsString(), '["kept"]');
     },
   );
 

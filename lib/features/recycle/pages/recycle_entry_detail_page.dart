@@ -379,7 +379,8 @@ class _RecycleEntryDetailPageState extends State<RecycleEntryDetailPage> {
               l10n.recycleBinDetailOrigin,
               '${_kindLabel(l10n)} · ${_originLabel(l10n)}',
             ),
-            if (_entry.pluginVersion case final version?)
+            if (_entry.pluginVersion case final version?
+                when version.isNotEmpty)
               _field(l10n.recycleBinDetailVersion, version),
             _field(
               // A losing comparison was replaced, not deleted: a "Deleted" label

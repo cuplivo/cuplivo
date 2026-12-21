@@ -76,3 +76,40 @@ Future<PluginManifest?> readPluginManifest(Directory folder) async {
     return null;
   }
 }
+
+/// Whether [folder] still holds plugin code — anything the bin would move when
+/// it stages the folder.
+///
+/// A folder left with only `data/` (an uninstall that kept it, or a peer's row
+/// deletion that kept it the same way) has nothing to preserve: replacing it is
+/// not replacing the user's code.
+Future<bool> pluginFolderHasCode(Directory folder) async {
+  if (!await folder.exists()) return false;
+  await for (final entity in folder.list(followLinks: false)) {
+    if (!pluginFolderKeepsInPlace.contains(p.basename(entity.path))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Removes a plugin's code from [folder], leaving the plugin's own `data/`
+/// where it is — and the folder itself only when there is data left to keep.
+///
+/// The one rule for both endings an uninstall has: the user's choice with
+/// `keepData`, and a peer's row deletion, which has no user to ask and so keeps
+/// the data exactly as the default uninstall does. The install record and the
+/// sync stash go with the code: they describe an installation and a file set
+/// that no longer exist here.
+Future<void> deletePluginCode(Directory folder) async {
+  if (!await folder.exists()) return;
+  for (final entity in await folder.list(followLinks: false).toList()) {
+    if (p.basename(entity.path) == pluginDataDirName) continue;
+    await entity.delete(recursive: true);
+  }
+  // A data-less plugin leaves nothing behind; a folder with data stays, so the
+  // plugin's data survives until a reinstall finds it.
+  if ((await folder.list(followLinks: false).toList()).isEmpty) {
+    await folder.delete(recursive: true);
+  }
+}

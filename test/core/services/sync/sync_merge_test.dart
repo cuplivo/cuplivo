@@ -685,10 +685,10 @@ void main() {
     // caller of the same rule: a row restored here writes the same *content*
     // back with a new clock, so its digest still matches the agreement, and a
     // digest-only delete branch plans `iDelete` for a row the user just
-    // recovered. The window needs the peer to delete the same row before any
-    // session runs — a business checkpoint drops its entry on `peerDeletes`,
-    // unlike the conversation face — which is why it is narrow rather than
-    // unreachable.
+    // recovered. The plan is what this test pins; the checkpoint now keeps its
+    // delete entry on both `iDelete` and `peerDeletes` (it is dropped only when
+    // both manifests lack the key), so the agreement the clock is compared
+    // against survives the session that applied the deletion.
     test('a row written here since the agreement survives its deletion', () {
       SyncManifestEntry row(int clockUs, String digest) => SyncManifestEntry(
         updatedAtUs: clockUs,

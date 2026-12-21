@@ -42,6 +42,7 @@ class PluginProvider extends ChangeNotifier {
     this.locale = 'en',
     Future<ByteData> Function(String key)? assets,
     this.writeSyncRow,
+    this.readSyncRow,
     this.modelBindings,
     this.llm,
     this.providerNameOf,
@@ -76,6 +77,16 @@ class PluginProvider extends ChangeNotifier {
   /// null row means "this plugin is gone". Null hook: local-only build.
   final Future<void> Function(String id, Map<String, Object?>? row)?
   writeSyncRow;
+
+  /// The row this device last stored for [id], or null when there is none.
+  ///
+  /// A re-read is the only way to tell a record that changed from one that did
+  /// not, and the difference is the whole reason [_publishRow] may skip: the
+  /// manifest digest is computed from this payload, so a row that re-stamps
+  /// itself on every refresh hands the peer a digest that never settles. Every
+  /// session then plans a send for a row nobody edited, and both devices read
+  /// the other's copy as an edit — which is what beat a deletion on both sides.
+  final Future<Map<String, Object?>?> Function(String id)? readSyncRow;
 
   final Future<Directory> Function() directoryLoader;
 
@@ -636,10 +647,12 @@ class PluginProvider extends ChangeNotifier {
       installed = installedList;
       // Rows are the peer's view of what exists, and a plugin's folder moves
       // whenever it writes its own data. One write per enabled plugin per
-      // refresh keeps that view honest without a watcher.
+      // refresh keeps that view honest without a watcher — and only when the
+      // folder actually moved, because a row rewritten with fresh stamps never
+      // agrees with the peer again (see `_publishRow`).
       for (final summary in installedList) {
         if (!summary.enabled || summary.broken) continue;
-        await _publishRow(summary);
+        await _publishRow(summary, dirHash: await _folderHashOf(summary.id));
       }
       selectionActions = [
         for (final summary in installedList)
@@ -657,6 +670,25 @@ class PluginProvider extends ChangeNotifier {
       loading = false;
       _notify();
     }
+  }
+
+  /// Re-reads the folders after a sync session wrote rows or landed folders
+  /// (`_wireSyncReloaders`).
+  ///
+  /// A record that arrived or went is a list change, which [refresh] answers.
+  /// [landedFolders] are the folders a session installed, and those are a
+  /// different fact: a runtime keeps the document it loaded, so a page running
+  /// one of them is dropped here instead of left showing code the folder no
+  /// longer holds. Nothing else is dropped — a folder this device's own tools
+  /// wrote is the "已改过 / 重新加载" case, where the user decides when the
+  /// running page takes the new copy.
+  Future<void> reloadAfterExternalChange([
+    Set<String> landedFolders = const {},
+  ]) async {
+    for (final id in landedFolders) {
+      await _invalidateRuntime(id);
+    }
+    await refresh();
   }
 
   /// Relabels the lists in [tag] without reading the folder again.
@@ -934,12 +966,21 @@ class PluginProvider extends ChangeNotifier {
   }
 
   /// The row a peer reads, built from what is on disk right now: the manifest
-  /// for its identity, the folder hash for its content clock. Written on
-  /// install, and once per refresh for an enabled plugin so a folder edit
-  /// reaches the peer as a changed hash rather than as silence.
+  /// for its identity, the folder hash for its content. Written on install, and
+  /// once per refresh for an enabled plugin so a folder edit reaches the peer
+  /// as a changed hash rather than as silence.
+  ///
+  /// **An unchanged plugin is not republished.** The row's digest *is* the
+  /// agreement a peer's checkpoint holds, and both of its clocks used to be
+  /// `DateTime.now()`: a rewrite on every launch moved the digest for a plugin
+  /// nobody touched, so every session planned a send, and the "the other side
+  /// edited it" reading beat a deletion on both sides. The record's own
+  /// `installedAt` is identity and is kept; `updatedAt` moves only on the write
+  /// this method actually makes, which is now only when the record changed.
   Future<void> _publishRow(
     PluginSummary summary, {
     PluginManifest? manifest,
+    String? dirHash,
   }) async {
     final sink = writeSyncRow;
     if (sink == null) return;
@@ -949,19 +990,42 @@ class PluginProvider extends ChangeNotifier {
     // included: that is what the peer compares, and it moves whenever the
     // plugin writes anything. Re-deriving it here is what keeps the row from
     // describing yesterday's folder.
-    final hash = await PluginDirectorySync(
-      await directoryLoader(),
-    ).hashOf(summary.id);
-    await sink(summary.id, {
+    final hash = dirHash ?? await _folderHashOf(summary.id);
+    final record = <String, Object?>{
       'id': summary.id,
       'version': resolved.version,
       'api': '${resolved.api}',
       'enabled': summary.enabled,
-      'installedAt': DateTime.now().toUtc().toIso8601String(),
-      'updatedAt': DateTime.now().toUtc().toIso8601String(),
       'dirHash': hash ?? '',
+    };
+    final existing = await readSyncRow?.call(summary.id);
+    if (existing != null && _sameRecord(existing, record)) return;
+    final installedAt = existing?['installedAt'];
+    await sink(summary.id, {
+      ...record,
+      'installedAt': installedAt is String
+          ? installedAt
+          : DateTime.now().toUtc().toIso8601String(),
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
     });
   }
+
+  /// Whether [existing] already says everything [record] would write — the
+  /// fields that describe the plugin, never the stamps.
+  static bool _sameRecord(
+    Map<String, Object?> existing,
+    Map<String, Object?> record,
+  ) {
+    for (final key in record.keys) {
+      if (existing[key] != record[key]) return false;
+    }
+    return true;
+  }
+
+  /// The travelling content hash of one plugin's folder, read from disk now.
+  /// Null when the folder holds nothing that travels.
+  Future<String?> _folderHashOf(String id) async =>
+      PluginDirectorySync(await directoryLoader()).hashOf(id);
 
   /// The plugin ids that contribute [slot], enabled only, in install order.
   ///

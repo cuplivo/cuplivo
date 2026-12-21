@@ -16,6 +16,7 @@ import '../services/recycle/recycle_service.dart';
 import '../services/skills/skill_directory_sync.dart';
 import '../services/sync/sync_client.dart';
 import '../services/sync/sync_data_plane.dart';
+import '../services/sync/sync_device_name.dart';
 import '../services/sync/sync_engine.dart';
 import '../services/sync/sync_identity.dart';
 import '../services/sync/sync_limits.dart';
@@ -582,9 +583,14 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final directory = await _syncDirectory();
       if (_disposed || generation != _generation) return;
+      // The name a peer will show for this device is copied when the two pair,
+      // so the identity has to be created with the real one: the hostname is
+      // `localhost` on Android, and there is no later moment that fixes it.
+      final fallbackName = await suggestSyncDeviceName();
+      if (_disposed || generation != _generation) return;
       _identity ??= await SyncDeviceIdentity.loadOrCreate(
         directory,
-        fallbackName: Platform.localHostname,
+        fallbackName: fallbackName,
       );
       if (_disposed || generation != _generation) return;
       final store = await _ensureStore(directory: directory);

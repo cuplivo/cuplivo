@@ -86,6 +86,110 @@ void main() {
   );
 
   test(
+    'a stored localhost is healed to the derived name and keeps its id',
+    () async {
+      // What every identity created before the derivation held on Android:
+      // the hostname is the literal `localhost`. This file is the half that can
+      // be repaired locally; the copies peers took at pairing time follow from
+      // the hello on the next session (`sync_engine_integration_test.dart`),
+      // and the name field already travelled, so neither half is a protocol
+      // change.
+      final storedId = 'e' * 64;
+      await identityFile().writeAsString(
+        jsonEncode({'deviceId': storedId, 'name': 'localhost'}),
+      );
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'Jason phone',
+      );
+
+      expect(identity.name, 'Jason phone');
+      expect(identity.deviceId, storedId, reason: 'the id names every peer');
+      final json = await readJson();
+      expect(json['name'], 'Jason phone');
+      expect(json['deviceId'], storedId);
+
+      // Healed once: the next launch with a different derivation keeps the
+      // stored name instead of rewriting it again.
+      final healedBytes = await identityFile().readAsString();
+      final reloaded = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'Something else',
+      );
+      expect(reloaded.name, 'Jason phone');
+      expect(await identityFile().readAsString(), healedBytes);
+    },
+  );
+
+  test('a stored brand placeholder is healed too', () async {
+    await identityFile().writeAsString(
+      jsonEncode({'deviceId': 'f' * 64, 'name': 'Cuplivo'}),
+    );
+
+    final identity = await SyncDeviceIdentity.loadOrCreate(
+      directory,
+      fallbackName: 'Jason phone',
+    );
+
+    expect(identity.name, 'Jason phone');
+    expect(await readJson(), containsPair('name', 'Jason phone'));
+  });
+
+  test('the placeholder match ignores case and surrounding blanks', () async {
+    for (final placeholder in ['LocalHost', ' localhost ', 'CUPLIVO']) {
+      await identityFile().writeAsString(
+        jsonEncode({'deviceId': 'a' * 64, 'name': placeholder}),
+      );
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'Jason phone',
+      );
+
+      expect(identity.name, 'Jason phone', reason: 'stored "$placeholder"');
+      expect(await readJson(), containsPair('name', 'Jason phone'));
+    }
+  });
+
+  test('a stored real name is never rewritten', () async {
+    // On a desktop the stored name is a real computer name; it must survive
+    // even when the freshly derived one differs.
+    await identityFile().writeAsString(
+      jsonEncode({'deviceId': 'c' * 64, 'name': 'laptop'}),
+    );
+    final storedBytes = await identityFile().readAsString();
+
+    final identity = await SyncDeviceIdentity.loadOrCreate(
+      directory,
+      fallbackName: 'Something else',
+    );
+
+    expect(identity.name, 'laptop');
+    expect(await identityFile().readAsString(), storedBytes);
+  });
+
+  test(
+    'a placeholder that already equals the derivation is not rewritten',
+    () async {
+      // The brand is also the last resort of the derivation: a device that still
+      // has nothing to say must not rewrite its identity on every launch.
+      await identityFile().writeAsString(
+        jsonEncode({'deviceId': 'b' * 64, 'name': 'Cuplivo'}),
+      );
+      final storedBytes = await identityFile().readAsString();
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'Cuplivo',
+      );
+
+      expect(identity.name, 'Cuplivo');
+      expect(await identityFile().readAsString(), storedBytes);
+    },
+  );
+
+  test(
     'a legacy certificate-era file is upgraded and keeps its deviceId',
     () async {
       // A file this repository wrote before the tailcat takeover: the deviceId
@@ -135,6 +239,38 @@ void main() {
     expect(identity.deviceId, 'a' * 64);
     expect(identity.name, 'fallback-name');
   });
+
+  test(
+    'a legacy key-material file with a placeholder heals in one rewrite',
+    () async {
+      // The file needs both repairs — key material retired and name healed —
+      // and it is written once, in the current shape.
+      final storedId = 'ab' * 32;
+      await identityFile().writeAsString(
+        jsonEncode({
+          'deviceId': storedId,
+          'name': 'localhost',
+          'createdAtMs': 1700000000000,
+          'certPem':
+              '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n',
+          'keyPem':
+              '-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n',
+        }),
+      );
+
+      final identity = await SyncDeviceIdentity.loadOrCreate(
+        directory,
+        fallbackName: 'Jason phone',
+      );
+
+      expect(identity.deviceId, storedId);
+      expect(identity.name, 'Jason phone');
+      final json = await readJson();
+      expect(json.keys.toSet(), {'deviceId', 'name', 'createdAtMs'});
+      expect(json['deviceId'], storedId);
+      expect(json['name'], 'Jason phone');
+    },
+  );
 
   test('a malformed id is replaced, never repaired', () async {
     // The id is a device's name in every checkpoint; one this file cannot

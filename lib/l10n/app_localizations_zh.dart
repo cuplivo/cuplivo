@@ -21845,6 +21845,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginDetailData => '数据';
 
   @override
+  String get pluginDetailDescription => '描述';
+
+  @override
   String get pluginDetailOpenPanel => '打开面板';
 
   @override
@@ -43933,6 +43936,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginDetailData => '数据';
+
+  @override
+  String get pluginDetailDescription => '描述';
 
   @override
   String get pluginDetailOpenPanel => '打开面板';
@@ -66153,6 +66159,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginDetailData => '資料';
+
+  @override
+  String get pluginDetailDescription => '描述';
 
   @override
   String get pluginDetailOpenPanel => '開啟面板';

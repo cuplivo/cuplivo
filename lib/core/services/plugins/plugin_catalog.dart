@@ -66,7 +66,7 @@ class PluginCatalog {
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is! Directory) continue;
       final id = p.basename(entity.path);
-      if (id.startsWith('.') || _suffixed(id)) continue;
+      if (!isInstalledFolderName(id)) continue;
       final manifestFile = File(p.join(entity.path, manifestName));
       if (!await manifestFile.exists()) continue;
       try {
@@ -403,6 +403,15 @@ class PluginCatalog {
 
   static bool _suffixed(String name) =>
       _workingSuffixes.any((suffix) => name.endsWith(suffix));
+
+  /// Whether [name] is a folder `scan()` treats as an installed plugin, rather
+  /// than a dot directory or one of the installer's own working names.
+  ///
+  /// The creator's `plugin_new(from:)` uses this before reading a folder: a
+  /// plugin id such as `daily-tokens.new` is a valid id *and* a staging
+  /// leftover, and seeding from one would copy a tree `_recoverAll` deletes.
+  static bool isInstalledFolderName(String name) =>
+      name.isNotEmpty && !name.startsWith('.') && !_suffixed(name);
 
   /// Repairs every id that an interrupted install left a working folder for.
   Future<void> _recoverAll() async {

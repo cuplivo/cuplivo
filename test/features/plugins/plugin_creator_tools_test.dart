@@ -80,6 +80,33 @@ void main() {
     },
   );
 
+  test('plugin_new takes an installed id or the three template arguments', () {
+    final definition = pluginCreatorToolDefinitions().firstWhere(
+      (definition) =>
+          (definition['function']! as Map)['name'] ==
+          PluginCreatorToolNames.create,
+    );
+    final function = definition['function']! as Map;
+    final parameters = function['parameters']! as Map;
+    final properties = parameters['properties']! as Map;
+
+    expect(
+      properties.keys,
+      containsAll(<String>['from', 'template', 'id', 'name']),
+    );
+    expect(
+      parameters['required'],
+      isEmpty,
+      reason:
+          'either shape is legal, and the service rejects a call with '
+          'neither',
+    );
+    final description = function['description'] as String;
+    expect(description, contains('plugin_new(from:'));
+    expect(description, contains('plugin_try'));
+    expect(description, contains('plugin_install'));
+  });
+
   test('the prompt names only the three tools and the switch boundary', () {
     expect(defaultPluginCreatorPrompt, contains('<plugin_creator>'));
     expect(defaultPluginCreatorPrompt, contains('</plugin_creator>'));
@@ -88,6 +115,8 @@ void main() {
     }
     expect(defaultPluginCreatorPrompt, contains('/plugins/.drafts/<draftId>'));
     expect(defaultPluginCreatorPrompt, contains('/plugins/<id>'));
+    expect(defaultPluginCreatorPrompt, contains('plugin_new(from:'));
+    expect(defaultPluginCreatorPrompt, contains('Edit the draft, not'));
     expect(
       defaultPluginCreatorPrompt,
       contains('installed code needs no approval; writing it asks'),
@@ -116,7 +145,7 @@ void main() {
   });
 
   test('the prompt stays within a footer-sized budget', () {
-    // 4 293 chars today: the lifecycle bullet (how a plugin ages, and what to
+    // 4 584 chars today: the lifecycle bullet (how a plugin ages, and what to
     // repair after an update) is part of the prompt, not a second block. The
     // ceiling is a guard against quietly growing this into the GenUI skill
     // (~31 000 chars, seven times this), not a target to approach.

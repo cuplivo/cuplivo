@@ -1,9 +1,62 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_drafts.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+/// A plugin folder as both the installer and an installed copy lay it out.
+///
+/// [hostFiles] adds what the host keeps beside the code — `data/`, the install
+/// record, the disabled marker and the two stashes — which a seeded draft must
+/// not copy.
+Future<Directory> writePluginFolder(
+  Directory dir, {
+  String id = 'daily-tokens',
+  String version = '1.2.0',
+  bool hostFiles = false,
+}) async {
+  await dir.create(recursive: true);
+  await Directory(p.join(dir.path, 'ui')).create(recursive: true);
+  await File(p.join(dir.path, 'plugin.json')).writeAsString(
+    jsonEncode(<String, Object?>{
+      'schema': 1,
+      'id': id,
+      'name': 'Daily tokens',
+      'description': 'Today in one page',
+      'version': version,
+      'api': 1,
+      'runtime': 'js',
+      'entry': 'main.js',
+      'capabilities': <String>['panel', 'storage'],
+      'ui': 'ui/index.html',
+    }),
+  );
+  await File(p.join(dir.path, 'main.js')).writeAsString('// installed\n');
+  await File(
+    p.join(dir.path, 'ui', 'index.html'),
+  ).writeAsString('<!doctype html>');
+  await File(p.join(dir.path, 'ui', 'app.css')).writeAsString('body {}');
+  if (hostFiles) {
+    await Directory(p.join(dir.path, 'data')).create(recursive: true);
+    await File(p.join(dir.path, 'data', 'ledger.json')).writeAsString('{}');
+    await File(
+      p.join(dir.path, PluginInstallRecord.fileName),
+    ).writeAsString('{}');
+    await File(p.join(dir.path, '.disabled')).writeAsString('');
+    await Directory(p.join(dir.path, '.trash', 'old')).create(recursive: true);
+    await File(
+      p.join(dir.path, '.trash', 'old', 'main.js'),
+    ).writeAsString('// old\n');
+    await Directory(p.join(dir.path, '.superseded')).create(recursive: true);
+    await File(
+      p.join(dir.path, '.superseded', 'main.js'),
+    ).writeAsString('// peer\n');
+  }
+  return dir;
+}
 
 void main() {
   late Directory root;
@@ -285,5 +338,262 @@ void main() {
       await File(p.join(installed.path, PluginDrafts.metaName)).exists(),
       isFalse,
     );
+  });
+
+  group('seeding a draft from an installed copy', () {
+    late Directory plugins;
+    late Directory draftsRoot;
+    late PluginDrafts store;
+
+    setUp(() async {
+      plugins = await Directory.systemTemp.createTemp('plugin_seed_test');
+      draftsRoot = Directory(p.join(plugins.path, PluginDrafts.draftsDirName));
+      store = PluginDrafts(root: draftsRoot, clock: () => now);
+    });
+
+    tearDown(() async {
+      if (await plugins.exists()) await plugins.delete(recursive: true);
+    });
+
+    test(
+      'copies code and manifest, keeps id and version, skips host state',
+      () async {
+        final source = await writePluginFolder(
+          Directory(p.join(plugins.path, 'daily-tokens')),
+          hostFiles: true,
+        );
+
+        final seeded = await store.seedFromInstalled(
+          source,
+          conversationId: 'c1',
+        );
+
+        expect(seeded.draft.pluginId, 'daily-tokens');
+        expect(seeded.draft.template, PluginDrafts.installedTemplate);
+        expect(seeded.files, <String>[
+          'main.js',
+          'plugin.json',
+          'ui/app.css',
+          'ui/index.html',
+        ]);
+        final manifest = await store.manifest(seeded.draft);
+        expect(manifest.id, 'daily-tokens');
+        expect(manifest.version, '1.2.0');
+        expect(manifest.ui, 'ui/index.html');
+
+        final draft = seeded.draft.directory;
+        expect(
+          await File(p.join(draft.path, 'ui', 'index.html')).exists(),
+          isTrue,
+        );
+        expect(
+          await File(p.join(draft.path, 'data', 'ledger.json')).exists(),
+          isFalse,
+          reason: 'the installed data/ stays with the installed copy',
+        );
+        expect(
+          await File(p.join(draft.path, PluginInstallRecord.fileName)).exists(),
+          isFalse,
+          reason: 'the draft must not carry the old install record',
+        );
+        expect(await File(p.join(draft.path, '.disabled')).exists(), isFalse);
+        expect(
+          await File(p.join(draft.path, '.trash', 'old', 'main.js')).exists(),
+          isFalse,
+        );
+        expect(
+          await File(p.join(draft.path, '.superseded', 'main.js')).exists(),
+          isFalse,
+        );
+
+        final meta =
+            jsonDecode(
+                  await File(
+                    p.join(draft.path, PluginDrafts.metaName),
+                  ).readAsString(),
+                )
+                as Map;
+        expect(meta['conversationId'], 'c1');
+        expect(meta['pluginId'], 'daily-tokens');
+        expect(meta['template'], PluginDrafts.installedTemplate);
+      },
+    );
+
+    test(
+      'replaces an older draft of the same plugin in this conversation',
+      () async {
+        final source = await writePluginFolder(
+          Directory(p.join(plugins.path, 'daily-tokens')),
+        );
+        final older = await store.create(
+          conversationId: 'c1',
+          template: 'footer',
+          id: 'daily-tokens',
+          name: 'Daily tokens',
+        );
+
+        final seeded = await store.seedFromInstalled(
+          source,
+          conversationId: 'c1',
+        );
+
+        expect(await older.directory.exists(), isFalse);
+        expect(await seeded.draft.directory.exists(), isTrue);
+      },
+    );
+
+    test('an unknown folder is a sentence, not a throw', () async {
+      final missing = Directory(p.join(plugins.path, 'missing'));
+
+      await expectLater(
+        store.seedFromInstalled(missing, conversationId: 'c1'),
+        throwsA(
+          isA<PluginDraftException>()
+              .having(
+                (error) => error.reason,
+                'reason',
+                PluginDraftFailure.notInstalled,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('no installed plugin'),
+              ),
+        ),
+      );
+      expect(
+        await draftsRoot.exists(),
+        isFalse,
+        reason: 'nothing is created for a source that does not exist',
+      );
+    });
+
+    test('a folder without plugin.json is refused', () async {
+      final source = Directory(p.join(plugins.path, 'daily-tokens'));
+      await source.create(recursive: true);
+      await File(p.join(source.path, 'main.js')).writeAsString('// code\n');
+
+      await expectLater(
+        store.seedFromInstalled(source, conversationId: 'c1'),
+        throwsA(
+          isA<PluginDraftException>()
+              .having(
+                (error) => error.reason,
+                'reason',
+                PluginDraftFailure.notInstalled,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('no plugin.json'),
+              ),
+        ),
+      );
+    });
+
+    test('a broken manifest returns the validator sentence', () async {
+      final source = await writePluginFolder(
+        Directory(p.join(plugins.path, 'daily-tokens')),
+      );
+      await File(p.join(source.path, 'plugin.json')).writeAsString('{}');
+
+      await expectLater(
+        store.seedFromInstalled(source, conversationId: 'c1'),
+        throwsA(
+          isA<PluginDraftException>()
+              .having(
+                (error) => error.reason,
+                'reason',
+                PluginDraftFailure.invalidManifest,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('name is required'),
+              ),
+        ),
+      );
+    });
+
+    test('a manifest whose entry file is missing is refused', () async {
+      final source = await writePluginFolder(
+        Directory(p.join(plugins.path, 'daily-tokens')),
+      );
+      await File(p.join(source.path, 'main.js')).delete();
+
+      await expectLater(
+        store.seedFromInstalled(source, conversationId: 'c1'),
+        throwsA(
+          isA<PluginDraftException>()
+              .having(
+                (error) => error.reason,
+                'reason',
+                PluginDraftFailure.invalidManifest,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('the folder has no main.js'),
+              ),
+        ),
+      );
+    });
+
+    test('a seeded draft installs over the copy: data stays, code and the '
+        'install record are replaced', () async {
+      final fixture = await writePluginFolder(
+        Directory(p.join(plugins.path, '.fixture')),
+      );
+      final catalog = PluginCatalog(directory: plugins);
+      await catalog.install(fixture, source: 'folder');
+      final installed = Directory(p.join(plugins.path, 'daily-tokens'));
+      await File(
+        p.join(installed.path, 'data', 'ledger.json'),
+      ).create(recursive: true);
+      await File(
+        p.join(installed.path, 'data', 'ledger.json'),
+      ).writeAsString('kept');
+
+      // The user edited the installed copy, which is what a redraft repairs.
+      await File(
+        p.join(installed.path, 'main.js'),
+      ).writeAsString('// user edit\n');
+      expect(await catalog.isModified('daily-tokens'), isTrue);
+
+      final seeded = await store.seedFromInstalled(
+        installed,
+        conversationId: 'c1',
+      );
+      expect((await store.manifest(seeded.draft)).version, '1.2.0');
+      await File(
+        p.join(seeded.draft.directory.path, 'main.js'),
+      ).writeAsString('// fixed\n');
+
+      await catalog.install(seeded.draft.directory, source: 'creator');
+
+      expect(
+        await File(p.join(installed.path, 'main.js')).readAsString(),
+        '// fixed\n',
+      );
+      expect(
+        await File(
+          p.join(installed.path, 'data', 'ledger.json'),
+        ).readAsString(),
+        'kept',
+      );
+      expect(
+        await catalog.isModified('daily-tokens'),
+        isFalse,
+        reason: 'the install re-baselines .install.json',
+      );
+      final record = await catalog.installRecord('daily-tokens');
+      expect(record, isNotNull);
+      expect(record!.version, '1.2.0');
+      expect(record.source, 'creator');
+      expect(
+        await File(p.join(installed.path, PluginDrafts.metaName)).exists(),
+        isFalse,
+      );
+    });
   });
 }

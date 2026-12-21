@@ -318,6 +318,39 @@ class PluginProvider extends ChangeNotifier {
     return _draftsStore = PluginDrafts(root: root);
   }
 
+  /// The installed folder `plugin_new(from:)` copies into a draft.
+  ///
+  /// Two failures, kept apart because they are different stories for the
+  /// model:
+  /// - [PluginDraftFailure.notInstalled]: nothing the user installed carries
+  ///   this id — an unsafe id, an installer working name (`.new`, `.old`,
+  ///   `.data-stash`), or a folder with no readable `plugin.json`.
+  /// - [PluginDraftFailure.invalidManifest]: the folder is there and its
+  ///   `plugin.json` no longer validates; the message carries the validator's
+  ///   own sentence. A plugin the list still shows as broken is exactly what a
+  ///   redraft repairs, so it must not read as "not installed".
+  Future<Directory> installedDirectory(String id) async {
+    PluginDraftException absent() => PluginDraftException(
+      PluginDraftFailure.notInstalled,
+      message: 'no installed plugin named "$id"',
+    );
+    if (!PluginDrafts.isPluginId(id) ||
+        !PluginCatalog.isInstalledFolderName(id)) {
+      throw absent();
+    }
+    await _prepare();
+    final entry = await catalog.read(id);
+    if (entry == null) throw absent();
+    if (entry.manifest == null) {
+      throw PluginDraftException(
+        PluginDraftFailure.invalidManifest,
+        message:
+            'plugin.json of "$id": ${entry.error ?? 'not a valid manifest'}',
+      );
+    }
+    return Directory(catalog.dirOf(id));
+  }
+
   /// Installs a creator draft: the ordinary all-or-nothing install, with the
   /// record saying the code came from the creator tools.
   ///

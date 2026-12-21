@@ -1366,12 +1366,24 @@ class SyncEngine implements SyncServerHandler {
           peer: peer,
         );
       }
+      // The responder's self-reported name, mirrored the same way its own hello
+      // handler mirrors ours (see [handleHello]): the stored record follows what
+      // the peer says it is called, while a `customName` the user set stays the
+      // card's title. This is the half that repairs an existing pairing, whose
+      // copy was taken when the two paired and was never asked again.
+      final refreshedPeer = await _refreshPeerName(
+        peer.deviceId,
+        peerHello.deviceName,
+      );
       // The peer accepted: a real session begins here, and a process that dies
       // after this line leaves the `started` with no `ended` — the trace this
       // log exists to keep.
       round.trace = _openSessionLog(
         peerId: peer.deviceId,
-        peerName: peer.displayName,
+        // The record as the refresh left it: this session is the one that
+        // documents the repair, so its log entry must not name the peer by the
+        // value the record held before it.
+        peerName: (refreshedPeer ?? peer).displayName,
         role: 'initiator',
         startedAt: round.startedAt,
         path: round.path,
@@ -2373,6 +2385,16 @@ class SyncEngine implements SyncServerHandler {
       round.supersede();
     }
 
+    // The caller's self-reported name, mirrored onto the record before the plan
+    // is built: without this the pairing keeps whichever name it took at the
+    // handshake — the placeholder, on a phone paired before this build. The
+    // initiator mirrors our name through `_refreshPeerName` in its own half of
+    // the same session. A user's `customName` is never touched.
+    final refreshedPeer = await _refreshPeerName(
+      initiatorHello.deviceId,
+      initiatorHello.deviceName,
+    );
+
     // Read before the manifest: the rows this device withholds are what the
     // manifest leaves out, and what the response hello has to announce so the
     // caller does not read their absence as a deletion.
@@ -2449,7 +2471,10 @@ class SyncEngine implements SyncServerHandler {
     _claimProgress(initiatorHello.deviceId, session);
     session.trace = _openSessionLog(
       peerId: initiatorHello.deviceId,
-      peerName: peerRecord.displayName,
+      // The record as the refresh left it (see `_refreshPeerName`): the entry
+      // that records this session should carry the name the caller just
+      // reported, not the one the record held before the hello.
+      peerName: (refreshedPeer ?? peerRecord).displayName,
       role: 'responder',
       startedAt: session.startedAt,
     );
@@ -5633,6 +5658,32 @@ class SyncEngine implements SyncServerHandler {
     peer.customName = existing.customName;
     peer.lastSyncedAt = existing.lastSyncedAt;
     peer.lastReport = existing.lastReport;
+  }
+
+  /// Mirrors the name a peer reports for itself onto its record.
+  ///
+  /// [SyncPeerRecord.name] is the name the peer reports for itself; the card
+  /// prefers [SyncPeerRecord.customName], which is the user's own label for it,
+  /// so a refresh changes the mirror without ever touching a manual rename. An
+  /// empty report says nothing at all and returns without reading the file; an
+  /// unchanged one mutates nothing, which [SyncStore.mutatePeer] turns into no
+  /// write — two current devices do not rewrite the peer file every session.
+  ///
+  /// Returns the record as written. A caller that names the session in its log
+  /// uses it, because the record it read before the hello is the stale copy
+  /// [SyncStore.mutatePeer] deliberately does not mutate. Null when nothing was
+  /// refreshed: an empty report, or no record left to refresh.
+  Future<SyncPeerRecord?> _refreshPeerName(
+    String deviceId,
+    String reportedName,
+  ) {
+    final reported = reportedName.trim();
+    if (reported.isEmpty) return Future.value(null);
+    return store.mutatePeer(deviceId, (current) {
+      if (reported == current.name) return false;
+      current.name = reported;
+      return true;
+    });
   }
 
   /// Drops the responder sessions that cannot be running any more.

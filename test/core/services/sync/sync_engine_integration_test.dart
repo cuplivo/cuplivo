@@ -729,6 +729,32 @@ class _RecordingSessionLogger implements SyncSessionLogger {
   Future<void> close() async {}
 }
 
+/// A store that counts the peer-record mutations that asked for a write.
+///
+/// The write itself is private to [SyncStore], and a same-content rewrite leaves
+/// byte-identical JSON on disk — so a test cannot see "no write" in the file.
+/// What it can see is the contract that produces one: `mutatePeer` writes
+/// exactly when the mutation returns true. Counting those is what makes the
+/// no-churn tests fail when the guard that skips an unchanged name is removed.
+class _WriteCountingStore extends SyncStore {
+  _WriteCountingStore(super.root);
+
+  /// Peer-record mutations that reported a change — each one is a file write.
+  int peerWrites = 0;
+
+  @override
+  Future<SyncPeerRecord?> mutatePeer(
+    String deviceId,
+    bool Function(SyncPeerRecord peer) mutate,
+  ) {
+    return super.mutatePeer(deviceId, (peer) {
+      final changed = mutate(peer);
+      if (changed) peerWrites++;
+      return changed;
+    });
+  }
+}
+
 /// One device: its own sync directory, database, chat and business stores, and
 /// its own listener.
 class _Side {
@@ -809,7 +835,7 @@ class _Side {
   late final BusinessRepository businessRepository;
   late final BusinessPreferences businessPreferences;
   late final SyncDeviceIdentity identity;
-  late final SyncStore store;
+  late final _WriteCountingStore store;
   late final SkillDirectorySync skillDirectories;
   late final SyncFilePlane workspaceContent;
 
@@ -1095,7 +1121,7 @@ class _Side {
     chatService = ChatService(existingRepository: repository);
     await chatService.init();
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
-    store = SyncStore(dir);
+    store = _WriteCountingStore(dir);
     skillDirectories = SkillDirectorySync(skillsRoot);
     pluginDirectories = PluginDirectorySync(pluginsRoot);
     workspaceContent = SyncFilePlane(
@@ -1401,11 +1427,12 @@ class _Side {
     int? schemaVersion,
     int? protocolVersion,
     String? deviceId,
+    String? deviceName,
   }) => SyncHello(
     protocolVersion: protocolVersion ?? kSyncProtocolVersion,
     schemaVersion: schemaVersion ?? dataPlane.schemaVersion,
     deviceId: deviceId ?? identity.deviceId,
-    deviceName: label,
+    deviceName: deviceName ?? label,
     platform: 'test',
     manifest: const SyncManifest(<String, SyncManifestEntry>{}),
   );
@@ -1804,6 +1831,166 @@ void main() {
       );
     },
   );
+
+  /// The peer-record file a side holds for [peer]: the same path
+  /// [SyncStore] owns, read directly so a test can see a write that should not
+  /// have happened.
+  File peerFile(_Side side, _Side peer) => File(
+    '${side.dir.path}${Platform.pathSeparator}peers'
+    '${Platform.pathSeparator}${peer.identity.deviceId}.json',
+  );
+
+  test(
+    'a session makes each peer record follow what the other reports',
+    () async {
+      final (a, b) = await pair();
+      // What a pairing made by a phone before it could name itself stored: the
+      // placeholder, taken at the handshake and never asked again.
+      await a.store.mutatePeer(b.identity.deviceId, (peer) {
+        peer.name = 'localhost';
+        return true;
+      });
+      await b.store.mutatePeer(a.identity.deviceId, (peer) {
+        peer.name = 'localhost';
+        return true;
+      });
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+
+      // One session repairs both cards: the initiator mirrored the responder's
+      // hello, the responder mirrored the initiator's in `handleHello`.
+      expect(
+        (await a.store.findPeer(b.identity.deviceId))!.name,
+        b.identity.name,
+      );
+      expect(
+        (await b.store.findPeer(a.identity.deviceId))!.name,
+        a.identity.name,
+      );
+    },
+  );
+
+  test(
+    "a refresh keeps the user's custom name and updates the name under it",
+    () async {
+      final (a, b) = await pair();
+      await a.store.mutatePeer(b.identity.deviceId, (peer) {
+        peer.name = 'localhost';
+        peer.customName = 'Desk phone';
+        return true;
+      });
+
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+      expect(report.success, isTrue, reason: report.summary);
+
+      final record = (await a.store.findPeer(b.identity.deviceId))!;
+      expect(
+        record.customName,
+        'Desk phone',
+        reason: "the user's label is not the peer's to overwrite",
+      );
+      expect(
+        record.displayName,
+        'Desk phone',
+        reason: 'the card keeps the label',
+      );
+      expect(
+        record.name,
+        b.identity.name,
+        reason: 'the mirror follows the hello',
+      );
+    },
+  );
+
+  test('an unchanged reported name writes nothing', () async {
+    final (a, b) = await pair();
+    final record = peerFile(a, b);
+    final before = await record.readAsString();
+    final writesBefore = a.store.peerWrites;
+
+    // The hello is what carries the name, and the stored copy already says
+    // exactly this. A same-content rewrite emits byte-identical JSON, so the
+    // byte check below passes either way — the store spy is the assertion that
+    // can see the write the guard skips.
+    final accepted = await a.engine.handleHello(
+      b.identity.deviceId,
+      b.hello(),
+      admission: a.gate(),
+    );
+    expect(accepted, isA<SyncHello>());
+    expect(await record.readAsString(), before);
+    expect(a.store.peerWrites, writesBefore, reason: 'no peer-record write');
+  });
+
+  test('an empty reported name writes nothing', () async {
+    final (a, b) = await pair();
+    final record = peerFile(a, b);
+    final before = await record.readAsString();
+    final writesBefore = a.store.peerWrites;
+
+    final accepted = await a.engine.handleHello(
+      b.identity.deviceId,
+      b.hello(deviceName: ''),
+      admission: a.gate(),
+    );
+    expect(accepted, isA<SyncHello>());
+    expect(await record.readAsString(), before);
+    expect(a.store.peerWrites, writesBefore, reason: 'no peer-record write');
+  });
+
+  test('a changed reported name is exactly one write', () async {
+    // The control for the two cases above: the spy is only worth its assertion
+    // if it counts the write a repair really makes.
+    final (a, b) = await pair();
+    await a.store.mutatePeer(b.identity.deviceId, (peer) {
+      peer.name = 'localhost';
+      return true;
+    });
+    final writesBefore = a.store.peerWrites;
+
+    final accepted = await a.engine.handleHello(
+      b.identity.deviceId,
+      b.hello(),
+      admission: a.gate(),
+    );
+    expect(accepted, isA<SyncHello>());
+    expect(
+      a.store.peerWrites,
+      writesBefore + 1,
+      reason: 'the refreshed record is written once',
+    );
+  });
+
+  test('the session that repairs a peer name logs the repaired name', () async {
+    final initiatorLog = _RecordingSessionLogger();
+    final responderLog = _RecordingSessionLogger();
+    final a = _Side('a', sessionLog: initiatorLog);
+    final b = _Side('b', sessionLog: responderLog);
+    await a.start(root);
+    await b.start(root);
+    sides.addAll([a, b]);
+    await pairSides(a, b);
+    // The stale copies the hello is about to repair.
+    await a.store.mutatePeer(b.identity.deviceId, (peer) {
+      peer.name = 'localhost';
+      return true;
+    });
+    await b.store.mutatePeer(a.identity.deviceId, (peer) {
+      peer.name = 'localhost';
+      return true;
+    });
+
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+    expect(report.success, isTrue, reason: report.summary);
+
+    // The one log entry that documents the repair carries the repaired name on
+    // both sides, not the record each side read before the hello.
+    expect(initiatorLog.starts, hasLength(1));
+    expect(initiatorLog.starts.single.peerName, b.identity.name);
+    expect(responderLog.starts, hasLength(1));
+    expect(responderLog.starts.single.peerName, a.identity.name);
+  });
 
   test('a wrong PIN pairs nothing', () async {
     final a = _Side('a');

@@ -23306,6 +23306,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get pluginCardOpen => 'Aç';
+
+  @override
   String get pluginRetry => 'Yeniden dene';
 
   @override

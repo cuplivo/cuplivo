@@ -24214,6 +24214,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginDetailData => 'Veriler';
 
   @override
+  String get pluginDetailDescription => 'Açıklama';
+
+  @override
   String get pluginDetailOpenPanel => 'Paneli aç';
 
   @override

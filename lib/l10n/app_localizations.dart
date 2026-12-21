@@ -41231,6 +41231,12 @@ abstract class AppLocalizations {
   /// **'Data'**
   String get pluginDetailData;
 
+  /// Plugin detail page: section label above the plugin's own description.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get pluginDetailDescription;
+
   /// Plugin detail page: pluginDetailOpenPanel.
   ///
   /// In en, this message translates to:

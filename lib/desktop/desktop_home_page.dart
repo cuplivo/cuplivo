@@ -217,6 +217,11 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
       case SidebarEntry.favorites:
         _selectTab(DesktopTab.chat);
         unawaited(openMessageFavorites(context));
+      case SidebarEntry.plugins:
+        // The same destination the rail's own button used to hard-code: the
+        // settings tab, with the plugins pane selected.
+        _selectTab(DesktopTab.settings);
+        DesktopSettingsNavigationBus.instance.openPlugins();
     }
   }
 

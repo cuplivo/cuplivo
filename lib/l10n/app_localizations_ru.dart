@@ -24557,6 +24557,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginDetailData => 'Данные';
 
   @override
+  String get pluginDetailDescription => 'Описание';
+
+  @override
   String get pluginDetailOpenPanel => 'Открыть панель';
 
   @override

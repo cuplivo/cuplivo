@@ -208,6 +208,21 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
                 ],
               ),
             ),
+          // The list shows one clipped line; the detail page shows the whole
+          // description, and says nothing at all when the manifest has none for
+          // the language on screen.
+          if (summary != null && summary.description.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SectionLabel(l10n.pluginDetailDescription),
+                  const SizedBox(height: 4),
+                  Text(summary.description, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
           if (manifest != null && manifest.ui.isNotEmpty) ...[
             const SizedBox(height: 6),
             FilledButton(

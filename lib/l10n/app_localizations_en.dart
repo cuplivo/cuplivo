@@ -24090,6 +24090,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginDetailData => 'Data';
 
   @override
+  String get pluginDetailDescription => 'Description';
+
+  @override
   String get pluginDetailOpenPanel => 'Open panel';
 
   @override

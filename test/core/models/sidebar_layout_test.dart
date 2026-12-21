@@ -51,6 +51,7 @@ void main() {
       SidebarEntry.favorites: SidebarVisibility.hidden,
       SidebarEntry.markdownImage: SidebarVisibility.show,
       SidebarEntry.search: SidebarVisibility.more,
+      SidebarEntry.plugins: SidebarVisibility.show,
     };
     final restored = decodeSidebarEntries(
       encodeSidebarEntries(entries),
@@ -69,6 +70,7 @@ void main() {
       SidebarEntry.media,
       SidebarEntry.translate,
       SidebarEntry.markdownImage,
+      SidebarEntry.plugins,
     ]);
   });
 
@@ -81,23 +83,26 @@ void main() {
       }),
       defaultMobileSidebarEntries,
     );
-    // Favorites takes its default visibility, ahead of the entry it
-    // precedes by default.
+    // Favorites takes its default visibility, ahead of the entry it precedes by
+    // default; plugins, newer still, appends at the end.
     expect(restored.keys, [
       SidebarEntry.favorites,
       SidebarEntry.translate,
       SidebarEntry.history,
       SidebarEntry.media,
       SidebarEntry.markdownImage,
+      SidebarEntry.plugins,
     ]);
     expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
+    expect(restored[SidebarEntry.plugins], SidebarVisibility.show);
     expect(restored[SidebarEntry.history], SidebarVisibility.hidden);
   });
 
   test('a desktop profile from before an entry existed gains it in place', () {
-    // A profile written before markdownImage and favorites existed, one entry
-    // moved and one hidden. markdownImage lands at its default position —
-    // before `storage` — favorites appends, and the user's own choices survive.
+    // A profile written before markdownImage, favorites and plugins existed, one
+    // entry moved and one hidden. markdownImage lands at its default position —
+    // before `storage` — favorites and then plugins append, and the user's own
+    // choices survive.
     final stored = encodeSidebarEntries(const {
       SidebarEntry.search: SidebarVisibility.show,
       SidebarEntry.media: SidebarVisibility.more,
@@ -116,18 +121,21 @@ void main() {
         SidebarEntry.storage,
         SidebarEntry.history,
         SidebarEntry.favorites,
+        SidebarEntry.plugins,
       ]),
     );
     expect(restored[SidebarEntry.markdownImage], SidebarVisibility.show);
     expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
+    expect(restored[SidebarEntry.plugins], SidebarVisibility.show);
     expect(restored[SidebarEntry.media], SidebarVisibility.more);
     expect(restored[SidebarEntry.history], SidebarVisibility.hidden);
   });
 
   test('a mobile profile gains the same entry at the end of its own list', () {
     // The phone's list is shorter and has no `storage`, so markdownImage has no
-    // default sibling after it: it is appended. The baseline's favorites entry
-    // stays in its default position before `translate`.
+    // default sibling the profile already holds: it is appended, and the newer
+    // plugins entry follows it. The baseline's favorites entry stays in its
+    // default position before `translate`.
     final stored = encodeSidebarEntries(const {
       SidebarEntry.media: SidebarVisibility.show,
       SidebarEntry.history: SidebarVisibility.show,
@@ -142,10 +150,12 @@ void main() {
         SidebarEntry.favorites,
         SidebarEntry.translate,
         SidebarEntry.markdownImage,
+        SidebarEntry.plugins,
       ]),
     );
     expect(restored[SidebarEntry.markdownImage], SidebarVisibility.show);
     expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
+    expect(restored[SidebarEntry.plugins], SidebarVisibility.show);
     expect(restored[SidebarEntry.translate], SidebarVisibility.more);
   });
 
@@ -208,6 +218,7 @@ void main() {
         SidebarEntry.storage,
         SidebarEntry.history,
         SidebarEntry.favorites,
+        SidebarEntry.plugins,
       ]),
     );
     expect(
@@ -222,6 +233,7 @@ void main() {
         SidebarEntry.favorites,
         SidebarEntry.translate,
         SidebarEntry.markdownImage,
+        SidebarEntry.plugins,
       ]),
     );
   });
@@ -242,6 +254,7 @@ void main() {
       SidebarEntry.history: SidebarVisibility.hidden,
       SidebarEntry.favorites: SidebarVisibility.show,
       SidebarEntry.markdownImage: SidebarVisibility.show,
+      SidebarEntry.plugins: SidebarVisibility.show,
     };
     await settings.setMobileSidebarEntries(entries);
     await settings.setCenterMobileSidebarSearch(true);

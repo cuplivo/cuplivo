@@ -51,8 +51,9 @@ class PluginToolResultEntry extends StatelessWidget {
       chat?.getMessages(conversationId) ?? const [],
       callId,
     );
-    // A call that has not answered yet has no result to hand the page: the
-    // page a `wait` tool opened already holds the snapshot it was given.
+    // A call that has not answered yet has no result to hand the page; an
+    // empty-params refresh for the same call keeps what the page was opened
+    // with (`PluginWebClient.prepareInstance`).
     final params = loading
         ? const <String, Object?>{}
         : pluginParamsFromResult(rawResult);

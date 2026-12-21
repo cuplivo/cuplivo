@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/models/chat_message.dart';
@@ -10,6 +11,7 @@ import 'package:Cuplivo/features/chat/widgets/chat_message_widget.dart';
 import 'package:Cuplivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_tool_result_entry.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +20,7 @@ import 'package:provider/provider.dart';
 import '../../../support/business_test_harness.dart';
 
 /// A plugin tool's step shows what the plugin declared, not the model-facing
-/// `plg__…` id.
+/// `plg__…` id — and its card row lives only while the call is open.
 ///
 /// The same function draws the subagent timeline's activity line
 /// (`subagent_step.dart` is a `part` of `chat_message_widget.dart`, so there is
@@ -62,6 +64,8 @@ void main() {
     WidgetTester tester, {
     required PluginSummary summary,
     required String toolName,
+    String? content = 'ok',
+    bool loading = false,
   }) async {
     final harness = await createBusinessTestHarness();
     final settings = SettingsProvider(harness.preferences);
@@ -79,7 +83,12 @@ void main() {
       conversationId: 'c1',
       parts: [
         ToolCallPart(
-          '{"id":"call-1","name":"$toolName","arguments":{},"content":"ok"}',
+          jsonEncode(<String, Object?>{
+            'id': 'call-1',
+            'name': toolName,
+            'arguments': <String, Object?>{},
+            'content': content,
+          }),
         ),
       ],
     );
@@ -105,12 +114,13 @@ void main() {
               child: ChatMessageWidget(
                 message: message,
                 showModelIcon: false,
-                toolParts: const [
+                toolParts: [
                   ToolUIPart(
                     id: 'call-1',
-                    toolName: 'plg__cpl_othello__board',
-                    arguments: <String, dynamic>{},
-                    content: 'ok',
+                    toolName: toolName,
+                    arguments: const <String, dynamic>{},
+                    content: content,
+                    loading: loading,
                   ),
                 ],
               ),
@@ -131,10 +141,57 @@ void main() {
       toolName: 'plg__cpl_othello__board',
     );
 
-    // Two: the step's own title, and the result entry's card header — both read
-    // the plugin's copy, and neither is the function id.
-    expect(find.text('下一手并看棋盘'), findsWidgets);
+    // The step's own title reads the plugin's copy, not the function id. The
+    // card row that used to repeat it went away with the settled call.
+    expect(find.text('下一手并看棋盘'), findsOneWidget);
+    expect(find.byType(PluginToolResultEntry), findsNothing);
     expect(find.textContaining('plg__cpl_othello__board'), findsNothing);
+  });
+
+  testWidgets('a settled plugin step draws no card row', (tester) async {
+    await pumpStep(
+      tester,
+      summary: pluginSummary(cardTitle: '下一手并看棋盘'),
+      toolName: 'plg__cpl_othello__board',
+    );
+    expect(find.byType(PluginToolResultEntry), findsNothing);
+    expect(find.text('Open'), findsNothing);
+  });
+
+  testWidgets('an unresolved plugin step draws the card row', (tester) async {
+    await pumpStep(
+      tester,
+      summary: pluginSummary(cardTitle: '下一手并看棋盘'),
+      toolName: 'plg__cpl_othello__board',
+      content: null,
+      loading: true,
+    );
+    // The step title and the card's own title, which is the affordance for the
+    // page this call is blocking on.
+    expect(find.text('下一手并看棋盘'), findsNWidgets(2));
+    expect(find.byType(PluginToolResultEntry), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('a settled plugin step opens the sheet that carries the card', (
+    tester,
+  ) async {
+    await pumpStep(
+      tester,
+      summary: pluginSummary(cardTitle: '下一手并看棋盘'),
+      toolName: 'plg__cpl_othello__board',
+    );
+    expect(find.byType(PluginToolResultEntry), findsNothing);
+
+    await tester.tap(find.text('下一手并看棋盘'));
+    await tester.pumpAndSettle();
+
+    // The sheet, with the result it already printed, and the card it now
+    // carries so the page stays one tap away after the call settles.
+    expect(find.text('Arguments'), findsOneWidget);
+    expect(find.text('Result'), findsOneWidget);
+    expect(find.byType(PluginToolResultEntry), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('without a card the step falls back to the tool name', (

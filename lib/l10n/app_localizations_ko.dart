@@ -22475,6 +22475,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get pluginCardOpen => '열기';
+
+  @override
   String get pluginRetry => '다시 시도';
 
   @override

@@ -40450,6 +40450,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Because it can also read chats, it additionally receives this round\'s user message and reply text.'**
   String get pluginConsentGeneratedContent;
+
+  /// Kind label on a recycle-bin entry that is an installed plugin's code folder: the folder was replaced by an update or removed with the plugin, and it can be put back from here.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin'**
+  String get recycleBinKindPlugin;
+
+  /// Row label on the recycle-bin detail page showing which version of the plugin the staged code folder is.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get recycleBinDetailVersion;
+
+  /// Toast shown when a plugin folder in the recycle bin was not restored because putting it back installs code that runs with the capabilities in its manifest; the restore asks through the plugin consent card first, and declining leaves the entry in the bin.
+  ///
+  /// In en, this message translates to:
+  /// **'A plugin\'s code runs with the capabilities it declares, so restoring one needs your confirmation.'**
+  String get recycleBinRestorePluginConsent;
 }
 
 class _AppLocalizationsDelegate

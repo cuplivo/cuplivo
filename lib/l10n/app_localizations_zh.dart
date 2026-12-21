@@ -22092,6 +22092,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginConsentGeneratedContent => '同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。';
+
+  @override
+  String get recycleBinKindPlugin => '插件';
+
+  @override
+  String get recycleBinDetailVersion => '版本';
+
+  @override
+  String get recycleBinRestorePluginConsent => '插件代码会以它声明的权限运行，因此还原前需要你确认。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -44182,6 +44191,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginConsentGeneratedContent => '同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。';
+
+  @override
+  String get recycleBinKindPlugin => '插件';
+
+  @override
+  String get recycleBinDetailVersion => '版本';
+
+  @override
+  String get recycleBinRestorePluginConsent => '插件代码会以它声明的权限运行，因此还原前需要你确认。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -66402,4 +66420,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginConsentGeneratedContent => '同時授權讀取聊天，因此還會收到這一輪的使用者訊息與回覆內文。';
+
+  @override
+  String get recycleBinKindPlugin => '外掛';
+
+  @override
+  String get recycleBinDetailVersion => '版本';
+
+  @override
+  String get recycleBinRestorePluginConsent => '外掛程式碼會以它宣告的權限執行，因此還原前需要你確認。';
 }

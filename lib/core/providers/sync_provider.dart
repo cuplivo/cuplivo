@@ -854,10 +854,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         },
       ),
       // Plugin folders ride the same carriage one kind over: the row says the
-      // plugin exists, the folder blob makes it run. A folder a peer's version
-      // overwrites is kept by the plane itself, under `<plugins>/.trash/` — a
-      // plugin folder is not a skill body, and staging it as one made a restore
-      // land in the skills root.
+      // plugin exists, the folder blob makes it run. A file a peer's version
+      // overwrites is kept by the plane itself, in the plugin's own
+      // `.superseded/` stash — a plugin folder is not a skill body, and staging
+      // it as one made a restore land in the skills root.
       pluginDirectories: PluginDirectorySync(
         await AppDirectories.getPluginsDirectory(),
       ),

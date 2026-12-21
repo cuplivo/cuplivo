@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../skills/skill_archive.dart' show safeZipEntryName;
 import 'plugin_data_merge.dart';
+import 'plugin_folder_policy.dart';
 import 'plugin_manifest.dart';
 
 /// Plugin directory carriage for LAN sync (U-Sync).
@@ -167,6 +168,23 @@ class PluginDirectorySync {
     return merged;
   }
 
+  /// Removes a plugin's folder after its record has left this device.
+  ///
+  /// A peer's row deletion is an uninstall here, and a folder that outlived its
+  /// row is one the next `refresh` publishes again — the plugin would come back
+  /// from a folder the bin was never asked to keep. A folder that is already
+  /// gone is the state this call wants, so it is not an error.
+  Future<void> deleteFolder(String pluginId) async {
+    final folder = _pluginDir(pluginId);
+    try {
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } on PathNotFoundException {
+      // Gone between the check and the delete: already the end state.
+    } catch (error) {
+      debugPrint('plugin sync: could not delete ${folder.path}: $error');
+    }
+  }
+
   /// Which of two versions of the same file wins.
   ///
   /// The newer mtime wins. An exact tie — two writes inside the same second,
@@ -239,14 +257,10 @@ class PluginDirectorySync {
       !relative.startsWith('$supersededDirName/') &&
       relative != installRecordName;
 
-  static const String supersededDirName = '.superseded';
-
-  /// Where a displaced folder is kept, beside the plugin directories rather
-  /// than inside one. The same name the local update path uses.
-  static const String trashDirName = '.trash';
+  static const String supersededDirName = pluginSupersededDirName;
 
   /// The install record's name, excluded from the wire.
-  static const String installRecordName = '.install.json';
+  static const String installRecordName = pluginInstallRecordName;
 
   /// How many superseded runs are kept. Each one holds only the files that a
   /// peer actually replaced, so this is a recovery window, not an archive.
@@ -360,6 +374,13 @@ class PluginDirectorySync {
     digests.sort();
     return sha256.convert(utf8.encode(digests.join('\n'))).toString();
   }
+
+  /// The folder an installed plugin lives in, or null when [pluginId] is not a
+  /// safe path segment.
+  ///
+  /// The same resolver a restore uses ([pluginFolderIn]), so "where a plugin
+  /// could be installed" is one rule for the plane and the bin.
+  Directory? folderOf(String pluginId) => pluginFolderIn(root, pluginId);
 
   /// A zip for one plugin at [dirHash], cached beside the root so a retried
   /// push does not rebuild it. Null when the folder has moved on since.

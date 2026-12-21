@@ -378,7 +378,11 @@ void main() {
     expect(await data.readAsString(), '[]');
   });
 
-  test('an edited copy goes to the trash and the sync stash stays', () async {
+  test('an edited copy is replaced, and nothing of it stays behind', () async {
+    // No bin is wired here, which is the catalog's fallback: the old copy is
+    // dropped rather than half-merged into the new one. Where it is preserved
+    // instead — the recycle bin, one entry, `data/` left in place — is
+    // `plugin_folder_recycle_test.dart`'s subject, because it needs a store.
     final first = Directory(p.join(temp.path, 'edited'));
     await writePlugin(temp, 'edited');
     await catalog.install(first, source: 'folder');
@@ -395,17 +399,20 @@ void main() {
       source: 'folder',
     );
 
-    final trash = Directory(p.join(plugins.path, '.trash'));
-    final runs = await trash.list(followLinks: false).toList();
-    expect(runs, hasLength(1));
     expect(
-      await File(p.join(runs.single.path, 'main.js')).readAsString(),
-      '-- mine',
+      await File(p.join(dir.path, 'main.js')).readAsString(),
+      'function panel_state() return {} end',
+      reason: 'the installed code is the new version, not the edited one',
     );
     expect(
       await stash.exists(),
       isTrue,
       reason: 'the stash is the only way back to a file a peer overwrote',
+    );
+    expect(
+      await Directory(p.join(plugins.path, '.trash')).exists(),
+      isFalse,
+      reason: 'the retired stash is never created again',
     );
   });
 
@@ -470,33 +477,6 @@ void main() {
       expect(record, isNotNull);
       expect(record!.source, 'builtin');
       expect(record.version, isNotEmpty);
-    });
-
-    test('an update stages the edited copy and keeps the data', () async {
-      // A builtin id, because an update is only ever "the bundled version of
-      // something this device already has".
-      await catalog.installBuiltin('cpl-hello');
-      final dir = Directory(p.join(plugins.path, 'cpl-hello'));
-      final original = File(p.join(dir.path, 'main.js')).readAsStringSync();
-      await File(p.join(dir.path, 'main.js')).writeAsString('-- mine');
-      await File(
-        p.join(dir.path, 'data', 'notes.json'),
-      ).create(recursive: true);
-      await File(p.join(dir.path, 'data', 'notes.json')).writeAsString('[]');
-
-      final staged = await catalog.updateBuiltin('cpl-hello');
-
-      // The edited copy is somewhere the user can find it, the plugin's own data
-      // survived, and the code went back to what ships.
-      expect(staged, isNotNull);
-      expect(
-        File(p.join(staged!.path, 'main.js')).readAsStringSync(),
-        '-- mine',
-      );
-      expect(File(p.join(dir.path, 'data', 'notes.json')).existsSync(), isTrue);
-      expect(File(p.join(dir.path, 'main.js')).readAsStringSync(), original);
-      // And the version record now describes the new install, not the old one.
-      expect(await catalog.isModified('cpl-hello'), isFalse);
     });
   });
 }

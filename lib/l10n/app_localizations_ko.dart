@@ -22794,4 +22794,14 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       '채팅 읽기 권한도 있으므로 이번 사용자 메시지와 응답 본문도 함께 받습니다.';
+
+  @override
+  String get recycleBinKindPlugin => '플러그인';
+
+  @override
+  String get recycleBinDetailVersion => '버전';
+
+  @override
+  String get recycleBinRestorePluginConsent =>
+      '플러그인 코드는 선언된 권한으로 실행되므로 복원하려면 확인이 필요합니다.';
 }

@@ -213,8 +213,8 @@ Future<bool> confirmPluginUpdate(
 }
 
 /// "You changed this plugin" — asked before an update replaces code files the
-/// user edited. The old copy is kept in `.trash`, so the question is which
-/// version should be live, not whether anything is lost.
+/// user edited. The old copy is kept in the recycle bin, so the question is
+/// which version should be live, not whether anything is lost.
 ///
 /// The list, the detail page and an import of an existing plugin all reach this
 /// same question, so they ask it from the same place.

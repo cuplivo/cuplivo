@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'plugin_folder_policy.dart';
+
 /// What this device installed, and what it looked like right afterwards.
 ///
 /// The one question an update has to answer is "did the user change anything?",
@@ -47,7 +49,7 @@ class PluginInstallRecord {
   /// null on a record written before this field existed.
   final String? bundledCodeHash;
 
-  static const String fileName = '.install.json';
+  static const String fileName = pluginInstallRecordName;
 
   Map<String, Object?> toJson() => {
     'source': source,

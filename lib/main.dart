@@ -591,6 +591,9 @@ Future<void> main(List<String> arguments) async {
               // restore puts it back under the root the skills service installs
               // into.
               skillsRoot: AppDirectories.getSkillsDirectory,
+              // A plugin's code folder is staged in the same bin, and a restore
+              // puts it back where the catalog installs plugins.
+              pluginsRoot: AppDirectories.getPluginsDirectory,
             );
         ChatDatabaseLease? processDatabaseLease;
         BusinessPreferences? businessPreferences;
@@ -1330,6 +1333,9 @@ class MyApp extends StatelessWidget {
                   await store.upsert(kind, id, row);
                 }
               },
+              // A replaced or removed folder is staged here, so an update or an
+              // uninstall is one bin entry away from being undone.
+              recycle: databaseLease.recycleService,
             );
             // A plugin's display name is a string baked into its summary, so a
             // language switch has to relabel the list; the folders are not read

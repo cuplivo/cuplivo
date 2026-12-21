@@ -23966,4 +23966,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       'Так как плагину разрешено читать чаты, он также получает текст сообщения пользователя и ответа за этот раунд.';
+
+  @override
+  String get recycleBinKindPlugin => 'Плагин';
+
+  @override
+  String get recycleBinDetailVersion => 'Версия';
+
+  @override
+  String get recycleBinRestorePluginConsent =>
+      'Код плагина выполняется с объявленными им разрешениями, поэтому для восстановления нужно ваше подтверждение.';
 }

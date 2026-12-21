@@ -23,6 +23,7 @@ import '../../../core/services/plugins/plugin_theme.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_tool_replies.dart';
 import '../../../core/services/plugins/plugin_directory_sync.dart';
+import '../../../core/services/recycle/recycle_service.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
 import '../../../core/services/plugins/plugin_model_bindings.dart';
 import '../../../utils/app_directories.dart';
@@ -48,6 +49,7 @@ class PluginProvider extends ChangeNotifier {
     this.modelNameOf,
     this.localeOf,
     this.onRuntimeStopped,
+    this.recycle,
   }) : _assets = assets ?? rootBundle.load;
 
   /// Test hook: counts the runtimes a lifecycle step stopped, without needing
@@ -76,6 +78,13 @@ class PluginProvider extends ChangeNotifier {
   writeSyncRow;
 
   final Future<Directory> Function() directoryLoader;
+
+  /// The device-local recycle bin a replaced or removed folder is preserved in.
+  ///
+  /// Null in a harness with no bin: the catalog then drops an old copy instead
+  /// of staging it, which is the documented best-effort contract of every bin
+  /// call — the bin is a safety net, never a condition of an install.
+  final RecycleService? recycle;
 
   /// Follows the UI: the page sets it before each refresh.
   String locale;
@@ -151,7 +160,11 @@ class PluginProvider extends ChangeNotifier {
     if (directory == null) {
       throw StateError('PluginProvider is not prepared yet');
     }
-    return _catalog ??= PluginCatalog(directory: directory, assets: _assets);
+    return _catalog ??= PluginCatalog(
+      directory: directory,
+      assets: _assets,
+      recycle: recycle,
+    );
   }
 
   PluginWebClient? get client => _client;
@@ -676,7 +689,7 @@ class PluginProvider extends ChangeNotifier {
   /// compares the package's tree hash with what is on disk, so an untouched
   /// plugin never offers anything, and an edited copy offers the package back —
   /// through the existing all-or-nothing update, which moves the user's files to
-  /// `.trash` instead of overwriting them silently.
+  /// the recycle bin instead of overwriting them silently.
   ///
   /// The hash question is only ever asked about a copy the *package* wrote:
   /// `source == 'builtin'` with a recorded `bundledCodeHash`. A folder import
@@ -727,9 +740,10 @@ class PluginProvider extends ChangeNotifier {
 
   /// Applies the bundled version of [summary], replacing what is installed.
   ///
-  /// A copy the package did not write is staged into `.trash` by the catalog;
-  /// nothing reads where it went, so nothing is returned. The caller has already
-  /// asked the user when [PluginSummary.modified]; this method does not prompt.
+  /// A copy the package did not write is staged into the recycle bin by the
+  /// catalog; the entry is what the bin page lists, so nothing is returned here.
+  /// The caller has already asked the user when [PluginSummary.modified]; this
+  /// method does not prompt.
   Future<void> update(PluginSummary summary) async {
     await _prepare();
     _reloaded.remove(summary.id);
@@ -760,9 +774,9 @@ class PluginProvider extends ChangeNotifier {
   /// directory, or an unpacked archive in import staging.
   ///
   /// The catalog replaces any copy of the same id all-or-nothing: `data/` stays
-  /// where it is and an edited copy moves to `.trash` (U-Versioning B). The
-  /// caller has already validated the folder and asked for consent; [source] is
-  /// what the install record keeps (`folder`, `zip`).
+  /// where it is and an edited copy moves into the recycle bin (U-Versioning B).
+  /// The caller has already validated the folder and asked for consent; [source]
+  /// is what the install record keeps (`folder`, `zip`).
   Future<void> installFromDirectory(
     Directory folder, {
     required String source,

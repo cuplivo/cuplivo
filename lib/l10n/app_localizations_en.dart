@@ -23524,4 +23524,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       'Because it can also read chats, it additionally receives this round\'s user message and reply text.';
+
+  @override
+  String get recycleBinKindPlugin => 'Plugin';
+
+  @override
+  String get recycleBinDetailVersion => 'Version';
+
+  @override
+  String get recycleBinRestorePluginConsent =>
+      'A plugin\'s code runs with the capabilities it declares, so restoring one needs your confirmation.';
 }

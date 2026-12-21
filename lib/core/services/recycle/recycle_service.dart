@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../../database/app_database.dart';
 import '../../database/business_data.dart';
@@ -13,6 +14,7 @@ import '../../database/conversation_owned_kinds.dart';
 import '../../database/schema_columns.dart';
 import '../../../utils/app_directories.dart';
 import '../../../utils/workspace_paths.dart';
+import '../plugins/plugin_folder_policy.dart';
 import '../skills/skill_body_policy.dart';
 import '../sync/sync_family_registry.dart';
 import '../sync/sync_merge.dart';
@@ -53,6 +55,12 @@ enum RecycleRestoreOutcome {
 
   /// This build cannot restore that kind of entry.
   unsupported,
+
+  /// The entry is a plugin's code folder, and a restore would put code back
+  /// that runs with the capabilities its manifest declares. Restoring one goes
+  /// through the plugin consent card, and a caller that has not shown it gets
+  /// this instead of an unreviewed, enabled plugin.
+  consentRequired,
 
   /// The write itself failed; the entry is untouched and can be retried.
   failed,
@@ -96,12 +104,15 @@ final class RecycleService {
     RecycleStore? store,
     Future<Directory> Function(String workspaceId)? workspaceRoot,
     Future<Directory> Function()? skillsRoot,
+    Future<Directory> Function()? pluginsRoot,
     Future<Directory> Function(String sessionId)? sessionOutputsRoot,
   }) : _store = store ?? RecycleStore(),
        // ignore: prefer_initializing_formals
        _workspaceRoot = workspaceRoot,
        // ignore: prefer_initializing_formals
        _skillsRoot = skillsRoot,
+       // ignore: prefer_initializing_formals
+       _pluginsRoot = pluginsRoot,
        _sessionOutputsRoot =
            sessionOutputsRoot ?? AppDirectories.sessionOutputsDir;
 
@@ -121,6 +132,14 @@ final class RecycleService {
   /// staging return null (the caller falls back to its own delete) and a body
   /// restore [unsupported], rather than guessing a path.
   final Future<Directory> Function()? _skillsRoot;
+
+  /// Where the installed plugin folders live (`<appData>/plugins`), or null when
+  /// this build has no plugin plane wired.
+  ///
+  /// Injected for the same reasons as [_skillsRoot]. Only a restore needs it —
+  /// staging is handed the folder it preserves — and a null resolver makes that
+  /// restore [RecycleRestoreOutcome.unsupported] rather than guessing a path.
+  final Future<Directory> Function()? _pluginsRoot;
 
   /// Where one file session's outputs live,
   /// `<appData>/sessions/<sessionId>/outputs`.
@@ -552,6 +571,82 @@ final class RecycleService {
     }
   }
 
+  /// Preserves one plugin's code folder together with the record row that
+  /// belongs to it, as **one** entry.
+  ///
+  /// The one staging helper every plugin path calls — an update that replaces a
+  /// copy the package did not write, the user's uninstall, the retired
+  /// `<plugins>/.trash/` runs being adopted, a peer's row deletion, and a restore
+  /// displacing the live code. One helper rather than four is what makes "an
+  /// uninstalled plugin is reversible" true of every path or of none.
+  ///
+  /// [source] is the folder to move the code out of (the installed folder, or a
+  /// trash run), and [keepInPlace] names what stays behind: `data/`, the sync
+  /// stash, the install record. Awaited, like [stageSkillBody] and for the same
+  /// mechanical reason — the children are *moved*, so the caller's own delete
+  /// cannot proceed until the old version is on the bin's side. Null means the
+  /// bin did not take it, and the caller falls back to its ordinary delete.
+  Future<RecycleEntry?> stagePluginFolder({
+    required String pluginId,
+    required String name,
+    required String version,
+    required Directory source,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+    Set<String> keepInPlace = const <String>{},
+  }) async {
+    final staged = await _stagePluginFolder(
+      pluginId: pluginId,
+      name: name,
+      version: version,
+      source: source,
+      origin: origin,
+      reason: reason,
+      keepInPlace: keepInPlace,
+    );
+    // Awaited like the skill body's: nothing else will notice the burst ended,
+    // and the caller is already paying for a directory move.
+    await _sweepWhenSettled();
+    return staged;
+  }
+
+  /// The move alone: no sweep, for the one caller that has to write something
+  /// *after* it and before the sweep — a restore, whose own entry the sweep may
+  /// evict.
+  Future<RecycleEntry?> _stagePluginFolder({
+    required String pluginId,
+    required String name,
+    required String version,
+    required Directory source,
+    required RecycleOrigin origin,
+    required RecycleReason reason,
+    Set<String> keepInPlace = const <String>{},
+  }) async {
+    if (pluginId.isEmpty) return null;
+    try {
+      // Read before the move: the row is what a restore puts back beside the
+      // folder, and after the caller's delete there is nothing left to read.
+      final rows = await _entityRows(BusinessEntityKind.plugin, pluginId);
+      return await _store.stagePluginFolder(
+        pluginId: pluginId,
+        name: name,
+        version: version,
+        source: source,
+        tables: rows.isEmpty
+            ? const <String, List<Map<String, Object?>>>{}
+            : {BusinessEntityKind.plugin.tableName: rows},
+        origin: origin,
+        reason: reason,
+        keepInPlace: keepInPlace,
+      );
+    } catch (error) {
+      debugPrint(
+        'recycle: staging the folder of plugin $pluginId failed: $error',
+      );
+      return null;
+    }
+  }
+
   /// Waits for every bin write this service has started, and for the sweep those
   /// writes scheduled.
   ///
@@ -734,7 +829,17 @@ final class RecycleService {
   /// comparison* exists only to replace the live row and cannot be refused
   /// without making itself unrecoverable — restoring it puts the live version
   /// into the bin, so the act can be undone in turn.
-  Future<RecycleRestoreOutcome> restore(RecycleEntry entry) async {
+  ///
+  /// [pluginConsent] is the one kind that needs a caller to have asked
+  /// something: a plugin folder is code, and putting it back enables code that
+  /// runs with the capabilities its `plugin.json` declares. The bin page shows
+  /// the plugin consent card and passes `true`; every other caller leaves it
+  /// false and gets [RecycleRestoreOutcome.consentRequired] — never an
+  /// unreviewed, enabled plugin.
+  Future<RecycleRestoreOutcome> restore(
+    RecycleEntry entry, {
+    bool pluginConsent = false,
+  }) async {
     try {
       final (:outcome, :keepEntryId) = switch (entry.type) {
         RecycleEntryType.conversation => await _restoreConversation(entry),
@@ -743,6 +848,10 @@ final class RecycleService {
         RecycleEntryType.workspaceFile => await _restoreWorkspaceFile(entry),
         RecycleEntryType.sessionOutput => await _restoreSessionOutput(entry),
         RecycleEntryType.skillBody => await _restoreSkillBody(entry),
+        RecycleEntryType.pluginFolder => await _restorePluginFolder(
+          entry,
+          consent: pluginConsent,
+        ),
       };
       if (outcome == RecycleRestoreOutcome.restored) {
         await _store.purgeKey(
@@ -1314,6 +1423,130 @@ final class RecycleService {
     // could evict the very entry being restored.
     await _sweepWhenSettled();
     return (outcome: RecycleRestoreOutcome.restored, keepEntryId: keepEntryId);
+  }
+
+  /// Puts one staged plugin folder back under `<plugins>/<id>/`, with its record
+  /// row beside it.
+  ///
+  /// A folder is code: put back and enabled, it runs with the capabilities its
+  /// `plugin.json` declares. That is why [consent] is required and why this
+  /// method refuses before touching anything — the bin page shows the plugin
+  /// consent card and restores only after it is accepted. The check lives here,
+  /// at the choke point, rather than in the page, so a second caller cannot
+  /// restore code without it.
+  ///
+  /// The staged body holds code only — `data/` never moved — so it is merged
+  /// into the folder name by name instead of replacing the folder: an
+  /// uninstalled plugin keeps its data behind, and a restore must put the code
+  /// back *around* it. What the restore finds decides what it may do, the same
+  /// split every other kind follows: a folder staged by a **deletion** is
+  /// refused when an installed plugin is back, while a folder staged by an
+  /// **update** is looking at the code that replaced it, and replaces it in turn
+  /// — staging the live version first, so that act is undoable too.
+  Future<_RestoreResult> _restorePluginFolder(
+    RecycleEntry entry, {
+    required bool consent,
+  }) async {
+    if (!consent) return _not(RecycleRestoreOutcome.consentRequired);
+    final resolver = _pluginsRoot;
+    if (resolver == null) return _not(RecycleRestoreOutcome.unsupported);
+    final Directory root;
+    try {
+      root = await resolver();
+    } catch (error) {
+      debugPrint('recycle: resolving the plugins root failed: $error');
+      return _not(RecycleRestoreOutcome.failed);
+    }
+    final target = pluginFolderIn(root, entry.key);
+    if (target == null) return _not(RecycleRestoreOutcome.unsupported);
+    final body = await _store.bodyDirectory(entry);
+    if (body == null) return _not(RecycleRestoreOutcome.unreadable);
+    // A body without a manifest is not a folder this app could install: the
+    // entry preserves the bytes, but putting them back would produce a folder
+    // the scan skips, which is not a restore.
+    if (!await File(p.join(body.path, pluginManifestName)).exists()) {
+      return _not(RecycleRestoreOutcome.unreadable);
+    }
+    // "Occupied" is an *installed* plugin, not merely a directory: an uninstall
+    // that kept the plugin's data leaves `<id>/data` behind, and that is exactly
+    // the folder a restore is meant to put code back into.
+    final occupied = await File(
+      p.join(target.path, pluginManifestName),
+    ).exists();
+    if (occupied && entry.reason == RecycleReason.deleted) {
+      return _not(RecycleRestoreOutcome.skippedExisting);
+    }
+    String? keepEntryId;
+    if (occupied) {
+      // The live folder is the version this entry was replaced by, and it is the
+      // only copy of itself: a bin that cannot take it stops the restore rather
+      // than being written over.
+      final live = await readPluginManifest(target);
+      final displaced = await _stagePluginFolder(
+        pluginId: entry.key,
+        name: live?.displayName() ?? entry.title,
+        version: live?.version ?? entry.pluginVersion ?? '',
+        source: target,
+        origin: RecycleOrigin.local,
+        reason: RecycleReason.overwritten,
+        keepInPlace: pluginFolderKeepsInPlace,
+      );
+      if (displaced == null) return _not(RecycleRestoreOutcome.failed);
+      keepEntryId = displaced.id;
+    }
+    try {
+      await target.create(recursive: true);
+      // Listed first: moving entries in while the platform's directory iterator
+      // is still walking the body is how a Windows move skips a file.
+      final children = await body.list(followLinks: false).toList();
+      for (final child in children) {
+        final destination = p.join(target.path, p.basename(child.path));
+        await _removeBeforeRestore(destination);
+        await child.rename(destination);
+      }
+      // Empty now; anything a failed move left in it stays there, so a retry
+      // finishes the job instead of losing the rest.
+      await body.delete(recursive: true);
+    } catch (error) {
+      debugPrint('recycle: restoring plugin ${entry.key} failed: $error');
+      return _not(RecycleRestoreOutcome.failed);
+    }
+    final tables = await _store.readTables(entry);
+    final row = tables == null
+        ? null
+        : _singleRow(tables, BusinessEntityKind.plugin.tableName);
+    if (row != null) {
+      // A folder restored without its row is adopted by the next scan as a
+      // brand-new import — no version, no capability grant, no sync row. The
+      // entry carries the row for exactly this.
+      await _insertRow(
+        BusinessEntityKind.plugin.tableName,
+        row,
+        conflictTarget: const <String>['kind', 'id'],
+        overrides: <String, Object?>{
+          'updated_at': DateTime.now().toUtc().microsecondsSinceEpoch,
+          'kind': BusinessEntityKind.plugin.extensionKind!,
+        },
+      );
+    }
+    // After the folder is back, not inside the staging: this sweep is what could
+    // evict the very entry being restored.
+    await _sweepWhenSettled();
+    return (outcome: RecycleRestoreOutcome.restored, keepEntryId: keepEntryId);
+  }
+
+  /// Removes whatever occupies [path] before a restored child is moved onto it,
+  /// and does nothing when nothing is there.
+  static Future<void> _removeBeforeRestore(String path) async {
+    final type = await FileSystemEntity.type(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type == FileSystemEntityType.directory) {
+      await Directory(path).delete(recursive: true);
+    } else if (type == FileSystemEntityType.link) {
+      await Link(path).delete();
+    } else {
+      await File(path).delete();
+    }
   }
 
   /// Whether the conversation already has a composer draft, so a restore leaves

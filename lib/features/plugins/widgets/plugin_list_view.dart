@@ -53,7 +53,7 @@ class _PluginListViewState extends State<PluginListView> {
 
   /// Applies a newer bundled version. A plugin the user edited is asked
   /// about first — the update replaces the folder, and their copy moves to
-  /// `.trash` rather than disappearing (U-Versioning B).
+  /// the recycle bin rather than disappearing (U-Versioning B).
   Future<void> _update(PluginProvider provider, PluginSummary summary) async {
     final modified = await provider.catalog.isModified(summary.id);
     if (!mounted) return;

@@ -186,6 +186,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
         // answers to the tab the rest of the entity kinds answer to.
         if (entry.type == RecycleEntryType.preference ||
             entry.type == RecycleEntryType.skillBody ||
+            entry.type == RecycleEntryType.pluginFolder ||
             (entry.type == RecycleEntryType.businessEntity &&
                 entry.kindWire != 'assistant_rows' &&
                 entry.kindWire != 'groupChat'))
@@ -258,6 +259,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
     RecycleEntryType.workspaceFile => Lucide.FileText,
     RecycleEntryType.sessionOutput => Lucide.FileOutput,
     RecycleEntryType.skillBody => Lucide.WandSparkles,
+    RecycleEntryType.pluginFolder => Lucide.Puzzle,
     RecycleEntryType.businessEntity => switch (entry.kindWire) {
       'assistant_rows' => Lucide.Bot,
       'groupChat' => Lucide.Users,
@@ -275,6 +277,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
         RecycleEntryType.workspaceFile => l10n.recycleBinKindWorkspaceFile,
         RecycleEntryType.sessionOutput => l10n.recycleBinKindSessionOutput,
         RecycleEntryType.skillBody => l10n.recycleBinKindSkill,
+        RecycleEntryType.pluginFolder => l10n.recycleBinKindPlugin,
         RecycleEntryType.businessEntity => switch (entry.kindWire) {
           'assistant_rows' => l10n.recycleBinKindAssistant,
           'groupChat' => l10n.recycleBinKindGroup,

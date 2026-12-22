@@ -4099,6 +4099,19 @@ void main() {
         contains('serendipity'),
         reason: "the peer's uninstall must not reach into this device's data",
       );
+
+      // And it stays gone: the peer's own copy is now a `data/` folder with no
+      // manifest, which is not a plugin a scan (or a later session) can bring
+      // back — the row is what makes a folder an install.
+      final third = await a.engine.syncWithPeer(aPeer);
+      expect(third.success, isTrue, reason: third.summary);
+      expect(
+        await b.hasPluginRow('cpl-wordbook'),
+        isFalse,
+        reason: 'a resurrection would show up as the row coming back',
+      );
+      expect(await b.pluginFile('cpl-wordbook', 'plugin.json'), isNull);
+      expect(await b.pluginFile('cpl-wordbook', 'main.lua'), isNull);
     },
   );
 

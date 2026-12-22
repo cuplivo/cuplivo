@@ -21,6 +21,16 @@ import 'plugin_manifest.dart';
 class PluginDataMerge {
   const PluginDataMerge._();
 
+  /// Whether these two documents can be merged **by record** — both JSON
+  /// arrays, which is the only shape [merge] merges.
+  ///
+  /// The sync plane's contract for a content rule is "a merger returns null
+  /// when it cannot merge" so the ordinary last-write-wins path can run; this is
+  /// the question that contract asks, one place, for the caller that has the
+  /// texts but not yet the decision.
+  static bool mergeable(String local, String remote) =>
+      _records(local) != null && _records(remote) != null;
+
   static Object? merge({
     required PluginMergeRule? rule,
     required String local,

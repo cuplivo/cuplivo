@@ -338,14 +338,35 @@ class PluginFolderRootSource extends SyncFileRootSource {
     pluginSupersededDirName,
   };
 
+  /// No: a plugin's folder is code, not user documents. `dist/` and
+  /// `node_modules/` may be exactly what it runs, so the workspace prune lists
+  /// (which exist for reproducible build output and dependency trees) must not
+  /// silently drop them; this kind's own [excludedPaths] are the whole rule.
+  @override
+  bool get prunesLikeWorkspace => false;
+
+  /// Yes, and this is the one kind that needs it. The folder is created by
+  /// resolving the root, so an installed row with no files is a state this
+  /// device can be in while holding nothing that contradicts the peer: a row
+  /// that arrived before its files, a restored database, or a folder an OS
+  /// cleaner emptied. Advertising that as "I hold none of these files" asks the
+  /// peer to delete the only copy of `plugin.json` and `data/` — into no bin,
+  /// because a peer-driven folder delete preserves `data/` only when there is
+  /// code to remove. So emptiness here is silence: nothing is deleted on its
+  /// word, and this device offers what it has instead.
+  @override
+  bool get emptyRootMeansNothing => true;
+
   /// Every installed plugin this device is willing to share, in id order.
   ///
   /// [includeRoots] is ignored, and deliberately: the two other kinds use it for
   /// a root that has just gone *empty* but must stay advertised so the peer's
-  /// deletion still lands. A plugin folder cannot go empty — `plugin.json` is
-  /// always in it — and a plugin whose row is gone is an uninstall, which the
-  /// row face carries. Advertising a root for a folder with no row would be the
-  /// resurrection this whole shape is built to prevent.
+  /// deletion still lands. A plugin whose row is gone is an uninstall, which the
+  /// row face carries — advertising a root for a folder with no row would be the
+  /// resurrection this whole shape is built to prevent — and an *installed* row
+  /// whose folder happens to be empty is not a deletion statement at all
+  /// ([emptyRootMeansNothing]), so the "keep it advertised" half has nothing to
+  /// add here: an installed root is advertised either way.
   @override
   Future<List<SyncFileRootCandidate>> roots(Set<String> includeRoots) async {
     final installed = await _installedIds();
@@ -389,6 +410,13 @@ class PluginFolderRootSource extends SyncFileRootSource {
   /// Only `union` becomes a merge rule — `lww` *is* the plane's default, so it
   /// deliberately does not appear here. (There is no `additive` mode to handle:
   /// `PluginMergeMode` is `{lww, union}`.)
+  ///
+  /// A `union` rule whose two documents are not both arrays **answers null** —
+  /// "cannot merge" — rather than letting `PluginDataMerge.merge`'s degraded
+  /// whole-file copy pass for a merge: that copy drops one side of the file,
+  /// and a landing may not claim an agreement it did not reach. The plane then
+  /// takes its ordinary verdict (mtime, ties to the higher device id) and
+  /// records the pair actually landed.
   @override
   Future<SyncFileMergePolicy?> mergePolicyFor(String rootId) async {
     try {
@@ -405,14 +433,16 @@ class PluginFolderRootSource extends SyncFileRootSource {
                     required String local,
                     required String remote,
                     required bool remoteIsNewer,
-                  }) =>
-                      PluginDataMerge.merge(
-                            rule: rule,
-                            local: local,
-                            remote: remote,
-                            remoteIsNewer: remoteIsNewer,
-                          )
-                          as String?,
+                  }) {
+                    if (!PluginDataMerge.mergeable(local, remote)) return null;
+                    return PluginDataMerge.merge(
+                          rule: rule,
+                          local: local,
+                          remote: remote,
+                          remoteIsNewer: remoteIsNewer,
+                        )
+                        as String?;
+                  },
             ),
       ];
       if (rules.isEmpty) return null;

@@ -5124,6 +5124,16 @@ class SyncEngine implements SyncServerHandler {
       // The ledger half of this event is canonical for the same reason: this map
       // is merged into the checkpoint by `ledgerWithPushed`, and one file has one
       // entry there whatever either side called it.
+      //
+      // The pair written is `(what landed here, what the pusher advertised)` —
+      // **not** `(merged, merged)`, even when the landing merged. A merged file
+      // is one both devices computed the same stamp for, but the *pusher* has
+      // not computed it: it pushed because it could not fetch (slice 23), and it
+      // merges only when its own fetch beat runs, which is after this put. So
+      // this entry describes the two files as they are at this instant, and the
+      // next session — both sides holding the union at the same stamp — settles
+      // it through the plan's `mine == peers -> none` arm, which rewrites the
+      // entry as an equal pair.
       session.pushedFiles
           .putIfAbsent(kind, () => {})
           .putIfAbsent(
@@ -5563,15 +5573,21 @@ class SyncEngine implements SyncServerHandler {
     // could not land and this device asked for instead.
     final workspaceReplaced =
         (workspace?.filesReplaced ?? 0) + workspacePush.replacements;
-    // Files this session *merged* rather than chose between (a `mergeBoth`, or a
-    // one-sided edit on a path with a content rule). Counted across every root
-    // kind, and deliberately not folded into `workspaceReplaced`: a merge keeps
-    // both sides' content, so calling it a replacement would report a loss that
-    // did not happen.
-    final filesMerged = files.values.fold<int>(
-      0,
-      (sum, outcome) => sum + outcome.filesMerged,
-    );
+    // Plugin folders, counted like the other two kinds: protocol 15 reported
+    // these as blobs, and protocol 16 moved them onto the file plane, so
+    // without a line here a session that installed a plugin read as "nothing
+    // moved". A merge is *not* folded into a replacement count — it keeps both
+    // sides' content — and a plugin *replacement* is the degraded case (a
+    // `union` rule whose documents cannot be merged), which is a real loss and
+    // is named as one.
+    final pluginFolders = files[SyncFileRootKind.pluginFolder];
+    final pluginPush =
+        pushes[SyncFileRootKind.pluginFolder] ?? const _FilePush();
+    final pluginFiles = (pluginFolders?.filesLanded ?? 0) + pluginPush.files;
+    final pluginFilesRemoved = pluginFolders?.filesRemoved ?? 0;
+    final pluginFilesMerged = pluginFolders?.filesMerged ?? 0;
+    final pluginFilesReplaced =
+        (pluginFolders?.filesReplaced ?? 0) + pluginPush.replacements;
     // "Shared no content for this session", both reasons in one number: the
     // switch/caps the plan recorded, plus the shared roots the advertised tables
     // had to drop to stay inside their own cap. The second is the reason nobody
@@ -5610,7 +5626,12 @@ class SyncEngine implements SyncServerHandler {
       if ((workspace?.filesRemoved ?? 0) > 0)
         'workspace files removed ${workspace!.filesRemoved}',
       if (workspaceReplaced > 0) 'workspace files replaced $workspaceReplaced',
-      if (filesMerged > 0) 'files merged $filesMerged',
+      if (pluginFiles > 0)
+        'plugin files $pluginFiles'
+            ' (${(pluginFolders?.bytesLanded ?? 0) + pluginPush.bytes} B)',
+      if (pluginFilesRemoved > 0) 'plugin files removed $pluginFilesRemoved',
+      if (pluginFilesMerged > 0) 'plugin files merged $pluginFilesMerged',
+      if (pluginFilesReplaced > 0) 'plugin files replaced $pluginFilesReplaced',
       // Gated on what is left after the repair, not on the raw miss count: a miss
       // a push repaired is not a miss, and "workspace files missing 0" is what
       // the raw gate printed for the one case the fallback exists for.

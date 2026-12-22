@@ -77,6 +77,51 @@ void main() {
     'recordClock': 'at',
   };
 
+  /// One session, both directions: each side plans against the other's table
+  /// as it stands at its own turn, which is what the engine's two beats give
+  /// it (the responder merges inside the push beat, the initiator in the fetch
+  /// beat that answers it).
+  Future<({SyncFileOutcome mine, SyncFileOutcome theirs})> session(
+    _Side a,
+    _Side b, {
+    Map<String, Map<String, SyncAgreedFile>> aLedger = const {},
+    Map<String, Map<String, SyncAgreedFile>> bLedger = const {},
+  }) async {
+    final theirs = await b.applyAgainst(a, ledger: bLedger);
+    final mine = await a.applyAgainst(b, ledger: aLedger);
+    return (mine: mine, theirs: theirs);
+  }
+
+  /// The verdict [side] reaches for [path] against [peer], with the root's own
+  /// rule available exactly as the plane supplies it.
+  Future<WorkspaceFileAction> actionFor(
+    _Side side,
+    _Side peer,
+    String path,
+    Map<String, SyncAgreedFile> ledger, {
+    required bool mergeable,
+  }) async {
+    final local = (await side.plane.snapshots()).single.index;
+    final remote = (await peer.plane.snapshots()).single.index;
+    return planWorkspaceContent(
+      mine: local.files,
+      localSpellings: local.paths,
+      peers: remote.files,
+      peerSpellings: remote.paths,
+      baseline: ledger,
+      mergeable: mergeable ? (_) => true : null,
+      myDeviceId: side.label,
+      peerDeviceId: peer.label,
+    ).firstWhere((item) => item.path == path).action;
+  }
+
+  Future<_Side> device(int caseIndex, String id) async {
+    final created = _Side(id, Directory('${temp.path}/case$caseIndex-$id'));
+    await created.start();
+    sides.add(created);
+    return created;
+  }
+
   group('the plugin folder table', () {
     test('an installed plugin advertises its riding files only', () async {
       final a = await side('a');
@@ -115,6 +160,37 @@ void main() {
       expect(await a.plane.snapshots(), isEmpty);
     });
 
+    test('a plugin ships its whole tree: dist/ and node_modules/ too', () async {
+      // The walk prunes a workspace's build output and dependency trees by name
+      // (`build`, `dist`, `out`, `target`, `pods`, `node_modules`). A plugin is
+      // *code*: its `dist/main.js` may be the entry and its `node_modules/` may
+      // be what it runs. Those names must not be pruned here — this kind answers
+      // `prunesLikeWorkspace` false and keeps only its own exclusions.
+      final a = await side('a');
+      final b = await side('b');
+      await a.install('cpl-built', {
+        'plugin.json': manifest('cpl-built'),
+        'dist/main.js': 'return {}',
+        'node_modules/pkg/index.js': 'module.exports = {}',
+      });
+      await b.install('cpl-built', {'plugin.json': manifest('cpl-built')});
+
+      final table = a.plane.tablesOf(await a.plane.snapshots()).tables;
+      expect(table['cpl-built']?.keys.toSet(), {
+        'plugin.json',
+        'dist/main.js',
+        'node_modules/pkg/index.js',
+      });
+
+      final outcome = await b.applyAgainst(a);
+      expect(outcome.filesLanded, 2);
+      expect(await b.read('cpl-built', 'dist/main.js'), 'return {}');
+      expect(
+        await b.read('cpl-built', 'node_modules/pkg/index.js'),
+        'module.exports = {}',
+      );
+    });
+
     test('a plugin held local-only advertises no root', () async {
       final a = await side('a');
       await a.install('cpl-local', {'plugin.json': manifest('cpl-local')});
@@ -125,47 +201,137 @@ void main() {
       expect(await a.plane.snapshots(), isEmpty);
     });
 
-    test('an absent root deletes nothing, an empty one does', () async {
-      final a = await side('a');
-      await a.install('cpl-ledger', {
-        'plugin.json': manifest('cpl-ledger'),
-        'main.js': 'return {}',
-      });
-      final snapshots = await a.plane.snapshots();
-      final stamp = snapshots.single.index.files['main.js']!;
-      final ledger = <String, Map<String, SyncAgreedFile>>{
-        'cpl-ledger': {'main.js': SyncAgreedFile(stamp, stamp)},
-      };
+    test(
+      'an absent root deletes nothing, and an empty one does not either',
+      () async {
+        // Two different silences, and for this kind neither is a deletion:
+        //
+        // * *absent* — the peer has no opinion about the root (not installed
+        //   there, held local-only, not walked yet);
+        // * *present and empty* — the peer holds the row and no files, which for
+        //   a plugin folder is a state its own bookkeeping creates (the folder is
+        //   made by resolving the root), so it proves nothing. Reading it as "I
+        //   hold none of these" asked the peer to delete the only copy of
+        //   `plugin.json` and `data/`, into no bin.
+        final a = await side('a');
+        await a.install('cpl-ledger', {
+          'plugin.json': manifest('cpl-ledger'),
+          'main.js': 'return {}',
+        });
+        final snapshots = await a.plane.snapshots();
+        final stamp = snapshots.single.index.files['main.js']!;
+        final ledger = <String, Map<String, SyncAgreedFile>>{
+          'cpl-ledger': {'main.js': SyncAgreedFile(stamp, stamp)},
+        };
 
-      // The peer has no opinion about this root (not installed there, held
-      // local-only, or not walked yet): nothing here may be removed, and the
-      // ledger entry stays where it was.
-      final absent = await a.plane.applyIncoming(
-        myDeviceId: 'device-b',
-        peerDeviceId: 'device-a',
-        mine: snapshots,
-        peerTables: const {},
-        ledger: ledger,
-        allowDeletes: true,
-      );
-      expect(absent.filesRemoved, 0);
-      expect(await a.read('cpl-ledger', 'main.js'), 'return {}');
-      expect(absent.ledger['cpl-ledger']?['main.js'], isNotNull);
+        final absent = await a.plane.applyIncoming(
+          myDeviceId: 'device-b',
+          peerDeviceId: 'device-a',
+          mine: snapshots,
+          peerTables: const {},
+          ledger: ledger,
+          allowDeletes: true,
+        );
+        expect(absent.filesRemoved, 0);
+        expect(await a.read('cpl-ledger', 'main.js'), 'return {}');
+        expect(absent.ledger['cpl-ledger']?['main.js'], isNotNull);
 
-      // Guard proof: the *same* two sides with the root present and empty is
-      // the statement "I hold none of these" — and that deletes. The absence
-      // test above can only fail if this one passes.
-      final present = await a.plane.applyIncoming(
-        myDeviceId: 'device-b',
-        peerDeviceId: 'device-a',
-        mine: snapshots,
-        peerTables: const {'cpl-ledger': <String, WorkspaceFileStamp>{}},
-        ledger: ledger,
-        allowDeletes: true,
-      );
-      expect(present.filesRemoved, 1);
-      expect(await a.read('cpl-ledger', 'main.js'), isNull);
-    });
+        final empty = await a.plane.applyIncoming(
+          myDeviceId: 'device-b',
+          peerDeviceId: 'device-a',
+          mine: snapshots,
+          peerTables: const {'cpl-ledger': <String, WorkspaceFileStamp>{}},
+          ledger: ledger,
+          allowDeletes: true,
+        );
+        expect(empty.filesRemoved, 0);
+        expect(await a.read('cpl-ledger', 'main.js'), 'return {}');
+        expect(
+          empty.ledger['cpl-ledger']?['main.js'],
+          isNotNull,
+          reason: 'a silent root must not cost the entry a later delete needs',
+        );
+
+        // And the rule is about the *root* being silent, not about absence:
+        // inside a non-empty root a missing path is still a deletion. This is
+        // the `focus.json` case the whole file face exists for.
+        final perPath = await a.plane.applyIncoming(
+          myDeviceId: 'device-b',
+          peerDeviceId: 'device-a',
+          mine: snapshots,
+          peerTables: const {
+            'cpl-ledger': {
+              'plugin.json': WorkspaceFileStamp(size: 10, mtimeMs: 1),
+            },
+          },
+          ledger: ledger,
+          allowDeletes: true,
+        );
+        expect(perPath.filesRemoved, 1);
+        expect(await a.read('cpl-ledger', 'main.js'), isNull);
+      },
+    );
+
+    test(
+      'an installed row with no folder deletes nothing there and refills it',
+      () async {
+        // The state a restored database, a row that arrived before its files, or
+        // an OS cleaner leaves: the row is here, the folder is empty. This
+        // device advertises an empty table, and the peer must neither delete what
+        // it holds (the empty table is not a statement) nor be left with a stale
+        // copy — it must offer, and this device must fetch.
+        final a = await side('device-a');
+        final b = await side('device-b');
+        for (final s in [a, b]) {
+          await s.install('cpl-ledger', {
+            'plugin.json': manifest('cpl-ledger'),
+            'main.js': 'return {}',
+            'data/words.json': '[{"text":"serendipity"}]',
+          });
+          await s.stampTree('cpl-ledger', 1_700_000_000_000);
+        }
+        // Session one: identical files, so both ledgers learn the agreement.
+        final first = await session(a, b);
+        expect(first.mine.filesRemoved, 0);
+        expect(first.theirs.filesRemoved, 0);
+        expect(first.mine.ledger['cpl-ledger'], hasLength(3));
+
+        // B loses every file but keeps the row — the empty-root state.
+        await b.wipeFiles('cpl-ledger');
+        expect(await b.read('cpl-ledger', 'plugin.json'), isNull);
+        expect(await b.hasRow('cpl-ledger'), isTrue);
+
+        final second = await session(
+          a,
+          b,
+          aLedger: first.mine.ledger,
+          bLedger: first.theirs.ledger,
+        );
+
+        // A read B's empty table and deleted nothing of its own.
+        expect(
+          second.mine.filesRemoved,
+          0,
+          reason: 'an empty table from this kind is silence, not "I hold none"',
+        );
+        expect(await a.read('cpl-ledger', 'main.js'), 'return {}');
+        expect(await a.read('cpl-ledger', 'plugin.json'), isNotNull);
+        expect(
+          second.mine.ledger['cpl-ledger'],
+          hasLength(3),
+          reason: 'the entries a later deletion is judged against are kept',
+        );
+
+        // B fetched the whole folder back.
+        expect(second.theirs.filesLanded, 3);
+        expect(await b.read('cpl-ledger', 'plugin.json'), isNotNull);
+        expect(await b.read('cpl-ledger', 'main.js'), 'return {}');
+        expect(
+          await b.read('cpl-ledger', 'data/words.json'),
+          contains('serendipity'),
+        );
+      },
+    );
   });
 
   group('deletion', () {
@@ -253,51 +419,6 @@ void main() {
 
   group('content merge', () {
     const ledgerPath = 'data/ledger/l.json';
-
-    /// One session, both directions: each side plans against the other's table
-    /// as it stands at its own turn, which is what the engine's two beats give
-    /// it (the responder merges inside the push beat, the initiator in the fetch
-    /// beat that answers it).
-    Future<({SyncFileOutcome mine, SyncFileOutcome theirs})> session(
-      _Side a,
-      _Side b, {
-      Map<String, Map<String, SyncAgreedFile>> aLedger = const {},
-      Map<String, Map<String, SyncAgreedFile>> bLedger = const {},
-    }) async {
-      final theirs = await b.applyAgainst(a, ledger: bLedger);
-      final mine = await a.applyAgainst(b, ledger: aLedger);
-      return (mine: mine, theirs: theirs);
-    }
-
-    /// The verdict [side] reaches for [path] against [peer], with the root's own
-    /// rule available exactly as the plane supplies it.
-    Future<WorkspaceFileAction> actionFor(
-      _Side side,
-      _Side peer,
-      String path,
-      Map<String, SyncAgreedFile> ledger, {
-      required bool mergeable,
-    }) async {
-      final local = (await side.plane.snapshots()).single.index;
-      final remote = (await peer.plane.snapshots()).single.index;
-      return planWorkspaceContent(
-        mine: local.files,
-        localSpellings: local.paths,
-        peers: remote.files,
-        peerSpellings: remote.paths,
-        baseline: ledger,
-        mergeable: mergeable ? (_) => true : null,
-        myDeviceId: side.label,
-        peerDeviceId: peer.label,
-      ).firstWhere((item) => item.path == path).action;
-    }
-
-    Future<_Side> device(int caseIndex, String id) async {
-      final created = _Side(id, Directory('${temp.path}/case$caseIndex-$id'));
-      await created.start();
-      sides.add(created);
-      return created;
-    }
 
     // Both sides changed the same `union` path. No side may be chosen (that
     // drops the other's records) and neither may wait: the plan exchanges both
@@ -561,6 +682,172 @@ void main() {
       },
     );
 
+    test(
+      'a union rule over documents that are not records falls back to LWW',
+      () async {
+        // The rule names the path, but these two documents are objects — not
+        // JSON arrays — so they cannot be merged by record. The merge answers
+        // null ("cannot merge") and the plane's ordinary verdict decides: the
+        // newer side's bytes win everywhere, the loser counts a replacement, and
+        // no `(merged, merged)` entry is written for a write that dropped one
+        // side.
+        final a = await side('device-a');
+        final b = await side('device-z');
+        final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+        await a.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': '{"written":"by a"}',
+        });
+        await b.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': '{"written":"by b"}',
+        });
+        await a.stampFile('cpl-ledger', 'plugin.json', 1_000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1_000);
+        await a.stampFile('cpl-ledger', 'data/ledger/l.json', 2_000);
+        await b.stampFile('cpl-ledger', 'data/ledger/l.json', 1_000);
+
+        final round = await session(a, b);
+
+        expect(round.mine.filesMerged + round.theirs.filesMerged, 0);
+        // The loser (b) replaced its copy; the winner (a) kept its own bytes.
+        expect(round.theirs.filesReplaced, 1);
+        expect(round.mine.filesReplaced, 0);
+        expect(
+          await a.read('cpl-ledger', 'data/ledger/l.json'),
+          '{"written":"by a"}',
+        );
+        expect(
+          await b.read('cpl-ledger', 'data/ledger/l.json'),
+          '{"written":"by a"}',
+        );
+        expect(
+          await a.mtimeOf('cpl-ledger', 'data/ledger/l.json'),
+          2_000,
+          reason: 'the winner wrote nothing, so its clock is untouched',
+        );
+        final entry = round.theirs.ledger['cpl-ledger']?['data/ledger/l.json'];
+        expect(entry, isNotNull);
+        final landed = b.file('cpl-ledger', 'data/ledger/l.json');
+        final stat = await landed.stat();
+        expect(entry!.mine.size, stat.size);
+        expect(entry.mine.mtimeMs, stat.modified.millisecondsSinceEpoch);
+      },
+    );
+
+    test(
+      'a rule written with capital letters merges the file it names',
+      () async {
+        // The plan and the ledger are keyed by the case-folded identity, but a
+        // rule is the plugin's own words about a real path. Matching the rule
+        // against that identity silently ignored `data/Ledger/**`.
+        final a = await side('device-a');
+        final b = await side('device-z');
+        final m = manifest(
+          'cpl-ledger',
+          mergeRules: [
+            {
+              'path': 'data/Ledger/**',
+              'mode': 'union',
+              'recordKey': ['at', 'conversation'],
+              'recordClock': 'at',
+            },
+          ],
+        );
+        await a.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/Ledger/l.json': jsonEncode([
+            {'at': 2, 'conversation': 'b'},
+          ]),
+        });
+        await b.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/Ledger/l.json': jsonEncode([
+            {'at': 1, 'conversation': 'a'},
+          ]),
+        });
+        await a.stampFile('cpl-ledger', 'plugin.json', 1_000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1_000);
+        await a.stampFile('cpl-ledger', 'data/Ledger/l.json', 2_000);
+        await b.stampFile('cpl-ledger', 'data/Ledger/l.json', 1_000);
+
+        final round = await session(a, b);
+
+        expect(
+          round.mine.filesMerged + round.theirs.filesMerged,
+          2,
+          reason: 'the rule matched the path the two disks actually hold',
+        );
+        expect(
+          await a.read('cpl-ledger', 'data/Ledger/l.json'),
+          await b.read('cpl-ledger', 'data/Ledger/l.json'),
+        );
+      },
+    );
+
+    test('a pushed merge settles to an equal pair on the next session', () async {
+      // The push path writes `(landed, advertised)`, because the pusher has not
+      // computed the union yet when it pushes. The session after it has — both
+      // sides hold the union at one stamp — and the plan's `mine == peers` arm
+      // is what rewrites the entry.
+      final a = await side('device-a');
+      final b = await side('device-z');
+      final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+      final union = jsonEncode([
+        {'at': 1, 'conversation': 'a'},
+        {'at': 2, 'conversation': 'b'},
+      ]);
+      await a.install('cpl-ledger', {
+        'plugin.json': m,
+        'data/ledger/l.json': union,
+      });
+      await b.install('cpl-ledger', {
+        'plugin.json': m,
+        'data/ledger/l.json': jsonEncode([
+          {'at': 1, 'conversation': 'a'},
+        ]),
+      });
+      await a.stampFile('cpl-ledger', 'plugin.json', 1_000);
+      await b.stampFile('cpl-ledger', 'plugin.json', 1_000);
+      await a.stampFile('cpl-ledger', 'data/ledger/l.json', 3_000);
+      await b.stampFile('cpl-ledger', 'data/ledger/l.json', 3_000);
+
+      final source = a.file('cpl-ledger', 'data/ledger/l.json');
+      final advertised = WorkspaceFileStamp(
+        size: await source.length(),
+        mtimeMs: await a.mtimeOf('cpl-ledger', 'data/ledger/l.json'),
+      );
+      final staged = await b.store.newBlobTempFile();
+      await source.copy(staged.path);
+      final landed = await b.plane.acceptPushed(
+        rootId: 'cpl-ledger',
+        relPath: 'data/ledger/l.json',
+        staged: staged,
+        advertised: advertised,
+        agreed: null,
+        myDeviceId: 'device-z',
+        peerDeviceId: 'device-a',
+      );
+      await staged.delete();
+      expect(landed, isNotNull);
+      expect(await b.read('cpl-ledger', 'data/ledger/l.json'), union);
+
+      // What the engine records for a pushed file.
+      final pushed = <String, Map<String, SyncAgreedFile>>{
+        'cpl-ledger': {
+          'data/ledger/l.json': SyncAgreedFile(landed!, advertised),
+        },
+      };
+      final next = await b.applyAgainst(a, ledger: pushed);
+      final entry = next.ledger['cpl-ledger']?['data/ledger/l.json'];
+      expect(entry, isNotNull);
+      expect(
+        entry!.mine,
+        entry.peer,
+        reason: 'both sides now hold the union at one stamp',
+      );
+    });
+
     test('an unparseable union file falls back to the peer copy', () async {
       // Union merges JSON arrays; a file that is not one cannot be merged by
       // record, and inventing a shape would be worse than the replace.
@@ -733,6 +1020,20 @@ class _Side {
     final target = file(id, rel);
     if (await target.exists()) await target.delete();
   }
+
+  /// Empties a plugin's folder but keeps the folder itself — the "row with no
+  /// files" state a restored database, a row that arrived before its files, or
+  /// an OS cleaner leaves.
+  Future<void> wipeFiles(String id) async {
+    final folder = Directory('${plugins.path}/$id');
+    if (!await folder.exists()) return;
+    await for (final entity in folder.list(followLinks: false)) {
+      await entity.delete(recursive: true);
+    }
+  }
+
+  Future<bool> hasRow(String id) async =>
+      (await business.syncEntityIds(PluginFolderRootSource.wire)).contains(id);
 
   /// Gives every riding file the same mtime, so two devices holding the same
   /// bytes hold the same stamp — which is what a settled pair looks like.

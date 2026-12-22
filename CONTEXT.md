@@ -545,7 +545,7 @@ contradicts one of them is a bug, not a preference.
   pair.
 - **Session protocol (会话协议)**: a bounded six-beat run over plain HTTP inside the tailcat tunnel
   (REST-style JSON bodies, binary endpoints for blobs and for workspace files): hello (protocol
-  version **12**, schema version, the initiator's clock reading, its data epoch, the deletions it has
+  version **16**, schema version, the initiator's clock reading, its data epoch, the deletions it has
   not seen confirmed, checkpoint summaries, and what each side could not apply last session) →
   negotiate (each side computes deltas) → delta exchange (conversation subtrees, entity rows,
   preference keys, the asset manifest for what each side is sending, and each side's file tables —

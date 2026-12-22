@@ -619,6 +619,19 @@ bool peerWorkspaceFileWins({
 /// ([WorkspaceFileAction.mergeBoth]) instead of by the last-write-wins verdict,
 /// but only where the plan reaches a conflict. A one-sided change is still a
 /// send or a fetch — the merge happens on landing either way.
+///
+/// [peerRootIsSilent] says [peers] is **empty because the peer's root is empty**,
+/// not because the peer holds none of these files — the caller sets it only for
+/// a kind that declares `emptyRootMeansNothing`. Nothing may then be deleted on
+/// the strength of the peer's table: every local file is offered, and an entry
+/// whose file this side no longer has keeps its ledger entry instead of being
+/// concluded as "gone from both".
+///
+/// [ownRootIsSilent] is the mirror image, for the same declaration: this device's
+/// own root holds no files, which for such a kind proves nothing either — so its
+/// absence may not be read as a deletion the peer has to carry out. Every file
+/// the peer advertises is then accepted (`peerSends`), which is what refills a
+/// folder a restore, an OS cleaner or a row that arrived early left empty.
 List<WorkspaceFilePlan> planWorkspaceContent({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
@@ -626,6 +639,8 @@ List<WorkspaceFilePlan> planWorkspaceContent({
   Map<String, String> localSpellings = const {},
   Map<String, String> peerSpellings = const {},
   bool Function(String path)? mergeable,
+  bool peerRootIsSilent = false,
+  bool ownRootIsSilent = false,
   required String myDeviceId,
   required String peerDeviceId,
 }) {
@@ -649,6 +664,8 @@ List<WorkspaceFilePlan> planWorkspaceContent({
           peers: remoteStamp,
           agreed: prior[path],
           mergeable: mergeable?.call(path) ?? false,
+          peerRootIsSilent: peerRootIsSilent,
+          ownRootIsSilent: ownRootIsSilent,
           myDeviceId: myDeviceId,
           peerDeviceId: peerDeviceId,
         ),
@@ -736,15 +753,28 @@ WorkspaceFileAction _planWorkspaceFile({
   required WorkspaceFileStamp? peers,
   required SyncAgreedFile? agreed,
   required bool mergeable,
+  required bool peerRootIsSilent,
+  required bool ownRootIsSilent,
   required String myDeviceId,
   required String peerDeviceId,
 }) {
   if (mine == null && peers == null) {
+    if (peerRootIsSilent) {
+      // The peer's silence proves nothing, so "gone from both" is not a
+      // conclusion this device may reach; the entry stays where it is.
+      return WorkspaceFileAction.none;
+    }
     return agreed == null
         ? WorkspaceFileAction.none
         : WorkspaceFileAction.bothDeleted;
   }
   if (mine == null) {
+    if (ownRootIsSilent) {
+      // This device's own root is empty, and for this kind that proves nothing:
+      // it is not a deletion for the peer to carry out, it is a folder waiting
+      // to be filled. Take what the peer has.
+      return WorkspaceFileAction.peerSends;
+    }
     // Deleted here (or never had it).
     if (agreed == null) return WorkspaceFileAction.peerSends;
     // Unchanged on the peer since both sides agreed: this device's deletion
@@ -754,6 +784,12 @@ WorkspaceFileAction _planWorkspaceFile({
         : WorkspaceFileAction.peerSends;
   }
   if (peers == null) {
+    if (peerRootIsSilent) {
+      // The peer holds this root and advertised no files at all — a state its
+      // kind says is not a statement. Offer this device's version instead of
+      // deleting it; the peer reads the offer and fetches.
+      return WorkspaceFileAction.iSend;
+    }
     if (agreed == null) return WorkspaceFileAction.iSend;
     return mine == agreed.mine
         ? WorkspaceFileAction.iDelete
@@ -827,6 +863,12 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
         final there = remote[item.path];
         if (here != null && there != null) {
           next[item.path] = SyncAgreedFile(here, there);
+        } else if (prior != null) {
+          // Nothing was compared — a silent root whose emptiness proves
+          // nothing. Keeping the entry is what lets a real deletion be read
+          // later; forgetting it would make one unplannable until both sides
+          // hold the file again.
+          next[item.path] = prior;
         }
       case WorkspaceFileAction.peerSends:
       case WorkspaceFileAction.peerWins:
@@ -852,8 +894,16 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
         // filesystem that refused the write) keeps its prior entry and is tried
         // again next session; nothing here may claim an agreement it lacks.
         final fetched = arrived[item.path];
+        final there = remote[item.path];
         if (fetched != null && merged.contains(item.path)) {
           next[item.path] = SyncAgreedFile(fetched, fetched);
+        } else if (fetched != null && there != null) {
+          // The path is declared mergeable but these two documents could not be
+          // merged by record, so the landing was the ordinary replacement of
+          // this device's version by the peer's. The entry names the pair that
+          // actually landed — never `(merged, merged)`, which would describe a
+          // merge that did not happen.
+          next[item.path] = SyncAgreedFile(fetched, there);
         } else if (prior != null) {
           next[item.path] = prior;
         }

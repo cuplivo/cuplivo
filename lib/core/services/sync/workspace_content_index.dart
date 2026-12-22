@@ -181,6 +181,13 @@ bool workspaceFileCarries(String name) {
 /// bookkeeping is not one of them, because the same name is a user's file in
 /// another kind.
 ///
+/// [pruneWorkspacePaths] gates the *workspace* prune lists above
+/// ([workspaceDirectoryCarries] / [workspaceFileCarries]): dependency trees and
+/// build output are reproducible in a workspace, while a plugin ships code —
+/// `dist/` and `node_modules/` may be what it runs — so a kind that says so
+/// walks its whole tree (its own [excluded] still applies). The sync scratch
+/// prefix is pruned either way: it is this plane's own debris.
+///
 /// There is one cap now, and it counts files rather than bytes: the walk has to
 /// stop somewhere (its cost is what a first sync spends before anything moves),
 /// but the *size* of a workspace is not a reason to refuse it — files cross one
@@ -190,11 +197,13 @@ Future<WorkspaceContentIndex> indexWorkspaceContent(
   String rootPath, {
   int maxFiles = kMaxWorkspaceFiles,
   Set<String> excluded = const {},
+  bool pruneWorkspacePaths = true,
 }) => Isolate.run(
   () => indexWorkspaceContentSync(
     rootPath,
     maxFiles: maxFiles,
     excluded: excluded,
+    pruneWorkspacePaths: pruneWorkspacePaths,
   ),
 );
 
@@ -205,6 +214,7 @@ WorkspaceContentIndex indexWorkspaceContentSync(
   String rootPath, {
   int maxFiles = kMaxWorkspaceFiles,
   Set<String> excluded = const {},
+  bool pruneWorkspacePaths = true,
 }) {
   final files = <String, WorkspaceFileStamp>{};
   final paths = <String, String>{};
@@ -237,7 +247,8 @@ WorkspaceContentIndex indexWorkspaceContentSync(
         if (excluded.contains(rel)) continue;
       }
       if (entity is Directory) {
-        if (!workspaceDirectoryCarries(name)) continue;
+        if (pruneWorkspacePaths && !workspaceDirectoryCarries(name)) continue;
+        if (!pruneWorkspacePaths && _isScratch(name)) continue;
         stack.add(entity.path);
         continue;
       }
@@ -245,7 +256,8 @@ WorkspaceContentIndex indexWorkspaceContentSync(
       // ride, on either side (a link's target is a fact about one machine's
       // filesystem, and following them can walk out of the workspace).
       if (entity is! File) continue;
-      if (!workspaceFileCarries(name)) continue;
+      if (pruneWorkspacePaths && !workspaceFileCarries(name)) continue;
+      if (!pruneWorkspacePaths && _isScratch(name)) continue;
       final FileStat stat;
       try {
         stat = entity.statSync();

@@ -7586,7 +7586,13 @@ void main() {
         1,
         reason: 'the dropped workspace is counted, not silently unsynced',
       );
-      expect(report.summary, contains('workspaces omitted 1'));
+      // The line names the kind *and* the reason: "omitted" alone could not say
+      // whether the user switched it off, the walk was truncated or the table
+      // cap dropped it.
+      expect(
+        report.summary,
+        contains('workspace roots not syncing 1 (over the table cap: 1)'),
+      );
     },
   );
 

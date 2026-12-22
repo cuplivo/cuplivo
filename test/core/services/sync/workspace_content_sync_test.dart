@@ -1521,7 +1521,7 @@ void main() {
         );
 
         expect(landed, isNotNull);
-        expect(landed!.size, 5);
+        expect(landed!.stamp.size, 5);
         final file = workspaceFile('w1', 'deep/a.txt');
         expect(await file.readAsString(), 'hello');
         expect(

@@ -160,16 +160,19 @@ void main() {
       expect(await a.plane.snapshots(), isEmpty);
     });
 
-    test('a plugin ships its whole tree: dist/ and node_modules/ too', () async {
-      // The walk prunes a workspace's build output and dependency trees by name
-      // (`build`, `dist`, `out`, `target`, `pods`, `node_modules`). A plugin is
-      // *code*: its `dist/main.js` may be the entry and its `node_modules/` may
-      // be what it runs. Those names must not be pruned here — this kind answers
-      // `prunesLikeWorkspace` false and keeps only its own exclusions.
+    test('a plugin ships its code but not a version-control store', () async {
+      // The walk's shared prune rules are split, not lifted. A plugin is *code*:
+      // `dist/main.js` may be the entry and `node_modules/` may be what it runs,
+      // so build output and dependency trees ride. A version-control store is a
+      // different thing — its history is not a file tree, and a `.git/` alone
+      // can take the root past the file cap, which makes the index truncated,
+      // which makes the root unshared, which syncs *nothing*.
       final a = await side('a');
       final b = await side('b');
       await a.install('cpl-built', {
         'plugin.json': manifest('cpl-built'),
+        '.git/config': '[core]',
+        '.DS_Store': 'junk',
         'dist/main.js': 'return {}',
         'node_modules/pkg/index.js': 'module.exports = {}',
       });
@@ -180,7 +183,7 @@ void main() {
         'plugin.json',
         'dist/main.js',
         'node_modules/pkg/index.js',
-      });
+      }, reason: 'code rides; the VCS store and the OS dropping do not');
 
       final outcome = await b.applyAgainst(a);
       expect(outcome.filesLanded, 2);
@@ -188,6 +191,54 @@ void main() {
       expect(
         await b.read('cpl-built', 'node_modules/pkg/index.js'),
         'module.exports = {}',
+      );
+      expect(await b.read('cpl-built', '.git/config'), isNull);
+    });
+
+    test('a root that is not shared is named in the report, with why', () async {
+      // A truncated or unreadable root advertises nothing, so it plans nothing
+      // and moves nothing — and "nothing moved" reads exactly like "up to date".
+      // The plane counts the reason; the summary line names the kind.
+      final a = await side('a');
+      await a.install('cpl-built', {
+        'plugin.json': manifest('cpl-built'),
+        'dist/main.js': 'return {}',
+      });
+      final capped = SyncFilePlane(
+        source: a.source,
+        store: a.store,
+        maxFiles: 1,
+      );
+      final outcome = await capped.applyIncoming(
+        myDeviceId: 'device-a',
+        peerDeviceId: 'device-z',
+        mine: await capped.snapshots(),
+        peerTables: const {},
+        ledger: const {},
+        allowDeletes: false,
+      );
+      expect(outcome.rootsOverCap, 1);
+      expect(outcome.rootsOmitted, 1);
+      expect(
+        omittedRootsSummary(
+          kind: SyncFileRootKind.pluginFolder.wire,
+          switchedOff: outcome.rootsSwitchedOff,
+          overCap: outcome.rootsOverCap,
+          unreadable: outcome.rootsUnreadable,
+          droppedByTableCap: 0,
+        ),
+        'plugin-folder roots not syncing 1 (over the file cap: 1)',
+      );
+      expect(
+        omittedRootsSummary(
+          kind: SyncFileRootKind.pluginFolder.wire,
+          switchedOff: 0,
+          overCap: 0,
+          unreadable: 0,
+          droppedByTableCap: 0,
+        ),
+        isNull,
+        reason: 'every root shared: nothing to say',
       );
     });
 
@@ -785,6 +836,62 @@ void main() {
       },
     );
 
+    test('a push that writes nothing is not an arrival', () async {
+      // A push is answered by the landing, and the landing can decide *not* to
+      // write: a rule-matched pair whose documents cannot be merged, where this
+      // device's own version wins the ordinary verdict. The outcome must say so —
+      // `kept` — because the caller records a checkpoint entry, a byte count and
+      // a repaired push for anything that reports a stamp.
+      final a = await side('device-a');
+      final b = await side('device-z');
+      final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+      await a.install('cpl-ledger', {
+        'plugin.json': m,
+        'data/ledger/l.json': '{"written":"older"}',
+      });
+      await b.install('cpl-ledger', {
+        'plugin.json': m,
+        'data/ledger/l.json': '{"written":"newer"}',
+      });
+      await a.stampFile('cpl-ledger', 'plugin.json', 1_000);
+      await b.stampFile('cpl-ledger', 'plugin.json', 1_000);
+      await a.stampFile('cpl-ledger', 'data/ledger/l.json', 1_000);
+      await b.stampFile('cpl-ledger', 'data/ledger/l.json', 2_000);
+
+      final source = a.file('cpl-ledger', 'data/ledger/l.json');
+      final staged = await b.store.newBlobTempFile();
+      await source.copy(staged.path);
+      final outcome = await b.plane.acceptPushed(
+        rootId: 'cpl-ledger',
+        relPath: 'data/ledger/l.json',
+        staged: staged,
+        advertised: WorkspaceFileStamp(
+          size: await source.length(),
+          mtimeMs: 1_000,
+        ),
+        agreed: null,
+        myDeviceId: 'device-z',
+        peerDeviceId: 'device-a',
+      );
+      await staged.delete();
+
+      expect(outcome, isNotNull);
+      expect(
+        outcome!.kept,
+        isTrue,
+        reason: 'nothing was written, so nothing may be recorded as arrived',
+      );
+      expect(
+        await b.read('cpl-ledger', 'data/ledger/l.json'),
+        '{"written":"newer"}',
+      );
+      expect(
+        await b.mtimeOf('cpl-ledger', 'data/ledger/l.json'),
+        2_000,
+        reason: 'the kept file was not touched at all',
+      );
+    });
+
     test('a pushed merge settles to an equal pair on the next session', () async {
       // The push path writes `(landed, advertised)`, because the pusher has not
       // computed the union yet when it pushes. The session after it has — both
@@ -835,7 +942,7 @@ void main() {
       // What the engine records for a pushed file.
       final pushed = <String, Map<String, SyncAgreedFile>>{
         'cpl-ledger': {
-          'data/ledger/l.json': SyncAgreedFile(landed!, advertised),
+          'data/ledger/l.json': SyncAgreedFile(landed!.stamp, advertised),
         },
       };
       final next = await b.applyAgainst(a, ledger: pushed);
@@ -845,6 +952,95 @@ void main() {
         entry!.mine,
         entry.peer,
         reason: 'both sides now hold the union at one stamp',
+      );
+    });
+
+    test('a one-sided change that cannot be merged converges in one session', () async {
+      // The livelock this exists against: a rule-matched path whose documents
+      // are not records, changed on the side the ledger calls *unchanged*, and
+      // changed to an **older** stamp (restored from a backup). The ledger arms
+      // planned `peerSends`/`iSend`, the landing refused the older arrival, the
+      // entry never advanced — and the same byte-identical fetch repeated every
+      // session, forever, with the update never arriving.
+      //
+      // A rule-matched path does not consult the ledger: both sides exchange
+      // what differs, each landing decides by content (no merge → the ordinary
+      // verdict), and the next plan is `none`.
+      final a = await side('device-a');
+      final b = await side('device-z');
+      final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+      const agreed = '{"written":"agreed"}';
+      for (final s in [a, b]) {
+        await s.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': agreed,
+        });
+        await s.stampFile('cpl-ledger', 'plugin.json', 1_000);
+        await s.stampFile('cpl-ledger', 'data/ledger/l.json', 2_000);
+      }
+      final first = await session(a, b);
+      expect(first.mine.filesMerged + first.theirs.filesMerged, 0);
+
+      // B restores an older backup copy: content differs from the agreement,
+      // and its stamp is older than everything else on the pair.
+      await b.put('cpl-ledger', 'data/ledger/l.json', '{"written":"stale"}');
+      await b.stampFile('cpl-ledger', 'data/ledger/l.json', 1_000);
+
+      final second = await session(
+        a,
+        b,
+        aLedger: first.mine.ledger,
+        bLedger: first.theirs.ledger,
+      );
+
+      // The newer side kept its bytes; the older side adopted them.
+      expect(await a.read('cpl-ledger', 'data/ledger/l.json'), agreed);
+      expect(
+        await b.read('cpl-ledger', 'data/ledger/l.json'),
+        agreed,
+        reason: 'the update must arrive, not be refused forever',
+      );
+      expect(second.theirs.filesReplaced, 1);
+      expect(
+        await b.mtimeOf('cpl-ledger', 'data/ledger/l.json'),
+        2_000,
+        reason: "the adopted copy carries the winner's stamp",
+      );
+
+      // One exchange, then silence: the next plan is `none` on both sides and
+      // the session moves nothing.
+      for (final entry in <String, WorkspaceFileAction>{
+        'a': await actionFor(
+          a,
+          b,
+          'data/ledger/l.json',
+          second.mine.ledger['cpl-ledger'] ?? const {},
+          mergeable: true,
+        ),
+        'b': await actionFor(
+          b,
+          a,
+          'data/ledger/l.json',
+          second.theirs.ledger['cpl-ledger'] ?? const {},
+          mergeable: true,
+        ),
+      }.entries) {
+        expect(
+          entry.value,
+          WorkspaceFileAction.none,
+          reason: '${entry.key}: a settled pair plans nothing',
+        );
+      }
+      final third = await session(
+        a,
+        b,
+        aLedger: second.mine.ledger,
+        bLedger: second.theirs.ledger,
+      );
+      expect(
+        third.mine.filesLanded + third.theirs.filesLanded,
+        0,
+        reason: 'the livelock was one fetch per session; there is none now',
       );
     });
 

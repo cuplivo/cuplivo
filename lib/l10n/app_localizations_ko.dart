@@ -21496,6 +21496,36 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '플러그인 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '플러그인 파일 $count개 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-플러그인 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '플러그인 파일 $count개 병합됨';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '플러그인 파일 $count건의 수정이 대체됨';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '플러그인 파일 $count개를 적용하지 못했습니다';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '상대 기기의 최신 버전으로 대체된 로컬 기록 $n개(휴지통에서 복원 가능)';
   }

@@ -28,6 +28,7 @@ import '../plugins/plugin_manifest.dart';
 import 'sync_file_plane.dart';
 import 'sync_models.dart';
 import 'sync_store.dart';
+import 'workspace_content_index.dart';
 
 /// A managed workspace's files root: `<appData>/workspaces/<id>/files`.
 ///
@@ -338,12 +339,13 @@ class PluginFolderRootSource extends SyncFileRootSource {
     pluginSupersededDirName,
   };
 
-  /// No: a plugin's folder is code, not user documents. `dist/` and
-  /// `node_modules/` may be exactly what it runs, so the workspace prune lists
-  /// (which exist for reproducible build output and dependency trees) must not
-  /// silently drop them; this kind's own [excludedPaths] are the whole rule.
+  /// Unreproducible only: a plugin's folder is code, not user documents, so
+  /// `dist/` and `node_modules/` may be exactly what it runs and must ride. A
+  /// version-control store still does not — it is not a file tree, and a `.git`
+  /// directory alone would take the root past the file cap, which makes the
+  /// index truncated, which makes the root unshared, which syncs *nothing*.
   @override
-  bool get prunesLikeWorkspace => false;
+  SyncFilePrunePolicy get prune => SyncFilePrunePolicy.unreproducibleOnly;
 
   /// Yes, and this is the one kind that needs it. The folder is created by
   /// resolving the root, so an installed row with no files is a state this

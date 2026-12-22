@@ -97,15 +97,14 @@ abstract class SyncFileRootSource {
   /// them (a plugin's `.install.json`) is a user's file in another.
   Set<String> get excludedPaths => const {};
 
-  /// Whether the walk's **workspace** prune lists apply to this kind
-  /// ([kPrunedDirectoryNames]: `build`, `dist`, `out`, `target`, `pods`,
-  /// `node_modules`, and the OS droppings in [kPrunedFileNames]).
+  /// Which of the walk's shared prune rules this kind inherits.
   ///
-  /// They are a workspace rule: dependency trees and build output are
-  /// reproducible and can be enormous. A plugin's folder is *code*: its `dist/`
-  /// or `node_modules/` may be exactly what it runs, so a kind that ships
-  /// runnable files answers false and keeps its own [excludedPaths] only.
-  bool get prunesLikeWorkspace => true;
+  /// A workspace takes all of them. A plugin folder takes
+  /// [SyncFilePrunePolicy.unreproducibleOnly]: its `dist/` and `node_modules/`
+  /// may be exactly what it runs, so build output rides, while a
+  /// version-control store (whose history is not a file tree, would take the
+  /// root past the file cap and then sync nothing) still does not.
+  SyncFilePrunePolicy get prune => SyncFilePrunePolicy.workspace;
 
   /// Whether an **empty table** for one of this kind's roots is a statement at
   /// all — "I hold none of these files" — or proves nothing.
@@ -243,6 +242,9 @@ class SyncFileOutcome {
     this.unlanded = const {},
     this.replacedUnlanded = const {},
     this.rootsOmitted = 0,
+    this.rootsSwitchedOff = 0,
+    this.rootsOverCap = 0,
+    this.rootsUnreadable = 0,
     this.landedRoots = const {},
   });
 
@@ -300,10 +302,56 @@ class SyncFileOutcome {
   /// the drop happens).
   final int rootsOmitted;
 
+  /// The reasons behind [rootsOmitted], one counter each, because "a root did
+  /// not take part" without the reason is the silence this face exists against:
+  /// a truncated walk syncs nothing at all (an index over the cap is never
+  /// advertised), an unreadable one does the same, and only the last is what the
+  /// user chose.
+  final int rootsSwitchedOff;
+
+  /// Roots whose walk hit [kMaxWorkspaceFiles]: the index is truncated, so no
+  /// table may be advertised for them and they move nothing.
+  final int rootsOverCap;
+
+  /// Roots whose folder — or one file inside it — could not be read: the index
+  /// is incomplete, and an incomplete table would tell the peer to delete what
+  /// it could not see.
+  final int rootsUnreadable;
+
   /// The roots at least one file landed in this session — which for a plugin
   /// folder is the id of a plugin whose code or data changed under an open page.
   /// One set for every kind, so the caller decides what a landed root means.
   final Set<String> landedRoots;
+}
+
+/// The session-summary fragment naming a kind's roots that took no part, and
+/// why — or null when every root was shared.
+///
+/// A root that is not shared plans nothing in either direction, and the peer
+/// reads its absence as "not shared" and plans nothing too: the two devices
+/// agree, nothing moves, and a session that moved nothing reads as "up to
+/// date". That is the silence this line exists against, and it names the *kind*
+/// because the reason alone would not say which folder stopped syncing.
+///
+/// [droppedByTableCap] is counted by the caller, where the advertised tables are
+/// built: a root can be shareable and still dropped to stay inside the table's
+/// own cap.
+String? omittedRootsSummary({
+  required String kind,
+  required int switchedOff,
+  required int overCap,
+  required int unreadable,
+  required int droppedByTableCap,
+}) {
+  final total = switchedOff + overCap + unreadable + droppedByTableCap;
+  if (total == 0) return null;
+  final reasons = <String>[
+    if (overCap > 0) 'over the file cap: $overCap',
+    if (unreadable > 0) 'unreadable: $unreadable',
+    if (switchedOff > 0) 'switched off: $switchedOff',
+    if (droppedByTableCap > 0) 'over the table cap: $droppedByTableCap',
+  ];
+  return '$kind roots not syncing $total (${reasons.join(', ')})';
 }
 
 /// The *file* plane for sync: one implementation for every file root kind.
@@ -418,7 +466,7 @@ class SyncFilePlane {
               root.path,
               maxFiles: maxFiles,
               excluded: source.excludedPaths,
-              pruneWorkspacePaths: source.prunesLikeWorkspace,
+              prune: source.prune,
             );
       snapshots.add(
         SyncFileRootSnapshot(
@@ -575,6 +623,8 @@ class SyncFilePlane {
     var filesMerged = 0;
     var filesMissing = 0;
     var switchedOff = 0;
+    var overCap = 0;
+    var unreadable = 0;
     final unlanded = <String, Map<String, WorkspaceFileStamp>>{};
     final replacedUnlanded = <String>{};
     final landedRoots = <String>{};
@@ -595,7 +645,23 @@ class SyncFilePlane {
       // There is deliberately no "the peer shares it, so I must too" branch —
       // a workspace this device is not sharing is one whose files must not
       // move in either direction.
-      if (peerTable == null || !snapshot.shared) continue;
+      if (peerTable == null || !snapshot.shared) {
+        // A root this device cannot advertise moves nothing, in either
+        // direction — and saying so is the difference between "there was
+        // nothing to do" and "this folder is not syncing at all". The reason is
+        // recorded, not just the fact: an over-cap walk and an unreadable one
+        // both look like "the switch is on" from the outside.
+        if (!snapshot.shared) {
+          if (!snapshot.enabled) {
+            switchedOff++;
+          } else if (snapshot.root == null || snapshot.index.incomplete) {
+            unreadable++;
+          } else {
+            overCap++;
+          }
+        }
+        continue;
+      }
       // The switch is read here because the frame's denominator must not count
       // a workspace this walk will not touch, and read *again* at the
       // workspace's turn below for a flip that lands while an earlier
@@ -935,13 +1001,21 @@ class SyncFilePlane {
       unlanded: unlanded,
       replacedUnlanded: replacedUnlanded,
       rootsOmitted: omitted,
+      rootsSwitchedOff: switchedOff,
+      rootsOverCap: overCap,
+      rootsUnreadable: unreadable,
       landedRoots: landedRoots,
     );
   }
 
   /// Lands one file the initiator pushed because this device could not fetch it
-  /// (slice 23), and returns the stamp it now holds — or null when the write may
+  /// (slice 23), and returns what the landing did — or null when the write may
   /// not happen.
+  ///
+  /// [kept] is true when the landing decided *not* to write: the bytes were
+  /// judged (a rule-matched path whose two documents cannot be merged) and this
+  /// device's own version won the ordinary verdict. Its stamp is then this
+  /// device's file, not an arrival, and the caller must record nothing for it.
   ///
   /// The caller has already checked that this pair is one this session asked
   /// for and that the size matches the request; what is left here is the switch
@@ -953,7 +1027,7 @@ class SyncFilePlane {
   /// The switch is re-read here rather than trusted from the push beat: a root
   /// the user turns off mid-session must stop being written to, the same way it
   /// stops being served.
-  Future<WorkspaceFileStamp?> acceptPushed({
+  Future<({WorkspaceFileStamp stamp, bool kept})?> acceptPushed({
     required String rootId,
     required String relPath,
     required File staged,
@@ -978,7 +1052,7 @@ class SyncFilePlane {
       // `c001.md` are one file, and writing the other spelling would silently
       // change the name the user sees (#1161).
       final localPath = await _localSpelling(root, relPath);
-      return (await land(
+      final outcome = await land(
         rootId: rootId,
         root: root,
         relPath: workspacePathKey(relPath),
@@ -996,7 +1070,14 @@ class SyncFilePlane {
         ownRootIsSilent: source.emptyRootMeansNothing,
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
-      ))?.stamp;
+      );
+      if (outcome == null) return null;
+      // `kept` is a verdict, not an arrival: the landing judged the pushed
+      // version and kept this device's own (a rule-matched pair whose documents
+      // cannot be merged, where this side's stamp is the newer one). Reporting
+      // its stamp as an arrival would record an agreement that did not happen,
+      // count a repaired push, and count bytes that were never written.
+      return (stamp: outcome.stamp, kept: outcome.kept);
     } catch (error) {
       debugPrint(
         'sync ${kind.wire}: landing the pushed $rootId/$relPath failed: $error',

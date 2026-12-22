@@ -217,7 +217,14 @@ bool syncBroughtDataHere(SyncSessionReport report) {
       // Workspace files are data this device now shows in a file manager, and a
       // file the peer deleted is the same news in reverse.
       report.workspaceFiles > 0 ||
-      report.workspaceFilesRemoved > 0;
+      report.workspaceFilesRemoved > 0 ||
+      // Plugin folders are the same promise in a different place: a plugin that
+      // arrived, or one whose folder the peer deleted. Protocol 15 counted them
+      // as blobs; protocol 16 moved them onto the file plane and this gate
+      // stopped seeing them, so installing a plugin toasted nothing.
+      report.pluginFiles > 0 ||
+      report.pluginFilesRemoved > 0 ||
+      report.pluginFilesMerged > 0;
 }
 
 /// The auto-round cadence decision, pure so tests can cover it: run when

@@ -509,7 +509,7 @@ contradicts one of them is a bug, not a preference.
   pretending: a key file that cannot be removed, or an address that did not change, leaves the old
   capability live and is reported as a failure, not as a success with a stale listener still
   answering.
-- **The upgrade is breaking, and it is the only path (破坏性升级)**: the protocol is 12 and the hello
+- **The upgrade is breaking, and it is the only path (破坏性升级)**: the protocol is 16 and the hello
   handler refuses any other value, so both ends move together — there is no compatibility layer and
   no LAN fallback left that could half-work. An existing pairing does not survive: a LAN-era record
   has no address, and the LAN QR is not a sync code, so pairing again is the upgrade step, not a

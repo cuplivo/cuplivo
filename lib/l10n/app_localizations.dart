@@ -38147,6 +38147,42 @@ abstract class AppLocalizations {
   /// **'{count} session output files could not be applied'**
   String lanSyncReportSessionMissing(Object count);
 
+  /// Sync report count of plugin folder files the session moved in either direction (a plugin installed, updated or receiving data); count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files'**
+  String lanSyncReportPluginFiles(Object count);
+
+  /// Sync report count of plugin folder files exchanged with their total size; count is the number of files and size the formatted total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files · {size}'**
+  String lanSyncReportPluginFilesWithSize(Object count, Object size);
+
+  /// Sync report count of plugin folder files removed because the other device deleted them; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'-{count} plugin files'**
+  String lanSyncReportPluginRemoved(Object count);
+
+  /// Sync report count of plugin folder files where both devices' records were merged by a union rule the plugin declares; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files merged'**
+  String lanSyncReportPluginMerged(Object count);
+
+  /// Sync report count of local plugin folder edits that the other device's version replaced; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin file edits replaced'**
+  String lanSyncReportPluginReplaced(Object count);
+
+  /// Sync report count of plugin folder files that arrived but could not be written on this device; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files could not be applied'**
+  String lanSyncReportPluginMissing(Object count);
+
   /// Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count.
   ///
   /// In en, this message translates to:

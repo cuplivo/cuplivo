@@ -22289,6 +22289,36 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count eklenti dosyası';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count eklenti dosyası · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count eklenti dosyası';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count eklenti dosyası birleştirildi';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count eklenti dosyası düzenlemesi değiştirildi';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count eklenti dosyası uygulanamadı';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
   }

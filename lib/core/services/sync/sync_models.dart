@@ -914,6 +914,21 @@ class SyncPeerReport {
   final int sessionFilesMissing;
   final int sessionFilesPushed;
 
+  /// Plugin folders, the third root kind the file plane serves: files this
+  /// device moved (landed here, or pushed to the peer), the bytes they carried,
+  /// and the four outcomes a card must never leave silent — a deletion, a
+  /// merge, a replacement and a file that could not be applied.
+  ///
+  /// Protocol 15 carried these as blobs; protocol 16 moved them onto the file
+  /// plane, and without these fields a session that installed or updated a
+  /// plugin reported "up to date" to a card that prints nothing else.
+  final int pluginFiles;
+  final int pluginBytes;
+  final int pluginFilesRemoved;
+  final int pluginFilesMerged;
+  final int pluginFilesReplaced;
+  final int pluginFilesMissing;
+
   /// Files the peer asked for and this session could not deliver, split by kind.
   /// Owed, not lost: the peer keeps the entry unadvanced and asks again next
   /// session. Counted because a push that quietly did nothing used to be
@@ -980,6 +995,12 @@ class SyncPeerReport {
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
+    this.pluginFiles = 0,
+    this.pluginBytes = 0,
+    this.pluginFilesRemoved = 0,
+    this.pluginFilesMerged = 0,
+    this.pluginFilesReplaced = 0,
+    this.pluginFilesMissing = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.entityRowsLost = 0,
@@ -1017,6 +1038,12 @@ class SyncPeerReport {
     if (sessionFiles > 0) 'sessionFiles': sessionFiles,
     if (sessionFilesMissing > 0) 'sessionFilesMissing': sessionFilesMissing,
     if (sessionFilesPushed > 0) 'sessionFilesPushed': sessionFilesPushed,
+    if (pluginFiles > 0) 'pluginFiles': pluginFiles,
+    if (pluginBytes > 0) 'pluginBytes': pluginBytes,
+    if (pluginFilesRemoved > 0) 'pluginFilesRemoved': pluginFilesRemoved,
+    if (pluginFilesMerged > 0) 'pluginFilesMerged': pluginFilesMerged,
+    if (pluginFilesReplaced > 0) 'pluginFilesReplaced': pluginFilesReplaced,
+    if (pluginFilesMissing > 0) 'pluginFilesMissing': pluginFilesMissing,
     if (workspacePushFailed > 0) 'workspacePushFailed': workspacePushFailed,
     if (blobsPushFailed > 0) 'blobsPushFailed': blobsPushFailed,
     'entityRowsLost': entityRowsLost,
@@ -1056,6 +1083,12 @@ class SyncPeerReport {
     sessionFiles: (json['sessionFiles'] as num?)?.toInt() ?? 0,
     sessionFilesMissing: (json['sessionFilesMissing'] as num?)?.toInt() ?? 0,
     sessionFilesPushed: (json['sessionFilesPushed'] as num?)?.toInt() ?? 0,
+    pluginFiles: (json['pluginFiles'] as num?)?.toInt() ?? 0,
+    pluginBytes: (json['pluginBytes'] as num?)?.toInt() ?? 0,
+    pluginFilesRemoved: (json['pluginFilesRemoved'] as num?)?.toInt() ?? 0,
+    pluginFilesMerged: (json['pluginFilesMerged'] as num?)?.toInt() ?? 0,
+    pluginFilesReplaced: (json['pluginFilesReplaced'] as num?)?.toInt() ?? 0,
+    pluginFilesMissing: (json['pluginFilesMissing'] as num?)?.toInt() ?? 0,
     workspacePushFailed: (json['workspacePushFailed'] as num?)?.toInt() ?? 0,
     blobsPushFailed: (json['blobsPushFailed'] as num?)?.toInt() ?? 0,
     entityRowsLost: (json['entityRowsLost'] as num?)?.toInt() ?? 0,

@@ -20832,6 +20832,36 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count 个插件文件 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count 个插件文件已合并';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count 处插件文件修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count 个插件文件未能应用';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n 条本地记录被对端更新的版本覆盖（可在回收站恢复）';
   }
@@ -42937,6 +42967,36 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count 个会话输出文件未能写入';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count 个插件文件 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count 个插件文件已合并';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count 处插件文件修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count 个插件文件未能应用';
   }
 
   @override
@@ -65171,6 +65231,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count 個工作階段輸出檔案未能寫入';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count 個外掛檔案';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count 個外掛檔案 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count 個外掛檔案';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count 個外掛檔案已合併';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count 處外掛檔案修改被覆蓋';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count 個外掛檔案未能套用';
   }
 
   @override

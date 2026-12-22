@@ -6724,5 +6724,11 @@
   "pluginConsentGeneratedContent": "0ec650df4043834727de19cb8021419657c3f8290a724b9d62b9489955040fe3",
   "recycleBinKindPlugin": "dfb859ae846a5da0b9882da4392d7800cac1e2b52c33d8fbbf538e439fc24faa",
   "recycleBinDetailVersion": "a28cdb5f82a5f6f8e597528340a07711852e883fbc3b3b6d99b7f4f64e94da8d",
-  "recycleBinRestorePluginConsent": "a1c9c33d25c61dfa8510a895c16bfa7de8bbf1b86fa499443d12ee0a22e06707"
+  "recycleBinRestorePluginConsent": "a1c9c33d25c61dfa8510a895c16bfa7de8bbf1b86fa499443d12ee0a22e06707",
+  "lanSyncReportPluginFiles": "d5374d309bb64a310572c202f8d23450f10a33d458e4c2206eed37489936e646",
+  "lanSyncReportPluginFilesWithSize": "b61a2bc9513891310aaad9721654ce28641ad4310ce6eb97e0611b2e171aa145",
+  "lanSyncReportPluginRemoved": "503ae306085b95e9b649b06626b767d827202a88edaf5346c83a17ab3dbcd907",
+  "lanSyncReportPluginMerged": "5ff03986798b5755f3acaae85a48f3b5dceac3cd44de90980e2a73f84df009a4",
+  "lanSyncReportPluginReplaced": "c33a9e787ba0ea4108ee261d9b87a25b1d0bb9261b5cdbe078bcd47afdb81b08",
+  "lanSyncReportPluginMissing": "308bd3949a12fcf88c2a72e6d7e316bff96b8fc84ee92a9db4bebfe7b6964064"
 }

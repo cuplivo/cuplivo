@@ -22605,6 +22605,36 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginFiles(Object count) {
+    return 'Файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return 'Файлов плагинов: $count · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return 'Удалено файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return 'Объединено файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return 'Перезаписано правок файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return 'Не применено файлов плагинов: $count';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return 'Заменено более новыми записями с другого устройства: $n (можно вернуть в корзине)';
   }

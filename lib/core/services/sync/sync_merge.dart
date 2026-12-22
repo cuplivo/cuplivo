@@ -796,6 +796,17 @@ WorkspaceFileAction _planWorkspaceFile({
         : WorkspaceFileAction.iSend;
   }
   if (mine == peers) return WorkspaceFileAction.none;
+  // A path a content rule governs never consults the ledger to decide who
+  // adopts: two differing stamps with a rule between them mean "exchange both
+  // and let the content decide", every session they differ. The ledger arms
+  // below are the shortcut for paths where *choosing* is the whole answer, and
+  // for a rule-matched path that shortcut is the livelock — the unchanged side
+  // plans `iSend`, the changed side `peerSends`, the landing of a pair that
+  // cannot be merged refuses to adopt, and the same bytes are fetched forever.
+  // Landing computes the real outcome: a merge when the two documents merge, the
+  // ordinary verdict when they do not (the older side replaces, the newer keeps),
+  // and both sides reach one stamp — which the next plan reads as `none`.
+  if (mergeable) return WorkspaceFileAction.mergeBoth;
   if (agreed != null) {
     // Both sides' own stamps are compared against the ledger, not against each
     // other: a receiver that had to round its mtime still agreed on a *pair*
@@ -807,10 +818,8 @@ WorkspaceFileAction _planWorkspaceFile({
     if (mine == agreed.mine) return WorkspaceFileAction.peerSends;
     if (peers == agreed.peer) return WorkspaceFileAction.iSend;
   }
-  // Both sides changed it (or neither has a baseline). A path with a content
-  // rule is exchanged both ways and merged on each side; anything else is
-  // decided by the deterministic rule, and the loser's side counts what it lost.
-  if (mergeable) return WorkspaceFileAction.mergeBoth;
+  // Both sides changed it (or neither has a baseline): decided by the
+  // deterministic rule, and the loser's side counts what it lost.
   return peerWorkspaceFileWins(
         mine: mine,
         peers: peers,

@@ -108,7 +108,14 @@ class _SuccessBreakdown extends StatelessWidget {
         // A deletion that arrived here is movement too: the file is gone from
         // this device, and the chip has to say so rather than claim currency.
         report.workspaceFilesRemoved > 0 ||
-        report.sessionFiles > 0;
+        report.sessionFiles > 0 ||
+        // Plugin folders: a plugin that arrived (or was updated from the peer)
+        // and one whose folder the peer deleted. Protocol 15 counted these as
+        // blobs and protocol 16 moved them onto the file plane, which is where
+        // this list lost them — a plugin-only session drew "Up to date".
+        report.pluginFiles > 0 ||
+        report.pluginFilesRemoved > 0 ||
+        report.pluginFilesMerged > 0;
 
     // A withheld item is not "up to date": the blob that never arrived and the
     // conversation this device deferred are data this card does not hold, and
@@ -122,6 +129,8 @@ class _SuccessBreakdown extends StatelessWidget {
         // Conversation outputs are owed by the same rule: a file this device
         // could not apply is data the card does not hold, whatever its root.
         report.sessionFilesMissing > 0 ||
+        // A plugin file this device could not apply is owed by the same rule.
+        report.pluginFilesMissing > 0 ||
         // A workspace whose files did not ride — the switch is off, or its walk
         // hit the file cap — is owed to a later round too: its record crossed
         // and its content did not.
@@ -217,6 +226,26 @@ class _SuccessBreakdown extends StatelessWidget {
             icon: Lucide.FileOutput,
             text: l10n.lanSyncReportSessionFiles(report.sessionFiles),
           ),
+        if (report.pluginFiles > 0)
+          _ReportChip(
+            icon: Lucide.Puzzle,
+            text: report.pluginBytes > 0
+                ? l10n.lanSyncReportPluginFilesWithSize(
+                    report.pluginFiles,
+                    formatBytes(report.pluginBytes),
+                  )
+                : l10n.lanSyncReportPluginFiles(report.pluginFiles),
+          ),
+        if (report.pluginFilesRemoved > 0)
+          _ReportChip(
+            icon: Lucide.Minus,
+            text: l10n.lanSyncReportPluginRemoved(report.pluginFilesRemoved),
+          ),
+        if (report.pluginFilesMerged > 0)
+          _ReportChip(
+            icon: Lucide.Layers,
+            text: l10n.lanSyncReportPluginMerged(report.pluginFilesMerged),
+          ),
       ],
     ];
 
@@ -267,6 +296,20 @@ class _SuccessBreakdown extends StatelessWidget {
         (
           Lucide.FileQuestion,
           l10n.lanSyncReportSessionMissing(report.sessionFilesMissing),
+        ),
+      // A plugin file that could not be applied is owed, not lost — and a
+      // plugin replacement is a loss (a `union` rule whose documents cannot be
+      // merged), so the two get different rows for the same reason the
+      // workspace's do.
+      if (report.pluginFilesReplaced > 0)
+        (
+          Lucide.TriangleAlert,
+          l10n.lanSyncReportPluginReplaced(report.pluginFilesReplaced),
+        ),
+      if (report.pluginFilesMissing > 0)
+        (
+          Lucide.FileQuestion,
+          l10n.lanSyncReportPluginMissing(report.pluginFilesMissing),
         ),
       // A file the peer asked for and this session could not deliver is owed,
       // not lost — but it is the one thing a "sync succeeded" line must not

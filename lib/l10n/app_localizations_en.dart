@@ -22175,6 +22175,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count plugin files';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count plugin files · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count plugin files';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count plugin files merged';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count plugin file edits replaced';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count plugin files could not be applied';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n local rows replaced by newer versions on the peer (recoverable in the recycle bin)';
   }

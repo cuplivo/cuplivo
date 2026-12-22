@@ -6341,6 +6341,12 @@
   "lanSyncReportWorkspacesKept": "{count} workspace folders kept (switch off)",
   "lanSyncReportSessionFiles": "{count} session output files",
   "lanSyncReportSessionMissing": "{count} session output files could not be applied",
+  "lanSyncReportPluginFiles": "{count} plugin files",
+  "lanSyncReportPluginFilesWithSize": "{count} plugin files · {size}",
+  "lanSyncReportPluginRemoved": "-{count} plugin files",
+  "lanSyncReportPluginMerged": "{count} plugin files merged",
+  "lanSyncReportPluginReplaced": "{count} plugin file edits replaced",
+  "lanSyncReportPluginMissing": "{count} plugin files could not be applied",
   "lanSyncReportRowsLost": "{n} local rows replaced by newer versions on the peer (recoverable in the recycle bin)",
   "lanSyncReportClockSkew": "Clocks differ by ~{n} min — fix the device clock, then sync again",
   "lanSyncReportUnreachable": "Sync failed: the other device could not be reached. It may be offline — try again later, or pair again.",
@@ -28640,6 +28646,24 @@
   },
   "@lanSyncReportSessionMissing": {
     "description": "Sync report count of a conversation's output files that arrived but could not be written on this device; count is that number."
+  },
+  "@lanSyncReportPluginFiles": {
+    "description": "Sync report count of plugin folder files the session moved in either direction (a plugin installed, updated or receiving data); count is that number."
+  },
+  "@lanSyncReportPluginFilesWithSize": {
+    "description": "Sync report count of plugin folder files exchanged with their total size; count is the number of files and size the formatted total."
+  },
+  "@lanSyncReportPluginRemoved": {
+    "description": "Sync report count of plugin folder files removed because the other device deleted them; count is that number."
+  },
+  "@lanSyncReportPluginMerged": {
+    "description": "Sync report count of plugin folder files where both devices' records were merged by a union rule the plugin declares; count is that number."
+  },
+  "@lanSyncReportPluginReplaced": {
+    "description": "Sync report count of local plugin folder edits that the other device's version replaced; count is that number."
+  },
+  "@lanSyncReportPluginMissing": {
+    "description": "Sync report count of plugin folder files that arrived but could not be written on this device; count is that number."
   },
   "@lanSyncReportRowsLost": {
     "description": "Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count."

@@ -117,6 +117,60 @@ void main() {
     expect(find.text(l10n.lanSyncReportSessionMissing(2)), findsOneWidget);
   });
 
+  testWidgets('plugin files are a chip, and their failures are rows', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    Future<void> pump(SyncPeerReport report) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: SyncReportBreakdown(report: report)),
+        ),
+      );
+      await tester.pump();
+    }
+
+    // Protocol 15 reported plugin folders as blobs and protocol 16 moved them
+    // onto the file plane — where this card had no counter for them, so a
+    // session that installed a plugin drew "Up to date".
+    await pump(
+      const SyncPeerReport(success: true, pluginFiles: 3, pluginBytes: 2048),
+    );
+    expect(
+      find.text(l10n.lanSyncReportPluginFilesWithSize(3, '2.0 KB')),
+      findsOneWidget,
+      reason: 'how many and how much, like the workspace face',
+    );
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+
+    // A plugin whose folder the peer deleted is movement in reverse, and a merge
+    // is the one outcome a user can watch happen on both devices.
+    await pump(const SyncPeerReport(success: true, pluginFilesRemoved: 2));
+    expect(find.text(l10n.lanSyncReportPluginRemoved(2)), findsOneWidget);
+    await pump(const SyncPeerReport(success: true, pluginFilesMerged: 1));
+    expect(find.text(l10n.lanSyncReportPluginMerged(1)), findsOneWidget);
+
+    // A plugin file that could not be applied is owed, so "up to date" must not
+    // stand over it.
+    await pump(const SyncPeerReport(success: true, pluginFilesMissing: 1));
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+    expect(find.text(l10n.lanSyncReportPluginMissing(1)), findsOneWidget);
+    // A replaced edit is the other kind of row: the files *are* current (the
+    // newer version is here), and what was lost is a sentence — the same split
+    // the workspace face draws between `workspaceFilesMissing` and
+    // `workspaceConflicts`.
+    await pump(const SyncPeerReport(success: true, pluginFilesReplaced: 1));
+    expect(find.text(l10n.lanSyncReportPluginReplaced(1)), findsOneWidget);
+
+    // And a plugin file is not a workspace file: the counter says which face
+    // moved, so the two chips never stand for each other.
+    await pump(const SyncPeerReport(success: true, pluginFiles: 3));
+    expect(find.text(l10n.lanSyncReportWorkspaceFiles(3)), findsNothing);
+  });
+
   testWidgets('an unreachable session leaves the report area empty', (
     tester,
   ) async {

@@ -188,6 +188,23 @@ class SyncSessionReport {
   final int sessionFilesMissing;
   final int sessionFilesPushed;
 
+  /// Plugin folders, the third root kind the file plane serves — and the one
+  /// an arrival gate used to miss entirely: protocol 15 carried these as blobs
+  /// ("blobs N"), protocol 16 moved them onto the file plane, and a session that
+  /// installed a plugin then moved nothing the report could see.
+  ///
+  /// [pluginFiles] is what this session moved for the user (landed here, or
+  /// pushed to the peer — the same rule [workspaceFiles] follows), [pluginBytes]
+  /// the bytes it carried, and the rest are the four things a card must never
+  /// leave silent: a deletion, a merge, a replacement and a file that could not
+  /// be applied.
+  final int pluginFiles;
+  final int pluginBytes;
+  final int pluginFilesRemoved;
+  final int pluginFilesMerged;
+  final int pluginFilesReplaced;
+  final int pluginFilesMissing;
+
   /// Managed workspace *folders* this device kept on disk after the peer deleted
   /// their row: the user had switched content sync off for them, or the folder
   /// holds a file the two sides never agreed on and removing it would have
@@ -237,6 +254,12 @@ class SyncSessionReport {
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
+    this.pluginFiles = 0,
+    this.pluginBytes = 0,
+    this.pluginFilesRemoved = 0,
+    this.pluginFilesMerged = 0,
+    this.pluginFilesReplaced = 0,
+    this.pluginFilesMissing = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.clockSkewMs,
@@ -273,6 +296,12 @@ class SyncSessionReport {
     sessionFiles: sessionFiles,
     sessionFilesMissing: sessionFilesMissing,
     sessionFilesPushed: sessionFilesPushed,
+    pluginFiles: pluginFiles,
+    pluginBytes: pluginBytes,
+    pluginFilesRemoved: pluginFilesRemoved,
+    pluginFilesMerged: pluginFilesMerged,
+    pluginFilesReplaced: pluginFilesReplaced,
+    pluginFilesMissing: pluginFilesMissing,
     workspacePushFailed: workspacePushFailed,
     blobsPushFailed: blobsPushFailed,
     clockSkewMs: clockSkewMs,
@@ -5121,6 +5150,17 @@ class SyncEngine implements SyncServerHandler {
         peerDeviceId: session.initiatorHello.deviceId,
       );
       if (landed == null) return false;
+      if (landed.kept) {
+        // Judged and refused: this device's version won the verdict of a
+        // rule-matched pair that cannot be merged as records. Nothing was
+        // written, so nothing is recorded — no checkpoint entry, no byte count,
+        // no "repaired" push. The request is still answered (the peer's version
+        // reached its judge), and the next session plans from the files as they
+        // are.
+        session.fileRequests.remove(key);
+        return true;
+      }
+      final written = landed.stamp;
       // The ledger half of this event is canonical for the same reason: this map
       // is merged into the checkpoint by `ledgerWithPushed`, and one file has one
       // entry there whatever either side called it.
@@ -5140,13 +5180,13 @@ class SyncEngine implements SyncServerHandler {
             rootId,
             () => <String, SyncAgreedFile>{},
           )[workspacePathKey(relPath)] = SyncAgreedFile(
-        landed,
+        written,
         requested.stamp,
       );
       session.filePushes[kind] = (session.filePushes[kind] ?? const _FilePush())
           .plus(
             files: 1,
-            bytes: landed.size,
+            bytes: written.size,
             // Every file this side pushes is one its own fetch counted missing:
             // the push is the repair, and reporting both would name the same
             // file absent and arrived.
@@ -5584,10 +5624,15 @@ class SyncEngine implements SyncServerHandler {
     final pluginPush =
         pushes[SyncFileRootKind.pluginFolder] ?? const _FilePush();
     final pluginFiles = (pluginFolders?.filesLanded ?? 0) + pluginPush.files;
+    final pluginBytes = (pluginFolders?.bytesLanded ?? 0) + pluginPush.bytes;
     final pluginFilesRemoved = pluginFolders?.filesRemoved ?? 0;
     final pluginFilesMerged = pluginFolders?.filesMerged ?? 0;
     final pluginFilesReplaced =
         (pluginFolders?.filesReplaced ?? 0) + pluginPush.replacements;
+    final pluginFilesMissing = max(
+      0,
+      (pluginFolders?.filesMissing ?? 0) - pluginPush.repaired,
+    );
     // "Shared no content for this session", both reasons in one number: the
     // switch/caps the plan recorded, plus the shared roots the advertised tables
     // had to drop to stay inside their own cap. The second is the reason nobody
@@ -5626,17 +5671,28 @@ class SyncEngine implements SyncServerHandler {
       if ((workspace?.filesRemoved ?? 0) > 0)
         'workspace files removed ${workspace!.filesRemoved}',
       if (workspaceReplaced > 0) 'workspace files replaced $workspaceReplaced',
-      if (pluginFiles > 0)
-        'plugin files $pluginFiles'
-            ' (${(pluginFolders?.bytesLanded ?? 0) + pluginPush.bytes} B)',
+      if (pluginFiles > 0) 'plugin files $pluginFiles ($pluginBytes B)',
       if (pluginFilesRemoved > 0) 'plugin files removed $pluginFilesRemoved',
       if (pluginFilesMerged > 0) 'plugin files merged $pluginFilesMerged',
       if (pluginFilesReplaced > 0) 'plugin files replaced $pluginFilesReplaced',
+      if (pluginFilesMissing > 0) 'plugin files missing $pluginFilesMissing',
       // Gated on what is left after the repair, not on the raw miss count: a miss
       // a push repaired is not a miss, and "workspace files missing 0" is what
       // the raw gate printed for the one case the fallback exists for.
       if (workspaceMissing > 0) 'workspace files missing $workspaceMissing',
-      if (workspacesOmitted > 0) 'workspaces omitted $workspacesOmitted',
+      // One line per kind that left roots behind, with the reason — every kind,
+      // not only workspaces: a plugin folder whose walk was truncated (a `.git`
+      // directory alone can do it) used to sync nothing and say nothing.
+      for (final entry in files.entries)
+        if (omittedRootsSummary(
+              kind: entry.key.wire,
+              switchedOff: entry.value.rootsSwitchedOff,
+              overCap: entry.value.rootsOverCap,
+              unreadable: entry.value.rootsUnreadable,
+              droppedByTableCap: workspacesDroppedByCap[entry.key] ?? 0,
+            )
+            case final line?)
+          line,
       if (sessionFiles > 0)
         'session files $sessionFiles'
             ' (${(sessionOutputs?.bytesLanded ?? 0) + sessionPush.bytes} B)',
@@ -5689,6 +5745,12 @@ class SyncEngine implements SyncServerHandler {
       sessionFiles: sessionFiles,
       sessionFilesMissing: sessionFilesMissing,
       sessionFilesPushed: sessionFilesPushed,
+      pluginFiles: pluginFiles,
+      pluginBytes: pluginBytes,
+      pluginFilesRemoved: pluginFilesRemoved,
+      pluginFilesMerged: pluginFilesMerged,
+      pluginFilesReplaced: pluginFilesReplaced,
+      pluginFilesMissing: pluginFilesMissing,
       workspacePushFailed: workspacePush.failed,
       blobsPushFailed: blobsPushFailed,
       clockSkewMs: clockSkewMs,

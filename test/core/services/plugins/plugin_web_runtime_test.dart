@@ -37,7 +37,7 @@ final class FakeWebView implements PluginWebView {
   @override
   Future<void> loadDocument({
     required String html,
-    required String baseUrl,
+    required Directory folder,
   }) async {
     documents.add(html);
   }
@@ -98,7 +98,7 @@ void main() {
   });
 
   test('loading hands the document over and runs nothing in it', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'about:blank');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
     expect(view.documents, hasLength(1));
     // The shim travels inside the document; evaluating it afterwards used to
     // land in the previous one and vanish with it.
@@ -108,7 +108,10 @@ void main() {
   test(
     'a tool call returns the page JSON, and a missing handler is an error',
     () async {
-      await runtime.load(html: '<html></html>', baseUrl: 'about:blank');
+      await runtime.load(
+        html: '<html></html>',
+        folder: Directory('/tmp/plugin'),
+      );
       view.onEvaluate = (script) {
         if (!script.contains('cuplivo.toolReply')) return;
         final token = RegExp(
@@ -177,7 +180,7 @@ void main() {
         view: view,
         timeout: const Duration(milliseconds: 40),
       );
-      await timed.load(html: '<html></html>', baseUrl: 'about:blank');
+      await timed.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
       await expectLater(
         timed.invokeTool('board', const {}),
         throwsA(
@@ -192,7 +195,7 @@ void main() {
   );
 
   test('a theme update never reloads the page', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
     expect(view.documents, hasLength(1));
     // The switch is one evaluate on the document that is already there. If it
     // ever went through `loadDocument`, the page would lose everything the user
@@ -205,7 +208,7 @@ void main() {
   });
 
   test('a dead page reads as a host error, not a platform one', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
     // A disposed platform view answers the channel with MissingPluginException.
     // Nothing above this layer can use that, and a plugin whose page went away
     // must not put a platform name on screen.
@@ -223,7 +226,7 @@ void main() {
   });
 
   test('a render is a round trip that returns the source', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
 
     // Answer the way a page would: post the tree back over the handler.
     view.onEvaluate = (script) {
@@ -254,7 +257,10 @@ void main() {
   test(
     'a page that never answers fails the render, it does not hang',
     () async {
-      await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+      await runtime.load(
+        html: '<html></html>',
+        folder: Directory('/tmp/plugin'),
+      );
       view.onEvaluate = (_) {}; // silence
 
       await expectLater(
@@ -272,7 +278,7 @@ void main() {
   );
 
   test('a host call from the page is answered through the gate', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
 
     final answer = await view.callFromPage(<String, Object?>{
       'kind': 'call',
@@ -287,7 +293,7 @@ void main() {
   });
 
   test('an op the manifest never granted is refused, not executed', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
 
     final answer = await view.callFromPage(<String, Object?>{
       'kind': 'call',
@@ -303,7 +309,7 @@ void main() {
   });
 
   test('garbage on the channel is dropped, not thrown at the page', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
     expect(await view.callFromPage('not a message'), isNull);
     expect(await view.callFromPage(<String, Object?>{'kind': 'call'}), isNull);
   });
@@ -335,7 +341,7 @@ void main() {
   });
 
   test('invokeTool passes the conversation through to the page', () async {
-    await runtime.load(html: '<html></html>', baseUrl: 'file:///tmp/');
+    await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
     String? script;
     view.onEvaluate = (ran) {
       if (!ran.contains('cuplivoTool')) return;

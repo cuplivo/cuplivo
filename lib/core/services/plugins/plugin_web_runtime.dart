@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'plugin_capability_gate.dart';
 import 'plugin_manifest.dart';
@@ -25,7 +26,11 @@ abstract interface class PluginWebView {
 
   /// Loads the page. Called once per runtime: the document never changes, only
   /// its visibility does (round U-WebView-Instances).
-  Future<void> loadDocument({required String html, required String baseUrl});
+  ///
+  /// [folder] is the plugin's own folder. The document is served from the app's
+  /// loopback origin under that folder's id, so a relative URL in the page's
+  /// markup resolves to a file beside it.
+  Future<void> loadDocument({required String html, required Directory folder});
 
   /// Runs [script] in the page. Used to ask for a render; the source comes back
   /// over the handler, because a platform call cannot await a JS promise.
@@ -68,10 +73,10 @@ class PluginWebRuntime implements DisposableRuntime {
 
   /// Loads the plugin's page once. The shim goes in first so the page's own code
   /// already sees `cuplivo` when it starts.
-  Future<void> load({required String html, required String baseUrl}) async {
+  Future<void> load({required String html, required Directory folder}) async {
     if (_loaded) return;
     view.handleCalls(_onMessage);
-    await view.loadDocument(html: html, baseUrl: baseUrl);
+    await view.loadDocument(html: html, folder: folder);
     _loaded = true;
   }
 

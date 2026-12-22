@@ -11,6 +11,12 @@ import 'plugin_manifest.dart';
 /// opposite — it can `fetch` anything — so the policy has to be written down and
 /// handed to the engine with the document. The capability decides whether the
 /// network is open; the manifest's `http.allow` decides how wide.
+///
+/// The document is served from the app's one loopback origin
+/// (`PluginPageOrigin`), so `'self'` now means `http://127.0.0.1:<port>` — the
+/// same origin for every plugin page. That is why no directive here names
+/// `'self'`: the policy is the only thing that keeps one plugin's page out of
+/// another plugin's files and out of the network it was not granted.
 abstract final class PluginSandbox {
   PluginSandbox._();
 
@@ -83,10 +89,12 @@ abstract final class PluginSandbox {
   ///   for the network, and a blank list is not a narrower request.
   /// - otherwise exactly what the manifest lists, with two repairs that are the
   ///   host's job rather than the author's:
-  ///   a bare host gets `https://` (a scheme-less host can never match a
-  ///   `loadData` document), and `*.example.com` also allows `example.com`
-  ///   (CSP matches subdomains only, which silently breaks the common case of
-  ///   "my provider and its API subdomain").
+  ///   a bare host gets `https://` (a scheme-less host-source inherits the
+  ///   document's scheme, and this document is served over `http`, so
+  ///   `api.example.com` would only reach `http://api.example.com`), and
+  ///   `*.example.com` also allows `example.com` (CSP matches subdomains only,
+  ///   which silently breaks the common case of "my provider and its API
+  ///   subdomain").
   static String connectSource(
     PluginManifest manifest, {
     bool allowNetwork = true,
@@ -126,6 +134,12 @@ abstract final class PluginSandbox {
   /// the document is composed here, so every script it needs has a digest, and
   /// anything injected at runtime — a model reply rendered as HTML, say — has
   /// none and does not run.
+  ///
+  /// No directive names `'self'`, and none widens the grant: the document's
+  /// origin is shared with every other plugin page, so `'self'` would hand a
+  /// plugin the files of its neighbours (`/plugins/<other>/…`). With no network
+  /// capability the only source anywhere in the string is `'none'`; with the
+  /// capability the widest `connect-src` can get is the manifest's own list.
   static String policy({
     required PluginManifest manifest,
     required Iterable<String> inlineScripts,
@@ -153,10 +167,12 @@ abstract final class PluginSandbox {
 
   /// The document a plugin runs in.
   ///
-  /// The entry is inlined rather than fetched from `file://`: that is what lets
-  /// `allowFileAccess` stay off, so a page cannot read its neighbours — another
-  /// plugin's data included. A plugin that ships extra scripts is therefore not
-  /// supported yet; the three bundled samples are single-file.
+  /// The entry is inlined rather than fetched: the page is served from the
+  /// loopback origin with no file access, and its `script-src` admits only the
+  /// composition's own hashes, never `'self'` — so a page cannot read its
+  /// neighbours, another plugin's data included. A plugin that ships extra
+  /// scripts is therefore not supported yet; the three bundled samples are
+  /// single-file.
   static String document({
     required String? page,
     required String shimSource,
@@ -184,9 +200,10 @@ abstract final class PluginSandbox {
           '<meta name="viewport" content="width=device-width, initial-scale=1">'
           '</head><body>$entry</body></html>';
     }
-    // An external script cannot load (no file access, and its hash is not
-    // admitted), so leaving the tag would be a promise the sandbox will not
-    // keep. Dropped, not rewritten: the entry is inlined below.
+    // An external script cannot load (its URL is not a source `script-src`
+    // admits, and its body has no hash), so leaving the tag would be a promise
+    // the sandbox will not keep. Dropped, not rewritten: the entry is inlined
+    // below.
     var html = page.replaceAll(
       RegExp(r'<script\b[^>]*\bsrc=[^>]*>\s*</script>', caseSensitive: false),
       '',

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:Cuplivo/core/services/plugins/plugin_page_origin.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_engine.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
@@ -9,12 +11,18 @@ import 'package:Cuplivo/features/plugins/widgets/plugin_theme_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:path/path.dart' as p;
 
 /// The registry replaces the app-level `PluginWebHost` as the one owner of a
 /// plugin page. These pin the parts a widget test can reach: a mount that never
 /// comes up fails instead of hanging, a build with no engine refuses at once,
 /// and one page has exactly one visible host.
 void main() {
+  // The page engine reads `WidgetsBinding.instance.platformDispatcher.views` to
+  // start the headless view at the window's size, and the origin below is real
+  // I/O: a plain `test` plus the binding, not fake async.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUp(() {
     PluginPageEngines.instance.mountTimeout = const Duration(milliseconds: 50);
   });
@@ -135,6 +143,8 @@ void main() {
   });
 
   group('which load stop answers the document', () {
+    const document = 'http://127.0.0.1:41000/plugins/cpl-stop/__page__.html';
+
     test('drains the empty document first', () async {
       final load = PluginDocumentLoad();
       load.onLoadStop(null);
@@ -142,14 +152,37 @@ void main() {
       expect(load.isReady, isFalse);
     });
 
-    test('a blank stop after loadData completes the document', () async {
+    test('a stop that reports the document completes the page', () async {
       final load = PluginDocumentLoad();
-      load.beginDocument();
-      // Windows: NavigateToString completes with `about:blank` and no start.
-      // After the drain, the next stop is the document's.
-      load.onLoadStop('about:blank');
+      load.beginDocument(document);
+      load.onLoadStop(document);
       await expectLater(load.ready, completes);
       expect(load.isReady, isTrue);
+    });
+
+    test('a stop that reports anything else leaves the page loading', () async {
+      // This is the rule the Windows `loadData` concession weakened: every page
+      // is navigated to now, so the stop that answers it must be the document's
+      // own URL. An empty document arriving late, or a navigation the policy
+      // cancelled, must not complete the page early.
+      final load = PluginDocumentLoad();
+      load.beginDocument(document);
+      load.onLoadStop('about:blank');
+      await Future<void>.delayed(Duration.zero);
+      expect(load.isReady, isFalse);
+
+      // The document's own stop still answers it afterwards.
+      load.onLoadStop(document);
+      await expectLater(load.ready, completes);
+    });
+
+    test('the same URL spelled differently still answers the page', () async {
+      final load = PluginDocumentLoad();
+      load.beginDocument(document);
+      // An engine normalizes the scheme's case; a page that never matches its
+      // own stop would be a spinner with no end.
+      load.onLoadStop(document.replaceFirst('http:', 'HTTP:'));
+      await expectLater(load.ready, completes);
     });
 
     test('a stop before beginDocument is only the empty document', () async {
@@ -174,38 +207,111 @@ void main() {
 
     test('a pending document fails when the engine is disposed', () async {
       final load = PluginDocumentLoad();
-      load.beginDocument();
+      load.beginDocument(document);
       load.dispose();
       await expectLater(load.ready, throwsA(isA<PluginHostException>()));
     });
   });
 
-  testWidgets('a Windows-shaped loadData stop still loads the page', (
-    tester,
-  ) async {
-    final previous = InAppWebViewPlatform.instance;
-    final platform = _FakePluginPlatform();
-    InAppWebViewPlatform.instance = platform;
-    addTearDown(() {
-      if (previous != null) InAppWebViewPlatform.instance = previous;
+  group('the origin a page is served from', () {
+    late Directory root;
+    late Directory plugins;
+    late InAppWebViewPlatform? previous;
+    late _FakePluginPlatform platform;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('cuplivo-plugin-origin-');
+      plugins = await Directory(
+        p.join(root.path, 'plugins'),
+      ).create(recursive: true);
+      PluginPageOrigin.start(
+        pluginsRoot: plugins,
+        draftsRoot: Directory(p.join(plugins.path, '.drafts')),
+      );
+      platform = _FakePluginPlatform();
+      previous = InAppWebViewPlatform.instance;
+      InAppWebViewPlatform.instance = platform;
     });
-    final engine = PluginPageEngine(
-      key: const PluginRuntimeKey(pluginId: 'cpl-stop'),
-    );
-    addTearDown(engine.dispose);
 
-    await engine.start();
-    await engine.loadDocument(
-      html: '<html></html>',
-      baseUrl: 'file:///plugins/cpl-stop/',
-    );
+    tearDown(() async {
+      if (previous != null) InAppWebViewPlatform.instance = previous;
+      await PluginPageOrigin.close();
+      try {
+        await root.delete(recursive: true);
+      } catch (_) {
+        // A listener already gave the folder back; nothing to act on.
+      }
+    });
 
-    // The fake engine delivered the Windows shape: loadData completed with an
-    // `about:blank` stop and no onLoadStart. The page must still become ready.
-    await expectLater(engine.ready, completes);
-    expect(platform.headless, isNotNull);
-    expect(platform.loads, 1);
-    expect(platform.headless!.starts, 0);
+    const document = '<html><body>composed</body></html>';
+
+    Future<({Uri url, Directory folder})> load(String pluginId) async {
+      final folder = await Directory(
+        p.join(plugins.path, pluginId),
+      ).create(recursive: true);
+      final engine = PluginPageEngine(key: PluginRuntimeKey.plugin(pluginId));
+      addTearDown(engine.dispose);
+      await engine.start();
+      await engine.loadDocument(html: document, folder: folder);
+      await engine.ready;
+      return (
+        url: Uri.parse(platform.requested.last.toString()),
+        folder: folder,
+      );
+    }
+
+    test('the document is navigated from the loopback origin', () async {
+      final page = await load('cpl-stop');
+
+      // Not a `data:` document and not `about:blank`: a real, potentially
+      // trustworthy origin is what makes `isSecureContext`, `localStorage` and
+      // the native date/time pickers work.
+      expect(page.url.scheme, 'http');
+      expect(page.url.host, '127.0.0.1');
+      expect(page.url.hasPort, isTrue);
+      expect(page.url.path, '/plugins/cpl-stop/__page__.html');
+
+      // The URL is the origin's own publication for that folder: the page was
+      // navigated to a document the app serves, not handed one to inject.
+      final published = await PluginPageOrigin.current!.publish(
+        folder: page.folder,
+        document: document,
+      );
+      expect(published.toString(), page.url.toString());
+    });
+
+    test('two pages of one plugin share the origin', () async {
+      final first = (await load('cpl-stop')).url;
+      final second = (await load('cpl-stop')).url;
+
+      expect(second.origin, first.origin, reason: 'one server, one port');
+      expect(second.path, first.path);
+      // A pool can hold two instances of one plugin; both read the same origin,
+      // so one plugin page's storage keys are the same set as its twin's.
+      expect(platform.requested, hasLength(2));
+    });
+
+    test(
+      'a plugin folder that is not a plugin folder is a page error',
+      () async {
+        final engine = PluginPageEngine(
+          key: const PluginRuntimeKey(pluginId: 'cpl-outside'),
+        );
+        addTearDown(engine.dispose);
+        await engine.start();
+        final outside = await Directory(
+          p.join(root.path, 'elsewhere'),
+        ).create(recursive: true);
+
+        await expectLater(
+          engine.loadDocument(html: '<html></html>', folder: outside),
+          throwsA(isA<PluginHostException>()),
+        );
+        // The same exception a failed load reports, so the panel shows an error
+        // instead of a blank page.
+        await expectLater(engine.ready, throwsA(isA<PluginHostException>()));
+      },
+    );
   });
 
   test('the nine colours come from the app theme, not from the page', () {
@@ -268,37 +374,56 @@ final class _HangingEngine extends PluginPageEngine {
   Future<void> dispose() async {}
 }
 
-/// The smallest platform that can drive one headless page: it delivers the
-/// empty document's stop, then a `loadData` stop without a start.
+/// The smallest platform that can drive a page: it delivers the empty
+/// document's stop, then asks the navigation policy about every navigation the
+/// way the engines do, and reports the stop for the URL it was asked to load.
 class _FakePluginPlatform extends InAppWebViewPlatform {
-  _FakePluginHeadless? headless;
-  int loads = 0;
+  final views = <_FakePluginHeadless>[];
+  final requested = <WebUri>[];
 
   @override
   PlatformHeadlessInAppWebView createPlatformHeadlessInAppWebView(
     PlatformHeadlessInAppWebViewCreationParams params,
-  ) => headless = _FakePluginHeadless(params, this);
+  ) {
+    final view = _FakePluginHeadless(
+      params,
+      this,
+      'plugin-headless-${views.length + 1}',
+    );
+    views.add(view);
+    return view;
+  }
 
   @override
   PlatformInAppWebViewController createPlatformInAppWebViewController(
     PlatformInAppWebViewControllerCreationParams params,
-  ) => _FakePluginController(params, this);
+  ) {
+    // The engine rebuilds its own Dart controller from the params it already
+    // holds (`fromPlatformCreationParams`), so the id is the only link back to
+    // the fake view behind it.
+    for (final view in views) {
+      if (view.id == params.id) return _FakePluginController(params, view);
+    }
+    throw StateError('no fake view for controller ${params.id}');
+  }
 }
 
 class _FakePluginHeadless extends PlatformHeadlessInAppWebView {
-  _FakePluginHeadless(super.params, this.platform) : super.implementation();
+  _FakePluginHeadless(super.params, this.platform, this.id)
+    : super.implementation();
 
   final _FakePluginPlatform platform;
-  late final _FakePluginController controller = _FakePluginController(
-    PlatformInAppWebViewControllerCreationParams(id: 'plugin-headless'),
-    platform,
-  );
-  bool _running = false;
-  bool _disposed = false;
-  int starts = 0;
 
   @override
-  String get id => 'plugin-headless';
+  final String id;
+
+  late final _FakePluginController controller = _FakePluginController(
+    PlatformInAppWebViewControllerCreationParams(id: id),
+    this,
+  );
+
+  bool _running = false;
+  bool _disposed = false;
 
   @override
   bool isRunning() => _running && !_disposed;
@@ -322,28 +447,31 @@ class _FakePluginHeadless extends PlatformHeadlessInAppWebView {
 }
 
 class _FakePluginController extends PlatformInAppWebViewController {
-  _FakePluginController(super.params, this.platform) : super.implementation();
+  _FakePluginController(super.params, this.headless) : super.implementation();
 
-  final _FakePluginPlatform platform;
-  int starts = 0;
+  final _FakePluginHeadless headless;
 
-  InAppWebViewController get _wrapper => platform.headless!._wrapper(this);
+  _FakePluginPlatform get platform => headless.platform;
+
+  InAppWebViewController get _wrapper => headless._wrapper(this);
 
   @override
-  Future<void> loadData({
-    required String data,
-    String mimeType = 'text/html',
-    String encoding = 'utf8',
-    WebUri? baseUrl,
-    Uri? androidHistoryUrl,
-    WebUri? historyUrl,
+  Future<void> loadUrl({
+    required URLRequest urlRequest,
     Uri? iosAllowingReadAccessTo,
     WebUri? allowingReadAccessTo,
   }) async {
-    platform.loads++;
-    // The Windows behaviour: NavigateToString ignores baseUrl, reports
-    // `about:blank`, and raises no start this engine can see.
-    platform.headless!.params.onLoadStop!(_wrapper, WebUri('about:blank'));
+    final url = urlRequest.url!;
+    // Windows and the WebKit engines ask the policy about a document
+    // navigation before it lands, so a policy that cancels the app's own
+    // `loadUrl` leaves a page that never loads. The fake reproduces that order.
+    final policy = await headless.params.shouldOverrideUrlLoading!(
+      _wrapper,
+      NavigationAction(request: urlRequest, isForMainFrame: true),
+    );
+    if (policy == NavigationActionPolicy.CANCEL) return;
+    platform.requested.add(url);
+    headless.params.onLoadStop!(_wrapper, url);
   }
 
   @override

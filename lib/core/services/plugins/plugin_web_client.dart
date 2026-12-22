@@ -185,7 +185,7 @@ class PluginWebClient implements PluginRenderer {
     required String draftId,
     required PluginManifest manifest,
     required Future<String?> Function(String relativePath) readFile,
-    required String baseUrl,
+    required Directory folder,
     required Directory storeRoot,
     required Set<String> grantedCapabilities,
     String slot = 'chat.footer',
@@ -218,7 +218,7 @@ class PluginWebClient implements PluginRenderer {
         readFile: readFile,
         allowNetwork: false,
       );
-      await runtime.load(html: html, baseUrl: baseUrl);
+      await runtime.load(html: html, folder: folder);
       // A page plugin draws itself; asking it for a slot would fail over a
       // render() it never needed. Loading it is the whole check.
       if (manifest.ui.isNotEmpty) return '';
@@ -601,7 +601,7 @@ class PluginWebClient implements PluginRenderer {
       );
       await runtime.load(
         html: html,
-        baseUrl: 'file://${catalog.dirOf(pluginId)}/',
+        folder: Directory(catalog.dirOf(pluginId)),
       );
       _runtimes[key] = runtime;
       return runtime;

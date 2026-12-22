@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import 'plugin_page_origin.dart';
 import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
 import 'plugin_web_runtime.dart';
@@ -11,16 +13,15 @@ import 'plugin_web_runtime.dart';
 /// Decides which `onLoadStop` answers the plugin document.
 ///
 /// A new WebView already owns an empty document, and its stop may arrive late.
-/// The engine drains it first; after [beginDocument] the *next* stop is the
-/// plugin document's, whatever URL it reports and whether or not a start
-/// arrived. That is deliberately weaker than "a stop with a real URL and a
-/// start": Windows' `loadData` cannot satisfy a stronger rule (see
-/// [onLoadStop]).
+/// The engine drains it first; after [beginDocument] only a stop that reports
+/// the document's own URL answers the page, so a late empty-document stop or a
+/// navigation the policy refused cannot complete it early.
 class PluginDocumentLoad {
   final Completer<void> _ready = Completer<void>();
   final Completer<void> _initial = Completer<void>();
   bool _requested = false;
   bool _disposed = false;
+  String? _documentUrl;
 
   /// The plugin document is in place and its scripts have run.
   Future<void> get ready => _ready.future;
@@ -37,36 +38,54 @@ class PluginDocumentLoad {
     await _initial.future.timeout(timeout, onTimeout: () {});
   }
 
-  /// A load is about to be requested; a stop after this point belongs to it.
-  void beginDocument() => _requested = true;
+  /// A load is about to be requested for [url]; a stop that reports it belongs
+  /// to the page.
+  void beginDocument(String url) {
+    _documentUrl = url;
+    _requested = true;
+  }
 
   void onLoadStop(String? url) {
     if (_disposed) return;
     if (_requested && !_ready.isCompleted) {
-      // Windows evidence: `InAppWebViewController.loadData` ignores baseUrl and
-      // calls `WebView2.NavigateToString(data)`
-      // (dependencies/flutter_inappwebview_windows/windows/in_app_webview/
-      // in_app_webview.cpp:1150-1156). That navigation completes with
-      // `get_Source() == about:blank`, and may not raise a NavigationStarting
-      // that reaches Dart. After the empty-document drain, this stop *is* the
-      // plugin document's; requiring a non-blank URL or a start here leaves
-      // every Windows plugin page on a spinner forever.
+      // The plugin document is served from the loopback origin, so the engine
+      // reports that URL when it stops. A stop with anything else — the empty
+      // document arriving late, a navigation the policy cancelled — is not
+      // evidence that this document is in place.
+      final expected = _documentUrl;
+      if (expected == null || !_isSameDocument(url, expected)) return;
       _requested = false;
+      _documentUrl = null;
       _ready.complete();
       return;
     }
     if (!_initial.isCompleted) _initial.complete();
   }
 
+  /// Whether [url] is the document [expected] names.
+  ///
+  /// Compared as URIs, not as strings: the engines report the same navigation
+  /// with the authority's case and any default port normalized, and a page that
+  /// never matches its own stop is a spinner with no end.
+  static bool _isSameDocument(String? url, String expected) {
+    if (url == expected) return true;
+    if (url == null) return false;
+    final actual = Uri.tryParse(url);
+    final wanted = Uri.tryParse(expected);
+    return actual != null && wanted != null && actual == wanted;
+  }
+
   /// The requested load failed before it could stop. The caller rethrows.
   void failDocument(Object error) {
     _requested = false;
+    _documentUrl = null;
     if (!_ready.isCompleted) _ready.completeError(error);
   }
 
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _documentUrl = null;
     if (!_ready.isCompleted) {
       _ready.completeError(
         PluginHostException(
@@ -137,6 +156,14 @@ class PluginPageEngine implements PluginWebView {
   /// The visible platform view exists. One per attach.
   Completer<void>? _viewReady;
 
+  /// The URL of the plugin document itself, while it is still loading.
+  ///
+  /// The document is navigated to, so its own navigation reaches
+  /// [shouldOverrideUrlLoading] before the load stops, and the rule that
+  /// cancels "anything that would leave the page" would cancel it. One URL is
+  /// exempt until it lands.
+  String? _documentUrl;
+
   /// The platform created a controller (headless or visible).
   final Completer<void> _created = Completer<void>();
 
@@ -149,7 +176,8 @@ class PluginPageEngine implements PluginWebView {
     // theme colour until the first paint, not a black native background.
     transparentBackground: true,
     supportZoom: false,
-    // The entry is inlined, so the page needs no file access at all — and
+    // The document is served from the loopback origin and its entry and page
+    // are inlined into it, so the page needs no file access at all — and
     // without it the page cannot read a neighbouring plugin's data.
     allowFileAccess: false,
     allowContentAccess: false,
@@ -278,7 +306,7 @@ class PluginPageEngine implements PluginWebView {
   @override
   Future<void> loadDocument({
     required String html,
-    required String baseUrl,
+    required Directory folder,
   }) async {
     if (_disposed) {
       throw PluginHostException(
@@ -302,15 +330,41 @@ class PluginPageEngine implements PluginWebView {
         'the plugin page is gone',
       );
     }
-    _load.beginDocument();
+    final origin = PluginPageOrigin.current;
+    if (origin == null) {
+      final error = PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page origin is not running',
+      );
+      _load.failDocument(error);
+      throw error;
+    }
+    final Uri url;
     try {
-      await controller.loadData(
-        data: html,
-        mimeType: 'text/html',
-        encoding: 'utf-8',
-        baseUrl: WebUri(baseUrl),
+      // A navigated document, not an injected one: `loadData` gives the page an
+      // opaque origin (`location.origin` is null, `isSecureContext` false, no
+      // `localStorage`, no native date/time picker). Loopback is a potentially
+      // trustworthy origin, so the page behaves like one a browser fetched.
+      url = await origin.publish(folder: folder, document: html);
+    } catch (error) {
+      final failure = error is PluginHostException
+          ? error
+          : PluginHostException(
+              PluginHostErrorCode.failed,
+              'the plugin page could not be served: $error',
+            );
+      _load.failDocument(failure);
+      throw failure;
+    }
+    final documentUrl = url.toString();
+    _documentUrl = documentUrl;
+    _load.beginDocument(documentUrl);
+    try {
+      await controller.loadUrl(
+        urlRequest: URLRequest(url: WebUri(documentUrl)),
       );
     } catch (error) {
+      _documentUrl = null;
       _load.failDocument(
         PluginHostException(
           PluginHostErrorCode.failed,
@@ -376,6 +430,9 @@ class PluginPageEngine implements PluginWebView {
   void _onLoadStop(InAppWebViewController controller, WebUri? url) {
     if (_disposed) return;
     _load.onLoadStop(url?.toString());
+    // Once the document has stopped, no navigation is exempt any more: a plugin
+    // script that tries to leave the page is cancelled like any other.
+    if (_load.isReady) _documentUrl = null;
   }
 
   void _onConsole(InAppWebViewController controller, ConsoleMessage message) {
@@ -403,7 +460,8 @@ class PluginPageEngine implements PluginWebView {
     // Only before the plugin document is asked for: that window belongs to the
     // empty document, and nothing a plugin script does afterwards gets to
     // navigate.
-    if (!_load.isReady && (url.isEmpty || url == 'about:blank')) {
+    if (!_load.isReady &&
+        (url.isEmpty || url == 'about:blank' || url == _documentUrl)) {
       return NavigationActionPolicy.ALLOW;
     }
     return NavigationActionPolicy.CANCEL;
@@ -423,6 +481,7 @@ class PluginPageEngine implements PluginWebView {
       'the plugin page was dropped before it loaded',
     );
     _load.dispose();
+    _documentUrl = null;
     final viewReady = _viewReady;
     if (viewReady != null && !viewReady.isCompleted) {
       viewReady.completeError(gone);

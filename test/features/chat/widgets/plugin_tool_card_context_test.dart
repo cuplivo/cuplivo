@@ -232,7 +232,7 @@ final class _FakeView implements PluginWebView {
   @override
   Future<void> loadDocument({
     required String html,
-    required String baseUrl,
+    required Directory folder,
   }) async {}
 
   @override

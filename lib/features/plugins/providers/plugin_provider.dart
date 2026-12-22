@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/services/plugins/plugin_catalog.dart';
 import '../../../core/services/plugins/plugin_drafts.dart';
 import '../../../core/services/plugins/plugin_page_context.dart';
+import '../../../core/services/plugins/plugin_page_origin.dart';
 import '../../../core/services/plugins/plugin_renderer.dart';
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
 import '../../../core/services/plugins/plugin_page_engines.dart';
@@ -415,7 +416,7 @@ class PluginProvider extends ChangeNotifier {
         draftId: draft.id,
         manifest: manifest,
         readFile: (relative) => drafts.readFile(draft, relative),
-        baseUrl: 'file://${draft.directory.path}/',
+        folder: draft.directory,
         storeRoot: store,
         grantedCapabilities: const <String>{PluginCapabilities.storage},
         slot: slot,
@@ -1115,6 +1116,16 @@ class PluginProvider extends ChangeNotifier {
 
   Future<void> _prepareOnce() async {
     _directory = await directoryLoader();
+    // Every plugin document is navigated to, not injected: one loopback origin
+    // for the process serves the composed page and the files beside it, so the
+    // page has a real (and potentially trustworthy) origin instead of an
+    // opaque one. The port is bound by the first document, not here.
+    PluginPageOrigin.start(
+      pluginsRoot: _directory!,
+      draftsRoot: Directory(
+        p.join(_directory!.path, PluginDrafts.draftsDirName),
+      ),
+    );
     // The page engine registry is the one owner of every plugin view now; a
     // surface tells it when one is on screen, and it tells this provider so the
     // pool can pin the page the user is looking at (round U-WebView-Host A).
@@ -1274,6 +1285,10 @@ class PluginProvider extends ChangeNotifier {
     }
     _eventsSub?.cancel();
     _client?.dispose();
+    // This provider is what started the app's origin: give the listener back so
+    // a following provider binds a fresh port instead of inheriting a socket
+    // nothing can reach any more.
+    unawaited(PluginPageOrigin.close());
     super.dispose();
   }
 

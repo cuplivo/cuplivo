@@ -59,7 +59,7 @@ final class FakeWebView implements PluginWebView {
   @override
   Future<void> loadDocument({
     required String html,
-    required String baseUrl,
+    required Directory folder,
   }) async {
     documents.add(html);
   }
@@ -585,7 +585,7 @@ void main() {
           httpAllow: const ['*'],
         ),
         readFile: files(<String, String>{'main.js': 'render()'}),
-        baseUrl: 'file:///drafts/d-1234abcd/',
+        folder: Directory('/tmp/drafts/d-1234abcd'),
         storeRoot: storeRoot,
         grantedCapabilities: const {'storage'},
       );
@@ -608,7 +608,7 @@ void main() {
           draftId: 'd-1234abcd',
           manifest: manifest(),
           readFile: files(<String, String>{'main.js': 'render()'}),
-          baseUrl: 'file:///drafts/d-1234abcd/',
+          folder: Directory('/tmp/drafts/d-1234abcd'),
           storeRoot: storeRoot,
           grantedCapabilities: const {'storage'},
           timeout: const Duration(milliseconds: 80),
@@ -633,7 +633,7 @@ void main() {
           'main.js': 'var ready = true;',
           'ui/index.html': '<html><body><p>hi</p></body></html>',
         }),
-        baseUrl: 'file:///drafts/d-1234abcd/',
+        folder: Directory('/tmp/drafts/d-1234abcd'),
         storeRoot: storeRoot,
         grantedCapabilities: const {'storage'},
       );
@@ -822,7 +822,7 @@ void main() {
         draftId: 'd-1234abcd',
         manifest: manifest(capabilities: const ['theme']),
         readFile: files(<String, String>{'main.js': 'render()'}),
-        baseUrl: 'file:///drafts/d-1234abcd/',
+        folder: Directory('/tmp/drafts/d-1234abcd'),
         storeRoot: storeRoot,
         grantedCapabilities: const {'storage'},
       );

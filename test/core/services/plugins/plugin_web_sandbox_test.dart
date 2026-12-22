@@ -306,4 +306,100 @@ void main() {
       },
     );
   });
+
+  group('the policy a served document carries', () {
+    // The document is served from the app's one loopback origin, which every
+    // plugin page shares. A directive that names `'self'` would therefore hand
+    // one plugin's page the files of every other plugin (`/plugins/<other>/…`),
+    // and a directive that inherits `'*'` would hand it the web. These pin the
+    // whole string per capability set so a future edit cannot widen it quietly.
+    String policyFor({
+      List<String> capabilities = const <String>[],
+      List<String>? httpAllow,
+      bool allowNetwork = true,
+    }) => PluginSandbox.policy(
+      manifest: manifest(
+        capabilities: capabilities,
+        httpAllow: httpAllow,
+        page: 'ui/index.html',
+      ),
+      inlineScripts: const <String>['shim();', 'render();'],
+      allowNetwork: allowNetwork,
+    );
+
+    String withoutHashes(String csp) =>
+        csp.replaceAll(RegExp(r"'sha256-[^']+'"), "'sha256-HASH'");
+
+    test('no network capability leaves `none` as the only source', () {
+      final csp = policyFor();
+      expect(
+        withoutHashes(csp),
+        "default-src 'none'; "
+        "script-src 'sha256-HASH' 'sha256-HASH'; "
+        "style-src 'unsafe-inline'; "
+        'img-src data:; '
+        'font-src data:; '
+        "connect-src 'none'; "
+        "form-action 'none'; "
+        "frame-src 'none'; "
+        "object-src 'none'; "
+        "base-uri 'none'",
+      );
+      expect(csp, isNot(contains("'self'")));
+      expect(csp, isNot(contains('*')));
+    });
+
+    test('a granted network stays inside connect-src', () {
+      final directives = policyFor(
+        capabilities: const <String>['http'],
+        httpAllow: const <String>['api.example.com'],
+      ).split('; ');
+      expect(directives, contains('connect-src https://api.example.com'));
+      // The grant widens one directive, never a second one.
+      expect(
+        directives.where((directive) => directive.contains('api.example.com')),
+        hasLength(1),
+      );
+      expect(directives, isNot(contains("script-src 'self'")));
+      expect(directives, isNot(contains("style-src 'self'")));
+    });
+
+    test('the widest a grant gets is a wildcard in connect-src alone', () {
+      final directives = policyFor(
+        capabilities: const <String>['http'],
+      ).split('; ');
+      expect(directives, contains('connect-src *'));
+      expect(
+        directives.where((directive) => directive.contains('*')),
+        hasLength(1),
+      );
+    });
+
+    test('a creator dry run keeps the network shut', () {
+      final csp = policyFor(
+        capabilities: const <String>['http'],
+        httpAllow: const <String>['*'],
+        allowNetwork: false,
+      );
+      expect(csp, contains("connect-src 'none'"));
+      expect(csp, isNot(contains("connect-src *")));
+    });
+
+    test('no directive names the document origin or `self`', () {
+      for (final csp in <String>[
+        policyFor(),
+        policyFor(capabilities: const <String>['http']),
+        policyFor(
+          capabilities: const <String>['http'],
+          httpAllow: const <String>['*.bigmodel.cn', 'https:'],
+        ),
+      ]) {
+        expect(csp, isNot(contains("'self'")), reason: csp);
+        // The document is `http://127.0.0.1:<port>/`; none of those spellings
+        // may become a source, or a page could read the files beside it.
+        expect(csp, isNot(contains('127.0.0.1')), reason: csp);
+        expect(csp, isNot(contains('localhost')), reason: csp);
+      }
+    });
+  });
 }

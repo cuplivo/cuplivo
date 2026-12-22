@@ -124,7 +124,10 @@ void main() {
       prepares++;
       if (!loaded) {
         loaded = true;
-        await engine.loadDocument(html: '<html></html>', baseUrl: 'file:///');
+        await engine.loadDocument(
+          html: '<html></html>',
+          folder: Directory('/tmp/plugin'),
+        );
       }
       return true;
     }
@@ -202,7 +205,10 @@ void main() {
       Future<bool> prepare() async {
         if (!loaded) {
           loaded = true;
-          await engine.loadDocument(html: '<html></html>', baseUrl: 'file:///');
+          await engine.loadDocument(
+            html: '<html></html>',
+            folder: Directory('/tmp/plugin'),
+          );
         }
         return true;
       }
@@ -323,7 +329,10 @@ void main() {
     Future<bool> prepare() async {
       if (!loaded) {
         loaded = true;
-        await engine.loadDocument(html: '<html></html>', baseUrl: 'file:///');
+        await engine.loadDocument(
+          html: '<html></html>',
+          folder: Directory('/tmp/plugin'),
+        );
       }
       return true;
     }
@@ -995,7 +1004,7 @@ final class _FakeEngine extends PluginPageEngine {
   @override
   Future<void> loadDocument({
     required String html,
-    required String baseUrl,
+    required Directory folder,
   }) async {
     documents++;
   }
@@ -1096,7 +1105,7 @@ final class _SurfaceView implements PluginWebView {
   @override
   Future<void> loadDocument({
     required String html,
-    required String baseUrl,
+    required Directory folder,
   }) async {}
 
   @override

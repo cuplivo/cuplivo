@@ -21476,8 +21476,29 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '파일을 동기화하지 않는 작업 공간 $count개';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (파일 수 한도 초과)',
+      'tableCap': ' (테이블 한도 초과)',
+      'unreadable': ' (읽을 수 없음)',
+      'switchedOff': ' (꺼짐)',
+      'several': ' (여러 이유)',
+      'other': ' (여러 이유)',
+    });
+    return '파일을 동기화하지 않는 작업 공간 $count개$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (파일 수 한도 초과)',
+      'tableCap': ' (테이블 한도 초과)',
+      'unreadable': ' (읽을 수 없음)',
+      'switchedOff': ' (꺼짐)',
+      'several': ' (여러 이유)',
+      'other': ' (여러 이유)',
+    });
+    return '파일을 동기화하지 않는 플러그인 폴더 $count개$_temp0';
   }
 
   @override

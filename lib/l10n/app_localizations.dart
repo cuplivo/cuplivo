@@ -38123,11 +38123,17 @@ abstract class AppLocalizations {
   /// **'{count} workspace files could not be applied'**
   String lanSyncReportWorkspaceMissing(Object count);
 
-  /// Sync report count of workspaces whose files were not synced at all; count is that number.
+  /// Sync report row naming the workspaces that shared no files this session, and why; count is how many and reason selects the reason clause.
   ///
   /// In en, this message translates to:
-  /// **'{count} workspaces not syncing files'**
-  String lanSyncReportWorkspacesOmitted(Object count);
+  /// **'{count} workspaces not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
+  String lanSyncReportWorkspacesOmitted(Object count, String reason);
+
+  /// Sync report row naming the plugin folders that shared no files this session, and why; count is how many and reason selects the reason clause.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin folders not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
+  String lanSyncReportPluginRootsOmitted(Object count, String reason);
 
   /// Sync report count of workspace folders kept on this device because their switch is off; count is that number.
   ///

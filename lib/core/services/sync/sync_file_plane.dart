@@ -622,7 +622,13 @@ class SyncFilePlane {
     var filesReplaced = 0;
     var filesMerged = 0;
     var filesMissing = 0;
-    var switchedOff = 0;
+    // Two counters, because one root is one entry in `rootsOmitted` and the
+    // reason counters must not add to it: [switchedOffAtWalk] is the walk's own
+    // photograph (`!shared`), which the total loop below already counts;
+    // [switchedOffBySource] is a root that *was* shareable and whose switch the
+    // source reported off, which the loop cannot see.
+    var switchedOffAtWalk = 0;
+    var switchedOffBySource = 0;
     var overCap = 0;
     var unreadable = 0;
     final unlanded = <String, Map<String, WorkspaceFileStamp>>{};
@@ -653,7 +659,7 @@ class SyncFilePlane {
         // both look like "the switch is on" from the outside.
         if (!snapshot.shared) {
           if (!snapshot.enabled) {
-            switchedOff++;
+            switchedOffAtWalk++;
           } else if (snapshot.root == null || snapshot.index.incomplete) {
             unreadable++;
           } else {
@@ -678,7 +684,7 @@ class SyncFilePlane {
       // deletion would take. Those are the only writes this face performs, and
       // all three ask the same question from the source.
       if ((await source.disabledIds()).contains(snapshot.id)) {
-        switchedOff++;
+        switchedOffBySource++;
         continue;
       }
       // Both the peer's table and the ledger may still be keyed by a spelling
@@ -809,7 +815,7 @@ class SyncFilePlane {
       // move nothing: the plan was fixed before the walk started, so the switch
       // is asked again here, at the root's own turn.
       if ((await source.disabledIds()).contains(snapshot.id)) {
-        switchedOff++;
+        switchedOffBySource++;
         continue;
       }
       final peerTable = walk.peerTable;
@@ -986,7 +992,11 @@ class SyncFilePlane {
       if (current.isNotEmpty) next[id] = current;
     }
 
-    var omitted = switchedOff;
+    // One root, one entry. The loop below owns the `!shared` half (every reason
+    // the walk can name for itself: switched off, unreadable, over the cap) and
+    // the source's own refusals are added once; the per-reason counters are for
+    // the sentence, never for the sum.
+    var omitted = switchedOffBySource;
     for (final snapshot in mine) {
       if (!snapshot.shared) omitted++;
     }
@@ -1001,7 +1011,7 @@ class SyncFilePlane {
       unlanded: unlanded,
       replacedUnlanded: replacedUnlanded,
       rootsOmitted: omitted,
-      rootsSwitchedOff: switchedOff,
+      rootsSwitchedOff: switchedOffAtWalk + switchedOffBySource,
       rootsOverCap: overCap,
       rootsUnreadable: unreadable,
       landedRoots: landedRoots,

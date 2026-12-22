@@ -305,6 +305,15 @@ String syncReportMessage(AppLocalizations l10n, SyncSessionReport report) {
     workspaceFilesMissing: report.workspaceFilesMissing,
     workspaceFoldersKept: report.workspaceFoldersKept,
     workspacesOmitted: report.workspacesOmitted,
+    workspacesOmittedReason: report.workspacesOmittedReason,
+    pluginFiles: report.pluginFiles,
+    pluginBytes: report.pluginBytes,
+    pluginFilesRemoved: report.pluginFilesRemoved,
+    pluginFilesMerged: report.pluginFilesMerged,
+    pluginFilesReplaced: report.pluginFilesReplaced,
+    pluginFilesMissing: report.pluginFilesMissing,
+    pluginRootsOmitted: report.pluginRootsOmitted,
+    pluginRootsOmittedReason: report.pluginRootsOmittedReason,
     sessionFiles: report.sessionFiles,
     sessionFilesMissing: report.sessionFilesMissing,
     clockSkewMs: report.clockSkewMs,
@@ -336,6 +345,15 @@ String _syncCountsMessage(
   int workspaceFilesMissing = 0,
   int workspaceFoldersKept = 0,
   int workspacesOmitted = 0,
+  SyncRootsOmittedReason? workspacesOmittedReason,
+  int pluginFiles = 0,
+  int pluginBytes = 0,
+  int pluginFilesRemoved = 0,
+  int pluginFilesMerged = 0,
+  int pluginFilesReplaced = 0,
+  int pluginFilesMissing = 0,
+  int pluginRootsOmitted = 0,
+  SyncRootsOmittedReason? pluginRootsOmittedReason,
   int sessionFiles = 0,
   int sessionFilesMissing = 0,
   int? clockSkewMs,
@@ -379,7 +397,34 @@ String _syncCountsMessage(
     if (workspaceFilesMissing > 0)
       l10n.lanSyncReportWorkspaceMissing(workspaceFilesMissing),
     if (workspacesOmitted > 0)
-      l10n.lanSyncReportWorkspacesOmitted(workspacesOmitted),
+      l10n.lanSyncReportWorkspacesOmitted(
+        workspacesOmitted,
+        (workspacesOmittedReason ?? SyncRootsOmittedReason.several).wire,
+      ),
+    // The plugin face, on the same terms as the workspace one — and this line is
+    // the whole reason the six counters exist: protocol 15 counted plugin
+    // folders as blobs, protocol 16 moved them onto the file plane, and the
+    // toast then said "0 sent · 0 received" for a session that installed one.
+    if (pluginFiles > 0)
+      pluginBytes > 0
+          ? l10n.lanSyncReportPluginFilesWithSize(
+              pluginFiles,
+              formatBytes(pluginBytes),
+            )
+          : l10n.lanSyncReportPluginFiles(pluginFiles),
+    if (pluginFilesRemoved > 0)
+      l10n.lanSyncReportPluginRemoved(pluginFilesRemoved),
+    if (pluginFilesMerged > 0)
+      l10n.lanSyncReportPluginMerged(pluginFilesMerged),
+    if (pluginFilesReplaced > 0)
+      l10n.lanSyncReportPluginReplaced(pluginFilesReplaced),
+    if (pluginFilesMissing > 0)
+      l10n.lanSyncReportPluginMissing(pluginFilesMissing),
+    if (pluginRootsOmitted > 0)
+      l10n.lanSyncReportPluginRootsOmitted(
+        pluginRootsOmitted,
+        (pluginRootsOmittedReason ?? SyncRootsOmittedReason.several).wire,
+      ),
     if (sessionFiles > 0) l10n.lanSyncReportSessionFiles(sessionFiles),
     if (sessionFilesMissing > 0)
       l10n.lanSyncReportSessionMissing(sessionFilesMissing),

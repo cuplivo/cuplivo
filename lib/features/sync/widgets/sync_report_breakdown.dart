@@ -133,8 +133,11 @@ class _SuccessBreakdown extends StatelessWidget {
         report.pluginFilesMissing > 0 ||
         // A workspace whose files did not ride — the switch is off, or its walk
         // hit the file cap — is owed to a later round too: its record crossed
-        // and its content did not.
+        // and its content did not. A plugin root is the same debt in another
+        // place, and a plugin that syncs nothing while the card says "Up to
+        // date" is the silence this file exists against.
         report.workspacesOmitted > 0 ||
+        report.pluginRootsOmitted > 0 ||
         // A deletion this device planned and the local edit beat: the row the
         // peer deleted is still here, which is exactly what `withheld` means.
         // The file face's counterpart (`workspaceFilesMissing`) has suppressed
@@ -290,7 +293,22 @@ class _SuccessBreakdown extends StatelessWidget {
       if (report.workspacesOmitted > 0)
         (
           Lucide.Folder,
-          l10n.lanSyncReportWorkspacesOmitted(report.workspacesOmitted),
+          l10n.lanSyncReportWorkspacesOmitted(
+            report.workspacesOmitted,
+            // A record written before the reason was carried cannot name one;
+            // "several reasons" is the only claim that record supports.
+            (report.workspacesOmittedReason ?? SyncRootsOmittedReason.several)
+                .wire,
+          ),
+        ),
+      if (report.pluginRootsOmitted > 0)
+        (
+          Lucide.Puzzle,
+          l10n.lanSyncReportPluginRootsOmitted(
+            report.pluginRootsOmitted,
+            (report.pluginRootsOmittedReason ?? SyncRootsOmittedReason.several)
+                .wire,
+          ),
         ),
       if (report.sessionFilesMissing > 0)
         (

@@ -180,6 +180,19 @@ class SyncSessionReport {
   final int workspaceFilesMissing;
   final int workspacesOmitted;
 
+  /// Why those workspaces shared nothing: over the file cap, over the table cap,
+  /// unreadable, or switched off. The count alone is not something a card can
+  /// explain, and a folder that is not syncing with no reason named is the one
+  /// silence this face must never produce.
+  final SyncRootsOmittedReason? workspacesOmittedReason;
+
+  /// Plugin folders that shared no content for the same reasons — the plugin
+  /// face's own omission count, because `summary` is not a UI surface: a root
+  /// that plans nothing moves nothing, and a report that only mentions it in
+  /// machine text leaves the card saying "Up to date".
+  final int pluginRootsOmitted;
+  final SyncRootsOmittedReason? pluginRootsOmittedReason;
+
   /// Conversation outputs (#1160) in either direction: what this device landed
   /// or pushed, what it still owes, and what it delivered over the push the
   /// responder asked for. The workspace counters' three-number shape, on the
@@ -251,6 +264,9 @@ class SyncSessionReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.workspacesOmittedReason,
+    this.pluginRootsOmitted = 0,
+    this.pluginRootsOmittedReason,
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
@@ -293,6 +309,9 @@ class SyncSessionReport {
     workspaceFilesMissing: workspaceFilesMissing,
     workspaceFoldersKept: workspaceFoldersKept,
     workspacesOmitted: workspacesOmitted,
+    workspacesOmittedReason: workspacesOmittedReason,
+    pluginRootsOmitted: pluginRootsOmitted,
+    pluginRootsOmittedReason: pluginRootsOmittedReason,
     sessionFiles: sessionFiles,
     sessionFilesMissing: sessionFilesMissing,
     sessionFilesPushed: sessionFilesPushed,
@@ -5158,6 +5177,13 @@ class SyncEngine implements SyncServerHandler {
         // reached its judge), and the next session plans from the files as they
         // are.
         session.fileRequests.remove(key);
+        // Except the miss: the file *was* owed (this session asked for it) and
+        // the answer is "you already hold the newer version", so it is no longer
+        // owed. Without this, `filesMissing - repaired` kept a miss for a file
+        // the same path says is settled, and the keeper's card showed "could not
+        // be applied" while it held the winning copy.
+        session.filePushes[kind] =
+            (session.filePushes[kind] ?? const _FilePush()).plus(repaired: 1);
         return true;
       }
       final written = landed.stamp;
@@ -5641,6 +5667,30 @@ class SyncEngine implements SyncServerHandler {
     final workspacesOmitted =
         (workspace?.rootsOmitted ?? 0) +
         (workspacesDroppedByCap[SyncFileRootKind.workspace] ?? 0);
+    final workspacesOmittedReason = workspace == null
+        ? null
+        : _rootsOmittedReason(
+            switchedOff: workspace.rootsSwitchedOff,
+            overCap: workspace.rootsOverCap,
+            unreadable: workspace.rootsUnreadable,
+            droppedByCap:
+                workspacesDroppedByCap[SyncFileRootKind.workspace] ?? 0,
+          );
+    // The plugin face's own omission count, on the same terms: a root that is
+    // not shared plans nothing, so it moves nothing and would read as "up to
+    // date" — the summary line alone is not a place the user can see.
+    final pluginRootsOmitted =
+        (pluginFolders?.rootsOmitted ?? 0) +
+        (workspacesDroppedByCap[SyncFileRootKind.pluginFolder] ?? 0);
+    final pluginRootsOmittedReason = pluginFolders == null
+        ? null
+        : _rootsOmittedReason(
+            switchedOff: pluginFolders.rootsSwitchedOff,
+            overCap: pluginFolders.rootsOverCap,
+            unreadable: pluginFolders.rootsUnreadable,
+            droppedByCap:
+                workspacesDroppedByCap[SyncFileRootKind.pluginFolder] ?? 0,
+          );
     // The same three numbers for the conversation-outputs face, counted the same
     // way: what this device moved, what it still owes, and what it pushed.
     final sessionFiles = (sessionOutputs?.filesLanded ?? 0) + sessionPush.files;
@@ -5742,6 +5792,9 @@ class SyncEngine implements SyncServerHandler {
       workspaceFilesMissing: workspaceMissing,
       workspaceFoldersKept: workspaceFoldersKept,
       workspacesOmitted: workspacesOmitted,
+      workspacesOmittedReason: workspacesOmittedReason,
+      pluginRootsOmitted: pluginRootsOmitted,
+      pluginRootsOmittedReason: pluginRootsOmittedReason,
       sessionFiles: sessionFiles,
       sessionFilesMissing: sessionFilesMissing,
       sessionFilesPushed: sessionFilesPushed,
@@ -5755,6 +5808,32 @@ class SyncEngine implements SyncServerHandler {
       blobsPushFailed: blobsPushFailed,
       clockSkewMs: clockSkewMs,
     );
+  }
+
+  /// Why one kind's roots shared nothing, as the one reason a row can name —
+  /// null when every root took part.
+  ///
+  /// The counters are per-reason, and more than one can be non-zero at once; the
+  /// row then says "several reasons" rather than inventing a dominant one. A
+  /// root over the file cap and a root over the table cap are the same sentence
+  /// to a user only when the cap is named, so they stay distinct.
+  static SyncRootsOmittedReason? _rootsOmittedReason({
+    required int switchedOff,
+    required int overCap,
+    required int unreadable,
+    required int droppedByCap,
+  }) {
+    final reasons = <SyncRootsOmittedReason>[
+      if (overCap > 0) SyncRootsOmittedReason.overCap,
+      if (droppedByCap > 0) SyncRootsOmittedReason.tableCap,
+      if (unreadable > 0) SyncRootsOmittedReason.unreadable,
+      if (switchedOff > 0) SyncRootsOmittedReason.switchedOff,
+    ];
+    return switch (reasons.length) {
+      0 => null,
+      1 => reasons.single,
+      _ => SyncRootsOmittedReason.several,
+    };
   }
 
   /// Signed clock divergence against a peer, in milliseconds, or null when

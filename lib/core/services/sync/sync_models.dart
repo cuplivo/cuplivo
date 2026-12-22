@@ -828,6 +828,46 @@ enum SyncFailureReason {
   };
 }
 
+/// Why a kind's roots took no part in a session — the "why" half of an omission
+/// count, so the card can say which folder stopped syncing and what stopped it.
+///
+/// The wire values are what the ARB message selects on, so the row is one
+/// localized sentence built from the count and this reason rather than a
+/// fragment glued to a translated noun.
+enum SyncRootsOmittedReason {
+  /// A root's walk hit the file cap. An index over the cap is truncated, and a
+  /// truncated table would tell the peer that everything past it was deleted —
+  /// so the root is not advertised at all.
+  overCap('overCap'),
+
+  /// The advertised tables had to drop the root to stay inside their own cap.
+  /// Still owed, still silent unless it is named.
+  tableCap('tableCap'),
+
+  /// The folder, or a file inside it, could not be read: the index is
+  /// incomplete, and an incomplete table would read as a deletion.
+  unreadable('unreadable'),
+
+  /// The user turned the root's file sync off.
+  switchedOff('switchedOff'),
+
+  /// More than one of the above on the same kind, so the row cannot single one
+  /// out.
+  several('several');
+
+  final String wire;
+  const SyncRootsOmittedReason(this.wire);
+
+  static SyncRootsOmittedReason? tryParse(String? raw) => switch (raw) {
+    'overCap' => overCap,
+    'tableCap' => tableCap,
+    'unreadable' => unreadable,
+    'switchedOff' => switchedOff,
+    'several' => several,
+    _ => null,
+  };
+}
+
 /// The last session's outcome as stored on a peer record. Structured rather
 /// than a rendered summary so the panel can localize it — the engine's own
 /// `summary` is machine text built for logs.
@@ -903,6 +943,20 @@ class SyncPeerReport {
   /// user believes is syncing is the one failure mode this face must never
   /// have.
   final int workspacesOmitted;
+
+  /// Why those workspaces took no part — over the file cap, over the table cap,
+  /// unreadable, or switched off. Carried so the card's row can say it: a count
+  /// without a reason reads as a bug in the sync panel rather than as a switch
+  /// the user can flip.
+  final SyncRootsOmittedReason? workspacesOmittedReason;
+
+  /// Plugin folders this device shared no content for this session, and why —
+  /// the plugin face of [workspacesOmitted]. A plugin root over the file cap (a
+  /// shipped `.git/`, a huge `node_modules/`) advertises nothing, so it plans
+  /// nothing and moves nothing, and without these two fields the card called it
+  /// "Up to date" while it synced nothing, forever.
+  final int pluginRootsOmitted;
+  final SyncRootsOmittedReason? pluginRootsOmittedReason;
 
   /// Conversation outputs (#1160) in either direction, the same three numbers
   /// the workspace face has carried since slice 18: files this device landed or
@@ -992,6 +1046,9 @@ class SyncPeerReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.workspacesOmittedReason,
+    this.pluginRootsOmitted = 0,
+    this.pluginRootsOmittedReason,
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
@@ -1035,6 +1092,11 @@ class SyncPeerReport {
     'workspaceFilesMissing': workspaceFilesMissing,
     'workspaceFoldersKept': workspaceFoldersKept,
     'workspacesOmitted': workspacesOmitted,
+    if (workspacesOmittedReason != null)
+      'workspacesOmittedReason': workspacesOmittedReason!.wire,
+    if (pluginRootsOmitted > 0) 'pluginRootsOmitted': pluginRootsOmitted,
+    if (pluginRootsOmittedReason != null)
+      'pluginRootsOmittedReason': pluginRootsOmittedReason!.wire,
     if (sessionFiles > 0) 'sessionFiles': sessionFiles,
     if (sessionFilesMissing > 0) 'sessionFilesMissing': sessionFilesMissing,
     if (sessionFilesPushed > 0) 'sessionFilesPushed': sessionFilesPushed,
@@ -1080,6 +1142,13 @@ class SyncPeerReport {
         (json['workspaceFilesMissing'] as num?)?.toInt() ?? 0,
     workspaceFoldersKept: (json['workspaceFoldersKept'] as num?)?.toInt() ?? 0,
     workspacesOmitted: (json['workspacesOmitted'] as num?)?.toInt() ?? 0,
+    workspacesOmittedReason: SyncRootsOmittedReason.tryParse(
+      json['workspacesOmittedReason'] as String?,
+    ),
+    pluginRootsOmitted: (json['pluginRootsOmitted'] as num?)?.toInt() ?? 0,
+    pluginRootsOmittedReason: SyncRootsOmittedReason.tryParse(
+      json['pluginRootsOmittedReason'] as String?,
+    ),
     sessionFiles: (json['sessionFiles'] as num?)?.toInt() ?? 0,
     sessionFilesMissing: (json['sessionFilesMissing'] as num?)?.toInt() ?? 0,
     sessionFilesPushed: (json['sessionFilesPushed'] as num?)?.toInt() ?? 0,

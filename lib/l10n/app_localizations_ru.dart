@@ -22585,8 +22585,29 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return 'Рабочих областей без синхронизации файлов: $count';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (превышен лимит файлов)',
+      'tableCap': ' (превышен лимит таблицы)',
+      'unreadable': ' (не удалось прочитать)',
+      'switchedOff': ' (выключено)',
+      'several': ' (несколько причин)',
+      'other': ' (несколько причин)',
+    });
+    return 'Рабочих областей без синхронизации файлов: $count$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (превышен лимит файлов)',
+      'tableCap': ' (превышен лимит таблицы)',
+      'unreadable': ' (не удалось прочитать)',
+      'switchedOff': ' (выключено)',
+      'several': ' (несколько причин)',
+      'other': ' (несколько причин)',
+    });
+    return 'Папок плагинов без синхронизации файлов: $count$_temp0';
   }
 
   @override

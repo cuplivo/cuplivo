@@ -22269,8 +22269,29 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count çalışma alanı dosya eşitlemiyor';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (dosya sınırı aşıldı)',
+      'tableCap': ' (tablo sınırı aşıldı)',
+      'unreadable': ' (okunamıyor)',
+      'switchedOff': ' (kapalı)',
+      'several': ' (birden çok neden)',
+      'other': ' (birden çok neden)',
+    });
+    return 'Dosya eşitlemeyen $count çalışma alanı$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (dosya sınırı aşıldı)',
+      'tableCap': ' (tablo sınırı aşıldı)',
+      'unreadable': ' (okunamıyor)',
+      'switchedOff': ' (kapalı)',
+      'several': ' (birden çok neden)',
+      'other': ' (birden çok neden)',
+    });
+    return 'Dosya eşitlemeyen $count eklenti klasörü$_temp0';
   }
 
   @override

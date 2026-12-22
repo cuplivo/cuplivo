@@ -40,7 +40,16 @@ void main() {
     // record travels and its content does not, which is not "up to date".
     await pump(const SyncPeerReport(success: true, workspacesOmitted: 1));
     expect(find.text(l10n.lanSyncUpToDate), findsNothing);
-    expect(find.text(l10n.lanSyncReportWorkspacesOmitted(1)), findsOneWidget);
+    expect(
+      find.text(
+        l10n.lanSyncReportWorkspacesOmitted(
+          1,
+          SyncRootsOmittedReason.several.wire,
+        ),
+      ),
+      findsOneWidget,
+      reason: 'a record with no reason says so rather than inventing one',
+    );
     expect(find.text(l10n.lanSyncReportDeferred(1)), findsNothing);
 
     // And for a deletion the local edit beat: the row the peer deleted is still
@@ -100,7 +109,15 @@ void main() {
     await pump(const SyncPeerReport(success: true, workspaceConflicts: 1));
     expect(find.text(l10n.lanSyncReportWorkspaceConflicts(1)), findsOneWidget);
     await pump(const SyncPeerReport(success: true, workspacesOmitted: 1));
-    expect(find.text(l10n.lanSyncReportWorkspacesOmitted(1)), findsOneWidget);
+    expect(
+      find.text(
+        l10n.lanSyncReportWorkspacesOmitted(
+          1,
+          SyncRootsOmittedReason.several.wire,
+        ),
+      ),
+      findsOneWidget,
+    );
 
     // Conversation outputs are a face of their own (#1160): a file that moved
     // gets its own chip, and one that could not be applied is owed by the same
@@ -169,6 +186,102 @@ void main() {
     // moved, so the two chips never stand for each other.
     await pump(const SyncPeerReport(success: true, pluginFiles: 3));
     expect(find.text(l10n.lanSyncReportWorkspaceFiles(3)), findsNothing);
+  });
+
+  testWidgets('a plugin root that syncs nothing names the kind and reason', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    Future<void> pump(SyncPeerReport report) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: SyncReportBreakdown(report: report)),
+        ),
+      );
+      await tester.pump();
+    }
+
+    // A plugin root over the file cap advertises nothing, so it plans nothing
+    // and moves nothing. Before this row existed the card drew "Up to date"
+    // while the plugin synced nothing, forever — the omission lived only in the
+    // engine's machine summary, which no surface reads.
+    await pump(
+      const SyncPeerReport(
+        success: true,
+        pluginRootsOmitted: 1,
+        pluginRootsOmittedReason: SyncRootsOmittedReason.overCap,
+      ),
+    );
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+    expect(
+      find.text(
+        l10n.lanSyncReportPluginRootsOmitted(
+          1,
+          SyncRootsOmittedReason.overCap.wire,
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // The reason is a select, not decoration: the same count with another reason
+    // reads differently, and a record written before reasons existed still says
+    // something true.
+    await pump(
+      const SyncPeerReport(
+        success: true,
+        pluginRootsOmitted: 1,
+        pluginRootsOmittedReason: SyncRootsOmittedReason.switchedOff,
+      ),
+    );
+    expect(
+      find.text(
+        l10n.lanSyncReportPluginRootsOmitted(
+          1,
+          SyncRootsOmittedReason.switchedOff.wire,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        l10n.lanSyncReportPluginRootsOmitted(
+          1,
+          SyncRootsOmittedReason.overCap.wire,
+        ),
+      ),
+      findsNothing,
+    );
+    await pump(const SyncPeerReport(success: true, pluginRootsOmitted: 1));
+    expect(
+      find.text(
+        l10n.lanSyncReportPluginRootsOmitted(
+          1,
+          SyncRootsOmittedReason.several.wire,
+        ),
+      ),
+      findsOneWidget,
+    );
+    // And the workspace row says why as well: its reason used to live only in
+    // the engine summary.
+    await pump(
+      const SyncPeerReport(
+        success: true,
+        workspacesOmitted: 1,
+        workspacesOmittedReason: SyncRootsOmittedReason.tableCap,
+      ),
+    );
+    expect(
+      find.text(
+        l10n.lanSyncReportWorkspacesOmitted(
+          1,
+          SyncRootsOmittedReason.tableCap.wire,
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an unreachable session leaves the report area empty', (

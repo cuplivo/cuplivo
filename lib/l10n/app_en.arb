@@ -6337,7 +6337,8 @@
   "lanSyncReportWorkspaceRemoved": "-{count} workspace files",
   "lanSyncReportWorkspaceConflicts": "{count} workspace file edits replaced",
   "lanSyncReportWorkspaceMissing": "{count} workspace files could not be applied",
-  "lanSyncReportWorkspacesOmitted": "{count} workspaces not syncing files",
+  "lanSyncReportWorkspacesOmitted": "{count} workspaces not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}",
+  "lanSyncReportPluginRootsOmitted": "{count} plugin folders not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}",
   "lanSyncReportWorkspacesKept": "{count} workspace folders kept (switch off)",
   "lanSyncReportSessionFiles": "{count} session output files",
   "lanSyncReportSessionMissing": "{count} session output files could not be applied",
@@ -28636,7 +28637,10 @@
     "description": "Sync report count of workspace files that arrived but could not be written; count is that number."
   },
   "@lanSyncReportWorkspacesOmitted": {
-    "description": "Sync report count of workspaces whose files were not synced at all; count is that number."
+    "description": "Sync report row naming the workspaces that shared no files this session, and why; count is how many and reason selects the reason clause."
+  },
+  "@lanSyncReportPluginRootsOmitted": {
+    "description": "Sync report row naming the plugin folders that shared no files this session, and why; count is how many and reason selects the reason clause."
   },
   "@lanSyncReportWorkspacesKept": {
     "description": "Sync report count of workspace folders kept on this device because their switch is off; count is that number."

@@ -22155,8 +22155,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count workspaces not syncing files';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (over the file cap)',
+      'tableCap': ' (over the table cap)',
+      'unreadable': ' (unreadable)',
+      'switchedOff': ' (switched off)',
+      'several': ' (several reasons)',
+      'other': ' (several reasons)',
+    });
+    return '$count workspaces not syncing files$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (over the file cap)',
+      'tableCap': ' (over the table cap)',
+      'unreadable': ' (unreadable)',
+      'switchedOff': ' (switched off)',
+      'several': ' (several reasons)',
+      'other': ' (several reasons)',
+    });
+    return '$count plugin folders not syncing files$_temp0';
   }
 
   @override

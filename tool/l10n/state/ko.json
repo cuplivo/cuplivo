@@ -6331,7 +6331,7 @@
   "lanSyncReportWorkspaceRemoved": "4d474f04a78bb9d42ed99ca60321737e5bd03c87e1d40d4dc84b4960a8847a6f",
   "lanSyncReportWorkspaceConflicts": "4656f75de86fdc256c565707e75e4466ffd2cc255e9ec37520d28f30eafb81e7",
   "lanSyncReportWorkspaceMissing": "54b76ce7e238402988203eff59e1ca9fb92d5bd14fd7a9f0d3dbada099568e1f",
-  "lanSyncReportWorkspacesOmitted": "0caa0a998e7d623f991c54421027db1d83ebaf20530c69fb675f5d6c2fb7dfae",
+  "lanSyncReportWorkspacesOmitted": "2735bf499da60e7aaeb6ffddd32b0a88a1ba81c5850872d5afb1b866338922c9",
   "lanSyncReportWorkspacesKept": "f2682e799267c4efb07852ac8e3b297564bc83776cab738c396264f33984ddb7",
   "lanSyncReportSessionFiles": "e35a4cb4d2f6a7492033f57f8e96c2207e48c5dd5d34be159f03bbf59de0834e",
   "lanSyncReportSessionMissing": "0152da0bb4ece797148f39b31c9d597004dd7cc843d04404363f223bea3a235b",
@@ -6730,5 +6730,6 @@
   "lanSyncReportPluginRemoved": "badc6b663c474e68292a66c18e8f051d6b7a9449d16808c6c78fb7b6e9941a89",
   "lanSyncReportPluginMerged": "9aa4ea4c0e34a05e73470bdbf78910d2797d527c216ef0caeb63d3b06337467e",
   "lanSyncReportPluginReplaced": "31f7aee5ca71f71a36aa827e3b132444c90cd1c07b5d3a53aa44d45826183b4e",
-  "lanSyncReportPluginMissing": "c8b86b6972a56ca88404f9eb5be575819784d627ad3406e76f664cc276f0c924"
+  "lanSyncReportPluginMissing": "c8b86b6972a56ca88404f9eb5be575819784d627ad3406e76f664cc276f0c924",
+  "lanSyncReportPluginRootsOmitted": "54dbad981e7bf92928bb5db67515c2b0da9d8a576a4b6831be5d33ebef89711d"
 }

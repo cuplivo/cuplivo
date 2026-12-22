@@ -4250,6 +4250,76 @@ void main() {
     expect(await b.pluginFile('cpl-pushed', 'main.lua'), 'return {}');
   });
 
+  test('a push the landing keeps leaves nothing owed', () async {
+    // The `kept` push, at the engine level: a rule-matched path whose two
+    // documents cannot be merged as records, where the *receiver* holds the newer
+    // version. The responder cannot fetch the initiator's older copy (the tunnel
+    // is one-directional here), so it asks for it in the acknowledgement; the
+    // push arrives, the landing judges it and keeps its own bytes.
+    //
+    // What must not happen: a checkpoint entry for a write that did not happen,
+    // a byte count, a "repaired" push — or keeping the miss that push answered.
+    // The kept file is not owed any more, and a card that said "could not be
+    // applied" would be describing a file both sides call settled.
+    final (a, b) = await pair();
+    const manifest =
+        '{"schema":1,"id":"cpl-kept","name":{"zh":"保留","en":"Kept"},'
+        '"description":{"zh":"推送被保留","en":"Push kept"},"version":"0.1.0",'
+        '"api":1,"runtime":"js","entry":"main.js","capabilities":["storage"],'
+        '"sync":{"merge":[{"path":"data/ledger/**","mode":"union",'
+        '"recordKey":["at"],"recordClock":"at"}]}}';
+    await a.putPlugin('cpl-kept', {
+      'plugin.json': manifest,
+      'main.js': 'return {}',
+      'data/ledger/l.json': '{"written":"older"}',
+    });
+    await b.putPlugin('cpl-kept', {
+      'plugin.json': manifest,
+      'main.js': 'return {}',
+      'data/ledger/l.json': '{"written":"newer"}',
+    });
+    // The manifest and the code are one version on both devices (a conflict there
+    // would add movement this test is not about); the ledger differs, and B's is
+    // the newer one, so B's landing of A's older copy has to keep B's.
+    for (final side in [a, b]) {
+      for (final rel in ['plugin.json', 'main.js']) {
+        await File(
+          '${side.pluginsRoot.path}/cpl-kept/$rel',
+        ).setLastModified(DateTime.fromMillisecondsSinceEpoch(5000));
+      }
+    }
+    await File(
+      '${a.pluginsRoot.path}/cpl-kept/data/ledger/l.json',
+    ).setLastModified(DateTime.fromMillisecondsSinceEpoch(1000));
+    await File(
+      '${b.pluginsRoot.path}/cpl-kept/data/ledger/l.json',
+    ).setLastModified(DateTime.fromMillisecondsSinceEpoch(2000));
+
+    final aPeer = await a.peer(b);
+    // The responder cannot reach the initiator: B's fetch fails, so B asks A to
+    // push, which is the only way this landing is reached.
+    await a.engine.stop();
+    final first = await a.engine.syncWithPeer(aPeer);
+    expect(first.success, isTrue, reason: first.summary);
+
+    final responder = (await b.peer(a)).lastReport!;
+    expect(
+      await b.pluginFile('cpl-kept', 'data/ledger/l.json'),
+      '{"written":"newer"}',
+      reason: 'the kept landing did not write the older pushed copy',
+    );
+    expect(
+      responder.pluginFiles,
+      0,
+      reason: 'nothing was written here, so nothing was moved for the user',
+    );
+    expect(
+      responder.pluginFilesMissing,
+      0,
+      reason: 'the miss the push answered is not owed any more',
+    );
+  });
+
   test('a skill body the peer could not fetch is pushed, record and all', () async {
     // The compound unit, on the push path: a skill is a record plus its
     // directory, and the receiver strips the record while the body is missing.

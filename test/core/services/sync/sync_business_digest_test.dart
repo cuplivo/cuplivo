@@ -7,7 +7,6 @@ import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
 import 'package:Cuplivo/core/services/skills/skill_directory_sync.dart';
 import 'package:Cuplivo/core/services/sync/sync_data_plane.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
@@ -58,7 +57,6 @@ void main() {
   late ChatDatabaseRepository repository;
   late ChatService chatService;
   late SkillDirectorySync skillDirectories;
-  late PluginDirectorySync pluginDirectories;
   late SyncDataPlane plane;
 
   setUp(() async {
@@ -76,16 +74,12 @@ void main() {
     skillDirectories = SkillDirectorySync(
       Directory(p.join(root.path, 'skills')),
     );
-    pluginDirectories = PluginDirectorySync(
-      Directory(p.join(root.path, 'plugins')),
-    );
     plane = SyncDataPlane(
       repository: repository,
       chatService: chatService,
       businessRepository: businessRepository,
       businessPreferences: businessPreferences,
       skillDirectories: skillDirectories,
-      pluginDirectories: pluginDirectories,
     );
   });
 
@@ -113,9 +107,6 @@ void main() {
       final skillBody = File(p.join(root.path, 'skills', id, 'SKILL.md'));
       await skillBody.parent.create(recursive: true);
       await skillBody.writeAsString('# $id', flush: true);
-      final pluginCode = File(p.join(root.path, 'plugins', id, 'plugin.json'));
-      await pluginCode.parent.create(recursive: true);
-      await pluginCode.writeAsString(jsonEncode({'id': id}), flush: true);
       try {
         await businessRepository.syncApplyBusinessRows(
           entities: {
@@ -202,8 +193,6 @@ void main() {
       // the digest on both faces.
       final moved = File(p.join(root.path, 'skills', id, 'moved.txt'));
       await moved.writeAsString('moved', flush: true);
-      final movedPlugin = File(p.join(root.path, 'plugins', id, 'moved.txt'));
-      await movedPlugin.writeAsString('moved', flush: true);
       final movedManifest = (await plane.buildManifest()).entities[wire]![id]!;
       expect(
         movedManifest.digest,
@@ -218,9 +207,10 @@ void main() {
       );
     }
 
+    // One kind, deliberately: a plugin's folder rides the sync file plane, so
+    // its row no longer composes a digest with one (protocol 16).
     expect(folderKinds, {
       SyncDataPlane.skillWire,
-      SyncDataPlane.pluginWire,
-    }, reason: 'both kinds that carry a folder were compared above');
+    }, reason: 'every kind that carries a folder was compared above');
   });
 }

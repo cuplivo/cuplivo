@@ -103,37 +103,34 @@ void main() {
     },
   );
 
-  test('a changed folder is published once, keeping the install stamp', () async {
+  test('a folder write publishes nothing: the files ride the file plane', () async {
     await writeSource();
     await provider.installFromDirectory(
       Directory(p.join(root.path, 'source')),
       source: 'folder',
     );
-    final first = Map<String, Object?>.of(rows['cpl-sync']!);
     writes.clear();
 
-    // What a tool write or a peer's folder does to the plugin.
+    // What a tool write, the plugin's own ledger append, or a peer's folder
+    // does to the plugin. None of it is a row change: a plugin's files are a
+    // file root kind of their own (protocol 16), so the row carries nothing
+    // about the folder — no `dirHash`, no digest composed with one.
     await File(
       p.join(plugins.path, 'cpl-sync', 'main.js'),
     ).writeAsString('return {} // changed');
     await provider.refresh();
 
-    expect(writes, hasLength(1), reason: 'the folder hash moved');
-    final second = rows['cpl-sync']!;
-    expect(second['dirHash'], isNot(first['dirHash']));
     expect(
-      second['installedAt'],
-      first['installedAt'],
-      reason: 'the record that the user installed is the same record',
+      writes,
+      isEmpty,
+      reason:
+          'a folder write is not a record change: the row must not re-stamp '
+          'itself for it, or it never agrees with the peer again',
     );
     expect(
-      DateTime.parse(second['updatedAt']! as String),
-      isNot(DateTime.parse(first['updatedAt']! as String)),
-      reason: 'the content changed, so the record clock moves with it',
+      rows['cpl-sync']!.containsKey('dirHash'),
+      isFalse,
+      reason: 'the row describes the plugin, never the folder behind it',
     );
-
-    // And the point of the exercise: it settles. A third refresh writes nothing.
-    await provider.refresh();
-    expect(writes, hasLength(1));
   });
 }

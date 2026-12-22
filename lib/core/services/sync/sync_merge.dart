@@ -771,6 +771,11 @@ WorkspaceFileAction _planWorkspaceFile({
 /// the file next session; the peer's own table then proves receipt and the
 /// entry advances. An entry that advanced on a *send* would instead tell the
 /// next session that a transfer nobody confirmed had happened.
+///
+/// [merged] names the images a landing *merged* rather than replaced (a plugin
+/// `data/` path with a union rule). Their entry is `(merged, merged)`: a merge is
+/// the one landing both devices can compute the same stamp for, because the
+/// lander normalises the mtime to `max(both)`.
 Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
@@ -778,6 +783,7 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
   required Iterable<WorkspaceFilePlan> plan,
   required Map<String, WorkspaceFileStamp> landed,
   required Set<String> deleted,
+  Set<String> merged = const {},
 }) {
   // Folded here too: the planner's paths are canonical, and a caller's maps may
   // still be keyed by the spelling each side held (the wire's table, a legacy
@@ -801,7 +807,15 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
         final fetched = arrived[item.path];
         final there = remote[item.path];
         if (fetched != null && there != null) {
-          next[item.path] = SyncAgreedFile(fetched, there);
+          // A landing that *merged* this device's version with the peer's is
+          // not a copy of either side: its normalised stamp is the one both
+          // devices compute for the union (see `SyncFilePlane.land`), so the
+          // entry names it on both halves. Recording `(merged, peer)` instead
+          // would describe two files, and the next session would re-decide a
+          // conflict both sides already settled.
+          next[item.path] = merged.contains(item.path)
+              ? SyncAgreedFile(fetched, fetched)
+              : SyncAgreedFile(fetched, there);
         } else if (prior != null) {
           next[item.path] = prior;
         }

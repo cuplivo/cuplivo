@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -26,16 +27,33 @@ class SyncFileRootCandidate {
   final String? name;
 }
 
+/// How one landed file's bytes are reconciled with the version already at that
+/// path, when the kind has a content rule for it.
+///
+/// Returns the text to write, or null when the two versions cannot be merged as
+/// text (an unparseable pair, a binary file) — the caller then falls back to
+/// replacing the file with the incoming version, exactly as a path with no rule
+/// behaves.
+typedef SyncFileContentMerge =
+    String? Function({
+      required String local,
+      required String remote,
+      required bool remoteIsNewer,
+    });
+
 /// What one root kind contributes to the file plane: which roots exist here, how
 /// a root id becomes a directory, and whether the user has switched any of them
 /// off.
 ///
 /// The plane owns every rule about *what happens* to a root's files; a source
-/// only answers "which roots, and where". That split is what lets the workspace
-/// and the session-outputs roots share one plan, one landing path and one
-/// ledger, and it is also the security boundary: a root id off the wire never
-/// becomes a path except through [resolveRoot], which each kind implements with
-/// its own gate (a single safe segment plus a local record).
+/// only answers "which roots, and where". That split is what lets the workspace,
+/// the session-outputs and the plugin-folder roots share one plan, one landing
+/// path and one ledger, and it is also the security boundary: a root id off the
+/// wire never becomes a path except through [resolveRoot], which each kind
+/// implements with its own gate (a single safe segment plus a local record).
+///
+/// A source *extends* this class rather than implementing it, so a new hook has
+/// one default here instead of an arm in every kind.
 abstract class SyncFileRootSource {
   SyncFileRootKind get kind;
 
@@ -69,6 +87,25 @@ abstract class SyncFileRootSource {
   /// would leave an entry in the bin that can never be restored, so a new kind
   /// answers this only once the bin has learned it.
   bool get stagesIntoRecycle;
+
+  /// Root-relative posix paths this kind never carries, on top of the walk's own
+  /// rules (scratch, dependencies, OS droppings). One entry prunes a file, or a
+  /// whole directory and everything under it.
+  ///
+  /// This is a *kind's* exclusion, not a general one: the plane's walk is shared
+  /// by kinds that hold user files, and a name that is bookkeeping for one of
+  /// them (a plugin's `.install.json`) is a user's file in another.
+  Set<String> get excludedPaths => const {};
+
+  /// The content rule for one file of this kind, or null when the plane's
+  /// default applies (the incoming version replaces the file).
+  ///
+  /// Read at the moment of the landing, never planned with: the plan is
+  /// stat-only by design ([SyncFilePlane]), and a merge decision needs bytes.
+  Future<SyncFileContentMerge?> contentMergeFor(
+    String rootId,
+    String relPath,
+  ) async => null;
 }
 
 /// Fetches one file from the peer into [destination]. Returns the bytes
@@ -134,6 +171,7 @@ class SyncFileOutcome {
     this.unlanded = const {},
     this.replacedUnlanded = const {},
     this.rootsOmitted = 0,
+    this.landedRoots = const {},
   });
 
   /// The per-peer ledger for the next checkpoint — this kind's table in
@@ -182,6 +220,11 @@ class SyncFileOutcome {
   /// tables were built (that last one is counted by the caller, which is where
   /// the drop happens).
   final int rootsOmitted;
+
+  /// The roots at least one file landed in this session — which for a plugin
+  /// folder is the id of a plugin whose code or data changed under an open page.
+  /// One set for every kind, so the caller decides what a landed root means.
+  final Set<String> landedRoots;
 }
 
 /// The *file* plane for sync: one implementation for every file root kind.
@@ -292,7 +335,11 @@ class SyncFilePlane {
               totalBytes: 0,
               incomplete: true,
             )
-          : await indexWorkspaceContent(root.path, maxFiles: maxFiles);
+          : await indexWorkspaceContent(
+              root.path,
+              maxFiles: maxFiles,
+              excluded: source.excludedPaths,
+            );
       snapshots.add(
         SyncFileRootSnapshot(
           kind: kind,
@@ -449,6 +496,7 @@ class SyncFilePlane {
     var switchedOff = 0;
     final unlanded = <String, Map<String, WorkspaceFileStamp>>{};
     final replacedUnlanded = <String>{};
+    final landedRoots = <String>{};
 
     // The plans first, all of them. A frame's denominator has to be the work
     // this walk will attempt; discovered per workspace, it would grow under the
@@ -571,6 +619,11 @@ class SyncFilePlane {
       final plan = walk.plan;
       final landed = <String, WorkspaceFileStamp>{};
       final deleted = <String>{};
+      // The files whose landing *merged* the two versions will hold the same
+      // stamp on both devices once the peer merges too, so their ledger entry is
+      // `(merged, merged)` rather than `(mine, peer)`: that is what makes the
+      // next session read them as agreed instead of as a conflict to re-decide.
+      final merged = <String>{};
 
       // The planned fetches of this root run through a small worker pool: the
       // peer's read lane already answers concurrent requests, so awaiting one
@@ -633,6 +686,8 @@ class SyncFilePlane {
             }
           } else {
             landed[item.path] = landedFile.stamp;
+            landedRoots.add(snapshot.id);
+            if (landedFile.merged) merged.add(item.path);
             filesLanded++;
             bytesLanded += landedFile.stamp.size;
             movedBytes += landedFile.stamp.size;
@@ -671,6 +726,7 @@ class SyncFilePlane {
           peerDeviceId: peerDeviceId,
         )) {
           deleted.add(item.path);
+          landedRoots.add(snapshot.id);
           filesRemoved++;
         } else {
           filesMissing++;
@@ -685,6 +741,7 @@ class SyncFilePlane {
         plan: plan,
         landed: landed,
         deleted: deleted,
+        merged: merged,
       );
     }
 
@@ -727,6 +784,7 @@ class SyncFilePlane {
       unlanded: unlanded,
       replacedUnlanded: replacedUnlanded,
       rootsOmitted: omitted,
+      landedRoots: landedRoots,
     );
   }
 
@@ -1169,7 +1227,14 @@ class SyncFilePlane {
     ]);
   }
 
-  Future<({WorkspaceFileStamp stamp, WorkspaceFileAction decided})?> _fetchOne({
+  Future<
+    ({
+      WorkspaceFileStamp stamp,
+      WorkspaceFileAction decided,
+      bool merged,
+    })?
+  >
+  _fetchOne({
     required SyncFileRootSnapshot snapshot,
     required String relPath,
     required String peerPath,
@@ -1240,7 +1305,14 @@ class SyncFilePlane {
   /// one. The mtime is then set from the peer's, best effort: it is what the
   /// user sees in a file manager, and a filesystem that rounds it does not break
   /// convergence because the ledger remembers both sides' stamps.
-  Future<({WorkspaceFileStamp stamp, WorkspaceFileAction decided})?> land({
+  Future<
+    ({
+      WorkspaceFileStamp stamp,
+      WorkspaceFileAction decided,
+      bool merged,
+    })?
+  >
+  land({
     required String rootId,
     required Directory root,
     required String relPath,
@@ -1308,6 +1380,20 @@ class SyncFilePlane {
         );
         return null;
       }
+      // A mergeable file takes the *union* of the two versions rather than the
+      // peer's copy. The stamp it lands with is normalised so both devices
+      // compute the same one, which is what lets `mine == peers` end the
+      // conflict instead of re-deciding it every session.
+      final mergedLanding = await _mergeLanding(
+        rootId: rootId,
+        relPath: relPath,
+        targetRel: targetRel,
+        target: file,
+        staged: staged,
+        advertised: advertised,
+        decided: again,
+      );
+      if (mergedLanding != null) return mergedLanding;
       if (await file.exists()) {
         // Staging *moves* the version at this path into the bin, which both
         // keeps it and frees the path — so the rename below needs no delete at
@@ -1353,11 +1439,145 @@ class SyncFilePlane {
         // the session ran is a conflict the re-read discovered, and `peerWins`
         // promises the user it is counted. The caller counts from this.
         decided: again,
+        merged: false,
       );
     } catch (error) {
       debugPrint('sync workspace: landing "$targetRel" failed: $error');
       return null;
     }
+  }
+
+  /// Lands the *union* of the version already here and the version that arrived,
+  /// when this kind declares a content rule for the path — or null when it does
+  /// not, and the caller replaces the file with the incoming bytes.
+  ///
+  /// This is the one thing the file plane does that the row plane does not: a
+  /// file's version is a stamp, and a stamp cannot express "both sides' records,
+  /// merged". A plugin's `data/ledger/**` is exactly that document — two devices
+  /// appending to one ledger — so the *kind* supplies the rule
+  /// ([SyncFileRootSource.contentMergeFor], which reads it from `plugin.json`)
+  /// and the plane supplies the mechanism.
+  ///
+  /// The normalised mtime is the whole trick. The merged bytes differ from both
+  /// versions, so the two devices would otherwise never agree on a stamp and
+  /// would re-decide the conflict every session. Writing
+  /// `max(local mtime, peer mtime)` makes the merge result *the same file, with
+  /// the same stamp*, on both devices once each has merged once: the plan's
+  /// `mine == peers -> none` arm then ends it for good, and the ledger entry the
+  /// caller records is `(merged, merged)`.
+  ///
+  /// [decided] is the verdict the re-plan reached, carried through so the
+  /// replacement of a local edit is still counted as one (`peerWins`).
+  Future<
+    ({
+      WorkspaceFileStamp stamp,
+      WorkspaceFileAction decided,
+      bool merged,
+    })?
+  >
+  _mergeLanding({
+    required String rootId,
+    required String relPath,
+    required String targetRel,
+    required File target,
+    required File staged,
+    required WorkspaceFileStamp advertised,
+    required WorkspaceFileAction decided,
+  }) async {
+    final merge = await source.contentMergeFor(rootId, relPath);
+    if (merge == null) return null;
+    final FileStat localStat;
+    try {
+      if (await FileSystemEntity.type(target.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        return null;
+      }
+      localStat = await target.stat();
+    } catch (error) {
+      debugPrint('sync ${kind.wire}: could not read "$relPath": $error');
+      return null;
+    }
+    try {
+      final localBytes = await target.readAsBytes();
+      final remoteBytes = await staged.readAsBytes();
+      if (_sameBytes(localBytes, remoteBytes)) {
+        // Nothing to reconcile: the ordinary landing path rewrites the file with
+        // its own version, which is already what is here.
+        return null;
+      }
+      // Text only, deliberately: every merge rule a plugin can declare is over a
+      // JSON document, and a file that does not decode is not one this can merge
+      // — the caller's replace is the honest outcome for it.
+      final mergedText = merge(
+        local: utf8.decode(localBytes),
+        remote: utf8.decode(remoteBytes),
+        // Only reached when one side is not a JSON array, where taking the
+        // incoming copy is what this landing would have done without a rule.
+        remoteIsNewer: true,
+      );
+      if (mergedText == null) return null;
+      final localText = utf8.decode(localBytes);
+      if (mergedText != localText) {
+        // The version about to be replaced is the only copy this device has of
+        // it, so it is staged first — the same rule every other replacement on
+        // this face follows.
+        final preserved = await _stagePreserved(
+          rootId: rootId,
+          relPath: targetRel,
+          source: target,
+          reason: RecycleReason.overwritten,
+        );
+        // The staging *moves* the file it keeps, which is what frees the path
+        // for the rename. When it moved nothing the file is still there, and
+        // the rename needs it gone.
+        if (preserved == null && await target.exists()) await target.delete();
+        final temp = await store.newBlobTempFile();
+        try {
+          await temp.writeAsString(mergedText, flush: true);
+          await temp.rename(target.path);
+        } finally {
+          if (await temp.exists()) await temp.delete();
+        }
+      }
+      final targetMtime = localStat.modified.millisecondsSinceEpoch >
+              advertised.mtimeMs
+          ? localStat.modified.millisecondsSinceEpoch
+          : advertised.mtimeMs;
+      var normalised = false;
+      try {
+        await target.setLastModified(
+          DateTime.fromMillisecondsSinceEpoch(targetMtime),
+        );
+        normalised = true;
+      } catch (error) {
+        debugPrint('sync ${kind.wire}: could not stamp "$relPath": $error');
+      }
+      final stat = await target.stat();
+      return (
+        stamp: WorkspaceFileStamp(
+          size: stat.size,
+          mtimeMs: stat.modified.millisecondsSinceEpoch,
+        ),
+        decided: decided,
+        // Only a landing whose mtime really is the normalised one may claim the
+        // peer already holds this exact stamp. A filesystem that refused the
+        // timestamp leaves the ordinary `(mine, peer)` entry behind instead,
+        // which is conservative rather than a claim nothing supports.
+        merged: normalised &&
+            stat.modified.millisecondsSinceEpoch == targetMtime,
+      );
+    } catch (error) {
+      debugPrint('sync ${kind.wire}: merging "$relPath" failed: $error');
+      return null;
+    }
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Stages the version at a root's path into the bin, whatever the kind.
@@ -1395,6 +1615,11 @@ class SyncFilePlane {
         origin: RecycleOrigin.remote,
         reason: reason,
       ),
+      // Unreachable: a plugin folder answers [stagesIntoRecycle] false, so
+      // [_bin] is null and this never runs. The bin's plugin entry is a whole
+      // *folder* (code, `data/` left in place) with no per-file restore path, so
+      // a single file replaced inside one has nothing to be put back into.
+      SyncFileRootKind.pluginFolder => Future<RecycleEntry?>.value(),
     };
   }
 

@@ -28,7 +28,6 @@ import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
 import '../services/sync/sync_file_plane.dart';
 import '../services/sync/sync_file_root_sources.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `busy`, `unreachable`,
@@ -360,6 +359,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// during a session.
   SyncFilePlane? _workspaceContent;
   SyncFilePlane? _sessionOutputsContent;
+  SyncFilePlane? _pluginFolderContent;
+
+  /// The plugin-folder source the plane is built on, kept because the row-side
+  /// delete path resolves a plugin's folder through the same source.
+  PluginFolderRootSource? _pluginFolders;
 
   /// Single-flight setup and single-flight listening, for the two reasons a
   /// caller may repeat either: a resume and a panel opening both repair a
@@ -619,6 +623,23 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         store: store,
         recycle: _recycle,
       );
+      // An installed plugin's folder rides the same plane (protocol 16). The
+      // roots are the plugin rows — a row that arrived from a peer *is* an
+      // install, even before any of its files have landed — and a plugin held
+      // local-only has no root at all, so its folder never leaves this device.
+      _pluginFolders ??= PluginFolderRootSource(
+        businessRepository: _businessRepository,
+        store: store,
+        rootOf: AppDirectories.pluginDir,
+      );
+      _pluginFolderContent ??= SyncFilePlane(
+        source: _pluginFolders!,
+        store: store,
+        // A plugin file loses its previous version to a plain replace: the
+        // bin's plugin entry is a whole folder with a folder's restore path, so
+        // there is nothing a single file could be put back into.
+        recycle: null,
+      );
       _service = _serviceFactory(directory);
       _initialized = true;
     } catch (error) {
@@ -801,6 +822,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final store = _store;
     final workspaceContent = _workspaceContent;
     final sessionOutputs = _sessionOutputsContent;
+    final pluginFolders = _pluginFolderContent;
     if (identity == null || store == null || workspaceContent == null) {
       throw StateError('sync is not set up');
     }
@@ -811,6 +833,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         store: store,
         workspaceContent: workspaceContent,
         sessionOutputs: sessionOutputs,
+        pluginFolders: pluginFolders,
       ),
       transport: service.transport,
       // Session records: the log viewer's sync tab reads what this writes. Every
@@ -834,6 +857,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     required SyncStore store,
     required SyncFilePlane workspaceContent,
     required SyncFilePlane? sessionOutputs,
+    required SyncFilePlane? pluginFolders,
   }) async {
     final recycle = _recycle;
     return SyncDataPlane(
@@ -859,22 +883,20 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           return entry != null;
         },
       ),
-      // Plugin folders ride the same carriage one kind over: the row says the
-      // plugin exists, the folder blob makes it run. A file a peer's version
-      // overwrites is kept by the plane itself, in the plugin's own
-      // `.superseded/` stash — a plugin folder is not a skill body, and staging
-      // it as one made a restore land in the skills root.
-      pluginDirectories: PluginDirectorySync(
-        await AppDirectories.getPluginsDirectory(),
-      ),
+      // Plugin folders, for the row-side delete path: a peer's uninstall removes
+      // the code, so the row and the folder have to resolve through one source.
+      pluginFolders: _pluginFolders,
       // Every file root this build has a plane for: the managed workspace
-      // folders (slice 18) and each conversation's outputs (#1160). The root
-      // resolvers are the same ones the workspace provider and the chat links
-      // use, so a file that lands here is one the app can open.
+      // folders (slice 18), each conversation's outputs (#1160) and every
+      // installed plugin's folder (protocol 16). The root resolvers are the same
+      // ones the workspace provider and the chat links use, so a file that lands
+      // here is one the app can open.
       filePlanes: {
         SyncFileRootKind.workspace: workspaceContent,
         if (sessionOutputs != null)
           SyncFileRootKind.sessionOutputs: sessionOutputs,
+        if (pluginFolders != null)
+          SyncFileRootKind.pluginFolder: pluginFolders,
       },
       // A skill record a peer deletes takes its body into the bin with it.
       recycle: recycle,

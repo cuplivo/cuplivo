@@ -103,8 +103,8 @@ class PluginInstallRecord {
 
   /// The hash of a plugin's code: every file except `data/` and dot-entries.
   ///
-  /// Sorted `relpath\0digest` lines, as `PluginDirectorySync` hashes a folder —
-  /// the same shape so a person reading two hashes sees the same rule.
+  /// Sorted `relpath\0digest` lines — the shape the skill body hash uses too, so
+  /// a person reading two hashes sees the same rule.
   static Future<String?> codeHashOf(Directory pluginDir) async {
     if (!await pluginDir.exists()) return null;
     final files = <String, List<int>>{};

@@ -141,12 +141,20 @@ import 'workspace_path_key.dart';
 /// body — a whole file face silently never moving while both reports claimed
 /// success. Refused at hello like every other shape change.
 ///
-/// v15: the plugin folders (Cuplivo). v14 is master's session outputs; v15 adds
-/// on top of it: a plugin folder travels as a dir blob, listed in
-/// `SyncDeltaBatch.pluginHashes` and remembered in `SyncCheckpoint.pluginHashes`.
-/// A v14 peer drops the unknown blob kind and never sees the hashes, so both ends
-/// move together.
-const int kSyncProtocolVersion = 15;
+/// v16: plugin folders move onto the file plane (Cuplivo). A plugin's folder is
+/// the third file root kind ([SyncFileRootKind.pluginFolder]) instead of a
+/// `plugin-dir` blob: its files travel one at a time over `/sync/file`, its
+/// tables ride `SyncDeltaBatch.pluginFiles`, and its ledger lives in
+/// `SyncCheckpoint.pluginFiles`. The `plugin-dir` blob kind and the
+/// `pluginHashes` tables are gone, and a plugin row is a plain row again (its
+/// digest no longer covers the folder).
+///
+/// A v15 peer would see no `pluginFiles` table, plan nothing for the folders,
+/// and never speak the `plugin-folder` root kind: this device's files would sit
+/// still while both reports claimed success, and its own `pluginHashes` would be
+/// ignored here. Both ends move together, so this is refused at hello like every
+/// other shape change.
+const int kSyncProtocolVersion = 16;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons
@@ -427,7 +435,12 @@ enum SyncFileRootKind {
   /// One conversation's `sessions/<fileSessionId>/outputs/` directory — the
   /// files its tools produced, which is what a `kelivo://chat/outputs/…` link
   /// resolves to.
-  sessionOutputs('session-outputs');
+  sessionOutputs('session-outputs'),
+
+  /// One installed plugin's `<appData>/plugins/<id>/` directory — its code and
+  /// its own `data/`, minus the bookkeeping the plugin carrier never shared
+  /// (`.install.json`, `.superseded/`, the plane's own `.sync-*` scratch).
+  pluginFolder('plugin-folder');
 
   const SyncFileRootKind(this.wire);
 
@@ -454,7 +467,8 @@ enum SyncFileRootKind {
 typedef SyncWorkspaceFileTable = Map<String, WorkspaceFileStamp>;
 
 /// Every root's file table in one direction, by root id: a workspace id for
-/// `workspaceFiles`, a `Conversation.fileSessionId` for `sessionFiles`.
+/// `workspaceFiles`, a `Conversation.fileSessionId` for `sessionFiles`, a plugin
+/// id for `pluginFiles`.
 typedef SyncWorkspaceFileTables = Map<String, SyncWorkspaceFileTable>;
 
 /// One file a responder planned to fetch, could not land, and is asking the
@@ -1199,14 +1213,10 @@ class SyncBlobEntry {
   static const String kindFile = 'file';
   static const String kindSkillDir = 'skill-dir';
 
-  /// A plugin folder, shipped whole like a skill body: the row is what makes
-  /// the plugin exist, the blob is what makes it run.
-  static const String kindPluginDir = 'plugin-dir';
-
   /// The kinds the wire accepts, and the only values a parsed entry may
   /// carry: everything downstream branches on [kind], so an unknown one is a
   /// dropped entry rather than a behaviour nobody wrote.
-  static const Set<String> kinds = {kindFile, kindSkillDir, kindPluginDir};
+  static const Set<String> kinds = {kindFile, kindSkillDir};
 
   final String kind;
   final String key;
@@ -1302,10 +1312,6 @@ class SyncDeltaBatch {
   final List<SyncBlobEntry> assets;
   final Map<String, String> skillHashes;
 
-  /// Plugin id → folder hash, for the same reason skill bodies are listed:
-  /// the record says a plugin exists, the hash says which folder it is.
-  final Map<String, String> pluginHashes;
-
   /// Every workspace this device shares content for, with its file table
   /// (slice 18). Sent on both beats — the push and the fetch response — because
   /// each direction's receiver is the one that pulls, and a session that
@@ -1317,14 +1323,24 @@ class SyncDeltaBatch {
   /// beats as the first: one file plane moves both.
   final SyncWorkspaceFileTables sessionFiles;
 
+  /// Every plugin folder this device shares content for (protocol 16), keyed by
+  /// plugin id. The third root kind rides the same beats as the other two: one
+  /// file plane moves every kind, and a plugin's code and `data/` are just files
+  /// in one more root.
+  ///
+  /// A root absent from this map is one this device has no opinion about — the
+  /// plugin is not installed here, or the user holds it local-only — and the
+  /// peer then plans nothing for it, in either direction.
+  final SyncWorkspaceFileTables pluginFiles;
+
   const SyncDeltaBatch(
     this.subtrees, {
     this.business = const SyncBusinessPayload(),
     this.assets = const [],
     this.skillHashes = const {},
-    this.pluginHashes = const {},
     this.workspaceFiles = const {},
     this.sessionFiles = const {},
+    this.pluginFiles = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -1332,7 +1348,6 @@ class SyncDeltaBatch {
     'business': business.toJson(),
     'assets': [for (final entry in assets) entry.toJson()],
     'skillHashes': skillHashes,
-    'pluginHashes': pluginHashes,
     'workspaceFiles': {
       for (final entry in workspaceFiles.entries)
         entry.key: {
@@ -1341,6 +1356,12 @@ class SyncDeltaBatch {
     },
     'sessionFiles': {
       for (final entry in sessionFiles.entries)
+        entry.key: {
+          for (final file in entry.value.entries) file.key: file.value.toJson(),
+        },
+    },
+    'pluginFiles': {
+      for (final entry in pluginFiles.entries)
         entry.key: {
           for (final file in entry.value.entries) file.key: file.value.toJson(),
         },
@@ -1366,13 +1387,9 @@ class SyncDeltaBatch {
         for (final entry in (json['skillHashes'] as Map).entries)
           entry.key.toString(): entry.value.toString(),
     },
-    pluginHashes: {
-      if (json['pluginHashes'] is Map)
-        for (final entry in (json['pluginHashes'] as Map).entries)
-          entry.key.toString(): entry.value.toString(),
-    },
     workspaceFiles: _fileTablesFromJson(json['workspaceFiles']),
     sessionFiles: _fileTablesFromJson(json['sessionFiles']),
+    pluginFiles: _fileTablesFromJson(json['pluginFiles']),
   );
 
   /// Reads one message's file tables. A table whose entries all fail to parse
@@ -1595,10 +1612,6 @@ class SyncCheckpoint {
   /// on it — the baseline for content-conflict detection (slice 3).
   final Map<String, String> skillHashes;
 
-  /// Plugin id → folder hash, for the same reason skill bodies are listed:
-  /// the record says a plugin exists, the hash says which folder it is.
-  final Map<String, String> pluginHashes;
-
   /// Per workspace, the file versions both sides last demonstrably held, keyed
   /// by the canonical path key (slice 18, [workspacePathKey]). This is the
   /// ledger the workspace content plan reads: it is what tells "the peer deleted
@@ -1628,6 +1641,14 @@ class SyncCheckpoint {
   /// local output as new, which is conservative in both directions.
   final Map<String, Map<String, SyncAgreedFile>> sessionFiles;
 
+  /// Per plugin folder, the same ledger as [workspaceFiles], keyed by plugin id
+  /// (protocol 16). A checkpoint written by a protocol-15 build has no such
+  /// table — that build carried plugin folders as zip blobs — which reads as
+  /// "nothing was ever agreed" for every plugin root: the first session offers
+  /// each local file as new, which is conservative in both directions and costs
+  /// one re-transfer.
+  final Map<String, Map<String, SyncAgreedFile>> pluginFiles;
+
   /// What this device still owes itself: conversations and the business face
   /// whose *apply* it deferred (a generation writing there, or a restore
   /// holding the write fence). Advertised in the next hello so the peer knows
@@ -1649,9 +1670,9 @@ class SyncCheckpoint {
     this.preferences = const {},
     this.pendingBlobs = const {},
     this.skillHashes = const {},
-    this.pluginHashes = const {},
     this.workspaceFiles = const {},
     this.sessionFiles = const {},
+    this.pluginFiles = const {},
     this.unappliedConversations = const [],
     this.unappliedBusiness = false,
     this.peerEpoch = 0,
@@ -1673,7 +1694,6 @@ class SyncCheckpoint {
       (target, entry) => MapEntry(target, entry.toJson()),
     ),
     'skillHashes': skillHashes,
-    'pluginHashes': pluginHashes,
     if (workspaceFiles.isNotEmpty)
       'workspaceFiles': {
         for (final workspace in workspaceFiles.entries)
@@ -1686,6 +1706,15 @@ class SyncCheckpoint {
     if (sessionFiles.isNotEmpty)
       'sessionFiles': {
         for (final root in sessionFiles.entries)
+          if (root.value.isNotEmpty)
+            root.key: {
+              for (final file in root.value.entries)
+                file.key: file.value.toJson(),
+            },
+      },
+    if (pluginFiles.isNotEmpty)
+      'pluginFiles': {
+        for (final root in pluginFiles.entries)
           if (root.value.isNotEmpty)
             root.key: {
               for (final file in root.value.entries)
@@ -1744,6 +1773,7 @@ class SyncCheckpoint {
     },
     workspaceFiles: _fileLedgerFromJson(json['workspaceFiles']),
     sessionFiles: _fileLedgerFromJson(json['sessionFiles']),
+    pluginFiles: _fileLedgerFromJson(json['pluginFiles']),
     unappliedConversations: [
       for (final id in (json['unapplied'] as List? ?? const [])) id.toString(),
     ],

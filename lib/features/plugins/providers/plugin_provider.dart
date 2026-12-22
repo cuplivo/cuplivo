@@ -22,7 +22,6 @@ import '../../../core/services/plugins/plugin_summary.dart';
 import '../../../core/services/plugins/plugin_theme.dart';
 import '../../../core/services/plugins/plugin_usage_ledger.dart';
 import '../../../core/services/plugins/plugin_tool_replies.dart';
-import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/recycle/recycle_service.dart';
 import '../../../core/services/plugins/plugin_llm.dart';
 import '../../../core/services/plugins/plugin_model_bindings.dart';
@@ -645,14 +644,14 @@ class PluginProvider extends ChangeNotifier {
             ),
       ];
       installed = installedList;
-      // Rows are the peer's view of what exists, and a plugin's folder moves
-      // whenever it writes its own data. One write per enabled plugin per
-      // refresh keeps that view honest without a watcher — and only when the
-      // folder actually moved, because a row rewritten with fresh stamps never
-      // agrees with the peer again (see `_publishRow`).
+      // Rows are the peer's view of what *exists*: a row is written on install
+      // and when a record detail changes, never for a folder write. A plugin's
+      // files ride the file plane (protocol 16), so a folder edit needs no row
+      // at all — and a row rewritten with fresh stamps would never agree with
+      // the peer again (see `_publishRow`).
       for (final summary in installedList) {
         if (!summary.enabled || summary.broken) continue;
-        await _publishRow(summary, dirHash: await _folderHashOf(summary.id));
+        await _publishRow(summary);
       }
       selectionActions = [
         for (final summary in installedList)
@@ -966,9 +965,12 @@ class PluginProvider extends ChangeNotifier {
   }
 
   /// The row a peer reads, built from what is on disk right now: the manifest
-  /// for its identity, the folder hash for its content. Written on install, and
-  /// once per refresh for an enabled plugin so a folder edit reaches the peer
-  /// as a changed hash rather than as silence.
+  /// for its identity. Written on install, and once per refresh for an enabled
+  /// plugin so a detail that changed under the app reaches the peer.
+  ///
+  /// Nothing in this row describes the folder: a plugin's files ride the file
+  /// plane (protocol 16), so a folder write is not a row change and a row is a
+  /// plain row again — no `dirHash`, no digest composed with one.
   ///
   /// **An unchanged plugin is not republished.** The row's digest *is* the
   /// agreement a peer's checkpoint holds, and both of its clocks used to be
@@ -980,23 +982,16 @@ class PluginProvider extends ChangeNotifier {
   Future<void> _publishRow(
     PluginSummary summary, {
     PluginManifest? manifest,
-    String? dirHash,
   }) async {
     final sink = writeSyncRow;
     if (sink == null) return;
     final resolved = manifest ?? (await catalog.read(summary.id))?.manifest;
     if (resolved == null) return;
-    // The folder hash is content-addressed over the whole folder, data
-    // included: that is what the peer compares, and it moves whenever the
-    // plugin writes anything. Re-deriving it here is what keeps the row from
-    // describing yesterday's folder.
-    final hash = dirHash ?? await _folderHashOf(summary.id);
     final record = <String, Object?>{
       'id': summary.id,
       'version': resolved.version,
       'api': '${resolved.api}',
       'enabled': summary.enabled,
-      'dirHash': hash ?? '',
     };
     final existing = await readSyncRow?.call(summary.id);
     if (existing != null && _sameRecord(existing, record)) return;
@@ -1021,11 +1016,6 @@ class PluginProvider extends ChangeNotifier {
     }
     return true;
   }
-
-  /// The travelling content hash of one plugin's folder, read from disk now.
-  /// Null when the folder holds nothing that travels.
-  Future<String?> _folderHashOf(String id) async =>
-      PluginDirectorySync(await directoryLoader()).hashOf(id);
 
   /// The plugin ids that contribute [slot], enabled only, in install order.
   ///

@@ -64,6 +64,7 @@ void main() {
       skillHashes: const {},
       workspaceFiles: const {},
       sessionFiles: const {},
+      pluginFiles: const {},
     );
     const pageBytes = 4096;
     final room = pageRowBudget(pageBytes: pageBytes, envelopeBytes: envelope);
@@ -147,12 +148,14 @@ void main() {
       Map<String, String> skillHashes = const {},
       SyncWorkspaceFileTables workspaceFiles = const {},
       SyncWorkspaceFileTables sessionFiles = const {},
+      SyncWorkspaceFileTables pluginFiles = const {},
     }) => pushEnvelopeBytes(
       business: business,
       assets: assets,
       skillHashes: skillHashes,
       workspaceFiles: workspaceFiles,
       sessionFiles: sessionFiles,
+      pluginFiles: pluginFiles,
     );
     const stamp = WorkspaceFileStamp(size: 10, mtimeMs: 1);
     final empty = measure();
@@ -176,6 +179,17 @@ void main() {
       reason:
           'the session table rides the same page and has to be subtracted '
           'from its budget, or the page is overpacked',
+    );
+    expect(
+      measure(
+        pluginFiles: const {
+          'cpl-ledger': {'plugin.json': stamp},
+        },
+      ),
+      greaterThan(empty),
+      reason:
+          'a plugin folder is the third root table on the same page, and a '
+          'kind the envelope forgets is a page the filler overpacks',
     );
 
     final loaded = measure(
@@ -202,6 +216,9 @@ void main() {
       },
       sessionFiles: const {
         'conv-1': {'outputs/x.txt': WorkspaceFileStamp(size: 10, mtimeMs: 1)},
+      },
+      pluginFiles: const {
+        'cpl-ledger': {'plugin.json': WorkspaceFileStamp(size: 10, mtimeMs: 1)},
       },
     );
     expect(loaded, greaterThan(empty));

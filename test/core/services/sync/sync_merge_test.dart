@@ -1244,7 +1244,7 @@ void main() {
       // pairing stored, so there is no LAN listener to dial back and no
       // candidate set to advertise. The hello carries content only — protocol
       // 13 added `heldNotOffered` beside `localOnly`; 14 is master's session
-      // outputs; 15 adds plugin folders.
+      // outputs; 16 moves plugin folders onto the file plane.
       // Nothing on the connection layer came back with either.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
@@ -1260,7 +1260,7 @@ void main() {
 
       final decoded = SyncHello.fromJson(json);
       expect(decoded.protocolVersion, kSyncProtocolVersion);
-      expect(decoded.protocolVersion, 15);
+      expect(decoded.protocolVersion, 16);
       expect(decoded.deviceName, 'laptop');
       expect(decoded.manifest.conversations, isEmpty);
     });

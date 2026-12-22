@@ -175,6 +175,12 @@ bool workspaceFileCarries(String name) {
 /// The caps are parameters so a test can prove the abort with three files
 /// instead of two thousand; production always takes the defaults.
 ///
+/// [excluded] is the kind's own exclusion set (`SyncFileRootSource.excludedPaths`,
+/// passed through by `SyncFilePlane.snapshots`): exact root-relative posix paths
+/// that never ride. The plane's shared rules stay in this file; a kind's
+/// bookkeeping is not one of them, because the same name is a user's file in
+/// another kind.
+///
 /// There is one cap now, and it counts files rather than bytes: the walk has to
 /// stop somewhere (its cost is what a first sync spends before anything moves),
 /// but the *size* of a workspace is not a reason to refuse it — files cross one
@@ -183,8 +189,14 @@ bool workspaceFileCarries(String name) {
 Future<WorkspaceContentIndex> indexWorkspaceContent(
   String rootPath, {
   int maxFiles = kMaxWorkspaceFiles,
-}) =>
-    Isolate.run(() => indexWorkspaceContentSync(rootPath, maxFiles: maxFiles));
+  Set<String> excluded = const {},
+}) => Isolate.run(
+  () => indexWorkspaceContentSync(
+    rootPath,
+    maxFiles: maxFiles,
+    excluded: excluded,
+  ),
+);
 
 /// The walk itself, synchronous so it can run inside an isolate. Returns as
 /// soon as the cap is passed — the point is to never walk a tree that will not
@@ -192,6 +204,7 @@ Future<WorkspaceContentIndex> indexWorkspaceContent(
 WorkspaceContentIndex indexWorkspaceContentSync(
   String rootPath, {
   int maxFiles = kMaxWorkspaceFiles,
+  Set<String> excluded = const {},
 }) {
   final files = <String, WorkspaceFileStamp>{};
   final paths = <String, String>{};
@@ -214,6 +227,15 @@ WorkspaceContentIndex indexWorkspaceContentSync(
     }
     for (final entity in children) {
       final name = p.basename(entity.path);
+      if (excluded.isNotEmpty) {
+        // A kind's own bookkeeping, by exact root-relative path: one entry
+        // prunes a file or a directory (and, for a directory, its whole
+        // subtree, because the branch below never pushes it).
+        final rel = p
+            .relative(entity.path, from: rootPath)
+            .replaceAll('\\', '/');
+        if (excluded.contains(rel)) continue;
+      }
       if (entity is Directory) {
         if (!workspaceDirectoryCarries(name)) continue;
         stack.add(entity.path);

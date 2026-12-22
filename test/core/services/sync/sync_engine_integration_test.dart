@@ -47,8 +47,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
 
 import '../../../support/sync_payload.dart';
 import 'sync_test_support.dart' show waitUntil;
@@ -885,7 +883,10 @@ class _Side {
   /// This side's installed plugins. Each side owns one, like its skills.
   Directory get pluginsRoot => Directory('${dir.path}/plugins');
 
-  late PluginDirectorySync pluginDirectories;
+  /// The plugin file plane: a plugin's code and `data/` are ordinary files in
+  /// one more root kind (protocol 16).
+  late PluginFolderRootSource pluginFolders;
+  late SyncFilePlane pluginContent;
 
   /// The reload tail a session runs after it changed business state
   /// (ADR-0003 decision 8), and how often it ran. A plugin folder can land with
@@ -987,19 +988,17 @@ class _Side {
     if (await file.exists()) await file.delete();
   }
 
-  /// Installs a skill body the way the skills service does: files on disk plus
-  /// the extension entity row that owns them.
   /// Installs one plugin on this side: the folder, and the business row that
   /// tells a peer it exists. Mirrors what `PluginProvider.install` writes.
+  ///
+  /// The row carries no folder description (protocol 16): the folder's files
+  /// ride the sync file plane, and the row is a plain row.
   Future<void> putPlugin(String id, Map<String, String> files) async {
     for (final entry in files.entries) {
       final file = File('${pluginsRoot.path}/$id/${entry.key}');
       await file.parent.create(recursive: true);
       await file.writeAsString(entry.value, flush: true);
     }
-    final hash = await PluginInstallRecord.codeHashOf(
-      Directory('${pluginsRoot.path}/$id'),
-    );
     await businessRepository.syncApplyBusinessRows(
       entities: {
         BusinessEntityKind.plugin.wireName: [
@@ -1015,7 +1014,6 @@ class _Side {
               'enabled': true,
               'installedAt': '2026-01-01T00:00:00.000Z',
               'updatedAt': '2026-01-01T00:00:00.000Z',
-              'dirHash': hash ?? '',
             }),
             'updated_at': 1000000,
           },
@@ -1140,7 +1138,22 @@ class _Side {
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = _WriteCountingStore(dir);
     skillDirectories = SkillDirectorySync(skillsRoot);
-    pluginDirectories = PluginDirectorySync(pluginsRoot);
+    pluginFolders = PluginFolderRootSource(
+      businessRepository: businessRepository,
+      store: store,
+      // Each side owns its own plugins tree, the way each owns its workspaces.
+      rootOf: (id) async {
+        final root = Directory('${pluginsRoot.path}/$id');
+        await root.create(recursive: true);
+        return root;
+      },
+    );
+    pluginContent = SyncFilePlane(
+      source: pluginFolders,
+      store: store,
+      maxFiles: workspaceMaxFiles,
+      maxLedgerEntries: workspaceMaxLedgerEntries,
+    );
     workspaceContent = SyncFilePlane(
       source: WorkspaceFileRootSource(
         businessRepository: businessRepository,
@@ -1180,6 +1193,11 @@ class _Side {
       maxFiles: workspaceMaxFiles,
       recycle: recycle,
     );
+    final planes = <SyncFileRootKind, SyncFilePlane>{
+      SyncFileRootKind.workspace: workspaceContent,
+      SyncFileRootKind.sessionOutputs: sessionContent,
+      SyncFileRootKind.pluginFolder: pluginContent,
+    };
     dataPlane = newerSchema
         ? _NewerSchemaPlane(
             repository: repository,
@@ -1187,10 +1205,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
           )
         : midPushWrite != null
@@ -1200,10 +1215,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             writeInto: midPushWrite,
           )
@@ -1214,10 +1226,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             vanish: vanishBlob,
           )
@@ -1228,10 +1237,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
@@ -1242,10 +1248,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWriteEvery,
           )
@@ -1256,10 +1259,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             beforeFirstRead: midFetchRead,
           )
@@ -1270,10 +1270,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             onFrame: midWalkFrame,
           )
@@ -1284,10 +1281,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             gate: firstManifestGate,
           )
@@ -1298,10 +1292,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             crafted: craftedBlobs,
           )
@@ -1312,10 +1303,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             craft: craftedRows,
           )
@@ -1326,10 +1314,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             counter: failApply,
             conversationId: failApplyConversation!,
@@ -1341,10 +1326,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
           )
         : legacyPeerKeys.isNotEmpty
@@ -1354,10 +1336,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             hides: legacyPeerKeys,
           )
@@ -1371,11 +1350,8 @@ class _Side {
             // folder can land while no business row moves at all.
             reloader: reloader,
             skillDirectories: skillDirectories,
-            pluginDirectories: pluginDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            pluginFolders: pluginFolders,
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
           );
     engine = SyncEngine(
@@ -4127,12 +4103,11 @@ void main() {
   );
 
   test('a plugin folder that lands on its own reloads the state', () async {
-    // The composer's second half: a plugin is a record *and* a folder, and a
-    // folder can arrive while no business row moves at all (the record is
-    // already here — a retried fetch, or a folder the plugin only now grew).
-    // The apply path has nothing to report in that case, so the reload has to
-    // come from the blob beat: without it a page that is open keeps the code it
-    // loaded at start, and the list keeps describing the old folder.
+    // A plugin's folder can change while no business row moves at all (the row
+    // is already here; only the files are new). The business apply has nothing
+    // to report in that case, so the reload comes from the file plane's landed
+    // roots: without it a page that is open keeps the code it loaded at start,
+    // and the list keeps describing the old folder.
     final (a, b) = await pair();
     await a.putPlugin('cpl-folder', {
       'plugin.json': jsonEncode({
@@ -4153,8 +4128,8 @@ void main() {
     expect(await b.pluginFile('cpl-folder', 'main.lua'), 'return {}');
 
     // The folder moves; the record does not — `putPluginFile` leaves the entity
-    // row untouched, so the payload the peer already holds is byte-identical and
-    // the apply writes and announces nothing.
+    // row untouched, so the row the peer already holds is byte-identical and the
+    // apply writes and announces nothing.
     await a.putPluginFile('cpl-folder', 'main.lua', 'return {} // v2');
     b.stateReloads = 0;
 
@@ -4165,188 +4140,16 @@ void main() {
       b.stateReloads,
       greaterThanOrEqualTo(1),
       reason:
-          'a landed folder is state a provider has to re-read, record or no '
-          'record',
+          'a landed plugin file is state a provider has to re-read, record or '
+          'no record',
     );
   });
 
-  test(
-    'a folder that never converges is deferred, not a crossed deletion',
-    () async {
-      // A plugin is a row *and* a folder. When the folder cannot become the
-      // peer's — here the per-file merge keeps B's newer copy, which `applyZip`
-      // may legitimately do — the row must not be applied: it would advertise a
-      // digest built from a folder the peer never saw, from there neither side
-      // converges, and a deletion on either side reads as an edit. A record whose
-      // body did not converge is deferred exactly as a skill's is, and the blob
-      // stays owed so the retry that lands it eventually carries the row.
-      final (a, b) = await pair();
-      final manifestFile = jsonEncode({
-        'schema': 1,
-        'id': 'cpl-diverged',
-        'name': {'zh': '分歧', 'en': 'Diverged'},
-        'description': {'zh': '两边不同', 'en': 'Two sides disagree'},
-        'version': '0.1.0',
-        'api': 1,
-        'runtime': 'lua',
-        'entry': 'main.lua',
-        'capabilities': ['storage'],
-      });
-      await a.putPlugin('cpl-diverged', {
-        'plugin.json': manifestFile,
-        'main.lua': 'a version',
-      });
-      await b.putPluginFile('cpl-diverged', 'plugin.json', manifestFile);
-      await b.putPluginFile('cpl-diverged', 'main.lua', 'b version');
-      // The newer local file wins the per-file merge, so the folders never agree.
-      await File(
-        '${b.pluginsRoot.path}/cpl-diverged/main.lua',
-      ).setLastModified(DateTime.now().add(const Duration(hours: 1)));
-
-      final aPeer = await a.peer(b);
-      final first = await a.engine.syncWithPeer(aPeer);
-      expect(first.success, isTrue, reason: first.summary);
-      expect(
-        await b.pluginFile('cpl-diverged', 'main.lua'),
-        'b version',
-        reason: 'the newer local file won: the two folders never agree',
-      );
-      expect(
-        await b.hasPluginRow('cpl-diverged'),
-        isFalse,
-        reason:
-            'a record whose folder is not the advertised one is deferred, not '
-            'installed as a row without its code',
-      );
-      expect(
-        (await b.store.loadCheckpoint(
-          a.identity.deviceId,
-        )).pendingBlobs.values.any(
-          (entry) =>
-              entry.kind == SyncBlobEntry.kindPluginDir &&
-              entry.key == 'cpl-diverged',
-        ),
-        isTrue,
-        reason: 'a blob that did not converge is a retry, not a success',
-      );
-
-      // A second session: still deferred, and A's copy is untouched — a row the
-      // peer never accepted is not a row the peer deleted.
-      final second = await a.engine.syncWithPeer(aPeer);
-      expect(second.success, isTrue, reason: second.summary);
-      expect(await b.hasPluginRow('cpl-diverged'), isFalse);
-      expect(await a.hasPluginRow('cpl-diverged'), isTrue);
-      expect(await a.pluginFile('cpl-diverged', 'main.lua'), 'a version');
-    },
-  );
-
-  test('a stale checkpoint entry is replaced by what the peer advertises', () async {
-    // A device upgraded from 6.5.0 can hold a plugin record with the entry that
-    // build recorded: this device's own folder composed into the digest, a value
-    // the peer never advertised. Replacing it is what makes the *next* deletion a
-    // deletion — the same delete against the stale entry plans `peerSends` and
-    // adopts the row back.
-    //
-    // The peer is left holding the record without a folder (the state that build
-    // could also produce, by applying a record whose blob never landed). A peer
-    // that advertises its own folder instead cannot be used here: the folder then
-    // does not converge, the record is deferred (`withoutDeferredBodies`), and a
-    // deferred row keeps its prior entry by design — nothing is received, so
-    // nothing is recorded.
-    final (a, b) = await pair();
-    final manifestFile = jsonEncode({
-      'schema': 1,
-      'id': 'cpl-stale',
-      'name': {'zh': '旧账', 'en': 'Stale'},
-      'description': {'zh': '旧版本记的账', 'en': 'Recorded by the old build'},
-      'version': '0.1.0',
-      'api': 1,
-      'runtime': 'lua',
-      'entry': 'main.lua',
-      'capabilities': ['storage'],
-    });
-    await a.putPlugin('cpl-stale', {
-      'plugin.json': manifestFile,
-      'main.lua': 'a version',
-    });
-    // The peer's folder goes; its record stays — the row without a folder the old
-    // build could leave behind.
-    await a.pluginsRoot.delete(recursive: true);
-    final advertised = (await a.dataPlane.buildManifest())
-        .entities[BusinessEntityKind.plugin.wireName]!['cpl-stale']!;
-
-    // This device: the peer's row, its own folder, and the entry the old build
-    // recorded.
-    await b.businessRepository.syncApplyBusinessRows(
-      entities: {
-        BusinessEntityKind.plugin.wireName: await a.businessRepository
-            .syncReadEntityRows(BusinessEntityKind.plugin.wireName, {
-              'cpl-stale',
-            }),
-      },
-      preferences: const [],
-      myDeviceId: b.identity.deviceId,
-      peerDeviceId: a.identity.deviceId,
-    );
-    await b.putPluginFile('cpl-stale', 'plugin.json', manifestFile);
-    await b.putPluginFile('cpl-stale', 'main.lua', 'b version');
-    final stale = await b.dataPlane.checkpointBusinessFromLocal(
-      BusinessEntityKind.plugin.wireName,
-      'cpl-stale',
-    );
-    expect(stale, isNotNull, reason: 'the upgraded device holds the row');
-    expect(
-      stale!.digest,
-      isNot(advertised.digest),
-      reason: 'its entry was composed with its own folder, which is the bug',
-    );
-    final before = await b.store.loadCheckpoint(a.identity.deviceId);
-    await b.store.saveCheckpoint(
-      a.identity.deviceId,
-      SyncCheckpoint(
-        before.conversations,
-        entities: {
-          ...before.entities,
-          BusinessEntityKind.plugin.wireName: {
-            ...?before.entities[BusinessEntityKind.plugin.wireName],
-            'cpl-stale': stale,
-          },
-        },
-        preferences: before.preferences,
-        // The old build recorded the blob as landed, so nothing is owed for it:
-        // an owed blob would be retried, fail (the peer has no folder) and defer
-        // the record — a different state from the one under test.
-        pendingBlobs: const {},
-        skillHashes: before.skillHashes,
-        workspaceFiles: before.workspaceFiles,
-        sessionFiles: before.sessionFiles,
-        unappliedConversations: before.unappliedConversations,
-        unappliedBusiness: before.unappliedBusiness,
-        peerEpoch: before.peerEpoch,
-      ),
-    );
-
-    // One session: the entry has to become what the peer advertises, not what
-    // this device's own folder composes to. The row is received — no folder is
-    // owed for it — which is the state the rule exists for.
-    final repaired = await a.engine.syncWithPeer(await a.peer(b));
-    expect(repaired.success, isTrue, reason: repaired.summary);
-    expect(
-      (await b.store.loadCheckpoint(
-        a.identity.deviceId,
-      )).entities[BusinessEntityKind.plugin.wireName]?['cpl-stale']?.digest,
-      advertised.digest,
-      reason:
-          'an entry names what the peer advertised, never a digest this device '
-          'made up from a folder the peer never saw',
-    );
-  });
-
-  test('a plugin travels as its row and its folder, together', () async {
-    // The compound unit again, one kind over: a plugin is a business row plus a
-    // directory, and the peer needs both — a row without the folder names
-    // something that cannot run, a folder without the row is a plugin the
-    // receiver's own scan would adopt as new.
+  test('a plugin travels as its row and its folder, on one plane', () async {
+    // Two carriers, one session: the row travels as a business row and the
+    // folder's files travel as a file root kind (protocol 16). The row is what
+    // makes the folder an install — without it the receiver's own scan would
+    // adopt a row-less folder as a fresh install.
     final (a, b) = await pair();
     await a.putPlugin('cpl-wordbook', {
       'plugin.json': jsonEncode({
@@ -4387,14 +4190,11 @@ void main() {
     );
   });
 
-  test('a plugin folder the peer could not fetch is pushed, row and all', () async {
-    // The compound unit on the push path, the plugin half of the skill case
-    // below: the responder cannot dial the initiator, so the folder travels on
-    // the connection the initiator holds. It lands *after* the push beat applied
-    // — and stripped — its record, so the pairing has to put the row back in the
-    // same session: a folder without its row is adopted by the next scan as a
-    // fresh install (new `installedAt`, `enabled` from the scan's default), and
-    // that row then beats the peer's on the next merge.
+  test('plugin files the peer could not fetch are pushed', () async {
+    // The file-plane push path, one kind over from the workspace cases: the
+    // responder cannot dial the initiator, so the folder's files travel on the
+    // connection the initiator holds, answering the file requests the
+    // acknowledgement carried.
     final (a, b) = await pair();
     await a.putPlugin('cpl-pushed', {
       'plugin.json': jsonEncode({
@@ -6017,13 +5817,13 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
 
-      // The shipped predecessor, not a made-up number: a 13 build speaks the
-      // same rows but no session-output tables, so it would silently never move
-      // a conversation's outputs while both cards claimed success. (14 is the
-      // immediate predecessor: it has the outputs and no plugin folders.)
+      // The shipped predecessor, not a made-up number: a 15 build speaks the
+      // same rows but carries plugin folders as zip blobs instead of a file
+      // root kind, so each side would silently never move the other's plugin
+      // files while both cards claimed success.
       final predecessor = await a.engine.handleHello(
         b.identity.deviceId,
-        b.hello(protocolVersion: 13),
+        b.hello(protocolVersion: 15),
         admission: a.gate(),
       );
       expect(predecessor, isA<SyncHelloRefusal>());

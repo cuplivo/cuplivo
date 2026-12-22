@@ -43,8 +43,20 @@ a skill or a workspace deleted while the peer is asleep — and costs no wire ch
 ## Cost
 
 - The checkpoint lifecycle is shared by every business kind: keeping an entry longer is
-  correct for deletes and must be proved not to turn a deferral into a delete (the
-  `iDelete` arm's `failedDeleteKeys` guard, `sync_engine.dart:4253`).
+  correct for deletes and must be proved not to turn a deferral into a delete. The two
+  delete arms keep the entry unconditionally now (only `bothDeleted` spends it), and a
+  deferral is still not a deletion: the row itself only goes when the deletion ran, so a
+  deletion that did not run leaves the row here and the next session re-plans it. The
+  deferral guard lives on the send arms (`applyDeferred`/`peerApplyDeferred`), which is
+  the only place an unapplied write can be mistaken for a peer that has moved on.
+- An install upgraded from 6.5.0 can still lose **one** uninstall. A device whose plugin
+  entry was recorded the old way (this device's own folder composed into the digest, or a
+  payload-only digest) deletes before any session has re-recorded it, so its next plan
+  reads the peer's surviving copy as newer (`peerSends`) and adopts it back once. The same
+  session's advance repairs the entry, so the case does not repeat — and it cannot be
+  recognised any earlier: a combined digest names its folder only inside the hash, so a
+  stale entry is indistinguishable from an agreement on a different folder. That is a
+  malfunction of the upgrade window, not the crossed deletion this round removes.
 - A checkpoint file that keeps entries for keys that are gone forever grows; needs the
   same bound the conversation side has.
 - Still requires the folder-staging decision from the trash round, so the two branches

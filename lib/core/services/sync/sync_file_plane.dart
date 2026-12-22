@@ -97,15 +97,53 @@ abstract class SyncFileRootSource {
   /// them (a plugin's `.install.json`) is a user's file in another.
   Set<String> get excludedPaths => const {};
 
-  /// The content rule for one file of this kind, or null when the plane's
-  /// default applies (the incoming version replaces the file).
+  /// The content rules one root of this kind declares, or null when every path
+  /// in it is plain last-write-wins.
   ///
-  /// Read at the moment of the landing, never planned with: the plan is
-  /// stat-only by design ([SyncFilePlane]), and a merge decision needs bytes.
-  Future<SyncFileContentMerge?> contentMergeFor(
-    String rootId,
-    String relPath,
-  ) async => null;
+  /// Read once per root per walk, because it answers two questions that have to
+  /// agree: whether the *plan* must exchange both versions
+  /// ([WorkspaceFileAction.mergeBoth]) and what to merge with when the bytes
+  /// land. One read also keeps a landing from racing a manifest a sibling
+  /// landing is replacing in the same walk.
+  Future<SyncFileMergePolicy?> mergePolicyFor(String rootId) async => null;
+}
+
+/// The content-merge rules one root declares: for each path, whether the two
+/// versions are merged rather than chosen between, and how.
+///
+/// The plane owns the mechanism (both-send, then merge on landing); a kind owns
+/// the rules, because they are declared in its own data — for a plugin folder,
+/// `plugin.json`'s `sync.merge`. A root with no policy merges nothing and every
+/// path in it stays last-write-wins.
+class SyncFileMergePolicy {
+  const SyncFileMergePolicy(this.rules);
+
+  final List<SyncFileMergeRule> rules;
+
+  /// Whether [relPath] is reconciled by merging. This is the plan's
+  /// `mergeable` predicate: a non-null merger is exactly the flag.
+  bool mergeable(String relPath) => ruleFor(relPath) != null;
+
+  /// The rule that applies to [relPath], first match wins, or null.
+  SyncFileMergeRule? ruleFor(String relPath) {
+    for (final rule in rules) {
+      if (rule.matches(relPath)) return rule;
+    }
+    return null;
+  }
+}
+
+/// One path pattern of a [SyncFileMergePolicy] and the merger it selects.
+class SyncFileMergeRule {
+  const SyncFileMergeRule({required this.matches, required this.merge});
+
+  /// Whether this rule governs [relPath].
+  final bool Function(String relPath) matches;
+
+  /// The merge itself: the text to write, or null when the pair cannot be
+  /// merged as text (the caller then replaces the file with the incoming
+  /// version, exactly as a path with no rule behaves).
+  final SyncFileContentMerge merge;
 }
 
 /// Fetches one file from the peer into [destination]. Returns the bytes
@@ -167,6 +205,7 @@ class SyncFileOutcome {
     this.bytesLanded = 0,
     this.filesRemoved = 0,
     this.filesReplaced = 0,
+    this.filesMerged = 0,
     this.filesMissing = 0,
     this.unlanded = const {},
     this.replacedUnlanded = const {},
@@ -186,6 +225,13 @@ class SyncFileOutcome {
 
   /// Local files whose own edit the peer's newer version replaced.
   final int filesReplaced;
+
+  /// Local files that landed as a *merge* of both versions — the other side's
+  /// records kept, this side's kept, and the stamp normalised so both devices
+  /// agree on it. Counted apart from [filesReplaced] because a merge loses
+  /// nothing: a card that called it a replacement would report data loss where
+  /// there was none.
+  final int filesMerged;
 
   /// Files this device wanted but could not apply — a fetch that failed, or a
   /// deletion the filesystem refused. Both stay owed and are retried.
@@ -492,6 +538,7 @@ class SyncFilePlane {
     var bytesLanded = 0;
     var filesRemoved = 0;
     var filesReplaced = 0;
+    var filesMerged = 0;
     var filesMissing = 0;
     var switchedOff = 0;
     final unlanded = <String, Map<String, WorkspaceFileStamp>>{};
@@ -546,17 +593,22 @@ class SyncFilePlane {
         ledger[snapshot.id] ?? const <String, SyncAgreedFile>{},
         snapshot.index.paths,
       );
+      // The root's content rules, read once: the same answer decides what the
+      // plan does with a conflict and how a landing reconciles two versions.
+      final policy = await source.mergePolicyFor(snapshot.id);
       walks.add(
         _FileRootWalk(
           snapshot: snapshot,
           peerTable: peerFiles.files,
           baseline: baseline,
+          policy: policy,
           plan: planWorkspaceContent(
             mine: snapshot.index.files,
             localSpellings: snapshot.index.paths,
             peers: peerFiles.files,
             peerSpellings: peerFiles.paths,
             baseline: baseline,
+            mergeable: policy?.mergeable,
             myDeviceId: myDeviceId,
             peerDeviceId: peerDeviceId,
           ),
@@ -578,19 +630,36 @@ class SyncFilePlane {
     }
 
     // One step is one transfer this device owes: a landing the peer's version
-    // earns, or a deletion it authorised. The planner's other verdicts are
-    // this device's business already and move no bytes, so they are not steps
-    // and the frame never counts them as done.
+    // earns (a fetch, or a both-ways merge), or a deletion it authorised. The
+    // planner's other verdicts are this device's business already and move no
+    // bytes, so they are not steps and the frame never counts them as done.
+    //
+    // Written out case by case, with no `_` arm: a new verdict that nobody has
+    // decided about has to fail to compile here rather than be silently
+    // treated as "no work".
     bool isStep(WorkspaceFilePlan item) => switch (item.action) {
-      WorkspaceFileAction.peerSends || WorkspaceFileAction.peerWins => true,
+      WorkspaceFileAction.peerSends ||
+      WorkspaceFileAction.peerWins ||
+      WorkspaceFileAction.mergeBoth => true,
       WorkspaceFileAction.iDelete => allowDeletes,
-      _ => false,
+      WorkspaceFileAction.none ||
+      WorkspaceFileAction.iSend ||
+      WorkspaceFileAction.iWin ||
+      WorkspaceFileAction.peerDeletes ||
+      WorkspaceFileAction.bothDeleted => false,
     };
     // The pool carries only the fetches. A deletion is not concurrent-safe with
     // its siblings (it prunes the directories it emptied) and stays serial.
     bool isTransfer(WorkspaceFilePlan item) => switch (item.action) {
-      WorkspaceFileAction.peerSends || WorkspaceFileAction.peerWins => true,
-      _ => false,
+      WorkspaceFileAction.peerSends ||
+      WorkspaceFileAction.peerWins ||
+      WorkspaceFileAction.mergeBoth => true,
+      WorkspaceFileAction.none ||
+      WorkspaceFileAction.iSend ||
+      WorkspaceFileAction.iWin ||
+      WorkspaceFileAction.peerDeletes ||
+      WorkspaceFileAction.iDelete ||
+      WorkspaceFileAction.bothDeleted => false,
     };
     var total = 0;
     for (final walk in walks) {
@@ -664,6 +733,7 @@ class SyncFilePlane {
             advertised: advertised,
             fetch: fetch,
             agreed: baseline[item.path],
+            policy: walk.policy,
             myDeviceId: myDeviceId,
             peerDeviceId: peerDeviceId,
           );
@@ -680,7 +750,10 @@ class SyncFilePlane {
             (unlanded[snapshot.id] ??= {})[peerPath] = advertised;
             // The replacement `peerWins` promises to count has not happened
             // yet — it happens if and when the push lands, and this is the
-            // only place that knows the action was `peerWins`.
+            // only place that knows the action was `peerWins`. A `mergeBoth`
+            // that could not land loses nothing locally, so it is not a
+            // replacement: it stays a plain unlanded fetch, retried next
+            // session (with the peer's copy this time, since the peer merged).
             if (item.action == WorkspaceFileAction.peerWins) {
               replacedUnlanded.add(serveKey(snapshot.id, peerPath));
             }
@@ -691,11 +764,16 @@ class SyncFilePlane {
             filesLanded++;
             bytesLanded += landedFile.stamp.size;
             movedBytes += landedFile.stamp.size;
-            // The replacement is counted from what the write did, not from what
-            // the walk planned: a file edited while the session ran is a conflict
-            // the re-read discovered (`peerSends` became `peerWins`), it was
-            // staged into the bin, and `peerWins` promises it is counted.
-            if (landedFile.decided == WorkspaceFileAction.peerWins) {
+            // Two different outcomes, counted from what the write *did*:
+            //
+            // * a merge keeps both sides' content, so nothing was replaced —
+            //   not even when the plan said `peerWins` (the re-read can discover
+            //   a conflict, and a mergeable path then merges instead of losing);
+            // * anything else that lands on the peer's version replaced this
+            //   device's edit, and `peerWins` promises that is counted.
+            if (landedFile.merged) {
+              filesMerged++;
+            } else if (landedFile.decided == WorkspaceFileAction.peerWins) {
               filesReplaced++;
             }
           }
@@ -780,6 +858,7 @@ class SyncFilePlane {
       bytesLanded: bytesLanded,
       filesRemoved: filesRemoved,
       filesReplaced: filesReplaced,
+      filesMerged: filesMerged,
       filesMissing: filesMissing,
       unlanded: unlanded,
       replacedUnlanded: replacedUnlanded,
@@ -836,6 +915,10 @@ class SyncFilePlane {
         staged: staged,
         advertised: advertised,
         agreed: agreed,
+        // One read per pushed file, on the rare path where the reverse
+        // direction did not work: a push has no walk to have read the root's
+        // rules for it.
+        policy: await source.mergePolicyFor(rootId),
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
       ))?.stamp;
@@ -1154,13 +1237,17 @@ class SyncFilePlane {
   /// one action, because the class is what the write means: a landing is right
   /// when the peer's version is still the one to adopt (`peerSends` or
   /// `peerWins` — a local edit that loses the conflict is still adopted, and a
-  /// local revert to the agreed version is adopted too), and a deletion is
-  /// right only while the file is still the one both sides agreed on.
+  /// local revert to the agreed version is adopted too; `mergeBoth` is the same
+  /// class, because what lands is the union rather than either side), and a
+  /// deletion is right only while the file is still the one both sides agreed
+  /// on. [mergeable] is the kind's rule for the path, so the re-plan reaches the
+  /// same verdict the walk did.
   Future<WorkspaceFileAction> _planAgain({
     required String relPath,
     required File target,
     required WorkspaceFileStamp? advertised,
     required SyncAgreedFile? agreed,
+    required bool mergeable,
     required String myDeviceId,
     required String peerDeviceId,
   }) async {
@@ -1170,6 +1257,7 @@ class SyncFilePlane {
       mine: mine == null ? const {} : {key: mine},
       peers: advertised == null ? const {} : {key: advertised},
       baseline: agreed == null ? const {} : {key: agreed},
+      mergeable: mergeable ? (path) => true : null,
       myDeviceId: myDeviceId,
       peerDeviceId: peerDeviceId,
     ).first.action;
@@ -1238,6 +1326,7 @@ class SyncFilePlane {
     required WorkspaceFileStamp advertised,
     required SyncFileFetcher? fetch,
     required SyncAgreedFile? agreed,
+    required SyncFileMergePolicy? policy,
     required String myDeviceId,
     required String peerDeviceId,
   }) async {
@@ -1268,6 +1357,7 @@ class SyncFilePlane {
         staged: temp,
         advertised: advertised,
         agreed: agreed,
+        policy: policy,
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
       );
@@ -1313,6 +1403,7 @@ class SyncFilePlane {
     required File staged,
     required WorkspaceFileStamp advertised,
     required SyncAgreedFile? agreed,
+    required SyncFileMergePolicy? policy,
     required String myDeviceId,
     required String peerDeviceId,
   }) async {
@@ -1334,11 +1425,13 @@ class SyncFilePlane {
         target: file,
         advertised: advertised,
         agreed: agreed,
+        mergeable: policy?.mergeable(relPath) ?? false,
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
       );
       if (again != WorkspaceFileAction.peerSends &&
-          again != WorkspaceFileAction.peerWins) {
+          again != WorkspaceFileAction.peerWins &&
+          again != WorkspaceFileAction.mergeBoth) {
         debugPrint(
           'sync ${kind.wire}: refusing to land "$targetRel" (plan path '
           '"$relPath"): '
@@ -1375,7 +1468,9 @@ class SyncFilePlane {
       // A mergeable file takes the *union* of the two versions rather than the
       // peer's copy. The stamp it lands with is normalised so both devices
       // compute the same one, which is what lets `mine == peers` end the
-      // conflict instead of re-deciding it every session.
+      // conflict instead of re-deciding it every session. This runs for every
+      // landing on a mergeable path, not only for `mergeBoth`: a one-sided edit
+      // is merged too, so an append never needs a conflict to be merged.
       final mergedLanding = await _mergeLanding(
         rootId: rootId,
         relPath: relPath,
@@ -1383,6 +1478,7 @@ class SyncFilePlane {
         target: file,
         staged: staged,
         advertised: advertised,
+        rule: policy?.ruleFor(relPath),
         decided: again,
       );
       if (mergedLanding != null) return mergedLanding;
@@ -1447,8 +1543,8 @@ class SyncFilePlane {
   /// file's version is a stamp, and a stamp cannot express "both sides' records,
   /// merged". A plugin's `data/ledger/**` is exactly that document — two devices
   /// appending to one ledger — so the *kind* supplies the rule
-  /// ([SyncFileRootSource.contentMergeFor], which reads it from `plugin.json`)
-  /// and the plane supplies the mechanism.
+  /// ([SyncFileRootSource.mergePolicyFor], which reads it from `plugin.json`) and
+  /// the plane supplies the mechanism.
   ///
   /// The normalised mtime is the whole trick. The merged bytes differ from both
   /// versions, so the two devices would otherwise never agree on a stamp and
@@ -1470,10 +1566,11 @@ class SyncFilePlane {
     required File target,
     required File staged,
     required WorkspaceFileStamp advertised,
+    required SyncFileMergeRule? rule,
     required WorkspaceFileAction decided,
   }) async {
-    final merge = await source.contentMergeFor(rootId, relPath);
-    if (merge == null) return null;
+    if (rule == null) return null;
+    final merge = rule.merge;
     final FileStat localStat;
     try {
       if (await FileSystemEntity.type(target.path, followLinks: false) !=
@@ -1644,6 +1741,9 @@ class SyncFilePlane {
         // plan a deletion.
         advertised: null,
         agreed: agreed,
+        // A deletion is about absence; a content rule cannot turn it into a
+        // merge, and passing the flag here would let one try.
+        mergeable: false,
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
       );
@@ -1730,12 +1830,18 @@ class _FileRootWalk {
     required this.snapshot,
     required this.peerTable,
     required this.baseline,
+    required this.policy,
     required this.plan,
   });
 
   final SyncFileRootSnapshot snapshot;
   final Map<String, WorkspaceFileStamp> peerTable;
   final Map<String, SyncAgreedFile> baseline;
+
+  /// The root's content rules, read once before the plan and carried to every
+  /// landing of this walk.
+  final SyncFileMergePolicy? policy;
+
   final List<WorkspaceFilePlan> plan;
 }
 

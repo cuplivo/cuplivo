@@ -378,42 +378,49 @@ class PluginFolderRootSource extends SyncFileRootSource {
     return rootOf(rootId);
   }
 
-  /// The content rule one path declares in its own plugin's `plugin.json`, or
-  /// null when the file is plain last-write-wins.
+  /// The rules this plugin declares in its own `plugin.json`, as the plane's
+  /// policy — or null when it declares none (or the manifest cannot be read).
   ///
-  /// Read at the landing rather than planned with: the plan is stat-only. Only
-  /// `union` needs the plane's merge — `lww` *is* the plane's default, so a rule
-  /// in that mode answers null and the incoming version replaces the file.
-  /// (There is no `additive` mode to handle: `PluginMergeMode` is `{lww, union}`.)
+  /// Read once per root per walk rather than once per file: the plan needs the
+  /// same answer as the landing (a mergeable path is exchanged both ways), and
+  /// one read per landing would race a sibling landing that is replacing
+  /// `plugin.json` under an update.
+  ///
+  /// Only `union` becomes a merge rule — `lww` *is* the plane's default, so it
+  /// deliberately does not appear here. (There is no `additive` mode to handle:
+  /// `PluginMergeMode` is `{lww, union}`.)
   @override
-  Future<SyncFileContentMerge?> contentMergeFor(
-    String rootId,
-    String relPath,
-  ) async {
+  Future<SyncFileMergePolicy?> mergePolicyFor(String rootId) async {
     try {
       final folder = await rootOf(rootId);
       final manifest = await readPluginManifest(folder);
       if (manifest == null) return null;
-      final rule = manifest.mergeRuleFor(relPath);
-      if (rule == null || rule.mode != PluginMergeMode.union) return null;
-      return ({
-        required String local,
-        required String remote,
-        required bool remoteIsNewer,
-      }) =>
-          PluginDataMerge.merge(
-                rule: rule,
-                local: local,
-                remote: remote,
-                remoteIsNewer: remoteIsNewer,
-              )
-              as String?;
+      final rules = [
+        for (final rule in manifest.mergeRules)
+          if (rule.mode == PluginMergeMode.union)
+            SyncFileMergeRule(
+              matches: rule.matches,
+              merge:
+                  ({
+                    required String local,
+                    required String remote,
+                    required bool remoteIsNewer,
+                  }) =>
+                      PluginDataMerge.merge(
+                            rule: rule,
+                            local: local,
+                            remote: remote,
+                            remoteIsNewer: remoteIsNewer,
+                          )
+                          as String?,
+            ),
+      ];
+      if (rules.isEmpty) return null;
+      return SyncFileMergePolicy(rules);
     } catch (error) {
       // An unreadable manifest is not a reason to refuse the landing: a plain
       // replace is what a path with no rule gets.
-      debugPrint(
-        'sync ${kind.wire} $rootId: no merge rule for $relPath: $error',
-      );
+      debugPrint('sync ${kind.wire} $rootId: no merge policy: $error');
       return null;
     }
   }

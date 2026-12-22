@@ -5563,6 +5563,15 @@ class SyncEngine implements SyncServerHandler {
     // could not land and this device asked for instead.
     final workspaceReplaced =
         (workspace?.filesReplaced ?? 0) + workspacePush.replacements;
+    // Files this session *merged* rather than chose between (a `mergeBoth`, or a
+    // one-sided edit on a path with a content rule). Counted across every root
+    // kind, and deliberately not folded into `workspaceReplaced`: a merge keeps
+    // both sides' content, so calling it a replacement would report a loss that
+    // did not happen.
+    final filesMerged = files.values.fold<int>(
+      0,
+      (sum, outcome) => sum + outcome.filesMerged,
+    );
     // "Shared no content for this session", both reasons in one number: the
     // switch/caps the plan recorded, plus the shared roots the advertised tables
     // had to drop to stay inside their own cap. The second is the reason nobody
@@ -5601,6 +5610,7 @@ class SyncEngine implements SyncServerHandler {
       if ((workspace?.filesRemoved ?? 0) > 0)
         'workspace files removed ${workspace!.filesRemoved}',
       if (workspaceReplaced > 0) 'workspace files replaced $workspaceReplaced',
+      if (filesMerged > 0) 'files merged $filesMerged',
       // Gated on what is left after the repair, not on the raw miss count: a miss
       // a push repaired is not a miss, and "workspace files missing 0" is what
       // the raw gate printed for the one case the fallback exists for.

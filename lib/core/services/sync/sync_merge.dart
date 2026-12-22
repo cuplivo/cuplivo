@@ -511,6 +511,21 @@ enum WorkspaceFileAction {
   /// counted, never silent.
   peerWins,
 
+  /// Both sides changed it, the path carries a content rule, and the rule is
+  /// what settles it: **both** devices fetch the other's version and merge it
+  /// locally, in this session, so both end holding the same bytes.
+  ///
+  /// This is the one verdict that is not a winner: choosing a side would drop
+  /// the other's records, and coordinating "one side merges, the other waits"
+  /// needs a second round — the loser would have to win the *next* conflict,
+  /// which it only does when the device-id tie happens to fall its way (the
+  /// mtimes are equal by then). Two transfers in one session cost less than a
+  /// convergence that depends on which id sorts higher.
+  ///
+  /// A mergeable path is one its root kind declares a rule for
+  /// (`SyncFileRootSource.mergePolicyFor`): `PluginMergeRule` `union` today.
+  mergeBoth,
+
   /// The peer deleted it and this device is unchanged: delete locally.
   iDelete,
 
@@ -598,12 +613,19 @@ bool peerWorkspaceFileWins({
 /// walk's index); either way the plan is computed over [workspacePathKey].
 /// [localSpellings] and [peerSpellings] supply the actual spelling when the map
 /// is canonical-keyed and the key alone would lose it.
+///
+/// [mergeable] is the root kind's content rule, as a predicate: a path it
+/// answers true for is reconciled by exchanging both versions
+/// ([WorkspaceFileAction.mergeBoth]) instead of by the last-write-wins verdict,
+/// but only where the plan reaches a conflict. A one-sided change is still a
+/// send or a fetch — the merge happens on landing either way.
 List<WorkspaceFilePlan> planWorkspaceContent({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
   required Map<String, SyncAgreedFile> baseline,
   Map<String, String> localSpellings = const {},
   Map<String, String> peerSpellings = const {},
+  bool Function(String path)? mergeable,
   required String myDeviceId,
   required String peerDeviceId,
 }) {
@@ -626,6 +648,7 @@ List<WorkspaceFilePlan> planWorkspaceContent({
           mine: localStamp,
           peers: remoteStamp,
           agreed: prior[path],
+          mergeable: mergeable?.call(path) ?? false,
           myDeviceId: myDeviceId,
           peerDeviceId: peerDeviceId,
         ),
@@ -712,6 +735,7 @@ WorkspaceFileAction _planWorkspaceFile({
   required WorkspaceFileStamp? mine,
   required WorkspaceFileStamp? peers,
   required SyncAgreedFile? agreed,
+  required bool mergeable,
   required String myDeviceId,
   required String peerDeviceId,
 }) {
@@ -747,8 +771,10 @@ WorkspaceFileAction _planWorkspaceFile({
     if (mine == agreed.mine) return WorkspaceFileAction.peerSends;
     if (peers == agreed.peer) return WorkspaceFileAction.iSend;
   }
-  // Both sides changed it (or neither has a baseline): the deterministic rule
-  // decides, and the loser's side counts what it lost.
+  // Both sides changed it (or neither has a baseline). A path with a content
+  // rule is exchanged both ways and merged on each side; anything else is
+  // decided by the deterministic rule, and the loser's side counts what it lost.
+  if (mergeable) return WorkspaceFileAction.mergeBoth;
   return peerWorkspaceFileWins(
         mine: mine,
         peers: peers,
@@ -816,6 +842,18 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
           next[item.path] = merged.contains(item.path)
               ? SyncAgreedFile(fetched, fetched)
               : SyncAgreedFile(fetched, there);
+        } else if (prior != null) {
+          next[item.path] = prior;
+        }
+      case WorkspaceFileAction.mergeBoth:
+        // Both sides exchanged, so what arrived is a merge of the two versions —
+        // and a merge is the one landing both devices compute the same stamp
+        // for. A merge that did not land (a fetch the peer could not serve, a
+        // filesystem that refused the write) keeps its prior entry and is tried
+        // again next session; nothing here may claim an agreement it lacks.
+        final fetched = arrived[item.path];
+        if (fetched != null && merged.contains(item.path)) {
+          next[item.path] = SyncAgreedFile(fetched, fetched);
         } else if (prior != null) {
           next[item.path] = prior;
         }

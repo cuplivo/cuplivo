@@ -252,83 +252,229 @@ void main() {
   });
 
   group('content merge', () {
-    test('both sides appending to one ledger converge on the union', () async {
-      // Device ids on purpose: the tie between two equal mtimes falls to the
-      // *higher* device id (`incomingBusinessRowWins`), and after the first
-      // merge both sides hold the same mtime — so the side that merges has to be
-      // the one that wins that tie, or the peer would keep winning it and never
-      // fetch the merged file. `device-a` writes second (the newer mtime, so it
-      // wins the first conflict and does not merge); `device-z` writes first,
-      // loses the conflict, merges, and then wins the tie.
-      final a = await side('device-a');
-      final b = await side('device-z');
-      final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
-      await a.install('cpl-ledger', {
-        'plugin.json': m,
-        'main.js': 'return {}',
-        'data/ledger/2026-12-21.json': jsonEncode([
-          {'at': 2, 'conversation': 'b', 'input': 20},
-        ]),
+    const ledgerPath = 'data/ledger/l.json';
+
+    /// One session, both directions: each side plans against the other's table
+    /// as it stands at its own turn, which is what the engine's two beats give
+    /// it (the responder merges inside the push beat, the initiator in the fetch
+    /// beat that answers it).
+    Future<({SyncFileOutcome mine, SyncFileOutcome theirs})> session(
+      _Side a,
+      _Side b, {
+      Map<String, Map<String, SyncAgreedFile>> aLedger = const {},
+      Map<String, Map<String, SyncAgreedFile>> bLedger = const {},
+    }) async {
+      final theirs = await b.applyAgainst(a, ledger: bLedger);
+      final mine = await a.applyAgainst(b, ledger: aLedger);
+      return (mine: mine, theirs: theirs);
+    }
+
+    /// The verdict [side] reaches for [path] against [peer], with the root's own
+    /// rule available exactly as the plane supplies it.
+    Future<WorkspaceFileAction> actionFor(
+      _Side side,
+      _Side peer,
+      String path,
+      Map<String, SyncAgreedFile> ledger, {
+      required bool mergeable,
+    }) async {
+      final local = (await side.plane.snapshots()).single.index;
+      final remote = (await peer.plane.snapshots()).single.index;
+      return planWorkspaceContent(
+        mine: local.files,
+        localSpellings: local.paths,
+        peers: remote.files,
+        peerSpellings: remote.paths,
+        baseline: ledger,
+        mergeable: mergeable ? (_) => true : null,
+        myDeviceId: side.label,
+        peerDeviceId: peer.label,
+      ).firstWhere((item) => item.path == path).action;
+    }
+
+    Future<_Side> device(int caseIndex, String id) async {
+      final created = _Side(id, Directory('${temp.path}/case$caseIndex-$id'));
+      await created.start();
+      sides.add(created);
+      return created;
+    }
+
+    // Both sides changed the same `union` path. No side may be chosen (that
+    // drops the other's records) and neither may wait: the plan exchanges both
+    // versions, each side merges what arrived, and the normalised mtime makes
+    // the two files one stamp — so ONE round reaches `none`, whatever the mtime
+    // order and whichever id sorts higher.
+    //
+    // These four are the table the previous shape failed on: one side merged and
+    // the other expected to be fetched from, which converged only when the mtime
+    // loser also won the device-id tie.
+    const orderings = [
+      (aId: 'device-zz', aWroteLast: true),
+      (aId: 'device-zz', aWroteLast: false),
+      (aId: 'device-aa', aWroteLast: true),
+      (aId: 'device-aa', aWroteLast: false),
+    ];
+    const base = 1_700_000_000_000;
+    for (final ordering in orderings) {
+      test('both-send merge converges in one round (${ordering.aId}, '
+          '${ordering.aWroteLast ? 'a' : 'b'} wrote last)', () async {
+        final a = await device(orderings.indexOf(ordering), ordering.aId);
+        final b = await device(
+          orderings.indexOf(ordering),
+          ordering.aId == 'device-zz' ? 'device-aa' : 'device-zz',
+        );
+        final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+        await a.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': jsonEncode([
+            {'at': 2, 'conversation': 'b', 'input': 20},
+          ]),
+        });
+        await b.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': jsonEncode([
+            {'at': 1, 'conversation': 'a', 'input': 10},
+          ]),
+        });
+        // Only the ledger path differs; the manifest is the same bytes on
+        // both sides with the same clock, so it plans `none` and cannot
+        // inflate a transfer count.
+        final aMtime = base + (ordering.aWroteLast ? 200 : 100);
+        final bMtime = base + (ordering.aWroteLast ? 100 : 200);
+        await a.stampFile('cpl-ledger', 'plugin.json', base);
+        await b.stampFile('cpl-ledger', 'plugin.json', base);
+        await a.stampFile('cpl-ledger', ledgerPath, aMtime);
+        await b.stampFile('cpl-ledger', ledgerPath, bMtime);
+
+        final round = await session(a, b);
+        final label =
+            '${ordering.aId}/${b.label}, a wrote '
+            '${ordering.aWroteLast ? 'last' : 'first'}';
+
+        // Both sides exchanged and merged: two transfers, two merges.
+        expect(
+          round.mine.filesMerged + round.theirs.filesMerged,
+          2,
+          reason:
+              '$label: both sides must merge what the other sent, not one '
+              'side merge and the other wait',
+        );
+        final aBytes = await a.read('cpl-ledger', ledgerPath);
+        final bBytes = await b.read('cpl-ledger', ledgerPath);
+        expect(bBytes, aBytes, reason: '$label: one document on both sides');
+        expect(
+          (jsonDecode(aBytes!) as List<Object?>)
+              .cast<Map<String, Object?>>()
+              .map((record) => record['conversation'])
+              .toSet(),
+          {'a', 'b'},
+          reason: '$label: neither device lost its own records',
+        );
+        final expectedMtime = aMtime > bMtime ? aMtime : bMtime;
+        expect(
+          await a.mtimeOf('cpl-ledger', ledgerPath),
+          expectedMtime,
+          reason: '$label: the mtime stays truthful (max, never nudged)',
+        );
+        expect(
+          await b.mtimeOf('cpl-ledger', ledgerPath),
+          expectedMtime,
+          reason: '$label: both sides compute the same normalised stamp',
+        );
+
+        // The point of the round: `none`, not another conflict.
+        expect(
+          await actionFor(
+            a,
+            b,
+            ledgerPath,
+            round.mine.ledger['cpl-ledger'] ?? const {},
+            mergeable: true,
+          ),
+          WorkspaceFileAction.none,
+          reason: '$label: A has nothing left to do',
+        );
+        expect(
+          await actionFor(
+            b,
+            a,
+            ledgerPath,
+            round.theirs.ledger['cpl-ledger'] ?? const {},
+            mergeable: true,
+          ),
+          WorkspaceFileAction.none,
+          reason: '$label: B has nothing left to do',
+        );
       });
-      await b.install('cpl-ledger', {
-        'plugin.json': m,
-        'main.js': 'return {}',
-        'data/ledger/2026-12-21.json': jsonEncode([
-          {'at': 1, 'conversation': 'a', 'input': 10},
-        ]),
-      });
-      await a.stampTree('cpl-ledger', 1_700_000_000_200);
-      await b.stampTree('cpl-ledger', 1_700_000_000_100);
+    }
 
-      // Sessions until nothing moves. The merge costs one extra round by
-      // design: a merged file cannot be pushed and adopted in the same beat.
-      var aLedger = <String, Map<String, SyncAgreedFile>>{};
-      var bLedger = <String, Map<String, SyncAgreedFile>>{};
-      for (var round = 0; round < 6; round++) {
-        final aOut = await b.applyAgainst(a, ledger: bLedger);
-        bLedger = aOut.ledger;
-        final bOut = await a.applyAgainst(b, ledger: aLedger);
-        aLedger = bOut.ledger;
-        final aFile = await a.read('cpl-ledger', 'data/ledger/2026-12-21.json');
-        final bFile = await b.read('cpl-ledger', 'data/ledger/2026-12-21.json');
-        if (aFile == bFile) break;
-      }
+    // The same shape with the rule removed: no `mergeBoth`, no second
+    // transfer, no merge — the newer version replaces and both sides end on it
+    // in one round. "One copy moved" is the assertion that keeps the both-send
+    // verdict from creeping onto paths nobody declared.
+    for (final ordering in orderings) {
+      test(
+        'a path with no rule resolves by last-write-wins '
+        '(${ordering.aId}, ${ordering.aWroteLast ? 'a' : 'b'} wrote last)',
+        () async {
+          final a = await device(orderings.indexOf(ordering), ordering.aId);
+          final b = await device(
+            orderings.indexOf(ordering),
+            ordering.aId == 'device-zz' ? 'device-aa' : 'device-zz',
+          );
+          // No `sync.merge` at all: every path in this plugin is plain LWW.
+          final m = manifest('cpl-ledger');
+          await a.install('cpl-ledger', {
+            'plugin.json': m,
+            'data/config.json': '{"theme":"from-a"}',
+          });
+          await b.install('cpl-ledger', {
+            'plugin.json': m,
+            'data/config.json': '{"theme":"from-b"}',
+          });
+          final aMtime = base + (ordering.aWroteLast ? 200 : 100);
+          final bMtime = base + (ordering.aWroteLast ? 100 : 200);
+          await a.stampFile('cpl-ledger', 'plugin.json', base);
+          await b.stampFile('cpl-ledger', 'plugin.json', base);
+          await a.stampFile('cpl-ledger', 'data/config.json', aMtime);
+          await b.stampFile('cpl-ledger', 'data/config.json', bMtime);
 
-      final aBytes = await a.read('cpl-ledger', 'data/ledger/2026-12-21.json');
-      final bBytes = await b.read('cpl-ledger', 'data/ledger/2026-12-21.json');
-      expect(bBytes, aBytes, reason: 'both devices hold one merged document');
-      final records = (jsonDecode(aBytes!) as List<Object?>)
-          .cast<Map<String, Object?>>();
-      expect(records.map((record) => record['conversation']).toSet(), {
-        'a',
-        'b',
-      }, reason: 'neither device lost its own records');
-      expect(
-        await a.mtimeOf('cpl-ledger', 'data/ledger/2026-12-21.json'),
-        await b.mtimeOf('cpl-ledger', 'data/ledger/2026-12-21.json'),
-        reason: 'the normalised mtime is what makes one stamp describe both',
-      );
+          final round = await session(a, b);
+          final label =
+              '${ordering.aId}/${b.label}, a wrote '
+              '${ordering.aWroteLast ? 'last' : 'first'}';
 
-      // The whole point: the next plan is `none`, not a conflict to re-decide.
-      final aSnapshots = await a.plane.snapshots();
-      final bSnapshots = await b.plane.snapshots();
-      final plan = planWorkspaceContent(
-        mine: aSnapshots.single.index.files,
-        localSpellings: aSnapshots.single.index.paths,
-        peers: bSnapshots.single.index.files,
-        peerSpellings: bSnapshots.single.index.paths,
-        baseline: aLedger['cpl-ledger'] ?? const {},
-        myDeviceId: 'device-a',
-        peerDeviceId: 'device-z',
+          expect(
+            round.mine.filesMerged + round.theirs.filesMerged,
+            0,
+            reason: '$label: nothing here is mergeable',
+          );
+          expect(
+            round.mine.filesLanded + round.theirs.filesLanded,
+            1,
+            reason: '$label: LWW moves one copy, not both',
+          );
+          // The newer mtime wins; the mtimes differ in every case here, so the
+          // device-id tie never decides.
+          final winner = ordering.aWroteLast
+              ? '{"theme":"from-a"}'
+              : '{"theme":"from-b"}';
+          expect(await a.read('cpl-ledger', 'data/config.json'), winner);
+          expect(await b.read('cpl-ledger', 'data/config.json'), winner);
+          expect(
+            await actionFor(
+              a,
+              b,
+              'data/config.json',
+              const {},
+              mergeable: false,
+            ),
+            WorkspaceFileAction.none,
+            reason: '$label: identical stamps end it',
+          );
+        },
       );
-      expect(
-        plan
-            .where((item) => item.path == 'data/ledger/2026-12-21.json')
-            .single
-            .action,
-        WorkspaceFileAction.none,
-      );
-    });
+    }
 
     test('a merge records the merged stamp for both sides', () async {
       // `advanceWorkspaceBaseline`'s merged arm: an entry that named
@@ -354,6 +500,11 @@ void main() {
 
       final outcome = await b.applyAgainst(a);
 
+      expect(
+        outcome.filesMerged,
+        1,
+        reason: 'a merge is not a replacement and not a plain landing',
+      );
       final entry = outcome.ledger['cpl-ledger']?['data/ledger/l.json'];
       expect(entry, isNotNull);
       expect(
@@ -367,28 +518,48 @@ void main() {
       expect(entry.mine.mtimeMs, stat.modified.millisecondsSinceEpoch);
     });
 
-    test('a path with no rule is replaced, not merged', () async {
-      final a = await side('device-a');
-      final b = await side('device-z');
-      final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
-      await a.install('cpl-ledger', {
-        'plugin.json': m,
-        'data/config.json': '{"theme":"light"}',
-      });
-      await b.install('cpl-ledger', {
-        'plugin.json': m,
-        'data/config.json': '{"theme":"dark"}',
-      });
-      await a.stampTree('cpl-ledger', 2_000);
-      await b.stampTree('cpl-ledger', 1_000);
+    test(
+      'a merge that changes nothing keeps the bytes and the clock',
+      () async {
+        // Idempotence: the side that already holds the union merges again (the
+        // peer's copy is a subset) and must not rewrite the file, must not move
+        // the mtime, and must still record the agreement.
+        final a = await side('device-a');
+        final b = await side('device-z');
+        final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+        final union = jsonEncode([
+          {'at': 1, 'conversation': 'a'},
+          {'at': 2, 'conversation': 'b'},
+        ]);
+        await a.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': jsonEncode([
+            {'at': 2, 'conversation': 'b'},
+          ]),
+        });
+        await b.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': union,
+        });
+        // Equal mtimes: the state after a merge, before the peer has merged.
+        await a.stampTree('cpl-ledger', 5_000);
+        await b.stampTree('cpl-ledger', 5_000);
 
-      await b.applyAgainst(a);
+        final before = b.file('cpl-ledger', 'data/ledger/l.json');
+        final beforeStat = await before.stat();
+        final outcome = await b.applyAgainst(a);
 
-      expect(
-        await b.read('cpl-ledger', 'data/config.json'),
-        '{"theme":"light"}',
-      );
-    });
+        expect(await b.read('cpl-ledger', 'data/ledger/l.json'), union);
+        expect(outcome.filesMerged, 1);
+        final afterStat = await before.stat();
+        expect(
+          afterStat.modified.millisecondsSinceEpoch,
+          beforeStat.modified.millisecondsSinceEpoch,
+          reason: 'a no-op merge is not a write',
+        );
+        expect(afterStat.size, beforeStat.size);
+      },
+    );
 
     test('an unparseable union file falls back to the peer copy', () async {
       // Union merges JSON arrays; a file that is not one cannot be merged by
@@ -574,6 +745,15 @@ class _Side {
         DateTime.fromMillisecondsSinceEpoch(mtimeMs),
       );
     }
+  }
+
+  /// Stamps one file, so a test can move the file under discussion without
+  /// turning its plugin manifest into a second conflict.
+  Future<void> stampFile(String id, String rel, int mtimeMs) async {
+    await file(
+      id,
+      rel,
+    ).setLastModified(DateTime.fromMillisecondsSinceEpoch(mtimeMs));
   }
 
   Future<int> mtimeOf(String id, String rel) async =>

@@ -62,10 +62,12 @@ void main() {
     'description': {'zh': '记一笔', 'en': 'Keep a record'},
     'version': '0.1.0',
     'api': 1,
-    'runtime': 'lua',
-    'entry': 'main.lua',
+    'runtime': 'js',
+    'entry': 'main.js',
     'capabilities': ['storage'],
-    if (mergeRules.isNotEmpty) 'data': {'merge': mergeRules},
+    // The rules live under `sync.merge` (`PluginManifest.fromJson`), not under
+    // the plugin's own `data/`.
+    if (mergeRules.isNotEmpty) 'sync': {'merge': mergeRules},
   });
 
   const ledgerRule = <String, Object?>{
@@ -80,16 +82,16 @@ void main() {
       final a = await side('a');
       await a.install('cpl-ledger', {
         'plugin.json': manifest('cpl-ledger'),
-        'main.lua': 'return {}',
+        'main.js': 'return {}',
         'data/ledger/2026-12-21.json': '[{"at":1}]',
       });
       // Everything below is this device's own bookkeeping and never rides:
       // the install baseline, the retired carrier's stash, and the plane's own
       // scratch (the last two by different rules — one name set, one prefix).
       await a.put('cpl-ledger', '.install.json', '{"hash":"x"}');
-      await a.put('cpl-ledger', '.superseded/1/main.lua', 'old');
+      await a.put('cpl-ledger', '.superseded/1/main.js', 'old');
       await a.put('cpl-ledger', '.sync-cache/cpl-ledger.zip', 'zip');
-      await a.put('cpl-ledger', '.sync-new-cpl-ledger/main.lua', 'staging');
+      await a.put('cpl-ledger', '.sync-new-cpl-ledger/main.js', 'staging');
 
       final snapshots = await a.plane.snapshots();
 
@@ -97,7 +99,7 @@ void main() {
       final table = a.plane.tablesOf(snapshots).tables['cpl-ledger']!;
       expect(table.keys.toSet(), {
         'plugin.json',
-        'main.lua',
+        'main.js',
         'data/ledger/2026-12-21.json',
       });
     });
@@ -108,7 +110,7 @@ void main() {
       // for a moment): a folder alone is never an installed plugin, so nothing
       // is advertised for it.
       await a.put('cpl-gone', 'data/notes.json', '["kept"]');
-      await a.put('cpl-gone', 'main.lua', 'return {}');
+      await a.put('cpl-gone', 'main.js', 'return {}');
 
       expect(await a.plane.snapshots(), isEmpty);
     });
@@ -127,12 +129,12 @@ void main() {
       final a = await side('a');
       await a.install('cpl-ledger', {
         'plugin.json': manifest('cpl-ledger'),
-        'main.lua': 'return {}',
+        'main.js': 'return {}',
       });
       final snapshots = await a.plane.snapshots();
-      final stamp = snapshots.single.index.files['main.lua']!;
+      final stamp = snapshots.single.index.files['main.js']!;
       final ledger = <String, Map<String, SyncAgreedFile>>{
-        'cpl-ledger': {'main.lua': SyncAgreedFile(stamp, stamp)},
+        'cpl-ledger': {'main.js': SyncAgreedFile(stamp, stamp)},
       };
 
       // The peer has no opinion about this root (not installed there, held
@@ -147,8 +149,8 @@ void main() {
         allowDeletes: true,
       );
       expect(absent.filesRemoved, 0);
-      expect(await a.read('cpl-ledger', 'main.lua'), 'return {}');
-      expect(absent.ledger['cpl-ledger']?['main.lua'], isNotNull);
+      expect(await a.read('cpl-ledger', 'main.js'), 'return {}');
+      expect(absent.ledger['cpl-ledger']?['main.js'], isNotNull);
 
       // Guard proof: the *same* two sides with the root present and empty is
       // the statement "I hold none of these" — and that deletes. The absence
@@ -162,7 +164,7 @@ void main() {
         allowDeletes: true,
       );
       expect(present.filesRemoved, 1);
-      expect(await a.read('cpl-ledger', 'main.lua'), isNull);
+      expect(await a.read('cpl-ledger', 'main.js'), isNull);
     });
   });
 
@@ -241,7 +243,10 @@ void main() {
 
       final outcome = await b.applyAgainst(a, ledger: agreed.ledger);
 
-      expect(await b.read('cpl-ledger', 'data/config.json'), '{"theme":"light"}');
+      expect(
+        await b.read('cpl-ledger', 'data/config.json'),
+        '{"theme":"light"}',
+      );
       expect(outcome.ledger['cpl-ledger']?['data/config.json'], isNotNull);
     });
   });
@@ -260,14 +265,14 @@ void main() {
       final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
       await a.install('cpl-ledger', {
         'plugin.json': m,
-        'main.lua': 'return {}',
+        'main.js': 'return {}',
         'data/ledger/2026-12-21.json': jsonEncode([
           {'at': 2, 'conversation': 'b', 'input': 20},
         ]),
       });
       await b.install('cpl-ledger', {
         'plugin.json': m,
-        'main.lua': 'return {}',
+        'main.js': 'return {}',
         'data/ledger/2026-12-21.json': jsonEncode([
           {'at': 1, 'conversation': 'a', 'input': 10},
         ]),
@@ -294,11 +299,10 @@ void main() {
       expect(bBytes, aBytes, reason: 'both devices hold one merged document');
       final records = (jsonDecode(aBytes!) as List<Object?>)
           .cast<Map<String, Object?>>();
-      expect(
-        records.map((record) => record['conversation']).toSet(),
-        {'a', 'b'},
-        reason: 'neither device lost its own records',
-      );
+      expect(records.map((record) => record['conversation']).toSet(), {
+        'a',
+        'b',
+      }, reason: 'neither device lost its own records');
       expect(
         await a.mtimeOf('cpl-ledger', 'data/ledger/2026-12-21.json'),
         await b.mtimeOf('cpl-ledger', 'data/ledger/2026-12-21.json'),
@@ -410,26 +414,29 @@ void main() {
   });
 
   group('caps', () {
-    test('a root over the table cap is dropped whole, never truncated', () async {
-      final a = await side('a');
-      final capped = SyncFilePlane(
-        source: a.source,
-        store: a.store,
-        maxLedgerEntries: 2,
-      );
-      await a.install('cpl-ledger', {
-        'plugin.json': manifest('cpl-ledger'),
-        'main.lua': 'return {}',
-        'data/a.json': '[]',
-        'data/b.json': '[]',
-      });
+    test(
+      'a root over the table cap is dropped whole, never truncated',
+      () async {
+        final a = await side('a');
+        final capped = SyncFilePlane(
+          source: a.source,
+          store: a.store,
+          maxLedgerEntries: 2,
+        );
+        await a.install('cpl-ledger', {
+          'plugin.json': manifest('cpl-ledger'),
+          'main.js': 'return {}',
+          'data/a.json': '[]',
+          'data/b.json': '[]',
+        });
 
-      final snapshots = await capped.snapshots();
-      final advertised = capped.tablesOf(snapshots);
+        final snapshots = await capped.snapshots();
+        final advertised = capped.tablesOf(snapshots);
 
-      expect(advertised.tables, isEmpty);
-      expect(advertised.droppedRoots, 1);
-    });
+        expect(advertised.tables, isEmpty);
+        expect(advertised.droppedRoots, 1);
+      },
+    );
 
     test('the ledger cap costs a re-transfer, never a delete', () async {
       final a = await side('a');
@@ -441,11 +448,11 @@ void main() {
       );
       await a.install('cpl-ledger', {
         'plugin.json': manifest('cpl-ledger'),
-        'main.lua': 'return {}',
+        'main.js': 'return {}',
       });
       await b.install('cpl-ledger', {
         'plugin.json': manifest('cpl-ledger'),
-        'main.lua': 'return {}',
+        'main.js': 'return {}',
       });
       await a.stampTree('cpl-ledger', 1_000);
       await b.stampTree('cpl-ledger', 1_000);
@@ -458,11 +465,8 @@ void main() {
         peerTables: aTables,
         ledger: const {},
         allowDeletes: true,
-        fetch: (rootId, relPath, destination) => a.copyTo(
-          rootId,
-          relPath,
-          destination,
-        ),
+        fetch: (rootId, relPath, destination) =>
+            a.copyTo(rootId, relPath, destination),
       );
 
       expect(
@@ -470,7 +474,7 @@ void main() {
         isNull,
         reason: 'over the cap the root loses its ledger entry entirely',
       );
-      expect(await b.read('cpl-ledger', 'main.lua'), 'return {}');
+      expect(await b.read('cpl-ledger', 'main.js'), 'return {}');
       expect(
         outcome.filesRemoved,
         0,

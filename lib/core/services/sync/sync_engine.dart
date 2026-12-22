@@ -3256,10 +3256,7 @@ class SyncEngine implements SyncServerHandler {
           session,
           SyncFileRootKind.sessionOutputs,
         ),
-        pluginFiles: _finalFileLedger(
-          session,
-          SyncFileRootKind.pluginFolder,
-        ),
+        pluginFiles: _finalFileLedger(session, SyncFileRootKind.pluginFolder),
         // The responder answers the initiator with the same report on its next
         // hello: an apply it deferred here must not read as a deletion there.
         unappliedConversations: [

@@ -1228,11 +1228,7 @@ class SyncFilePlane {
   }
 
   Future<
-    ({
-      WorkspaceFileStamp stamp,
-      WorkspaceFileAction decided,
-      bool merged,
-    })?
+    ({WorkspaceFileStamp stamp, WorkspaceFileAction decided, bool merged})?
   >
   _fetchOne({
     required SyncFileRootSnapshot snapshot,
@@ -1306,11 +1302,7 @@ class SyncFilePlane {
   /// user sees in a file manager, and a filesystem that rounds it does not break
   /// convergence because the ledger remembers both sides' stamps.
   Future<
-    ({
-      WorkspaceFileStamp stamp,
-      WorkspaceFileAction decided,
-      bool merged,
-    })?
+    ({WorkspaceFileStamp stamp, WorkspaceFileAction decided, bool merged})?
   >
   land({
     required String rootId,
@@ -1469,11 +1461,7 @@ class SyncFilePlane {
   /// [decided] is the verdict the re-plan reached, carried through so the
   /// replacement of a local edit is still counted as one (`peerWins`).
   Future<
-    ({
-      WorkspaceFileStamp stamp,
-      WorkspaceFileAction decided,
-      bool merged,
-    })?
+    ({WorkspaceFileStamp stamp, WorkspaceFileAction decided, bool merged})?
   >
   _mergeLanding({
     required String rootId,
@@ -1539,8 +1527,8 @@ class SyncFilePlane {
           if (await temp.exists()) await temp.delete();
         }
       }
-      final targetMtime = localStat.modified.millisecondsSinceEpoch >
-              advertised.mtimeMs
+      final targetMtime =
+          localStat.modified.millisecondsSinceEpoch > advertised.mtimeMs
           ? localStat.modified.millisecondsSinceEpoch
           : advertised.mtimeMs;
       var normalised = false;
@@ -1563,8 +1551,8 @@ class SyncFilePlane {
         // peer already holds this exact stamp. A filesystem that refused the
         // timestamp leaves the ordinary `(mine, peer)` entry behind instead,
         // which is conservative rather than a claim nothing supports.
-        merged: normalised &&
-            stat.modified.millisecondsSinceEpoch == targetMtime,
+        merged:
+            normalised && stat.modified.millisecondsSinceEpoch == targetMtime,
       );
     } catch (error) {
       debugPrint('sync ${kind.wire}: merging "$relPath" failed: $error');

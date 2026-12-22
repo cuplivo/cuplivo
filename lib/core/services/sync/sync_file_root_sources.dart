@@ -396,17 +396,24 @@ class PluginFolderRootSource extends SyncFileRootSource {
       if (manifest == null) return null;
       final rule = manifest.mergeRuleFor(relPath);
       if (rule == null || rule.mode != PluginMergeMode.union) return null;
-      return ({required String local, required String remote, required bool remoteIsNewer}) =>
+      return ({
+        required String local,
+        required String remote,
+        required bool remoteIsNewer,
+      }) =>
           PluginDataMerge.merge(
-            rule: rule,
-            local: local,
-            remote: remote,
-            remoteIsNewer: remoteIsNewer,
-          ) as String?;
+                rule: rule,
+                local: local,
+                remote: remote,
+                remoteIsNewer: remoteIsNewer,
+              )
+              as String?;
     } catch (error) {
       // An unreadable manifest is not a reason to refuse the landing: a plain
       // replace is what a path with no rule gets.
-      debugPrint('sync ${kind.wire} $rootId: no merge rule for $relPath: $error');
+      debugPrint(
+        'sync ${kind.wire} $rootId: no merge rule for $relPath: $error',
+      );
       return null;
     }
   }

@@ -895,8 +895,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         SyncFileRootKind.workspace: workspaceContent,
         if (sessionOutputs != null)
           SyncFileRootKind.sessionOutputs: sessionOutputs,
-        if (pluginFolders != null)
-          SyncFileRootKind.pluginFolder: pluginFolders,
+        if (pluginFolders != null) SyncFileRootKind.pluginFolder: pluginFolders,
       },
       // A skill record a peer deletes takes its body into the bin with it.
       recycle: recycle,

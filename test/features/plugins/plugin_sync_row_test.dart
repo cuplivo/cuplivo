@@ -103,34 +103,37 @@ void main() {
     },
   );
 
-  test('a folder write publishes nothing: the files ride the file plane', () async {
-    await writeSource();
-    await provider.installFromDirectory(
-      Directory(p.join(root.path, 'source')),
-      source: 'folder',
-    );
-    writes.clear();
+  test(
+    'a folder write publishes nothing: the files ride the file plane',
+    () async {
+      await writeSource();
+      await provider.installFromDirectory(
+        Directory(p.join(root.path, 'source')),
+        source: 'folder',
+      );
+      writes.clear();
 
-    // What a tool write, the plugin's own ledger append, or a peer's folder
-    // does to the plugin. None of it is a row change: a plugin's files are a
-    // file root kind of their own (protocol 16), so the row carries nothing
-    // about the folder — no `dirHash`, no digest composed with one.
-    await File(
-      p.join(plugins.path, 'cpl-sync', 'main.js'),
-    ).writeAsString('return {} // changed');
-    await provider.refresh();
+      // What a tool write, the plugin's own ledger append, or a peer's folder
+      // does to the plugin. None of it is a row change: a plugin's files are a
+      // file root kind of their own (protocol 16), so the row carries nothing
+      // about the folder — no `dirHash`, no digest composed with one.
+      await File(
+        p.join(plugins.path, 'cpl-sync', 'main.js'),
+      ).writeAsString('return {} // changed');
+      await provider.refresh();
 
-    expect(
-      writes,
-      isEmpty,
-      reason:
-          'a folder write is not a record change: the row must not re-stamp '
-          'itself for it, or it never agrees with the peer again',
-    );
-    expect(
-      rows['cpl-sync']!.containsKey('dirHash'),
-      isFalse,
-      reason: 'the row describes the plugin, never the folder behind it',
-    );
-  });
+      expect(
+        writes,
+        isEmpty,
+        reason:
+            'a folder write is not a record change: the row must not re-stamp '
+            'itself for it, or it never agrees with the peer again',
+      );
+      expect(
+        rows['cpl-sync']!.containsKey('dirHash'),
+        isFalse,
+        reason: 'the row describes the plugin, never the folder behind it',
+      );
+    },
+  );
 }

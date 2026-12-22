@@ -8,6 +8,7 @@ import 'dart:convert';
 ///
 /// The shim does five things and nothing else:
 ///
+/// - takes the browser's own stores away from the page (see [pluginWebShim]),
 /// - exposes `cuplivo.*` as promises over one string channel (`CuplivoBridge`),
 /// - exposes `cuplivo.reply(payload)` for the one answer a page may give to a
 ///   tool call that is blocking on it (round A11g),
@@ -19,9 +20,10 @@ import 'dart:convert';
 ///
 /// It deliberately has no network, no storage and no DOM helpers: those are host
 /// calls (`cuplivo.store`, `cuplivo.http`), and every one of them passes the
-/// capability gate on the Dart side. A page that overwrites `window.cuplivo`
-/// only breaks itself — the host never trusts what the page sends back.
-const int shimVersion = 4;
+/// capability gate on the Dart side. Storage is `cuplivo.store` only, which is
+/// per plugin folder. A page that overwrites `window.cuplivo` only breaks
+/// itself — the host never trusts what the page sends back.
+const int shimVersion = 5;
 
 /// The event a page hears when its panel becomes visible.
 ///
@@ -38,6 +40,34 @@ const String panelOpenedScript =
 const String pluginWebShim = r'''
 (function () {
   if (window.__cuplivo) return;
+
+  // Every plugin page is served from one shared loopback origin, so a real
+  // `localStorage` here would be one store every installed plugin can read.
+  // Persistence is `cuplivo.store`, which is per plugin folder, so the browser's
+  // own stores go before the page's code runs. Reads are `undefined` rather than
+  // a throw: a feature check (`if (window.localStorage)`) falls through to
+  // `cuplivo.store`, and only a direct call throws the TypeError that "it does
+  // not have this" means. Non-configurable, so the page cannot put them back.
+  (function hideBrowserStores() {
+    function hide(target, name) {
+      try {
+        Object.defineProperty(target, name, {
+          configurable: false,
+          enumerable: false,
+          get: function () { return undefined; },
+          set: function () {}
+        });
+      } catch (error) {
+        // An engine that already owns the property non-configurably cannot be
+        // shadowed from here; nothing else in this shim can undo that.
+      }
+    }
+    hide(window, 'localStorage');
+    hide(window, 'sessionStorage');
+    hide(window, 'indexedDB');
+    hide(window, 'caches');
+    if (window.navigator) hide(window.navigator, 'storage');
+  })();
 
   // `callHandler` answers with a Promise of what the Dart handler returned, so a
   // host call is one round trip. It only exists after the platform announces

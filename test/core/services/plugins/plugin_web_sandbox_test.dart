@@ -307,6 +307,65 @@ void main() {
     );
   });
 
+  group("the browser's stores are not one of them", () {
+    // #1168 E-A: the page is served from one shared loopback origin, so a real
+    // `localStorage` would be one library every installed plugin can read. The
+    // shim removes them; persistence stays `cuplivo.store`, per plugin folder.
+    test('the shim takes every browser store away from the page', () {
+      for (final call in <String>[
+        "hide(window, 'localStorage');",
+        "hide(window, 'sessionStorage');",
+        "hide(window, 'indexedDB');",
+        "hide(window, 'caches');",
+        "hide(window.navigator, 'storage');",
+      ]) {
+        expect(pluginWebShim, contains(call));
+      }
+    });
+
+    test('a store reads as `undefined`, and the page cannot put it back', () {
+      final start = pluginWebShim.indexOf('function hide(target, name)');
+      final end = pluginWebShim.indexOf("hide(window, 'localStorage')");
+      expect(start, greaterThan(0));
+      expect(end, greaterThan(start));
+      final block = pluginWebShim.substring(start, end);
+      // `undefined` rather than a throw: `if (window.localStorage)` falls
+      // through to `cuplivo.store`, and only a direct call throws. A
+      // configurable property would let the page restore the shared store.
+      expect(block, contains('get: function () { return undefined; }'));
+      expect(block, contains('configurable: false'));
+      expect(block, isNot(contains('getItem')));
+    });
+
+    test('a page that feature-detects still runs on cuplivo.store', () async {
+      const script =
+          'if (window.localStorage) { window.saved = window.localStorage.getItem("n"); }'
+          ' else { cuplivo.store("get", "n").then(function (v) { window.saved = v; }); }';
+      final html = await PluginWebClient.documentFor(
+        'cpl-sandbox',
+        manifest: manifest(
+          capabilities: const <String>['storage'],
+          page: 'ui/index.html',
+        ),
+        readFile: (relative) async => switch (relative) {
+          'main.js' => 'render();',
+          'ui/index.html' =>
+            '<html><body><script>$script</script></body></html>',
+          _ => null,
+        },
+      );
+      // The shim is in the document before the page's own script, and the
+      // fallback script is admitted by hash, so its else branch really runs.
+      expect(html, contains("hide(window, 'localStorage')"));
+      expect(html, contains('cuplivo.store("get", "n")'));
+      expect(html, contains("'sha256-${hashOf(script)}'"));
+      expect(
+        html.indexOf("hide(window, 'localStorage')"),
+        lessThan(html.indexOf('window.saved')),
+      );
+    });
+  });
+
   group('the policy a served document carries', () {
     // The document is served from the app's one loopback origin, which every
     // plugin page shares. A directive that names `'self'` would therefore hand

@@ -292,6 +292,37 @@ void main() {
     expect(await store.read('n'), 41);
   });
 
+  test('a page with no browser store reads and writes cuplivo.store', () async {
+    // What a page does after the shim turned `window.localStorage` into
+    // `undefined`: it falls back to the host call, which is per plugin folder
+    // and gated by the `storage` grant.
+    await runtime.load(
+      html: PluginSandbox.document(
+        page: '<html><body></body></html>',
+        shimSource: pluginWebShim,
+        entrySource: '',
+        policy: "default-src 'none'",
+      ),
+      folder: Directory('/tmp/plugin'),
+    );
+    expect(view.documents.single, contains("hide(window, 'localStorage')"));
+
+    final write = await view.callFromPage(<String, Object?>{
+      'kind': 'call',
+      'op': 'store',
+      'payload': <String, Object?>{'op': 'set', 'key': 'note', 'value': 'hi'},
+    });
+    expect((write! as Map)['ok'], isTrue);
+
+    final read = await view.callFromPage(<String, Object?>{
+      'kind': 'call',
+      'op': 'store',
+      'payload': <String, Object?>{'op': 'get', 'key': 'note'},
+    });
+    expect((read! as Map)['ok'], isTrue);
+    expect((read as Map)['result'], 'hi');
+  });
+
   test('an op the manifest never granted is refused, not executed', () async {
     await runtime.load(html: '<html></html>', folder: Directory('/tmp/plugin'));
 

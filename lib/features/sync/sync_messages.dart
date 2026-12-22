@@ -314,6 +314,8 @@ String syncReportMessage(AppLocalizations l10n, SyncSessionReport report) {
     pluginFilesMissing: report.pluginFilesMissing,
     pluginRootsOmitted: report.pluginRootsOmitted,
     pluginRootsOmittedReason: report.pluginRootsOmittedReason,
+    sessionRootsOmitted: report.sessionRootsOmitted,
+    sessionRootsOmittedReason: report.sessionRootsOmittedReason,
     sessionFiles: report.sessionFiles,
     sessionFilesMissing: report.sessionFilesMissing,
     clockSkewMs: report.clockSkewMs,
@@ -354,6 +356,8 @@ String _syncCountsMessage(
   int pluginFilesMissing = 0,
   int pluginRootsOmitted = 0,
   SyncRootsOmittedReason? pluginRootsOmittedReason,
+  int sessionRootsOmitted = 0,
+  SyncRootsOmittedReason? sessionRootsOmittedReason,
   int sessionFiles = 0,
   int sessionFilesMissing = 0,
   int? clockSkewMs,
@@ -426,6 +430,11 @@ String _syncCountsMessage(
         (pluginRootsOmittedReason ?? SyncRootsOmittedReason.several).wire,
       ),
     if (sessionFiles > 0) l10n.lanSyncReportSessionFiles(sessionFiles),
+    if (sessionRootsOmitted > 0)
+      l10n.lanSyncReportSessionRootsOmitted(
+        sessionRootsOmitted,
+        (sessionRootsOmittedReason ?? SyncRootsOmittedReason.several).wire,
+      ),
     if (sessionFilesMissing > 0)
       l10n.lanSyncReportSessionMissing(sessionFilesMissing),
     // The switch's one visible consequence after a peer-driven deletion: the row

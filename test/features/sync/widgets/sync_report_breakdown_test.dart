@@ -264,6 +264,45 @@ void main() {
       ),
       findsOneWidget,
     );
+    // The conversation-outputs kind is the third face of the same fact, and it
+    // had no field at all: a root over the cap syncs nothing while the card said
+    // "Up to date". It has no switch, so only a cap or an unreadable folder can
+    // leave it out.
+    await pump(
+      const SyncPeerReport(
+        success: true,
+        sessionRootsOmitted: 1,
+        sessionRootsOmittedReason: SyncRootsOmittedReason.overCap,
+      ),
+    );
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+    expect(
+      find.text(
+        l10n.lanSyncReportSessionRootsOmitted(
+          1,
+          SyncRootsOmittedReason.overCap.wire,
+        ),
+      ),
+      findsOneWidget,
+    );
+    await pump(
+      const SyncPeerReport(
+        success: true,
+        sessionRootsOmitted: 2,
+        sessionRootsOmittedReason: SyncRootsOmittedReason.tableCap,
+      ),
+    );
+    expect(
+      find.text(
+        l10n.lanSyncReportSessionRootsOmitted(
+          2,
+          SyncRootsOmittedReason.tableCap.wire,
+        ),
+      ),
+      findsOneWidget,
+      reason: 'the count and the reason are both the row',
+    );
+
     // And the workspace row says why as well: its reason used to live only in
     // the engine summary.
     await pump(

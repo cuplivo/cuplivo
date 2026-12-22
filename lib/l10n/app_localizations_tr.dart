@@ -22295,6 +22295,19 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (dosya sınırı aşıldı)',
+      'tableCap': ' (tablo sınırı aşıldı)',
+      'unreadable': ' (okunamıyor)',
+      'switchedOff': ' (kapalı)',
+      'several': ' (birden çok neden)',
+      'other': ' (birden çok neden)',
+    });
+    return 'Dosya eşitlemeyen $count oturum çıktı klasörü$_temp0';
+  }
+
+  @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '$count çalışma alanı klasörü korundu (anahtar kapalı)';
   }

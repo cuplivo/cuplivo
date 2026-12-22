@@ -22611,6 +22611,19 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (превышен лимит файлов)',
+      'tableCap': ' (превышен лимит таблицы)',
+      'unreadable': ' (не удалось прочитать)',
+      'switchedOff': ' (выключено)',
+      'several': ' (несколько причин)',
+      'other': ' (несколько причин)',
+    });
+    return 'Папок вывода сеансов без синхронизации файлов: $count$_temp0';
+  }
+
+  @override
   String lanSyncReportWorkspacesKept(Object count) {
     return 'Сохранено папок (переключатель выкл.): $count';
   }

@@ -958,6 +958,13 @@ class SyncPeerReport {
   final int pluginRootsOmitted;
   final SyncRootsOmittedReason? pluginRootsOmittedReason;
 
+  /// Conversation output roots that shared no content, and why — the third file
+  /// kind, whose roots have no switch: only the caps and an unreadable folder can
+  /// leave one out, and none of them is a "miss" (`sessionFilesMissing` is a file
+  /// this device wanted and could not apply; an unadvertised root is not that).
+  final int sessionRootsOmitted;
+  final SyncRootsOmittedReason? sessionRootsOmittedReason;
+
   /// Conversation outputs (#1160) in either direction, the same three numbers
   /// the workspace face has carried since slice 18: files this device landed or
   /// pushed, files it wanted and could not apply, and files the peer asked for
@@ -1049,6 +1056,8 @@ class SyncPeerReport {
     this.workspacesOmittedReason,
     this.pluginRootsOmitted = 0,
     this.pluginRootsOmittedReason,
+    this.sessionRootsOmitted = 0,
+    this.sessionRootsOmittedReason,
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
@@ -1097,6 +1106,9 @@ class SyncPeerReport {
     if (pluginRootsOmitted > 0) 'pluginRootsOmitted': pluginRootsOmitted,
     if (pluginRootsOmittedReason != null)
       'pluginRootsOmittedReason': pluginRootsOmittedReason!.wire,
+    if (sessionRootsOmitted > 0) 'sessionRootsOmitted': sessionRootsOmitted,
+    if (sessionRootsOmittedReason != null)
+      'sessionRootsOmittedReason': sessionRootsOmittedReason!.wire,
     if (sessionFiles > 0) 'sessionFiles': sessionFiles,
     if (sessionFilesMissing > 0) 'sessionFilesMissing': sessionFilesMissing,
     if (sessionFilesPushed > 0) 'sessionFilesPushed': sessionFilesPushed,
@@ -1148,6 +1160,10 @@ class SyncPeerReport {
     pluginRootsOmitted: (json['pluginRootsOmitted'] as num?)?.toInt() ?? 0,
     pluginRootsOmittedReason: SyncRootsOmittedReason.tryParse(
       json['pluginRootsOmittedReason'] as String?,
+    ),
+    sessionRootsOmitted: (json['sessionRootsOmitted'] as num?)?.toInt() ?? 0,
+    sessionRootsOmittedReason: SyncRootsOmittedReason.tryParse(
+      json['sessionRootsOmittedReason'] as String?,
     ),
     sessionFiles: (json['sessionFiles'] as num?)?.toInt() ?? 0,
     sessionFilesMissing: (json['sessionFilesMissing'] as num?)?.toInt() ?? 0,

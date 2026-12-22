@@ -6333,6 +6333,7 @@
   "lanSyncReportWorkspaceMissing": "Не применено файлов рабочей области: {count}",
   "lanSyncReportWorkspacesOmitted": "Рабочих областей без синхронизации файлов: {count}{reason, select, overCap{ (превышен лимит файлов)}tableCap{ (превышен лимит таблицы)}unreadable{ (не удалось прочитать)}switchedOff{ (выключено)}several{ (несколько причин)} other{ (несколько причин)}}",
   "lanSyncReportPluginRootsOmitted": "Папок плагинов без синхронизации файлов: {count}{reason, select, overCap{ (превышен лимит файлов)}tableCap{ (превышен лимит таблицы)}unreadable{ (не удалось прочитать)}switchedOff{ (выключено)}several{ (несколько причин)} other{ (несколько причин)}}",
+  "lanSyncReportSessionRootsOmitted": "Папок вывода сеансов без синхронизации файлов: {count}{reason, select, overCap{ (превышен лимит файлов)}tableCap{ (превышен лимит таблицы)}unreadable{ (не удалось прочитать)}switchedOff{ (выключено)}several{ (несколько причин)} other{ (несколько причин)}}",
   "lanSyncReportWorkspacesKept": "Сохранено папок (переключатель выкл.): {count}",
   "lanSyncReportSessionFiles": "{count} файлов вывода сеанса",
   "lanSyncReportSessionMissing": "{count} файлов вывода сеанса не удалось применить",

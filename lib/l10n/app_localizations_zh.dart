@@ -20838,6 +20838,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个会话输出文件夹未同步文件$_temp0';
+  }
+
+  @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '已保留 $count 个工作区文件夹（开关已关闭）';
   }
@@ -42994,6 +43007,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'other': '（多个原因）',
     });
     return '$count 个插件文件夹未同步文件$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个会话输出文件夹未同步文件$_temp0';
   }
 
   @override
@@ -65279,6 +65305,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'other': '（多個原因）',
     });
     return '$count 個外掛資料夾未同步檔案$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出檔案數上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（無法讀取）',
+      'switchedOff': '（已關閉）',
+      'several': '（多個原因）',
+      'other': '（多個原因）',
+    });
+    return '$count 個工作階段輸出資料夾未同步檔案$_temp0';
   }
 
   @override

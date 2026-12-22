@@ -138,6 +138,7 @@ class _SuccessBreakdown extends StatelessWidget {
         // date" is the silence this file exists against.
         report.workspacesOmitted > 0 ||
         report.pluginRootsOmitted > 0 ||
+        report.sessionRootsOmitted > 0 ||
         // A deletion this device planned and the local edit beat: the row the
         // peer deleted is still here, which is exactly what `withheld` means.
         // The file face's counterpart (`workspaceFilesMissing`) has suppressed
@@ -307,6 +308,15 @@ class _SuccessBreakdown extends StatelessWidget {
           l10n.lanSyncReportPluginRootsOmitted(
             report.pluginRootsOmitted,
             (report.pluginRootsOmittedReason ?? SyncRootsOmittedReason.several)
+                .wire,
+          ),
+        ),
+      if (report.sessionRootsOmitted > 0)
+        (
+          Lucide.FileOutput,
+          l10n.lanSyncReportSessionRootsOmitted(
+            report.sessionRootsOmitted,
+            (report.sessionRootsOmittedReason ?? SyncRootsOmittedReason.several)
                 .wire,
           ),
         ),

@@ -6333,6 +6333,7 @@
   "lanSyncReportWorkspaceMissing": "{count} çalışma alanı dosyası uygulanamadı",
   "lanSyncReportWorkspacesOmitted": "Dosya eşitlemeyen {count} çalışma alanı{reason, select, overCap{ (dosya sınırı aşıldı)}tableCap{ (tablo sınırı aşıldı)}unreadable{ (okunamıyor)}switchedOff{ (kapalı)}several{ (birden çok neden)} other{ (birden çok neden)}}",
   "lanSyncReportPluginRootsOmitted": "Dosya eşitlemeyen {count} eklenti klasörü{reason, select, overCap{ (dosya sınırı aşıldı)}tableCap{ (tablo sınırı aşıldı)}unreadable{ (okunamıyor)}switchedOff{ (kapalı)}several{ (birden çok neden)} other{ (birden çok neden)}}",
+  "lanSyncReportSessionRootsOmitted": "Dosya eşitlemeyen {count} oturum çıktı klasörü{reason, select, overCap{ (dosya sınırı aşıldı)}tableCap{ (tablo sınırı aşıldı)}unreadable{ (okunamıyor)}switchedOff{ (kapalı)}several{ (birden çok neden)} other{ (birden çok neden)}}",
   "lanSyncReportWorkspacesKept": "{count} çalışma alanı klasörü korundu (anahtar kapalı)",
   "lanSyncReportSessionFiles": "{count} oturum çıktı dosyası",
   "lanSyncReportSessionMissing": "{count} oturum çıktı dosyası uygulanamadı",

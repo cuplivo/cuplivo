@@ -22181,6 +22181,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (over the file cap)',
+      'tableCap': ' (over the table cap)',
+      'unreadable': ' (unreadable)',
+      'switchedOff': ' (switched off)',
+      'several': ' (several reasons)',
+      'other': ' (several reasons)',
+    });
+    return '$count session output folders not syncing files$_temp0';
+  }
+
+  @override
   String lanSyncReportWorkspacesKept(Object count) {
     return '$count workspace folders kept (switch off)';
   }

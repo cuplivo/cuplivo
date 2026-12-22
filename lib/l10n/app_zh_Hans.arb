@@ -6333,6 +6333,7 @@
   "lanSyncReportWorkspaceMissing": "{count} 个工作区文件未能应用",
   "lanSyncReportWorkspacesOmitted": "{count} 个工作区未同步文件{reason, select, overCap{（超出文件数上限）}tableCap{（超出表上限）}unreadable{（无法读取）}switchedOff{（已关闭）}several{（多个原因）} other{（多个原因）}}",
   "lanSyncReportPluginRootsOmitted": "{count} 个插件文件夹未同步文件{reason, select, overCap{（超出文件数上限）}tableCap{（超出表上限）}unreadable{（无法读取）}switchedOff{（已关闭）}several{（多个原因）} other{（多个原因）}}",
+  "lanSyncReportSessionRootsOmitted": "{count} 个会话输出文件夹未同步文件{reason, select, overCap{（超出文件数上限）}tableCap{（超出表上限）}unreadable{（无法读取）}switchedOff{（已关闭）}several{（多个原因）} other{（多个原因）}}",
   "lanSyncReportWorkspacesKept": "已保留 {count} 个工作区文件夹（开关已关闭）",
   "lanSyncReportSessionFiles": "{count} 个会话输出文件",
   "lanSyncReportSessionMissing": "{count} 个会话输出文件未能写入",

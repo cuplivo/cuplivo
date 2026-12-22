@@ -486,6 +486,47 @@ void main() {
       },
     );
 
+    test('an omitted session-outputs root is named in the toast', () {
+      // The third kind: no switch, so only a cap or an unreadable folder leaves
+      // it out — and no miss counter can say so.
+      final text = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          sessionRootsOmitted: 1,
+          sessionRootsOmittedReason: SyncRootsOmittedReason.unreadable,
+        ),
+      );
+      expect(
+        text,
+        contains(
+          l10n.lanSyncReportSessionRootsOmitted(
+            1,
+            SyncRootsOmittedReason.unreadable.wire,
+          ),
+        ),
+      );
+      expect(
+        text,
+        isNot(
+          '${l10n.lanSyncReportSent(0)} · ${l10n.lanSyncReportReceived(0)}',
+        ),
+      );
+
+      const record = SyncPeerReport(
+        success: true,
+        sessionRootsOmitted: 3,
+        sessionRootsOmittedReason: SyncRootsOmittedReason.overCap,
+      );
+      final persisted = SyncPeerReport.fromJson(record.toJson());
+      expect(persisted.sessionRootsOmitted, 3);
+      expect(
+        persisted.sessionRootsOmittedReason,
+        SyncRootsOmittedReason.overCap,
+      );
+    });
+
     test('every omission reason renders its own clause', () {
       final texts = {
         for (final reason in SyncRootsOmittedReason.values)

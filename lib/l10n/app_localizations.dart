@@ -38135,6 +38135,12 @@ abstract class AppLocalizations {
   /// **'{count} plugin folders not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
   String lanSyncReportPluginRootsOmitted(Object count, String reason);
 
+  /// Sync report row naming the conversation output folders that shared no files this session, and why; count is how many and reason selects the reason clause.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} session output folders not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
+  String lanSyncReportSessionRootsOmitted(Object count, String reason);
+
   /// Sync report count of workspace folders kept on this device because their switch is off; count is that number.
   ///
   /// In en, this message translates to:

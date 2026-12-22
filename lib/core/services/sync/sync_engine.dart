@@ -193,6 +193,15 @@ class SyncSessionReport {
   final int pluginRootsOmitted;
   final SyncRootsOmittedReason? pluginRootsOmittedReason;
 
+  /// Conversation output roots that shared no content, and why — the third file
+  /// kind, and the one without a switch: a conversation whose `outputs/` exceeds
+  /// the file cap, whose root overflows the advertised-table cap, or whose
+  /// folder cannot be read syncs nothing, and `sessionFilesMissing` cannot say so
+  /// (an unadvertised root is not a miss). Reachable reasons are the caps and
+  /// unreadability; `SessionOutputFileRootSource` has no per-root switch.
+  final int sessionRootsOmitted;
+  final SyncRootsOmittedReason? sessionRootsOmittedReason;
+
   /// Conversation outputs (#1160) in either direction: what this device landed
   /// or pushed, what it still owes, and what it delivered over the push the
   /// responder asked for. The workspace counters' three-number shape, on the
@@ -267,6 +276,8 @@ class SyncSessionReport {
     this.workspacesOmittedReason,
     this.pluginRootsOmitted = 0,
     this.pluginRootsOmittedReason,
+    this.sessionRootsOmitted = 0,
+    this.sessionRootsOmittedReason,
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
@@ -312,6 +323,8 @@ class SyncSessionReport {
     workspacesOmittedReason: workspacesOmittedReason,
     pluginRootsOmitted: pluginRootsOmitted,
     pluginRootsOmittedReason: pluginRootsOmittedReason,
+    sessionRootsOmitted: sessionRootsOmitted,
+    sessionRootsOmittedReason: sessionRootsOmittedReason,
     sessionFiles: sessionFiles,
     sessionFilesMissing: sessionFilesMissing,
     sessionFilesPushed: sessionFilesPushed,
@@ -5691,6 +5704,23 @@ class SyncEngine implements SyncServerHandler {
             droppedByCap:
                 workspacesDroppedByCap[SyncFileRootKind.pluginFolder] ?? 0,
           );
+    // The third kind, on the same terms. It has no per-root switch
+    // (`SessionOutputFileRootSource.disabledIds` is empty), so only the caps and
+    // an unreadable folder can leave its roots out — which is exactly why the
+    // omission has to be counted here: a conversation whose outputs exceed the
+    // file cap is a user-visible fact with no switch to explain it.
+    final sessionRootsOmitted =
+        (sessionOutputs?.rootsOmitted ?? 0) +
+        (workspacesDroppedByCap[SyncFileRootKind.sessionOutputs] ?? 0);
+    final sessionRootsOmittedReason = sessionOutputs == null
+        ? null
+        : _rootsOmittedReason(
+            switchedOff: sessionOutputs.rootsSwitchedOff,
+            overCap: sessionOutputs.rootsOverCap,
+            unreadable: sessionOutputs.rootsUnreadable,
+            droppedByCap:
+                workspacesDroppedByCap[SyncFileRootKind.sessionOutputs] ?? 0,
+          );
     // The same three numbers for the conversation-outputs face, counted the same
     // way: what this device moved, what it still owes, and what it pushed.
     final sessionFiles = (sessionOutputs?.filesLanded ?? 0) + sessionPush.files;
@@ -5795,6 +5825,8 @@ class SyncEngine implements SyncServerHandler {
       workspacesOmittedReason: workspacesOmittedReason,
       pluginRootsOmitted: pluginRootsOmitted,
       pluginRootsOmittedReason: pluginRootsOmittedReason,
+      sessionRootsOmitted: sessionRootsOmitted,
+      sessionRootsOmittedReason: sessionRootsOmittedReason,
       sessionFiles: sessionFiles,
       sessionFilesMissing: sessionFilesMissing,
       sessionFilesPushed: sessionFilesPushed,

@@ -205,6 +205,58 @@ void main() {
       expect(outputOf('conv-1', 'x.txt').existsSync(), isTrue);
     });
 
+    test('a root over the file cap is counted, and named', () async {
+      // The third kind had no omission counter at all: a conversation whose
+      // `outputs/` exceeds the cap advertises nothing, so it plans nothing and
+      // moves nothing — and the card said "Up to date" while it synced nothing.
+      // `sessionFilesMissing` cannot stand in: an unadvertised root is not a
+      // file this device wanted and failed to apply.
+      owned.add('conv-1');
+      await putOutput('conv-1', 'a.txt', 'a', mtimeMs: 1000000);
+      await putOutput('conv-1', 'b.txt', 'b', mtimeMs: 1000000);
+      final capped = SyncFilePlane(
+        source: plane.source,
+        store: SyncStore(Directory('${root.path}/sync-capped')),
+        maxFiles: 1,
+      );
+
+      final outcome = await capped.applyIncoming(
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+        mine: await capped.snapshots(includeRoots: {'conv-1'}),
+        peerTables: const {},
+        ledger: const {},
+        allowDeletes: true,
+      );
+
+      expect(
+        outcome.rootsOverCap,
+        1,
+        reason: 'the walk stopped at the cap, so the table may not be shared',
+      );
+      expect(outcome.rootsOmitted, 1, reason: 'one root, one entry');
+      expect(
+        outcome.rootsSwitchedOff,
+        0,
+        reason: 'this kind has no per-root switch to turn off',
+      );
+      expect(
+        outcome.rootsUnreadable,
+        0,
+        reason: 'the folder reads fine; it is only too big to advertise',
+      );
+      expect(
+        omittedRootsSummary(
+          kind: SyncFileRootKind.sessionOutputs.wire,
+          switchedOff: outcome.rootsSwitchedOff,
+          overCap: outcome.rootsOverCap,
+          unreadable: outcome.rootsUnreadable,
+          droppedByTableCap: 0,
+        ),
+        'session-outputs roots not syncing 1 (over the file cap: 1)',
+      );
+    });
+
     test('a relPath that leaves the root is refused', () async {
       owned.add('conv-1');
       await putOutput('conv-1', 'x.txt', 'x');

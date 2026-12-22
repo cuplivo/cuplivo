@@ -16,12 +16,16 @@ final class Answer {
     required this.mimeType,
     required this.cacheControl,
     required this.body,
+    this.headers = const <String, String>{},
   });
 
   final int status;
   final String? mimeType;
   final String? cacheControl;
   final String body;
+
+  /// Every response header, lower-cased by name.
+  final Map<String, String> headers;
 }
 
 Future<Answer> send(Uri url, {String method = 'GET'}) async {
@@ -33,11 +37,16 @@ Future<Answer> send(Uri url, {String method = 'GET'}) async {
     await for (final chunk in response) {
       bytes.addAll(chunk);
     }
+    final headers = <String, String>{};
+    response.headers.forEach((name, values) {
+      headers[name.toLowerCase()] = values.join(', ');
+    });
     return Answer(
       status: response.statusCode,
       mimeType: response.headers.contentType?.mimeType,
       cacheControl: response.headers.value(HttpHeaders.cacheControlHeader),
       body: utf8.decode(bytes, allowMalformed: true),
+      headers: headers,
     );
   } finally {
     client.close(force: true);
@@ -78,6 +87,7 @@ Future<Answer> sendRaw(int port, String target, {String method = 'GET'}) async {
       mimeType: headers['content-type']?.split(';').first,
       cacheControl: headers['cache-control'],
       body: split == -1 ? '' : text.substring(split + 4),
+      headers: headers,
     );
   } finally {
     socket.destroy();
@@ -379,6 +389,22 @@ void main() {
       expect(second, first, reason: 'one origin per plugin');
       final answer = await send(second);
       expect(answer.body, 'second');
+    });
+  });
+
+  group('no channel between two plugin pages', () {
+    test('the origin is not cross-origin isolated and sets no cookie', () async {
+      final folder = await plugin('cpl-one');
+      final url = await origin.publish(folder: folder, document: 'page');
+
+      final answer = await send(url);
+      // `crossOriginIsolated` needs both COOP and COEP. With neither,
+      // `SharedArrayBuffer` does not exist and `Atomics.waitAsync` has nothing
+      // to wait on, so two pages cannot share memory through this origin.
+      expect(answer.headers['cross-origin-opener-policy'], isNull);
+      expect(answer.headers['cross-origin-embedder-policy'], isNull);
+      // And the server never plants the value a cookie would carry.
+      expect(answer.headers['set-cookie'], isNull);
     });
   });
 

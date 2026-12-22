@@ -292,6 +292,45 @@ void main() {
     });
 
     test(
+      'no channel between two plugin pages: a page cannot navigate away',
+      () async {
+        final page = await load('cpl-stop');
+        final view = platform.views.single;
+
+        // A second browsing context is the only way to obtain another page's
+        // WindowProxy — and with it `window.name` or a `postMessage` target. The
+        // engine refuses to create one.
+        final settings = view.params.initialSettings;
+        expect(settings, isNotNull);
+        expect(settings!.supportMultipleWindows, isFalse);
+        expect(settings.javaScriptCanOpenWindowsAutomatically, isFalse);
+
+        Future<NavigationActionPolicy?> policyFor(String url) =>
+            view.params.shouldOverrideUrlLoading!(
+              view.wrapper,
+              NavigationAction(
+                request: URLRequest(url: WebUri(url)),
+                isForMainFrame: true,
+              ),
+            );
+
+        // Once the document has landed, every navigation is cancelled: a page
+        // cannot leave for another document, its own included, so there is no
+        // second page it could ever meet.
+        expect(
+          await policyFor('https://example.com/'),
+          NavigationActionPolicy.CANCEL,
+        );
+        expect(
+          await policyFor(page.url.toString()),
+          NavigationActionPolicy.CANCEL,
+        );
+        // Neither request reached the engine as a load.
+        expect(platform.requested, hasLength(1));
+      },
+    );
+
+    test(
       'a plugin folder that is not a plugin folder is a page error',
       () async {
         final engine = PluginPageEngine(
@@ -433,6 +472,9 @@ class _FakePluginHeadless extends PlatformHeadlessInAppWebView {
 
   InAppWebViewController _wrapper(PlatformInAppWebViewController controller) =>
       params.controllerFromPlatform!(controller) as InAppWebViewController;
+
+  /// The Dart controller the platform callbacks hand to the engine.
+  InAppWebViewController get wrapper => _wrapper(controller);
 
   @override
   Future<void> run() async {

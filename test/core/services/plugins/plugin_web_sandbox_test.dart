@@ -323,16 +323,17 @@ void main() {
       }
     });
 
-    test('a store reads as `undefined`, and the page cannot put it back', () {
-      final start = pluginWebShim.indexOf('function hide(target, name)');
+    test('a hidden value reads as absent, and the page cannot put it back', () {
+      final start = pluginWebShim.indexOf('function hide(target, name, empty)');
       final end = pluginWebShim.indexOf("hide(window, 'localStorage')");
       expect(start, greaterThan(0));
       expect(end, greaterThan(start));
       final block = pluginWebShim.substring(start, end);
-      // `undefined` rather than a throw: `if (window.localStorage)` falls
-      // through to `cuplivo.store`, and only a direct call throws. A
-      // configurable property would let the page restore the shared store.
-      expect(block, contains('get: function () { return undefined; }'));
+      // The empty value the caller passes (`undefined` for a store, `''` for a
+      // cookie) rather than a throw: a feature check falls through to
+      // `cuplivo.store`, and only a direct call throws. A configurable property
+      // would let the page restore the shared store.
+      expect(block, contains('get: function () { return empty; }'));
       expect(block, contains('configurable: false'));
       expect(block, isNot(contains('getItem')));
     });
@@ -363,6 +364,59 @@ void main() {
         html.indexOf("hide(window, 'localStorage')"),
         lessThan(html.indexOf('window.saved')),
       );
+    });
+  });
+
+  group('no channel between two plugin pages', () {
+    // Two pages of one plugin — or of two plugins — are two WebViews on one
+    // shared loopback origin and one storage partition. Everything that could
+    // carry a value across that boundary is either hidden by the shim or
+    // refused by the policy; these are the executable form of that argument.
+    test('the shim hides the cookie jar and both cookie APIs', () {
+      expect(pluginWebShim, contains("hide(document, 'cookie', '')"));
+      expect(pluginWebShim, contains("hide(window, 'cookieStore');"));
+      expect(pluginWebShim, contains("hide(window.navigator, 'cookieStore');"));
+      // `''` is what a page reads from a cookie, so code that splits it sees
+      // "no cookies" instead of a value it cannot use.
+      expect(pluginWebShim, contains('get: function () { return empty; }'));
+    });
+
+    test('the shim hides the two channel APIs CSP does not govern', () {
+      expect(pluginWebShim, contains("hide(window, 'BroadcastChannel');"));
+      expect(pluginWebShim, contains("hide(window.navigator, 'locks');"));
+    });
+
+    test('a page cannot be embedded in, or embed, another page', () {
+      final csp = PluginSandbox.policy(
+        manifest: manifest(page: 'ui/index.html'),
+        inlineScripts: const <String>['shim();'],
+      );
+      final directives = csp.split('; ');
+      expect(directives, contains("frame-src 'none'"));
+      expect(directives, contains("default-src 'none'"));
+      expect(directives, contains("form-action 'none'"));
+      // A worker script is fetched as a script: `worker-src` is absent, so the
+      // fetch falls back to `script-src`, which admits only this composition's
+      // hashes. Adding a URL source there is what would open the door.
+      expect(directives.any((d) => d.startsWith('worker-src')), isFalse);
+      final scriptSrc = directives.firstWhere(
+        (d) => d.startsWith('script-src'),
+      );
+      expect(scriptSrc, matches(RegExp(r"^script-src( 'sha256-[^']+')+$")));
+    });
+
+    test('the shim opens no messaging channel of its own', () {
+      // The only way out of a page is the one host-call channel; a shim that
+      // grew a `postMessage`, a `window.open` or a page-visible `name` would be
+      // the channel this group exists to deny.
+      for (final api in <String>[
+        'postMessage',
+        'window.open',
+        'MessageChannel',
+        'window.name =',
+      ]) {
+        expect(pluginWebShim, isNot(contains(api)), reason: api);
+      }
     });
   });
 

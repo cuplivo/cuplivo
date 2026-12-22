@@ -6,9 +6,10 @@ import 'dart:convert';
 /// be able to choose its own protocol, and a change here is the only way the
 /// wire shape moves.
 ///
-/// The shim does five things and nothing else:
+/// The shim does six things and nothing else:
 ///
-/// - takes the browser's own stores away from the page (see [pluginWebShim]),
+/// - takes the browser's own shared state away from the page: the stores, the
+///   cookie jar, and the page-to-page channels (see [pluginWebShim]),
 /// - exposes `cuplivo.*` as promises over one string channel (`CuplivoBridge`),
 /// - exposes `cuplivo.reply(payload)` for the one answer a page may give to a
 ///   tool call that is blocking on it (round A11g),
@@ -48,13 +49,20 @@ const String pluginWebShim = r'''
   // a throw: a feature check (`if (window.localStorage)`) falls through to
   // `cuplivo.store`, and only a direct call throws the TypeError that "it does
   // not have this" means. Non-configurable, so the page cannot put them back.
-  (function hideBrowserStores() {
-    function hide(target, name) {
+  //
+  // The same argument covers the rest of what one origin shares: the cookie jar
+  // (whose engine-level jar is NOT partitioned per page on Android —
+  // `CookieManager` is process-global, so a page's `127.0.0.1` cookie shares a
+  // host with the Harness WebUI's own loopback cookie), `cookieStore`, and the
+  // two page-to-page channels CSP does not govern. `document.cookie` reads as
+  // `''` rather than `undefined` because a cookie is a string.
+  (function hideBrowserState() {
+    function hide(target, name, empty) {
       try {
         Object.defineProperty(target, name, {
           configurable: false,
           enumerable: false,
-          get: function () { return undefined; },
+          get: function () { return empty; },
           set: function () {}
         });
       } catch (error) {
@@ -67,6 +75,13 @@ const String pluginWebShim = r'''
     hide(window, 'indexedDB');
     hide(window, 'caches');
     if (window.navigator) hide(window.navigator, 'storage');
+    hide(document, 'cookie', '');
+    if (window.cookieStore) hide(window, 'cookieStore');
+    if (window.navigator && window.navigator.cookieStore) {
+      hide(window.navigator, 'cookieStore');
+    }
+    hide(window, 'BroadcastChannel');
+    if (window.navigator) hide(window.navigator, 'locks');
   })();
 
   // `callHandler` answers with a Promise of what the Dart handler returned, so a

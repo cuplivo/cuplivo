@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/sync_provider.dart';
 import '../../../core/services/sync/sync_device_name.dart';
+import '../../../core/services/sync/workspace_content_index.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/format_bytes.dart';
@@ -524,13 +526,20 @@ class _WorkspaceRow extends StatelessWidget {
       // synced.
       status = l10n.lanSyncWorkspaceStatusUnreadable;
       tint = context.appColors.warning;
+    } else if (summary.hasCaseConflict) {
+      // Every file is readable, yet two paths fold to the same case-insensitive
+      // key. Saying "unreadable" sends the user looking for permission errors
+      // instead of duplicate spellings.
+      status = l10n.lanSyncWorkspaceStatusCaseConflict;
+      tint = context.appColors.warning;
     } else {
       status = l10n.lanSyncWorkspaceStatusSyncing;
       tint = cs.primary;
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+    final canInspect = summary.hasIssues;
+    final infoRow = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       child: Row(
         children: [
           Expanded(
@@ -560,27 +569,161 @@ class _WorkspaceRow extends StatelessWidget {
               ],
             ),
           ),
-          _WorkspaceStatusChip(text: status, color: tint),
-          const SizedBox(width: 4),
-          IosSwitch(
+          _WorkspaceStatusChip(text: status, color: tint, showInfo: canInspect),
+        ],
+      ),
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          child: canInspect
+              ? InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _showWorkspaceIssueDialog(context, summary),
+                  child: infoRow,
+                )
+              : infoRow,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: IosSwitch(
             value: summary.enabled,
             onChanged: onChanged,
             semanticLabel: summary.name,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
+Future<void> _showWorkspaceIssueDialog(
+  BuildContext context,
+  SyncWorkspaceSummary summary,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  final cs = Theme.of(context).colorScheme;
+  final String explanation;
+  if (summary.unreadable && summary.hasCaseConflict) {
+    explanation = l10n.lanSyncWorkspaceIssueMixedBody;
+  } else if (summary.hasCaseConflict) {
+    explanation = l10n.lanSyncWorkspaceIssueCaseConflictBody;
+  } else {
+    explanation = l10n.lanSyncWorkspaceIssueUnreadableBody;
+  }
+  final lines = [
+    for (final issue in summary.issues) _formatIssueForDisplay(l10n, issue),
+  ];
+  final omitted = summary.omittedIssueCount;
+  if (omitted > 0) {
+    lines.add(l10n.lanSyncWorkspaceIssueMore(omitted));
+  }
+  final detailsText = lines.join('\n');
+  final copyPayload = detailsText.isEmpty
+      ? '${summary.name}\n$explanation'
+      : '${summary.name}\n$explanation\n\n$detailsText';
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(summary.name),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              explanation,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: cs.onSurface.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (lines.isEmpty)
+              Text(
+                l10n.lanSyncWorkspaceIssueNoDetails,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: cs.onSurface.withValues(alpha: 0.6),
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: cs.onSurface.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SelectableText(
+                  detailsText,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    fontFamily: 'monospace',
+                    color: cs.onSurface.withValues(alpha: 0.88),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: copyPayload));
+            if (!dialogContext.mounted) return;
+            try {
+              showAppSnackBar(
+                dialogContext,
+                message: l10n.lanSyncWorkspaceIssueCopied,
+                type: NotificationType.success,
+              );
+            } catch (_) {
+              // No overlay above this dialog; clipboard copy already succeeded.
+            }
+          },
+          icon: Icon(Lucide.Copy, size: 15),
+          label: Text(l10n.lanSyncWorkspaceIssueCopyDetails),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
+        ),
+      ],
+    ),
+  );
+}
+
+String _formatIssueForDisplay(
+  AppLocalizations l10n,
+  WorkspaceContentIssue issue,
+) {
+  if (issue.kind == WorkspaceContentIssueKind.rootUnavailable) {
+    final detail = issue.detail;
+    if (detail == null || detail.isEmpty) {
+      return l10n.lanSyncWorkspaceIssueRootUnavailable;
+    }
+    return '${l10n.lanSyncWorkspaceIssueRootUnavailable}: $detail';
+  }
+  return issue.describe();
+}
+
 /// The one-word state of a workspace: syncing its files, too large to sync,
-/// unreadable, or switched off. A pill rather than a bare word because the
-/// states sit in a column, and colour is what makes them scannable.
+/// unreadable, case conflict, or switched off. A pill rather than a bare word
+/// because the states sit in a column, and colour is what makes them scannable.
 class _WorkspaceStatusChip extends StatelessWidget {
-  const _WorkspaceStatusChip({required this.text, required this.color});
+  const _WorkspaceStatusChip({
+    required this.text,
+    required this.color,
+    this.showInfo = false,
+  });
 
   final String text;
   final Color color;
+  final bool showInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -590,7 +733,16 @@ class _WorkspaceStatusChip extends StatelessWidget {
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(text, style: TextStyle(fontSize: 11, color: color)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, style: TextStyle(fontSize: 11, color: color)),
+          if (showInfo) ...[
+            const SizedBox(width: 3),
+            Icon(Lucide.BadgeInfo, size: 11, color: color),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -37799,6 +37799,60 @@ abstract class AppLocalizations {
   /// **'Unreadable'**
   String get lanSyncWorkspaceStatusUnreadable;
 
+  /// Status label on a workspace row paused because two paths differ only by letter case.
+  ///
+  /// In en, this message translates to:
+  /// **'Case conflict'**
+  String get lanSyncWorkspaceStatusCaseConflict;
+
+  /// Explanation in the workspace sync issue dialog when paths differ only by letter case.
+  ///
+  /// In en, this message translates to:
+  /// **'File sync is paused for this workspace because two paths differ only by letter case. Syncing either one could make the other device treat the missing spelling as deleted or overwrite a file. Rename or remove the duplicate spelling on this device, then sync again.'**
+  String get lanSyncWorkspaceIssueCaseConflictBody;
+
+  /// Explanation in the workspace sync issue dialog when part of the workspace folder could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'File sync is paused for this workspace because part of its folder could not be read. A missing entry cannot be distinguished from a deleted file, so nothing is sent or deleted until it can be read again.'**
+  String get lanSyncWorkspaceIssueUnreadableBody;
+
+  /// Explanation in the workspace sync issue dialog when both read errors and case-folding collisions occurred.
+  ///
+  /// In en, this message translates to:
+  /// **'File sync is paused for this workspace because some entries could not be read and some paths differ only by letter case. Fix the items below so nothing is accidentally deleted or overwritten, then sync again.'**
+  String get lanSyncWorkspaceIssueMixedBody;
+
+  /// Fallback message in the workspace sync issue dialog when no specific path details were captured.
+  ///
+  /// In en, this message translates to:
+  /// **'No specific path details were captured. Check the workspace folder on this device and refresh.'**
+  String get lanSyncWorkspaceIssueNoDetails;
+
+  /// Label shown in the workspace sync issue dialog when the workspace directory itself could not be resolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace folder unavailable'**
+  String get lanSyncWorkspaceIssueRootUnavailable;
+
+  /// Overflow line at the bottom of the workspace sync issue list; count is how many additional issues were omitted.
+  ///
+  /// In en, this message translates to:
+  /// **'...and {count} more'**
+  String lanSyncWorkspaceIssueMore(Object count);
+
+  /// Action button in the workspace sync issue dialog that copies the explanation and path list to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy details'**
+  String get lanSyncWorkspaceIssueCopyDetails;
+
+  /// Snackbar confirmation after copying workspace sync issue details to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Details copied'**
+  String get lanSyncWorkspaceIssueCopied;
+
   /// Status label on a workspace row whose switch is off, so its files are not synced.
   ///
   /// In en, this message translates to:

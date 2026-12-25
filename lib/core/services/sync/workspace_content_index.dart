@@ -1,13 +1,79 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../skills/skill_body_policy.dart';
 import 'sync_limits.dart';
 import 'sync_models.dart';
 import 'workspace_path_key.dart';
+
+/// How many individual issues a single [WorkspaceContentIndex] retains for logs
+/// and UI inspection. Exact totals remain in [WorkspaceContentIndex.readErrorCount]
+/// and [WorkspaceContentIndex.caseCollisionCount].
+const int kMaxRecordedWorkspaceContentIssues = 20;
+
+/// Why a workspace's content index is incomplete and therefore withheld from
+/// sync for this session.
+enum WorkspaceContentIssueKind {
+  /// The workspace's files root directory could not be resolved.
+  rootUnavailable,
+
+  /// A directory could not be listed (`FileSystemException`).
+  directoryUnreadable,
+
+  /// A file's metadata could not be read (`FileSystemException`).
+  fileUnreadable,
+
+  /// Two distinct paths under the root fold to the same canonical
+  /// case-insensitive key ([workspacePathKey]).
+  caseCollision,
+}
+
+/// One concrete reason a [WorkspaceContentIndex] was marked incomplete.
+///
+/// Stored in structured form so the panel and logs can distinguish a
+/// case-folding collision from a real filesystem read failure, and tell the
+/// user which paths blocked syncing.
+class WorkspaceContentIssue {
+  const WorkspaceContentIssue({
+    required this.kind,
+    required this.path,
+    this.otherPath,
+    this.detail,
+  });
+
+  final WorkspaceContentIssueKind kind;
+
+  /// Root-relative posix path (`.` for the workspace root directory itself, or
+  /// empty when [kind] is [WorkspaceContentIssueKind.rootUnavailable]).
+  final String path;
+
+  /// The colliding spelling already indexed when [kind] is
+  /// [WorkspaceContentIssueKind.caseCollision].
+  final String? otherPath;
+
+  /// Compact OS/error summary when [kind] is a filesystem or root error.
+  final String? detail;
+
+  /// Human-readable one-line summary for logs and copyable diagnostics.
+  String describe() {
+    switch (kind) {
+      case WorkspaceContentIssueKind.caseCollision:
+        final first = otherPath;
+        if (first != null && first.isNotEmpty) return '"$first" ↔ "$path"';
+        return path;
+      case WorkspaceContentIssueKind.rootUnavailable:
+        final text = detail;
+        return text == null || text.isEmpty ? 'root unavailable' : text;
+      case WorkspaceContentIssueKind.directoryUnreadable:
+      case WorkspaceContentIssueKind.fileUnreadable:
+        final text = detail;
+        if (text == null || text.isEmpty) return path;
+        return '$path ($text)';
+    }
+  }
+}
 
 /// The content index of one managed workspace: every file that rides, as
 /// canonical path key → (size, mtime), with the on-disk spelling beside it.
@@ -26,6 +92,9 @@ class WorkspaceContentIndex {
     required this.totalBytes,
     this.truncated = false,
     this.incomplete = false,
+    this.issues = const [],
+    this.caseCollisionCount = 0,
+    this.readErrorCount = 0,
   });
 
   /// Canonical path key ([workspacePathKey]) → version stamp, posix separators
@@ -69,6 +138,30 @@ class WorkspaceContentIndex {
   /// advertising one of the two spellings tells the peer the other was deleted,
   /// and advertising both is a table one end cannot resolve to one file.
   final bool incomplete;
+
+  /// Up to [kMaxRecordedWorkspaceContentIssues] concrete issues explaining why
+  /// [incomplete] is true.
+  final List<WorkspaceContentIssue> issues;
+
+  /// Total case-folding path collisions found during this walk.
+  final int caseCollisionCount;
+
+  /// Total root/directory/file read failures found during this walk.
+  final int readErrorCount;
+
+  bool get hasCaseCollision => caseCollisionCount > 0;
+
+  /// Whether at least one non-collision read failure occurred (or [incomplete]
+  /// was constructed without structured issue counts).
+  bool get hasReadError =>
+      readErrorCount > 0 || (incomplete && caseCollisionCount == 0);
+
+  int get totalIssueCount => caseCollisionCount + readErrorCount;
+
+  int get omittedIssueCount {
+    final omitted = totalIssueCount - issues.length;
+    return omitted > 0 ? omitted : 0;
+  }
 
   bool get isEmpty => files.isEmpty;
 }
@@ -195,20 +288,40 @@ WorkspaceContentIndex indexWorkspaceContentSync(
 }) {
   final files = <String, WorkspaceFileStamp>{};
   final paths = <String, String>{};
+  final issues = <WorkspaceContentIssue>[];
   var totalBytes = 0;
   var incomplete = false;
+  var caseCollisionCount = 0;
+  var readErrorCount = 0;
+  void recordIssue(WorkspaceContentIssue issue) {
+    if (issues.length < kMaxRecordedWorkspaceContentIssues) {
+      issues.add(issue);
+    }
+  }
+
   final stack = <String>[rootPath];
   while (stack.isNotEmpty) {
     final current = stack.removeLast();
     final List<FileSystemEntity> children;
     try {
       children = Directory(current).listSync(followLinks: false);
-    } on FileSystemException {
+    } on FileSystemException catch (error) {
       // A directory that vanished (or that this process may not read) is not a
       // reason to abandon the rest of the workspace: its files simply do not
       // ride this session, exactly as if they had been deleted. What it *is* is
       // a reason to stop trusting this index as complete — see
       // [WorkspaceContentIndex.incomplete].
+      final rel = current == rootPath
+          ? '.'
+          : p.relative(current, from: rootPath).replaceAll('\\', '/');
+      readErrorCount++;
+      recordIssue(
+        WorkspaceContentIssue(
+          kind: WorkspaceContentIssueKind.directoryUnreadable,
+          path: rel,
+          detail: _formatFsError(error),
+        ),
+      );
       incomplete = true;
       continue;
     }
@@ -227,7 +340,18 @@ WorkspaceContentIndex indexWorkspaceContentSync(
       final FileStat stat;
       try {
         stat = entity.statSync();
-      } on FileSystemException {
+      } on FileSystemException catch (error) {
+        final rel = p
+            .relative(entity.path, from: rootPath)
+            .replaceAll('\\', '/');
+        readErrorCount++;
+        recordIssue(
+          WorkspaceContentIssue(
+            kind: WorkspaceContentIssueKind.fileUnreadable,
+            path: rel,
+            detail: _formatFsError(error),
+          ),
+        );
         incomplete = true;
         continue;
       }
@@ -238,12 +362,16 @@ WorkspaceContentIndex indexWorkspaceContentSync(
         // Two real paths in one tree that a case-insensitive volume would call
         // one file. There is no correct table to advertise — see
         // [WorkspaceContentIndex.incomplete] — so the root sits the session out
-        // and the collision is named for the log.
-        incomplete = true;
-        debugPrint(
-          'sync workspace: "$prior" and "$rel" are one path key on a '
-          'case-insensitive filesystem; not sharing $rootPath this session',
+        // and the colliding pair is recorded for the caller to log and show.
+        caseCollisionCount++;
+        recordIssue(
+          WorkspaceContentIssue(
+            kind: WorkspaceContentIssueKind.caseCollision,
+            path: rel,
+            otherPath: prior,
+          ),
         );
+        incomplete = true;
         continue;
       }
       files[key] = WorkspaceFileStamp(
@@ -259,6 +387,9 @@ WorkspaceContentIndex indexWorkspaceContentSync(
           totalBytes: totalBytes,
           truncated: true,
           incomplete: incomplete,
+          issues: List.unmodifiable(issues),
+          caseCollisionCount: caseCollisionCount,
+          readErrorCount: readErrorCount,
         );
       }
     }
@@ -268,5 +399,20 @@ WorkspaceContentIndex indexWorkspaceContentSync(
     paths: paths,
     totalBytes: totalBytes,
     incomplete: incomplete,
+    issues: List.unmodifiable(issues),
+    caseCollisionCount: caseCollisionCount,
+    readErrorCount: readErrorCount,
   );
+}
+
+String _formatFsError(FileSystemException error) {
+  final os = error.osError;
+  final base = error.message.trim();
+  if (os == null) return base;
+  final osMessage = os.message.trim();
+  final osPart = osMessage.isEmpty
+      ? 'errno ${os.errorCode}'
+      : '$osMessage (${os.errorCode})';
+  if (base.isEmpty) return osPart;
+  return '$base: $osPart';
 }

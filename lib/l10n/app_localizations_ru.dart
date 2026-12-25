@@ -22364,6 +22364,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncWorkspaceStatusUnreadable => 'Не читается';
 
   @override
+  String get lanSyncWorkspaceStatusCaseConflict => 'Конфликт регистра';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      'Синхронизация файлов этой рабочей области приостановлена из-за путей, различающихся только регистром букв. Синхронизация любого из них может заставить другое устройство счесть второй вариант удалённым или перезаписать файл. Переименуйте или удалите дублирующийся путь на этом устройстве и повторите синхронизацию.';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      'Синхронизация файлов этой рабочей области приостановлена, так как часть папки не удалось прочитать. Непрочитанную запись невозможно отличить от удалённого файла, поэтому ничего не отправляется и не удаляется, пока доступ к ней не восстановится.';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      'Синхронизация файлов этой рабочей области приостановлена, так как часть записей не удалось прочитать, а некоторые пути различаются только регистром букв. Устраните указанные ниже проблемы, чтобы ничего не было случайно удалено или перезаписано, и повторите синхронизацию.';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails =>
+      'Подробности о конкретных путях не сохранены. Проверьте папку рабочей области на этом устройстве и обновите список.';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable =>
+      'Папка рабочей области недоступна';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '…и ещё $count';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => 'Копировать подробности';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => 'Подробности скопированы';
+
+  @override
   String get lanSyncWorkspaceStatusOff => 'Выкл.';
 
   @override

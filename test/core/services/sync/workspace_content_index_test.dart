@@ -173,11 +173,67 @@ void main() {
 
       expect(index.incomplete, isTrue);
       expect(index.files, isEmpty);
+      expect(index.readErrorCount, 1);
+      expect(index.caseCollisionCount, 0);
+      expect(index.hasReadError, isTrue);
+      expect(index.hasCaseCollision, isFalse);
+      expect(index.issues, hasLength(1));
+      expect(
+        index.issues.single.kind,
+        WorkspaceContentIssueKind.directoryUnreadable,
+      );
+      expect(index.issues.single.path, '.');
+      expect(index.issues.single.detail, isNotEmpty);
       expect(
         index.truncated,
         isFalse,
         reason: 'nothing was capped: the walk could not read at all',
       );
+    },
+  );
+
+  test(
+    'an unreadable subdirectory records its relative path and keeps siblings',
+    () async {
+      if (Platform.isWindows) {
+        markTestSkipped('POSIX chmod 000 does not block directory listing');
+        return;
+      }
+      await put('good.txt', 'ok');
+      final locked = Directory(p.join(root.path, 'locked'));
+      await locked.create(recursive: true);
+      final chmod = await Process.run('chmod', ['000', locked.path]);
+      expect(chmod.exitCode, 0);
+      addTearDown(() async {
+        await Process.run('chmod', ['755', locked.path]);
+      });
+
+      // Running as root bypasses chmod 000; verify the trigger actually fires.
+      var unreadable = false;
+      try {
+        locked.listSync(followLinks: false);
+      } on FileSystemException {
+        unreadable = true;
+      }
+      if (!unreadable) {
+        markTestSkipped('current user can still list a chmod 000 directory');
+        return;
+      }
+
+      final index = await indexWorkspaceContent(root.path);
+
+      expect(index.incomplete, isTrue);
+      expect(index.hasReadError, isTrue);
+      expect(index.hasCaseCollision, isFalse);
+      expect(index.readErrorCount, 1);
+      expect(index.files.keys, ['good.txt']);
+      expect(index.issues, hasLength(1));
+      expect(
+        index.issues.single.kind,
+        WorkspaceContentIssueKind.directoryUnreadable,
+      );
+      expect(index.issues.single.path, 'locked');
+      expect(index.issues.single.detail, isNotEmpty);
     },
   );
 
@@ -189,6 +245,9 @@ void main() {
 
     expect(index.files.keys, unorderedEquals(['good/a.txt', 'also/b.txt']));
     expect(index.incomplete, isFalse);
+    expect(index.issues, isEmpty);
+    expect(index.readErrorCount, 0);
+    expect(index.caseCollisionCount, 0);
   });
 
   group('path identity', () {
@@ -226,7 +285,7 @@ void main() {
       }
       await put('a.md', 'lower');
 
-      final index = indexWorkspaceContentSync(root.path);
+      final index = await indexWorkspaceContent(root.path);
 
       expect(
         index.incomplete,
@@ -240,7 +299,68 @@ void main() {
         1,
         reason: 'the two spellings are one identity, and neither is lost',
       );
+      expect(index.hasCaseCollision, isTrue);
+      expect(index.hasReadError, isFalse);
+      expect(index.caseCollisionCount, 1);
+      expect(index.readErrorCount, 0);
+      expect(index.issues, hasLength(1));
+      expect(index.issues.single.kind, WorkspaceContentIssueKind.caseCollision);
+      expect({
+        index.issues.single.path,
+        index.issues.single.otherPath,
+      }, unorderedEquals(['A.md', 'a.md']));
     });
+
+    test(
+      'read error after the issue cap still counts as a read error',
+      () async {
+        if (Platform.isWindows) {
+          markTestSkipped('case-sensitive collision + chmod 000 POSIX test');
+          return;
+        }
+        await put('F0.md', 'u');
+        if (File(p.join(root.path, 'f0.md')).existsSync()) {
+          markTestSkipped('this volume folds case');
+          return;
+        }
+        await put('f0.md', 'l');
+        final totalCollisions = kMaxRecordedWorkspaceContentIssues + 5;
+        for (var i = 1; i < totalCollisions; i++) {
+          await put('F$i.md', 'u');
+          await put('f$i.md', 'l');
+        }
+        final locked = Directory(p.join(root.path, 'z_locked'));
+        await locked.create(recursive: true);
+        final chmod = await Process.run('chmod', ['000', locked.path]);
+        expect(chmod.exitCode, 0);
+        addTearDown(() async {
+          await Process.run('chmod', ['755', locked.path]);
+        });
+        var unreadable = false;
+        try {
+          locked.listSync(followLinks: false);
+        } on FileSystemException {
+          unreadable = true;
+        }
+        if (!unreadable) {
+          markTestSkipped('current user can still list a chmod 000 directory');
+          return;
+        }
+
+        final index = indexWorkspaceContentSync(root.path);
+
+        expect(index.incomplete, isTrue);
+        expect(index.caseCollisionCount, totalCollisions);
+        expect(index.readErrorCount, 1);
+        expect(index.hasCaseCollision, isTrue);
+        expect(index.hasReadError, isTrue);
+        expect(index.issues, hasLength(kMaxRecordedWorkspaceContentIssues));
+        expect(
+          index.omittedIssueCount,
+          totalCollisions + 1 - index.issues.length,
+        );
+      },
+    );
   });
 
   group('isSafeWorkspaceRelativePath', () {

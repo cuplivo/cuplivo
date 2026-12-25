@@ -254,6 +254,15 @@ void main() {
       expect(snapshot.name, 'Notes');
       expect(snapshot.root, isNull);
       expect(snapshot.index.incomplete, isTrue);
+      expect(snapshot.index.hasReadError, isTrue);
+      expect(snapshot.index.hasCaseCollision, isFalse);
+      expect(snapshot.index.readErrorCount, 1);
+      expect(snapshot.index.issues, hasLength(1));
+      expect(
+        snapshot.index.issues.single.kind,
+        WorkspaceContentIssueKind.rootUnavailable,
+      );
+      expect(snapshot.index.issues.single.detail, contains('no room'));
       expect(snapshot.shared, isFalse);
       expect(broken.tablesOf([snapshot]).tables, isEmpty);
 
@@ -314,6 +323,8 @@ void main() {
         final snapshot = (await content.snapshots()).single;
 
         expect(snapshot.index.incomplete, isTrue);
+        expect(snapshot.index.hasCaseCollision, isTrue);
+        expect(snapshot.index.hasReadError, isFalse);
         expect(snapshot.shared, isFalse);
         expect(
           content.tablesOf([snapshot]).tables,
@@ -1698,6 +1709,110 @@ void main() {
         reason: 'a landing is never a case-only rename of an existing file',
       );
     });
+
+    test(
+      'a push searches case-variant sibling directories before creating a file',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'Bank/a.md', 'alpha', mtimeMs: 1000);
+        // On a case-folding volume Bank/ and bank/ are one directory; this
+        // regression exists only on case-sensitive disks (Linux, Android).
+        if (File('${root.path}/workspaces/w1/files/bank/a.md').existsSync()) {
+          markTestSkipped('this volume folds case for directory names');
+          return;
+        }
+        await putFile('w1', 'bank/b.md', 'old', mtimeMs: 1000);
+        final staged = File('${root.path}/staged-sibling.bin');
+        await staged.writeAsString('updated', flush: true);
+
+        final landed = await content.acceptPushed(
+          rootId: 'w1',
+          relPath: 'Bank/b.md',
+          staged: staged,
+          advertised: const WorkspaceFileStamp(size: 7, mtimeMs: 2000),
+          agreed: null,
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+        );
+
+        expect(landed, isNotNull);
+        expect(
+          await workspaceFile('w1', 'bank/b.md').readAsString(),
+          'updated',
+        );
+        expect(
+          workspaceFile('w1', 'Bank/b.md').existsSync(),
+          isFalse,
+          reason:
+              'creating Bank/b.md beside bank/b.md would freeze the workspace',
+        );
+        final after = (await content.snapshots()).single;
+        expect(after.index.incomplete, isFalse);
+      },
+    );
+
+    test(
+      'a push creates the peer spelling when no case-variant directory holds the file',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'Bank/a.md', 'alpha', mtimeMs: 1000);
+        if (File('${root.path}/workspaces/w1/files/bank/a.md').existsSync()) {
+          markTestSkipped('this volume folds case for directory names');
+          return;
+        }
+        await putFile('w1', 'bank/b.md', 'beta', mtimeMs: 1000);
+        final staged = File('${root.path}/staged-new.bin');
+        await staged.writeAsString('gamma', flush: true);
+
+        final landed = await content.acceptPushed(
+          rootId: 'w1',
+          relPath: 'Bank/c.md',
+          staged: staged,
+          advertised: const WorkspaceFileStamp(size: 5, mtimeMs: 2000),
+          agreed: null,
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+        );
+
+        expect(landed, isNotNull);
+        expect(await workspaceFile('w1', 'Bank/c.md').readAsString(), 'gamma');
+        expect((await content.snapshots()).single.index.incomplete, isFalse);
+      },
+    );
+
+    test(
+      'a push skips a non-directory sibling matching an intermediate segment',
+      () async {
+        await putWorkspace('w1');
+        await putFile('w1', 'Bank', 'plain-file', mtimeMs: 1000);
+        if (!Directory('${root.path}/workspaces/w1/files/bank').existsSync()) {
+          try {
+            await putFile('w1', 'bank/b.md', 'old', mtimeMs: 1000);
+          } on FileSystemException {
+            markTestSkipped('this volume cannot hold file Bank and dir bank/');
+            return;
+          }
+        }
+        final staged = File('${root.path}/staged-nondir.bin');
+        await staged.writeAsString('updated', flush: true);
+
+        final landed = await content.acceptPushed(
+          rootId: 'w1',
+          relPath: 'Bank/b.md',
+          staged: staged,
+          advertised: const WorkspaceFileStamp(size: 7, mtimeMs: 2000),
+          agreed: null,
+          myDeviceId: 'me',
+          peerDeviceId: 'peer',
+        );
+
+        expect(landed, isNotNull);
+        expect(
+          await workspaceFile('w1', 'bank/b.md').readAsString(),
+          'updated',
+        );
+      },
+    );
   });
 
   group('ledgerWithPushed', () {

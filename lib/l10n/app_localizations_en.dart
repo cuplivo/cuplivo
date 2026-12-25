@@ -21935,6 +21935,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncWorkspaceStatusUnreadable => 'Unreadable';
 
   @override
+  String get lanSyncWorkspaceStatusCaseConflict => 'Case conflict';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      'File sync is paused for this workspace because two paths differ only by letter case. Syncing either one could make the other device treat the missing spelling as deleted or overwrite a file. Rename or remove the duplicate spelling on this device, then sync again.';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      'File sync is paused for this workspace because part of its folder could not be read. A missing entry cannot be distinguished from a deleted file, so nothing is sent or deleted until it can be read again.';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      'File sync is paused for this workspace because some entries could not be read and some paths differ only by letter case. Fix the items below so nothing is accidentally deleted or overwritten, then sync again.';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails =>
+      'No specific path details were captured. Check the workspace folder on this device and refresh.';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable =>
+      'Workspace folder unavailable';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '...and $count more';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => 'Copy details';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => 'Details copied';
+
+  @override
   String get lanSyncWorkspaceStatusOff => 'Off';
 
   @override

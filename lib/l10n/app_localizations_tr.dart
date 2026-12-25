@@ -22049,6 +22049,40 @@ class AppLocalizationsTr extends AppLocalizations {
   String get lanSyncWorkspaceStatusUnreadable => 'Okunamıyor';
 
   @override
+  String get lanSyncWorkspaceStatusCaseConflict => 'Büyük/küçük harf çakışması';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      'Bu çalışma alanında yalnızca büyük/küçük harf bakımından farklı iki yol bulunduğundan dosya eşitleme duraklatıldı. Bunlardan herhangi birini eşitlemek, diğer cihazın eksik yazımı silinmiş sanmasına veya bir dosyanın üzerine yazmasına neden olabilir. Bu cihazda yinelenen adı yeniden adlandırın veya kaldırın, ardından yeniden eşitleyin.';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      'Klasörün bir bölümü okunamadığından bu çalışma alanında dosya eşitleme duraklatıldı. Okunamayan bir öğe silinmiş bir dosyadan ayırt edilemediği için tekrar okunabilir olana kadar hiçbir dosya gönderilmez veya silinmez.';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      'Bazı öğeler okunamadığından ve bazı yollar yalnızca büyük/küçük harf bakımından farklı olduğundan bu çalışma alanında dosya eşitleme duraklatıldı. Hiçbir dosyanın yanlışlıkla silinmemesi veya üzerine yazılmaması için aşağıdaki öğeleri düzeltip yeniden eşitleyin.';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails =>
+      'Belirli yol ayrıntıları kaydedilmedi. Bu cihazdaki çalışma alanı klasörünü kontrol edip yenileyin.';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable =>
+      'Çalışma alanı klasörü kullanılamıyor';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '…ve $count tane daha';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => 'Ayrıntıları kopyala';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => 'Ayrıntılar kopyalandı';
+
+  @override
   String get lanSyncWorkspaceStatusOff => 'Kapalı';
 
   @override

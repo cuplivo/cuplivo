@@ -20595,6 +20595,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncWorkspaceStatusUnreadable => '无法读取';
 
   @override
+  String get lanSyncWorkspaceStatusCaseConflict => '名称冲突';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      '该工作区暂停同步，因为存在仅大小写不同的路径。继续同步可能导致另一台设备将另一拼写误判为已删除或覆盖文件。请在本机重命名或移除重复路径后再试。';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      '该工作区暂停同步，因为部分目录或文件无法读取。无法读取的条目与已删除文件无法区分，在恢复可读前不会发送或删除任何文件。';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      '该工作区暂停同步，因为同时存在无法读取的条目和仅大小写不同的路径。请先处理以下问题以避免误删或覆盖文件，然后重新同步。';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails => '未记录具体路径明细，请检查本机该工作区目录后重试。';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable => '工作区目录不可用';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '……以及另外 $count 项';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => '复制详情';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => '已复制详情';
+
+  @override
   String get lanSyncWorkspaceStatusOff => '已关闭';
 
   @override
@@ -42701,6 +42733,38 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get lanSyncWorkspaceStatusUnreadable => '无法读取';
+
+  @override
+  String get lanSyncWorkspaceStatusCaseConflict => '名称冲突';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      '该工作区暂停同步，因为存在仅大小写不同的路径。继续同步可能导致另一台设备将另一拼写误判为已删除或覆盖文件。请在本机重命名或移除重复路径后再试。';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      '该工作区暂停同步，因为部分目录或文件无法读取。无法读取的条目与已删除文件无法区分，在恢复可读前不会发送或删除任何文件。';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      '该工作区暂停同步，因为同时存在无法读取的条目和仅大小写不同的路径。请先处理以下问题以避免误删或覆盖文件，然后重新同步。';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails => '未记录具体路径明细，请检查本机该工作区目录后重试。';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable => '工作区目录不可用';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '……以及另外 $count 项';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => '复制详情';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => '已复制详情';
 
   @override
   String get lanSyncWorkspaceStatusOff => '已关闭';
@@ -64935,6 +64999,38 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lanSyncWorkspaceStatusUnreadable => '無法讀取';
+
+  @override
+  String get lanSyncWorkspaceStatusCaseConflict => '名稱衝突';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      '此工作區已暫停同步，因為存在僅大小寫不同的路徑。繼續同步可能導致另一台裝置將另一拼寫誤判為已刪除或覆蓋檔案。請在本機重新命名或移除重複路徑後再試。';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      '此工作區已暫停同步，因為部分目錄或檔案無法讀取。無法讀取的項目與已刪除檔案無法區分，在恢復可讀前不會傳送或刪除任何檔案。';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      '此工作區已暫停同步，因為同時存在無法讀取的項目和僅大小寫不同的路徑。請先處理以下問題以避免誤刪或覆蓋檔案，然後重新同步。';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails => '未記錄具體路徑明細，請檢查本機此工作區目錄後重試。';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable => '工作區目錄不可用';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '……以及另外 $count 項';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => '複製詳情';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => '已複製詳情';
 
   @override
   String get lanSyncWorkspaceStatusOff => '已關閉';

@@ -285,14 +285,26 @@ class SyncFilePlane {
       // same refusal to share a partial tree that an unreadable directory gets,
       // and it is what lets the panel say "this one is not syncing" instead of
       // omitting it entirely.
-      final root = await _resolveRootOrNull(id);
+      final resolved = await _resolveRootOrError(id);
+      final root = resolved.root;
       final index = root == null
-          ? const WorkspaceContentIndex(
-              <String, WorkspaceFileStamp>{},
+          ? WorkspaceContentIndex(
+              const <String, WorkspaceFileStamp>{},
               totalBytes: 0,
               incomplete: true,
+              issues: [
+                WorkspaceContentIssue(
+                  kind: WorkspaceContentIssueKind.rootUnavailable,
+                  path: '',
+                  detail: resolved.error,
+                ),
+              ],
+              readErrorCount: 1,
             )
           : await indexWorkspaceContent(root.path, maxFiles: maxFiles);
+      if (index.incomplete) {
+        _logIncompleteIndex(id, index);
+      }
       snapshots.add(
         SyncFileRootSnapshot(
           kind: kind,
@@ -969,12 +981,45 @@ class SyncFilePlane {
   /// that is not a single safe segment, no local record behind it, an
   /// unwritable app data directory).
   Future<Directory?> _resolveRootOrNull(String id) async {
+    final resolved = await _resolveRootOrError(id, logError: true);
+    return resolved.root;
+  }
+
+  /// Like [_resolveRootOrNull], but returns the formatted error string so
+  /// [snapshots] can attach it to the incomplete index's diagnostics.
+  Future<({Directory? root, String? error})> _resolveRootOrError(
+    String id, {
+    bool logError = false,
+  }) async {
     try {
-      return await source.resolveRoot(id);
+      return (root: await source.resolveRoot(id), error: null);
     } catch (error) {
-      debugPrint('sync ${kind.wire} $id: could not resolve its root: $error');
-      return null;
+      final text = error.toString();
+      if (logError) {
+        debugPrint('sync ${kind.wire} $id: could not resolve its root: $text');
+      }
+      return (root: null, error: text);
     }
+  }
+
+  /// Logs one summary line on the calling isolate whenever a root's index is
+  /// incomplete, so read errors and case collisions stay visible in logs.
+  void _logIncompleteIndex(String id, WorkspaceContentIndex index) {
+    final reasons = <String>[
+      if (index.readErrorCount > 0) '${index.readErrorCount} unreadable',
+      if (index.caseCollisionCount > 0)
+        '${index.caseCollisionCount} case collision(s)',
+    ];
+    final sample = index.issues
+        .take(5)
+        .map((issue) => issue.describe())
+        .join('; ');
+    final suffix = sample.isEmpty ? '' : ': $sample';
+    final reasonText = reasons.isEmpty ? 'incomplete' : reasons.join(', ');
+    debugPrint(
+      'sync ${kind.wire} $id: index incomplete ($reasonText); '
+      'not sharing this session$suffix',
+    );
   }
 
   /// The peer's advertised table for one workspace, folded onto the canonical
@@ -1040,40 +1085,92 @@ class SyncFilePlane {
   /// The spelling this device's disk uses for the file the peer named
   /// [relPath], or null when no file with that canonical key exists here.
   ///
-  /// Resolved segment by segment from the root, so a differently-cased directory
-  /// (`Bank/` here, `bank/` there) resolves too. Only a push needs this: a fetch
+  /// Resolved segment by segment from the root, exploring every case-matching
+  /// directory branch (exact match first, then case-folded matches in sorted
+  /// order). Stopping at the first exact directory name misses `bank/b.md` when
+  /// a sibling `Bank/` holds `a.md`, which would make a push create a colliding
+  /// `Bank/b.md` on a case-sensitive volume. Only a push needs this: a fetch
   /// carries the spelling this device's own walk recorded
   /// (`WorkspaceFilePlan.localPath`).
   Future<String?> _localSpelling(Directory root, String relPath) async {
-    var current = root.path;
-    final resolved = <String>[];
-    for (final segment in p.posix.split(relPath)) {
-      final String found;
-      try {
-        final entries = await Directory(
-          current,
-        ).list(followLinks: false).toList();
-        String? match;
-        for (final entry in entries) {
-          final name = p.basename(entry.path);
-          if (name == segment) {
-            match = name;
+    final segments = p.posix.split(relPath);
+    if (segments.isEmpty) return null;
+    final budget = _SpellingSearchBudget(256);
+    return _resolveLocalSpelling(root.path, segments, 0, const [], budget);
+  }
+
+  Future<String?> _resolveLocalSpelling(
+    String current,
+    List<String> segments,
+    int depth,
+    List<String> resolved,
+    _SpellingSearchBudget budget,
+  ) async {
+    if (budget.remaining <= 0) return null;
+    budget.remaining--;
+    final segment = segments[depth];
+    final foldedTarget = workspacePathKey(segment);
+    final List<FileSystemEntity> entries;
+    try {
+      entries = await Directory(current).list(followLinks: false).toList();
+    } catch (_) {
+      return null;
+    }
+    if (depth == segments.length - 1) {
+      String? exactFile;
+      String? exactOther;
+      final foldedFiles = <String>[];
+      final foldedOthers = <String>[];
+      for (final entry in entries) {
+        final name = p.basename(entry.path);
+        final isFile = entry is File;
+        if (name == segment) {
+          if (isFile) {
+            exactFile = name;
             break;
           }
-          if (match == null &&
-              workspacePathKey(name) == workspacePathKey(segment)) {
-            match = name;
+          exactOther ??= name;
+        } else if (workspacePathKey(name) == foldedTarget) {
+          if (isFile) {
+            foldedFiles.add(name);
+          } else {
+            foldedOthers.add(name);
           }
         }
-        if (match == null) return null;
-        found = match;
-      } catch (_) {
-        return null;
       }
-      resolved.add(found);
-      current = p.join(current, found);
+      final match =
+          exactFile ??
+          (foldedFiles.isEmpty ? null : (foldedFiles..sort()).first) ??
+          exactOther ??
+          (foldedOthers.isEmpty ? null : (foldedOthers..sort()).first);
+      if (match == null) return null;
+      return [...resolved, match].join('/');
     }
-    return resolved.join('/');
+    String? exactDir;
+    final foldedDirs = <String>[];
+    for (final entry in entries) {
+      // Never descend into symlinks or files at intermediate segments.
+      if (entry is! Directory) continue;
+      final name = p.basename(entry.path);
+      if (name == segment) {
+        exactDir = name;
+      } else if (workspacePathKey(name) == foldedTarget) {
+        foldedDirs.add(name);
+      }
+    }
+    foldedDirs.sort();
+    final candidates = [if (exactDir != null) exactDir, ...foldedDirs];
+    for (final candidate in candidates) {
+      final found = await _resolveLocalSpelling(
+        p.join(current, candidate),
+        segments,
+        depth + 1,
+        [...resolved, candidate],
+        budget,
+      );
+      if (found != null) return found;
+    }
+    return null;
   }
 
   /// The plan's verdict for one path, decided again from the file as it stands
@@ -1532,4 +1629,11 @@ class _ServedFile {
 
   final File file;
   final WorkspaceFileStamp stamp;
+}
+
+/// Bounds directory visits during [_localSpelling]'s case-folded lookup.
+class _SpellingSearchBudget {
+  _SpellingSearchBudget(this.remaining);
+
+  int remaining;
 }

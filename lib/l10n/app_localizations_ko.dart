@@ -21258,6 +21258,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lanSyncWorkspaceStatusUnreadable => '읽을 수 없음';
 
   @override
+  String get lanSyncWorkspaceStatusCaseConflict => '대소문자 충돌';
+
+  @override
+  String get lanSyncWorkspaceIssueCaseConflictBody =>
+      '대소문자만 다른 경로가 있어 이 작업 공간의 파일 동기화가 일시 중지되었습니다. 그대로 동기화하면 다른 기기에서 다른 철자를 삭제로 오인하거나 파일을 덮어쓸 수 있습니다. 이 기기에서 중복된 이름의 파일이나 폴더를 변경하거나 정리한 뒤 다시 동기화해 주세요.';
+
+  @override
+  String get lanSyncWorkspaceIssueUnreadableBody =>
+      '폴더의 일부를 읽을 수 없어 이 작업 공간의 파일 동기화가 일시 중지되었습니다. 읽을 수 없는 항목은 삭제된 파일과 구분할 수 없으므로, 다시 읽을 수 있을 때까지 어떤 파일도 전송하거나 삭제하지 않습니다.';
+
+  @override
+  String get lanSyncWorkspaceIssueMixedBody =>
+      '읽을 수 없는 항목과 대소문자만 다른 경로가 함께 있어 이 작업 공간의 파일 동기화가 일시 중지되었습니다. 파일이 실수로 삭제되거나 덮어쓰이지 않도록 아래 항목을 해결한 뒤 다시 동기화해 주세요.';
+
+  @override
+  String get lanSyncWorkspaceIssueNoDetails =>
+      '구체적인 경로 정보가 기록되지 않았습니다. 이 기기의 작업 공간 폴더를 확인한 뒤 다시 시도해 주세요.';
+
+  @override
+  String get lanSyncWorkspaceIssueRootUnavailable => '작업 공간 폴더를 사용할 수 없음';
+
+  @override
+  String lanSyncWorkspaceIssueMore(Object count) {
+    return '…외 $count건';
+  }
+
+  @override
+  String get lanSyncWorkspaceIssueCopyDetails => '세부 정보 복사';
+
+  @override
+  String get lanSyncWorkspaceIssueCopied => '세부 정보를 복사했습니다';
+
+  @override
   String get lanSyncWorkspaceStatusOff => '꺼짐';
 
   @override

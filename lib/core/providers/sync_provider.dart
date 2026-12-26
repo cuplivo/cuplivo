@@ -1361,7 +1361,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final peer = peers.where((p) => p.deviceId == deviceId).firstOrNull;
     if (peer == null) return null;
     // No busy mark is written here: the engine publishes the round's first
-    // beat (`connecting`) synchronously inside `syncWithPeer`, and
+    // beat (`preparing`) synchronously inside `syncWithPeer`, and
     // [busyDeviceIds] reads that map. A round that never reaches the engine has
     // proved nothing, and a mark this provider wrote would be one more thing to
     // clear in a `finally`.
@@ -2004,7 +2004,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// A progress beat of a running session, in either role.
   ///
-  /// Any beat past the dial means the peer answered — `exchanging` is published
+  /// The engine records an answer independently of phase. `exchanging` is published
   /// only once both hello manifests are in hand, and the answering side starts
   /// at `receiving` with the caller's plan — so it is online evidence of
   /// the strongest kind: bytes are flowing right now. This is what keeps a
@@ -2017,7 +2017,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       for (final entry in progress.entries) {
         // Retire both callbacks before this session can publish evidence.
         _probes.remove(entry.key)?.close();
-        if (entry.value.phase == SyncSessionPhase.connecting) continue;
+        if (!entry.value.peerAnswered) continue;
         onlineDeviceIds.add(entry.key);
         _sessionEvidence.add(entry.key);
         _probeMisses.remove(entry.key);

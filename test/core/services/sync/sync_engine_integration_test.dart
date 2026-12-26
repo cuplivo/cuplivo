@@ -9262,6 +9262,7 @@ void main() {
     await _seedConversation(a, id: 'conv-a', contents: ['hello from a']);
 
     final seen = <SyncSessionPhase>[];
+    final answers = <bool>[];
     late final SyncEngine engine;
     engine = SyncEngine(
       identity: a.identity,
@@ -9270,16 +9271,24 @@ void main() {
       transport: _tunnel,
       onStateChanged: () {
         final progress = engine.sessionProgress[b.identity.deviceId];
-        if (progress != null) seen.add(progress.phase);
+        if (progress != null) {
+          seen.add(progress.phase);
+          answers.add(progress.peerAnswered);
+        }
       },
     );
 
     final report = await engine.syncWithPeer(await a.peer(b));
 
     expect(report.success, isTrue);
+    final exchange = seen.indexOf(SyncSessionPhase.exchanging);
+    expect(exchange, greaterThan(0));
+    expect(answers.take(exchange), everyElement(isFalse));
+    expect(answers.skip(exchange), everyElement(isTrue));
     expect(
       seen,
       containsAllInOrder([
+        SyncSessionPhase.preparing,
         SyncSessionPhase.connecting,
         SyncSessionPhase.exchanging,
         SyncSessionPhase.sending,

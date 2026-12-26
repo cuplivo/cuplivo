@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/sync_provider.dart';
-import '../../../core/services/sync/sync_engine.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/animated_progress_bar.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -126,7 +125,7 @@ class SyncSidebarEntrySlot extends StatelessWidget {
           deviceName: peer.displayName,
           phaseLabel: syncEntryPhaseLabel(l10n, progress),
           startedAt: progress.startedAt,
-          fraction: _fractionOf(progress),
+          fraction: progress.fraction,
         ),
         onAction: () => provider.cancelSync(peer.deviceId),
       );
@@ -158,11 +157,6 @@ class SyncSidebarEntrySlot extends StatelessWidget {
       ),
       onAction: () => provider.syncAllNow(),
     );
-  }
-
-  static double? _fractionOf(SyncSessionProgress progress) {
-    if (progress.total <= 0) return null;
-    return (progress.done / progress.total).clamp(0.0, 1.0);
   }
 }
 

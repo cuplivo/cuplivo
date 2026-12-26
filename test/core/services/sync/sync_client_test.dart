@@ -307,8 +307,8 @@ void main() {
     test('ping deadline includes the lazy tunnel dial', () async {
       final dial = Completer<ConnectionTask<Socket>>();
       final client = HttpClient()
-        ..findProxy = (_) =>
-            'DIRECT'..connectionFactory = (_, _, _) => dial.future;
+        ..findProxy = ((_) => 'DIRECT')
+        ..connectionFactory = (_, _, _) => dial.future;
       final session = SyncClientSession(
         client,
         'http://tailcat',

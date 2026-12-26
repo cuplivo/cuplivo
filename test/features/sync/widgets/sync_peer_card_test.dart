@@ -68,6 +68,10 @@ class _CardProvider extends SyncProvider {
 
   SyncSessionProgress? progress;
   bool checking = false;
+  bool? paired;
+
+  @override
+  bool? pairingConfirmed(String deviceId) => paired;
 
   @override
   bool checkingPresence(String deviceId) => checking;
@@ -264,6 +268,26 @@ void main() {
     );
     expect(find.text(l10n.lanSyncReportTimeout), findsNothing);
     expect(find.text(l10n.remoteSyncPhaseConnecting), findsOneWidget);
+  });
+
+  testWidgets('reachable peer can still need pairing', (tester) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.onlineDeviceIds.add(testDeviceId(21));
+    provider.paired = false;
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: _peer()))));
+    expect(find.byTooltip(l10n.lanSyncOnline), findsOneWidget);
+    expect(find.text(l10n.lanSyncPairAgain), findsOneWidget);
+    expect(find.text(l10n.lanSyncRefusedNotPaired), findsOneWidget);
+
+    provider.paired = true;
+    final peer = _peer(
+      lastReport: const SyncPeerReport(
+        success: false,
+        refusal: SyncRefusalReason.notPaired,
+      ),
+    );
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: peer))));
+    expect(find.text(l10n.lanSyncPairAgain), findsNothing);
   });
 
   testWidgets('a grey dot never says the last sync connected', (tester) async {

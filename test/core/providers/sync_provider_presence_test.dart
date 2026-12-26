@@ -233,12 +233,18 @@ void main() {
   });
 
   test('a 401 is an answer: the peer is there, the pairing is gone', () async {
-    // `not_paired` comes *from* the peer, which is the strongest proof it is
-    // online; the next session's refusal is what asks the user to pair again.
+    // Reachability and permission to sync have separate answers.
     server.onRequest = LoopbackPeerServer.jsonError(401, 'not_paired');
     await harness.provider.refreshPresence();
 
     expect(harness.provider.isPeerOnline(peer.deviceId), isTrue);
+    expect(harness.provider.pairingConfirmed(peer.deviceId), isFalse);
+    server.onRequest = LoopbackPeerServer.jsonError(503, 'ping_busy');
+    await harness.provider.refreshPresence();
+    expect(harness.provider.pairingConfirmed(peer.deviceId), isFalse);
+    server.onRequest = null;
+    await harness.provider.refreshPresence();
+    expect(harness.provider.pairingConfirmed(peer.deviceId), isTrue);
   });
 
   test('two misses in a row darken the dot; one miss does not', () async {

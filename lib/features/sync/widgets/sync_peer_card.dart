@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/sync_provider.dart';
+import '../../../core/services/sync/sync_models.dart';
 import '../../../core/services/sync/sync_store.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
@@ -40,7 +41,11 @@ class SyncPeerCard extends StatelessWidget {
     final busy = progress != null;
     final pending =
         !online && (busy || provider.checkingPresence(peer.deviceId));
-    final report = busy ? null : peer.lastReport;
+    final paired = provider.pairingConfirmed(peer.deviceId);
+    final staleRefusal =
+        paired == true &&
+        peer.lastReport?.refusal == SyncRefusalReason.notPaired;
+    final report = busy || staleRefusal ? null : peer.lastReport;
     // The live path the presence probe measured, or null while no probe has
     // answered yet — a stale stored figure would age into a lie, so nothing is
     // drawn until the probe has a current answer.
@@ -156,7 +161,13 @@ class SyncPeerCard extends StatelessWidget {
               ],
             ),
           ],
-          if (report != null && syncReportHasRow(report)) ...[
+          if (!busy && paired == false) ...[
+            const SizedBox(height: 8),
+            SyncRefusalBanner(
+              reason: SyncRefusalReason.notPaired,
+              onPairAgain: () => showTailcatEnterCodeDialog(context),
+            ),
+          ] else if (report != null && syncReportHasRow(report)) ...[
             const SizedBox(height: 8),
             SyncReportBreakdown(
               report: report,

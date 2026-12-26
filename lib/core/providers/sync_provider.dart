@@ -462,7 +462,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// which is how a device that was being *dialled* showed an idle card and a
   /// "Sync now" button while its own session was running. A peer whose session
   /// has published no beat yet is not in the map, and that is correct: the
-  /// engine publishes `connecting` synchronously before its first await.
+  /// engine publishes `preparing` synchronously before its first await.
   Set<String> get busyDeviceIds =>
       _engine?.sessionProgress.keys.toSet() ?? const <String>{};
 
@@ -498,6 +498,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Timer? _presenceTimer;
   final _probes = <String, _PeerProbe>{};
+  final _pathProbes = <String, Future<void>>{};
   int _peerRead = 0;
 
   /// Successful automatic-round arrivals, for the app-level announcer. The
@@ -1128,8 +1129,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// the caller is a dialog that has to close. Failures report themselves on the
   /// peer's card.
   void _kickInitialSync(SyncPeerRecord peer) {
-    // A pairing is also the first moment a path can be measured.
-    unawaited(refreshPresence());
+    // The session itself proves reachability. Avoid opening a second
+    // connection for a heartbeat that the first progress frame would retire.
     // Fire-and-forget, and it reports its own failures on the card. An
     // exception escaping here would surface as an unhandled async error
     // attributed to whatever ran next.
@@ -1374,6 +1375,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
     try {
       final measured = peerPath(peer.deviceId);
+      // A cold path can be measured while the local manifest is built.
+      // Only hello establishes reachability for this round.
+      if (measured == null) unawaited(_measurePath(engine, peer));
       final report = await engine.syncWithPeer(
         peer,
         path: measured == null
@@ -1536,7 +1540,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       // Join only the measurement that is already running. A slow relay
       // lookup must never suppress the next heartbeat, even for this peer.
       pending.add(probe.ping ??= _refreshPing(engine, peer, probe));
-      pending.add(probe.path ??= _refreshPath(engine, peer, probe));
+      pending.add(_measurePath(engine, peer));
     }
     _notify();
     await Future.wait(pending);
@@ -1549,6 +1553,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _forgetPresence(String id) {
     _probes.remove(id)?.close();
+    _pathProbes.remove(id);
     onlineDeviceIds.remove(id);
     _probeMisses.remove(id);
     _sessionEvidence.remove(id);
@@ -1565,21 +1570,27 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final verdict = await _pingPeer(engine, peer, probe);
     probe.ping = null;
     if (_probes[id] != probe || _engine != engine) return;
+    if (verdict == _PingVerdict.answered || verdict == _PingVerdict.unpaired) {
+      probe.paired = verdict == _PingVerdict.answered;
+    }
     _filePing(id, verdict);
     _notify();
   }
 
-  Future<void> _refreshPath(
-    SyncEngine engine,
-    SyncPeerRecord peer,
-    _PeerProbe probe,
-  ) async {
+  Future<void> _measurePath(SyncEngine engine, SyncPeerRecord peer) {
     final id = peer.deviceId;
-    final path = await _probePeerPath(engine, peer);
-    probe.path = null;
-    if (_probes[id] != probe || _engine != engine) return;
-    if (path != null) _peerPaths[id] = path;
-    _notify();
+    return _pathProbes.putIfAbsent(id, () {
+      final measurement = _probePeerPath(engine, peer);
+      late final Future<void> pending;
+      pending = measurement.then((path) {
+        if (_pathProbes[id] != pending) return;
+        _pathProbes.remove(id);
+        if (_engine != engine) return;
+        if (path != null) _peerPaths[id] = path;
+        _notify();
+      });
+      return pending;
+    });
   }
 
   /// The authenticated ping. It is the only measurement that proves the pairing
@@ -1600,11 +1611,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           // The listener said "not now": its load, not the peer's reachability.
           return _PingVerdict.noVerdict;
         case 'not_paired':
-          // A 401 came *from* the peer: it is there, it just does not
-          // recognise this pairing any more. That is the strongest kind of
-          // "online", and the next session's `not_paired` refusal is what
-          // asks the user to pair again.
-          return _PingVerdict.answered;
+          return _PingVerdict.unpaired;
         default:
           return _PingVerdict.miss;
       }
@@ -1643,6 +1650,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _filePing(String deviceId, _PingVerdict verdict) {
     switch (verdict) {
+      case _PingVerdict.unpaired:
       case _PingVerdict.answered:
         onlineDeviceIds.add(deviceId);
         _probeMisses.remove(deviceId);
@@ -1680,6 +1688,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       probe.close();
     }
     _probes.clear();
+    _pathProbes.clear();
     onlineDeviceIds.clear();
     _probeMisses.clear();
     _sessionEvidence.clear();
@@ -1705,6 +1714,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     return path;
   }
+
+  /// Null until this pairing has an explicit answer. A busy listener or a
+  /// missing packet cannot confirm or revoke the pairing.
+  bool? pairingConfirmed(String deviceId) => _probes[deviceId]?.paired;
 
   bool checkingPresence(String deviceId) =>
       _probes[deviceId]?.ping != null &&
@@ -2015,7 +2028,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final progress = _engine?.sessionProgress;
     if (progress != null) {
       for (final entry in progress.entries) {
-        // Retire both callbacks before this session can publish evidence.
+        // A late heartbeat cannot override hello. Path readings are independent.
         _probes.remove(entry.key)?.close();
         if (!entry.value.peerAnswered) continue;
         onlineDeviceIds.add(entry.key);
@@ -2110,9 +2123,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 /// Owned by one pairing until a session, pause or unpair retires it.
 /// Keep the HTTP connection warm between foreground heartbeats.
 class _PeerProbe {
+  bool? paired;
   SyncClientSession? client;
   Future<void>? ping;
-  Future<void>? path;
 
   void close() {
     client?.close();
@@ -2120,12 +2133,13 @@ class _PeerProbe {
   }
 }
 
-/// The authenticated ping's answer, in the three shapes that matter: an answer,
-/// a refusal that is not a verdict, and silence.
+/// Reachability and pairing evidence from an authenticated ping.
 enum _PingVerdict {
-  /// The peer answered: reachable and still paired (or answered a 401, which
-  /// proves it is there but no longer holds this pairing).
+  /// Reachable and still paired.
   answered,
+
+  /// Reachable, but the peer rejected this pairing.
+  unpaired,
 
   /// The listener said "not now" (`ping_busy`): its load, not the peer.
   noVerdict,

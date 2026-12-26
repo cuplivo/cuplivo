@@ -30,7 +30,7 @@ enum SyncSessionPhase {
   /// Hello: exchanging manifests and planning.
   exchanging,
 
-  /// Reading this device's side: the plan is fixed, the pages are being packed.
+  /// Reading the local manifest or packing the pages selected by the plan.
   /// Distinct from [exchanging] because that is a network round trip and this is
   /// local work over the whole library — the two used to share one label, which
   /// made the heaviest stretch of a session look like a stalled comparison.
@@ -59,6 +59,7 @@ class SyncSessionProgress {
     this.bytes = 0,
     this.startedAt,
     this.cancelling = false,
+    this.peerAnswered = false,
   });
 
   final SyncSessionPhase phase;
@@ -89,6 +90,12 @@ class SyncSessionProgress {
   /// surface can still say what was happening; the cancel control goes away and
   /// the line says "cancelling" until this entry disappears.
   final bool cancelling;
+
+  /// Preparing a manifest locally proves nothing about the remote device.
+  /// The same phase after hello already has an authenticated answer.
+  final bool peerAnswered;
+
+  double? get fraction => total <= 0 ? null : (done / total).clamp(0.0, 1.0);
 }
 
 /// Outcome of one session, for the peer card and the sync report.
@@ -490,6 +497,9 @@ class SyncEngine implements SyncServerHandler {
       bytes: bytes,
       startedAt: sessionProgress[deviceId]?.startedAt ?? owner.startedAt,
       cancelling: owner.progressCancelling,
+      peerAnswered:
+          owner is _ResponderSession ||
+          (owner is _InitiatorRound && owner.answered),
     );
     (onProgressChanged ?? onStateChanged)();
   }
@@ -957,10 +967,7 @@ class SyncEngine implements SyncServerHandler {
       }
     });
     try {
-      // The dial and the hello in flight are one opaque beat from the outside
-      // and it is the one that can hang; the phase is what tells the user a
-      // connection is being attempted rather than a comparison.
-      _setProgress(round, peer.deviceId, SyncSessionPhase.connecting);
+      _setProgress(round, peer.deviceId, SyncSessionPhase.preparing);
       final report = await _syncWithPeerAt(peer, round: round);
       // A report means the session reached its end: the user's stop either
       // arrived before that (the body returned null) or too late to change what
@@ -1289,6 +1296,8 @@ class SyncEngine implements SyncServerHandler {
       final previous = opened.previous;
       final myEpoch = opened.epoch;
       if (round.cancelled) return null;
+      // HttpClient opens the tunnel lazily, when hello is sent.
+      _setProgress(round, peer.deviceId, SyncSessionPhase.connecting);
       final SyncHelloOutcome hello;
       try {
         hello = await session.hello(

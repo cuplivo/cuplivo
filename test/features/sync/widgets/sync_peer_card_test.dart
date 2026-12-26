@@ -67,6 +67,11 @@ class _CardProvider extends SyncProvider {
   });
 
   SyncSessionProgress? progress;
+  bool checking = false;
+
+  @override
+  bool checkingPresence(String deviceId) => checking;
+
   final Map<String, SyncPeerPath> paths = {};
   PresenceSource presence = PresenceSource.unknown;
   final List<String> syncNowRequests = [];
@@ -230,6 +235,35 @@ void main() {
             'name to nothing; the name is the only identifier the row has',
       );
     }
+  });
+
+  testWidgets('first ping and dial do not announce offline', (tester) async {
+    final (:provider, :app, :l10n) = await _harness(tester);
+    provider.checking = true;
+    final peer = _peer(
+      lastReport: const SyncPeerReport(
+        success: false,
+        failure: SyncFailureReason.timeout,
+      ),
+    );
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: peer))));
+    expect(find.byTooltip(l10n.lanSyncEntryConnecting), findsOneWidget);
+    expect(
+      find.textContaining(l10n.lanSyncTemporarilyUnreachable),
+      findsNothing,
+    );
+    expect(find.text(l10n.lanSyncReportTimeout), findsOneWidget);
+
+    provider.checking = false;
+    provider.progress = const SyncSessionProgress(SyncSessionPhase.connecting);
+    await tester.pumpWidget(app(Scaffold(body: SyncPeerCard(peer: peer))));
+    expect(find.byTooltip(l10n.lanSyncOffline), findsNothing);
+    expect(
+      find.textContaining(l10n.lanSyncTemporarilyUnreachable),
+      findsNothing,
+    );
+    expect(find.text(l10n.lanSyncReportTimeout), findsNothing);
+    expect(find.text(l10n.remoteSyncPhaseConnecting), findsOneWidget);
   });
 
   testWidgets('a grey dot never says the last sync connected', (tester) async {

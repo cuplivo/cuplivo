@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/sync_provider.dart';
-import '../../../core/services/sync/sync_engine.dart';
 import '../../../core/services/sync/sync_store.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
@@ -36,10 +35,12 @@ class SyncPeerCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final provider = context.watch<SyncProvider>();
-    final busy = provider.busyDeviceIds.contains(peer.deviceId);
     final online = provider.isPeerOnline(peer.deviceId);
     final progress = provider.progressFor(peer.deviceId);
-    final report = peer.lastReport;
+    final busy = progress != null;
+    final pending =
+        !online && (busy || provider.checkingPresence(peer.deviceId));
+    final report = busy ? null : peer.lastReport;
     // The live path the presence probe measured, or null while no probe has
     // answered yet — a stale stored figure would age into a lie, so nothing is
     // drawn until the probe has a current answer.
@@ -55,6 +56,13 @@ class SyncPeerCard extends StatelessWidget {
               _PlatformBadge(
                 icon: syncPlatformIcon(peer.platform),
                 online: online,
+                pendingLabel: pending
+                    ? progress?.cancelling == true
+                          ? l10n.lanSyncCancelling
+                          : progress == null
+                          ? l10n.lanSyncEntryConnecting
+                          : syncEntryPhaseLabel(l10n, progress)
+                    : null,
                 presence: provider.peerPresenceSource(peer.deviceId),
               ),
               const SizedBox(width: 10),
@@ -73,7 +81,7 @@ class SyncPeerCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    _PeerSubtitle(peer: peer, online: online),
+                    _PeerSubtitle(peer: peer, unreachable: !online && !pending),
                   ],
                 ),
               ),
@@ -102,24 +110,16 @@ class SyncPeerCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: _SessionProgress(
-                label: progress?.cancelling == true
+                label: progress.cancelling
                     ? l10n.lanSyncCancelling
-                    : syncPhaseLabel(
-                        l10n,
-                        progress ??
-                            const SyncSessionProgress(
-                              SyncSessionPhase.connecting,
-                            ),
-                      ),
-                fraction: _progressFraction(progress),
-                startedAt: progress?.cancelling == true
-                    ? null
-                    : progress?.startedAt,
+                    : syncPhaseLabel(l10n, progress),
+                fraction: progress.fraction,
+                startedAt: progress.cancelling ? null : progress.startedAt,
                 // Stops this session, in whichever role it runs: an initiating
                 // round keeps what the peer confirmed; an answered one finishes
                 // its in-flight beat and the peer is told it was cancelled.
                 // While cancelling there is nothing left to press.
-                onCancel: progress?.cancelling == true
+                onCancel: progress.cancelling
                     ? null
                     : () => provider.cancelSync(peer.deviceId),
               ),
@@ -244,13 +244,12 @@ class _PeerPathChip extends StatelessWidget {
 /// The note is a suffix rather than a second line because it is the weakest
 /// statement on the card: a peer being away is routine, and a sentence of its
 /// own would make the card look broken for a laptop that is simply asleep. It
-/// shows whenever the peer is not known to be online, which includes the first
-/// seconds after a launch, before any probe has answered.
+/// stays hidden while the first ping or a live session is pending.
 class _PeerSubtitle extends StatelessWidget {
-  const _PeerSubtitle({required this.peer, required this.online});
+  const _PeerSubtitle({required this.peer, required this.unreachable});
 
   final SyncPeerRecord peer;
-  final bool online;
+  final bool unreachable;
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +263,7 @@ class _PeerSubtitle extends StatelessWidget {
                 '${syncPlatformLabel(l10n, peer.platform)} · '
                 '${syncLastSyncedLabel(l10n, peer.lastSyncedAt)}',
           ),
-          if (!online)
+          if (unreachable)
             TextSpan(
               text: ' · ${l10n.lanSyncTemporarilyUnreachable}',
               style: TextStyle(color: cs.onSurface.withValues(alpha: 0.38)),
@@ -297,28 +296,34 @@ class _PlatformBadge extends StatelessWidget {
     required this.icon,
     required this.online,
     required this.presence,
+    required this.pendingLabel,
   });
 
   final IconData icon;
   final bool online;
   final PresenceSource presence;
+  final String? pendingLabel;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final colors = context.appColors;
-    final label = switch (presence) {
-      // The *state* comes from the same flag that paints the dot, always: a
-      // session can answer ("the last sync connected") or find silence ("the
-      // last sync could not connect"), and a label chosen from the source alone
-      // is what once put "Online — the last sync connected" in the tooltip of a
-      // grey dot.
-      PresenceSource.session =>
-        online ? l10n.lanSyncOnlineFromSession : l10n.lanSyncOfflineFromSession,
-      PresenceSource.probe || PresenceSource.unknown =>
-        online ? l10n.lanSyncOnline : l10n.lanSyncOffline,
-    };
+    final label =
+        pendingLabel ??
+        switch (presence) {
+          // The *state* comes from the same flag that paints the dot, always: a
+          // session can answer ("the last sync connected") or find silence ("the
+          // last sync could not connect"), and a label chosen from the source alone
+          // is what once put "Online — the last sync connected" in the tooltip of a
+          // grey dot.
+          PresenceSource.session =>
+            online
+                ? l10n.lanSyncOnlineFromSession
+                : l10n.lanSyncOfflineFromSession,
+          PresenceSource.probe || PresenceSource.unknown =>
+            online ? l10n.lanSyncOnline : l10n.lanSyncOffline,
+        };
     return Tooltip(
       message: label,
       child: Semantics(
@@ -351,6 +356,8 @@ class _PlatformBadge extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: online
                         ? colors.success
+                        : pendingLabel != null
+                        ? cs.primary
                         : cs.onSurface.withValues(alpha: 0.3),
                     shape: BoxShape.circle,
                     border: Border.all(color: colors.surfaceCard, width: 2),
@@ -473,7 +480,7 @@ class _SessionProgressState extends State<_SessionProgress> {
             Expanded(
               child: Text(
                 _line(),
-                maxLines: 1,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
@@ -502,14 +509,6 @@ class _SessionProgressState extends State<_SessionProgress> {
       ],
     );
   }
-}
-
-/// How far a beat has got, for the bar. Null while the phase has nothing to
-/// count: a determinate bar with no denominator would be a lie the user can see
-/// move backwards when the next page lands.
-double? _progressFraction(SyncSessionProgress? progress) {
-  if (progress == null || progress.total <= 0) return null;
-  return (progress.done / progress.total).clamp(0.0, 1.0);
 }
 
 /// Rename the device, or unpair it. Both are the rare, deliberate actions, so

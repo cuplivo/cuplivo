@@ -719,6 +719,7 @@ class SyncEngine implements SyncServerHandler {
       round.cancel();
     }
     for (final session in _sessions.values) {
+      session.closeReverse();
       _closeSessionLog(session, _cancelledReport());
     }
     _initiatorRounds.clear();
@@ -1154,6 +1155,7 @@ class SyncEngine implements SyncServerHandler {
   }) {
     if (session.ended) return null;
     session.ended = true;
+    session.closeReverse();
     final report = cancelled
         ? _report(
             cancelled: true,
@@ -2465,6 +2467,7 @@ class SyncEngine implements SyncServerHandler {
     // not go. Everything above it is planning; everything below it is that
     // plan being promised to the peer.
     admission.check();
+    _sessions[initiatorHello.deviceId]?.closeReverse();
     _sessions[initiatorHello.deviceId] = session;
     // This session now owns the peer's progress entry: the round it superseded
     // may still be unwinding, and its exit must not take this entry with it.
@@ -2606,25 +2609,15 @@ class SyncEngine implements SyncServerHandler {
       ...neededPluginDirs,
       ...adoptions.wanted,
     ], session.checkpoint.pendingBlobs.values);
-    // One reverse connection for the whole beat: the blobs the pushed rows
-    // reference and the workspace files the push advertised both have to come
-    // back over the initiator's own listener, and a peer that cannot be dialed
-    // back is one answer, not two failures to diagnose separately.
-    //
-    // Only opened when the beat has something to bring back. A page after the
-    // first carries no workspace work (`firstBeat` above) and often no assets
-    // at all, while opening the connection costs a tunnel dial plus a ping —
-    // a relay round trip per page for nothing.
+    // The write lane serializes pages. Share one reverse dial across them,
+    // including a failed dial: the forward connection can carry the pushes.
     final needsReverse =
         wanted.isNotEmpty ||
         (firstBeat &&
             batch.workspaceFiles.values.any((files) => files.isNotEmpty));
     final reverse = needsReverse
-        ? await _openReverseConnection(peerDeviceId)
+        ? await _reverseConnection(peerDeviceId, session)
         : null;
-    // This batch's per-conversation outcomes, declared outside the connection's
-    // lifetime: the acknowledgement below is built after it closes, and what
-    // this beat reports must not depend on when a socket went away.
     var outcomes = const <String, SyncSubtreeApplyOutcome>{};
     // The bytes are counted as the page arrives, before the apply: the apply is
     // the slow half of this beat, and a count that only moved afterwards would
@@ -2865,8 +2858,9 @@ class SyncEngine implements SyncServerHandler {
           session.fileReplacements.addAll(outcome.replacedUnlanded);
         }
       }
-    } finally {
-      reverse?.close();
+    } catch (_) {
+      session.closeReverse();
+      rethrow;
     }
     // The acknowledgement the initiator's checkpoint advance needs: which
     // conversations were accepted but not applied, whether the business
@@ -2910,31 +2904,30 @@ class SyncEngine implements SyncServerHandler {
     );
   }
 
-  /// Opens the connection back to the initiator through its tailcat address.
-  ///
-  /// One connection for the whole beat on purpose: the blobs the pushed rows
-  /// reference and the workspace files the push advertised are fetched in the
-  /// same stretch of time, and opening two tunnels to answer "is the peer
-  /// reachable?" would pay the same failure twice.
-  ///
-  /// The peer is pinged before it is used, because opening a session is lazy —
-  /// nothing crosses the tunnel until the first request — so a session object is
-  /// not evidence the peer is there. Returns null when it is not; the caller
-  /// then records what the peer owes it without the reverse transfer.
-  Future<SyncClientSession?> _openReverseConnection(String peerDeviceId) async {
+  /// Probe only once, on the first page that actually needs a pull.
+  /// A failed probe switches subsequent pages to the authenticated push
+  /// fallback until the next hello. No writes are retried.
+  Future<SyncClientSession?> _reverseConnection(
+    String peerDeviceId,
+    _ResponderSession session,
+  ) async {
+    if (session.reverseAttempted) return session.reverse;
+    session.reverseAttempted = true;
     final peer = await store.findPeer(peerDeviceId);
-    if (peer == null) return null;
-    SyncClientSession? opened;
+    if (peer == null || !identical(_sessions[peerDeviceId], session)) {
+      return null;
+    }
     try {
-      opened = client.openSession(peer);
+      final opened = client.openSession(peer);
+      session.reverse = opened;
       await opened.ping();
-      return opened;
+      return session.reverse;
     } catch (error) {
       debugPrint(
         'sync: dialling back $peerDeviceId failed: '
         '${redactSyncText('$error')}',
       );
-      opened?.close();
+      session.closeReverse();
       return null;
     }
   }
@@ -5926,6 +5919,7 @@ class SyncEngine implements SyncServerHandler {
   /// nobody behind it. Only the session that still owns the entry removes it —
   /// a newer session for the same peer may already have taken over.
   void _forgetSession(_ResponderSession session) {
+    session.closeReverse();
     final deviceId = session.initiatorHello.deviceId;
     if (identical(_sessions[deviceId], session)) {
       _sessions.remove(deviceId);
@@ -6088,6 +6082,14 @@ class _ResponderSession extends _ProgressOwner {
     this.peerReplaced = false,
     this.yielded = false,
   });
+
+  bool reverseAttempted = false;
+  SyncClientSession? reverse;
+
+  void closeReverse() {
+    reverse?.close();
+    reverse = null;
+  }
 
   final SyncHello initiatorHello;
   final List<SyncConvPlan> plan;

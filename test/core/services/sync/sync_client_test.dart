@@ -304,6 +304,26 @@ void main() {
   });
 
   group('session', () {
+    test('ping deadline includes the lazy tunnel dial', () async {
+      final dial = Completer<ConnectionTask<Socket>>();
+      final client = HttpClient()
+        ..findProxy = (_) =>
+            'DIRECT'..connectionFactory = (_, _, _) => dial.future;
+      final session = SyncClientSession(
+        client,
+        'http://tailcat',
+        deviceId: identity.deviceId,
+        token: peer.secret,
+        pingDeadline: Duration.zero,
+      );
+      try {
+        await expectLater(session.ping(), throwsA(isA<TimeoutException>()));
+      } finally {
+        session.close();
+        dial.completeError(const SocketException('closed'));
+      }
+    });
+
     test('every request carries the device and token headers', () async {
       responder.handler = (request) async => switch (request.path) {
         '/sync/ping' => (status: HttpStatus.noContent, body: null),

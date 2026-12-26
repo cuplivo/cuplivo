@@ -7104,6 +7104,29 @@ void main() {
 
   // ---- the blob a peer cannot fetch is pushed to it ----
 
+  test('two image pages share a single reverse dial', () async {
+    final (a, b) = await pair();
+    for (final id in ['first', 'second']) {
+      await _writeBlob(a, 'images/$id.png', id);
+      await _seedConversationWithImage(
+        a,
+        id: id,
+        uri: 'kelivo-file:///images/$id.png',
+      );
+    }
+    final address = (await b.peer(a)).address;
+    final before = _tunnel.dialedAddresses.length;
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+
+    expect(report.success, isTrue, reason: report.summary);
+    for (final id in ['first', 'second']) {
+      expect(await File('${b.dir.path}/images/$id.png').readAsString(), id);
+    }
+    expect(_tunnel.dialedAddresses.skip(before).where((a) => a == address), [
+      address,
+    ]);
+  });
+
   test(
     'a peer that cannot be dialled back has its image pushed to the responder',
     () async {

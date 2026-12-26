@@ -78,6 +78,7 @@ class LoopbackTailcatTransport implements SyncTransport {
   /// How long a probe waits before answering, for tests that need two
   /// measurements to overlap.
   Duration? probeDelay;
+  Future<void>? pathGate;
 
   /// Registers [address] as reachable at [port] on loopback.
   void register(String address, int port) => _ports[address] = port;
@@ -114,6 +115,7 @@ class LoopbackTailcatTransport implements SyncTransport {
   Future<SyncTunnelPath> probePath(String address) async {
     probeCount++;
     lastProbedAddress = address;
+    if (pathGate != null) await pathGate;
     final delay = probeDelay;
     if (delay != null) await Future<void>.delayed(delay);
     final error = probeError;

@@ -16,6 +16,7 @@
 // is covered by its own file: here the subject is what a tick does with a peer
 // that is already in the record.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Cuplivo/core/providers/sync_provider.dart';
@@ -80,6 +81,92 @@ void main() {
     expect(path.latencyMs, 12);
     expect(path.relayRegion, isNull);
     expect(harness.service.transport.lastProbedAddress, peer.address);
+  });
+
+  test('a stalled path does not delay or duplicate heartbeats', () async {
+    final gate = Completer<void>();
+    final transport = harness.service.transport;
+    transport.pathGate = gate.future;
+    final ports = <int>[];
+    server.onRequest = (request) async {
+      ports.add(request.connectionInfo!.remotePort);
+      request.response.statusCode = HttpStatus.noContent;
+      await request.response.close();
+    };
+    final provider = harness.provider;
+    final first = provider.refreshPresence();
+    expect(provider.checkingPresence(peer.deviceId), isTrue);
+    try {
+      await waitUntil(
+        () async => provider.isPeerOnline(peer.deviceId),
+        what: 'ping published before the blocked path',
+      );
+      expect(provider.peerPath(peer.deviceId), isNull);
+      final second = provider.refreshPresence();
+      await waitUntil(
+        () async => ports.length == 2,
+        what: 'next ping while the same path is pending',
+      );
+      expect(ports.toSet(), hasLength(1));
+      expect(transport.probeCount, 1);
+      gate.complete();
+      await second;
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+      await first;
+    }
+    expect(provider.peerPath(peer.deviceId), isNotNull);
+  });
+
+  test('a late path cannot restore an unpaired card', () async {
+    final gate = Completer<void>();
+    harness.service.transport.pathGate = gate.future;
+    final provider = harness.provider;
+    final pending = provider.refreshPresence();
+    try {
+      await waitUntil(
+        () async => provider.isPeerOnline(peer.deviceId),
+        what: 'ping answered while path is pending',
+      );
+      await provider.unpair(peer.deviceId);
+    } finally {
+      gate.complete();
+      await pending;
+    }
+    expect(provider.peerPath(peer.deviceId), isNull);
+    expect(provider.isPeerOnline(peer.deviceId), isFalse);
+  });
+
+  test('one slow peer does not hold back another card', () async {
+    final slow = await LoopbackPeerServer.start();
+    addTearDown(slow.close);
+    final other = testPeerRecord(
+      deviceId: testDeviceId(12),
+      address: testTailcatAddress('slow'),
+    );
+    await harness.seedPeer(other);
+    harness.service.reach(other.address, slow.port);
+    final gate = Completer<void>();
+    slow.onRequest = (request) async {
+      await gate.future;
+      request.response.statusCode = HttpStatus.noContent;
+      await request.response.close();
+    };
+    final provider = harness.provider;
+    final pending = provider.refreshPresence();
+    try {
+      await waitUntil(
+        () async =>
+            provider.isPeerOnline(peer.deviceId) &&
+            provider.peerPath(other.deviceId) != null,
+        what: 'fast card and slow peer path before delayed ping',
+      );
+      expect(provider.checkingPresence(other.deviceId), isTrue);
+    } finally {
+      gate.complete();
+      await pending;
+    }
+    expect(provider.isPeerOnline(other.deviceId), isTrue);
   });
 
   test('a relayed path is the chip, with the relay named', () async {

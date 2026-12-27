@@ -509,11 +509,9 @@ contradicts one of them is a bug, not a preference.
   pretending: a key file that cannot be removed, or an address that did not change, leaves the old
   capability live and is reported as a failure, not as a success with a stale listener still
   answering.
-- **The upgrade is breaking, and it is the only path (破坏性升级)**: the protocol is 16 and the hello
-  handler refuses any other value, so both ends move together — there is no compatibility layer and
-  no LAN fallback left that could half-work. An existing pairing does not survive: a LAN-era record
-  has no address, and the LAN QR is not a sync code, so pairing again is the upgrade step, not a
-  retry. Endpoint memories are gone with the transport that learned them.
+- **Protocol upgrade (协议升级)** Both devices need protocol 17. Existing tailcat pairings
+  retain their addresses and secrets. LAN-era records lack a tailcat address and require
+  pairing again. Earlier HTTP clients receive the protocol refusal at hello.
 
 ### Sync session (同步会话)
 
@@ -543,9 +541,15 @@ contradicts one of them is a bug, not a preference.
 - **N devices, pairwise sessions**: no hub. With A↔B↔C, C receives A's increments through B;
   deterministic idempotent merge makes multi-hop convergence safe. Checkpoints are stored per device
   pair.
-- **Session protocol (会话协议)**: a bounded six-beat run over plain HTTP inside the tailcat tunnel
-  (REST-style JSON bodies, binary endpoints for blobs and for workspace files): hello (protocol
-  version **16**, schema version, the initiator's clock reading, its data epoch, the deletions it has
+- **WebSocket session (会话协议)** One authenticated upgrade at `GET /sync/hello` inside
+  the tailcat tunnel carries the hello, push pages and final fetch. A binary message starts
+  with an operation byte (0 hello, 1 push, 2 fetch), a 32-bit sequence starting at zero
+  and a 16-bit status (zero for requests), in network byte order. The rest is a UTF-8 JSON
+  object. Each reply echoes the operation and sequence. Only one request may be outstanding.
+  A disconnect ends that session. The next round uses the acknowledged checkpoint.
+  Pairing, revocation, presence probes and streaming file transfers use independent HTTP
+  requests inside the same tunnel. Socket keepalives never determine the online dot.
+- **Exchange (数据交换)** The hello contains protocol version **17**, schema version, the initiator's clock reading, its data epoch, the deletions it has
   not seen confirmed, checkpoint summaries, and what each side could not apply last session) →
   negotiate (each side computes deltas) → delta exchange (conversation subtrees, entity rows,
   preference keys, the asset manifest for what each side is sending, and each side's file tables —
@@ -553,7 +557,7 @@ contradicts one of them is a bug, not a preference.
   deferred, including skill bodies that did not land,
   **with the workspace files this side planned and could not land, and with the blobs it planned and
   could not land**) → the files and blobs that answer that request, pushed over the connection the
-  initiator opened (`PUT /sync/wsfile`, `PUT /sync/blob/<hash>`; **each put is a beat**, because the
+  initiator opened (`PUT /sync/file`, `PUT /sync/blob/<hash>`; **each put is a beat**, because the
   upload phase between the push ack and the fetch is work on a live session and must not be swept as
   idle) → blob fetch (receiver pulls by contentHash, skipping hashes it already has; the responder
   pulls back by dialing the initiator's stored tailcat address, and the same reverse connection
@@ -581,7 +585,7 @@ contradicts one of them is a bug, not a preference.
   drawn as a tile and never turned into a ranking among candidates, because there is one address and
   the number describes the route to it, not a choice.
 - **A transfer is a sequence of pages (一次传输按页进行)**: one page is one JSON document, and the
-  receiver counts it after decompression, refusing 413 past `kSyncMaxBodyBytes`. A conversation is
+  receiver closes the socket if decompressed JSON exceeds `kSyncMaxBodyBytes`. A conversation is
   not the unit — a page is: the conversation row plus a run of messages and their parts, filled to
   `kSyncPageBytes` and *measured*, never guessed. A conversation larger than a page crosses in as
   many pages as it needs, so there is no single-conversation ceiling and nothing is left behind;

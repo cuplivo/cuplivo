@@ -222,11 +222,15 @@ class SyncServer {
   SyncServer({
     required this.store,
     required this.handler,
+    this.onDisconnect,
     Duration Function(String path)? deadlineFor,
   }) : _deadlineForOverride = deadlineFor;
 
   final SyncStore store;
   final SyncServerHandler handler;
+
+  /// The exact hello instance identifies the session whose socket closed.
+  final void Function(SyncHello hello)? onDisconnect;
 
   /// Test seam for the route budgets: a test that proves the recovery from a
   /// stalled request must not wait a real one out. Production leaves it null
@@ -427,8 +431,8 @@ class SyncServer {
   ///
   /// Classification is by *effect*, not by path: `POST /sync/wsfile` streams a
   /// file this device advertised (a read) while `PUT` on the same path lands one
-  /// (a write), and `GET /sync/hello` writes nothing even though every `POST`
-  /// there installs a session. A method a route does not serve still gets a row
+  /// (a write). WebSocket upgrades leave the HTTP loop before dispatch.
+  /// Each authenticated frame enters the same write queue. A method a route does not serve still gets a row
   /// — on the read lane, where it answers its 405 — so a wrong method can never
   /// queue on the lane it would have taken.
   ///

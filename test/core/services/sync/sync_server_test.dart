@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -242,15 +243,86 @@ void main() {
       expect(handler.hellos, isEmpty);
     });
 
+    Future<WebSocket> connect(
+      SyncServer server, {
+      String secret = peerSecret,
+    }) => WebSocket.connect(
+      'ws://127.0.0.1:${server.port}${SyncFrame.path}',
+      headers: {
+        SyncServer.deviceHeader: peerId,
+        SyncServer.tokenHeader: secret,
+      },
+    );
+
+    test('an old HTTP hello can only request an upgrade', () async {
+      final server = await startServer();
+      final response = await postJson(
+        client(),
+        server.port,
+        SyncFrame.path,
+        _helloBody()..['protocolVersion'] = 16,
+        authenticateRequest: true,
+      );
+      expect(response.statusCode, HttpStatus.conflict);
+      expect(
+        (await readJson(response))?['reason'],
+        SyncRefusalReason.protocolUnknown.wire,
+      );
+      expect(handler.hellos, isEmpty);
+    });
+
+    test('the listener authenticates before WebSocket upgrade', () async {
+      final server = await startServer();
+      await expectLater(
+        connect(server, secret: 'wrong'),
+        throwsA(
+          isA<WebSocketException>().having(
+            (e) => e.httpStatusCode,
+            'status',
+            HttpStatus.unauthorized,
+          ),
+        ),
+      );
+      expect(handler.hellos, isEmpty);
+    });
+
+    test('a repeated sequence cannot apply a second page', () async {
+      final server = await startServer();
+      final socket = await connect(server);
+      final frames = StreamIterator<dynamic>(socket);
+      addTearDown(frames.cancel);
+      socket.add(SyncFrame(SyncOperation.hello, 0, _helloBody()).encode());
+      expect(await frames.moveNext(), isTrue);
+      expect(SyncFrame.decode(frames.current).status, HttpStatus.ok);
+      final push = SyncFrame(
+        SyncOperation.push,
+        1,
+        const SyncDeltaBatch([]).toJson(),
+      ).encode();
+      socket.add(push);
+      expect(await frames.moveNext(), isTrue);
+      expect(SyncFrame.decode(frames.current).status, HttpStatus.ok);
+      expect(handler.pushes, 1);
+      socket.add(push);
+      expect(await frames.moveNext(), isFalse);
+      expect(handler.pushes, 1);
+    });
+
+    test('forgetting a pairing closes its upgraded socket', () async {
+      final server = await startServer();
+      final socket = await connect(server);
+      final frames = StreamIterator<dynamic>(socket);
+      addTearDown(frames.cancel);
+      socket.add(SyncFrame(SyncOperation.hello, 0, _helloBody()).encode());
+      expect(await frames.moveNext(), isTrue);
+      expect(handler.hellos, [peerId]);
+      server.forgetPeer(peerId);
+      expect(await frames.moveNext(), isFalse);
+    });
+
     test('a paired caller reaches the handler and gets a hello back', () async {
       final server = await startServer();
-      final socket = await WebSocket.connect(
-        'ws://127.0.0.1:${server.port}${SyncFrame.path}',
-        headers: {
-          SyncServer.deviceHeader: peerId,
-          SyncServer.tokenHeader: peerSecret,
-        },
-      );
+      final socket = await connect(server);
       final channel = SyncSocket(socket);
       addTearDown(channel.close);
       final reply = await channel.send(SyncOperation.hello, _helloBody());
@@ -475,7 +547,12 @@ class _RecordingHandler implements SyncServerHandler {
     String peerDeviceId,
     SyncDeltaBatch batch, {
     required SyncAdmission admission,
-  }) async => const SyncApplyAck(applied: 0);
+  }) async {
+    pushes++;
+    return const SyncApplyAck(applied: 0);
+  }
+
+  int pushes = 0;
 
   @override
   Future<File?> handleFetchBlob(

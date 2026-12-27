@@ -2670,6 +2670,24 @@ void main() {
     );
   });
 
+  test('disconnect releases the responder before the next session', () async {
+    final (a, b) = await pair();
+    final peer = await a.peer(b);
+    final session = a.engine.client.openSession(peer);
+    addTearDown(session.close);
+    final hello = await session.hello(a.hello());
+    expect(hello.hello, isNotNull);
+    expect(b.engine.hasResponderSession(a.identity.deviceId), isTrue);
+    session.close();
+    await _waitUntil(
+      () async => !b.engine.hasResponderSession(a.identity.deviceId),
+      what: 'the closed socket released its responder session',
+    );
+    expect(b.engine.sessionProgress, isEmpty);
+    final next = await a.engine.syncWithPeer(peer);
+    expect(next.success, isTrue, reason: next.summary);
+  });
+
   test('a request against a peer that stops answering times out', () async {
     // Trigger (a) of the review: a peer that completes the handshake and then
     // stalls must not leave the caller's await pending forever — the provider's

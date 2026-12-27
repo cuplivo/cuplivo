@@ -11,6 +11,7 @@ class _SessionChannel {
   final void Function(Future<void> Function()) enqueue;
   int _next = 0;
   SyncAdmission? _active;
+  SyncHello? _hello;
   Timer? _idle;
   bool _closed = false;
 
@@ -27,6 +28,10 @@ class _SessionChannel {
     _active?.lose();
     if (server._channels[peer] == this) server._channels.remove(peer);
     socket.close().ignore();
+    final hello = _hello;
+    if (hello != null && server._server != null) {
+      server.onDisconnect?.call(hello);
+    }
   }
 
   void _receive(dynamic data) {
@@ -92,9 +97,10 @@ class _SessionChannel {
     final handler = server.handler;
     switch (frame.operation) {
       case SyncOperation.hello:
+        final hello = _hello = SyncHello.fromJson(frame.body);
         final answer = await handler.handleHello(
           peer,
-          SyncHello.fromJson(frame.body),
+          hello,
           admission: admission,
         );
         if (answer is SyncHelloRefusal) {

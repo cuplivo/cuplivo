@@ -496,7 +496,26 @@ class SyncEngine implements SyncServerHandler {
   final void Function(SyncPeerRecord peer, SyncSessionReport report)?
   onResponderSession;
 
-  late final SyncServer server = SyncServer(store: store, handler: this);
+  late final SyncServer server = SyncServer(
+    store: store,
+    handler: this,
+    onDisconnect: _onDisconnect,
+  );
+
+  void _onDisconnect(SyncHello hello) {
+    final session = _sessions[hello.deviceId];
+    // A normal fetch already released its session. A late close must never
+    // release a replacement session, even if it has the same peer id.
+    if (session == null || !identical(session.initiatorHello, hello)) return;
+    session.cancelling = true;
+    _endSession(
+      hello.deviceId,
+      session,
+      cancelled: false,
+      summary: 'disconnected',
+    );
+  }
+
   late final SyncClient client = SyncClient(
     identity: identity,
     transport: transport,

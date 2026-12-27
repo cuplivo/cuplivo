@@ -389,6 +389,24 @@ void main() {
       expect(request.body, mine.toJson());
     });
 
+    test('an incompatible reply cannot start a session', () async {
+      responder.handler = (_) async => (
+        status: HttpStatus.ok,
+        body: _helloBody(deviceId: peer.deviceId, name: 'peer')
+          ..['protocolVersion'] = kSyncProtocolVersion + 1,
+      );
+      final session = newClient().openSession(peer);
+      addTearDown(session.close);
+      final outcome = await session.hello(
+        SyncHello.fromJson(
+          _helloBody(deviceId: identity.deviceId, name: 'this device'),
+        ),
+      );
+      expect(responder.requests, hasLength(1));
+      expect(outcome.refusal?.reason, SyncRefusalReason.protocolUnknown);
+      expect(outcome.hello, isNull);
+    });
+
     test('a hello refusal comes back as a refusal, not a failure', () async {
       responder.handler = (_) async => (
         status: HttpStatus.conflict,

@@ -54,7 +54,7 @@ class SyncHelloOutcome {
   const SyncHelloOutcome(this.hello, this.refusal);
 }
 
-/// HTTP client for sync over the tailcat tunnel, with the app-layer pairing
+/// WebSocket and HTTP client over the tailcat tunnel, with the app-layer pairing
 /// authentication.
 ///
 /// The tunnel authenticates and encrypts the peer; this client proves the
@@ -224,8 +224,7 @@ class SyncClient {
   static Future<Map<String, dynamic>?> _readJson(
     HttpClientResponse response,
   ) async {
-    // Every JSON answer this server writes is gzipped (a hello or a plan is
-    // large even when the session is small). `HttpClient` normally decodes that
+    // The pairing reply is gzipped. `HttpClient` normally decodes that
     // itself and leaves the `content-encoding: gzip` header in place, so the
     // header cannot decide this: asking `compressionState` is what distinguishes
     // "already decoded" from "a client that opted out of decoding".
@@ -382,7 +381,18 @@ class SyncClientSession {
         SyncHelloRefusal(SyncRefusalReason.notPaired, 'unauthenticated'),
       );
     }
-    return SyncHelloOutcome(SyncHello.fromJson(_checked(response)), null);
+    final hello = SyncHello.fromJson(_checked(response));
+    if (hello.protocolVersion != kSyncProtocolVersion) {
+      close();
+      return const SyncHelloOutcome(
+        null,
+        SyncHelloRefusal(
+          SyncRefusalReason.protocolUnknown,
+          'Update both devices.',
+        ),
+      );
+    }
+    return SyncHelloOutcome(hello, null);
   }
 
   Map<String, dynamic> _checked(SyncFrame reply) {

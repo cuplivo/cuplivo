@@ -243,7 +243,7 @@ void main() {
       expect((await send(again.url)).body, 'third');
     });
 
-    test('the same plugin keeps its address for the process', () async {
+    test('an address a page gave back is reused, not spent', () async {
       final folder = await plugin('cpl-one');
       final first = await publish(folder: folder, document: 'one');
       final host = first.url.host;
@@ -251,7 +251,31 @@ void main() {
 
       final again = await publish(folder: folder, document: 'two');
       addTearDown(again.release);
-      expect(again.url.host, host, reason: 'the id, not the page, owns it');
+      expect(
+        again.url.host,
+        host,
+        reason: 'the freed address went back to the pool',
+      );
+    });
+
+    test('pages and previews that come and go never exhaust the pool', () async {
+      // A creator draft is a fresh random id per preview: with an address held
+      // per id for the process, 253 previews would take every address and fail
+      // every plugin page until restart. Each release gives its address back.
+      for (var i = 0; i < 253; i++) {
+        final origin = await publish(
+          folder: await plugin('cpl-pool-$i'),
+          document: 'preview $i',
+        );
+        await origin.release();
+      }
+
+      final last = await publish(
+        folder: await plugin('cpl-pool-last'),
+        document: 'still serving',
+      );
+      addTearDown(last.release);
+      expect((await send(last.url)).body, 'still serving');
     });
 
     test('Apple gets one host and a port per plugin', () async {
@@ -659,6 +683,71 @@ void main() {
       final script = await send(origin.url.replace(path: '/main.js'));
       expect(script.status, HttpStatus.ok);
       expect(script.body, 'render();');
+    });
+  });
+
+  group('the page path', () {
+    test('a `./` spelling the manifest accepts is normalized', () async {
+      // `PluginManifest._isSafeRelativeFile` accepts `./ui/index.html` — it is a
+      // relative file — so a page that installs fine must also serve.
+      final manifest = PluginManifest.fromJson(<String, Object?>{
+        'schema': 1,
+        'id': 'cpl-dot',
+        'name': 'Dot',
+        'description': 'test',
+        'version': '1.0.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'ui': './ui/index.html',
+        'capabilities': <String>['panel'],
+      });
+      expect(manifest.ui, './ui/index.html');
+
+      final origin = await publish(
+        folder: await plugin('cpl-dot', <String, String>{
+          'ui/index.html': '<html></html>',
+        }),
+        document: 'composed',
+        page: manifest.ui,
+      );
+      addTearDown(origin.release);
+
+      expect(origin.url.path, '/ui/index.html');
+      expect((await send(origin.url)).body, 'composed');
+    });
+
+    test('an empty segment is dropped, like a client would drop it', () async {
+      final origin = await publish(
+        folder: await plugin('cpl-one'),
+        document: 'composed',
+        page: 'ui//index.html',
+      );
+      addTearDown(origin.release);
+      expect(origin.url.path, '/ui/index.html');
+    });
+
+    test('a page path that could leave the folder is a page error', () async {
+      final folder = await plugin('cpl-one');
+      for (final page in <String>[
+        '/ui/index.html',
+        '../ui/index.html',
+        'ui/../../index.html',
+        r'ui\index.html',
+        'C:ui.html',
+      ]) {
+        await expectLater(
+          origins.publish(folder: folder, document: 'x', page: page),
+          throwsA(
+            isA<PluginHostException>().having(
+              (error) => error.detail ?? '',
+              'detail',
+              contains('not a safe path'),
+            ),
+          ),
+          reason: page,
+        );
+      }
     });
   });
 

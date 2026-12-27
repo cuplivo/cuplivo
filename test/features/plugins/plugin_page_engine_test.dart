@@ -321,6 +321,52 @@ void main() {
       );
     });
 
+    test('a page dropped while its document loads gives its origin back', () async {
+      final folder = await Directory(
+        p.join(plugins.path, 'cpl-race'),
+      ).create(recursive: true);
+      final engine = PluginPageEngine(
+        key: const PluginRuntimeKey(pluginId: 'cpl-race'),
+      );
+      await engine.start();
+      final load = engine.loadDocument(
+        html: '<html><body>draft secret</body></html>',
+        folder: folder,
+        page: 'ui/index.html',
+      );
+      // The surface leaves while the document is still being served: the page is
+      // dropped, and the origin it just asked for must not outlive it. One turn
+      // gets `loadDocument` past its checks and into `origins.publish`, which
+      // awaits the folder and the bind.
+      await Future<void>.delayed(Duration.zero);
+      await engine.dispose();
+      await expectLater(
+        load,
+        throwsA(
+          isA<PluginHostException>().having(
+            (error) => error.toString(),
+            'message',
+            contains('the plugin page is gone'),
+          ),
+        ),
+      );
+
+      // The hold went with it: a page published now is a new origin under one
+      // holder, so releasing it closes it. A leaked hold would leave it at two
+      // holders and it would keep serving the draft.
+      final again = await PluginPageOrigins.current!.publish(
+        folder: folder,
+        document: '<html><body>second</body></html>',
+        page: 'ui/index.html',
+      );
+      await again.release();
+      expect(
+        again.hold,
+        throwsA(isA<PluginHostException>()),
+        reason: 'the dropped page gave its hold back',
+      );
+    });
+
     test(
       'no channel between two plugin pages: a page cannot navigate away',
       () async {

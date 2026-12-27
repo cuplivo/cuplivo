@@ -392,6 +392,18 @@ class PluginPageEngine implements PluginWebView {
       _load.failDocument(failure);
       throw failure;
     }
+    // The page can be released while `publish` awaits — a surface that left
+    // while its document was still loading is a supported state. `dispose()`
+    // found no origin to release then, and the `loadUrl` after it is a silent
+    // no-op on a disposed controller, so nothing else would ever give this
+    // origin back: its document would stay served for the rest of the process.
+    if (_disposed) {
+      await origin.release();
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page is gone',
+      );
+    }
     _origin = origin;
     final documentUrl = origin.url.toString();
     _documentUrl = documentUrl;
@@ -402,9 +414,14 @@ class PluginPageEngine implements PluginWebView {
       );
     } catch (error) {
       _documentUrl = null;
-      _origin = null;
-      // The page never loaded, so it must not keep its origin alive.
-      await origin.release();
+      // The page never loaded, so it must not keep its origin alive. `dispose`
+      // clears `_origin` before it releases, so anything else means this page
+      // still owns the hold — which keeps a double release from closing an
+      // origin another page of the same plugin is still using.
+      if (identical(_origin, origin)) {
+        _origin = null;
+        await origin.release();
+      }
       _load.failDocument(
         PluginHostException(
           PluginHostErrorCode.failed,

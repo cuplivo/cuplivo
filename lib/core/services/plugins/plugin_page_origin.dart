@@ -306,9 +306,9 @@ final class PluginPageOrigin {
 /// the pages that hold it.
 ///
 /// The instance is the process's: [start] creates it (or reuses the running
-/// one), [close] gives every listener back. A plugin id keeps its address for
-/// the process, so a page that closes and reopens is served from the same place
-/// instead of shuffling ports under whatever is still open.
+/// one), [close] gives every listener back. A plugin id keeps its address while
+/// its pages live; when the last one closes the address returns to the pool, so
+/// pages and draft previews that come and go cannot exhaust 127.0.0.0/8.
 final class PluginPageOrigins {
   PluginPageOrigins({
     required Directory pluginsRoot,
@@ -324,6 +324,11 @@ final class PluginPageOrigins {
 
   final Map<String, PluginPageOrigin> _origins = <String, PluginPageOrigin>{};
   final Map<String, InternetAddress> _addresses = <String, InternetAddress>{};
+
+  /// Host numbers a closed origin gave back, reused before a new one is taken.
+  /// Without this, a creator draft — a fresh random id per preview — would spend
+  /// one of the 253 addresses every time and exhaust them for the process.
+  final List<int> _freeHosts = <int>[];
 
   /// The next `127.0.0.<n>` to hand out. 127.0.0.1 stays with everything else
   /// that uses loopback.
@@ -415,11 +420,21 @@ final class PluginPageOrigins {
   ///
   /// The manifest already validates `ui` (`_isSafeRelativeFile`), but the
   /// origin is what turns it into a URL, so it re-checks rather than trusting
-  /// its caller. Empty segments are dropped, so `ui//x.html` is `/ui/x.html`.
+  /// its caller. It normalizes the two spellings the manifest accepts but a URL
+  /// should not carry — `./ui/index.html` and `ui//x.html` — while `..`, an
+  /// absolute path, a colon and a backslash stay refused.
   static List<String> _pageSegmentsOf(String page) {
+    if (page.startsWith('/') || page.contains('\\')) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page path is not a safe path: $page',
+      );
+    }
     final segments = <String>[];
     for (final segment in page.split('/')) {
-      if (segment.isEmpty) continue;
+      // `./ui/index.html` is a relative file the manifest validator accepts; the
+      // origin drops the `.` instead of refusing a page that installs fine.
+      if (segment.isEmpty || segment == '.') continue;
       if (!isSafePathSegment(segment)) {
         throw PluginHostException(
           PluginHostErrorCode.failed,
@@ -482,8 +497,13 @@ final class PluginPageOrigins {
     return origin;
   }
 
-  /// The address [id]'s origin is bound to, allocated once per id for the
-  /// process.
+  /// The address [id]'s origin is bound to, while that origin lives.
+  ///
+  /// A released address goes back to the pool: a creator draft gets a fresh
+  /// random id per preview, so holding an address for every id the process ever
+  /// served would exhaust 127.0.0.0/8 after 253 previews and fail every plugin
+  /// page until restart. An id that comes back after its pages are gone is a new
+  /// origin anyway, so it may get a different address.
   InternetAddress _addressFor(String id) {
     final existing = _addresses[id];
     if (existing != null) return existing;
@@ -492,27 +512,50 @@ final class PluginPageOrigins {
       case LoopbackHostPolicy.shared:
         address = InternetAddress.loopbackIPv4;
       case LoopbackHostPolicy.dedicated:
-        if (_nextHost > 254) {
-          throw const PluginHostException(
-            PluginHostErrorCode.failed,
-            'no free 127.0.0.0/8 address left for plugin pages',
-          );
-        }
-        address = InternetAddress('127.0.0.$_nextHost');
-        _nextHost++;
+        final host = _freeHosts.isNotEmpty
+            ? _freeHosts.removeLast()
+            : _takeHost();
+        address = InternetAddress('127.0.0.$host');
     }
     _addresses[id] = address;
     return address;
   }
 
+  /// The next never-used host number, or a page error when 127.0.0.2–254 are
+  /// all live at once (253 plugins on screen at the same time).
+  int _takeHost() {
+    if (_nextHost > 254) {
+      throw const PluginHostException(
+        PluginHostErrorCode.failed,
+        'no free 127.0.0.0/8 address left for plugin pages',
+      );
+    }
+    final host = _nextHost;
+    _nextHost++;
+    return host;
+  }
+
   void _forget(PluginPageOrigin origin) {
-    if (identical(_origins[origin.id], origin)) _origins.remove(origin.id);
+    // Only this publication can give back the id and its address: a stale
+    // callback for an id that already has a newer origin must not free the
+    // address that newer origin is bound to.
+    if (!identical(_origins[origin.id], origin)) return;
+    _origins.remove(origin.id);
+    final address = _addresses.remove(origin.id);
+    if (address == null || _policy != LoopbackHostPolicy.dedicated) return;
+    final host = int.tryParse(address.address.split('.').last);
+    if (host != null) _freeHosts.add(host);
   }
 
   /// Stops answering everywhere. Documents already loaded keep what they have.
   Future<void> dispose() async {
     final origins = _origins.values.toList(growable: false);
     _origins.clear();
+    // Nothing is left to hold an address, so a registry that is disposed and
+    // started again does not inherit one id's address or a nearly-spent pool.
+    _addresses.clear();
+    _freeHosts.clear();
+    _nextHost = 2;
     for (final origin in origins) {
       await origin._close();
     }

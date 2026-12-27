@@ -337,6 +337,61 @@ void main() {
     expect(() => PluginManifest.fromJson(noCapability), throwsFormatException);
   });
 
+  test('a path the page origin could not serve is refused at parse', () {
+    // The origin serves `ui` at that path and refuses a reserved DOS stem, a
+    // trailing dot or space, a colon and a `..` segment (isSafePathSegment). The
+    // parser uses the same predicate, so install time and publish time agree: a
+    // plugin the manifest accepts is one the origin can serve.
+    Map<String, dynamic> withPath({String? ui, String? entry, String? icon}) =>
+        <String, dynamic>{
+          'schema': 1,
+          'id': 'cpl-paths',
+          'name': 'Paths',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': entry ?? 'main.js',
+          if (icon != null) 'icon': icon,
+          'capabilities': <String>['panel'],
+          if (ui != null) 'ui': ui,
+        };
+
+    for (final ui in <String>[
+      'ui/aux.html',
+      'ui/con.html',
+      'ui/nul.html',
+      'ui /index.html',
+      'ui/index.html.',
+      'ui/../out.html',
+      '/ui/index.html',
+      r'ui\index.html',
+      'C:ui.html',
+    ]) {
+      expect(
+        () => PluginManifest.fromJson(withPath(ui: ui)),
+        throwsFormatException,
+        reason: ui,
+      );
+    }
+    // The entry and icon fields are paths into the same folder, so the same rule
+    // applies to them.
+    expect(
+      () => PluginManifest.fromJson(withPath(entry: 'aux.js')),
+      throwsFormatException,
+    );
+    expect(
+      () => PluginManifest.fromJson(withPath(icon: 'con.png')),
+      throwsFormatException,
+    );
+
+    // And the spellings a scaffolder or a browser writes still install: `.` is
+    // normalized by whoever serves the file, not a way out of the folder.
+    for (final ui in <String>['ui/index.html', './ui/index.html']) {
+      expect(PluginManifest.fromJson(withPath(ui: ui)).ui, ui);
+    }
+  });
+
   test('a page opens either in a panel or in a workspace, exactly one', () {
     Map<String, dynamic> withPage(List<String> capabilities) =>
         <String, dynamic>{

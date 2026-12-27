@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../utils/app_directories.dart';
+
 /// Capability names accepted in `plugin.json`.
 ///
 /// The set was frozen at 17 (round 4+5): the ten the prototype carried, plus
@@ -1044,12 +1046,20 @@ class PluginManifest {
     );
   }
 
+  /// Whether [value] is one relative file inside the plugin folder.
+  ///
+  /// Checked per segment with [isSafePathSegment], the same predicate the page
+  /// origin and the folder writers use, so a manifest the parser accepts is one
+  /// the origin can serve: `aux.html`, `con.html` or `ui /index.html` used to
+  /// pass here and then fail at publish time. `.` and empty segments are the two
+  /// spellings a client normalizes (`./ui/index.html`), not a way out.
   static bool _isSafeRelativeFile(String value) {
     if (value.isEmpty || value.startsWith('/') || value.startsWith('\\')) {
       return false;
     }
-    if (value.contains('..') || value.contains(':') || value.contains('\\')) {
-      return false;
+    for (final segment in value.split('/')) {
+      if (segment.isEmpty || segment == '.') continue;
+      if (!isSafePathSegment(segment)) return false;
     }
     return true;
   }

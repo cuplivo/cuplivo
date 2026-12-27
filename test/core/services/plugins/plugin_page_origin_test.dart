@@ -30,6 +30,12 @@ final class Answer {
 String authorityOf(PluginPageOrigin origin) =>
     '${origin.address.address}:${origin.port}';
 
+/// A loopback host as the 24-bit number the allocator hands out.
+int _hostNumber(String host) {
+  final octets = host.split('.').map(int.parse).toList(growable: false);
+  return (octets[1] << 16) | (octets[2] << 8) | octets[3];
+}
+
 Future<Answer> send(Uri url, {String method = 'GET'}) async {
   final client = HttpClient();
   try {
@@ -184,7 +190,13 @@ void main() {
 
       expect(first.url.scheme, 'http');
       expect(first.url.path, '/ui/index.html');
-      expect(RegExp(r'^127\.0\.0\.[0-9]+$').hasMatch(first.url.host), isTrue);
+      // The allocator is process-wide and only rises, so the exact octet is not
+      // this test's business — that it is a loopback host of its own is.
+      expect(
+        RegExp(r'^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$').hasMatch(first.url.host),
+        isTrue,
+      );
+      expect(_hostNumber(first.url.host), greaterThanOrEqualTo(2));
       expect(first.url.origin, isNot(second.url.origin));
       expect(first.port, isNot(0));
     });
@@ -243,31 +255,45 @@ void main() {
       expect((await send(again.url)).body, 'third');
     });
 
-    test('an address a page gave back is reused, not spent', () async {
-      final folder = await plugin('cpl-one');
-      final first = await publish(folder: folder, document: 'one');
-      final host = first.url.host;
-      await first.release();
-
-      final again = await publish(folder: folder, document: 'two');
-      addTearDown(again.release);
-      expect(
-        again.url.host,
-        host,
-        reason: 'the freed address went back to the pool',
+    test('a host one plugin gave back is never another plugin\'s', () async {
+      // Windows and Android key the cookie jar by host, and the shim is not a
+      // boundary: beta on alpha's host would read alpha's cookie. So a closed
+      // host is retired, never reused.
+      final alpha = await publish(
+        folder: await plugin('cpl-alpha'),
+        document: 'alpha',
       );
+      final alphaHost = alpha.url.host;
+      await alpha.release();
+
+      final beta = await publish(
+        folder: await plugin('cpl-beta'),
+        document: 'beta',
+      );
+      addTearDown(beta.release);
+      expect(beta.url.host, isNot(alphaHost), reason: 'one host, one jar');
     });
 
-    test('pages and previews that come and go never exhaust the pool', () async {
-      // A creator draft is a fresh random id per preview: with an address held
-      // per id for the process, 253 previews would take every address and fail
-      // every plugin page until restart. Each release gives its address back.
-      for (var i = 0; i < 253; i++) {
+    test('previews that come and go never exhaust 127.0.0.0/8', () async {
+      // A creator draft is a fresh random id per preview. The allocator walks
+      // the whole /8 and only rises, so 300 previews — past the old .254 cap —
+      // still leave addresses, and every preview had a host of its own.
+      final hosts = <String>[];
+      for (var i = 0; i < 300; i++) {
         final origin = await publish(
           folder: await plugin('cpl-pool-$i'),
           document: 'preview $i',
         );
+        hosts.add(origin.url.host);
         await origin.release();
+      }
+      expect(hosts.toSet(), hasLength(hosts.length), reason: 'all fresh');
+      for (var i = 1; i < hosts.length; i++) {
+        expect(
+          _hostNumber(hosts[i]),
+          _hostNumber(hosts[i - 1]) + 1,
+          reason: 'the allocator only rises',
+        );
       }
 
       final last = await publish(

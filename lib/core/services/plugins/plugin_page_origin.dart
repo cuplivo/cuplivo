@@ -307,8 +307,10 @@ final class PluginPageOrigin {
 ///
 /// The instance is the process's: [start] creates it (or reuses the running
 /// one), [close] gives every listener back. A plugin id keeps its address while
-/// its pages live; when the last one closes the address returns to the pool, so
-/// pages and draft previews that come and go cannot exhaust 127.0.0.0/8.
+/// its pages live, and an address is never handed to a *different* id in the
+/// same process: on Windows and Android the cookie jar is keyed by host, and the
+/// shim is not a boundary, so a shared host would be a shared jar. Ports may
+/// change; hosts are never reused.
 final class PluginPageOrigins {
   PluginPageOrigins({
     required Directory pluginsRoot,
@@ -323,16 +325,16 @@ final class PluginPageOrigins {
   final LoopbackHostPolicy _policy;
 
   final Map<String, PluginPageOrigin> _origins = <String, PluginPageOrigin>{};
-  final Map<String, InternetAddress> _addresses = <String, InternetAddress>{};
 
-  /// Host numbers a closed origin gave back, reused before a new one is taken.
-  /// Without this, a creator draft — a fresh random id per preview — would spend
-  /// one of the 253 addresses every time and exhaust them for the process.
-  final List<int> _freeHosts = <int>[];
-
-  /// The next `127.0.0.<n>` to hand out. 127.0.0.1 stays with everything else
-  /// that uses loopback.
-  int _nextHost = 2;
+  /// The next loopback host as a number in 127.0.0.0/8: `2` is 127.0.0.2 and
+  /// `0x010203` is 127.1.2.3.
+  ///
+  /// Process-wide and rising forever: a host a plugin page gave back is *not*
+  /// reused, because a different plugin id on the same host would share that
+  /// host's cookie jar. The range is 16.7M addresses, so the counter never
+  /// meaningfully runs out — a creator draft that previews a new random id each
+  /// time included.
+  static int _nextHost = 2;
 
   /// The app's registry, or null before the plugin layer starts it.
   static PluginPageOrigins? _current;
@@ -470,7 +472,7 @@ final class PluginPageOrigins {
     required String document,
     required List<String> page,
   }) async {
-    final address = _addressFor(id);
+    final address = _addressFor();
     final HttpServer server;
     try {
       // Loopback only, ephemeral port. On Windows and Android the address is
@@ -497,65 +499,53 @@ final class PluginPageOrigins {
     return origin;
   }
 
-  /// The address [id]'s origin is bound to, while that origin lives.
+  /// The address the next origin binds to.
   ///
-  /// A released address goes back to the pool: a creator draft gets a fresh
-  /// random id per preview, so holding an address for every id the process ever
-  /// served would exhaust 127.0.0.0/8 after 253 previews and fail every plugin
-  /// page until restart. An id that comes back after its pages are gone is a new
-  /// origin anyway, so it may get a different address.
-  InternetAddress _addressFor(String id) {
-    final existing = _addresses[id];
-    if (existing != null) return existing;
-    final InternetAddress address;
+  /// `shared` is Apple (one host, a port per plugin). `dedicated` takes a fresh
+  /// host every time: an origin that closes never gives its host back, because a
+  /// later plugin id on the same host would read that host's cookies.
+  InternetAddress _addressFor() {
     switch (_policy) {
       case LoopbackHostPolicy.shared:
-        address = InternetAddress.loopbackIPv4;
+        return InternetAddress.loopbackIPv4;
       case LoopbackHostPolicy.dedicated:
-        final host = _freeHosts.isNotEmpty
-            ? _freeHosts.removeLast()
-            : _takeHost();
-        address = InternetAddress('127.0.0.$host');
+        return _takeHost();
     }
-    _addresses[id] = address;
-    return address;
   }
 
-  /// The next never-used host number, or a page error when 127.0.0.2–254 are
-  /// all live at once (253 plugins on screen at the same time).
-  int _takeHost() {
-    if (_nextHost > 254) {
+  /// The next never-used loopback host, as `127.<(n>>16) & 0xff>…`.
+  ///
+  /// 127.0.0.1 is left to everything else that uses loopback, so the range
+  /// starts at 127.0.0.2 and walks the whole `127.0.0.0/8` — 16.7M pages — into
+  /// 127.255.255.254. Only a process that served more plugin pages than that in
+  /// one run can see this fail, and then the page says so instead of reusing a
+  /// host some other plugin still has cookies on.
+  InternetAddress _takeHost() {
+    const last = 0xFFFFFE;
+    if (_nextHost > last) {
       throw const PluginHostException(
         PluginHostErrorCode.failed,
-        'no free 127.0.0.0/8 address left for plugin pages',
+        'no free address left in 127.0.0.0/8 for plugin pages',
       );
     }
-    final host = _nextHost;
-    _nextHost++;
-    return host;
+    final host = _nextHost++;
+    return InternetAddress(
+      '127.${(host >> 16) & 0xFF}.${(host >> 8) & 0xFF}.${host & 0xFF}',
+    );
   }
 
   void _forget(PluginPageOrigin origin) {
-    // Only this publication can give back the id and its address: a stale
-    // callback for an id that already has a newer origin must not free the
-    // address that newer origin is bound to.
+    // Only this publication can stop answering for the id: a stale callback for
+    // an id that already has a newer origin must not remove that newer one.
+    // Its host is not offered again either — see [_takeHost].
     if (!identical(_origins[origin.id], origin)) return;
     _origins.remove(origin.id);
-    final address = _addresses.remove(origin.id);
-    if (address == null || _policy != LoopbackHostPolicy.dedicated) return;
-    final host = int.tryParse(address.address.split('.').last);
-    if (host != null) _freeHosts.add(host);
   }
 
   /// Stops answering everywhere. Documents already loaded keep what they have.
   Future<void> dispose() async {
     final origins = _origins.values.toList(growable: false);
     _origins.clear();
-    // Nothing is left to hold an address, so a registry that is disposed and
-    // started again does not inherit one id's address or a nearly-spent pool.
-    _addresses.clear();
-    _freeHosts.clear();
-    _nextHost = 2;
     for (final origin in origins) {
       await origin._close();
     }

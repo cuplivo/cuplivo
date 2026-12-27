@@ -8,6 +8,7 @@ import 'sync_identity.dart';
 import 'sync_limits.dart';
 import 'sync_models.dart';
 import 'sync_server.dart';
+import 'sync_socket.dart';
 import 'sync_store.dart';
 import 'sync_transport.dart';
 
@@ -332,69 +333,91 @@ class SyncClientSession {
     }
   }
 
+  SyncSocket? _socket;
+  bool _closed = false;
+
+  Future<SyncFrame> _connect(SyncHello mine) async {
+    final url = Uri.parse('$_baseUrl${SyncFrame.path}').replace(scheme: 'ws');
+    final socket = await WebSocket.connect(
+      url.toString(),
+      customClient: _client,
+      maxPayloadLength: SyncFrame.maxBytes,
+      headers: {
+        SyncServer.deviceHeader: _deviceId,
+        SyncServer.tokenHeader: _token,
+      },
+    );
+    if (_closed) {
+      socket.close().ignore();
+      throw const SocketException('sync cancelled');
+    }
+    final channel = _socket = SyncSocket(socket);
+    return channel.send(SyncOperation.hello, mine.toJson());
+  }
+
   Future<SyncHelloOutcome> hello(SyncHello mine) async {
-    final response = await _post(
-      '/sync/hello',
-      mine.toJson(),
-    ).timeout(helloDeadline);
-    final body = await SyncClient._readJson(response).timeout(helloDeadline);
-    if (response.statusCode == HttpStatus.conflict && body != null) {
+    final SyncFrame response;
+    try {
+      response = await _connect(mine).timeout(helloDeadline);
+    } on WebSocketException catch (error) {
+      final reason = switch (error.httpStatusCode) {
+        HttpStatus.unauthorized => SyncRefusalReason.notPaired,
+        HttpStatus.methodNotAllowed ||
+        HttpStatus.upgradeRequired => SyncRefusalReason.protocolUnknown,
+        _ => null,
+      };
+      if (reason == null) rethrow;
+      return SyncHelloOutcome(null, SyncHelloRefusal(reason, reason.wire));
+    } on TimeoutException {
+      close();
+      rethrow;
+    }
+    final body = response.body;
+    if (response.status == HttpStatus.conflict && body.containsKey('reason')) {
       return SyncHelloOutcome(null, SyncHelloRefusal.fromJson(body));
     }
-    if (response.statusCode == HttpStatus.unauthorized) {
-      // The peer's auth gate refused our secret: from this side the pairing
-      // is gone — unpaired over there, or re-paired with a rotated secret.
-      // Surfacing it as a refusal keeps the localized wording reachable
-      // instead of a raw `SyncClientException(401)` on the peer card.
+    if (response.status == HttpStatus.unauthorized) {
       return const SyncHelloOutcome(
         null,
         SyncHelloRefusal(SyncRefusalReason.notPaired, 'unauthenticated'),
       );
     }
-    if (response.statusCode != HttpStatus.ok || body == null) {
-      throw SyncClientException(
-        (body?['error'] ?? 'hello_failed').toString(),
-        statusCode: response.statusCode,
-      );
-    }
-    return SyncHelloOutcome(SyncHello.fromJson(body), null);
+    return SyncHelloOutcome(SyncHello.fromJson(_checked(response)), null);
   }
 
-  /// Fetches the conversation subtrees and business rows the peer owes this
-  /// device. Runs even for an empty request: the responder finalises its own
-  /// plan (deletions, checkpoint, report) inside this beat.
-  Future<SyncDeltaBatch> fetchSubtrees(SyncFetchRequest request) async {
-    final response = await _post(
-      '/sync/subtrees',
-      request.toJson(),
-    ).timeout(dataDeadline);
-    final body = await SyncClient._readJson(response).timeout(dataDeadline);
-    if (response.statusCode != HttpStatus.ok || body == null) {
+  Map<String, dynamic> _checked(SyncFrame reply) {
+    if (reply.status != HttpStatus.ok) {
       throw SyncClientException(
-        (body?['error'] ?? 'fetch_failed').toString(),
-        statusCode: response.statusCode,
+        (reply.body['error'] ?? '${reply.operation.name}_failed').toString(),
+        statusCode: reply.status,
       );
     }
-    return SyncDeltaBatch.fromJson(body);
+    return reply.body;
   }
 
-  /// Sends this device's changed conversation subtrees and business rows.
-  /// The answer is an acknowledgement, not a receipt: the responder reports
-  /// what it deferred, and only confirmed state may advance the checkpoint.
-  Future<SyncApplyAck> pushDelta(SyncDeltaBatch batch) async {
-    final response = await _put(
-      '/sync/subtrees',
-      batch.toJson(),
-    ).timeout(dataDeadline);
-    final body = await SyncClient._readJson(response).timeout(dataDeadline);
-    if (response.statusCode != HttpStatus.ok || body == null) {
-      throw SyncClientException(
-        (body?['error'] ?? 'push_failed').toString(),
-        statusCode: response.statusCode,
-      );
+  Future<Map<String, dynamic>> _exchange(
+    SyncOperation op,
+    Map<String, dynamic> body,
+  ) async {
+    final channel = _socket;
+    if (channel == null) throw const SocketException('no sync session');
+    try {
+      return _checked(await channel.send(op, body).timeout(dataDeadline));
+    } on TimeoutException {
+      close();
+      rethrow;
     }
-    return SyncApplyAck.fromJson(body);
   }
+
+  Future<SyncDeltaBatch> fetchSubtrees(SyncFetchRequest request) async =>
+      SyncDeltaBatch.fromJson(
+        await _exchange(SyncOperation.fetch, request.toJson()),
+      );
+
+  Future<SyncApplyAck> pushDelta(SyncDeltaBatch batch) async =>
+      SyncApplyAck.fromJson(
+        await _exchange(SyncOperation.push, batch.toJson()),
+      );
 
   /// Streams one blob into [destination]. A file blob is hashed while it
   /// writes and refused when the digest does not match [entry]'s content hash.
@@ -654,26 +677,11 @@ class SyncClientSession {
     });
   }
 
-  void close() => _client.close(force: true);
-
-  Future<HttpClientResponse> _post(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
-    final request = await _client.postUrl(Uri.parse('$_baseUrl$path'));
-    _authenticate(request);
-    SyncClient._writeJson(request, body);
-    return request.close();
-  }
-
-  Future<HttpClientResponse> _put(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
-    final request = await _client.putUrl(Uri.parse('$_baseUrl$path'));
-    _authenticate(request);
-    SyncClient._writeJson(request, body);
-    return request.close();
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _socket?.close();
+    _client.close(force: true);
   }
 
   /// Every `/sync/*` request names this device and proves the pairing with its

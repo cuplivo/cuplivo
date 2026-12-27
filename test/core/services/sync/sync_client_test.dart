@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/sync/sync_client.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:Cuplivo/core/services/sync/sync_socket.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -363,7 +364,7 @@ void main() {
       );
     });
 
-    test('the hello body is the gzipped SyncHello JSON', () async {
+    test('hello is the first binary WebSocket message', () async {
       responder.handler = (_) async => (
         status: HttpStatus.ok,
         body: _helloBody(deviceId: testDeviceId(2), name: 'the peer'),
@@ -383,8 +384,8 @@ void main() {
       await session.hello(mine);
 
       final request = responder.requests.single;
-      expect(request.method, 'POST');
-      expect(request.path, '/sync/hello');
+      expect(request.method, 'GET');
+      expect(request.path, SyncFrame.path);
       expect(request.body, mine.toJson());
     });
 
@@ -578,6 +579,29 @@ class _FakeResponder {
     _server = server;
     unawaited(() async {
       await for (final request in server) {
+        if (WebSocketTransformer.isUpgradeRequest(request)) {
+          final socket = await WebSocketTransformer.upgrade(request);
+          await for (final message in socket) {
+            final frame = SyncFrame.decode(message);
+            final recorded = _RecordedRequest(
+              method: request.method,
+              path: request.uri.path,
+              headers: _headersOf(request.headers),
+              body: frame.body,
+            );
+            requests.add(recorded);
+            final answer = await handler!(recorded);
+            socket.add(
+              frame
+                  .reply(
+                    answer.status,
+                    (answer.body as Map<String, dynamic>?) ?? {},
+                  )
+                  .encode(),
+            );
+          }
+          continue;
+        }
         final body = await _readJsonBody(request);
         final recorded = _RecordedRequest(
           method: request.method,

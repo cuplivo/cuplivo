@@ -15,12 +15,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 15', () {
+    test('is 16', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices are
       // the same promise. 12 removed the LAN layer; 13 split the held list; 14
-      // is master's session-outputs root; 15 adds plugin folders on top of it.
-      expect(kSyncProtocolVersion, 15);
+      // is master's session-outputs root; 15 adds plugin folders. 16 moves session messages to WebSocket.
+      expect(kSyncProtocolVersion, 16);
     });
   });
 

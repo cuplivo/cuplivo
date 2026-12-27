@@ -146,7 +146,9 @@ import 'workspace_path_key.dart';
 /// `SyncDeltaBatch.pluginHashes` and remembered in `SyncCheckpoint.pluginHashes`.
 /// A v14 peer drops the unknown blob kind and never sees the hashes, so both ends
 /// move together.
-const int kSyncProtocolVersion = 15;
+///
+/// v16: authenticated WebSocket session with sequenced hello, push and fetch.
+const int kSyncProtocolVersion = 16;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons

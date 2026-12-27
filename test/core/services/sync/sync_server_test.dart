@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/services/sync/sync_admission.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:Cuplivo/core/services/sync/sync_socket.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -243,17 +244,18 @@ void main() {
 
     test('a paired caller reaches the handler and gets a hello back', () async {
       final server = await startServer();
-      final response = await postJson(
-        client(),
-        server.port,
-        '/sync/hello',
-        _helloBody(),
-        authenticateRequest: true,
+      final socket = await WebSocket.connect(
+        'ws://127.0.0.1:${server.port}${SyncFrame.path}',
+        headers: {
+          SyncServer.deviceHeader: peerId,
+          SyncServer.tokenHeader: peerSecret,
+        },
       );
-      final body = await readJson(response);
-
-      expect(response.statusCode, HttpStatus.ok);
-      expect(body?['protocolVersion'], kSyncProtocolVersion);
+      final channel = SyncSocket(socket);
+      addTearDown(channel.close);
+      final reply = await channel.send(SyncOperation.hello, _helloBody());
+      expect(reply.status, HttpStatus.ok);
+      expect(reply.body['protocolVersion'], kSyncProtocolVersion);
       expect(handler.hellos, [peerId]);
     });
 

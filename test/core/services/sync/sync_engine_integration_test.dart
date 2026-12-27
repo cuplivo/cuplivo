@@ -2641,7 +2641,10 @@ void main() {
     // Hold the serial lane with a request whose body never finishes arriving.
     final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
     socket.write(
-      'PUT /sync/subtrees HTTP/1.1\r\n'
+      'PUT /sync/file HTTP/1.1\r\n'
+      '${SyncServer.fileKindHeader}: ${SyncFileRootKind.workspace.wire}\r\n'
+      '${SyncServer.fileRootHeader}: cm9vdA==\r\n'
+      '${SyncServer.fileRelPathHeader}: ZmlsZQ==\r\n'
       'Host: 127.0.0.1\r\n'
       '${SyncServer.deviceHeader}: ${a.identity.deviceId}\r\n'
       '${SyncServer.tokenHeader}: ${peer.secret}\r\n'

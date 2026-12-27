@@ -1594,6 +1594,14 @@ slice is the fix, and it changes the wire (`kSyncProtocolVersion` 5 → 6).
   ledger, so the responder finalises the ledger once at the fetch beat: the push beat's ledger plus
   every file the initiator pushed. The sender still never advances anything — it cannot know its bytes
   arrived — and an entry the lander did not write asks for the same file for the life of the pairing.
+- **A merged landing advances no ledger entry.** A union-rule merge is a local fact, not an agreement:
+  this device may hold the union while the peer never reached that stamp. So neither the direct merge
+  arms nor a pushed merge write `(merged, merged)` — the prior entry stands, exactly as on a send.
+  The equal pair is written one session later by the `mine == peers -> none` arm, when both tables
+  show the same stamp. Claiming it early was how a peer that deleted the file before the retry made
+  this side answer `iDelete` over the union it alone held. A merge that produces a new document is
+  stamped `max(local, peer) + 1` (no input had that stamp), a copy of the peer's own union keeps the
+  peer's stamp, and the same bytes settle on `max(local, peer)`.
 - **A miss a push repaired is not also reported as missing.** The responder counts a failed fetch as
   `filesMissing` when it happens, and the push that repairs it arrives later; reporting both would put
   "1 个工作区文件" and "1 个工作区文件未能应用" on one card. `_report` subtracts what the pushes

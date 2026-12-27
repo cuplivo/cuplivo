@@ -825,3 +825,30 @@ b3（把本机运行状态搬出这一行）、b4（合并方案的对照）。
   `mcpServer`、`memoryEntry`、`userProfileField`、`workspace`、`assistant`），但只有 provider 是
   「自动写入的字段」与「对端独立编辑的字段」共处一行。
 
+## Plugin folder sync — 已定并合并（2026-12-27，PR #1182，`a2aae72cf`）
+
+**形状**：插件文件夹改走项目已有的文件平面（第三个 root kind `pluginFolder`），协议 15 → 16；
+zip 支线（`PluginDirectorySync`、`plugin-dir` blob、`pluginHashes`、插件摘要的文件夹半边）删除。
+删除由**缺席**表达；空根不是删除声明（`PluginFolderRootSource.emptyRootMeansNothing`）。整插件卸载
+仍走行级删除。可选设计见 `i1168-c-a-agreed-set.md`（A，未选）、`i1168-c-b-file-plane.md`（B）、
+`i1168-c-b2-file-plane.md`（B2，**已选**）。
+
+**合并**（`plugin.json` 的 `sync.merge` union）：两边 stamp 不同的可合并路径双方交换
+（`WorkspaceFileAction.mergeBoth`），各自按内容合并。合并产生新文档 → 戳 `max(local, peer) + 1`
+（只有真合并过的一方持有），对方已是并集 → 沿用对方戳，字节相同 → 归一到 `max`；不能合并 →
+mtime 判定并按「替换」计数。**合并落地不写账本**（直接合并与推送两条路都一样），
+下一轮 `mine == peers -> none` 用两边表证明后再写 `(S, S)`。相关 rounds：`i1168-d-*`。
+
+**已知限制**：union 只支持顶层 JSON 数组、删除不传播（无墓碑）、不重算派生字段；mtime 粒度粗于
+1 ms 的卷上 `max+1` 会舍回 `max`；`max+1` 不保留（第三台设备可能恰好同戳）。都写在
+`_mergeLanding` 的 doc 里。
+
+**真机**（2026-12-27）：卸载不复活、重启不复活、单文件删除消除传播 —— 通过；
+`cpl-personal-track` 的并集检查失败 —— 其 0.4.0 `plugin.json` 未声明 `sync.merge`，且数据形状
+（嵌套 log、无修改时钟、物理删除）超出 union 能力。另：creator prompt 完全不知道同步存在，
+这是它没声明规则的原因。`cpl-token-ratio` 的真机并集未测。
+
+**未定**：creator prompt 补同步契约；personal-track 的 union 路线（宿主嵌套 union vs 插件改形状）；
+plugin page 真实来源（F 轮：每插件回环地址 vs 虚拟主机/asset loader；Apple 平台限制），
+以及 Windows 插件 WebView profile 隔离是否要做。
+

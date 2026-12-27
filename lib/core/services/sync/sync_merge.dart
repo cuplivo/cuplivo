@@ -511,6 +511,21 @@ enum WorkspaceFileAction {
   /// counted, never silent.
   peerWins,
 
+  /// Both sides changed it, the path carries a content rule, and the rule is
+  /// what settles it: **both** devices fetch the other's version and merge it
+  /// locally, in this session, so both end holding the same bytes.
+  ///
+  /// This is the one verdict that is not a winner: choosing a side would drop
+  /// the other's records, and coordinating "one side merges, the other waits"
+  /// needs a second round — the loser would have to win the *next* conflict,
+  /// which it only does when the device-id tie happens to fall its way (the
+  /// mtimes are equal by then). Two transfers in one session cost less than a
+  /// convergence that depends on which id sorts higher.
+  ///
+  /// A mergeable path is one its root kind declares a rule for
+  /// (`SyncFileRootSource.mergePolicyFor`): `PluginMergeRule` `union` today.
+  mergeBoth,
+
   /// The peer deleted it and this device is unchanged: delete locally.
   iDelete,
 
@@ -598,12 +613,34 @@ bool peerWorkspaceFileWins({
 /// walk's index); either way the plan is computed over [workspacePathKey].
 /// [localSpellings] and [peerSpellings] supply the actual spelling when the map
 /// is canonical-keyed and the key alone would lose it.
+///
+/// [mergeable] is the root kind's content rule, as a predicate: a path it
+/// answers true for is reconciled by exchanging both versions
+/// ([WorkspaceFileAction.mergeBoth]) instead of by the last-write-wins verdict,
+/// but only where the plan reaches a conflict. A one-sided change is still a
+/// send or a fetch — the merge happens on landing either way.
+///
+/// [peerRootIsSilent] says [peers] is **empty because the peer's root is empty**,
+/// not because the peer holds none of these files — the caller sets it only for
+/// a kind that declares `emptyRootMeansNothing`. Nothing may then be deleted on
+/// the strength of the peer's table: every local file is offered, and an entry
+/// whose file this side no longer has keeps its ledger entry instead of being
+/// concluded as "gone from both".
+///
+/// [ownRootIsSilent] is the mirror image, for the same declaration: this device's
+/// own root holds no files, which for such a kind proves nothing either — so its
+/// absence may not be read as a deletion the peer has to carry out. Every file
+/// the peer advertises is then accepted (`peerSends`), which is what refills a
+/// folder a restore, an OS cleaner or a row that arrived early left empty.
 List<WorkspaceFilePlan> planWorkspaceContent({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
   required Map<String, SyncAgreedFile> baseline,
   Map<String, String> localSpellings = const {},
   Map<String, String> peerSpellings = const {},
+  bool Function(String path)? mergeable,
+  bool peerRootIsSilent = false,
+  bool ownRootIsSilent = false,
   required String myDeviceId,
   required String peerDeviceId,
 }) {
@@ -626,6 +663,9 @@ List<WorkspaceFilePlan> planWorkspaceContent({
           mine: localStamp,
           peers: remoteStamp,
           agreed: prior[path],
+          mergeable: mergeable?.call(path) ?? false,
+          peerRootIsSilent: peerRootIsSilent,
+          ownRootIsSilent: ownRootIsSilent,
           myDeviceId: myDeviceId,
           peerDeviceId: peerDeviceId,
         ),
@@ -712,15 +752,29 @@ WorkspaceFileAction _planWorkspaceFile({
   required WorkspaceFileStamp? mine,
   required WorkspaceFileStamp? peers,
   required SyncAgreedFile? agreed,
+  required bool mergeable,
+  required bool peerRootIsSilent,
+  required bool ownRootIsSilent,
   required String myDeviceId,
   required String peerDeviceId,
 }) {
   if (mine == null && peers == null) {
+    if (peerRootIsSilent) {
+      // The peer's silence proves nothing, so "gone from both" is not a
+      // conclusion this device may reach; the entry stays where it is.
+      return WorkspaceFileAction.none;
+    }
     return agreed == null
         ? WorkspaceFileAction.none
         : WorkspaceFileAction.bothDeleted;
   }
   if (mine == null) {
+    if (ownRootIsSilent) {
+      // This device's own root is empty, and for this kind that proves nothing:
+      // it is not a deletion for the peer to carry out, it is a folder waiting
+      // to be filled. Take what the peer has.
+      return WorkspaceFileAction.peerSends;
+    }
     // Deleted here (or never had it).
     if (agreed == null) return WorkspaceFileAction.peerSends;
     // Unchanged on the peer since both sides agreed: this device's deletion
@@ -730,12 +784,29 @@ WorkspaceFileAction _planWorkspaceFile({
         : WorkspaceFileAction.peerSends;
   }
   if (peers == null) {
+    if (peerRootIsSilent) {
+      // The peer holds this root and advertised no files at all — a state its
+      // kind says is not a statement. Offer this device's version instead of
+      // deleting it; the peer reads the offer and fetches.
+      return WorkspaceFileAction.iSend;
+    }
     if (agreed == null) return WorkspaceFileAction.iSend;
     return mine == agreed.mine
         ? WorkspaceFileAction.iDelete
         : WorkspaceFileAction.iSend;
   }
   if (mine == peers) return WorkspaceFileAction.none;
+  // A path a content rule governs never consults the ledger to decide who
+  // adopts: two differing stamps with a rule between them mean "exchange both
+  // and let the content decide", every session they differ. The ledger arms
+  // below are the shortcut for paths where *choosing* is the whole answer, and
+  // for a rule-matched path that shortcut is the livelock — the unchanged side
+  // plans `iSend`, the changed side `peerSends`, the landing of a pair that
+  // cannot be merged refuses to adopt, and the same bytes are fetched forever.
+  // Landing computes the real outcome: a merge when the two documents merge, the
+  // ordinary verdict when they do not (the older side replaces, the newer keeps),
+  // and both sides reach one stamp — which the next plan reads as `none`.
+  if (mergeable) return WorkspaceFileAction.mergeBoth;
   if (agreed != null) {
     // Both sides' own stamps are compared against the ledger, not against each
     // other: a receiver that had to round its mtime still agreed on a *pair*
@@ -747,8 +818,8 @@ WorkspaceFileAction _planWorkspaceFile({
     if (mine == agreed.mine) return WorkspaceFileAction.peerSends;
     if (peers == agreed.peer) return WorkspaceFileAction.iSend;
   }
-  // Both sides changed it (or neither has a baseline): the deterministic rule
-  // decides, and the loser's side counts what it lost.
+  // Both sides changed it (or neither has a baseline): decided by the
+  // deterministic rule, and the loser's side counts what it lost.
   return peerWorkspaceFileWins(
         mine: mine,
         peers: peers,
@@ -771,6 +842,26 @@ WorkspaceFileAction _planWorkspaceFile({
 /// the file next session; the peer's own table then proves receipt and the
 /// entry advances. An entry that advanced on a *send* would instead tell the
 /// next session that a transfer nobody confirmed had happened.
+///
+/// [merged] names the images a landing *merged* rather than replaced (a plugin
+/// `data/` path with a union rule). A merge landing advances **no** entry: it
+/// keeps the prior one, because a merge this device performed is a local fact,
+/// not an agreement — the peer may not have merged yet, and a peer that then
+/// deleted the file would make this side treat the union it alone holds as the
+/// agreed version and delete it. The agreement is written one session later by
+/// the `none` arm, from both tables showing the same stamp.
+///
+/// The stamp a merge lands with is one both devices compute from the same pair:
+///
+/// * a new document — the union neither side held — is stamped `max(both) + 1`,
+///   a value neither input had, so a device that has not merged cannot hold it;
+/// * a copy of the peer's own union takes the peer's stamp (`advertised`),
+///   because that is exactly the stamp the peer holds those bytes at;
+/// * two sides that already hold the same bytes settle on `max(both)`.
+///
+/// The `+ 1` is not precedence: every rule-matched path is planned `mergeBoth`,
+/// so both sides exchange; it only makes "merged" distinguishable from
+/// "unconfirmed" so a failed landing cannot hide behind an equal stamp.
 Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
@@ -778,6 +869,7 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
   required Iterable<WorkspaceFilePlan> plan,
   required Map<String, WorkspaceFileStamp> landed,
   required Set<String> deleted,
+  Set<String> merged = const {},
 }) {
   // Folded here too: the planner's paths are canonical, and a caller's maps may
   // still be keyed by the spelling each side held (the wire's table, a legacy
@@ -795,12 +887,49 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
         final there = remote[item.path];
         if (here != null && there != null) {
           next[item.path] = SyncAgreedFile(here, there);
+        } else if (prior != null) {
+          // Nothing was compared — a silent root whose emptiness proves
+          // nothing. Keeping the entry is what lets a real deletion be read
+          // later; forgetting it would make one unplannable until both sides
+          // hold the file again.
+          next[item.path] = prior;
         }
       case WorkspaceFileAction.peerSends:
       case WorkspaceFileAction.peerWins:
         final fetched = arrived[item.path];
         final there = remote[item.path];
-        if (fetched != null && there != null) {
+        if (merged.contains(item.path)) {
+          // A merge landing is *not* evidence of agreement: this side wrote the
+          // union, but the peer has not been seen holding it — its own landing
+          // may have failed, and the retry may not have run yet. Claiming
+          // `(merged, merged)` here was the defect: a peer that then deleted the
+          // file made this side read `mine == agreed.mine` and delete the union
+          // only it held. The prior entry stands, exactly as the send arms leave
+          // it; the next session's `none` arm — both tables showing one stamp —
+          // is what writes the agreement, from evidence.
+          if (prior != null) next[item.path] = prior;
+        } else if (fetched != null && there != null) {
+          next[item.path] = SyncAgreedFile(fetched, there);
+        } else if (prior != null) {
+          next[item.path] = prior;
+        }
+      case WorkspaceFileAction.mergeBoth:
+        // Both sides exchanged, so what arrived is the merge — but a merge is a
+        // local fact until the peer is seen holding the same result. A merge that
+        // did not land (a fetch the peer could not serve, a filesystem that
+        // refused the write) keeps its prior entry and is tried again next
+        // session; nothing here may claim an agreement it lacks.
+        final fetched = arrived[item.path];
+        final there = remote[item.path];
+        if (merged.contains(item.path)) {
+          // No `(merged, merged)` claim: see the peerSends arm above. The prior
+          // entry stands until the next session proves the pair agrees.
+          if (prior != null) next[item.path] = prior;
+        } else if (fetched != null && there != null) {
+          // The path is declared mergeable but these two documents could not be
+          // merged by record, so the landing was the ordinary replacement of
+          // this device's version by the peer's — the peer's file is the source
+          // of those bytes at that stamp, so the pair is true by construction.
           next[item.path] = SyncAgreedFile(fetched, there);
         } else if (prior != null) {
           next[item.path] = prior;

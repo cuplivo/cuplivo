@@ -22255,8 +22255,42 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count çalışma alanı dosya eşitlemiyor';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (dosya sınırı aşıldı)',
+      'tableCap': ' (tablo sınırı aşıldı)',
+      'unreadable': ' (okunamıyor)',
+      'switchedOff': ' (kapalı)',
+      'several': ' (birden çok neden)',
+      'other': ' (birden çok neden)',
+    });
+    return 'Dosya eşitlemeyen $count çalışma alanı$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (dosya sınırı aşıldı)',
+      'tableCap': ' (tablo sınırı aşıldı)',
+      'unreadable': ' (okunamıyor)',
+      'switchedOff': ' (kapalı)',
+      'several': ' (birden çok neden)',
+      'other': ' (birden çok neden)',
+    });
+    return 'Dosya eşitlemeyen $count eklenti klasörü$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (dosya sınırı aşıldı)',
+      'tableCap': ' (tablo sınırı aşıldı)',
+      'unreadable': ' (okunamıyor)',
+      'switchedOff': ' (kapalı)',
+      'several': ' (birden çok neden)',
+      'other': ' (birden çok neden)',
+    });
+    return 'Dosya eşitlemeyen $count oturum çıktı klasörü$_temp0';
   }
 
   @override
@@ -22272,6 +22306,41 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count oturum çıktı dosyası uygulanamadı';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count eklenti dosyası';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count eklenti dosyası · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count eklenti dosyası';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count eklenti dosyası birleştirildi';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count eklenti dosyası düzenlemesi değiştirildi';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count eklenti dosyası uygulanamadı';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count eklenti';
   }
 
   @override

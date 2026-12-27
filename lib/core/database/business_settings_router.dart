@@ -2510,8 +2510,9 @@ final class BusinessSettingsRouter {
         return;
       case BusinessEntityKind.plugin:
         // Same shape as a skill: an opaque payload this router type-checks and
-        // does not interpret. `dirHash` is the content clock the blob plane
-        // reads — the row's `updated_at` does not track a folder edit.
+        // does not interpret. Nothing here describes the folder: a plugin's
+        // files ride the sync file plane, and its row is a plain row
+        // (protocol 16).
         _validateKnownFields(
           kind,
           payload,
@@ -2521,7 +2522,6 @@ final class BusinessSettingsRouter {
             'api',
             'installedAt',
             'updatedAt',
-            'dirHash',
           },
           booleans: const {'enabled'},
         );

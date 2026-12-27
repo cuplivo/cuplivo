@@ -6327,7 +6327,7 @@
   "lanSyncReportWorkspaceRemoved": "a036ac34a4291e7b214e7e2fbd0fd0d2a16bab614f1f905ee2ac006f4e1b6f50",
   "lanSyncReportWorkspaceConflicts": "1ee3ff7efaa6bfa55d6c3d0a2c6d204e3f4296b547a67dc62d3c271f0df2b99f",
   "lanSyncReportWorkspaceMissing": "19d81d235e6f64b4d39f9616af152e05bb179731c7feeb0bdee96666acc80899",
-  "lanSyncReportWorkspacesOmitted": "0fef0e1ef2a74a5fab7fdf9d08ec7169daab5745881019e688a901c292e5ad3c",
+  "lanSyncReportWorkspacesOmitted": "50c5fb75b642079f802b3d06fbaa3762e93e4cea2938c5b08df66f0f760b04a4",
   "lanSyncReportWorkspacesKept": "fe8f713f2bb0c275701d7063d9bc5071ccf90b0c1678faeb48968cd357f30d6e",
   "lanSyncReportSessionFiles": "4a83cbb1caf1e4b4ea820f28e1a88e00217f51afea03dd2564304def41607e49",
   "lanSyncReportSessionMissing": "00276d761b3e6b4089f27c960806d1d819ba0b161fa9c73a99e2358cdedbd656",
@@ -6931,5 +6931,14 @@
   "pluginConsentGeneratedContent": "9a37afe93373e77bf0df6d66ab24d695d3f22a12d3a3a2db65b7ff322f10f7fa",
   "recycleBinKindPlugin": "d85a030b2cad898fe4a263898b6646931896a82091da16ef312f443a449f2e4d",
   "recycleBinDetailVersion": "021bb228b1a5bb2b0a449818f09e726d501cc55d13b77db6194bef0fcd9f8c41",
-  "recycleBinRestorePluginConsent": "e8e87c9837f139fbf86230d7bce44040fd53e787475048017f755d01c6b1f829"
+  "recycleBinRestorePluginConsent": "e8e87c9837f139fbf86230d7bce44040fd53e787475048017f755d01c6b1f829",
+  "lanSyncReportPluginFiles": "b5b9a27aae880408ed1c3ce93243e982d94a4b7e7058b7868f4208c9d77f65c3",
+  "lanSyncReportPluginFilesWithSize": "a8f48444e6ebc43bf05d9f3a3f2afc0132bbbfa54589337ae022c90cf085dd4a",
+  "lanSyncReportPluginRemoved": "0c9f53d4483c8a73b52d51d8dffea313e3bb9592998027eed3868dc58ca939e9",
+  "lanSyncReportPluginMerged": "5614ac7d56f732ae359e289cd2e776230bd629594ec7e8f196366650051f5801",
+  "lanSyncReportPluginReplaced": "b11f3c090b61ec08d5c9a166fc9fb211af1a678a42e720a36227f0740789aca6",
+  "lanSyncReportPluginMissing": "e8d46775ab33aaeb6c9c3a1340d78b713c0d31b78b122668a4b06565c131dad5",
+  "lanSyncReportPluginRootsOmitted": "6567c39e9712d3774ec6fab38ab6893016aecde2f1598437a9bc1f648f9285d1",
+  "lanSyncReportSessionRootsOmitted": "682bbed51e3264af7967b2189706c4e8e09c60f0d77d7b22bb20c358b108e01f",
+  "lanSyncReportPluginsRemoved": "4138cf746b10db0c12a8c9a4235a6a0adaae99de456d6094c7823c6208c58f59"
 }

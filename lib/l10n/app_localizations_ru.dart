@@ -22569,8 +22569,42 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return 'Рабочих областей без синхронизации файлов: $count';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (превышен лимит файлов)',
+      'tableCap': ' (превышен лимит таблицы)',
+      'unreadable': ' (не удалось прочитать)',
+      'switchedOff': ' (выключено)',
+      'several': ' (несколько причин)',
+      'other': ' (несколько причин)',
+    });
+    return 'Рабочих областей без синхронизации файлов: $count$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (превышен лимит файлов)',
+      'tableCap': ' (превышен лимит таблицы)',
+      'unreadable': ' (не удалось прочитать)',
+      'switchedOff': ' (выключено)',
+      'several': ' (несколько причин)',
+      'other': ' (несколько причин)',
+    });
+    return 'Папок плагинов без синхронизации файлов: $count$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (превышен лимит файлов)',
+      'tableCap': ' (превышен лимит таблицы)',
+      'unreadable': ' (не удалось прочитать)',
+      'switchedOff': ' (выключено)',
+      'several': ' (несколько причин)',
+      'other': ' (несколько причин)',
+    });
+    return 'Папок вывода сеансов без синхронизации файлов: $count$_temp0';
   }
 
   @override
@@ -22586,6 +22620,41 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count файлов вывода сеанса не удалось применить';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return 'Файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return 'Файлов плагинов: $count · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return 'Удалено файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return 'Объединено файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return 'Перезаписано правок файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return 'Не применено файлов плагинов: $count';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return 'Удалено плагинов: $count';
   }
 
   @override

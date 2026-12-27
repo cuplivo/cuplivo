@@ -3,9 +3,9 @@ import 'package:Cuplivo/core/services/sync/sync_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The wire shapes that changed with the tailcat takeover (protocol 12), the
-/// held-row split (protocol 13), the second file root (protocol 14) and plugin
-/// folders (protocol 15), and the failure vocabulary that lost its endpoint
-/// member.
+/// held-row split (protocol 13), the second file root (protocol 14) and the
+/// plugin folder's move onto the file plane (protocol 16), and the failure
+/// vocabulary that lost its endpoint member.
 ///
 /// Only the connection-layer shapes moved in v12: the hello no longer advertises
 /// a listener port or candidate network addresses, and the pairing request
@@ -15,12 +15,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 15', () {
+    test('is 16', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices are
       // the same promise. 12 removed the LAN layer; 13 split the held list; 14
-      // is master's session-outputs root; 15 adds plugin folders on top of it.
-      expect(kSyncProtocolVersion, 15);
+      // is master's session-outputs root; 15 carried plugin folders as blobs;
+      // 16 moves them onto the file plane, so a 15 peer is refused.
+      expect(kSyncProtocolVersion, 16);
     });
   });
 
@@ -375,5 +376,40 @@ void main() {
         expect(legacy.workspaceFiles, isEmpty);
       },
     );
+
+    test('a retired pending blob kind is dropped when the checkpoint is read', () {
+      // Protocol 15 carried a plugin folder as a `plugin-dir` blob; protocol 16
+      // replaced it with the plugin-folder file root and removed the kind. A
+      // pending entry from a 6.5.0 checkpoint can never be served: folding it in
+      // re-requested it every session, 404'd, and reported it missing forever.
+      final checkpoint = SyncCheckpoint.fromJson(const {
+        'version': 1,
+        'pendingBlobs': {
+          'plugin-dir:cpl-wordbook': {
+            'k': 'plugin-dir',
+            't': 'cpl-wordbook',
+            'h':
+                'c9ac7b0624824f844f6c7f3d50fab9741a8914e878467e8daaedca143a34d90b',
+            's': 10,
+          },
+          'file:assets/x.png': {
+            'k': 'file',
+            't': 'assets/x.png',
+            'h':
+                '8027abbcb17ff5a4c6bf2a5a8761dbd29e465336b0bfbf9bcd77e0e8a622f2ff',
+            's': 4,
+          },
+        },
+      });
+      expect(
+        checkpoint.pendingBlobs.keys,
+        ['file:assets/x.png'],
+        reason: 'a kind this build no longer has is not a request it can make',
+      );
+      // And it does not come back: the next checkpoint is written from what the
+      // session wanted, which this entry never entered.
+      final rewritten = SyncCheckpoint.fromJson(checkpoint.toJson());
+      expect(rewritten.pendingBlobs.keys, ['file:assets/x.png']);
+    });
   });
 }

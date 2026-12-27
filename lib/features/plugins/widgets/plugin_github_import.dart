@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../../../core/services/github/github_source.dart';
-import '../../../core/services/plugins/plugin_directory_sync.dart';
 import '../../../core/services/plugins/plugin_import.dart';
 import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../settings/widgets/custom_theme_widgets.dart';
@@ -104,7 +103,7 @@ class _PluginGitHubImportFormState extends State<PluginGitHubImportForm> {
       staging = await provider.createImportStaging();
       final bytes = await downloadGitHubZip(
         ref,
-        maxBytes: PluginDirectorySync.maxZipBytes,
+        maxBytes: kPluginImportMaxZipBytes,
         cancelSignal: cancel.future,
         onProgress: (progress) => _progress.value = progress,
       );

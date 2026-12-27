@@ -652,10 +652,13 @@ void main() {
       );
     }
 
-    test('a merge records the merged stamp for both sides', () async {
-      // `advanceWorkspaceBaseline`'s merged arm: an entry that named
-      // `(merged, peer)` would describe two files and the next session would
-      // re-decide a conflict both sides had settled.
+    test('a merge landing advances no ledger entry', () async {
+      // A merge this device performed is a local fact, not an agreement: the peer
+      // has not been seen holding the union, and its own landing may still fail.
+      // The old arm claimed `(merged, merged)` here, and a peer that then deleted
+      // the file made this side delete the union only it held (the "edit beats a
+      // delete" case read as "the peer deleted it"). The prior entry stands, and
+      // the next session's `none` arm writes the agreement from evidence.
       final a = await side('device-a');
       final b = await side('device-z');
       final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
@@ -681,17 +684,58 @@ void main() {
         1,
         reason: 'a merge is not a replacement and not a plain landing',
       );
-      final entry = outcome.ledger['cpl-ledger']?['data/ledger/l.json'];
-      expect(entry, isNotNull);
       expect(
-        entry!.mine,
-        entry.peer,
-        reason: 'a merge is the one landing both sides compute one stamp for',
+        outcome.ledger['cpl-ledger']?['data/ledger/l.json'],
+        isNull,
+        reason: 'no prior entry, and a merge landing claims none',
       );
-      final landed = b.file('cpl-ledger', 'data/ledger/l.json');
-      final stat = await landed.stat();
-      expect(entry.mine.size, stat.size);
-      expect(entry.mine.mtimeMs, stat.modified.millisecondsSinceEpoch);
+
+      // With a prior entry, that entry is kept unchanged — never rewritten as an
+      // equal pair the peer has not reached.
+      final prior = SyncAgreedFile(
+        const WorkspaceFileStamp(size: 1, mtimeMs: 500),
+        const WorkspaceFileStamp(size: 1, mtimeMs: 500),
+      );
+      final again = await b.applyAgainst(
+        a,
+        ledger: {
+          'cpl-ledger': {'data/ledger/l.json': prior},
+        },
+      );
+      expect(
+        again.ledger['cpl-ledger']?['data/ledger/l.json'],
+        prior,
+        reason: 'the merge leaves the ledger exactly where the send arms do',
+      );
+
+      // The other side now adopts the union at its stamp, and only then does the
+      // agreement exist for the `none` arm to write.
+      await a.applyAgainst(b);
+      final bNow = (await b.plane.snapshots()).single;
+      final aNow = (await a.plane.snapshots()).single;
+      expect(aNow.index.files['data/ledger/l.json']!.mtimeMs, 2001);
+      expect(bNow.index.files['data/ledger/l.json']!.mtimeMs, 2001);
+      final settled = advanceWorkspaceBaseline(
+        mine: bNow.index.files,
+        peers: aNow.index.files,
+        baseline: again.ledger['cpl-ledger'] ?? const {},
+        plan: planWorkspaceContent(
+          mine: bNow.index.files,
+          peers: aNow.index.files,
+          baseline: again.ledger['cpl-ledger'] ?? const {},
+          myDeviceId: 'device-z',
+          peerDeviceId: 'device-a',
+        ),
+        landed: const {},
+        deleted: const {},
+      );
+      final entry = settled['data/ledger/l.json'];
+      expect(entry, isNotNull, reason: 'both tables now hold one stamp');
+      expect(entry!.mine, entry.peer);
+      expect(
+        entry.mine.mtimeMs,
+        (await b.mtimeOf('cpl-ledger', 'data/ledger/l.json')),
+      );
     });
 
     test('a merge that changes nothing keeps the bytes and the clock', () async {
@@ -1362,6 +1406,99 @@ void main() {
             reason: '${side.label}: settled, both plans are none',
           );
         }
+      },
+    );
+
+    test(
+      'a peer that deletes the file before the retry cannot make us delete the union',
+      () async {
+        // The failed-landing family, in the ledger this time. A merges and writes
+        // the union; B's fetch failed, so B never reached that stamp. If A claimed
+        // `(merged, merged)` there, B deleting `data/ledger/l.json` (a plugin
+        // clearing or rotating its data) would make A read `mine == agreed.mine`
+        // and delete the union it alone holds. An edit beats a delete: A must
+        // offer, and the union must survive on both devices.
+        final a = await side('device-a');
+        final b = await side('device-b');
+        final m = manifest(
+          'cpl-ledger',
+          mergeRules: [
+            {
+              'path': 'data/ledger/**',
+              'mode': 'union',
+              'recordKey': ['k'],
+              'recordClock': 't',
+            },
+          ],
+        );
+        const path = 'data/ledger/l.json';
+        final a0 = jsonEncode([
+          {'k': 'a', 't': 2, 'v': 'N'},
+          {'k': 'c', 't': 1, 'v': 'C'},
+        ]);
+        final b0 = jsonEncode([
+          {'k': 'a', 't': 1, 'v': 'O' * 25},
+          {'k': 'b', 't': 1, 'v': 'b'},
+        ]);
+        final union = jsonEncode([
+          {'k': 'a', 't': 2, 'v': 'N'},
+          {'k': 'b', 't': 1, 'v': 'b'},
+          {'k': 'c', 't': 1, 'v': 'C'},
+        ]);
+        await a.install('cpl-ledger', {'plugin.json': m, path: a0});
+        await b.install('cpl-ledger', {'plugin.json': m, path: b0});
+        await a.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await a.stampFile('cpl-ledger', path, 1000);
+        await b.stampFile('cpl-ledger', path, 2000);
+
+        // B's landing fails; A merges and holds the union.
+        final bFirst = await b.plane.applyIncoming(
+          myDeviceId: b.label,
+          peerDeviceId: a.label,
+          mine: await b.plane.snapshots(),
+          peerTables: a.plane.tablesOf(await a.plane.snapshots()).tables,
+          ledger: const {},
+          allowDeletes: true,
+          fetch: (rootId, relPath, destination) async {
+            throw StateError('one-way fetch failure');
+          },
+        );
+        expect(bFirst.filesMissing, 1);
+        final aFirst = await a.plane.applyIncoming(
+          myDeviceId: a.label,
+          peerDeviceId: b.label,
+          mine: await a.plane.snapshots(),
+          peerTables: b.plane.tablesOf(await b.plane.snapshots()).tables,
+          ledger: const {},
+          allowDeletes: true,
+          fetch: (rootId, relPath, destination) =>
+              b.copyTo(rootId, relPath, destination),
+        );
+        expect(aFirst.filesMerged, 1);
+        expect(await a.read('cpl-ledger', path), union);
+
+        // Before the retry, B's plugin clears its data. Its root still exists
+        // (plugin.json is there), so this is a real deletion from B's side.
+        await b.remove('cpl-ledger', path);
+        expect(await b.read('cpl-ledger', path), isNull);
+
+        // Next session: A must offer the union, not delete it.
+        final aNext = await a.applyAgainst(b, ledger: aFirst.ledger);
+        expect(
+          aNext.filesRemoved,
+          0,
+          reason: 'an edit beats a delete — A holds a version B never had',
+        );
+        expect(await a.read('cpl-ledger', path), union);
+
+        final bNext = await b.applyAgainst(a, ledger: bFirst.ledger);
+        expect(
+          bNext.filesLanded,
+          1,
+          reason: 'the union comes back to the side that deleted it',
+        );
+        expect(await b.read('cpl-ledger', path), union);
       },
     );
 

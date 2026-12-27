@@ -844,8 +844,14 @@ WorkspaceFileAction _planWorkspaceFile({
 /// next session that a transfer nobody confirmed had happened.
 ///
 /// [merged] names the images a landing *merged* rather than replaced (a plugin
-/// `data/` path with a union rule). Their entry is `(merged, merged)`, and the
-/// stamp that backs it is one both devices compute from the same pair:
+/// `data/` path with a union rule). A merge landing advances **no** entry: it
+/// keeps the prior one, because a merge this device performed is a local fact,
+/// not an agreement — the peer may not have merged yet, and a peer that then
+/// deleted the file would make this side treat the union it alone holds as the
+/// agreed version and delete it. The agreement is written one session later by
+/// the `none` arm, from both tables showing the same stamp.
+///
+/// The stamp a merge lands with is one both devices compute from the same pair:
 ///
 /// * a new document — the union neither side held — is stamped `max(both) + 1`,
 ///   a value neither input had, so a device that has not merged cannot hold it;
@@ -892,35 +898,38 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
       case WorkspaceFileAction.peerWins:
         final fetched = arrived[item.path];
         final there = remote[item.path];
-        if (fetched != null && there != null) {
-          // A landing that *merged* this device's version with the peer's is
-          // not a copy of either side: its stamp is the one both devices compute
-          // for the union (`max + 1`, see `SyncFilePlane._mergeLanding`), so the
-          // entry names it on both halves. Recording `(merged, peer)` instead
-          // would describe two files, and the next session would re-decide a
-          // conflict both sides already settled.
-          next[item.path] = merged.contains(item.path)
-              ? SyncAgreedFile(fetched, fetched)
-              : SyncAgreedFile(fetched, there);
+        if (merged.contains(item.path)) {
+          // A merge landing is *not* evidence of agreement: this side wrote the
+          // union, but the peer has not been seen holding it — its own landing
+          // may have failed, and the retry may not have run yet. Claiming
+          // `(merged, merged)` here was the defect: a peer that then deleted the
+          // file made this side read `mine == agreed.mine` and delete the union
+          // only it held. The prior entry stands, exactly as the send arms leave
+          // it; the next session's `none` arm — both tables showing one stamp —
+          // is what writes the agreement, from evidence.
+          if (prior != null) next[item.path] = prior;
+        } else if (fetched != null && there != null) {
+          next[item.path] = SyncAgreedFile(fetched, there);
         } else if (prior != null) {
           next[item.path] = prior;
         }
       case WorkspaceFileAction.mergeBoth:
-        // Both sides exchanged, so what arrived is a merge of the two versions —
-        // and a merge is the one landing both devices compute the same stamp
-        // for. A merge that did not land (a fetch the peer could not serve, a
-        // filesystem that refused the write) keeps its prior entry and is tried
-        // again next session; nothing here may claim an agreement it lacks.
+        // Both sides exchanged, so what arrived is the merge — but a merge is a
+        // local fact until the peer is seen holding the same result. A merge that
+        // did not land (a fetch the peer could not serve, a filesystem that
+        // refused the write) keeps its prior entry and is tried again next
+        // session; nothing here may claim an agreement it lacks.
         final fetched = arrived[item.path];
         final there = remote[item.path];
-        if (fetched != null && merged.contains(item.path)) {
-          next[item.path] = SyncAgreedFile(fetched, fetched);
+        if (merged.contains(item.path)) {
+          // No `(merged, merged)` claim: see the peerSends arm above. The prior
+          // entry stands until the next session proves the pair agrees.
+          if (prior != null) next[item.path] = prior;
         } else if (fetched != null && there != null) {
           // The path is declared mergeable but these two documents could not be
           // merged by record, so the landing was the ordinary replacement of
-          // this device's version by the peer's. The entry names the pair that
-          // actually landed — never `(merged, merged)`, which would describe a
-          // merge that did not happen.
+          // this device's version by the peer's — the peer's file is the source
+          // of those bytes at that stamp, so the pair is true by construction.
           next[item.path] = SyncAgreedFile(fetched, there);
         } else if (prior != null) {
           next[item.path] = prior;

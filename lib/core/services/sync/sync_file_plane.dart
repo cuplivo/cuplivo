@@ -1826,6 +1826,13 @@ class SyncFilePlane {
   /// plain `max`. Without the first, two sequential merges would each add a tick
   /// and never meet.
   ///
+  /// Two known limits of the trick, neither handled: a filesystem whose mtime
+  /// granularity is coarser than 1 ms can round `max + 1` back to `max`, and the
+  /// landing then reports `merged: false` (the claim guard below does not lie) —
+  /// on such a volume the stall the `+1` prevents can still occur. And the value
+  /// is not reserved: another device could already hold a *different* document at
+  /// that mtime, which a `(size, mtime)` stamp cannot tell apart.
+  ///
   /// [decided] is the verdict the re-plan reached, carried through so the
   /// replacement of a local edit is still counted as one (`peerWins`).
   /// What a rule-matched landing concluded. `null` (returned by

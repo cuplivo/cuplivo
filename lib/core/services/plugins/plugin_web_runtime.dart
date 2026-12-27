@@ -27,9 +27,10 @@ abstract interface class PluginWebView {
   /// Loads the page. Called once per runtime: the document never changes, only
   /// its visibility does (round U-WebView-Instances).
   ///
-  /// [folder] is the plugin's own folder. The document is served from the app's
-  /// loopback origin under that folder's id, so a relative URL in the page's
-  /// markup resolves to a file beside it.
+  /// [folder] is the plugin's own folder. The document is served at the root of
+  /// that plugin's own loopback origin, so a relative URL in the page's markup
+  /// resolves inside the plugin's folder — and `'self'` in its policy names that
+  /// folder and nothing else.
   Future<void> loadDocument({required String html, required Directory folder});
 
   /// Runs [script] in the page. Used to ask for a render; the source comes back

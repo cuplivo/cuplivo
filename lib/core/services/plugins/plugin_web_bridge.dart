@@ -8,8 +8,9 @@ import 'dart:convert';
 ///
 /// The shim does six things and nothing else:
 ///
-/// - takes the browser's own shared state away from the page: the stores, the
-///   cookie jar, and the page-to-page channels (see [pluginWebShim]),
+/// - hides the browser's own storage, cookie and channel objects, so a plugin's
+///   only persistence is `cuplivo.store` (see [pluginWebShim]; this is product
+///   behaviour, not a security boundary — the origin is),
 /// - exposes `cuplivo.*` as promises over one string channel (`CuplivoBridge`),
 /// - exposes `cuplivo.reply(payload)` for the one answer a page may give to a
 ///   tool call that is blocking on it (round A11g),
@@ -24,7 +25,7 @@ import 'dart:convert';
 /// capability gate on the Dart side. Storage is `cuplivo.store` only, which is
 /// per plugin folder. A page that overwrites `window.cuplivo` only breaks
 /// itself — the host never trusts what the page sends back.
-const int shimVersion = 5;
+const int shimVersion = 6;
 
 /// The event a page hears when its panel becomes visible.
 ///
@@ -42,20 +43,17 @@ const String pluginWebShim = r'''
 (function () {
   if (window.__cuplivo) return;
 
-  // Every plugin page is served from one shared loopback origin, so a real
-  // `localStorage` here would be one store every installed plugin can read.
-  // Persistence is `cuplivo.store`, which is per plugin folder, so the browser's
-  // own stores go before the page's code runs. Reads are `undefined` rather than
-  // a throw: a feature check (`if (window.localStorage)`) falls through to
-  // `cuplivo.store`, and only a direct call throws the TypeError that "it does
-  // not have this" means. Non-configurable, so the page cannot put them back.
-  //
-  // The same argument covers the rest of what one origin shares: the cookie jar
-  // (whose engine-level jar is NOT partitioned per page on Android —
-  // `CookieManager` is process-global, so a page's `127.0.0.1` cookie shares a
-  // host with the Harness WebUI's own loopback cookie), `cookieStore`, and the
-  // two page-to-page channels CSP does not govern. `document.cookie` reads as
-  // `''` rather than `undefined` because a cookie is a string.
+  // Product behaviour, not a security boundary: a plugin persists through
+  // `cuplivo.store` (per plugin folder) and nothing else, so the browser's
+  // storage, cookie and channel objects are hidden before the page's code runs.
+  // Each plugin has its own origin, so what is behind them is already only this
+  // plugin's — this block keeps a page from growing an accidental second store,
+  // a stale cookie or a cross-page channel. It is a page-level getter, and a
+  // page determined to look underneath can; the origin and the engine are the
+  // walls. Reads are `undefined` rather than a throw: a feature check
+  // (`if (window.localStorage)`) falls through to `cuplivo.store`, and only a
+  // direct call throws the TypeError that "it does not have this" means.
+  // `document.cookie` reads as `''` because a cookie is a string.
   (function hideBrowserState() {
     function hide(target, name, empty) {
       try {

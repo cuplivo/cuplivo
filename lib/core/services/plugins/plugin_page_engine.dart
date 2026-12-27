@@ -10,6 +10,53 @@ import 'plugin_renderer.dart';
 import 'plugin_runtime_pool.dart';
 import 'plugin_web_runtime.dart';
 
+/// Whether a plugin page needs a private `WKWebsiteDataStore` (`incognito`).
+///
+/// Apple platforms only. They have one loopback host — 127.0.0.1 — so two
+/// plugins differ by port, and a cookie jar is per host, not per port. With
+/// `incognito: true` the vendored iOS/macOS engine sets
+/// `WKWebsiteDataStore.nonPersistent()` for that WebView
+/// (dependencies/flutter_inappwebview_ios/ios/Classes/InAppWebView/
+/// InAppWebView.swift:617-618, and the macOS copy at InAppWebView.swift:260), so
+/// each page gets a store of its own instead of the default store the in-app
+/// browser and the Harness also use.
+///
+/// Windows and Android already give each plugin its own address, so their
+/// settings do not change: one address is one cookie jar.
+@visibleForTesting
+bool pluginPageNeedsPrivateDataStore(TargetPlatform platform) =>
+    platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+
+/// The WebView settings for a plugin page.
+///
+/// One function because the headless engine and the visible one must not drift:
+/// both reach it through `PluginPageEngine._settings`.
+InAppWebViewSettings pluginPageWebViewSettings({
+  TargetPlatform? platform,
+}) => InAppWebViewSettings(
+  javaScriptEnabled: true,
+  disableContextMenu: true,
+  // The page paints its own colours; the surface behind it is the host's
+  // theme colour until the first paint, not a black native background.
+  transparentBackground: true,
+  supportZoom: false,
+  // The document is served from this plugin's own loopback origin and its
+  // entry and page are inlined into it, so the page needs no file access at
+  // all — and without it the page cannot read anything beside it.
+  allowFileAccess: false,
+  allowContentAccess: false,
+  allowFileAccessFromFileURLs: false,
+  allowUniversalAccessFromFileURLs: false,
+  javaScriptCanOpenWindowsAutomatically: false,
+  supportMultipleWindows: false,
+  geolocationEnabled: false,
+  // No downloads, no media autoplay: a plugin renders GenUI, it does not get
+  // to start background audio.
+  allowBackgroundAudioPlaying: false,
+  // Apple's only cookie isolation: see [pluginPageNeedsPrivateDataStore].
+  incognito: pluginPageNeedsPrivateDataStore(platform ?? defaultTargetPlatform),
+);
+
 /// Decides which `onLoadStop` answers the plugin document.
 ///
 /// A new WebView already owns an empty document, and its stop may arrive late.
@@ -164,32 +211,15 @@ class PluginPageEngine implements PluginWebView {
   /// exempt until it lands.
   String? _documentUrl;
 
+  /// This plugin's origin, while this page holds it. Released by [dispose].
+  PluginPageOrigin? _origin;
+
   /// The platform created a controller (headless or visible).
   final Completer<void> _created = Completer<void>();
 
   Future<Object?> Function(Object? message)? _handler;
 
-  InAppWebViewSettings get _settings => InAppWebViewSettings(
-    javaScriptEnabled: true,
-    disableContextMenu: true,
-    // The page paints its own colours; the surface behind it is the host's
-    // theme colour until the first paint, not a black native background.
-    transparentBackground: true,
-    supportZoom: false,
-    // The document is served from the loopback origin and its entry and page
-    // are inlined into it, so the page needs no file access at all — and
-    // without it the page cannot read a neighbouring plugin's data.
-    allowFileAccess: false,
-    allowContentAccess: false,
-    allowFileAccessFromFileURLs: false,
-    allowUniversalAccessFromFileURLs: false,
-    javaScriptCanOpenWindowsAutomatically: false,
-    supportMultipleWindows: false,
-    geolocationEnabled: false,
-    // No downloads, no media autoplay: a plugin renders GenUI, it does not get
-    // to start background audio.
-    allowBackgroundAudioPlaying: false,
-  );
+  InAppWebViewSettings get _settings => pluginPageWebViewSettings();
 
   bool get isDisposed => _disposed;
 
@@ -330,8 +360,8 @@ class PluginPageEngine implements PluginWebView {
         'the plugin page is gone',
       );
     }
-    final origin = PluginPageOrigin.current;
-    if (origin == null) {
+    final origins = PluginPageOrigins.current;
+    if (origins == null) {
       final error = PluginHostException(
         PluginHostErrorCode.failed,
         'the plugin page origin is not running',
@@ -339,13 +369,14 @@ class PluginPageEngine implements PluginWebView {
       _load.failDocument(error);
       throw error;
     }
-    final Uri url;
+    final PluginPageOrigin origin;
     try {
       // A navigated document, not an injected one: `loadData` gives the page an
       // opaque origin (`location.origin` is null, `isSecureContext` false, no
       // `localStorage`, no native date/time picker). Loopback is a potentially
-      // trustworthy origin, so the page behaves like one a browser fetched.
-      url = await origin.publish(folder: folder, document: html);
+      // trustworthy origin, so the page behaves like one a browser fetched —
+      // and it is this plugin's own origin, not one every plugin shares.
+      origin = await origins.publish(folder: folder, document: html);
     } catch (error) {
       final failure = error is PluginHostException
           ? error
@@ -356,7 +387,8 @@ class PluginPageEngine implements PluginWebView {
       _load.failDocument(failure);
       throw failure;
     }
-    final documentUrl = url.toString();
+    _origin = origin;
+    final documentUrl = origin.url.toString();
     _documentUrl = documentUrl;
     _load.beginDocument(documentUrl);
     try {
@@ -365,6 +397,9 @@ class PluginPageEngine implements PluginWebView {
       );
     } catch (error) {
       _documentUrl = null;
+      _origin = null;
+      // The page never loaded, so it must not keep its origin alive.
+      await origin.release();
       _load.failDocument(
         PluginHostException(
           PluginHostErrorCode.failed,
@@ -482,6 +517,18 @@ class PluginPageEngine implements PluginWebView {
     );
     _load.dispose();
     _documentUrl = null;
+    // A document lives exactly as long as the page that owns it: the last page
+    // of a plugin closes its listener, so a rendered draft is not readable for
+    // the rest of the process.
+    final origin = _origin;
+    _origin = null;
+    if (origin != null) {
+      try {
+        await origin.release();
+      } catch (error) {
+        debugPrint('${key.id}: page origin release failed: $error');
+      }
+    }
     final viewReady = _viewReady;
     if (viewReady != null && !viewReady.isCompleted) {
       viewReady.completeError(gone);

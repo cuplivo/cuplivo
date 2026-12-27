@@ -5,9 +5,8 @@ import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_origin.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
-import 'package:path/path.dart' as p;
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 /// One answer from the real server, so a test reads what a browser would.
 final class Answer {
@@ -27,6 +26,9 @@ final class Answer {
   /// Every response header, lower-cased by name.
   final Map<String, String> headers;
 }
+
+String authorityOf(PluginPageOrigin origin) =>
+    '${origin.address.address}:${origin.port}';
 
 Future<Answer> send(Uri url, {String method = 'GET'}) async {
   final client = HttpClient();
@@ -56,14 +58,20 @@ Future<Answer> send(Uri url, {String method = 'GET'}) async {
 /// One request written by hand.
 ///
 /// `Uri` — and every browser, and `HttpClient` — removes dot segments and
-/// canonicalizes a path before it puts it on the wire, so the guards that matter
-/// most can only be shown with a socket. This is what a hostile page would send.
-Future<Answer> sendRaw(int port, String target, {String method = 'GET'}) async {
-  final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
+/// canonicalizes a path before it puts it on the wire, and `HttpClient` always
+/// sends the URL's own authority as `Host`, so the guards that matter most can
+/// only be shown with a socket. This is what a hostile page would send.
+Future<Answer> sendRaw(
+  PluginPageOrigin origin,
+  String target, {
+  String? host,
+  String method = 'GET',
+}) async {
+  final socket = await Socket.connect(origin.address, origin.port);
   try {
     socket.write(
       '$method $target HTTP/1.1\r\n'
-      'Host: 127.0.0.1\r\n'
+      'Host: ${host ?? authorityOf(origin)}\r\n'
       'Connection: close\r\n\r\n',
     );
     final bytes = <int>[];
@@ -113,7 +121,7 @@ void main() {
   late Directory root;
   late Directory plugins;
   late Directory drafts;
-  late PluginPageOrigin origin;
+  late PluginPageOrigins origins;
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('cuplivo-plugin-origin-');
@@ -121,16 +129,19 @@ void main() {
       p.join(root.path, 'plugins'),
     ).create(recursive: true);
     drafts = Directory(p.join(plugins.path, '.drafts'));
-    origin = PluginPageOrigin.start(pluginsRoot: plugins, draftsRoot: drafts);
+    origins = PluginPageOrigins(
+      pluginsRoot: plugins,
+      draftsRoot: drafts,
+      policy: LoopbackHostPolicy.dedicated,
+    );
   });
 
   tearDown(() async {
-    await PluginPageOrigin.close();
+    await origins.dispose();
     try {
       await root.delete(recursive: true);
     } catch (_) {
-      // The listener is closed; a held file handle on Windows is not this
-      // test's subject.
+      // A held file handle on Windows is not this test's subject.
     }
   });
 
@@ -150,127 +161,225 @@ void main() {
     return folder;
   }
 
+  group('one origin per plugin', () {
+    test('two plugins are two authorities', () async {
+      final first = await origins.publish(
+        folder: await plugin('cpl-one'),
+        document: 'first',
+      );
+      addTearDown(first.release);
+      final second = await origins.publish(
+        folder: await plugin('cpl-two'),
+        document: 'second',
+      );
+      addTearDown(second.release);
+
+      expect(first.url.scheme, 'http');
+      expect(first.url.path, '/');
+      expect(RegExp(r'^127\.0\.0\.[0-9]+$').hasMatch(first.url.host), isTrue);
+      expect(first.url.origin, isNot(second.url.origin));
+      expect(first.port, isNot(0));
+    });
+
+    test('a plugin is served at its own origin and not via another', () async {
+      final one = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'main.js': 'one',
+          'only-one.txt': 'only one',
+        }),
+        document: '<html>one</html>',
+      );
+      addTearDown(one.release);
+      final two = await origins.publish(
+        folder: await plugin('cpl-two', <String, String>{'main.js': 'two'}),
+        document: '<html>two</html>',
+      );
+      addTearDown(two.release);
+
+      // Each document is only at its own origin, and a neighbour's file is not.
+      expect((await send(one.url)).body, '<html>one</html>');
+      expect((await send(two.url)).body, '<html>two</html>');
+      expect((await send(one.url.replace(path: '/main.js'))).body, 'one');
+      expect((await send(two.url.replace(path: '/main.js'))).body, 'two');
+      expect(
+        (await send(two.url.replace(path: '/only-one.txt'))).status,
+        HttpStatus.notFound,
+      );
+    });
+
+    test('two pages of one plugin share one origin', () async {
+      final folder = await plugin('cpl-one');
+      final first = await origins.publish(folder: folder, document: 'first');
+      final second = await origins.publish(folder: folder, document: 'second');
+
+      expect(
+        identical(second, first),
+        isTrue,
+        reason: 'one listener, one page',
+      );
+      expect(second.url, first.url);
+      // A page opened after a theme switch gets the newer composition.
+      expect((await send(first.url)).body, 'second');
+
+      // The listener lives while any page holds it, and dies with the last one.
+      await first.release();
+      expect((await send(first.url)).status, HttpStatus.ok);
+      await second.release();
+      // A finished origin cannot be held again, and the publication is gone: the
+      // next page of this plugin gets an origin of its own instead of the one
+      // the disposed page left behind.
+      expect(first.hold, throwsA(isA<PluginHostException>()));
+      final again = await origins.publish(folder: folder, document: 'third');
+      addTearDown(again.release);
+      expect(identical(again, first), isFalse, reason: 'forgotten, not reused');
+      expect((await send(again.url)).body, 'third');
+    });
+
+    test('the same plugin keeps its address for the process', () async {
+      final folder = await plugin('cpl-one');
+      final first = await origins.publish(folder: folder, document: 'one');
+      final host = first.url.host;
+      await first.release();
+
+      final again = await origins.publish(folder: folder, document: 'two');
+      addTearDown(again.release);
+      expect(again.url.host, host, reason: 'the id, not the page, owns it');
+    });
+
+    test('Apple gets one host and a port per plugin', () async {
+      final shared = PluginPageOrigins(
+        pluginsRoot: plugins,
+        draftsRoot: drafts,
+        policy: LoopbackHostPolicy.shared,
+      );
+      addTearDown(shared.dispose);
+
+      final first = await shared.publish(
+        folder: await plugin('cpl-one'),
+        document: 'one',
+      );
+      addTearDown(first.release);
+      final second = await shared.publish(
+        folder: await plugin('cpl-two'),
+        document: 'two',
+      );
+      addTearDown(second.release);
+
+      expect(first.url.host, '127.0.0.1');
+      expect(second.url.host, '127.0.0.1');
+      expect(first.port, isNot(second.port), reason: 'the port separates them');
+      expect((await send(first.url)).body, 'one');
+      expect((await send(second.url)).body, 'two');
+    });
+  });
+
   group('what a request may read', () {
     test('a file inside the plugin folder is served', () async {
-      final folder = await plugin('cpl-one', <String, String>{
-        'main.js': 'render();',
-      });
-      final url = await origin.publish(
-        folder: folder,
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'main.js': 'render();',
+        }),
         document: '<html>page</html>',
       );
+      addTearDown(origin.release);
 
-      final answer = await send(url.replace(path: '/plugins/cpl-one/main.js'));
+      final answer = await send(origin.url.replace(path: '/main.js'));
       expect(answer.status, HttpStatus.ok);
       expect(answer.body, 'render();');
       expect(answer.mimeType, 'text/javascript');
       expect(answer.cacheControl, 'no-store');
     });
 
-    test('the composed document is served at the plugin path', () async {
-      final folder = await plugin('cpl-one');
-      final url = await origin.publish(
-        folder: folder,
+    test('the composed document is served at the root', () async {
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one'),
         document: '<html><body>composed</body></html>',
       );
+      addTearDown(origin.release);
 
-      expect(url.path, '/plugins/cpl-one/__page__.html');
-      final answer = await send(url);
+      expect(origin.url.path, '/');
+      final answer = await send(origin.url);
       expect(answer.status, HttpStatus.ok);
       expect(answer.body, contains('composed'));
       expect(answer.mimeType, 'text/html');
       // A reload must never hand the engine a stale composition.
       expect(answer.cacheControl, 'no-store');
-    });
-
-    test('an unknown plugin is a 404, never a guess', () async {
-      final folder = await plugin('cpl-one');
-      final url = await origin.publish(folder: folder, document: 'page');
-
-      final answer = await send(url.replace(path: '/plugins/ghost/main.js'));
-      expect(answer.status, HttpStatus.notFound);
-      expect(
-        (await send(url.replace(path: '/plugins/ghost/__page__.html'))).status,
-        HttpStatus.notFound,
-      );
-    });
-
-    test('nothing is served before a plugin published a document', () async {
-      await plugin('cpl-one', <String, String>{'main.js': 'render();'});
-      // The id exists on disk, but this origin has no page for it: a folder is
-      // not a public directory, a published document is.
-      final folder = await plugin('cpl-two');
-      final url = await origin.publish(folder: folder, document: 'page');
-
-      final answer = await send(url.replace(path: '/plugins/cpl-one/main.js'));
-      expect(answer.status, HttpStatus.notFound);
+      // And no CORS header: a neighbour cannot read this answer.
+      expect(answer.headers['access-control-allow-origin'], isNull);
     });
 
     test('traversal cannot leave the plugin folder', () async {
       await File(p.join(root.path, 'secret.txt')).writeAsString('secret');
-      final folder = await plugin('cpl-one', <String, String>{
-        'main.js': 'render();',
-      });
-      final url = await origin.publish(folder: folder, document: 'page');
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'main.js': 'render();',
+        }),
+        document: 'page',
+      );
+      addTearDown(origin.release);
 
       for (final target in <String>[
         // A client removes these two before sending them; the server still
-        // answers 404 because `../secret.txt` is not a plugin path segment.
-        '/plugins/cpl-one/../secret.txt',
-        '/plugins/cpl-one/%2e%2e/secret.txt',
+        // answers 404 because they are not the plugin's own path.
+        '/../secret.txt',
+        '/%2e%2e/secret.txt',
         // These survive to the server, where one segment decodes to `..`.
-        '/plugins/cpl-one/..%2Fsecret.txt',
-        '/plugins/cpl-one/..%2F..%2Fsecret.txt',
-        '/plugins/cpl-one/ui/..%2F..%2F..%2Fsecret.txt',
+        '/..%2Fsecret.txt',
+        '/..%2F..%2Fsecret.txt',
+        '/ui/..%2F..%2F..%2Fsecret.txt',
       ]) {
-        final answer = await sendRaw(url.port, target);
+        final answer = await sendRaw(origin, target);
         expect(answer.status, HttpStatus.notFound, reason: target);
         expect(answer.body, isNot(contains('secret')), reason: target);
       }
     });
 
     test('an absolute path is a 404, not a file system path', () async {
-      final folder = await plugin('cpl-one');
-      final url = await origin.publish(folder: folder, document: 'page');
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one'),
+        document: 'page',
+      );
+      addTearDown(origin.release);
 
       for (final target in <String>[
-        '/plugins/cpl-one/%2Fetc%2Fpasswd',
-        '/plugins/cpl-one/C%3A%2FWindows%2Fwin.ini',
-        '/plugins/cpl-one//etc/passwd',
-        '/plugins/cpl-one/plugin.json%3Astream',
+        '/%2Fetc%2Fpasswd',
+        '/C%3A%2FWindows%2Fwin.ini',
+        '//etc/passwd',
+        '/plugin.json%3Astream',
       ]) {
-        final answer = await sendRaw(url.port, target);
+        final answer = await sendRaw(origin, target);
         expect(answer.status, HttpStatus.notFound, reason: target);
       }
     });
 
-    test('an empty path and a directory are 404, never a listing', () async {
-      final folder = await plugin('cpl-one', <String, String>{
-        'ui/index.html': '<html></html>',
-      });
-      final url = await origin.publish(folder: folder, document: 'page');
+    test('a directory is 404, never a listing', () async {
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'ui/index.html': '<html></html>',
+        }),
+        document: 'page',
+      );
+      addTearDown(origin.release);
 
-      for (final path in <String>[
-        '/plugins/cpl-one/',
-        '/plugins/cpl-one',
-        '/plugins/cpl-one/ui',
-        '/plugins/cpl-one/ui/',
-      ]) {
-        final answer = await send(url.replace(path: path));
-        expect(answer.status, HttpStatus.notFound, reason: path);
-        expect(answer.body, isEmpty, reason: path);
+      for (final target in <String>['/ui', '/ui/']) {
+        final answer = await sendRaw(origin, target);
+        expect(answer.status, HttpStatus.notFound, reason: target);
+        expect(answer.body, isEmpty, reason: target);
       }
     });
 
     test('a method other than GET is refused', () async {
-      final folder = await plugin('cpl-one', <String, String>{
-        'main.js': 'render();',
-      });
-      final url = await origin.publish(folder: folder, document: 'page');
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'main.js': 'render();',
+        }),
+        document: 'page',
+      );
+      addTearDown(origin.release);
 
       for (final method in <String>['POST', 'PUT', 'DELETE', 'HEAD']) {
         final answer = await send(
-          url.replace(path: '/plugins/cpl-one/main.js'),
+          origin.url.replace(path: '/main.js'),
           method: method,
         );
         expect(answer.status, HttpStatus.methodNotAllowed, reason: method);
@@ -289,13 +398,57 @@ void main() {
         markTestSkipped('this machine does not let the test make a symlink');
         return;
       }
-      final url = await origin.publish(folder: folder, document: 'page');
+      final origin = await origins.publish(folder: folder, document: 'page');
+      addTearDown(origin.release);
 
-      final answer = await send(
-        url.replace(path: '/plugins/cpl-one/linked.txt'),
-      );
+      final answer = await sendRaw(origin, '/linked.txt');
       expect(answer.status, HttpStatus.notFound);
       expect(answer.body, isNot(contains('outside')));
+    });
+  });
+
+  group('the Host header', () {
+    test('a request for another host is refused, not answered', () async {
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'main.js': 'render();',
+        }),
+        document: 'page',
+      );
+      addTearDown(origin.release);
+
+      for (final host in <String>[
+        'evil.example',
+        '127.0.0.1:1',
+        '${origin.address.address}:1',
+        origin.address.address,
+      ]) {
+        final answer = await sendRaw(origin, '/main.js', host: host);
+        expect(answer.status, HttpStatus.forbidden, reason: host);
+        expect(answer.body, isEmpty, reason: host);
+      }
+      // The right host still answers.
+      expect((await sendRaw(origin, '/main.js')).status, HttpStatus.ok);
+    });
+
+    test('a request without a Host is refused', () async {
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one'),
+        document: 'page',
+      );
+      addTearDown(origin.release);
+
+      final socket = await Socket.connect(origin.address, origin.port);
+      try {
+        socket.write('GET / HTTP/1.0\r\nConnection: close\r\n\r\n');
+        final bytes = <int>[];
+        await for (final chunk in socket) {
+          bytes.addAll(chunk);
+        }
+        expect(latin1.decode(bytes), contains('403'));
+      } finally {
+        socket.destroy();
+      }
     });
   });
 
@@ -314,8 +467,11 @@ void main() {
         'notes.txt': 'txt',
         'table.csv': 'a,b',
       };
-      final folder = await plugin('cpl-one', files);
-      final url = await origin.publish(folder: folder, document: 'page');
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', files),
+        document: 'page',
+      );
+      addTearDown(origin.release);
 
       final expected = <String, String>{
         'index.html': 'text/html',
@@ -331,23 +487,24 @@ void main() {
         'table.csv': 'text/csv',
       };
       for (final entry in expected.entries) {
-        final answer = await send(
-          url.replace(path: '/plugins/cpl-one/${entry.key}'),
-        );
+        final answer = await send(origin.url.replace(path: '/${entry.key}'));
         expect(answer.status, HttpStatus.ok, reason: entry.key);
         expect(answer.mimeType, entry.value, reason: entry.key);
       }
     });
 
     test('an unknown extension is bytes, not a guess', () async {
-      final folder = await plugin('cpl-one', <String, String>{
-        'thing.wasm': 'wasm',
-        'no-extension': 'nothing',
-      });
-      final url = await origin.publish(folder: folder, document: 'page');
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one', <String, String>{
+          'thing.wasm': 'wasm',
+          'no-extension': 'nothing',
+        }),
+        document: 'page',
+      );
+      addTearDown(origin.release);
 
       for (final name in <String>['thing.wasm', 'no-extension']) {
-        final answer = await send(url.replace(path: '/plugins/cpl-one/$name'));
+        final answer = await send(origin.url.replace(path: '/$name'));
         expect(answer.status, HttpStatus.ok, reason: name);
         expect(answer.mimeType, 'application/octet-stream', reason: name);
       }
@@ -368,9 +525,10 @@ void main() {
           return await file.exists() ? file.readAsString() : null;
         },
       );
-      final url = await origin.publish(folder: folder, document: document);
+      final origin = await origins.publish(folder: folder, document: document);
+      addTearDown(origin.release);
 
-      final answer = await send(url);
+      final answer = await send(origin.url);
       expect(answer.status, HttpStatus.ok);
       // The three things the host composes: the policy, the shim and the page's
       // own markup (with the entry inlined at the end).
@@ -380,32 +538,6 @@ void main() {
       expect(answer.body, contains('render()'));
       expect(answer.body, isNot(contains('src="main.js"')));
     });
-
-    test('the newer composition is what a reload gets', () async {
-      final folder = await plugin('cpl-one');
-      final first = await origin.publish(folder: folder, document: 'first');
-      final second = await origin.publish(folder: folder, document: 'second');
-
-      expect(second, first, reason: 'one origin per plugin');
-      final answer = await send(second);
-      expect(answer.body, 'second');
-    });
-  });
-
-  group('no channel between two plugin pages', () {
-    test('the origin is not cross-origin isolated and sets no cookie', () async {
-      final folder = await plugin('cpl-one');
-      final url = await origin.publish(folder: folder, document: 'page');
-
-      final answer = await send(url);
-      // `crossOriginIsolated` needs both COOP and COEP. With neither,
-      // `SharedArrayBuffer` does not exist and `Atomics.waitAsync` has nothing
-      // to wait on, so two pages cannot share memory through this origin.
-      expect(answer.headers['cross-origin-opener-policy'], isNull);
-      expect(answer.headers['cross-origin-embedder-policy'], isNull);
-      // And the server never plants the value a cookie would carry.
-      expect(answer.headers['set-cookie'], isNull);
-    });
   });
 
   group('which folders may be published', () {
@@ -414,7 +546,7 @@ void main() {
         p.join(root.path, 'elsewhere'),
       ).create(recursive: true);
       await expectLater(
-        origin.publish(folder: outside, document: 'page'),
+        origins.publish(folder: outside, document: 'page'),
         throwsA(
           isA<PluginHostException>().having(
             (error) => error.detail,
@@ -430,48 +562,55 @@ void main() {
         p.join(plugins.path, 'cpl-one', 'ui'),
       ).create(recursive: true);
       await expectLater(
-        origin.publish(folder: nested, document: 'page'),
+        origins.publish(folder: nested, document: 'page'),
         throwsA(isA<PluginHostException>()),
       );
     });
 
-    test('a creator draft is served under its own folder name', () async {
+    test('a creator draft is served under its own name', () async {
       final draft = await Directory(
         p.join(drafts.path, 'd-1234abcd'),
       ).create(recursive: true);
       await File(p.join(draft.path, 'main.js')).writeAsString('render();');
 
-      final url = await origin.publish(
+      final origin = await origins.publish(
         folder: draft,
         document: '<html>draft</html>',
       );
-      expect(url.path, '/plugins/d-1234abcd/__page__.html');
+      addTearDown(origin.release);
 
-      expect((await send(url)).body, contains('draft'));
-      final script = await send(
-        url.replace(path: '/plugins/d-1234abcd/main.js'),
-      );
+      expect(origin.id, 'd-1234abcd');
+      expect((await send(origin.url)).body, contains('draft'));
+      final script = await send(origin.url.replace(path: '/main.js'));
       expect(script.status, HttpStatus.ok);
       expect(script.body, 'render();');
     });
   });
 
-  test('one origin per process, however many pages ask', () async {
-    final folder = await plugin('cpl-one');
-    final first = await origin.publish(folder: folder, document: 'a');
-    final second = await origin.publish(folder: folder, document: 'b');
-    expect(identical(PluginPageOrigin.current, origin), isTrue);
-    expect(second.origin, first.origin);
-    // A second start reuses the running origin instead of binding another port.
-    expect(
-      PluginPageOrigin.start(pluginsRoot: plugins, draftsRoot: drafts),
-      same(origin),
-    );
+  group('no channel between two plugin pages', () {
+    test('the origin is not cross-origin isolated and sets no cookie', () async {
+      final origin = await origins.publish(
+        folder: await plugin('cpl-one'),
+        document: 'page',
+      );
+      addTearDown(origin.release);
+
+      final answer = await send(origin.url);
+      // `crossOriginIsolated` needs both COOP and COEP. With neither,
+      // `SharedArrayBuffer` does not exist and `Atomics.waitAsync` has nothing
+      // to wait on, so two pages cannot share memory through this origin.
+      expect(answer.headers['cross-origin-opener-policy'], isNull);
+      expect(answer.headers['cross-origin-embedder-policy'], isNull);
+      // And the server never plants the value a cookie would carry.
+      expect(answer.headers['set-cookie'], isNull);
+      // No CORS header: one plugin's files are unreadable from another origin.
+      expect(answer.headers['access-control-allow-origin'], isNull);
+    });
   });
 
   test('no plugin page is injected with loadData any more', () {
     // `loadData` is what gave a page an opaque origin, which is the whole reason
-    // the origin exists. The in-app browser's own `loadHtml` is a different
+    // the origins exist. The in-app browser's own `loadHtml` is a different
     // surface — a rendered preview, not a plugin page — and keeps its path.
     const folders = <String>[
       'lib/core/services/plugins',

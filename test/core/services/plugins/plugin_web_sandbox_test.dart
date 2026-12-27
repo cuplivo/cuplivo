@@ -368,10 +368,11 @@ void main() {
   });
 
   group('no channel between two plugin pages', () {
-    // Two pages of one plugin — or of two plugins — are two WebViews on one
-    // shared loopback origin and one storage partition. Everything that could
-    // carry a value across that boundary is either hidden by the shim or
-    // refused by the policy; these are the executable form of that argument.
+    // Each plugin has an origin of its own, so the origin boundary already
+    // separates two plugins. Inside one plugin, two pages are two WebViews on
+    // one origin and one storage partition: everything that could carry a value
+    // between them is either hidden by the shim or refused by the policy, and
+    // these are the executable form of that argument.
     test('the shim hides the cookie jar and both cookie APIs', () {
       expect(pluginWebShim, contains("hide(document, 'cookie', '')"));
       expect(pluginWebShim, contains("hide(window, 'cookieStore');"));
@@ -395,10 +396,11 @@ void main() {
       expect(directives, contains("frame-src 'none'"));
       expect(directives, contains("default-src 'none'"));
       expect(directives, contains("form-action 'none'"));
-      // A worker script is fetched as a script: `worker-src` is absent, so the
-      // fetch falls back to `script-src`, which admits only this composition's
-      // hashes. Adding a URL source there is what would open the door.
-      expect(directives.any((d) => d.startsWith('worker-src')), isFalse);
+      // A worker is refused twice over: `worker-src 'none'`, and a
+      // `script-src` that admits only this composition's hashes — so even the
+      // fallback chain has no URL source. Adding `'self'` there is what would
+      // open the door.
+      expect(directives, contains("worker-src 'none'"));
       final scriptSrc = directives.firstWhere(
         (d) => d.startsWith('script-src'),
       );
@@ -421,11 +423,11 @@ void main() {
   });
 
   group('the policy a served document carries', () {
-    // The document is served from the app's one loopback origin, which every
-    // plugin page shares. A directive that names `'self'` would therefore hand
-    // one plugin's page the files of every other plugin (`/plugins/<other>/…`),
-    // and a directive that inherits `'*'` would hand it the web. These pin the
-    // whole string per capability set so a future edit cannot widen it quietly.
+    // The document is served from the plugin's own loopback origin, so `'self'`
+    // is that plugin and nothing else: it may load its own styles, fonts and
+    // images. It must never reach `script-src` (hashes only, which is what keeps
+    // a worker from being fetched) and a grant must not widen a second
+    // directive. These pin the whole string per capability set.
     String policyFor({
       List<String> capabilities = const <String>[],
       List<String>? httpAllow,
@@ -443,23 +445,26 @@ void main() {
     String withoutHashes(String csp) =>
         csp.replaceAll(RegExp(r"'sha256-[^']+'"), "'sha256-HASH'");
 
-    test('no network capability leaves `none` as the only source', () {
+    test('no network capability leaves `none` as the only outward source', () {
       final csp = policyFor();
       expect(
         withoutHashes(csp),
         "default-src 'none'; "
         "script-src 'sha256-HASH' 'sha256-HASH'; "
-        "style-src 'unsafe-inline'; "
-        'img-src data:; '
-        'font-src data:; '
+        "worker-src 'none'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "font-src 'self' data:; "
         "connect-src 'none'; "
         "form-action 'none'; "
         "frame-src 'none'; "
         "object-src 'none'; "
         "base-uri 'none'",
       );
-      expect(csp, isNot(contains("'self'")));
+      // `'self'` is this plugin's own origin and no other: a neighbour is a
+      // different origin, has no CORS header, and is unreadable.
       expect(csp, isNot(contains('*')));
+      expect(csp, isNot(contains('127.0.0.1')));
     });
 
     test('a granted network stays inside connect-src', () {
@@ -473,8 +478,12 @@ void main() {
         directives.where((directive) => directive.contains('api.example.com')),
         hasLength(1),
       );
-      expect(directives, isNot(contains("script-src 'self'")));
-      expect(directives, isNot(contains("style-src 'self'")));
+      // The grant is a network grant: it never touches what the page may run.
+      expect(
+        directives.firstWhere((d) => d.startsWith('script-src')),
+        isNot(contains("'self'")),
+      );
+      expect(directives, isNot(contains("worker-src 'self'")));
     });
 
     test('the widest a grant gets is a wildcard in connect-src alone', () {
@@ -498,7 +507,7 @@ void main() {
       expect(csp, isNot(contains("connect-src *")));
     });
 
-    test('no directive names the document origin or `self`', () {
+    test('`self` means own resources, never a script or a connection', () {
       for (final csp in <String>[
         policyFor(),
         policyFor(capabilities: const <String>['http']),
@@ -507,9 +516,19 @@ void main() {
           httpAllow: const <String>['*.bigmodel.cn', 'https:'],
         ),
       ]) {
-        expect(csp, isNot(contains("'self'")), reason: csp);
-        // The document is `http://127.0.0.1:<port>/`; none of those spellings
-        // may become a source, or a page could read the files beside it.
+        final directives = csp.split('; ');
+        // Exactly the three own-resource directives may name it: a stylesheet, a
+        // font and an image beside the page. Not a script (hashes only, which is
+        // what keeps a worker from being fetched) and not a connection.
+        expect(
+          directives
+              .where((directive) => directive.contains("'self'"))
+              .map((directive) => directive.split(' ').first),
+          <String>['style-src', 'img-src', 'font-src'],
+          reason: csp,
+        );
+        // The origin itself is never written into the policy: `'self'` is the
+        // only spelling, so the origin can move without the policy moving.
         expect(csp, isNot(contains('127.0.0.1')), reason: csp);
         expect(csp, isNot(contains('localhost')), reason: csp);
       }

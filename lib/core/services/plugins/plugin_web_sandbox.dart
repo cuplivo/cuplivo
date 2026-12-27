@@ -12,11 +12,11 @@ import 'plugin_manifest.dart';
 /// handed to the engine with the document. The capability decides whether the
 /// network is open; the manifest's `http.allow` decides how wide.
 ///
-/// The document is served from the app's one loopback origin
-/// (`PluginPageOrigin`), so `'self'` now means `http://127.0.0.1:<port>` — the
-/// same origin for every plugin page. That is why no directive here names
-/// `'self'`: the policy is the only thing that keeps one plugin's page out of
-/// another plugin's files and out of the network it was not granted.
+/// The document is served from the plugin's own loopback origin
+/// (`PluginPageOrigin`), so `'self'` names only this plugin's files: a neighbour
+/// is a different origin, has no CORS header and cannot be read. The policy is
+/// still what decides the network (`connect-src`) and what may run
+/// (`script-src`, hashes only).
 abstract final class PluginSandbox {
   PluginSandbox._();
 
@@ -135,11 +135,12 @@ abstract final class PluginSandbox {
   /// anything injected at runtime — a model reply rendered as HTML, say — has
   /// none and does not run.
   ///
-  /// No directive names `'self'`, and none widens the grant: the document's
-  /// origin is shared with every other plugin page, so `'self'` would hand a
-  /// plugin the files of its neighbours (`/plugins/<other>/…`). With no network
-  /// capability the only source anywhere in the string is `'none'`; with the
-  /// capability the widest `connect-src` can get is the manifest's own list.
+  /// `'self'` is this plugin's own origin and nobody else's — each plugin gets a
+  /// loopback origin of its own (`PluginPageOrigin`) — so the resources a page
+  /// ships beside itself can load: styles, fonts and images. It is deliberately
+  /// **not** in `script-src`: scripts are admitted by hash only, which is also
+  /// what keeps `navigator.serviceWorker.register` from fetching a worker script,
+  /// and `worker-src 'none'` says so out loud. A worker is never a page.
   static String policy({
     required PluginManifest manifest,
     required Iterable<String> inlineScripts,
@@ -151,11 +152,12 @@ abstract final class PluginSandbox {
     final buffers = <String>[
       "default-src 'none'",
       "script-src ${hashes.isEmpty ? "'none'" : hashes.map((h) => "'$h'").join(' ')}",
+      "worker-src 'none'",
       // Inline styles stay allowed: they cannot exfiltrate, and every sample
-      // panel is a <style> block.
-      "style-src 'unsafe-inline'",
-      'img-src data:',
-      'font-src data:',
+      // panel is a <style> block. `'self'` lets a page link its own stylesheet.
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:",
+      "font-src 'self' data:",
       "connect-src ${connectSource(manifest, allowNetwork: allowNetwork)}",
       "form-action 'none'",
       "frame-src 'none'",
@@ -168,11 +170,10 @@ abstract final class PluginSandbox {
   /// The document a plugin runs in.
   ///
   /// The entry is inlined rather than fetched: the page is served from the
-  /// loopback origin with no file access, and its `script-src` admits only the
-  /// composition's own hashes, never `'self'` — so a page cannot read its
-  /// neighbours, another plugin's data included. A plugin that ships extra
-  /// scripts is therefore not supported yet; the three bundled samples are
-  /// single-file.
+  /// plugin's own loopback origin with no file access, and its `script-src`
+  /// admits only the composition's own hashes, never `'self'` — so a page cannot
+  /// load an extra script at all. A plugin that ships extra scripts is therefore
+  /// not supported yet; the three bundled samples are single-file.
   static String document({
     required String? page,
     required String shimSource,

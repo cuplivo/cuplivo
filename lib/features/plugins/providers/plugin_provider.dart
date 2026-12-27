@@ -1116,11 +1116,12 @@ class PluginProvider extends ChangeNotifier {
 
   Future<void> _prepareOnce() async {
     _directory = await directoryLoader();
-    // Every plugin document is navigated to, not injected: one loopback origin
-    // for the process serves the composed page and the files beside it, so the
-    // page has a real (and potentially trustworthy) origin instead of an
-    // opaque one. The port is bound by the first document, not here.
-    PluginPageOrigin.start(
+    // Every plugin document is navigated to, not injected: each plugin gets a
+    // loopback origin of its own (its own address on Windows/Android, its own
+    // port on Apple), so the page has a real — and potentially trustworthy —
+    // origin that no other plugin shares. Listeners are bound by the first
+    // document, not here.
+    PluginPageOrigins.start(
       pluginsRoot: _directory!,
       draftsRoot: Directory(
         p.join(_directory!.path, PluginDrafts.draftsDirName),
@@ -1285,10 +1286,10 @@ class PluginProvider extends ChangeNotifier {
     }
     _eventsSub?.cancel();
     _client?.dispose();
-    // This provider is what started the app's origin: give the listener back so
-    // a following provider binds a fresh port instead of inheriting a socket
+    // This provider is what started the app's origins: give the listeners back
+    // so a following provider binds fresh ones instead of inheriting sockets
     // nothing can reach any more.
-    unawaited(PluginPageOrigin.close());
+    unawaited(PluginPageOrigins.close());
     super.dispose();
   }
 

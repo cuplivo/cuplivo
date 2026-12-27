@@ -143,7 +143,7 @@ void main() {
   });
 
   group('which load stop answers the document', () {
-    const document = 'http://127.0.0.1:41000/plugins/cpl-stop/__page__.html';
+    const document = 'http://127.0.0.2:41000/';
 
     test('drains the empty document first', () async {
       final load = PluginDocumentLoad();
@@ -213,6 +213,28 @@ void main() {
     });
   });
 
+  test('Apple pages get a private data store, other platforms do not', () {
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    ]) {
+      // Apple has one loopback host, so two plugins differ only by port — and a
+      // cookie jar is per host. `incognito: true` is the only isolation Apple
+      // offers: the vendored engine sets WKWebsiteDataStore.nonPersistent().
+      expect(pluginPageNeedsPrivateDataStore(platform), isTrue);
+      expect(pluginPageWebViewSettings(platform: platform).incognito, isTrue);
+    }
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.android,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    ]) {
+      // One address per plugin already partitions the jar here.
+      expect(pluginPageNeedsPrivateDataStore(platform), isFalse);
+      expect(pluginPageWebViewSettings(platform: platform).incognito, isFalse);
+    }
+  });
+
   group('the origin a page is served from', () {
     late Directory root;
     late Directory plugins;
@@ -224,9 +246,10 @@ void main() {
       plugins = await Directory(
         p.join(root.path, 'plugins'),
       ).create(recursive: true);
-      PluginPageOrigin.start(
+      PluginPageOrigins.start(
         pluginsRoot: plugins,
         draftsRoot: Directory(p.join(plugins.path, '.drafts')),
+        policy: LoopbackHostPolicy.dedicated,
       );
       platform = _FakePluginPlatform();
       previous = InAppWebViewPlatform.instance;
@@ -235,7 +258,7 @@ void main() {
 
     tearDown(() async {
       if (previous != null) InAppWebViewPlatform.instance = previous;
-      await PluginPageOrigin.close();
+      await PluginPageOrigins.close();
       try {
         await root.delete(recursive: true);
       } catch (_) {
@@ -245,7 +268,7 @@ void main() {
 
     const document = '<html><body>composed</body></html>';
 
-    Future<({Uri url, Directory folder})> load(String pluginId) async {
+    Future<Uri> load(String pluginId) async {
       final folder = await Directory(
         p.join(plugins.path, pluginId),
       ).create(recursive: true);
@@ -254,41 +277,44 @@ void main() {
       await engine.start();
       await engine.loadDocument(html: document, folder: folder);
       await engine.ready;
-      return (
-        url: Uri.parse(platform.requested.last.toString()),
-        folder: folder,
-      );
+      return Uri.parse(platform.requested.last.toString());
     }
 
     test('the document is navigated from the loopback origin', () async {
-      final page = await load('cpl-stop');
+      final url = await load('cpl-stop');
 
       // Not a `data:` document and not `about:blank`: a real, potentially
       // trustworthy origin is what makes `isSecureContext`, `localStorage` and
-      // the native date/time pickers work.
-      expect(page.url.scheme, 'http');
-      expect(page.url.host, '127.0.0.1');
-      expect(page.url.hasPort, isTrue);
-      expect(page.url.path, '/plugins/cpl-stop/__page__.html');
-
-      // The URL is the origin's own publication for that folder: the page was
-      // navigated to a document the app serves, not handed one to inject.
-      final published = await PluginPageOrigin.current!.publish(
-        folder: page.folder,
-        document: document,
-      );
-      expect(published.toString(), page.url.toString());
+      // the native date/time pickers work — and its own address is what makes it
+      // this plugin's origin alone.
+      expect(url.scheme, 'http');
+      expect(RegExp(r'^127\.0\.0\.[0-9]+$').hasMatch(url.host), isTrue);
+      expect(url.hasPort, isTrue);
+      expect(url.port, isNot(0));
+      expect(url.path, '/');
+      expect(url.query, isEmpty);
     });
 
     test('two pages of one plugin share the origin', () async {
-      final first = (await load('cpl-stop')).url;
-      final second = (await load('cpl-stop')).url;
+      final first = await load('cpl-stop');
+      final second = await load('cpl-stop');
 
-      expect(second.origin, first.origin, reason: 'one server, one port');
+      expect(second.origin, first.origin, reason: 'one listener, one origin');
       expect(second.path, first.path);
-      // A pool can hold two instances of one plugin; both read the same origin,
-      // so one plugin page's storage keys are the same set as its twin's.
+      // A pool can hold two instances of one plugin; both read the same origin.
       expect(platform.requested, hasLength(2));
+    });
+
+    test('two plugins are two origins', () async {
+      final first = await load('cpl-one');
+      final second = await load('cpl-two');
+
+      expect(second.origin, isNot(first.origin));
+      expect(
+        second.host,
+        isNot(first.host),
+        reason: 'Windows and Android separate plugins by address',
+      );
     });
 
     test(
@@ -321,10 +347,7 @@ void main() {
           await policyFor('https://example.com/'),
           NavigationActionPolicy.CANCEL,
         );
-        expect(
-          await policyFor(page.url.toString()),
-          NavigationActionPolicy.CANCEL,
-        );
+        expect(await policyFor(page.toString()), NavigationActionPolicy.CANCEL);
         // Neither request reached the engine as a load.
         expect(platform.requested, hasLength(1));
       },

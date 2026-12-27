@@ -10,186 +10,146 @@ import '../app_exit_flush.dart';
 import 'plugin_folder_policy.dart';
 import 'plugin_renderer.dart';
 
-/// The one loopback origin every plugin document is served from.
+/// How a plugin page's origin is addressed on this platform.
+enum LoopbackHostPolicy {
+  /// One address per plugin in `127.0.0.0/8`: 127.0.0.2, 127.0.0.3, …
+  ///
+  /// Windows and Android route the whole of 127/8 to the loopback interface
+  /// (measured on Windows: 127.0.0.2/.3/.4 each bound and answered), so the
+  /// host itself is what separates one plugin's origin from another's.
+  dedicated,
+
+  /// `127.0.0.1` for every plugin, one ephemeral port each.
+  ///
+  /// Apple platforms only: stock macOS and iOS have 127.0.0.1 alone on `lo0`
+  /// and an app cannot add an alias (`ifconfig lo0 alias` needs root), so the
+  /// port is the only separator left. Same host on different ports is still one
+  /// cookie jar, which is why Apple plugin pages also ask for
+  /// `incognito: true` — see `pluginPageWebViewSettings` in
+  /// `plugin_page_engine.dart`.
+  shared,
+}
+
+/// The policy this platform can honour.
+LoopbackHostPolicy loopbackHostPolicyFor(TargetPlatform platform) =>
+    switch (platform) {
+      TargetPlatform.iOS || TargetPlatform.macOS => LoopbackHostPolicy.shared,
+      _ => LoopbackHostPolicy.dedicated,
+    };
+
+/// One plugin's own origin: its own listener, its own address, its own document.
 ///
-/// A document injected with `loadData` has an opaque origin: `location.origin`
-/// reads `"null"`, `window.isSecureContext` is false, `localStorage` does not
-/// exist, and Chromium refuses to open its native `<input type="date">` /
-/// `time` pickers from it (measured on a phone, 2026-12-22). Loopback HTTP is a
-/// *potentially trustworthy* origin by the HTML spec, so a page served from
-/// `http://127.0.0.1:<port>/` behaves like one a browser navigated to.
+/// A document injected with `loadData` has an opaque origin — `location.origin`
+/// is `"null"`, `isSecureContext` false, no `localStorage`, and Chromium will
+/// not open its native `<input type="date">` / `time` pickers. Loopback HTTP is
+/// a *potentially trustworthy* origin, so the page behaves like one a browser
+/// navigated to. What it must **not** be is one origin for the whole app:
 ///
-/// ## One server, one port, process lifetime
+/// - a shared origin plus `connect-src *` let a plugin `fetch` its neighbour's
+///   files;
+/// - a shared origin shared one `localStorage`, one cookie jar and one set of
+///   channel objects between every plugin;
+/// - and the page-level shim that hid those was one `Object.getPrototypeOf`
+///   away from being undone.
 ///
-/// [start] builds the app's single instance and [publish] binds it lazily, on
-/// the first document. The listener is kept for the process: a document's
-/// origin has to stay valid for as long as its page lives, and a pooled page
-/// outlives the panel that showed it. A second page of the same plugin reuses
-/// the same origin instead of binding another port, so one plugin is one
-/// storage partition and one `location.origin` string.
+/// So each plugin gets a listener of its own, its document at `/`, and its files
+/// resolved beside it, and the origin boundary is the wall:
 ///
-/// ## What it answers
+/// - two plugins are two origins, so a cross-origin `fetch` has no CORS header
+///   to read and the browser hands the page an opaque response;
+/// - `'self'` in the page's policy now means only this plugin, which is what
+///   lets a page load its own styles, fonts and images at all;
+/// - only a request whose `Host` is this origin's own `address:port` is
+///   answered (403 otherwise), so a name that resolves to 127.0.0.2 from a web
+///   page (DNS rebinding) cannot read it;
+/// - the listener and the document live exactly as long as the page that holds
+///   them: [release] on the last holder closes the server and forgets the
+///   document.
 ///
-/// `GET /plugins/<id>/<relpath>`, and nothing else:
-///
-/// - `<id>` is resolved by [pluginFolderIn] against the installed plugin root
-///   or the drafts root, so a request cannot name a folder outside them.
-/// - the resolved path is canonicalized and compared against that folder, so
-///   `..`, an absolute path, a drive letter or a Windows alternate data stream
-///   all miss the folder and get a 404.
-/// - only a plain file is served: a directory is not a listing, and a symlink
-///   is not followed out of the folder.
-/// - only `GET` is answered; everything else is a 405.
-/// - `/plugins/<id>/__page__.html` is the composed document (CSP, shim, page and
-///   entry), so relative URLs in the page's markup resolve under the plugin's
-///   own path.
-///
-/// Any process on the machine can reach 127.0.0.1, and any process on the
-/// machine could read the plugin folder off disk anyway — the boundary this
-/// class draws is the *page's*, not the OS user's. A page is confined by two
-/// things: what this server is willing to answer, and the Content-Security-
-/// Policy composed into its document (`PluginSandbox.policy`), which is what
-/// keeps one plugin's page out of another plugin's files on this shared origin.
+/// Any process on the machine can still reach a loopback port, and any process
+/// could read the plugin folder off disk; the boundary drawn here is the
+/// *page's*.
 final class PluginPageOrigin {
-  PluginPageOrigin({
-    required Directory pluginsRoot,
-    required Directory draftsRoot,
-  }) : _pluginsRoot = p.canonicalize(pluginsRoot.path),
-       _draftsRoot = p.canonicalize(draftsRoot.path);
-
-  /// The composed document's file name under a plugin's path.
-  static const String documentName = '__page__.html';
-
-  /// The first path segment of everything this origin answers.
-  static const String _prefix = 'plugins';
-
-  /// `/plugins/<id>/<relpath>` has an id and at least one path segment.
-  static const int _minimumSegments = 3;
-
-  final String _pluginsRoot;
-  final String _draftsRoot;
-
-  final Map<String, _Published> _documents = <String, _Published>{};
-
-  HttpServer? _server;
-  Future<HttpServer>? _binding;
-
-  /// The one origin this process serves plugin documents from.
-  static PluginPageOrigin? _current;
-
-  /// The app's origin, or null before the plugin layer starts it.
-  static PluginPageOrigin? get current => _current;
-
-  /// Starts — or reuses — the app's one origin.
-  ///
-  /// Reuse is the point: every page of every plugin shares one origin, so a
-  /// second start must not bind a second port and invalidate the documents
-  /// already loaded. Port binding itself happens on the first [publish].
-  static PluginPageOrigin start({
-    required Directory pluginsRoot,
-    required Directory draftsRoot,
-  }) {
-    final existing = _current;
-    if (existing != null) return existing;
-    final origin = PluginPageOrigin(
-      pluginsRoot: pluginsRoot,
-      draftsRoot: draftsRoot,
-    );
-    _current = origin;
-    // The listener belongs to the process, not to one provider: an exit request
-    // that really exits gives it back instead of leaving it to the isolate.
-    AppShutdown.register(origin._shutdown);
-    return origin;
-  }
-
-  /// Closes the app's origin and forgets it. Idempotent; the next [start] binds
-  /// a fresh port.
-  static Future<void> close() async {
-    final origin = _current;
-    _current = null;
-    if (origin == null) return;
-    AppShutdown.unregister(origin._shutdown);
-    await origin.dispose();
-  }
-
-  /// Serves [document] as the page of the plugin whose folder is [folder], and
-  /// returns its URL.
-  ///
-  /// [folder] must be the folder an id names — a direct child of the plugin
-  /// root or of the drafts root — because the id is what a request carries and
-  /// what this server resolves again on every file. Publishing the same plugin
-  /// twice keeps one URL and takes the newer document: a page opened after a
-  /// theme switch must not be handed the composition of the page before it.
-  ///
-  /// A refused folder or a port that cannot be bound is a
-  /// [PluginHostException] — the same failure the page's own load reports, so
-  /// the panel shows an error instead of an empty document.
-  Future<Uri> publish({
-    required Directory folder,
+  PluginPageOrigin._({
+    required this.id,
+    required this.folder,
+    required this.address,
+    required this.port,
     required String document,
-  }) async {
-    final path = p.canonicalize(folder.path);
-    final id = p.basename(path);
-    final resolved = await _folderFor(id);
-    if (resolved == null || !p.equals(p.canonicalize(resolved.path), path)) {
+    required this._onReleased,
+  }) : _document = utf8.encode(document),
+       _host = '${address.address}:$port';
+
+  /// The plugin (or creator draft) folder this origin serves.
+  final String id;
+
+  /// The canonical folder every request is resolved against.
+  final String folder;
+
+  /// The address this origin is bound to. See [LoopbackHostPolicy].
+  final InternetAddress address;
+
+  /// The ephemeral port this origin is bound to.
+  final int port;
+
+  /// `address:port`, exactly what the `Host` header must say.
+  final String _host;
+
+  final void Function(PluginPageOrigin origin) _onReleased;
+
+  List<int> _document;
+  HttpServer? _server;
+  int _holders = 0;
+  bool _closed = false;
+
+  /// The document's URL: the root of this plugin's own origin.
+  Uri get url =>
+      Uri(scheme: 'http', host: address.address, port: port, path: '/');
+
+  /// The composed document (policy, shim, page, entry) is served here.
+  static const String documentPath = '/';
+
+  /// One page now depends on this origin. Every holder releases it.
+  void hold() {
+    if (_closed) {
       throw PluginHostException(
         PluginHostErrorCode.failed,
-        'the plugin page folder is not a plugin folder: $path',
+        'the plugin page origin ${url.origin} is closed',
       );
     }
-    final server = await _bind();
-    _documents[id] = _Published(folder: path, body: utf8.encode(document));
-    return Uri(
-      scheme: 'http',
-      host: InternetAddress.loopbackIPv4.address,
-      port: server.port,
-      pathSegments: <String>[_prefix, id, documentName],
-    );
+    _holders++;
   }
 
-  /// The folder [id] names, or null when it names none that exists.
-  ///
-  /// Installed plugins are direct children of the plugin root; a creator draft
-  /// is a direct child of the drafts root and is served under its own folder
-  /// name. Both go through [pluginFolderIn], so an id from the wire, from a URL
-  /// or from a draft is the same single safe path segment here as everywhere
-  /// else in the plugin layer.
-  Future<Directory?> _folderFor(String id) async {
-    for (final root in <String>[_pluginsRoot, _draftsRoot]) {
-      final folder = pluginFolderIn(Directory(root), id);
-      if (folder == null) continue;
-      if (await folder.exists()) return folder;
-      // A draft folder can be gone while a page still asks; do not let it
-      // shadow an installed plugin folder that does exist.
-    }
-    return null;
+  /// Gives this holder's page up. The last one closes the listener and forgets
+  /// the document, so a rendered draft is not readable for the rest of the
+  /// process.
+  Future<void> release() async {
+    if (_closed) return;
+    if (_holders > 0) _holders--;
+    if (_holders > 0) return;
+    _closed = true;
+    await _close();
+    _onReleased(this);
   }
 
-  /// Binds the listener once, however many pages ask at the same time.
-  Future<HttpServer> _bind() {
+  /// The newest composition for this plugin. A second page of the same plugin
+  /// shares the origin but must not be handed the composition of the page
+  /// before it (a theme switch happens between two page opens).
+  void _republish(String document) {
+    _document = utf8.encode(document);
+  }
+
+  Future<void> _close() async {
     final server = _server;
-    if (server != null) return Future<HttpServer>.value(server);
-    return _binding ??= _start().whenComplete(() => _binding = null);
-  }
-
-  Future<HttpServer> _start() async {
-    final HttpServer server;
+    _server = null;
+    if (server == null) return;
     try {
-      // Loopback only, and an ephemeral port: the origin is for this process's
-      // own pages, never for the network the device is on.
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      await server.close(force: true);
     } catch (error) {
-      throw PluginHostException(
-        PluginHostErrorCode.failed,
-        'the plugin page origin could not start: $error',
-      );
+      // A listener whose socket already went away is not something the page
+      // owner can act on; the page is closing regardless.
+      debugPrint('plugin page origin ${url.origin}: close failed: $error');
     }
-    // Nothing here is worth compressing: a plugin folder holds small files, and
-    // a stream that changes shape under `Content-Length` is a broken answer.
-    server.autoCompress = false;
-    server.listen(_handle, onError: (Object _) {});
-    _server = server;
-    return server;
   }
 
   Future<void> _handle(HttpRequest request) async {
@@ -199,49 +159,32 @@ final class PluginPageOrigin {
         await _answer(response, HttpStatus.methodNotAllowed);
         return;
       }
+      // DNS rebinding: a page on the web can make a name resolve to this
+      // address, but the request it sends carries its own `Host`. Only the page
+      // served from here says this origin's own address and port.
+      final host = request.headers.value(HttpHeaders.hostHeader) ?? '';
+      if (host.toLowerCase() != _host.toLowerCase()) {
+        await _answer(response, HttpStatus.forbidden);
+        return;
+      }
       final segments = _segmentsOf(request.uri);
-      if (segments == null || segments.length < _minimumSegments) {
+      if (segments == null) {
         await _answer(response, HttpStatus.notFound);
         return;
       }
-      if (segments.first != _prefix) {
-        await _answer(response, HttpStatus.notFound);
-        return;
-      }
-      final id = segments[1];
-      final published = _documents[id];
-      if (published == null) {
-        await _answer(response, HttpStatus.notFound);
-        return;
-      }
-      // Resolved again on every request, not read from the publication: the id
-      // is what the request carries, and it must still name the folder this
-      // origin published under it.
-      final folder = await _folderFor(id);
-      if (folder == null) {
-        await _answer(response, HttpStatus.notFound);
-        return;
-      }
-      final folderPath = p.canonicalize(folder.path);
-      if (!p.equals(folderPath, published.folder)) {
-        await _answer(response, HttpStatus.notFound);
-        return;
-      }
-      final relative = segments.sublist(2);
-      if (relative.length == 1 && relative.single == documentName) {
+      if (segments.isEmpty) {
         await _send(
           response,
           ContentType('text', 'html', charset: 'utf-8'),
-          published.body,
+          _document,
         );
         return;
       }
-      final file = File(p.joinAll(<String>[folderPath, ...relative]));
-      // `_segmentsOf` already refused `..`, a separator inside a segment and an
-      // absolute path; canonicalizing and comparing is the same second check
-      // `_extract` makes for a peer's zip.
+      final file = File(p.joinAll(<String>[folder, ...segments]));
+      // Every segment was already checked as one safe path segment; this is the
+      // same second check `_extract` makes for a peer's zip.
       final path = p.canonicalize(file.path);
-      if (!p.isWithin(folderPath, path)) {
+      if (!p.isWithin(folder, path)) {
         await _answer(response, HttpStatus.notFound);
         return;
       }
@@ -272,6 +215,10 @@ final class PluginPageOrigin {
     List<int> body,
   ) async {
     response.headers.contentType = type;
+    // No CORS header on purpose: one plugin's files are not readable by another
+    // plugin or by a web page, and the absence of `Access-Control-Allow-Origin`
+    // is what makes a cross-origin read opaque.
+    //
     // A plugin's folder changes under a live page — an update, a draft being
     // edited — so a cached answer would be the file from before the change.
     response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -286,7 +233,7 @@ final class PluginPageOrigin {
   }
 
   /// The decoded path segments of [uri], or null when any one of them is not a
-  /// single safe path segment.
+  /// single safe path segment. Empty segments are dropped: `/` is the document.
   ///
   /// `pathSegments` decodes before we see it, so `%2F` arrives as a separator
   /// inside one segment — [isSafePathSegment] then refuses it, and with it the
@@ -301,18 +248,19 @@ final class PluginPageOrigin {
     } on ArgumentError {
       return null;
     }
+    final relative = <String>[];
     for (final segment in segments) {
+      if (segment.isEmpty) continue;
       if (!isSafePathSegment(segment)) return null;
+      relative.add(segment);
     }
-    return segments;
+    return relative;
   }
 
   /// The type a browser needs to run a plugin's own files.
   ///
   /// Deliberately a short explicit table: a plugin page ships HTML, scripts,
-  /// styles, a few images and a font, and anything else is bytes. Guessing at
-  /// more extensions is how a page ends up executing a file as something it is
-  /// not.
+  /// styles, a few images and a font, and anything else is bytes.
   static ContentType _contentTypeOf(String path) {
     switch (p.extension(path).toLowerCase()) {
       case '.html':
@@ -341,33 +289,193 @@ final class PluginPageOrigin {
         return ContentType('application', 'octet-stream');
     }
   }
+}
 
-  /// Stops answering. Documents already loaded keep what they have.
-  Future<void> dispose() async {
-    final server = _server;
-    _server = null;
-    _binding = null;
-    _documents.clear();
-    if (server == null) return;
+/// Every plugin page origin in the app: one listener per plugin, for the life of
+/// the pages that hold it.
+///
+/// The instance is the process's: [start] creates it (or reuses the running
+/// one), [close] gives every listener back. A plugin id keeps its address for
+/// the process, so a page that closes and reopens is served from the same place
+/// instead of shuffling ports under whatever is still open.
+final class PluginPageOrigins {
+  PluginPageOrigins({
+    required Directory pluginsRoot,
+    required Directory draftsRoot,
+    LoopbackHostPolicy? policy,
+  }) : _pluginsRoot = p.canonicalize(pluginsRoot.path),
+       _draftsRoot = p.canonicalize(draftsRoot.path),
+       _policy = policy ?? loopbackHostPolicyFor(defaultTargetPlatform);
+
+  final String _pluginsRoot;
+  final String _draftsRoot;
+  final LoopbackHostPolicy _policy;
+
+  final Map<String, PluginPageOrigin> _origins = <String, PluginPageOrigin>{};
+  final Map<String, InternetAddress> _addresses = <String, InternetAddress>{};
+
+  /// The next `127.0.0.<n>` to hand out. 127.0.0.1 stays with everything else
+  /// that uses loopback.
+  int _nextHost = 2;
+
+  /// The app's registry, or null before the plugin layer starts it.
+  static PluginPageOrigins? _current;
+
+  static PluginPageOrigins? get current => _current;
+
+  /// Starts — or reuses — the app's registry.
+  static PluginPageOrigins start({
+    required Directory pluginsRoot,
+    required Directory draftsRoot,
+    LoopbackHostPolicy? policy,
+  }) {
+    final existing = _current;
+    if (existing != null) return existing;
+    final origins = PluginPageOrigins(
+      pluginsRoot: pluginsRoot,
+      draftsRoot: draftsRoot,
+      policy: policy,
+    );
+    _current = origins;
+    // Listeners belong to the process: an exit request that really exits gives
+    // them back instead of leaving them to the isolate.
+    AppShutdown.register(origins._shutdown);
+    return origins;
+  }
+
+  /// Closes every origin and forgets the registry. Idempotent.
+  static Future<void> close() async {
+    final origins = _current;
+    _current = null;
+    if (origins == null) return;
+    AppShutdown.unregister(origins._shutdown);
+    await origins.dispose();
+  }
+
+  /// Serves [document] as the page of the plugin whose folder is [folder], and
+  /// returns the origin that holds it. The caller must [PluginPageOrigin.release]
+  /// it — one call per page.
+  ///
+  /// [folder] must be the folder an id names — a direct child of the plugin root
+  /// or of the drafts root — because the id is what a page's origin is keyed by.
+  /// Publishing an already-served plugin keeps its listener and takes the newer
+  /// document.
+  ///
+  /// A refused folder or a loopback address that cannot be bound is a
+  /// [PluginHostException] — the same failure the page's own load reports, so
+  /// the panel shows an error instead of an empty document. There is no fallback
+  /// to a shared origin: one origin for every plugin is the defect this exists
+  /// to remove.
+  Future<PluginPageOrigin> publish({
+    required Directory folder,
+    required String document,
+  }) async {
+    final folderPath = p.canonicalize(folder.path);
+    final id = p.basename(folderPath);
+    final resolved = await _folderFor(id);
+    if (resolved == null ||
+        !p.equals(p.canonicalize(resolved.path), folderPath)) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page folder is not a plugin folder: $folderPath',
+      );
+    }
+    final existing = _origins[id];
+    if (existing != null) {
+      existing._republish(document);
+      existing.hold();
+      return existing;
+    }
+    final origin = await _open(id: id, folder: folderPath, document: document);
+    origin.hold();
+    _origins[id] = origin;
+    return origin;
+  }
+
+  /// The folder [id] names, or null when it names none that exists.
+  ///
+  /// Installed plugins are direct children of the plugin root; a creator draft
+  /// is a direct child of the drafts root and is served under its own folder
+  /// name. Both go through [pluginFolderIn], so an id from the wire, from a URL
+  /// or from a draft is the same single safe path segment here as everywhere
+  /// else in the plugin layer.
+  Future<Directory?> _folderFor(String id) async {
+    for (final root in <String>[_pluginsRoot, _draftsRoot]) {
+      final folder = pluginFolderIn(Directory(root), id);
+      if (folder == null) continue;
+      if (await folder.exists()) return folder;
+      // A draft folder can be gone while a page still asks; do not let it
+      // shadow an installed plugin folder that does exist.
+    }
+    return null;
+  }
+
+  Future<PluginPageOrigin> _open({
+    required String id,
+    required String folder,
+    required String document,
+  }) async {
+    final address = _addressFor(id);
+    final HttpServer server;
     try {
-      await server.close(force: true);
+      // Loopback only, ephemeral port. On Windows and Android the address is
+      // this plugin's own; on Apple it is 127.0.0.1 and the port separates it.
+      server = await HttpServer.bind(address, 0);
     } catch (error) {
-      // A listener whose socket already went away is not something the page
-      // owner can act on; the process is closing regardless.
-      debugPrint('plugin page origin: close failed: $error');
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page origin $address could not start: $error',
+      );
+    }
+    server.autoCompress = false;
+    final origin = PluginPageOrigin._(
+      id: id,
+      folder: folder,
+      address: address,
+      port: server.port,
+      document: document,
+      onReleased: _forget,
+    );
+    origin._server = server;
+    server.listen(origin._handle, onError: (Object _) {});
+    return origin;
+  }
+
+  /// The address [id]'s origin is bound to, allocated once per id for the
+  /// process.
+  InternetAddress _addressFor(String id) {
+    final existing = _addresses[id];
+    if (existing != null) return existing;
+    final InternetAddress address;
+    switch (_policy) {
+      case LoopbackHostPolicy.shared:
+        address = InternetAddress.loopbackIPv4;
+      case LoopbackHostPolicy.dedicated:
+        if (_nextHost > 254) {
+          throw const PluginHostException(
+            PluginHostErrorCode.failed,
+            'no free 127.0.0.0/8 address left for plugin pages',
+          );
+        }
+        address = InternetAddress('127.0.0.$_nextHost');
+        _nextHost++;
+    }
+    _addresses[id] = address;
+    return address;
+  }
+
+  void _forget(PluginPageOrigin origin) {
+    if (identical(_origins[origin.id], origin)) _origins.remove(origin.id);
+  }
+
+  /// Stops answering everywhere. Documents already loaded keep what they have.
+  Future<void> dispose() async {
+    final origins = _origins.values.toList(growable: false);
+    _origins.clear();
+    for (final origin in origins) {
+      await origin._close();
     }
   }
 
   late final Future<void> Function() _shutdown = dispose;
-}
-
-/// One document this origin answers for.
-final class _Published {
-  _Published({required this.folder, required this.body});
-
-  /// The canonical folder the document was published from.
-  final String folder;
-
-  /// The composed document, exactly as the host built it.
-  final List<int> body;
 }

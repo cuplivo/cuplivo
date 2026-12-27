@@ -3318,9 +3318,10 @@ class SyncEngine implements SyncServerHandler {
     // A plugin folder files were *pushed* into this session: those landings
     // happen after the push beat's own apply, so the reload is owed here, one
     // kind over from the fetch-side one.
-    final pushedPluginRoots =
-        session.pushedFiles[SyncFileRootKind.pluginFolder]?.keys.toSet() ??
-        const <String>{};
+    final pushedPluginRoots = <String>{
+      ...?session.pushedFiles[SyncFileRootKind.pluginFolder]?.keys,
+      ...?session.pushedWriteRoots[SyncFileRootKind.pluginFolder],
+    };
     if (pushedPluginRoots.isNotEmpty) {
       await dataPlane.reloadBusiness(landedPluginFolders: pushedPluginRoots);
     }
@@ -5242,23 +5243,31 @@ class SyncEngine implements SyncServerHandler {
       // entry there whatever either side called it.
       //
       // The pair written is `(what landed here, what the pusher advertised)` —
-      // **not** `(merged, merged)`, even when the landing merged. A merged file
-      // is one both devices computed the same stamp for, but the *pusher* has
-      // not computed it: it pushed because it could not fetch (slice 23), and it
-      // merges only when its own fetch beat runs, which is after this put. So
-      // this entry describes the two files as they are at this instant, and the
-      // next session — both sides holding the union at the same stamp — settles
-      // it through the plan's `mine == peers -> none` arm, which rewrites the
-      // entry as an equal pair.
-      session.pushedFiles
-          .putIfAbsent(kind, () => {})
-          .putIfAbsent(
-            rootId,
-            () => <String, SyncAgreedFile>{},
-          )[workspacePathKey(relPath)] = SyncAgreedFile(
-        written,
-        requested.stamp,
-      );
+      // and it is a true *snapshot* of the two disks, not an agreement: the
+      // pusher has not computed the union (it pushed because it could not fetch,
+      // slice 23, and it merges only when its own fetch beat runs). A plain
+      // replace is safe to record that way — the bytes are the pusher's own
+      // version at the stamp it named, so the pair describes a state the pusher
+      // really holds.
+      //
+      // A *merged* landing is not: the bytes here are the union, which the pusher
+      // does not have. Recording `(union, advertised)` there made the next plan
+      // read `mine == agreed.mine` and delete the union when the pusher — who
+      // never saw it — removed its own copy. So a merged push advances no entry,
+      // exactly as the direct merge arms no longer do; the next session's
+      // `mine == peers -> none` arm writes the agreement from evidence.
+      (session.pushedWriteRoots[kind] ??= <String>{}).add(rootId);
+      if (!landed.merged) {
+        session.pushedFiles
+            .putIfAbsent(kind, () => {})
+            .putIfAbsent(
+              rootId,
+              () => <String, SyncAgreedFile>{},
+            )[workspacePathKey(relPath)] = SyncAgreedFile(
+          written,
+          requested.stamp,
+        );
+      }
       session.filePushes[kind] = (session.filePushes[kind] ?? const _FilePush())
           .plus(
             files: 1,
@@ -6641,8 +6650,20 @@ class _ResponderSession extends _ProgressOwner {
   /// Files the initiator pushed and this device landed, by kind then root then
   /// path, with both sides' stamps. Merged into the ledger at the fetch beat,
   /// which is the one place this side writes it.
+  ///
+  /// A *merged* push advances nothing here: the bytes are the union, which the
+  /// pusher does not hold, so the pair would describe a state it never reached
+  /// (see `_receivePutFile`). [pushedWriteRoots] is what remembers that a write
+  /// happened.
   final Map<SyncFileRootKind, Map<String, Map<String, SyncAgreedFile>>>
   pushedFiles = {};
+
+  /// Roots a pushed file was actually written into, merged landings included.
+  ///
+  /// Separate from [pushedFiles] because the ledger half is skipped for a merge
+  /// while the *reload* is still owed: an open plugin page must see the bytes
+  /// that arrived whether or not the landing was allowed to claim them.
+  final Map<SyncFileRootKind, Set<String>> pushedWriteRoots = {};
 
   /// What those pushes moved, for the report — counted separately from the fetch
   /// half so the log can tell the two directions apart.

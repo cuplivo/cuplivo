@@ -4249,6 +4249,16 @@ void main() {
       isTrue,
       reason: 'a folder without its record is a plugin the next scan invents',
     );
+    // A plain (non-merged) pushed landing still records the pair: these bytes are
+    // the pusher's own version at the stamp it named, so `(landed, advertised)`
+    // describes a state it really holds. Only a merge may not claim.
+    expect(
+      (await b.store.loadCheckpoint(
+        a.identity.deviceId,
+      )).pluginFiles['cpl-pushed']?['main.lua'],
+      isNotNull,
+      reason: 'a replaced file keeps its ledger entry',
+    );
 
     // Converged: nothing left to move, and A's own copy is intact — the peer's
     // silence about a plugin is not a deletion either.
@@ -4384,6 +4394,99 @@ void main() {
         responder.pluginFilesReplaced,
         1,
         reason: 'a local edit was overwritten and the report has to say so',
+      );
+    },
+  );
+
+  test(
+    'a pushed merge advances no ledger entry, so the pusher cannot delete it',
+    () async {
+      // The push fallback's half of the ledger rule: a *merged* landing must not
+      // record `(union, advertised)`, because the pusher never computed the union.
+      // If it does, the pusher deleting its own (unmerged) copy makes this device
+      // read `mine == agreed.mine` and delete the only union there is.
+      final (a, b) = await pair();
+      const manifest =
+          '{"schema":1,"id":"cpl-merged","name":{"zh":"合并","en":"Merged"},'
+          '"description":{"zh":"推送合并","en":"Pushed merge"},"version":"0.1.0",'
+          '"api":1,"runtime":"js","entry":"main.js","capabilities":["storage"],'
+          '"sync":{"merge":[{"path":"data/ledger/**","mode":"union",'
+          '"recordKey":["at","conversation"],"recordClock":"at"}]}}';
+      const path = 'data/ledger/l.json';
+      await a.putPlugin('cpl-merged', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        path: jsonEncode([
+          {'at': 1, 'conversation': 'a'},
+        ]),
+      });
+      await b.putPlugin('cpl-merged', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        path: jsonEncode([
+          {'at': 2, 'conversation': 'b'},
+        ]),
+      });
+      for (final side in [a, b]) {
+        for (final rel in ['plugin.json', 'main.js']) {
+          await File(
+            '${side.pluginsRoot.path}/cpl-merged/$rel',
+          ).setLastModified(DateTime.fromMillisecondsSinceEpoch(5000));
+        }
+      }
+      await File(
+        '${a.pluginsRoot.path}/cpl-merged/$path',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(1000));
+      await File(
+        '${b.pluginsRoot.path}/cpl-merged/$path',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(2000));
+
+      final aPeer = await a.peer(b);
+      // B cannot fetch A, so it asks for a push — the only path that reaches a
+      // merged landing from the *pusher's* side.
+      await a.engine.stop();
+      final first = await a.engine.syncWithPeer(aPeer);
+      expect(first.success, isTrue, reason: first.summary);
+      final union = await b.pluginFile('cpl-merged', path);
+      expect(
+        (jsonDecode(union!) as List<Object?>).length,
+        2,
+        reason: 'B merged the pushed copy with its own',
+      );
+      expect(
+        (await b.store.loadCheckpoint(
+          a.identity.deviceId,
+        )).pluginFiles['cpl-merged']?[path],
+        isNull,
+        reason: 'a merged push is not an agreement, so it records no entry',
+      );
+
+      // A never fetched the union and now removes its own copy.
+      await File('${a.pluginsRoot.path}/cpl-merged/$path').delete();
+      expect(await a.pluginFile('cpl-merged', path), isNull);
+
+      // Next session: B must offer the union it alone holds, not delete it. A's
+      // own listener stays down (a tunnel can fail in one direction for a while),
+      // which is also what keeps the push fallback in play.
+      final second = await a.engine.syncWithPeer(aPeer);
+      expect(second.success, isTrue, reason: second.summary);
+      final responder = (await b.peer(a)).lastReport!;
+      expect(
+        responder.pluginFilesRemoved,
+        0,
+        reason: 'an edit beats a delete — A holds nothing B ever agreed to',
+      );
+      expect(
+        (jsonDecode((await b.pluginFile('cpl-merged', path))!) as List<Object?>)
+            .length,
+        2,
+        reason: 'the union survives on the device that held it',
+      );
+      expect(
+        (jsonDecode((await a.pluginFile('cpl-merged', path))!) as List<Object?>)
+            .length,
+        2,
+        reason: 'and comes back to the device that removed its own copy',
       );
     },
   );

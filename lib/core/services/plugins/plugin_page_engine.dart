@@ -337,6 +337,7 @@ class PluginPageEngine implements PluginWebView {
   Future<void> loadDocument({
     required String html,
     required Directory folder,
+    required String page,
   }) async {
     if (_disposed) {
       throw PluginHostException(
@@ -376,7 +377,11 @@ class PluginPageEngine implements PluginWebView {
       // `localStorage`, no native date/time picker). Loopback is a potentially
       // trustworthy origin, so the page behaves like one a browser fetched —
       // and it is this plugin's own origin, not one every plugin shares.
-      origin = await origins.publish(folder: folder, document: html);
+      origin = await origins.publish(
+        folder: folder,
+        document: html,
+        page: page,
+      );
     } catch (error) {
       final failure = error is PluginHostException
           ? error

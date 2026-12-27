@@ -218,7 +218,7 @@ class PluginWebClient implements PluginRenderer {
         readFile: readFile,
         allowNetwork: false,
       );
-      await runtime.load(html: html, folder: folder);
+      await runtime.load(html: html, folder: folder, page: manifest.ui);
       // A page plugin draws itself; asking it for a slot would fail over a
       // render() it never needed. Loading it is the whole check.
       if (manifest.ui.isNotEmpty) return '';
@@ -602,6 +602,7 @@ class PluginWebClient implements PluginRenderer {
       await runtime.load(
         html: html,
         folder: Directory(catalog.dirOf(pluginId)),
+        page: manifest.ui,
       );
       _runtimes[key] = runtime;
       return runtime;

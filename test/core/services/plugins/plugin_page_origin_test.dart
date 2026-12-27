@@ -161,28 +161,36 @@ void main() {
     return folder;
   }
 
+  /// Publishes with the page a scaffolded plugin declares, unless a test is
+  /// about the document's own path.
+  Future<PluginPageOrigin> publish({
+    required Directory folder,
+    required String document,
+    String page = 'ui/index.html',
+  }) => origins.publish(folder: folder, document: document, page: page);
+
   group('one origin per plugin', () {
     test('two plugins are two authorities', () async {
-      final first = await origins.publish(
+      final first = await publish(
         folder: await plugin('cpl-one'),
         document: 'first',
       );
       addTearDown(first.release);
-      final second = await origins.publish(
+      final second = await publish(
         folder: await plugin('cpl-two'),
         document: 'second',
       );
       addTearDown(second.release);
 
       expect(first.url.scheme, 'http');
-      expect(first.url.path, '/');
+      expect(first.url.path, '/ui/index.html');
       expect(RegExp(r'^127\.0\.0\.[0-9]+$').hasMatch(first.url.host), isTrue);
       expect(first.url.origin, isNot(second.url.origin));
       expect(first.port, isNot(0));
     });
 
     test('a plugin is served at its own origin and not via another', () async {
-      final one = await origins.publish(
+      final one = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'main.js': 'one',
           'only-one.txt': 'only one',
@@ -190,7 +198,7 @@ void main() {
         document: '<html>one</html>',
       );
       addTearDown(one.release);
-      final two = await origins.publish(
+      final two = await publish(
         folder: await plugin('cpl-two', <String, String>{'main.js': 'two'}),
         document: '<html>two</html>',
       );
@@ -209,8 +217,8 @@ void main() {
 
     test('two pages of one plugin share one origin', () async {
       final folder = await plugin('cpl-one');
-      final first = await origins.publish(folder: folder, document: 'first');
-      final second = await origins.publish(folder: folder, document: 'second');
+      final first = await publish(folder: folder, document: 'first');
+      final second = await publish(folder: folder, document: 'second');
 
       expect(
         identical(second, first),
@@ -229,7 +237,7 @@ void main() {
       // next page of this plugin gets an origin of its own instead of the one
       // the disposed page left behind.
       expect(first.hold, throwsA(isA<PluginHostException>()));
-      final again = await origins.publish(folder: folder, document: 'third');
+      final again = await publish(folder: folder, document: 'third');
       addTearDown(again.release);
       expect(identical(again, first), isFalse, reason: 'forgotten, not reused');
       expect((await send(again.url)).body, 'third');
@@ -237,11 +245,11 @@ void main() {
 
     test('the same plugin keeps its address for the process', () async {
       final folder = await plugin('cpl-one');
-      final first = await origins.publish(folder: folder, document: 'one');
+      final first = await publish(folder: folder, document: 'one');
       final host = first.url.host;
       await first.release();
 
-      final again = await origins.publish(folder: folder, document: 'two');
+      final again = await publish(folder: folder, document: 'two');
       addTearDown(again.release);
       expect(again.url.host, host, reason: 'the id, not the page, owns it');
     });
@@ -257,11 +265,13 @@ void main() {
       final first = await shared.publish(
         folder: await plugin('cpl-one'),
         document: 'one',
+        page: 'ui/index.html',
       );
       addTearDown(first.release);
       final second = await shared.publish(
         folder: await plugin('cpl-two'),
         document: 'two',
+        page: 'ui/index.html',
       );
       addTearDown(second.release);
 
@@ -275,7 +285,7 @@ void main() {
 
   group('what a request may read', () {
     test('a file inside the plugin folder is served', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'main.js': 'render();',
         }),
@@ -290,14 +300,14 @@ void main() {
       expect(answer.cacheControl, 'no-store');
     });
 
-    test('the composed document is served at the root', () async {
-      final origin = await origins.publish(
+    test('the composed document is served at the page\'s own path', () async {
+      final origin = await publish(
         folder: await plugin('cpl-one'),
         document: '<html><body>composed</body></html>',
       );
       addTearDown(origin.release);
 
-      expect(origin.url.path, '/');
+      expect(origin.url.path, '/ui/index.html');
       final answer = await send(origin.url);
       expect(answer.status, HttpStatus.ok);
       expect(answer.body, contains('composed'));
@@ -308,9 +318,66 @@ void main() {
       expect(answer.headers['access-control-allow-origin'], isNull);
     });
 
+    test(
+      'a relative URL resolves beside the page, as the folder says',
+      () async {
+        final folder = await plugin('cpl-one', <String, String>{
+          'ui/index.html': '<html><body><img src="logo.png"></body></html>',
+          'ui/logo.png': 'PNGDATA',
+        });
+        final origin = await publish(
+          folder: folder,
+          document: '<html><body>composed</body></html>',
+        );
+        addTearDown(origin.release);
+
+        // The page lives at `/ui/index.html`, so `logo.png` written beside it
+        // resolves to `/ui/logo.png` — the file layout the author wrote.
+        expect(origin.url.path, '/ui/index.html');
+        final beside = origin.url.resolve('logo.png');
+        expect(beside.path, '/ui/logo.png');
+        final answer = await send(beside);
+        expect(answer.status, HttpStatus.ok);
+        expect(answer.body, 'PNGDATA');
+      },
+    );
+
+    test('the page path shadows the raw file, never serves it', () async {
+      final folder = await plugin('cpl-one', <String, String>{
+        'main.js': 'render();',
+        'ui/index.html':
+            '<html><body><p>raw page</p><script src="main.js"></script></body></html>',
+      });
+      final origin = await publish(
+        folder: folder,
+        document:
+            '<html><body><p>raw page</p><script>render();</script></body></html>',
+      );
+      addTearDown(origin.release);
+
+      // Same URL, and what comes back is the composition (no external script
+      // tag: the host inlines the entry), not the author's raw file.
+      final answer = await send(origin.url.replace(path: '/ui/index.html'));
+      expect(answer.status, HttpStatus.ok);
+      expect(answer.body, contains('render();'));
+      expect(answer.body, isNot(contains('src="main.js"')));
+    });
+
+    test('a plugin with no page is served at the origin root', () async {
+      final origin = await publish(
+        folder: await plugin('cpl-one'),
+        document: '<html><body>shell</body></html>',
+        page: '',
+      );
+      addTearDown(origin.release);
+
+      expect(origin.url.path, '/');
+      expect((await send(origin.url)).body, contains('shell'));
+    });
+
     test('traversal cannot leave the plugin folder', () async {
       await File(p.join(root.path, 'secret.txt')).writeAsString('secret');
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'main.js': 'render();',
         }),
@@ -335,7 +402,7 @@ void main() {
     });
 
     test('an absolute path is a 404, not a file system path', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one'),
         document: 'page',
       );
@@ -353,7 +420,7 @@ void main() {
     });
 
     test('a directory is 404, never a listing', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'ui/index.html': '<html></html>',
         }),
@@ -369,7 +436,7 @@ void main() {
     });
 
     test('a method other than GET is refused', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'main.js': 'render();',
         }),
@@ -398,7 +465,7 @@ void main() {
         markTestSkipped('this machine does not let the test make a symlink');
         return;
       }
-      final origin = await origins.publish(folder: folder, document: 'page');
+      final origin = await publish(folder: folder, document: 'page');
       addTearDown(origin.release);
 
       final answer = await sendRaw(origin, '/linked.txt');
@@ -409,7 +476,7 @@ void main() {
 
   group('the Host header', () {
     test('a request for another host is refused, not answered', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'main.js': 'render();',
         }),
@@ -432,7 +499,7 @@ void main() {
     });
 
     test('a request without a Host is refused', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one'),
         document: 'page',
       );
@@ -467,7 +534,7 @@ void main() {
         'notes.txt': 'txt',
         'table.csv': 'a,b',
       };
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', files),
         document: 'page',
       );
@@ -494,7 +561,7 @@ void main() {
     });
 
     test('an unknown extension is bytes, not a guess', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one', <String, String>{
           'thing.wasm': 'wasm',
           'no-extension': 'nothing',
@@ -525,7 +592,7 @@ void main() {
           return await file.exists() ? file.readAsString() : null;
         },
       );
-      final origin = await origins.publish(folder: folder, document: document);
+      final origin = await publish(folder: folder, document: document);
       addTearDown(origin.release);
 
       final answer = await send(origin.url);
@@ -546,7 +613,11 @@ void main() {
         p.join(root.path, 'elsewhere'),
       ).create(recursive: true);
       await expectLater(
-        origins.publish(folder: outside, document: 'page'),
+        origins.publish(
+          folder: outside,
+          document: 'page',
+          page: 'ui/index.html',
+        ),
         throwsA(
           isA<PluginHostException>().having(
             (error) => error.detail,
@@ -562,7 +633,11 @@ void main() {
         p.join(plugins.path, 'cpl-one', 'ui'),
       ).create(recursive: true);
       await expectLater(
-        origins.publish(folder: nested, document: 'page'),
+        origins.publish(
+          folder: nested,
+          document: 'page',
+          page: 'ui/index.html',
+        ),
         throwsA(isA<PluginHostException>()),
       );
     });
@@ -573,7 +648,7 @@ void main() {
       ).create(recursive: true);
       await File(p.join(draft.path, 'main.js')).writeAsString('render();');
 
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: draft,
         document: '<html>draft</html>',
       );
@@ -589,7 +664,7 @@ void main() {
 
   group('no channel between two plugin pages', () {
     test('the origin is not cross-origin isolated and sets no cookie', () async {
-      final origin = await origins.publish(
+      final origin = await publish(
         folder: await plugin('cpl-one'),
         document: 'page',
       );

@@ -52,8 +52,9 @@ LoopbackHostPolicy loopbackHostPolicyFor(TargetPlatform platform) =>
 /// - and the page-level shim that hid those was one `Object.getPrototypeOf`
 ///   away from being undone.
 ///
-/// So each plugin gets a listener of its own, its document at `/`, and its files
-/// resolved beside it, and the origin boundary is the wall:
+/// So each plugin gets a listener of its own, its document at the page's own
+/// path (`/ui/index.html`), and its files resolved beside it, and the origin
+/// boundary is the wall:
 ///
 /// - two plugins are two origins, so a cross-origin `fetch` has no CORS header
 ///   to read and the browser hands the page an opaque response;
@@ -76,6 +77,7 @@ final class PluginPageOrigin {
     required this.address,
     required this.port,
     required String document,
+    required this._page,
     required this._onReleased,
   }) : _document = utf8.encode(document),
        _host = '${address.address}:$port';
@@ -98,16 +100,24 @@ final class PluginPageOrigin {
   final void Function(PluginPageOrigin origin) _onReleased;
 
   List<int> _document;
+  List<String> _page;
   HttpServer? _server;
   int _holders = 0;
   bool _closed = false;
 
-  /// The document's URL: the root of this plugin's own origin.
-  Uri get url =>
-      Uri(scheme: 'http', host: address.address, port: port, path: '/');
-
-  /// The composed document (policy, shim, page, entry) is served here.
-  static const String documentPath = '/';
+  /// The document's URL: the page's own path inside this plugin's origin.
+  ///
+  /// A page authored at `ui/index.html` is served at `/ui/index.html`, so its
+  /// own `<img src="logo.png">` resolves to `/ui/logo.png` — exactly the file
+  /// layout the author wrote. A plugin with no page has its shell at `/`.
+  Uri get url => _page.isEmpty
+      ? Uri(scheme: 'http', host: address.address, port: port, path: '/')
+      : Uri(
+          scheme: 'http',
+          host: address.address,
+          port: port,
+          pathSegments: _page,
+        );
 
   /// One page now depends on this origin. Every holder releases it.
   void hold() {
@@ -135,8 +145,9 @@ final class PluginPageOrigin {
   /// The newest composition for this plugin. A second page of the same plugin
   /// shares the origin but must not be handed the composition of the page
   /// before it (a theme switch happens between two page opens).
-  void _republish(String document) {
+  void _republish(String document, List<String> page) {
     _document = utf8.encode(document);
+    _page = page;
   }
 
   Future<void> _close() async {
@@ -172,7 +183,7 @@ final class PluginPageOrigin {
         await _answer(response, HttpStatus.notFound);
         return;
       }
-      if (segments.isEmpty) {
+      if (listEquals(segments, _page)) {
         await _send(
           response,
           ContentType('text', 'html', charset: 'utf-8'),
@@ -369,6 +380,7 @@ final class PluginPageOrigins {
   Future<PluginPageOrigin> publish({
     required Directory folder,
     required String document,
+    required String page,
   }) async {
     final folderPath = p.canonicalize(folder.path);
     final id = p.basename(folderPath);
@@ -380,16 +392,43 @@ final class PluginPageOrigins {
         'the plugin page folder is not a plugin folder: $folderPath',
       );
     }
+    final pagePath = _pageSegmentsOf(page);
     final existing = _origins[id];
     if (existing != null) {
-      existing._republish(document);
+      existing._republish(document, pagePath);
       existing.hold();
       return existing;
     }
-    final origin = await _open(id: id, folder: folderPath, document: document);
+    final origin = await _open(
+      id: id,
+      folder: folderPath,
+      document: document,
+      page: pagePath,
+    );
     origin.hold();
     _origins[id] = origin;
     return origin;
+  }
+
+  /// [page] as path segments, refusing anything that is not one safe relative
+  /// path inside the plugin folder.
+  ///
+  /// The manifest already validates `ui` (`_isSafeRelativeFile`), but the
+  /// origin is what turns it into a URL, so it re-checks rather than trusting
+  /// its caller. Empty segments are dropped, so `ui//x.html` is `/ui/x.html`.
+  static List<String> _pageSegmentsOf(String page) {
+    final segments = <String>[];
+    for (final segment in page.split('/')) {
+      if (segment.isEmpty) continue;
+      if (!isSafePathSegment(segment)) {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'the plugin page path is not a safe path: $page',
+        );
+      }
+      segments.add(segment);
+    }
+    return segments;
   }
 
   /// The folder [id] names, or null when it names none that exists.
@@ -414,6 +453,7 @@ final class PluginPageOrigins {
     required String id,
     required String folder,
     required String document,
+    required List<String> page,
   }) async {
     final address = _addressFor(id);
     final HttpServer server;
@@ -434,6 +474,7 @@ final class PluginPageOrigins {
       address: address,
       port: server.port,
       document: document,
+      page: page,
       onReleased: _forget,
     );
     origin._server = server;

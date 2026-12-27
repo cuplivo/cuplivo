@@ -27,11 +27,19 @@ abstract interface class PluginWebView {
   /// Loads the page. Called once per runtime: the document never changes, only
   /// its visibility does (round U-WebView-Instances).
   ///
-  /// [folder] is the plugin's own folder. The document is served at the root of
-  /// that plugin's own loopback origin, so a relative URL in the page's markup
-  /// resolves inside the plugin's folder — and `'self'` in its policy names that
-  /// folder and nothing else.
-  Future<void> loadDocument({required String html, required Directory folder});
+  /// [folder] is the plugin's own folder and [page] the page's path inside it
+  /// (`ui/index.html`, the manifest's `ui`). The document is served on the
+  /// plugin's own loopback origin at exactly that path, so a relative URL in the
+  /// page's markup resolves **relative to the page's own directory**, exactly as
+  /// the folder layout says — `<img src="logo.png">` beside `ui/index.html` is
+  /// `/ui/logo.png`. `'self'` in the page's policy names that folder and nothing
+  /// else. An empty [page] is a plugin with no page: its shell is served at the
+  /// origin root.
+  Future<void> loadDocument({
+    required String html,
+    required Directory folder,
+    required String page,
+  });
 
   /// Runs [script] in the page. Used to ask for a render; the source comes back
   /// over the handler, because a platform call cannot await a JS promise.
@@ -74,10 +82,14 @@ class PluginWebRuntime implements DisposableRuntime {
 
   /// Loads the plugin's page once. The shim goes in first so the page's own code
   /// already sees `cuplivo` when it starts.
-  Future<void> load({required String html, required Directory folder}) async {
+  Future<void> load({
+    required String html,
+    required Directory folder,
+    required String page,
+  }) async {
     if (_loaded) return;
     view.handleCalls(_onMessage);
-    await view.loadDocument(html: html, folder: folder);
+    await view.loadDocument(html: html, folder: folder, page: page);
     _loaded = true;
   }
 

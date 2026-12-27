@@ -275,7 +275,11 @@ void main() {
       final engine = PluginPageEngine(key: PluginRuntimeKey.plugin(pluginId));
       addTearDown(engine.dispose);
       await engine.start();
-      await engine.loadDocument(html: document, folder: folder);
+      await engine.loadDocument(
+        html: document,
+        folder: folder,
+        page: 'ui/index.html',
+      );
       await engine.ready;
       return Uri.parse(platform.requested.last.toString());
     }
@@ -291,7 +295,7 @@ void main() {
       expect(RegExp(r'^127\.0\.0\.[0-9]+$').hasMatch(url.host), isTrue);
       expect(url.hasPort, isTrue);
       expect(url.port, isNot(0));
-      expect(url.path, '/');
+      expect(url.path, '/ui/index.html');
       expect(url.query, isEmpty);
     });
 
@@ -366,7 +370,11 @@ void main() {
         ).create(recursive: true);
 
         await expectLater(
-          engine.loadDocument(html: '<html></html>', folder: outside),
+          engine.loadDocument(
+            html: '<html></html>',
+            folder: outside,
+            page: 'ui/index.html',
+          ),
           throwsA(isA<PluginHostException>()),
         );
         // The same exception a failed load reports, so the panel shows an error

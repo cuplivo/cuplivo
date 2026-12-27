@@ -6343,6 +6343,7 @@
   "lanSyncReportPluginMerged": "Объединено файлов плагинов: {count}",
   "lanSyncReportPluginReplaced": "Перезаписано правок файлов плагинов: {count}",
   "lanSyncReportPluginMissing": "Не применено файлов плагинов: {count}",
+  "lanSyncReportPluginsRemoved": "Удалено плагинов: {count}",
   "lanSyncReportRowsLost": "Заменено более новыми записями с другого устройства: {n} (можно вернуть в корзине)",
   "lanSyncReportClockSkew": "Часы расходятся на ~{n} мин — исправьте время на устройстве и синхронизируйтесь снова",
   "lanSyncReportUnreachable": "Синхронизация не удалась: другое устройство недоступно. Возможно, оно не в сети — повторите попытку позже или сопрягите устройства заново.",

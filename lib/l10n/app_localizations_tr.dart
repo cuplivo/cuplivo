@@ -22353,6 +22353,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count eklenti';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)';
   }

@@ -690,48 +690,54 @@ void main() {
       expect(entry.mine.mtimeMs, stat.modified.millisecondsSinceEpoch);
     });
 
-    test(
-      'a merge that changes nothing keeps the bytes and the clock',
-      () async {
-        // Idempotence: the side that already holds the union merges again (the
-        // peer's copy is a subset) and must not rewrite the file, must not move
-        // the mtime, and must still record the agreement.
-        final a = await side('device-a');
-        final b = await side('device-z');
-        final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
-        final union = jsonEncode([
-          {'at': 1, 'conversation': 'a'},
+    test('a merge that changes nothing keeps the bytes and the clock', () async {
+      // Idempotence: the side that already holds the union merges again (the
+      // peer's copy is a subset) and must not rewrite the file and must not
+      // move the mtime — nor may it *claim* anything. The claim was the defect:
+      // normalising the clock to the peer's stamp while holding bytes the peer
+      // does not have made the next plan read `mine == peers` and never
+      // exchange again, stranding the union here. A no-op merge is a judgement
+      // with nothing owed.
+      final a = await side('device-a');
+      final b = await side('device-z');
+      final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+      final union = jsonEncode([
+        {'at': 1, 'conversation': 'a'},
+        {'at': 2, 'conversation': 'b'},
+      ]);
+      await a.install('cpl-ledger', {
+        'plugin.json': m,
+        'data/ledger/l.json': jsonEncode([
           {'at': 2, 'conversation': 'b'},
-        ]);
-        await a.install('cpl-ledger', {
-          'plugin.json': m,
-          'data/ledger/l.json': jsonEncode([
-            {'at': 2, 'conversation': 'b'},
-          ]),
-        });
-        await b.install('cpl-ledger', {
-          'plugin.json': m,
-          'data/ledger/l.json': union,
-        });
-        // Equal mtimes: the state after a merge, before the peer has merged.
-        await a.stampTree('cpl-ledger', 5_000);
-        await b.stampTree('cpl-ledger', 5_000);
+        ]),
+      });
+      await b.install('cpl-ledger', {
+        'plugin.json': m,
+        'data/ledger/l.json': union,
+      });
+      // Equal mtimes: the state after a merge, before the peer has merged.
+      await a.stampTree('cpl-ledger', 5_000);
+      await b.stampTree('cpl-ledger', 5_000);
 
-        final before = b.file('cpl-ledger', 'data/ledger/l.json');
-        final beforeStat = await before.stat();
-        final outcome = await b.applyAgainst(a);
+      final before = b.file('cpl-ledger', 'data/ledger/l.json');
+      final beforeStat = await before.stat();
+      final outcome = await b.applyAgainst(a);
 
-        expect(await b.read('cpl-ledger', 'data/ledger/l.json'), union);
-        expect(outcome.filesMerged, 1);
-        final afterStat = await before.stat();
-        expect(
-          afterStat.modified.millisecondsSinceEpoch,
-          beforeStat.modified.millisecondsSinceEpoch,
-          reason: 'a no-op merge is not a write',
-        );
-        expect(afterStat.size, beforeStat.size);
-      },
-    );
+      expect(await b.read('cpl-ledger', 'data/ledger/l.json'), union);
+      expect(
+        outcome.filesMerged,
+        0,
+        reason: 'nothing was merged into these bytes; they already are it',
+      );
+      expect(outcome.filesLanded, 0);
+      final afterStat = await before.stat();
+      expect(
+        afterStat.modified.millisecondsSinceEpoch,
+        beforeStat.modified.millisecondsSinceEpoch,
+        reason: 'a no-op merge is not a write',
+      );
+      expect(afterStat.size, beforeStat.size);
+    });
 
     test(
       'a union rule over documents that are not records falls back to LWW',
@@ -1043,6 +1049,182 @@ void main() {
         reason: 'the livelock was one fetch per session; there is none now',
       );
     });
+
+    test(
+      'bytes that are not text cannot be merged, and the newer copy wins',
+      () async {
+        // A `union` rule over a path holding binary or corrupt bytes. Decoding used
+        // to throw, the throw was swallowed as `null` — "take the ordinary replace"
+        // — and that path skipped the verdict the landing had already computed. The
+        // older copy then overwrote the newer one on both devices.
+        Future<_Side> device(String id) => side(id);
+        final a = await device('device-a');
+        final b = await device('device-z');
+        final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+        await a.install('cpl-ledger', {'plugin.json': m});
+        await b.install('cpl-ledger', {'plugin.json': m});
+        final aFile = a.file('cpl-ledger', 'data/ledger/l.json');
+        final bFile = b.file('cpl-ledger', 'data/ledger/l.json');
+        await aFile.parent.create(recursive: true);
+        await bFile.parent.create(recursive: true);
+        // Same length, invalid UTF-8, one byte apart.
+        await aFile.writeAsBytes([0xff, 0xfe, 0x41], flush: true);
+        await bFile.writeAsBytes([0xff, 0xfe, 0x42], flush: true);
+        await a.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1000);
+        // A is the older copy; B's is newer.
+        await a.stampFile('cpl-ledger', 'data/ledger/l.json', 1000);
+        await b.stampFile('cpl-ledger', 'data/ledger/l.json', 2000);
+
+        final first = await session(a, b);
+
+        expect(await aFile.readAsBytes(), [
+          0xff,
+          0xfe,
+          0x42,
+        ], reason: 'the older side adopts the newer copy');
+        expect(await bFile.readAsBytes(), [
+          0xff,
+          0xfe,
+          0x42,
+        ], reason: 'the newer side keeps its copy');
+        expect(first.theirs.filesReplaced, 0, reason: 'B wrote nothing');
+        expect(
+          await a.mtimeOf('cpl-ledger', 'data/ledger/l.json'),
+          2000,
+          reason: 'the adopted copy carries the newer stamp',
+        );
+      },
+    );
+
+    test(
+      'bytes that are not text stay put when this side holds the newer copy',
+      () async {
+        // The same pair with the roles swapped: now the *newer* side is the one
+        // that lands the older arrival, and it must keep its bytes.
+        final a = await side('device-a');
+        final b = await side('device-z');
+        final m = manifest('cpl-ledger', mergeRules: [ledgerRule]);
+        await a.install('cpl-ledger', {'plugin.json': m});
+        await b.install('cpl-ledger', {'plugin.json': m});
+        final aFile = a.file('cpl-ledger', 'data/ledger/l.json');
+        final bFile = b.file('cpl-ledger', 'data/ledger/l.json');
+        await aFile.parent.create(recursive: true);
+        await bFile.parent.create(recursive: true);
+        await aFile.writeAsBytes([0xff, 0xfe, 0x41], flush: true);
+        await bFile.writeAsBytes([0xff, 0xfe, 0x42], flush: true);
+        await a.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await a.stampFile('cpl-ledger', 'data/ledger/l.json', 2000);
+        await b.stampFile('cpl-ledger', 'data/ledger/l.json', 1000);
+
+        await session(a, b);
+
+        expect(await aFile.readAsBytes(), [
+          0xff,
+          0xfe,
+          0x41,
+        ], reason: 'the newer side never adopts the older bytes');
+        expect(await bFile.readAsBytes(), [
+          0xff,
+          0xfe,
+          0x41,
+        ], reason: 'the older side adopts the newer bytes');
+      },
+    );
+
+    test(
+      'a no-op merge claims nothing, and the union still reaches the other side',
+      () async {
+        // B holds the complete union at the *older* stamp; A holds a subset at the
+        // newer one, with the same byte length. B's merge of A's document is a
+        // no-op (B already has the union) — re-stamping there would hand B's own
+        // bytes A's stamp, and the next plan would read `mine == peers` and never
+        // exchange again.
+        final a = await side('device-a');
+        final b = await side('device-z');
+        final m = manifest(
+          'cpl-ledger',
+          mergeRules: [
+            {
+              'path': 'data/ledger/**',
+              'mode': 'union',
+              'recordKey': ['k'],
+              'recordClock': 't',
+            },
+          ],
+        );
+        final union = jsonEncode([
+          {'k': 'a', 't': 2, 'v': 'x'},
+          {'k': 'b', 't': 1, 'v': 'y'},
+        ]);
+        final subset = jsonEncode([
+          {'k': 'a', 't': 1, 'v': 'A' * 25},
+        ]);
+        expect(subset.length, union.length, reason: 'the same-size trap');
+        await a.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': subset,
+        });
+        await b.install('cpl-ledger', {
+          'plugin.json': m,
+          'data/ledger/l.json': union,
+        });
+        await a.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await a.stampFile('cpl-ledger', 'data/ledger/l.json', 2000);
+        await b.stampFile('cpl-ledger', 'data/ledger/l.json', 1000);
+
+        final first = await session(a, b);
+
+        expect(
+          await b.read('cpl-ledger', 'data/ledger/l.json'),
+          union,
+          reason: 'B keeps the union it already had',
+        );
+        expect(
+          await b.mtimeOf('cpl-ledger', 'data/ledger/l.json'),
+          1000,
+          reason: 'a no-op merge writes nothing and re-stamps nothing',
+        );
+        expect(first.theirs.filesMerged, 0);
+        expect(first.theirs.filesLanded, 0);
+        expect(
+          await a.read('cpl-ledger', 'data/ledger/l.json'),
+          union,
+          reason: 'A receives the union in the same session',
+        );
+
+        // The next session settles the two stamps without moving any content:
+        // equal bytes normalise to `max(local, peer)` on both sides.
+        final second = await session(
+          a,
+          b,
+          aLedger: first.mine.ledger,
+          bLedger: first.theirs.ledger,
+        );
+        final aMtime = await a.mtimeOf('cpl-ledger', 'data/ledger/l.json');
+        final bMtime = await b.mtimeOf('cpl-ledger', 'data/ledger/l.json');
+        expect(aMtime, bMtime, reason: 'both sides compute the same stamp');
+        expect(aMtime, 2000);
+        for (final (side, ledger) in [
+          (a, second.mine.ledger),
+          (b, second.theirs.ledger),
+        ]) {
+          expect(
+            await actionFor(
+              side,
+              side == a ? b : a,
+              'data/ledger/l.json',
+              ledger['cpl-ledger'] ?? const {},
+              mergeable: true,
+            ),
+            WorkspaceFileAction.none,
+            reason: '${side.label}: settled, not owed',
+          );
+        }
+      },
+    );
 
     test('an unparseable union file falls back to the peer copy', () async {
       // Union merges JSON arrays; a file that is not one cannot be merged by

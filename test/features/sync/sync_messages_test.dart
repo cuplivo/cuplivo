@@ -486,6 +486,33 @@ void main() {
       },
     );
 
+    test('a removed plugin and an undelivered push reach the toast', () {
+      final removed = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          pluginsRemoved: 1,
+        ),
+      );
+      expect(removed, contains(l10n.lanSyncReportPluginsRemoved(1)));
+
+      final failed = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          pluginPushFailed: 2,
+          sessionPushFailed: 1,
+        ),
+      );
+      expect(
+        failed,
+        contains(l10n.lanSyncReportPushesFailed(3)),
+        reason: 'one sentence for every kind\'s undelivered push',
+      );
+    });
+
     test('an omitted session-outputs root is named in the toast', () {
       // The third kind: no switch, so only a cap or an unreadable folder leaves
       // it out — and no miss counter can say so.

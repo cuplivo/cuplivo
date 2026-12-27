@@ -304,6 +304,8 @@ String syncReportMessage(AppLocalizations l10n, SyncSessionReport report) {
     workspaceConflicts: report.workspaceConflicts,
     workspaceFilesMissing: report.workspaceFilesMissing,
     workspaceFoldersKept: report.workspaceFoldersKept,
+    workspacePushFailed: report.workspacePushFailed,
+    blobsPushFailed: report.blobsPushFailed,
     workspacesOmitted: report.workspacesOmitted,
     workspacesOmittedReason: report.workspacesOmittedReason,
     pluginFiles: report.pluginFiles,
@@ -312,6 +314,9 @@ String syncReportMessage(AppLocalizations l10n, SyncSessionReport report) {
     pluginFilesMerged: report.pluginFilesMerged,
     pluginFilesReplaced: report.pluginFilesReplaced,
     pluginFilesMissing: report.pluginFilesMissing,
+    pluginsRemoved: report.pluginsRemoved,
+    pluginPushFailed: report.pluginPushFailed,
+    sessionPushFailed: report.sessionPushFailed,
     pluginRootsOmitted: report.pluginRootsOmitted,
     pluginRootsOmittedReason: report.pluginRootsOmittedReason,
     sessionRootsOmitted: report.sessionRootsOmitted,
@@ -346,6 +351,8 @@ String _syncCountsMessage(
   int workspaceConflicts = 0,
   int workspaceFilesMissing = 0,
   int workspaceFoldersKept = 0,
+  int workspacePushFailed = 0,
+  int blobsPushFailed = 0,
   int workspacesOmitted = 0,
   SyncRootsOmittedReason? workspacesOmittedReason,
   int pluginFiles = 0,
@@ -354,6 +361,9 @@ String _syncCountsMessage(
   int pluginFilesMerged = 0,
   int pluginFilesReplaced = 0,
   int pluginFilesMissing = 0,
+  int pluginsRemoved = 0,
+  int pluginPushFailed = 0,
+  int sessionPushFailed = 0,
   int pluginRootsOmitted = 0,
   SyncRootsOmittedReason? pluginRootsOmittedReason,
   int sessionRootsOmitted = 0,
@@ -424,6 +434,21 @@ String _syncCountsMessage(
       l10n.lanSyncReportPluginReplaced(pluginFilesReplaced),
     if (pluginFilesMissing > 0)
       l10n.lanSyncReportPluginMissing(pluginFilesMissing),
+    if (pluginsRemoved > 0) l10n.lanSyncReportPluginsRemoved(pluginsRemoved),
+    // Every kind's undelivered push in one sentence: a file the peer asked for
+    // and this session could not send is owed to the other device, whichever
+    // root it lives in.
+    if (workspacePushFailed +
+            blobsPushFailed +
+            pluginPushFailed +
+            sessionPushFailed >
+        0)
+      l10n.lanSyncReportPushesFailed(
+        workspacePushFailed +
+            blobsPushFailed +
+            pluginPushFailed +
+            sessionPushFailed,
+      ),
     if (pluginRootsOmitted > 0)
       l10n.lanSyncReportPluginRootsOmitted(
         pluginRootsOmitted,

@@ -6343,6 +6343,7 @@
   "lanSyncReportPluginMerged": "{count} eklenti dosyası birleştirildi",
   "lanSyncReportPluginReplaced": "{count} eklenti dosyası düzenlemesi değiştirildi",
   "lanSyncReportPluginMissing": "{count} eklenti dosyası uygulanamadı",
+  "lanSyncReportPluginsRemoved": "-{count} eklenti",
   "lanSyncReportRowsLost": "{n} yerel kayıt, eşteki daha yeni sürümlerle değiştirildi (geri dönüşüm kutusundan kurtarılabilir)",
   "lanSyncReportClockSkew": "Saatler yaklaşık {n} dk farklı — cihaz saatini düzeltip yeniden eşitleyin",
   "lanSyncReportUnreachable": "Eşitleme başarısız: diğer cihaza ulaşılamadı. Çevrimdışı olabilir — daha sonra yeniden deneyin veya yeniden eşleştirin.",

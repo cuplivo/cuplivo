@@ -990,6 +990,18 @@ class SyncPeerReport {
   final int pluginFilesReplaced;
   final int pluginFilesMissing;
 
+  /// Plugin *rows* this device removed because the peer uninstalled the plugin.
+  /// A whole-plugin uninstall is a row deletion: the uninstalling side stops
+  /// advertising the folder, so the file plane has no files to count, and
+  /// without this the card said "Up to date" for a session that removed one.
+  final int pluginsRemoved;
+
+  /// Files the peer asked for and this session could not deliver, per kind. Owed,
+  /// not lost — the peer keeps the entry unadvanced and asks again — but a push
+  /// that quietly did nothing must not read as a session that sent everything.
+  final int pluginPushFailed;
+  final int sessionPushFailed;
+
   /// Files the peer asked for and this session could not deliver, split by kind.
   /// Owed, not lost: the peer keeps the entry unadvanced and asks again next
   /// session. Counted because a push that quietly did nothing used to be
@@ -1067,6 +1079,9 @@ class SyncPeerReport {
     this.pluginFilesMerged = 0,
     this.pluginFilesReplaced = 0,
     this.pluginFilesMissing = 0,
+    this.pluginsRemoved = 0,
+    this.pluginPushFailed = 0,
+    this.sessionPushFailed = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.entityRowsLost = 0,
@@ -1118,6 +1133,9 @@ class SyncPeerReport {
     if (pluginFilesMerged > 0) 'pluginFilesMerged': pluginFilesMerged,
     if (pluginFilesReplaced > 0) 'pluginFilesReplaced': pluginFilesReplaced,
     if (pluginFilesMissing > 0) 'pluginFilesMissing': pluginFilesMissing,
+    if (pluginsRemoved > 0) 'pluginsRemoved': pluginsRemoved,
+    if (pluginPushFailed > 0) 'pluginPushFailed': pluginPushFailed,
+    if (sessionPushFailed > 0) 'sessionPushFailed': sessionPushFailed,
     if (workspacePushFailed > 0) 'workspacePushFailed': workspacePushFailed,
     if (blobsPushFailed > 0) 'blobsPushFailed': blobsPushFailed,
     'entityRowsLost': entityRowsLost,
@@ -1174,6 +1192,9 @@ class SyncPeerReport {
     pluginFilesMerged: (json['pluginFilesMerged'] as num?)?.toInt() ?? 0,
     pluginFilesReplaced: (json['pluginFilesReplaced'] as num?)?.toInt() ?? 0,
     pluginFilesMissing: (json['pluginFilesMissing'] as num?)?.toInt() ?? 0,
+    pluginsRemoved: (json['pluginsRemoved'] as num?)?.toInt() ?? 0,
+    pluginPushFailed: (json['pluginPushFailed'] as num?)?.toInt() ?? 0,
+    sessionPushFailed: (json['sessionPushFailed'] as num?)?.toInt() ?? 0,
     workspacePushFailed: (json['workspacePushFailed'] as num?)?.toInt() ?? 0,
     blobsPushFailed: (json['blobsPushFailed'] as num?)?.toInt() ?? 0,
     entityRowsLost: (json['entityRowsLost'] as num?)?.toInt() ?? 0,
@@ -1879,9 +1900,19 @@ class SyncCheckpoint {
       if (json['pendingBlobs'] is Map)
         for (final entry
             in (json['pendingBlobs'] as Map).cast<String, dynamic>().entries)
-          entry.key.toString(): SyncBlobEntry.fromJson(
-            (entry.value as Map).cast<String, dynamic>(),
-          ),
+          // A kind this build no longer has (v15's `plugin-dir`, which protocol
+          // 16 replaced with the plugin-folder file root) can never be served:
+          // folding it in would re-request it every session, 404, and report it
+          // missing forever. The checkpoint is where a retired kind stops
+          // existing, so the entry is dropped on read.
+          if (SyncBlobEntry.kinds.contains(
+            SyncBlobEntry.fromJson(
+              (entry.value as Map).cast<String, dynamic>(),
+            ).kind,
+          ))
+            entry.key.toString(): SyncBlobEntry.fromJson(
+              (entry.value as Map).cast<String, dynamic>(),
+            ),
     },
     skillHashes: {
       if (json['skillHashes'] is Map)

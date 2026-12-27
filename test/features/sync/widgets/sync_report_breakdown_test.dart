@@ -323,6 +323,46 @@ void main() {
     );
   });
 
+  testWidgets('a removed plugin and an undelivered push are movement and loss', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    Future<void> pump(SyncPeerReport report) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: SyncReportBreakdown(report: report)),
+        ),
+      );
+      await tester.pump();
+    }
+
+    // A whole-plugin uninstall is a row deletion: the uninstalling side stops
+    // advertising the folder, so no file counter can see it.
+    await pump(const SyncPeerReport(success: true, pluginsRemoved: 1));
+    expect(find.text(l10n.lanSyncReportPluginsRemoved(1)), findsOneWidget);
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+
+    // A file the peer asked for and this session could not deliver is owed to
+    // the *other* device: success with "up to date" over that row is the lie this
+    // suppresses.
+    await pump(const SyncPeerReport(success: true, pluginPushFailed: 1));
+    expect(find.text(l10n.lanSyncReportPushesFailed(1)), findsOneWidget);
+    expect(find.text(l10n.lanSyncUpToDate), findsNothing);
+
+    // The session-outputs kind is folded into the same sentence, one number.
+    await pump(
+      const SyncPeerReport(
+        success: true,
+        sessionPushFailed: 1,
+        pluginPushFailed: 1,
+      ),
+    );
+    expect(find.text(l10n.lanSyncReportPushesFailed(2)), findsOneWidget);
+  });
+
   testWidgets('an unreachable session leaves the report area empty', (
     tester,
   ) async {

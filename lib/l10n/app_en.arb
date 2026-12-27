@@ -6349,6 +6349,7 @@
   "lanSyncReportPluginMerged": "{count} plugin files merged",
   "lanSyncReportPluginReplaced": "{count} plugin file edits replaced",
   "lanSyncReportPluginMissing": "{count} plugin files could not be applied",
+  "lanSyncReportPluginsRemoved": "-{count} plugins",
   "lanSyncReportRowsLost": "{n} local rows replaced by newer versions on the peer (recoverable in the recycle bin)",
   "lanSyncReportClockSkew": "Clocks differ by ~{n} min — fix the device clock, then sync again",
   "lanSyncReportUnreachable": "Sync failed: the other device could not be reached. It may be offline — try again later, or pair again.",
@@ -28672,6 +28673,9 @@
   },
   "@lanSyncReportPluginMissing": {
     "description": "Sync report count of plugin folder files that arrived but could not be written on this device; count is that number."
+  },
+  "@lanSyncReportPluginsRemoved": {
+    "description": "Sync report count of whole plugins removed from this device because the other device uninstalled them (the row, and the code with it); count is that number."
   },
   "@lanSyncReportRowsLost": {
     "description": "Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count."

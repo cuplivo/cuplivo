@@ -22669,6 +22669,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return 'Удалено плагинов: $count';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return 'Заменено более новыми записями с другого устройства: $n (можно вернуть в корзине)';
   }

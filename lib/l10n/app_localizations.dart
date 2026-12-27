@@ -38195,6 +38195,12 @@ abstract class AppLocalizations {
   /// **'{count} plugin files could not be applied'**
   String lanSyncReportPluginMissing(Object count);
 
+  /// Sync report count of whole plugins removed from this device because the other device uninstalled them (the row, and the code with it); count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'-{count} plugins'**
+  String lanSyncReportPluginsRemoved(Object count);
+
   /// Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count.
   ///
   /// In en, this message translates to:

@@ -6732,5 +6732,6 @@
   "lanSyncReportPluginReplaced": "31f7aee5ca71f71a36aa827e3b132444c90cd1c07b5d3a53aa44d45826183b4e",
   "lanSyncReportPluginMissing": "c8b86b6972a56ca88404f9eb5be575819784d627ad3406e76f664cc276f0c924",
   "lanSyncReportPluginRootsOmitted": "54dbad981e7bf92928bb5db67515c2b0da9d8a576a4b6831be5d33ebef89711d",
-  "lanSyncReportSessionRootsOmitted": "3c6467385d8d4c8be61957c1a1d4ab8e2e7cd1c56c5570cdc165ed8bf1b83547"
+  "lanSyncReportSessionRootsOmitted": "3c6467385d8d4c8be61957c1a1d4ab8e2e7cd1c56c5570cdc165ed8bf1b83547",
+  "lanSyncReportPluginsRemoved": "2fc038b65c6c13ae3957d935608436acf4e35c42d9d4624c15962658c83df285"
 }

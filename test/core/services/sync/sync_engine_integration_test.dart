@@ -4099,6 +4099,14 @@ void main() {
         contains('serendipity'),
         reason: "the peer's uninstall must not reach into this device's data",
       );
+      // A whole-plugin uninstall is a *row* deletion: the uninstalling side stops
+      // advertising the folder, so the file plane has no files to count and the
+      // card used to read "Up to date" for a session that removed a plugin.
+      expect(
+        (await b.peer(a)).lastReport?.pluginsRemoved,
+        1,
+        reason: 'the deletion is movement, and the report has to say so',
+      );
 
       // And it stays gone: the peer's own copy is now a `data/` folder with no
       // manifest, which is not a plugin a scan (or a later session) can bring
@@ -4319,6 +4327,66 @@ void main() {
       reason: 'the miss the push answered is not owed any more',
     );
   });
+
+  test(
+    'a pushed union merge that degrades to a replacement counts the loss',
+    () async {
+      // The other half of the pushed rule-matched landing: the incoming version
+      // wins the ordinary verdict, so the write *replaces* this device's edit. The
+      // receiver's report counted the arrival and not the loss — the fetch's
+      // `replacedUnlanded` set only ever named `peerWins` — so the card said one
+      // plugin file moved and nothing about the edit it overwrote.
+      final (a, b) = await pair();
+      const manifest =
+          '{"schema":1,"id":"cpl-replaced","name":{"zh":"替换","en":"Replaced"},'
+          '"description":{"zh":"推送覆盖","en":"Push replaced"},"version":"0.1.0",'
+          '"api":1,"runtime":"js","entry":"main.js","capabilities":["storage"],'
+          '"sync":{"merge":[{"path":"data/ledger/**","mode":"union",'
+          '"recordKey":["at"],"recordClock":"at"}]}}';
+      await a.putPlugin('cpl-replaced', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        'data/ledger/l.json': '{"written":"newer"}',
+      });
+      await b.putPlugin('cpl-replaced', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        'data/ledger/l.json': '{"written":"older"}',
+      });
+      for (final side in [a, b]) {
+        for (final rel in ['plugin.json', 'main.js']) {
+          await File(
+            '${side.pluginsRoot.path}/cpl-replaced/$rel',
+          ).setLastModified(DateTime.fromMillisecondsSinceEpoch(5000));
+        }
+      }
+      // A holds the newer copy; B is the one that must ask for a push.
+      await File(
+        '${a.pluginsRoot.path}/cpl-replaced/data/ledger/l.json',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(2000));
+      await File(
+        '${b.pluginsRoot.path}/cpl-replaced/data/ledger/l.json',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(1000));
+
+      final aPeer = await a.peer(b);
+      await a.engine.stop();
+      final first = await a.engine.syncWithPeer(aPeer);
+      expect(first.success, isTrue, reason: first.summary);
+
+      final responder = (await b.peer(a)).lastReport!;
+      expect(
+        await b.pluginFile('cpl-replaced', 'data/ledger/l.json'),
+        '{"written":"newer"}',
+        reason: 'the newer pushed copy wins the ordinary verdict',
+      );
+      expect(responder.pluginFiles, 1, reason: 'the write landed');
+      expect(
+        responder.pluginFilesReplaced,
+        1,
+        reason: 'a local edit was overwritten and the report has to say so',
+      );
+    },
+  );
 
   test('a skill body the peer could not fetch is pushed, record and all', () async {
     // The compound unit, on the push path: a skill is a record plus its

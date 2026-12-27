@@ -202,6 +202,22 @@ class SyncSessionReport {
   final int sessionRootsOmitted;
   final SyncRootsOmittedReason? sessionRootsOmittedReason;
 
+  /// Plugin *rows* this device removed because the peer uninstalled the plugin.
+  ///
+  /// A whole-plugin uninstall is a row deletion, and the folder goes with the
+  /// code — but the uninstalling side stops advertising the root, so the file
+  /// plane has nothing to count and `pluginFilesRemoved` stays 0. Without this
+  /// the card and the toast said "Up to date" for a session that removed a
+  /// plugin.
+  final int pluginsRemoved;
+
+  /// Files the peer asked for that this session could not deliver, per kind —
+  /// the workspace face's `workspacePushFailed` for the other two kinds. A push
+  /// that quietly did nothing is the difference between "sync succeeded" and
+  /// "somebody can see it did not send the file".
+  final int pluginPushFailed;
+  final int sessionPushFailed;
+
   /// Conversation outputs (#1160) in either direction: what this device landed
   /// or pushed, what it still owes, and what it delivered over the push the
   /// responder asked for. The workspace counters' three-number shape, on the
@@ -274,6 +290,9 @@ class SyncSessionReport {
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
     this.workspacesOmittedReason,
+    this.pluginsRemoved = 0,
+    this.pluginPushFailed = 0,
+    this.sessionPushFailed = 0,
     this.pluginRootsOmitted = 0,
     this.pluginRootsOmittedReason,
     this.sessionRootsOmitted = 0,
@@ -328,6 +347,9 @@ class SyncSessionReport {
     sessionFiles: sessionFiles,
     sessionFilesMissing: sessionFilesMissing,
     sessionFilesPushed: sessionFilesPushed,
+    pluginsRemoved: pluginsRemoved,
+    pluginPushFailed: pluginPushFailed,
+    sessionPushFailed: sessionPushFailed,
     pluginFiles: pluginFiles,
     pluginBytes: pluginBytes,
     pluginFilesRemoved: pluginFilesRemoved,
@@ -2152,6 +2174,7 @@ class SyncEngine implements SyncServerHandler {
         final blockedBusinessDeletes = <String>{};
         final deletedSkillIds = <String>{};
         var keptWorkspaceFolders = 0;
+        var removedPluginRows = 0;
         for (final item in businessPlan) {
           if (item.action != SyncConvAction.iDelete) continue;
           final key = syncBusinessKey(item.kindWire, item.id);
@@ -2175,6 +2198,13 @@ class SyncEngine implements SyncServerHandler {
           if (outcome.folderKept) keptWorkspaceFolders++;
           if (outcome.removed && item.kindWire == SyncDataPlane.skillWire) {
             deletedSkillIds.add(item.id);
+          }
+          // A plugin is a row plus a folder, and the row is what makes it exist.
+          // The file plane cannot count a whole-plugin uninstall — the
+          // uninstalling side stops advertising the root, so there is no table
+          // left to see the absence in — so the deletion is counted here.
+          if (outcome.removed && item.kindWire == SyncDataPlane.pluginWire) {
+            removedPluginRows++;
           }
         }
         // A deletion writes through the repository, not through
@@ -2294,6 +2324,7 @@ class SyncEngine implements SyncServerHandler {
             files: fileOutcomes,
             pushes: round.progress.filePushes,
             workspaceFoldersKept: keptWorkspaceFolders,
+            removedPluginRows: removedPluginRows,
             // The tables this device advertised are the ones it could have dropped
             // a shared root from: the peer then reads that root as "not shared"
             // and plans nothing, so this is where the silence has to be counted.
@@ -3132,6 +3163,7 @@ class SyncEngine implements SyncServerHandler {
     final blockedBusinessDeletes = <String>{};
     final deletedSkillIds = <String>{};
     var keptWorkspaceFolders = 0;
+    var removedPluginRows = 0;
     for (final item in session.businessPlan) {
       if (!deletionsAllowed) break;
       if (item.action != SyncConvAction.iDelete) continue;
@@ -3156,6 +3188,10 @@ class SyncEngine implements SyncServerHandler {
       if (outcome.folderKept) keptWorkspaceFolders++;
       if (outcome.removed && item.kindWire == SyncDataPlane.skillWire) {
         deletedSkillIds.add(item.id);
+      }
+      // The row is what makes a plugin exist; see the initiator's loop.
+      if (outcome.removed && item.kindWire == SyncDataPlane.pluginWire) {
+        removedPluginRows++;
       }
     }
     // Deletions bypass BusinessPreferences, so refresh the in-memory view the
@@ -3357,6 +3393,7 @@ class SyncEngine implements SyncServerHandler {
       // here because the fetch's own counter never saw them arrive.
       pushes: session.filePushes,
       workspaceFoldersKept: keptWorkspaceFolders,
+      removedPluginRows: removedPluginRows,
       workspacesDroppedByCap: droppedRoots,
       clockSkewMs: session.clockSkewMs,
     );
@@ -5234,7 +5271,19 @@ class SyncEngine implements SyncServerHandler {
       // A push that lands a `peerWins` is the replacement the fetch could not
       // perform, and the card has to say so: `peerWins` promises "counted, never
       // silent", and this is the one arrival the fetch's own counter never sees.
-      if (session.fileReplacements.remove(key)) {
+      //
+      // The landing's own verdict counts the same fact from the *write*: a
+      // rule-matched path whose documents could not be merged takes the ordinary
+      // verdict, and when the incoming version wins that write replaced this
+      // device's edit. The fetch's `replacedUnlanded` set only ever named
+      // `peerWins`, so a degraded `mergeBoth` push was counted as an arrival and
+      // not as the loss it was. One event, one count: the `||` keeps a landing
+      // that is both from being counted twice.
+      final replacedByLanding =
+          !landed.merged &&
+          (landed.decided == WorkspaceFileAction.peerWins ||
+              landed.decided == WorkspaceFileAction.mergeBoth);
+      if (session.fileReplacements.remove(key) || replacedByLanding) {
         session.filePushes[kind] =
             (session.filePushes[kind] ?? const _FilePush()).plus(
               replacements: 1,
@@ -5597,6 +5646,7 @@ class SyncEngine implements SyncServerHandler {
     Map<SyncFileRootKind, SyncFileOutcome> files = const {},
     Map<SyncFileRootKind, _FilePush> pushes = const {},
     int workspaceFoldersKept = 0,
+    int removedPluginRows = 0,
     Map<SyncFileRootKind, int> workspacesDroppedByCap = const {},
     int blobsPushed = 0,
     int blobBytesPushed = 0,
@@ -5672,6 +5722,17 @@ class SyncEngine implements SyncServerHandler {
       0,
       (pluginFolders?.filesMissing ?? 0) - pluginPush.repaired,
     );
+    // A whole-plugin uninstall removes the row and the code, and the folder's
+    // files are not the file plane's business any more (the uninstalling side
+    // stops advertising the root), so the row count is the only movement there
+    // is. `data/` is deliberately kept on this side: the deletion contract
+    // preserves it, and the bin has an entry for the code.
+    final pluginsRemoved = removedPluginRows;
+    // Push failures per kind: a file this device could not deliver is owed to
+    // the peer, and a session that "succeeded" while it was still owed must be
+    // able to say so.
+    final pluginPushFailed = pluginPush.failed;
+    final sessionPushFailed = sessionPush.failed;
     // "Shared no content for this session", both reasons in one number: the
     // switch/caps the plan recorded, plus the shared roots the advertised tables
     // had to drop to stay inside their own cap. The second is the reason nobody
@@ -5756,6 +5817,7 @@ class SyncEngine implements SyncServerHandler {
       if (pluginFilesMerged > 0) 'plugin files merged $pluginFilesMerged',
       if (pluginFilesReplaced > 0) 'plugin files replaced $pluginFilesReplaced',
       if (pluginFilesMissing > 0) 'plugin files missing $pluginFilesMissing',
+      if (pluginsRemoved > 0) 'plugins removed $pluginsRemoved',
       // Gated on what is left after the repair, not on the raw miss count: a miss
       // a push repaired is not a miss, and "workspace files missing 0" is what
       // the raw gate printed for the one case the fallback exists for.
@@ -5784,6 +5846,8 @@ class SyncEngine implements SyncServerHandler {
       if ((workspacePush.failed) > 0)
         'workspace pushes failed ${workspacePush.failed}',
       if (blobsPushFailed > 0) 'blob pushes failed $blobsPushFailed',
+      if (pluginPushFailed > 0) 'plugin pushes failed $pluginPushFailed',
+      if (sessionPushFailed > 0) 'session pushes failed $sessionPushFailed',
       if (deferred > 0) 'deferred $deferred',
       if (appliedBusiness?.deferred == true) 'business deferred',
       if (entityRowsLost > 0) 'lost $entityRowsLost entity rows',
@@ -5823,6 +5887,9 @@ class SyncEngine implements SyncServerHandler {
       workspaceFoldersKept: workspaceFoldersKept,
       workspacesOmitted: workspacesOmitted,
       workspacesOmittedReason: workspacesOmittedReason,
+      pluginsRemoved: pluginsRemoved,
+      pluginPushFailed: pluginPushFailed,
+      sessionPushFailed: sessionPushFailed,
       pluginRootsOmitted: pluginRootsOmitted,
       pluginRootsOmittedReason: pluginRootsOmittedReason,
       sessionRootsOmitted: sessionRootsOmitted,

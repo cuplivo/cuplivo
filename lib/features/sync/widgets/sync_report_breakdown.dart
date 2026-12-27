@@ -115,7 +115,10 @@ class _SuccessBreakdown extends StatelessWidget {
         // this list lost them — a plugin-only session drew "Up to date".
         report.pluginFiles > 0 ||
         report.pluginFilesRemoved > 0 ||
-        report.pluginFilesMerged > 0;
+        report.pluginFilesMerged > 0 ||
+        // A whole plugin removed here because the peer uninstalled it is the
+        // same news as its files disappearing — the row and the code are gone.
+        report.pluginsRemoved > 0;
 
     // A withheld item is not "up to date": the blob that never arrived and the
     // conversation this device deferred are data this card does not hold, and
@@ -143,7 +146,15 @@ class _SuccessBreakdown extends StatelessWidget {
         // peer deleted is still here, which is exactly what `withheld` means.
         // The file face's counterpart (`workspaceFilesMissing`) has suppressed
         // the chip for the same reason since slice 18.
-        report.deletedBlocked > 0;
+        report.deletedBlocked > 0 ||
+        // A file the peer asked for and this session could not deliver is owed
+        // to the *other* device: the session "succeeded" while the peer still
+        // does not have it, which is exactly what the chip must not paper over.
+        report.workspacePushFailed +
+                report.blobsPushFailed +
+                report.pluginPushFailed +
+                report.sessionPushFailed >
+            0;
 
     final chips = <Widget>[
       if (!movedAnything && !withheld)
@@ -250,6 +261,11 @@ class _SuccessBreakdown extends StatelessWidget {
             icon: Lucide.Layers,
             text: l10n.lanSyncReportPluginMerged(report.pluginFilesMerged),
           ),
+        if (report.pluginsRemoved > 0)
+          _ReportChip(
+            icon: Lucide.Minus,
+            text: l10n.lanSyncReportPluginsRemoved(report.pluginsRemoved),
+          ),
       ],
     ];
 
@@ -342,11 +358,18 @@ class _SuccessBreakdown extends StatelessWidget {
       // A file the peer asked for and this session could not deliver is owed,
       // not lost — but it is the one thing a "sync succeeded" line must not
       // swallow: the peer still does not have it.
-      if (report.workspacePushFailed + report.blobsPushFailed > 0)
+      if (report.workspacePushFailed +
+              report.blobsPushFailed +
+              report.pluginPushFailed +
+              report.sessionPushFailed >
+          0)
         (
           Lucide.FileQuestion,
           l10n.lanSyncReportPushesFailed(
-            report.workspacePushFailed + report.blobsPushFailed,
+            report.workspacePushFailed +
+                report.blobsPushFailed +
+                report.pluginPushFailed +
+                report.sessionPushFailed,
           ),
         ),
       // A folder something protected from a peer-driven deletion is a fact the

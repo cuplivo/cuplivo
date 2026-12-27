@@ -20896,6 +20896,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count 个插件';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n 条本地记录被对端更新的版本覆盖（可在回收站恢复）';
   }
@@ -43065,6 +43070,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportPluginMissing(Object count) {
     return '$count 个插件文件未能应用';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count 个插件';
   }
 
   @override
@@ -65363,6 +65373,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportPluginMissing(Object count) {
     return '$count 個外掛檔案未能套用';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count 個外掛';
   }
 
   @override

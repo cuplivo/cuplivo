@@ -354,6 +354,41 @@ String? omittedRootsSummary({
   return '$kind roots not syncing $total (${reasons.join(', ')})';
 }
 
+/// What one rule-matched landing concluded for a file.
+///
+/// [refused] is "nothing was written and nothing may be": this device's copy
+/// could not be read or rewritten, so the caller records a miss and retries next
+/// session instead of letting the incoming bytes win by default. [kept] is a
+/// judgement — the incoming version lost, or this device already held the union —
+/// with nothing owed.
+class _MergeLanding {
+  const _MergeLanding.wrote(
+    this.stamp, {
+    required this.decided,
+    required this.merged,
+  }) : kept = false,
+       refused = false;
+
+  const _MergeLanding.kept(this.stamp)
+    : decided = WorkspaceFileAction.iWin,
+      merged = false,
+      kept = true,
+      refused = false;
+
+  const _MergeLanding.refused()
+    : stamp = null,
+      decided = WorkspaceFileAction.none,
+      merged = false,
+      kept = false,
+      refused = true;
+
+  final WorkspaceFileStamp? stamp;
+  final WorkspaceFileAction decided;
+  final bool merged;
+  final bool kept;
+  final bool refused;
+}
+
 /// The *file* plane for sync: one implementation for every file root kind.
 ///
 /// The row side of a workspace or a conversation is an ordinary record; this is
@@ -1027,6 +1062,11 @@ class SyncFilePlane {
   /// device's own version won the ordinary verdict. Its stamp is then this
   /// device's file, not an arrival, and the caller must record nothing for it.
   ///
+  /// [decided] and [merged] travel too, because a pushed landing can *replace* a
+  /// local edit (a rule-matched pair that could not be merged, where the incoming
+  /// version wins) and the caller is the only place that knows it: without them
+  /// the receiver's report counted the arrival and not the loss.
+  ///
   /// The caller has already checked that this pair is one this session asked
   /// for and that the size matches the request; what is left here is the switch
   /// and the four landing gates, which are deliberately the *same* ones a pull
@@ -1037,7 +1077,15 @@ class SyncFilePlane {
   /// The switch is re-read here rather than trusted from the push beat: a root
   /// the user turns off mid-session must stop being written to, the same way it
   /// stops being served.
-  Future<({WorkspaceFileStamp stamp, bool kept})?> acceptPushed({
+  Future<
+    ({
+      WorkspaceFileStamp stamp,
+      WorkspaceFileAction decided,
+      bool merged,
+      bool kept,
+    })?
+  >
+  acceptPushed({
     required String rootId,
     required String relPath,
     required File staged,
@@ -1081,13 +1129,13 @@ class SyncFilePlane {
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
       );
-      if (outcome == null) return null;
       // `kept` is a verdict, not an arrival: the landing judged the pushed
       // version and kept this device's own (a rule-matched pair whose documents
       // cannot be merged, where this side's stamp is the newer one). Reporting
       // its stamp as an arrival would record an agreement that did not happen,
-      // count a repaired push, and count bytes that were never written.
-      return (stamp: outcome.stamp, kept: outcome.kept);
+      // count a repaired push, and count bytes that were never written. The
+      // verdict fields travel so a *replacement* is still counted as one.
+      return outcome;
     } catch (error) {
       debugPrint(
         'sync ${kind.wire}: landing the pushed $rootId/$relPath failed: $error',
@@ -1676,7 +1724,18 @@ class SyncFilePlane {
         myDeviceId: myDeviceId,
         peerDeviceId: peerDeviceId,
       );
-      if (mergedLanding != null) return mergedLanding;
+      if (mergedLanding != null) {
+        // A refusal is a miss, not a landing: nothing was written, and the
+        // incoming bytes must not be adopted on the strength of a reading that
+        // failed.
+        if (mergedLanding.refused) return null;
+        return (
+          stamp: mergedLanding.stamp!,
+          decided: mergedLanding.decided,
+          merged: mergedLanding.merged,
+          kept: mergedLanding.kept,
+        );
+      }
       if (await file.exists()) {
         // Staging *moves* the version at this path into the bin, which both
         // keeps it and frees the path — so the rename below needs no delete at
@@ -1752,15 +1811,10 @@ class SyncFilePlane {
   ///
   /// [decided] is the verdict the re-plan reached, carried through so the
   /// replacement of a local edit is still counted as one (`peerWins`).
-  Future<
-    ({
-      WorkspaceFileStamp stamp,
-      WorkspaceFileAction decided,
-      bool merged,
-      bool kept,
-    })?
-  >
-  _mergeLanding({
+  /// What a rule-matched landing concluded. `null` (returned by
+  /// [_mergeLanding] itself) still means "take the ordinary replace path"; these
+  /// are the three answers a merge can give.
+  Future<_MergeLanding?> _mergeLanding({
     required String rootId,
     required String relPath,
     required String targetRel,
@@ -1778,115 +1832,168 @@ class SyncFilePlane {
     try {
       if (await FileSystemEntity.type(target.path, followLinks: false) !=
           FileSystemEntityType.file) {
+        // Nothing local to protect: the caller's replace is exactly right.
         return null;
       }
       localStat = await target.stat();
     } catch (error) {
+      // The path claims to be a file and cannot be inspected. Adopting the peer's
+      // copy on a *failed reading* is how an older version overwrites a newer one
+      // — the one thing this landing may not do by accident. Refuse instead: the
+      // caller counts a miss and the next session tries again.
       debugPrint('sync ${kind.wire}: could not read "$relPath": $error');
-      return null;
+      return const _MergeLanding.refused();
+    }
+    final localStamp = WorkspaceFileStamp(
+      size: localStat.size,
+      mtimeMs: localStat.modified.millisecondsSinceEpoch,
+    );
+    // The plane's ordinary verdict for this pair, computed whether or not a merge
+    // is possible: it is the merger's fallback argument, and it decides every
+    // case the merge cannot.
+    final incomingWins = peerWorkspaceFileWins(
+      mine: localStamp,
+      peers: advertised,
+      myDeviceId: myDeviceId,
+      peerDeviceId: peerDeviceId,
+    );
+    // The answer for a pair this landing cannot merge — and the *only* way a
+    // failed merge may end: the ordinary verdict, never a default adoption of the
+    // peer's copy.
+    _MergeLanding? degraded() =>
+        incomingWins ? null : _MergeLanding.kept(localStamp);
+
+    final List<int> localBytes;
+    final List<int> remoteBytes;
+    try {
+      localBytes = await target.readAsBytes();
+      remoteBytes = await staged.readAsBytes();
+    } catch (error) {
+      debugPrint('sync ${kind.wire}: could not compare "$relPath": $error');
+      return degraded();
+    }
+
+    if (_sameBytes(localBytes, remoteBytes)) {
+      // The two devices already hold the same bytes; only their clocks differ.
+      // Each landing used to normalise to the *other's* stamp, which swapped the
+      // two mtimes every session rather than settling them. Both sides compute
+      // `max(local, peer)` from the same pair, so this is the one case where a
+      // landing may claim the normalised stamp without writing: the bytes it
+      // holds are the bytes the peer holds.
+      return _normalisedLanding(
+        target: target,
+        relPath: relPath,
+        mtimeMs: localStamp.mtimeMs > advertised.mtimeMs
+            ? localStamp.mtimeMs
+            : advertised.mtimeMs,
+        decided: decided,
+      );
+    }
+
+    final String localText;
+    final String remoteText;
+    try {
+      localText = utf8.decode(localBytes);
+      remoteText = utf8.decode(remoteBytes);
+    } on FormatException {
+      // Binary or corrupt bytes: not a document a rule can merge. A decode
+      // failure is "cannot merge", not an error to swallow — swallowing it here
+      // used to fall through to the caller's replace without the verdict, which
+      // is exactly how the older copy overwrote the newer one.
+      return degraded();
+    }
+    final mergedText = merge(
+      local: localText,
+      remote: remoteText,
+      remoteIsNewer: incomingWins,
+    );
+    if (mergedText == null) {
+      // A rule over a document that is not made of records (a `union` rule over
+      // an object, or a side that is not JSON at all): the ordinary verdict
+      // decides, exactly as it would have without the rule. When this device's
+      // version wins nothing is written — the peer adopts ours on its own side of
+      // the same both-ways exchange — and no agreement is claimed. When the
+      // incoming version wins the caller's replace runs and counts a replacement.
+      return degraded();
+    }
+    if (mergedText == localText) {
+      // A no-op merge: this device already holds the union and the peer does not.
+      // Nothing to write — and, crucially, nothing to claim: normalising the
+      // clock here would hand *our* bytes the peer's stamp, and the next plan
+      // would read `mine == peers` and strand the union on this device forever.
+      return _MergeLanding.kept(localStamp);
     }
     try {
-      final localBytes = await target.readAsBytes();
-      final remoteBytes = await staged.readAsBytes();
-      if (_sameBytes(localBytes, remoteBytes)) {
-        // Nothing to reconcile: the ordinary landing path rewrites the file with
-        // its own version, which is already what is here.
-        return null;
-      }
-      final localStamp = WorkspaceFileStamp(
-        size: localStat.size,
-        mtimeMs: localStat.modified.millisecondsSinceEpoch,
+      // The version about to be replaced is the only copy this device has of it,
+      // so it is staged first — the same rule every other replacement on this
+      // face follows.
+      final preserved = await _stagePreserved(
+        rootId: rootId,
+        relPath: targetRel,
+        source: target,
+        reason: RecycleReason.overwritten,
       );
-      // The plane's ordinary verdict for this pair, used two ways: it is the
-      // merger's fallback argument, and it decides the degraded case below.
-      final incomingWins = peerWorkspaceFileWins(
-        mine: localStamp,
-        peers: advertised,
-        myDeviceId: myDeviceId,
-        peerDeviceId: peerDeviceId,
-      );
-      // Text only, deliberately: every merge rule a plugin can declare is over a
-      // JSON document, and a file that does not decode is not one this can merge
-      // — the caller's replace is the honest outcome for it.
-      final mergedText = merge(
-        local: utf8.decode(localBytes),
-        remote: utf8.decode(remoteBytes),
-        remoteIsNewer: incomingWins,
-      );
-      if (mergedText == null) {
-        // The rule exists but these two documents cannot be merged by record (a
-        // `union` rule over an object, or one side that is not JSON at all).
-        // That is *not* a licence to adopt the peer's copy: the plane's ordinary
-        // verdict decides, exactly as it would have without the rule. When this
-        // device's version wins, nothing is written — the peer adopts ours, on
-        // its own side of the same both-ways exchange — and no agreement is
-        // claimed. When the incoming version wins, the caller's replace runs and
-        // counts a replacement.
-        if (!incomingWins) {
-          return (
-            stamp: localStamp,
-            decided: WorkspaceFileAction.iWin,
-            merged: false,
-            kept: true,
-          );
-        }
-        return null;
-      }
-      final localText = utf8.decode(localBytes);
-      if (mergedText != localText) {
-        // The version about to be replaced is the only copy this device has of
-        // it, so it is staged first — the same rule every other replacement on
-        // this face follows.
-        final preserved = await _stagePreserved(
-          rootId: rootId,
-          relPath: targetRel,
-          source: target,
-          reason: RecycleReason.overwritten,
-        );
-        // The staging *moves* the file it keeps, which is what frees the path
-        // for the rename. When it moved nothing the file is still there, and
-        // the rename needs it gone.
-        if (preserved == null && await target.exists()) await target.delete();
-        final temp = await store.newBlobTempFile();
-        try {
-          await temp.writeAsString(mergedText, flush: true);
-          await temp.rename(target.path);
-        } finally {
-          if (await temp.exists()) await temp.delete();
-        }
-      }
-      final targetMtime =
-          localStat.modified.millisecondsSinceEpoch > advertised.mtimeMs
-          ? localStat.modified.millisecondsSinceEpoch
-          : advertised.mtimeMs;
-      var normalised = false;
+      // The staging *moves* the file it keeps, which is what frees the path for
+      // the rename. When it moved nothing the file is still there, and the rename
+      // needs it gone.
+      if (preserved == null && await target.exists()) await target.delete();
+      final temp = await store.newBlobTempFile();
       try {
-        await target.setLastModified(
-          DateTime.fromMillisecondsSinceEpoch(targetMtime),
-        );
-        normalised = true;
-      } catch (error) {
-        debugPrint('sync ${kind.wire}: could not stamp "$relPath": $error');
+        await temp.writeAsString(mergedText, flush: true);
+        await temp.rename(target.path);
+      } finally {
+        if (await temp.exists()) await temp.delete();
       }
-      final stat = await target.stat();
-      return (
-        stamp: WorkspaceFileStamp(
-          size: stat.size,
-          mtimeMs: stat.modified.millisecondsSinceEpoch,
-        ),
+      return await _normalisedLanding(
+        target: target,
+        relPath: relPath,
+        mtimeMs: localStat.modified.millisecondsSinceEpoch > advertised.mtimeMs
+            ? localStat.modified.millisecondsSinceEpoch
+            : advertised.mtimeMs,
         decided: decided,
-        // Only a landing whose mtime really is the normalised one may claim the
-        // peer already holds this exact stamp. A filesystem that refused the
-        // timestamp leaves the ordinary `(mine, peer)` entry behind instead,
-        // which is conservative rather than a claim nothing supports.
-        merged:
-            normalised && stat.modified.millisecondsSinceEpoch == targetMtime,
-        kept: false,
       );
     } catch (error) {
-      debugPrint('sync ${kind.wire}: merging "$relPath" failed: $error');
-      return null;
+      // A write that failed may have already moved the old version into the bin.
+      // Falling through to the caller's replace would put the *peer's* bytes
+      // there instead of the merge this landing intended, so the file is left
+      // alone and counted as owed.
+      debugPrint('sync ${kind.wire}: writing the merge of "$relPath": $error');
+      return const _MergeLanding.refused();
     }
+  }
+
+  /// Stamps [target] with the normalised mtime both devices will compute, and
+  /// reports whether the claim that stamp backs — "the peer holds these bytes at
+  /// this mtime" — actually holds.
+  ///
+  /// Only a landing whose mtime really is the normalised one may claim it. A
+  /// filesystem that refused the timestamp leaves the ordinary `(mine, peer)`
+  /// entry behind instead, which is conservative rather than a claim nothing
+  /// supports.
+  Future<_MergeLanding> _normalisedLanding({
+    required File target,
+    required String relPath,
+    required int mtimeMs,
+    required WorkspaceFileAction decided,
+  }) async {
+    var normalised = false;
+    try {
+      await target.setLastModified(
+        DateTime.fromMillisecondsSinceEpoch(mtimeMs),
+      );
+      normalised = true;
+    } catch (error) {
+      debugPrint('sync ${kind.wire}: could not stamp "$relPath": $error');
+    }
+    final stat = await target.stat();
+    return _MergeLanding.wrote(
+      WorkspaceFileStamp(
+        size: stat.size,
+        mtimeMs: stat.modified.millisecondsSinceEpoch,
+      ),
+      decided: decided,
+      merged: normalised && stat.modified.millisecondsSinceEpoch == mtimeMs,
+    );
   }
 
   static bool _sameBytes(List<int> a, List<int> b) {

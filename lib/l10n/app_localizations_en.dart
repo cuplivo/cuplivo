@@ -22239,6 +22239,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count plugins';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '$n local rows replaced by newer versions on the peer (recoverable in the recycle bin)';
   }

@@ -21560,6 +21560,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-플러그인 $count개';
+  }
+
+  @override
   String lanSyncReportRowsLost(Object n) {
     return '상대 기기의 최신 버전으로 대체된 로컬 기록 $n개(휴지통에서 복원 가능)';
   }

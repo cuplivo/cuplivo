@@ -304,6 +304,94 @@ void main() {
       expect((await send(last.url)).body, 'still serving');
     });
 
+    test('a relaunch continues the sequence, never back to .2', () async {
+      // A cookie jar outlives the process: on Windows and Android the next run's
+      // first plugin must not land on the host the last run's plugin wrote to.
+      final first = PluginPageOrigins(
+        pluginsRoot: plugins,
+        draftsRoot: drafts,
+        policy: LoopbackHostPolicy.dedicated,
+      );
+      final alpha = await first.publish(
+        folder: await plugin('cpl-alpha'),
+        document: 'alpha',
+        page: 'ui/index.html',
+      );
+      final alphaHost = _hostNumber(alpha.url.host);
+      await alpha.release();
+      await first.dispose();
+
+      // Quit and start again: a new registry over the same app data, with a
+      // different plugin opening first.
+      final second = PluginPageOrigins(
+        pluginsRoot: plugins,
+        draftsRoot: drafts,
+        policy: LoopbackHostPolicy.dedicated,
+      );
+      addTearDown(second.dispose);
+      final beta = await second.publish(
+        folder: await plugin('cpl-beta'),
+        document: 'beta',
+        page: 'ui/index.html',
+      );
+      addTearDown(beta.release);
+
+      expect(_hostNumber(beta.url.host), greaterThan(alphaHost));
+      expect(beta.url.host, isNot(alpha.url.host));
+    });
+
+    test('the mark the last launch left is where the next one starts', () async {
+      final file = File(p.join(root.path, 'plugin-page-origin.json'));
+      await file.writeAsString('{"version": 1, "next": 5000}');
+
+      final resumed = PluginPageOrigins(
+        pluginsRoot: plugins,
+        draftsRoot: drafts,
+        policy: LoopbackHostPolicy.dedicated,
+      );
+      addTearDown(resumed.dispose);
+      final origin = await resumed.publish(
+        folder: await plugin('cpl-resume'),
+        document: 'resumed',
+        page: 'ui/index.html',
+      );
+      addTearDown(origin.release);
+
+      // 5000 is 0x1388, so the address is 127.0.19.136 — the mark is a number in
+      // the whole /8, not an octet.
+      expect(origin.url.host, '127.0.19.136');
+      expect((await send(origin.url)).body, 'resumed');
+      // And it reserved the next one before the page existed.
+      expect(
+        jsonDecode(await file.readAsString()) as Map<String, Object?>,
+        containsPair('next', 5001),
+      );
+    });
+
+    test(
+      'an unreadable allocation file is a page error, not a reset',
+      () async {
+        await File(
+          p.join(root.path, 'plugin-page-origin.json'),
+        ).writeAsString('{"version": 1, "next": "three"}');
+
+        expect(
+          () => PluginPageOrigins(
+            pluginsRoot: plugins,
+            draftsRoot: drafts,
+            policy: LoopbackHostPolicy.dedicated,
+          ),
+          throwsA(
+            isA<PluginHostException>().having(
+              (error) => error.detail ?? '',
+              'detail',
+              contains('unreadable'),
+            ),
+          ),
+        );
+      },
+    );
+
     test('Apple gets one host and a port per plugin', () async {
       final shared = PluginPageOrigins(
         pluginsRoot: plugins,

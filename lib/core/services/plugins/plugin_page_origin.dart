@@ -307,34 +307,56 @@ final class PluginPageOrigin {
 ///
 /// The instance is the process's: [start] creates it (or reuses the running
 /// one), [close] gives every listener back. A plugin id keeps its address while
-/// its pages live, and an address is never handed to a *different* id in the
-/// same process: on Windows and Android the cookie jar is keyed by host, and the
-/// shim is not a boundary, so a shared host would be a shared jar. Ports may
-/// change; hosts are never reused.
+/// its pages live, and an address is never handed to a *different* id for the
+/// life of the data directory: on Windows and Android the cookie jar is keyed by
+/// host, and the shim is not a boundary, so a shared host would be a shared jar.
+/// Ports may change; hosts are never reused — and the next host is persisted in
+/// `<appData>/plugin-page-origin.json`, because the cookie jar outlives the
+/// process. A reset of the data directory drops the mark and the cookies with it.
 final class PluginPageOrigins {
   PluginPageOrigins({
     required Directory pluginsRoot,
     required Directory draftsRoot,
     LoopbackHostPolicy? policy,
+    File? hostFile,
   }) : _pluginsRoot = p.canonicalize(pluginsRoot.path),
        _draftsRoot = p.canonicalize(draftsRoot.path),
-       _policy = policy ?? loopbackHostPolicyFor(defaultTargetPlatform);
+       _policy = policy ?? loopbackHostPolicyFor(defaultTargetPlatform),
+       _hostFile =
+           hostFile ??
+           File(
+             p.join(p.dirname(p.canonicalize(pluginsRoot.path)), _hostFileName),
+           ) {
+    // Read once: every launch continues the sequence the previous one left, so a
+    // host that a plugin page wrote a cookie on is not offered to the next
+    // plugin after a restart. A file this build cannot read is a page error, not
+    // a reason to start over from 2 — that would re-open the leak.
+    if (_policy == LoopbackHostPolicy.dedicated) {
+      _nextHost = _readAllocation();
+    }
+  }
 
   final String _pluginsRoot;
   final String _draftsRoot;
   final LoopbackHostPolicy _policy;
+
+  /// Where the next host number is reserved. Deliberately outside every synced
+  /// root: it describes this device's loopback bookkeeping, not plugin data.
+  final File _hostFile;
+
+  static const String _hostFileName = 'plugin-page-origin.json';
 
   final Map<String, PluginPageOrigin> _origins = <String, PluginPageOrigin>{};
 
   /// The next loopback host as a number in 127.0.0.0/8: `2` is 127.0.0.2 and
   /// `0x010203` is 127.1.2.3.
   ///
-  /// Process-wide and rising forever: a host a plugin page gave back is *not*
+  /// Rising forever, across launches: a host a plugin page gave back is *not*
   /// reused, because a different plugin id on the same host would share that
   /// host's cookie jar. The range is 16.7M addresses, so the counter never
   /// meaningfully runs out — a creator draft that previews a new random id each
   /// time included.
-  static int _nextHost = 2;
+  int _nextHost = 2;
 
   /// The app's registry, or null before the plugin layer starts it.
   static PluginPageOrigins? _current;
@@ -520,6 +542,10 @@ final class PluginPageOrigins {
   /// 127.255.255.254. Only a process that served more plugin pages than that in
   /// one run can see this fail, and then the page says so instead of reusing a
   /// host some other plugin still has cookies on.
+  ///
+  /// The host is reserved in [_hostFile] *before* it is returned: the cookie jar
+  /// it may write to survives a restart, so a host is only safe to hand out once
+  /// the next launch can see it is taken.
   InternetAddress _takeHost() {
     const last = 0xFFFFFE;
     if (_nextHost > last) {
@@ -528,10 +554,59 @@ final class PluginPageOrigins {
         'no free address left in 127.0.0.0/8 for plugin pages',
       );
     }
-    final host = _nextHost++;
+    final host = _nextHost;
+    _writeAllocation(host + 1);
+    _nextHost = host + 1;
     return InternetAddress(
       '127.${(host >> 16) & 0xFF}.${(host >> 8) & 0xFF}.${host & 0xFF}',
     );
+  }
+
+  /// The next host the previous launch reserved, or 2 when there is no file yet.
+  ///
+  /// A file that exists but cannot be read is a page error: falling back to 2
+  /// would hand a fresh plugin the host whose cookies the last run's plugin left
+  /// behind, which is the whole thing the file exists to prevent.
+  int _readAllocation() {
+    final file = _hostFile;
+    if (!file.existsSync()) return 2;
+    try {
+      final parsed = jsonDecode(file.readAsStringSync());
+      final next = parsed is Map<String, Object?> ? parsed['next'] : null;
+      if (next is! int || next < 2) {
+        throw FormatException('unexpected contents', file.path);
+      }
+      return next;
+    } catch (error) {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page origin allocation file ${file.path} is unreadable: '
+        '$error',
+      );
+    }
+  }
+
+  /// Reserves [next] on disk. Temp file then rename, so a half-written file is
+  /// never what the next launch reads.
+  void _writeAllocation(int next) {
+    final file = _hostFile;
+    final temporary = File('${file.path}.tmp');
+    try {
+      file.parent.createSync(recursive: true);
+      temporary.writeAsStringSync(
+        jsonEncode(<String, Object?>{'version': 1, 'next': next}),
+        flush: true,
+      );
+      temporary.renameSync(file.path);
+    } catch (error) {
+      // The host was not reserved, so it must not be handed out: a page that
+      // cannot record its host would collide with the next launch.
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page origin allocation file ${file.path} could not be '
+        'written: $error',
+      );
+    }
   }
 
   void _forget(PluginPageOrigin origin) {

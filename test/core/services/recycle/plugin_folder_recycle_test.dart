@@ -8,9 +8,10 @@ import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/sync/sync_data_plane.dart';
+import 'package:Cuplivo/core/services/sync/sync_file_root_sources.dart';
+import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -508,7 +509,13 @@ void main() {
         repository: repository,
         chatService: chatService,
         businessRepository: businessRepository,
-        pluginDirectories: PluginDirectorySync(plugins),
+        // The row-side delete resolves a plugin's folder through the same source
+        // the plugin file plane uses.
+        pluginFolders: PluginFolderRootSource(
+          businessRepository: businessRepository,
+          store: SyncStore(Directory('${temp.path}/sync')),
+          rootOf: (id) async => Directory(p.join(plugins.path, id)),
+        ),
         recycle: recycle,
       );
       for (final id in ['cpl-a', 'cpl-empty']) {

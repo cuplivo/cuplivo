@@ -113,6 +113,9 @@ const Set<String> _regenerableDirectoryNames = {
 
 /// Directory names that never ride: the union of the two sets above.
 ///
+/// Which of them apply is [SyncFilePrunePolicy]: a workspace prunes the union, a
+/// plugin folder prunes only the stores nothing could reproduce.
+///
 /// Pruned by name at every depth, compared case-insensitively because a
 /// case-insensitive filesystem would otherwise hand back `Node_Modules` for a
 /// rule written against `node_modules`.
@@ -120,6 +123,25 @@ const Set<String> _prunedDirectoryNames = {
   ..._unreproducibleDirectoryNames,
   ..._regenerableDirectoryNames,
 };
+
+/// Which of the walk's shared prune rules a root kind inherits.
+///
+/// The split is the point: a *workspace* prunes reproducible output as well
+/// (dependency trees, build directories, editor caches), because those are
+/// orders of magnitude larger than the sources and can be regenerated. A
+/// *plugin folder* is code — its `dist/` may be the entry and its
+/// `node_modules/` what it runs — so it prunes only the stores nothing could
+/// reproduce (version-control histories) and the OS bookkeeping files
+/// ([_prunedFileNames]). Neither policy lets this plane's own scratch ride.
+enum SyncFilePrunePolicy {
+  /// Everything a workspace prunes: version-control stores, build and cache
+  /// output, and OS droppings.
+  workspace,
+
+  /// Only the unreproducible stores and the OS droppings; build output and
+  /// dependency trees ride.
+  unreproducibleOnly,
+}
 
 /// File names that never ride: the bookkeeping files Explorer and Finder drop
 /// into every directory they touch. Two identical trees would otherwise differ
@@ -164,6 +186,21 @@ bool workspaceFileCarries(String name) {
   return !_prunedFileNames.contains(lower);
 }
 
+/// Whether the walk must skip a directory named [name] under [prune].
+///
+/// The scratch prefix is skipped under both policies (it is this plane's own
+/// debris), which is why this is not just `!workspaceDirectoryCarries` for the
+/// unreproducible case.
+bool _pruneDirectory(String name, SyncFilePrunePolicy prune) {
+  final lower = name.toLowerCase();
+  if (_isScratch(lower)) return true;
+  return switch (prune) {
+    SyncFilePrunePolicy.workspace => !workspaceDirectoryCarries(name),
+    SyncFilePrunePolicy.unreproducibleOnly =>
+      _unreproducibleDirectoryNames.contains(lower),
+  };
+}
+
 /// Walks [rootPath] and stat-only indexes every file that rides, off the
 /// calling isolate.
 ///
@@ -175,6 +212,18 @@ bool workspaceFileCarries(String name) {
 /// The caps are parameters so a test can prove the abort with three files
 /// instead of two thousand; production always takes the defaults.
 ///
+/// [excluded] is the kind's own exclusion set (`SyncFileRootSource.excludedPaths`,
+/// passed through by `SyncFilePlane.snapshots`): exact root-relative posix paths
+/// that never ride. The plane's shared rules stay in this file; a kind's
+/// bookkeeping is not one of them, because the same name is a user's file in
+/// another kind.
+///
+/// [prune] selects the walk's shared rules: a workspace takes all of them, a
+/// kind that ships code takes [SyncFilePrunePolicy.unreproducibleOnly] so
+/// `dist/` and `node_modules/` still ride while a version-control store does
+/// not. The sync scratch prefix is pruned either way: it is this plane's own
+/// debris, and so are the OS bookkeeping files.
+///
 /// There is one cap now, and it counts files rather than bytes: the walk has to
 /// stop somewhere (its cost is what a first sync spends before anything moves),
 /// but the *size* of a workspace is not a reason to refuse it — files cross one
@@ -183,8 +232,16 @@ bool workspaceFileCarries(String name) {
 Future<WorkspaceContentIndex> indexWorkspaceContent(
   String rootPath, {
   int maxFiles = kMaxWorkspaceFiles,
-}) =>
-    Isolate.run(() => indexWorkspaceContentSync(rootPath, maxFiles: maxFiles));
+  Set<String> excluded = const {},
+  SyncFilePrunePolicy prune = SyncFilePrunePolicy.workspace,
+}) => Isolate.run(
+  () => indexWorkspaceContentSync(
+    rootPath,
+    maxFiles: maxFiles,
+    excluded: excluded,
+    prune: prune,
+  ),
+);
 
 /// The walk itself, synchronous so it can run inside an isolate. Returns as
 /// soon as the cap is passed — the point is to never walk a tree that will not
@@ -192,6 +249,8 @@ Future<WorkspaceContentIndex> indexWorkspaceContent(
 WorkspaceContentIndex indexWorkspaceContentSync(
   String rootPath, {
   int maxFiles = kMaxWorkspaceFiles,
+  Set<String> excluded = const {},
+  SyncFilePrunePolicy prune = SyncFilePrunePolicy.workspace,
 }) {
   final files = <String, WorkspaceFileStamp>{};
   final paths = <String, String>{};
@@ -214,8 +273,17 @@ WorkspaceContentIndex indexWorkspaceContentSync(
     }
     for (final entity in children) {
       final name = p.basename(entity.path);
+      if (excluded.isNotEmpty) {
+        // A kind's own bookkeeping, by exact root-relative path: one entry
+        // prunes a file or a directory (and, for a directory, its whole
+        // subtree, because the branch below never pushes it).
+        final rel = p
+            .relative(entity.path, from: rootPath)
+            .replaceAll('\\', '/');
+        if (excluded.contains(rel)) continue;
+      }
       if (entity is Directory) {
-        if (!workspaceDirectoryCarries(name)) continue;
+        if (_pruneDirectory(name, prune)) continue;
         stack.add(entity.path);
         continue;
       }

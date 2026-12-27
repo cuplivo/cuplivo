@@ -188,6 +188,13 @@ const int kMaxPairRequestsInFlight = 4;
 
 // ---- workspace content ----
 
+// The caps in this section are the **file plane's**, not a workspace's: the
+// workspace root kind, the conversation-outputs kind (#1160) and the plugin
+// folder kind (protocol 16) are three sources into one plane, so they share one
+// per-root cap and one table/ledger budget. A per-kind budget would be a second
+// authority over the same table entry, and the two would have to be kept equal
+// by hand.
+
 /// How many files one managed workspace may carry into a sync (ADR-0003 slice
 /// 18): 2,000 files. A workspace past it is not transferred at all, and the
 /// panel says so.

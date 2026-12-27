@@ -21476,8 +21476,42 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '파일을 동기화하지 않는 작업 공간 $count개';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (파일 수 한도 초과)',
+      'tableCap': ' (테이블 한도 초과)',
+      'unreadable': ' (읽을 수 없음)',
+      'switchedOff': ' (꺼짐)',
+      'several': ' (여러 이유)',
+      'other': ' (여러 이유)',
+    });
+    return '파일을 동기화하지 않는 작업 공간 $count개$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (파일 수 한도 초과)',
+      'tableCap': ' (테이블 한도 초과)',
+      'unreadable': ' (읽을 수 없음)',
+      'switchedOff': ' (꺼짐)',
+      'several': ' (여러 이유)',
+      'other': ' (여러 이유)',
+    });
+    return '파일을 동기화하지 않는 플러그인 폴더 $count개$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (파일 수 한도 초과)',
+      'tableCap': ' (테이블 한도 초과)',
+      'unreadable': ' (읽을 수 없음)',
+      'switchedOff': ' (꺼짐)',
+      'several': ' (여러 이유)',
+      'other': ' (여러 이유)',
+    });
+    return '파일을 동기화하지 않는 세션 출력 폴더 $count개$_temp0';
   }
 
   @override
@@ -21493,6 +21527,41 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '세션 출력 파일 $count개를 적용하지 못했습니다';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '플러그인 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '플러그인 파일 $count개 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-플러그인 파일 $count개';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '플러그인 파일 $count개 병합됨';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '플러그인 파일 $count건의 수정이 대체됨';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '플러그인 파일 $count개를 적용하지 못했습니다';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-플러그인 $count개';
   }
 
   @override

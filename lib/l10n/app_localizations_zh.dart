@@ -20812,8 +20812,42 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count 个工作区未同步文件';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个工作区未同步文件$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个插件文件夹未同步文件$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个会话输出文件夹未同步文件$_temp0';
   }
 
   @override
@@ -20829,6 +20863,41 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count 个会话输出文件未能写入';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count 个插件文件 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count 个插件文件已合并';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count 处插件文件修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count 个插件文件未能应用';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count 个插件';
   }
 
   @override
@@ -42920,8 +42989,42 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count 个工作区未同步文件';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个工作区未同步文件$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个插件文件夹未同步文件$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出文件数上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（无法读取）',
+      'switchedOff': '（已关闭）',
+      'several': '（多个原因）',
+      'other': '（多个原因）',
+    });
+    return '$count 个会话输出文件夹未同步文件$_temp0';
   }
 
   @override
@@ -42937,6 +43040,41 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count 个会话输出文件未能写入';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count 个插件文件 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count 个插件文件';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count 个插件文件已合并';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count 处插件文件修改被覆盖';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count 个插件文件未能应用';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count 个插件';
   }
 
   @override
@@ -65154,8 +65292,42 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count 個工作區未同步檔案';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出檔案數上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（無法讀取）',
+      'switchedOff': '（已關閉）',
+      'several': '（多個原因）',
+      'other': '（多個原因）',
+    });
+    return '$count 個工作區未同步檔案$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出檔案數上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（無法讀取）',
+      'switchedOff': '（已關閉）',
+      'several': '（多個原因）',
+      'other': '（多個原因）',
+    });
+    return '$count 個外掛資料夾未同步檔案$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': '（超出檔案數上限）',
+      'tableCap': '（超出表上限）',
+      'unreadable': '（無法讀取）',
+      'switchedOff': '（已關閉）',
+      'several': '（多個原因）',
+      'other': '（多個原因）',
+    });
+    return '$count 個工作階段輸出資料夾未同步檔案$_temp0';
   }
 
   @override
@@ -65171,6 +65343,41 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count 個工作階段輸出檔案未能寫入';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count 個外掛檔案';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count 個外掛檔案 · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count 個外掛檔案';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count 個外掛檔案已合併';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count 處外掛檔案修改被覆蓋';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count 個外掛檔案未能套用';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count 個外掛';
   }
 
   @override

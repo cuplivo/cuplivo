@@ -12,8 +12,8 @@ import 'plugin_manifest.dart';
 /// A draft is a real folder under `<appData>/plugins/.drafts`. The catalog's
 /// `scan()`, the provider's refresh and the sync plane all start from
 /// `<appData>/plugins` but skip dot directories or walk one plugin id at a
-/// time, so a draft cannot appear as an installed plugin or as a plugin-dir
-/// blob.
+/// time, so a draft cannot appear as an installed plugin or as a synced
+/// plugin folder (a root exists only for a plugin *row*, protocol 16).
 class PluginDraft {
   const PluginDraft({
     required this.id,

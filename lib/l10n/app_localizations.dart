@@ -38123,11 +38123,23 @@ abstract class AppLocalizations {
   /// **'{count} workspace files could not be applied'**
   String lanSyncReportWorkspaceMissing(Object count);
 
-  /// Sync report count of workspaces whose files were not synced at all; count is that number.
+  /// Sync report row naming the workspaces that shared no files this session, and why; count is how many and reason selects the reason clause.
   ///
   /// In en, this message translates to:
-  /// **'{count} workspaces not syncing files'**
-  String lanSyncReportWorkspacesOmitted(Object count);
+  /// **'{count} workspaces not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
+  String lanSyncReportWorkspacesOmitted(Object count, String reason);
+
+  /// Sync report row naming the plugin folders that shared no files this session, and why; count is how many and reason selects the reason clause.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin folders not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
+  String lanSyncReportPluginRootsOmitted(Object count, String reason);
+
+  /// Sync report row naming the conversation output folders that shared no files this session, and why; count is how many and reason selects the reason clause.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} session output folders not syncing files{reason, select, overCap{ (over the file cap)}tableCap{ (over the table cap)}unreadable{ (unreadable)}switchedOff{ (switched off)}several{ (several reasons)} other{ (several reasons)}}'**
+  String lanSyncReportSessionRootsOmitted(Object count, String reason);
 
   /// Sync report count of workspace folders kept on this device because their switch is off; count is that number.
   ///
@@ -38146,6 +38158,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} session output files could not be applied'**
   String lanSyncReportSessionMissing(Object count);
+
+  /// Sync report count of plugin folder files the session moved in either direction (a plugin installed, updated or receiving data); count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files'**
+  String lanSyncReportPluginFiles(Object count);
+
+  /// Sync report count of plugin folder files exchanged with their total size; count is the number of files and size the formatted total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files · {size}'**
+  String lanSyncReportPluginFilesWithSize(Object count, Object size);
+
+  /// Sync report count of plugin folder files removed because the other device deleted them; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'-{count} plugin files'**
+  String lanSyncReportPluginRemoved(Object count);
+
+  /// Sync report count of plugin folder files where both devices' records were merged by a union rule the plugin declares; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files merged'**
+  String lanSyncReportPluginMerged(Object count);
+
+  /// Sync report count of local plugin folder edits that the other device's version replaced; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin file edits replaced'**
+  String lanSyncReportPluginReplaced(Object count);
+
+  /// Sync report count of plugin folder files that arrived but could not be written on this device; count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plugin files could not be applied'**
+  String lanSyncReportPluginMissing(Object count);
+
+  /// Sync report count of whole plugins removed from this device because the other device uninstalled them (the row, and the code with it); count is that number.
+  ///
+  /// In en, this message translates to:
+  /// **'-{count} plugins'**
+  String lanSyncReportPluginsRemoved(Object count);
 
   /// Sync report count of local records replaced by newer versions from the other device, noting they can be recovered from the recycle bin; n is that count.
   ///

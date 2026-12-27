@@ -429,10 +429,13 @@ data under `<appData>/plugins/<id>/`.
   neither, and a Kelivo-target archive also drops the plugin row and folder,
   recorded as `plugins_v1` in `unreadableKindDispositions`. A plugin's `data/`
   path that declares a `union` `PluginMergeRule` is merged on landing, not
-  replaced, with the mtime normalised to `max(local, peer)`; a *conflict* on such
-  a path is exchanged both ways (`WorkspaceFileAction.mergeBoth`), so both
-  devices end holding the union in one session instead of one side's records
-  being dropped by the device-id tie.
+  replaced; a *new* merged document is stamped `max(local, peer) + 1` (a value
+  neither input had, so only a device that has really merged holds it), a copy of
+  the peer's own union keeps the peer's stamp, and a pair that already holds the
+  same bytes settles on `max(local, peer)`. A
+  *conflict* on such a path is exchanged both ways
+  (`WorkspaceFileAction.mergeBoth`), so both devices end holding the union in one
+  session instead of one side's records being dropped by the device-id tie.
 - **An update may delete only the package's own copy.** `<plugin>/.install.json`
   answers "did the user edit this?"; a folder import, a hand-copied folder or a
   record from before the field existed is staged into the recycle bin as one

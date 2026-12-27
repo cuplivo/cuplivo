@@ -1803,11 +1803,28 @@ class SyncFilePlane {
   ///
   /// The normalised mtime is the whole trick. The merged bytes differ from both
   /// versions, so the two devices would otherwise never agree on a stamp and
-  /// would re-decide the conflict every session. Writing
-  /// `max(local mtime, peer mtime)` makes the merge result *the same file, with
-  /// the same stamp*, on both devices once each has merged once: the plan's
-  /// `mine == peers -> none` arm then ends it for good, and the ledger entry the
-  /// caller records is `(merged, merged)`.
+  /// would re-decide the conflict every session. A merge that *changes* the bytes
+  /// is stamped `max(local mtime, peer mtime) + 1`, and the two devices compute
+  /// the same value from the same pair, so each side that has merged holds *the
+  /// same file, with the same stamp*: the plan's `mine == peers -> none` arm then
+  /// ends it for good, and the ledger entry the caller records is
+  /// `(merged, merged)`.
+  ///
+  /// Why `+ 1` and not the plain max: the max is a stamp one of the *inputs*
+  /// already had, so a peer whose own landing failed would sit at exactly that
+  /// stamp with its old bytes, and the plan would read `mine == peers` and never
+  /// retry. A stamp no input had cannot be produced by a device that has not
+  /// merged, which is what makes "merged" distinguishable from "unconfirmed".
+  /// This is **not** a precedence rule: both sides always exchange (the plan
+  /// answers `mergeBoth`), and the `+1` never wins a last-write-wins conflict — it
+  /// only marks a result as new.
+  ///
+  /// Two cases deliberately do *not* add a tick, because in both the stamp the
+  /// other device holds is already the truthful one: the incoming copy already
+  /// *is* the union (the peer merged first, or always held it), so it is adopted
+  /// at its own stamp; and two sides that already hold the same bytes settle on
+  /// plain `max`. Without the first, two sequential merges would each add a tick
+  /// and never meet.
   ///
   /// [decided] is the verdict the re-plan reached, carried through so the
   /// replacement of a local edit is still counted as one (`peerWins`).
@@ -1877,9 +1894,10 @@ class SyncFilePlane {
       // The two devices already hold the same bytes; only their clocks differ.
       // Each landing used to normalise to the *other's* stamp, which swapped the
       // two mtimes every session rather than settling them. Both sides compute
-      // `max(local, peer)` from the same pair, so this is the one case where a
-      // landing may claim the normalised stamp without writing: the bytes it
-      // holds are the bytes the peer holds.
+      // `max(local, peer)` from the same pair, and the plain max is right here
+      // (no `+1`): the bytes are already identical on both sides, so the claim is
+      // true of either stamp and neither side may move to a value the other does
+      // not compute.
       return _normalisedLanding(
         target: target,
         relPath: relPath,
@@ -1923,6 +1941,12 @@ class SyncFilePlane {
       // would read `mine == peers` and strand the union on this device forever.
       return _MergeLanding.kept(localStamp);
     }
+    // The peer's copy already *is* the union (it merged first, or it always held
+    // it): adopting its bytes at its own stamp is exactly true — the peer holds
+    // these bytes at `advertised` — so no `+1` is needed, and it is what keeps
+    // two sequential merges converging instead of each adding a tick to the
+    // clock. Nothing is lost: the union contains this device's records.
+    final adoptIncoming = mergedText == remoteText;
     try {
       // The version about to be replaced is the only copy this device has of it,
       // so it is staged first — the same rule every other replacement on this
@@ -1944,12 +1968,22 @@ class SyncFilePlane {
       } finally {
         if (await temp.exists()) await temp.delete();
       }
+      // `max + 1` for a genuinely new document — deliberately: the plain max is a
+      // stamp one of the inputs already had, so a peer whose own landing failed
+      // would hold its old bytes at exactly that stamp and the next plan would
+      // read `mine == peers` and never retry. A stamp no input had cannot be
+      // produced by a device that has not merged — see the doc comment on
+      // [_mergeLanding]. When the peer's copy already is the union, its own stamp
+      // is used instead (see [adoptIncoming]).
       return await _normalisedLanding(
         target: target,
         relPath: relPath,
-        mtimeMs: localStat.modified.millisecondsSinceEpoch > advertised.mtimeMs
-            ? localStat.modified.millisecondsSinceEpoch
-            : advertised.mtimeMs,
+        mtimeMs: adoptIncoming
+            ? advertised.mtimeMs
+            : (localStat.modified.millisecondsSinceEpoch > advertised.mtimeMs
+                      ? localStat.modified.millisecondsSinceEpoch
+                      : advertised.mtimeMs) +
+                  1,
         decided: decided,
       );
     } catch (error) {
@@ -1966,10 +2000,12 @@ class SyncFilePlane {
   /// reports whether the claim that stamp backs — "the peer holds these bytes at
   /// this mtime" — actually holds.
   ///
-  /// Only a landing whose mtime really is the normalised one may claim it. A
-  /// filesystem that refused the timestamp leaves the ordinary `(mine, peer)`
-  /// entry behind instead, which is conservative rather than a claim nothing
-  /// supports.
+  /// [mtimeMs] is `max(local, peer) + 1` for a merge that changed the bytes and
+  /// plain `max(local, peer)` when the two sides already held the same bytes; the
+  /// callers say why. Only a landing whose mtime really is that value may claim
+  /// it. A filesystem that refused the timestamp leaves the ordinary
+  /// `(mine, peer)` entry behind instead, which is conservative rather than a
+  /// claim nothing supports.
   Future<_MergeLanding> _normalisedLanding({
     required File target,
     required String relPath,

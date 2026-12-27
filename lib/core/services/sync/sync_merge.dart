@@ -844,9 +844,18 @@ WorkspaceFileAction _planWorkspaceFile({
 /// next session that a transfer nobody confirmed had happened.
 ///
 /// [merged] names the images a landing *merged* rather than replaced (a plugin
-/// `data/` path with a union rule). Their entry is `(merged, merged)`: a merge is
-/// the one landing both devices can compute the same stamp for, because the
-/// lander normalises the mtime to `max(both)`.
+/// `data/` path with a union rule). Their entry is `(merged, merged)`, and the
+/// stamp that backs it is one both devices compute from the same pair:
+///
+/// * a new document — the union neither side held — is stamped `max(both) + 1`,
+///   a value neither input had, so a device that has not merged cannot hold it;
+/// * a copy of the peer's own union takes the peer's stamp (`advertised`),
+///   because that is exactly the stamp the peer holds those bytes at;
+/// * two sides that already hold the same bytes settle on `max(both)`.
+///
+/// The `+ 1` is not precedence: every rule-matched path is planned `mergeBoth`,
+/// so both sides exchange; it only makes "merged" distinguishable from
+/// "unconfirmed" so a failed landing cannot hide behind an equal stamp.
 Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
   required Map<String, WorkspaceFileStamp> mine,
   required Map<String, WorkspaceFileStamp> peers,
@@ -885,8 +894,8 @@ Map<String, SyncAgreedFile> advanceWorkspaceBaseline({
         final there = remote[item.path];
         if (fetched != null && there != null) {
           // A landing that *merged* this device's version with the peer's is
-          // not a copy of either side: its normalised stamp is the one both
-          // devices compute for the union (see `SyncFilePlane.land`), so the
+          // not a copy of either side: its stamp is the one both devices compute
+          // for the union (`max + 1`, see `SyncFilePlane._mergeLanding`), so the
           // entry names it on both halves. Recording `(merged, peer)` instead
           // would describe two files, and the next session would re-decide a
           // conflict both sides already settled.

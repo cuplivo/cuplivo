@@ -542,16 +542,20 @@ void main() {
           {'a', 'b'},
           reason: '$label: neither device lost its own records',
         );
-        final expectedMtime = aMtime > bMtime ? aMtime : bMtime;
+        // `max + 1`, not the plain max: the max is a stamp an *input* already
+        // had, so a peer whose landing failed would hold its old bytes at exactly
+        // that stamp and the next plan would read `mine == peers` and never
+        // retry. Both sides that merge compute the same value.
+        final expectedMtime = (aMtime > bMtime ? aMtime : bMtime) + 1;
         expect(
           await a.mtimeOf('cpl-ledger', ledgerPath),
           expectedMtime,
-          reason: '$label: the mtime stays truthful (max, never nudged)',
+          reason: '$label: the merged bytes carry a stamp no input had',
         );
         expect(
           await b.mtimeOf('cpl-ledger', ledgerPath),
           expectedMtime,
-          reason: '$label: both sides compute the same normalised stamp',
+          reason: '$label: both sides compute the same merged stamp',
         );
 
         // The point of the round: `none`, not another conflict.
@@ -1195,18 +1199,26 @@ void main() {
           reason: 'A receives the union in the same session',
         );
 
-        // The next session settles the two stamps without moving any content:
-        // equal bytes normalise to `max(local, peer)` on both sides.
+        // A adopted B's copy, so it adopted B's stamp too: the bytes it now holds
+        // are the bytes B holds, which is the one case where a landing may claim
+        // without adding a tick to the clock.
+        final aMtime = await a.mtimeOf('cpl-ledger', 'data/ledger/l.json');
+        final bMtime = await b.mtimeOf('cpl-ledger', 'data/ledger/l.json');
+        expect(
+          aMtime,
+          bMtime,
+          reason: 'both sides hold the union at one stamp',
+        );
+        expect(aMtime, 1000, reason: "the union's own stamp, not a new one");
+
+        // And the pair is settled: nothing left to exchange.
         final second = await session(
           a,
           b,
           aLedger: first.mine.ledger,
           bLedger: first.theirs.ledger,
         );
-        final aMtime = await a.mtimeOf('cpl-ledger', 'data/ledger/l.json');
-        final bMtime = await b.mtimeOf('cpl-ledger', 'data/ledger/l.json');
-        expect(aMtime, bMtime, reason: 'both sides compute the same stamp');
-        expect(aMtime, 2000);
+        expect(second.mine.filesLanded + second.theirs.filesLanded, 0);
         for (final (side, ledger) in [
           (a, second.mine.ledger),
           (b, second.theirs.ledger),
@@ -1221,6 +1233,133 @@ void main() {
             ),
             WorkspaceFileAction.none,
             reason: '${side.label}: settled, not owed',
+          );
+        }
+      },
+    );
+
+    test(
+      'a merge the peer could not land is retried, not hidden by the stamp',
+      () async {
+        // The residual state from the full-PR gate: B's fetch from A fails (B
+        // keeps its old bytes at its own stamp), while A fetches B, merges and
+        // writes the union. If the merged result were stamped `max`, it would be
+        // exactly B's stamp — and with equal byte lengths the next plan would read
+        // `mine == peers` and never deliver A's records to B.
+        //
+        // The merged stamp is `max + 1`, a value no input had, so the failed side
+        // cannot be mistaken for a merged one: the next plan sees the stamps
+        // differ, the retry lands, and both sides settle on one stamp.
+        final a = await side('device-a');
+        final b = await side('device-b');
+        final m = manifest(
+          'cpl-ledger',
+          mergeRules: [
+            {
+              'path': 'data/ledger/**',
+              'mode': 'union',
+              'recordKey': ['k'],
+              'recordClock': 't',
+            },
+          ],
+        );
+        const path = 'data/ledger/l.json';
+        final a0 = jsonEncode([
+          {'k': 'a', 't': 2, 'v': 'N'},
+          {'k': 'c', 't': 1, 'v': 'C'},
+        ]);
+        final b0 = jsonEncode([
+          {'k': 'a', 't': 1, 'v': 'O' * 25},
+          {'k': 'b', 't': 1, 'v': 'b'},
+        ]);
+        final union = jsonEncode([
+          {'k': 'a', 't': 2, 'v': 'N'},
+          {'k': 'b', 't': 1, 'v': 'b'},
+          {'k': 'c', 't': 1, 'v': 'C'},
+        ]);
+        expect(
+          b0.length,
+          union.length,
+          reason: 'the coincidence the plain max could not survive',
+        );
+        await a.install('cpl-ledger', {'plugin.json': m, path: a0});
+        await b.install('cpl-ledger', {'plugin.json': m, path: b0});
+        await a.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await b.stampFile('cpl-ledger', 'plugin.json', 1000);
+        await a.stampFile('cpl-ledger', path, 1000);
+        await b.stampFile('cpl-ledger', path, 2000);
+
+        // B cannot fetch A: its landing fails, so it keeps its bytes and clock.
+        final bFirst = await b.plane.applyIncoming(
+          myDeviceId: b.label,
+          peerDeviceId: a.label,
+          mine: await b.plane.snapshots(),
+          peerTables: a.plane.tablesOf(await a.plane.snapshots()).tables,
+          ledger: const {},
+          allowDeletes: true,
+          fetch: (rootId, relPath, destination) async {
+            throw StateError('one-way fetch failure');
+          },
+        );
+        expect(bFirst.filesMissing, 1);
+        expect(await b.read('cpl-ledger', path), b0);
+
+        // A can fetch B, merges, and writes the union.
+        final aFirst = await a.plane.applyIncoming(
+          myDeviceId: a.label,
+          peerDeviceId: b.label,
+          mine: await a.plane.snapshots(),
+          peerTables: b.plane.tablesOf(await b.plane.snapshots()).tables,
+          ledger: const {},
+          allowDeletes: true,
+          fetch: (rootId, relPath, destination) =>
+              b.copyTo(rootId, relPath, destination),
+        );
+        expect(aFirst.filesMerged, 1);
+        expect(await a.read('cpl-ledger', path), union);
+        final aMtime = await a.mtimeOf('cpl-ledger', path);
+        final bMtime = await b.mtimeOf('cpl-ledger', path);
+        expect(aMtime, 2001, reason: 'max(1000, 2000) + 1');
+        expect(bMtime, 2000, reason: 'the failed landing wrote nothing');
+        expect(
+          aMtime,
+          isNot(bMtime),
+          reason: 'a merged stamp is one no input had — B cannot look merged',
+        );
+
+        // The retry: B fetches the union and adopts it, and the pair settles on
+        // one stamp with nothing left to plan.
+        final second = await session(
+          a,
+          b,
+          aLedger: aFirst.ledger,
+          bLedger: bFirst.ledger,
+        );
+        expect(
+          await b.read('cpl-ledger', path),
+          union,
+          reason: 'the union reaches the side whose landing failed',
+        );
+        expect(await a.read('cpl-ledger', path), union);
+        expect(
+          await a.mtimeOf('cpl-ledger', path),
+          await b.mtimeOf('cpl-ledger', path),
+          reason: 'both sides settle on one stamp once both hold the union',
+        );
+        for (final (side, ledger) in [
+          (a, second.mine.ledger),
+          (b, second.theirs.ledger),
+        ]) {
+          expect(
+            await actionFor(
+              side,
+              side == a ? b : a,
+              path,
+              ledger['cpl-ledger'] ?? const {},
+              mergeable: true,
+            ),
+            WorkspaceFileAction.none,
+            reason: '${side.label}: settled, both plans are none',
           );
         }
       },

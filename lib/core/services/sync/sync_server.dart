@@ -616,7 +616,7 @@ class SyncServer {
         // Handled above, before the peer is needed: pairing has no secret yet.
         _safeRespond(request, HttpStatus.notFound, {'error': 'not_found'});
       case _Route.hello:
-        // A pre-v16 caller gets the existing update-both-devices refusal.
+        // A pre-v17 caller gets the existing update-both-devices refusal.
         if (request.method == 'POST') {
           await admission.io(() => request.drain<void>());
           _respondJson(

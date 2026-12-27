@@ -17,7 +17,6 @@ import 'sync_merge.dart';
 import 'sync_models.dart';
 import 'sync_file_plane.dart';
 import 'sync_file_root_sources.dart';
-import '../plugins/plugin_directory_sync.dart';
 import '../plugins/plugin_folder_policy.dart';
 
 /// Everything sync needs from the stores, in one place: manifest building,
@@ -34,7 +33,7 @@ class SyncDataPlane {
     this.businessPreferences,
     this.reloader,
     this.skillDirectories,
-    this.pluginDirectories,
+    this.pluginFolders,
     this.filePlanes = const {},
     this.recycle,
     BlobFileHasher? fileHasher,
@@ -59,11 +58,15 @@ class SyncDataPlane {
   /// record still converges on its own but no body is transferred.
   final SkillDirectorySync? skillDirectories;
 
-  /// Plugin folders, the same carriage as skill bodies one kind over: a
-  /// plugin's record says it exists, its folder hash says which folder it is.
-  /// Null in tests with no plugin support, where records still converge and
-  /// no folder ever moves.
-  final PluginDirectorySync? pluginDirectories;
+  /// Plugin folders, for the one row-side operation that needs a *folder*
+  /// rather than a file: a peer-driven plugin row deletion takes the code with
+  /// it. Null in tests with no plugin support, where the row still converges and
+  /// the code is left on disk.
+  ///
+  /// The files themselves ride [filePlanes] like every other kind (protocol 16);
+  /// this reference exists so the delete path and the file path resolve a plugin
+  /// id through one source.
+  final PluginFolderRootSource? pluginFolders;
 
   /// The file planes this build attached, one per root kind: the folder behind a
   /// workspace row (slice 18), and later the outputs folder behind a
@@ -164,24 +167,17 @@ class SyncDataPlane {
       for (final ref in entityRefs)
         if (ref.kindWire == skillWire) ref.id,
     };
-    final pluginIds = {
-      for (final ref in entityRefs)
-        if (ref.kindWire == pluginWire) ref.id,
-    };
     final dirHashes = await _directoryHashes(skillIds);
-    final pluginDirHashes = await _pluginDirectoryHashes(pluginIds);
     final entities = <String, Map<String, SyncManifestEntry>>{};
     for (final ref in entityRefs) {
-      // A folder edit does not move the record's clock, so the folder hash is
-      // the only thing that can make it visible to the plan — for a skill
-      // body and a plugin folder alike.
-      final diskHash = switch (ref.kindWire) {
-        final kind when kind == skillWire =>
-          dirHashes[ref.id] ?? missingSkillBody,
-        final kind when kind == pluginWire =>
-          pluginDirHashes[ref.id] ?? missingSkillBody,
-        _ => null,
-      };
+      // A skill body edit does not move the record's clock, so the body hash is
+      // the only thing that can make it visible to the plan — through the one
+      // predicate the checkpoint composes with. A plugin's folder is no longer
+      // part of its digest (protocol 16): its files ride the file plane, and its
+      // row is a plain row again.
+      final diskHash = !digestCoversDirectory(ref.kindWire)
+          ? null
+          : dirHashes[ref.id] ?? missingSkillBody;
       final digest = diskHash == null
           ? ref.digest
           : combineSkillDigest(ref.digest, diskHash);
@@ -776,7 +772,7 @@ class SyncDataPlane {
       // Without this branch the row went and the folder stayed, and the next
       // `catalog.scan()` put the plugin — and its row — straight back.
       final pluginFolder = kindWire == pluginWire
-          ? pluginDirectories?.folderOf(id)
+          ? await _pluginFolderOrNull(id)
           : null;
       final pluginManifest = pluginFolder == null
           ? null
@@ -872,6 +868,47 @@ class SyncDataPlane {
     return payload is String && !isLinkedWorkspace(payload);
   }
 
+  /// The folder of an installed plugin, or null when this build carries no
+  /// plugin planes or the id resolves to nothing it may touch.
+  ///
+  /// The same resolver the plugin file plane uses
+  /// ([PluginFolderRootSource.resolveRoot]), so "where a plugin's code is" has
+  /// one answer for the delete path and the file path.
+  Future<Directory?> _pluginFolderOrNull(String id) async {
+    final folders = pluginFolders;
+    if (folders == null) return null;
+    try {
+      return await folders.resolveRoot(id);
+    } catch (error) {
+      debugPrint('sync: no plugin folder for $id: $error');
+      return null;
+    }
+  }
+
+  /// Whether a kind's row digest combines the row with a **directory** hash —
+  /// today exactly one kind: a skill's body.
+  ///
+  /// The three places that compose a digest must agree exactly —
+  /// [buildManifest], [checkpointBusinessFromLocal] and [_businessEntryFromRow]
+  /// — because the plan compares them: `mineDigest`, `peerDigest` and
+  /// `checkpointDigest` are the same value read three ways. One of them leaving
+  /// the folder out is not a smaller digest, it is a digest that can never equal
+  /// the others, so "unchanged since the agreement" is never true: the
+  /// deletion branch reads the peer's copy as an edit (`iSend`, not `iDelete`)
+  /// and the deletion is applied on neither side. That is what a plugin's row
+  /// did while only the manifest combined its folder — and it stayed that way
+  /// after the re-stamping above was fixed, which is why the rule lives here.
+  ///
+  /// Reachable on purpose: the engine folds the folders a session advertises
+  /// through it, so a kind this predicate does not name is a kind whose sent
+  /// entry records [missingSkillBody] where its manifest records the real hash.
+  ///
+  /// A plugin left this predicate with protocol 16. Its folder is a file root
+  /// like a workspace, so nothing in the folder belongs in the row's digest: a
+  /// row that combined a folder it no longer ships would compose a digest the
+  /// file plane cannot move, and every session would plan a send.
+  static bool digestCoversDirectory(String kindWire) => kindWire == skillWire;
+
   /// The checkpoint entry for a business row whose local state is the state
   /// both sides now agree on, or null when the row does not exist here.
   ///
@@ -880,10 +917,16 @@ class SyncDataPlane {
   /// the peer sent and this device applied. A row this device *sent* is answered
   /// by [checkpointBusinessFromSent] instead, and the two are not
   /// interchangeable.
+  ///
+  /// [directoryHash] is the folder hash to compose with, when the caller has
+  /// already read this session's batch ([readDirectoryHashesByKey]). Without it
+  /// the folder is hashed here — one sweep per row, which is why a session that
+  /// asks about many rows passes the batch in.
   Future<SyncCheckpointEntry?> checkpointBusinessFromLocal(
     String kindWire,
-    String id,
-  ) async {
+    String id, {
+    String? directoryHash,
+  }) async {
     if (kindWire == kSyncPreferenceWire) {
       final rows = await businessRepository.syncReadPreferenceRows({id});
       if (rows.isEmpty) return null;
@@ -895,11 +938,55 @@ class SyncDataPlane {
     return _businessEntryFromRow(
       kindWire: kindWire,
       row: rows.first,
-      directoryHash: kindWire == skillWire
-          ? (await _directoryHashes({id}))[id] ?? missingSkillBody
+      directoryHash: digestCoversDirectory(kindWire)
+          ? directoryHash ?? await _directoryHashOf(kindWire, id)
           : null,
     );
   }
+
+  /// The folder hash [kindWire]'s digest covers for [id], or null for a kind
+  /// with no directory. A folder this device does not have reads as
+  /// [missingSkillBody], which is a legal digest value and compares unequal to
+  /// any real folder.
+  Future<String?> _directoryHashOf(String kindWire, String id) async =>
+      (await readDirectoryHashesByKey({
+        kindWire: {id},
+      }))[syncBusinessKey(kindWire, id)];
+
+  /// This device's folder hashes for [idsByKind], keyed by [syncBusinessKey].
+  ///
+  /// One read per kind per session instead of one per row: each of these sweeps
+  /// the skills store, so a session that planned a hundred skill rows used to
+  /// sweep a hundred times — twice over, once for a deletion guard and once for
+  /// the entry it records. Kinds whose digest does not cover a directory are
+  /// ignored.
+  Future<Map<String, String>> readDirectoryHashesByKey(
+    Map<String, Set<String>> idsByKind,
+  ) async {
+    final hashes = <String, String>{};
+    for (final entry in idsByKind.entries) {
+      if (!digestCoversDirectory(entry.key) || entry.value.isEmpty) continue;
+      final folders = await _directoryHashes(entry.value);
+      for (final id in entry.value) {
+        hashes[syncBusinessKey(entry.key, id)] =
+            folders[id] ?? missingSkillBody;
+      }
+    }
+    return hashes;
+  }
+
+  /// Per-kind folder-hash tables folded into one map keyed by [syncBusinessKey]
+  /// — what the checkpoint records for the rows a payload advertised. Kinds the
+  /// predicate does not name are dropped, so the entry can never invent a
+  /// digest for a kind whose manifest does not combine one.
+  static Map<String, String> directoryHashesByKey(
+    Map<String, Map<String, String>> hashesByKind,
+  ) => {
+    for (final kind in hashesByKind.entries)
+      if (digestCoversDirectory(kind.key))
+        for (final hash in kind.value.entries)
+          syncBusinessKey(kind.key, hash.key): hash.value,
+  };
 
   /// The checkpoint entry for a business row **as it was sent**, or null when
   /// [sent] does not carry it.
@@ -985,7 +1072,7 @@ class SyncDataPlane {
     final sortOrder = row['sort_order'];
     if (payload is! String || sortOrder is! num) return null;
     final payloadDigest = entityRowDigest(payload, sortOrder.toInt());
-    if (kindWire != skillWire) {
+    if (!digestCoversDirectory(kindWire)) {
       return SyncCheckpointEntry(
         updatedAtUs: updatedAtUs,
         digest: payloadDigest,
@@ -1002,10 +1089,16 @@ class SyncDataPlane {
 
   /// Refreshes the in-memory business view and every provider that reads it.
   /// One call per session that changed business state.
-  Future<void> reloadBusiness() async {
+  ///
+  /// [landedPluginFolders] are the folders this session installed: a page that
+  /// is running one of them has to be dropped, because a runtime keeps the
+  /// document it loaded.
+  Future<void> reloadBusiness({
+    Set<String> landedPluginFolders = const {},
+  }) async {
     final active = reloader;
     if (active != null) {
-      await active.reloadAll();
+      await active.reloadAll(landedPluginFolders: landedPluginFolders);
       return;
     }
     await businessPreferences?.reload();
@@ -1106,65 +1199,6 @@ class SyncDataPlane {
     return _directoryHashes(ids);
   }
 
-  /// Folder hashes for [ids], or an empty map when this device has no plugin
-  /// support (conversation-only tests).
-  Future<Map<String, String>> _pluginDirectoryHashes(Set<String> ids) async {
-    final dirs = pluginDirectories;
-    if (dirs == null || ids.isEmpty) return const {};
-    await dirs.sweep();
-    return dirs.hashesOf(ids);
-  }
-
-  /// Every installed plugin's folder hash — the manifest's plugin table.
-  Future<Map<String, String>> pluginDirHashes() async {
-    final ids = await businessRepository.syncEntityIds(pluginWire);
-    return _pluginDirectoryHashes(ids);
-  }
-
-  /// Extracts a received plugin zip and merges it into the installed folder.
-  /// False means nothing was installed.
-  Future<bool> applyPluginBlob({
-    required String pluginId,
-    required String dirHash,
-    required File zip,
-  }) async {
-    final dirs = pluginDirectories;
-    if (dirs == null) return false;
-    final current = await dirs.hashOf(pluginId);
-    // Already this content: nothing to do, and re-extracting would rewrite the
-    // folder for no reason.
-    if (current == dirHash) return true;
-    // No whole-folder verdict: the file's own mtime decides, per file, inside
-    // `applyZip`. The flag is now only the union merge's fallback for a
-    // record that carries no clock of its own.
-    await dirs.applyZip(pluginId, await zip.readAsBytes(), remoteIsNewer: true);
-    return true;
-  }
-
-  /// The zip for one plugin when its folder still hashes to [dirHash]; null
-  /// when it moved on since the manifest was published.
-  Future<File?> pluginBlobForHash({
-    required String pluginId,
-    required String dirHash,
-  }) async {
-    final dirs = pluginDirectories;
-    if (dirs == null) return null;
-    return dirs.zipToCache(pluginId: pluginId, dirHash: dirHash);
-  }
-
-  /// The zip for whichever local plugin currently hashes to [contentHash],
-  /// after a restart cleared the published set.
-  Future<File?> pluginBlobForContentHash(String contentHash) async {
-    final dirs = pluginDirectories;
-    if (dirs == null) return null;
-    for (final entry in (await pluginDirHashes()).entries) {
-      if (entry.value == contentHash) {
-        return dirs.zipToCache(pluginId: entry.key, dirHash: contentHash);
-      }
-    }
-    return null;
-  }
-
   /// The blob manifest for exactly the rows about to travel: every
   /// `kelivo-file` URI they reference that this device can serve, plus one
   /// directory entry per skill record being sent.
@@ -1212,22 +1246,6 @@ class SyncDataPlane {
       for (final row in business.entities[skillWire] ?? const [])
         if (row['id'] is String) row['id'] as String,
     };
-    final sentPluginIds = {
-      for (final row in business.entities[pluginWire] ?? const [])
-        if (row['id'] is String) row['id'] as String,
-    };
-    if (sentPluginIds.isNotEmpty && pluginDirectories != null) {
-      final hashes = await _pluginDirectoryHashes(sentPluginIds);
-      for (final entry in hashes.entries) {
-        entries.add(
-          SyncBlobEntry(
-            kind: SyncBlobEntry.kindPluginDir,
-            key: entry.key,
-            contentHash: entry.value,
-          ),
-        );
-      }
-    }
     if (sentSkillIds.isNotEmpty && skillDirectories != null) {
       final hashes = await _directoryHashes(sentSkillIds);
       for (final entry in hashes.entries) {
@@ -1243,79 +1261,44 @@ class SyncDataPlane {
     return entries;
   }
 
-  /// The plugin folders this device must still fetch from the peer's manifest.
-  ///
-  /// The peer advertises one `plugin-dir` entry per plugin it is sending; a
-  /// folder this device already holds at that hash needs nothing. Unlike a
-  /// skill body there is no adoption arc — [PluginDirectorySync.applyZip] merges
-  /// the peer's copy into the local one, so "fetch it" is always safe.
-  Future<List<SyncBlobEntry>> neededPluginBlobs(
-    List<SyncBlobEntry> entries,
-  ) async {
-    final dirs = pluginDirectories;
-    if (dirs == null) return const [];
-    final needed = <SyncBlobEntry>[];
-    for (final entry in entries) {
-      if (entry.kind != SyncBlobEntry.kindPluginDir) continue;
-      final mine = await dirs.hashOf(entry.key);
-      if (mine == entry.contentHash) continue;
-      needed.add(entry);
-    }
-    return needed;
-  }
-
-  /// Plugin folders the peer advertises whose content this device does not
-  /// hold.
-  ///
-  /// The manifest carries a plugin table (id → folder hash) rather than blob
-  /// entries, so this is where "the peer has a folder I do not" becomes a
-  /// request. Only ids the peer also has a row for are wanted: a hash with no
-  /// record is a folder whose plugin the peer has already removed, and pulling
-  /// it would install something nobody owns.
-  Future<List<SyncBlobEntry>> missingPluginDirs(
-    Map<String, String> peerHashes, {
-    required Set<String> peerPluginIds,
-  }) async {
-    final dirs = pluginDirectories;
-    if (dirs == null || peerHashes.isEmpty) return const [];
-    final wanted = <SyncBlobEntry>[];
-    for (final entry in peerHashes.entries) {
-      if (!peerPluginIds.contains(entry.key)) continue;
-      final mine = await dirs.hashOf(entry.key);
-      if (mine == entry.value) continue;
-      wanted.add(
-        SyncBlobEntry(
-          kind: SyncBlobEntry.kindPluginDir,
-          key: entry.key,
-          contentHash: entry.value,
-        ),
-      );
-    }
-    return wanted;
-  }
-
   /// Which of the peer's file entries this device must still fetch.
   Future<List<SyncBlobEntry>> neededFileBlobs(List<SyncBlobEntry> entries) =>
       neededFileBlobEntries(entries, fileHasher, resolve: blobPathResolver);
 
-  /// Removes rows of [skillIds] from an incoming business payload, so a skill
-  /// whose body has not converged is deferred rather than installed broken.
-  SyncBusinessPayload withoutSkillRows(
+  /// Removes rows whose **body did not converge** from an incoming business
+  /// payload ([deferredBodies], keyed by wire kind).
+  ///
+  /// Only a skill has a compound unit now: its record's digest combines the body
+  /// hash, so a record without its directory advertises a body this device does
+  /// not hold, and a `peerSends` plan would then read the peer's copy as newer
+  /// than an agreement that never existed. The blob stays in `pendingBlobs` and
+  /// is retried; the row arrives on the session that lands it.
+  ///
+  /// A plugin folder left this rule with protocol 16: the folder's files are
+  /// ordinary file-plane content with their own ledger, and a row no longer
+  /// claims anything about them.
+  SyncBusinessPayload withoutDeferredBodies(
     SyncBusinessPayload payload,
-    Set<String> skillIds,
+    Map<String, Set<String>> deferredBodies,
   ) {
-    if (skillIds.isEmpty) return payload;
+    final kinds = {
+      for (final entry in deferredBodies.entries)
+        if (entry.value.isNotEmpty && digestCoversDirectory(entry.key))
+          entry.key: entry.value,
+    };
+    if (kinds.isEmpty) return payload;
     final entities = <String, List<Map<String, dynamic>>>{};
-    for (final entry in payload.entities.entries) {
-      if (entry.key != skillWire) {
-        entities[entry.key] = entry.value;
+    for (final pending in payload.entities.entries) {
+      final ids = kinds[pending.key];
+      if (ids == null) {
+        entities[pending.key] = pending.value;
         continue;
       }
       final kept = [
-        for (final row in entry.value)
-          if (!skillIds.contains(row['id'])) row,
+        for (final row in pending.value)
+          if (!ids.contains(row['id'])) row,
       ];
-      if (kept.isNotEmpty) entities[entry.key] = kept;
+      if (kept.isNotEmpty) entities[pending.key] = kept;
     }
     return SyncBusinessPayload(
       entities: entities,

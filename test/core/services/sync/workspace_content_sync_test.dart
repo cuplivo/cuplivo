@@ -503,6 +503,50 @@ void main() {
     });
   });
 
+  test('a workspace switched off before the walk is counted once', () async {
+    // The walk's own photograph of the switch (`enabled == false`) makes the
+    // root `!shared`, and the total used to add that same root twice: once
+    // through the reason counter and once through the `!shared` loop. One
+    // workspace with content sync off read as "2 workspaces not syncing
+    // files" in the card and the toast.
+    await putWorkspace('w1', name: 'Notes');
+    await putFile('w1', 'a.txt', 'mine');
+    final real = (await content.snapshots()).single;
+    final off = SyncFileRootSnapshot(
+      kind: real.kind,
+      id: real.id,
+      name: real.name,
+      root: real.root,
+      enabled: false,
+      index: real.index,
+    );
+
+    final outcome = await content.applyIncoming(
+      myDeviceId: 'me',
+      peerDeviceId: 'peer',
+      mine: [off],
+      peerTables: const {
+        'w1': {'a.txt': WorkspaceFileStamp(size: 6, mtimeMs: 2000)},
+      },
+      ledger: const {},
+      allowDeletes: true,
+    );
+
+    expect(
+      outcome.rootsOmitted,
+      1,
+      reason: 'one root, one entry — the reasons do not add to the total',
+    );
+    expect(outcome.rootsSwitchedOff, 1);
+    expect(outcome.rootsOverCap, 0);
+    expect(outcome.rootsUnreadable, 0);
+    expect(
+      await workspaceFile('w1', 'a.txt').readAsString(),
+      'mine',
+      reason: 'a root that is not shared moves nothing in either direction',
+    );
+  });
+
   group('publish and serve', () {
     test(
       'serves an advertised file, and only while it is that version',
@@ -1532,7 +1576,7 @@ void main() {
         );
 
         expect(landed, isNotNull);
-        expect(landed!.size, 5);
+        expect(landed!.stamp.size, 5);
         final file = workspaceFile('w1', 'deep/a.txt');
         expect(await file.readAsString(), 'hello');
         expect(

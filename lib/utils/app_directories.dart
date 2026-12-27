@@ -239,6 +239,28 @@ class AppDirectories {
     return _ensurePath('skills/$skillId');
   }
 
+  /// One installed plugin's folder: `<appData>/plugins/<id>`.
+  ///
+  /// Created on demand, which is what a *received* plugin needs: its row can
+  /// arrive one session before any of its files, and the file plane can only
+  /// land into a directory that resolves. Empty is not installed — the catalog
+  /// reads `plugin.json` for that — so a folder made here for a row that never
+  /// got its code scans as nothing.
+  ///
+  /// Throws for an id that is not a single safe path segment: the id arrives
+  /// from the wire and from a bin entry, and this is the last place before it
+  /// becomes a filesystem path.
+  static Future<Directory> pluginDir(String pluginId) async {
+    if (!isSafePathSegment(pluginId)) {
+      throw ArgumentError.value(
+        pluginId,
+        'pluginId',
+        'not a single safe path segment',
+      );
+    }
+    return _ensurePath('plugins/$pluginId');
+  }
+
   static Future<Directory> _ensureSubdir(String name) => _ensurePath(name);
 
   static Future<Directory> _ensurePath(String relativePath) async {

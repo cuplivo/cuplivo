@@ -22,9 +22,13 @@ import '../../../utils/app_directories.dart';
 import '../../database/business_data.dart';
 import '../../database/business_repository.dart';
 import '../../models/workspace.dart';
+import '../plugins/plugin_data_merge.dart';
+import '../plugins/plugin_folder_policy.dart';
+import '../plugins/plugin_manifest.dart';
 import 'sync_file_plane.dart';
 import 'sync_models.dart';
 import 'sync_store.dart';
+import 'workspace_content_index.dart';
 
 /// A managed workspace's files root: `<appData>/workspaces/<id>/files`.
 ///
@@ -32,7 +36,7 @@ import 'sync_store.dart';
 /// publishes them, and a linked folder is excluded by the same predicate the
 /// backup and the row face use ([isLinkedWorkspace]): its path is a fact about
 /// *this* machine, so it can neither travel nor be advertised.
-class WorkspaceFileRootSource implements SyncFileRootSource {
+class WorkspaceFileRootSource extends SyncFileRootSource {
   WorkspaceFileRootSource({
     required this.businessRepository,
     required this.store,
@@ -135,7 +139,7 @@ class WorkspaceFileRootSource implements SyncFileRootSource {
 /// Root enumeration is driven by the local conversations too, deduplicated by
 /// file session: a subagent and its parent share one root, so they advertise one
 /// table and one file, not two.
-class SessionOutputFileRootSource implements SyncFileRootSource {
+class SessionOutputFileRootSource extends SyncFileRootSource {
   SessionOutputFileRootSource({
     required this.owners,
     required this.owns,
@@ -286,4 +290,193 @@ class SessionOutputFileRootSource implements SyncFileRootSource {
       return false;
     }
   }
+}
+
+/// One installed plugin's folder: `<appData>/plugins/<id>`.
+///
+/// The root id is the plugin id, and the root is the folder the catalog installs
+/// into — so the code, the manifest and the plugin's own `data/` all move over
+/// the shared file plane instead of a zip per folder (protocol 16).
+///
+/// **A root absent from the table is not a deletion.** The plugin *row* carries
+/// "this plugin was uninstalled", and that is the only signal allowed to mean
+/// it: a device that has not scanned its disk yet, or that holds a plugin
+/// local-only, must never turn its own silence into a peer's files being
+/// removed. So this source advertises exactly the plugins this device holds a
+/// row for, and nothing else — a plugin folder nobody has a row for (a leftover
+/// `data/` after an uninstall) is not advertised at all.
+///
+/// The one exclusion set is the old plugin carrier's, unchanged: `.install.json`
+/// is this device's own install baseline (a peer's copy would rewrite it and
+/// make a locally edited plugin look pristine), `.superseded/` was that
+/// carrier's stash of replaced files, and the plane's `.sync-*` scratch never
+/// rides anywhere (the walk's own rule).
+class PluginFolderRootSource extends SyncFileRootSource {
+  PluginFolderRootSource({
+    required this.businessRepository,
+    required this.store,
+    required this.rootOf,
+  });
+
+  final BusinessRepository businessRepository;
+  final SyncStore store;
+
+  /// Where one plugin's folder is on this device.
+  ///
+  /// Injected rather than read from `AppDirectories` so a two-device test can
+  /// host both peers in one process — the same seam the workspace and session
+  /// sources provide. Production hands `AppDirectories.pluginDir`.
+  final Future<Directory> Function(String pluginId) rootOf;
+
+  static String get wire => BusinessEntityKind.plugin.wireName;
+
+  @override
+  SyncFileRootKind get kind => SyncFileRootKind.pluginFolder;
+
+  @override
+  Set<String> get excludedPaths => const {
+    pluginInstallRecordName,
+    pluginSupersededDirName,
+  };
+
+  /// Unreproducible only: a plugin's folder is code, not user documents, so
+  /// `dist/` and `node_modules/` may be exactly what it runs and must ride. A
+  /// version-control store still does not — it is not a file tree, and a `.git`
+  /// directory alone would take the root past the file cap, which makes the
+  /// index truncated, which makes the root unshared, which syncs *nothing*.
+  @override
+  SyncFilePrunePolicy get prune => SyncFilePrunePolicy.unreproducibleOnly;
+
+  /// Yes, and this is the one kind that needs it. The folder is created by
+  /// resolving the root, so an installed row with no files is a state this
+  /// device can be in while holding nothing that contradicts the peer: a row
+  /// that arrived before its files, a restored database, or a folder an OS
+  /// cleaner emptied. Advertising that as "I hold none of these files" asks the
+  /// peer to delete the only copy of `plugin.json` and `data/` — into no bin,
+  /// because a peer-driven folder delete preserves `data/` only when there is
+  /// code to remove. So emptiness here is silence: nothing is deleted on its
+  /// word, and this device offers what it has instead.
+  @override
+  bool get emptyRootMeansNothing => true;
+
+  /// Every installed plugin this device is willing to share, in id order.
+  ///
+  /// [includeRoots] is ignored, and deliberately: the two other kinds use it for
+  /// a root that has just gone *empty* but must stay advertised so the peer's
+  /// deletion still lands. A plugin whose row is gone is an uninstall, which the
+  /// row face carries — advertising a root for a folder with no row would be the
+  /// resurrection this whole shape is built to prevent — and an *installed* row
+  /// whose folder happens to be empty is not a deletion statement at all
+  /// ([emptyRootMeansNothing]), so the "keep it advertised" half has nothing to
+  /// add here: an installed root is advertised either way.
+  @override
+  Future<List<SyncFileRootCandidate>> roots(Set<String> includeRoots) async {
+    final installed = await _installedIds();
+    if (installed.isEmpty) return const [];
+    final localOnly = await store.readLocalOnlyKeys();
+    final ids = installed.toList()..sort();
+    return [
+      for (final id in ids)
+        if (!localOnly.contains(syncBusinessKey(wire, id)))
+          SyncFileRootCandidate(id: id),
+    ];
+  }
+
+  @override
+  Future<Directory> resolveRoot(String rootId) async {
+    if (!isSafePathSegment(rootId)) {
+      throw ArgumentError.value(
+        rootId,
+        'rootId',
+        'not a single safe path segment',
+      );
+    }
+    // The row is what makes a folder this device's plugin: a path built from an
+    // id nothing here holds is a directory a peer would create and then write
+    // into, which is exactly the "install without its record" state the next
+    // scan adopts.
+    if (!await _isInstalled(rootId)) {
+      throw StateError('no plugin row here names $rootId');
+    }
+    return rootOf(rootId);
+  }
+
+  /// The rules this plugin declares in its own `plugin.json`, as the plane's
+  /// policy — or null when it declares none (or the manifest cannot be read).
+  ///
+  /// Read once per root per walk rather than once per file: the plan needs the
+  /// same answer as the landing (a mergeable path is exchanged both ways), and
+  /// one read per landing would race a sibling landing that is replacing
+  /// `plugin.json` under an update.
+  ///
+  /// Only `union` becomes a merge rule — `lww` *is* the plane's default, so it
+  /// deliberately does not appear here. (There is no `additive` mode to handle:
+  /// `PluginMergeMode` is `{lww, union}`.)
+  ///
+  /// A `union` rule whose two documents are not both arrays **answers null** —
+  /// "cannot merge" — rather than letting `PluginDataMerge.merge`'s degraded
+  /// whole-file copy pass for a merge: that copy drops one side of the file,
+  /// and a landing may not claim an agreement it did not reach. The plane then
+  /// takes its ordinary verdict (mtime, ties to the higher device id) and
+  /// records the pair actually landed.
+  @override
+  Future<SyncFileMergePolicy?> mergePolicyFor(String rootId) async {
+    try {
+      final folder = await rootOf(rootId);
+      final manifest = await readPluginManifest(folder);
+      if (manifest == null) return null;
+      final rules = [
+        for (final rule in manifest.mergeRules)
+          if (rule.mode == PluginMergeMode.union)
+            SyncFileMergeRule(
+              matches: rule.matches,
+              merge:
+                  ({
+                    required String local,
+                    required String remote,
+                    required bool remoteIsNewer,
+                  }) {
+                    if (!PluginDataMerge.mergeable(local, remote)) return null;
+                    return PluginDataMerge.merge(
+                          rule: rule,
+                          local: local,
+                          remote: remote,
+                          remoteIsNewer: remoteIsNewer,
+                        )
+                        as String?;
+                  },
+            ),
+      ];
+      if (rules.isEmpty) return null;
+      return SyncFileMergePolicy(rules);
+    } catch (error) {
+      // An unreadable manifest is not a reason to refuse the landing: a plain
+      // replace is what a path with no rule gets.
+      debugPrint('sync ${kind.wire} $rootId: no merge policy: $error');
+      return null;
+    }
+  }
+
+  /// Plugins have no per-root content switch: the user's "keep this to this
+  /// device" answer is the local-only hold, which removes the row *and* the root
+  /// from the table ([roots]).
+  @override
+  Future<Set<String>> disabledIds() async => const {};
+
+  @override
+  Future<bool> setEnabled(String rootId, bool enabled) async => false;
+
+  /// No: the bin's plugin entry is a whole *folder* (its code, with `data/` left
+  /// in place) and its restore puts that folder back. A single file replaced
+  /// inside a folder has no such entry to be restored from, so this kind does
+  /// not stage and the plane replaces plainly.
+  @override
+  bool get stagesIntoRecycle => false;
+
+  /// Every plugin id this device holds a row for.
+  Future<Set<String>> _installedIds() async =>
+      businessRepository.syncEntityIds(wire);
+
+  Future<bool> _isInstalled(String id) async =>
+      (await businessRepository.syncReadEntityRows(wire, {id})).isNotEmpty;
 }

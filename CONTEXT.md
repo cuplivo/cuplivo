@@ -509,7 +509,7 @@ contradicts one of them is a bug, not a preference.
   pretending: a key file that cannot be removed, or an address that did not change, leaves the old
   capability live and is reported as a failure, not as a success with a stale listener still
   answering.
-- **The upgrade is breaking, and it is the only path (破坏性升级)**: the protocol is 12 and the hello
+- **The upgrade is breaking, and it is the only path (破坏性升级)**: the protocol is 16 and the hello
   handler refuses any other value, so both ends move together — there is no compatibility layer and
   no LAN fallback left that could half-work. An existing pairing does not survive: a LAN-era record
   has no address, and the LAN QR is not a sync code, so pairing again is the upgrade step, not a
@@ -545,11 +545,12 @@ contradicts one of them is a bug, not a preference.
   pair.
 - **Session protocol (会话协议)**: a bounded six-beat run over plain HTTP inside the tailcat tunnel
   (REST-style JSON bodies, binary endpoints for blobs and for workspace files): hello (protocol
-  version **12**, schema version, the initiator's clock reading, its data epoch, the deletions it has
+  version **16**, schema version, the initiator's clock reading, its data epoch, the deletions it has
   not seen confirmed, checkpoint summaries, and what each side could not apply last session) →
   negotiate (each side computes deltas) → delta exchange (conversation subtrees, entity rows,
-  preference keys, the asset manifest for what each side is sending, and each side's workspace file
-  tables; the push is acknowledged with what was deferred, including skill bodies that did not land,
+  preference keys, the asset manifest for what each side is sending, and each side's file tables —
+  workspace, session outputs and plugin folders (protocol 16); the push is acknowledged with what was
+  deferred, including skill bodies that did not land,
   **with the workspace files this side planned and could not land, and with the blobs it planned and
   could not land**) → the files and blobs that answer that request, pushed over the connection the
   initiator opened (`PUT /sync/wsfile`, `PUT /sync/blob/<hash>`; **each put is a beat**, because the
@@ -1445,7 +1446,9 @@ Confirmed limitations (evidence first, carried by ADR-0013):
   longer matches its install record.
 - **插件数据 (plugin data)**: `<plugin>/data/`, reached only through `cuplivo.store` and capped per value (60 KiB); a
   footer that wants a day's totals reads its `.sum.json`, not the records. It is the part that travels: sync and merge rules are declared in the
-  manifest per path.
+  manifest per path (`sync.merge`), and a `union` path is merged on landing rather than replaced.
 - **插件行 (plugin row)**: The `extension_entity_rows` document with `kind: 'plugin'` — one per installed plugin, written
-  on install and refreshed with the folder hash on every refresh. It is a business entity like `skill`, so sync carries
-  it without a schema change; a Kelivo-target archive drops it, and `unreadableKindDispositions` records what is lost.
+  on install and when a detail changes. It is a business entity like `skill`, so sync carries it without a schema change —
+  but, unlike a skill, nothing in it describes the folder: a plugin's code and `data/` ride the sync file plane as the
+  `plugin-folder` root kind (protocol 16, root id = plugin id, `<appData>/plugins/<id>/`), so a folder write is not a row
+  write. A Kelivo-target archive drops the row and the folder, and `unreadableKindDispositions` records what is lost.

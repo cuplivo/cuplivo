@@ -22189,8 +22189,42 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lanSyncReportWorkspacesOmitted(Object count) {
-    return '$count workspaces not syncing files';
+  String lanSyncReportWorkspacesOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (over the file cap)',
+      'tableCap': ' (over the table cap)',
+      'unreadable': ' (unreadable)',
+      'switchedOff': ' (switched off)',
+      'several': ' (several reasons)',
+      'other': ' (several reasons)',
+    });
+    return '$count workspaces not syncing files$_temp0';
+  }
+
+  @override
+  String lanSyncReportPluginRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (over the file cap)',
+      'tableCap': ' (over the table cap)',
+      'unreadable': ' (unreadable)',
+      'switchedOff': ' (switched off)',
+      'several': ' (several reasons)',
+      'other': ' (several reasons)',
+    });
+    return '$count plugin folders not syncing files$_temp0';
+  }
+
+  @override
+  String lanSyncReportSessionRootsOmitted(Object count, String reason) {
+    String _temp0 = intl.Intl.selectLogic(reason, {
+      'overCap': ' (over the file cap)',
+      'tableCap': ' (over the table cap)',
+      'unreadable': ' (unreadable)',
+      'switchedOff': ' (switched off)',
+      'several': ' (several reasons)',
+      'other': ' (several reasons)',
+    });
+    return '$count session output folders not syncing files$_temp0';
   }
 
   @override
@@ -22206,6 +22240,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lanSyncReportSessionMissing(Object count) {
     return '$count session output files could not be applied';
+  }
+
+  @override
+  String lanSyncReportPluginFiles(Object count) {
+    return '$count plugin files';
+  }
+
+  @override
+  String lanSyncReportPluginFilesWithSize(Object count, Object size) {
+    return '$count plugin files · $size';
+  }
+
+  @override
+  String lanSyncReportPluginRemoved(Object count) {
+    return '-$count plugin files';
+  }
+
+  @override
+  String lanSyncReportPluginMerged(Object count) {
+    return '$count plugin files merged';
+  }
+
+  @override
+  String lanSyncReportPluginReplaced(Object count) {
+    return '$count plugin file edits replaced';
+  }
+
+  @override
+  String lanSyncReportPluginMissing(Object count) {
+    return '$count plugin files could not be applied';
+  }
+
+  @override
+  String lanSyncReportPluginsRemoved(Object count) {
+    return '-$count plugins';
   }
 
   @override

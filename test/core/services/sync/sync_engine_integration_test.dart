@@ -20,6 +20,7 @@ import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/compression_config.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/skills/skill_directory_sync.dart';
@@ -46,8 +47,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_directory_sync.dart';
-import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
 
 import '../../../support/sync_payload.dart';
 import 'sync_test_support.dart' show waitUntil;
@@ -884,7 +883,16 @@ class _Side {
   /// This side's installed plugins. Each side owns one, like its skills.
   Directory get pluginsRoot => Directory('${dir.path}/plugins');
 
-  late PluginDirectorySync pluginDirectories;
+  /// The plugin file plane: a plugin's code and `data/` are ordinary files in
+  /// one more root kind (protocol 16).
+  late PluginFolderRootSource pluginFolders;
+  late SyncFilePlane pluginContent;
+
+  /// The reload tail a session runs after it changed business state
+  /// (ADR-0003 decision 8), and how often it ran. A plugin folder can land with
+  /// no row moving at all, so the count is the only thing a test can see.
+  late BusinessStateReloader reloader;
+  int stateReloads = 0;
 
   /// This side's conversation digest, composed the way the manifest composes it:
   /// every travelling family, but not the conversation row's own clock. A restore
@@ -980,19 +988,17 @@ class _Side {
     if (await file.exists()) await file.delete();
   }
 
-  /// Installs a skill body the way the skills service does: files on disk plus
-  /// the extension entity row that owns them.
   /// Installs one plugin on this side: the folder, and the business row that
   /// tells a peer it exists. Mirrors what `PluginProvider.install` writes.
+  ///
+  /// The row carries no folder description (protocol 16): the folder's files
+  /// ride the sync file plane, and the row is a plain row.
   Future<void> putPlugin(String id, Map<String, String> files) async {
     for (final entry in files.entries) {
       final file = File('${pluginsRoot.path}/$id/${entry.key}');
       await file.parent.create(recursive: true);
       await file.writeAsString(entry.value, flush: true);
     }
-    final hash = await PluginInstallRecord.codeHashOf(
-      Directory('${pluginsRoot.path}/$id'),
-    );
     await businessRepository.syncApplyBusinessRows(
       entities: {
         BusinessEntityKind.plugin.wireName: [
@@ -1008,7 +1014,6 @@ class _Side {
               'enabled': true,
               'installedAt': '2026-01-01T00:00:00.000Z',
               'updatedAt': '2026-01-01T00:00:00.000Z',
-              'dirHash': hash ?? '',
             }),
             'updated_at': 1000000,
           },
@@ -1018,6 +1023,14 @@ class _Side {
       myDeviceId: 'seed',
       peerDeviceId: 'seed',
     );
+  }
+
+  /// Writes one file inside an installed plugin **without touching its record**:
+  /// what the plugin's own write, a tool, or a peer with a newer folder does.
+  Future<void> putPluginFile(String id, String rel, String text) async {
+    final file = File('${pluginsRoot.path}/$id/$rel');
+    await file.parent.create(recursive: true);
+    await file.writeAsString(text, flush: true);
   }
 
   /// A file inside one installed plugin, or null when it is not there.
@@ -1118,12 +1131,29 @@ class _Side {
     businessRepository = BusinessRepository(database, recycle: recycle);
     businessPreferences = BusinessPreferences(businessRepository);
     await businessPreferences.load();
+    reloader = BusinessStateReloader(businessPreferences)
+      ..register(() async => stateReloads++);
     chatService = ChatService(existingRepository: repository);
     await chatService.init();
     identity = await SyncDeviceIdentity.loadOrCreate(dir, fallbackName: label);
     store = _WriteCountingStore(dir);
     skillDirectories = SkillDirectorySync(skillsRoot);
-    pluginDirectories = PluginDirectorySync(pluginsRoot);
+    pluginFolders = PluginFolderRootSource(
+      businessRepository: businessRepository,
+      store: store,
+      // Each side owns its own plugins tree, the way each owns its workspaces.
+      rootOf: (id) async {
+        final root = Directory('${pluginsRoot.path}/$id');
+        await root.create(recursive: true);
+        return root;
+      },
+    );
+    pluginContent = SyncFilePlane(
+      source: pluginFolders,
+      store: store,
+      maxFiles: workspaceMaxFiles,
+      maxLedgerEntries: workspaceMaxLedgerEntries,
+    );
     workspaceContent = SyncFilePlane(
       source: WorkspaceFileRootSource(
         businessRepository: businessRepository,
@@ -1163,6 +1193,11 @@ class _Side {
       maxFiles: workspaceMaxFiles,
       recycle: recycle,
     );
+    final planes = <SyncFileRootKind, SyncFilePlane>{
+      SyncFileRootKind.workspace: workspaceContent,
+      SyncFileRootKind.sessionOutputs: sessionContent,
+      SyncFileRootKind.pluginFolder: pluginContent,
+    };
     dataPlane = newerSchema
         ? _NewerSchemaPlane(
             repository: repository,
@@ -1170,10 +1205,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
           )
         : midPushWrite != null
@@ -1183,10 +1215,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             writeInto: midPushWrite,
           )
@@ -1197,10 +1226,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             vanish: vanishBlob,
           )
@@ -1211,10 +1237,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWrite,
           )
@@ -1225,10 +1248,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             writeBeforeApply: midApplyWriteEvery,
           )
@@ -1239,10 +1259,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             beforeFirstRead: midFetchRead,
           )
@@ -1253,10 +1270,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             onFrame: midWalkFrame,
           )
@@ -1267,10 +1281,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             gate: firstManifestGate,
           )
@@ -1281,10 +1292,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             crafted: craftedBlobs,
           )
@@ -1295,10 +1303,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             craft: craftedRows,
           )
@@ -1309,10 +1314,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             counter: failApply,
             conversationId: failApplyConversation!,
@@ -1324,10 +1326,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
           )
         : legacyPeerKeys.isNotEmpty
@@ -1337,10 +1336,7 @@ class _Side {
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
             skillDirectories: skillDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
             hides: legacyPeerKeys,
           )
@@ -1349,12 +1345,13 @@ class _Side {
             chatService: chatService,
             businessRepository: businessRepository,
             businessPreferences: businessPreferences,
+            // Wired so a test can see the reload tail (ADR-0003 decision 8).
+            // The plugin half of the blob rule is only observable here: a
+            // folder can land while no business row moves at all.
+            reloader: reloader,
             skillDirectories: skillDirectories,
-            pluginDirectories: pluginDirectories,
-            filePlanes: {
-              SyncFileRootKind.workspace: workspaceContent,
-              SyncFileRootKind.sessionOutputs: sessionContent,
-            },
+            pluginFolders: pluginFolders,
+            filePlanes: planes,
             blobPathResolver: resolveBlob,
           );
     engine = SyncEngine(
@@ -4045,19 +4042,103 @@ void main() {
     },
   );
 
-  test('a peer deleting a plugin does not uninstall it here', () async {
-    // The record carries existence, and a record's absence is a deletion — but
-    // a plugin is also a folder with the user's own data in it, so the peer
-    // removing its copy must not reach across and delete this one. Keeping it
-    // is also what the next scan does with an orphan folder: it re-adopts it as
-    // installed, which is the behaviour this test pins.
+  test(
+    "a peer's uninstall removes this device's plugin, keeping its data",
+    () async {
+      // A plugin is a record *and* a folder: the record's absence is the peer's
+      // deletion, and the code has to go with it or this device reinstalls a
+      // plugin the user removed over there — the next `catalog.scan()` adopts a
+      // row-less folder as a fresh install. What survives is the plugin's own
+      // `data/`, exactly as a local uninstall with "keep data" leaves it: the bin
+      // entry that makes the deletion undoable carries code, not user data.
+      final (a, b) = await pair();
+      await a.putPlugin('cpl-wordbook', {
+        'plugin.json': jsonEncode({
+          'schema': 1,
+          'id': 'cpl-wordbook',
+          'name': {'zh': '生词本', 'en': 'Word book'},
+          'description': {'zh': '存词并复述', 'en': 'Save and review words'},
+          'version': '0.1.0',
+          'api': 1,
+          'runtime': 'lua',
+          'entry': 'main.lua',
+          'capabilities': ['storage'],
+        }),
+        'main.lua': 'return {}',
+        'data/words.json': '[{"text":"serendipity"}]',
+      });
+      final aPeer = await a.peer(b);
+      expect((await a.engine.syncWithPeer(aPeer)).success, isTrue);
+      expect(await b.pluginFile('cpl-wordbook', 'main.lua'), isNotNull);
+
+      // A removes its own copy: the row and the folder, as an uninstall does.
+      await a.pluginsRoot.delete(recursive: true);
+      await a.businessRepository.deleteEntity(
+        BusinessEntityKind.plugin,
+        'cpl-wordbook',
+      );
+      expect(await a.hasPluginRow('cpl-wordbook'), isFalse);
+
+      final second = await a.engine.syncWithPeer(aPeer);
+      expect(second.success, isTrue, reason: second.summary);
+
+      expect(
+        await b.hasPluginRow('cpl-wordbook'),
+        isFalse,
+        reason: 'a row that stayed would be advertised back to the peer',
+      );
+      expect(
+        await b.pluginFile('cpl-wordbook', 'plugin.json'),
+        isNull,
+        reason: 'a folder that stayed is a plugin the next scan re-adopts',
+      );
+      expect(
+        await b.pluginFile('cpl-wordbook', 'main.lua'),
+        isNull,
+        reason: 'the code goes where a local uninstall puts it',
+      );
+      expect(
+        await b.pluginFile('cpl-wordbook', 'data/words.json'),
+        contains('serendipity'),
+        reason: "the peer's uninstall must not reach into this device's data",
+      );
+      // A whole-plugin uninstall is a *row* deletion: the uninstalling side stops
+      // advertising the folder, so the file plane has no files to count and the
+      // card used to read "Up to date" for a session that removed a plugin.
+      expect(
+        (await b.peer(a)).lastReport?.pluginsRemoved,
+        1,
+        reason: 'the deletion is movement, and the report has to say so',
+      );
+
+      // And it stays gone: the peer's own copy is now a `data/` folder with no
+      // manifest, which is not a plugin a scan (or a later session) can bring
+      // back — the row is what makes a folder an install.
+      final third = await a.engine.syncWithPeer(aPeer);
+      expect(third.success, isTrue, reason: third.summary);
+      expect(
+        await b.hasPluginRow('cpl-wordbook'),
+        isFalse,
+        reason: 'a resurrection would show up as the row coming back',
+      );
+      expect(await b.pluginFile('cpl-wordbook', 'plugin.json'), isNull);
+      expect(await b.pluginFile('cpl-wordbook', 'main.lua'), isNull);
+    },
+  );
+
+  test('a plugin folder that lands on its own reloads the state', () async {
+    // A plugin's folder can change while no business row moves at all (the row
+    // is already here; only the files are new). The business apply has nothing
+    // to report in that case, so the reload comes from the file plane's landed
+    // roots: without it a page that is open keeps the code it loaded at start,
+    // and the list keeps describing the old folder.
     final (a, b) = await pair();
-    await a.putPlugin('cpl-wordbook', {
+    await a.putPlugin('cpl-folder', {
       'plugin.json': jsonEncode({
         'schema': 1,
-        'id': 'cpl-wordbook',
-        'name': {'zh': '生词本', 'en': 'Word book'},
-        'description': {'zh': '存词并复述', 'en': 'Save and review words'},
+        'id': 'cpl-folder',
+        'name': {'zh': '资料', 'en': 'Data'},
+        'description': {'zh': '存资料', 'en': 'Keep data'},
         'version': '0.1.0',
         'api': 1,
         'runtime': 'lua',
@@ -4065,35 +4146,34 @@ void main() {
         'capabilities': ['storage'],
       }),
       'main.lua': 'return {}',
-      'data/words.json': '[{"text":"serendipity"}]',
     });
     final aPeer = await a.peer(b);
     expect((await a.engine.syncWithPeer(aPeer)).success, isTrue);
-    expect(await b.pluginFile('cpl-wordbook', 'main.lua'), isNotNull);
+    expect(await b.pluginFile('cpl-folder', 'main.lua'), 'return {}');
 
-    // A removes its own copy: the row and the folder, as an uninstall does.
-    await a.pluginsRoot.delete(recursive: true);
-    await a.businessRepository.deleteEntity(
-      BusinessEntityKind.plugin,
-      'cpl-wordbook',
-    );
-    expect(await a.hasPluginRow('cpl-wordbook'), isFalse);
+    // The folder moves; the record does not — `putPluginFile` leaves the entity
+    // row untouched, so the row the peer already holds is byte-identical and the
+    // apply writes and announces nothing.
+    await a.putPluginFile('cpl-folder', 'main.lua', 'return {} // v2');
+    b.stateReloads = 0;
 
     final second = await a.engine.syncWithPeer(aPeer);
     expect(second.success, isTrue, reason: second.summary);
-
+    expect(await b.pluginFile('cpl-folder', 'main.lua'), 'return {} // v2');
     expect(
-      await b.pluginFile('cpl-wordbook', 'data/words.json'),
-      contains('serendipity'),
-      reason: "the peer's uninstall must not reach into this device's folder",
+      b.stateReloads,
+      greaterThanOrEqualTo(1),
+      reason:
+          'a landed plugin file is state a provider has to re-read, record or '
+          'no record',
     );
   });
 
-  test('a plugin travels as its row and its folder, together', () async {
-    // The compound unit again, one kind over: a plugin is a business row plus a
-    // directory, and the peer needs both — a row without the folder names
-    // something that cannot run, a folder without the row is a plugin the
-    // receiver's own scan would adopt as new.
+  test('a plugin travels as its row and its folder, on one plane', () async {
+    // Two carriers, one session: the row travels as a business row and the
+    // folder's files travel as a file root kind (protocol 16). The row is what
+    // makes the folder an install — without it the receiver's own scan would
+    // adopt a row-less folder as a fresh install.
     final (a, b) = await pair();
     await a.putPlugin('cpl-wordbook', {
       'plugin.json': jsonEncode({
@@ -4133,6 +4213,286 @@ void main() {
       reason: 'the row is what makes the folder an installed plugin',
     );
   });
+
+  test('plugin files the peer could not fetch are pushed', () async {
+    // The file-plane push path, one kind over from the workspace cases: the
+    // responder cannot dial the initiator, so the folder's files travel on the
+    // connection the initiator holds, answering the file requests the
+    // acknowledgement carried.
+    final (a, b) = await pair();
+    await a.putPlugin('cpl-pushed', {
+      'plugin.json': jsonEncode({
+        'schema': 1,
+        'id': 'cpl-pushed',
+        'name': {'zh': '推送', 'en': 'Pushed'},
+        'description': {'zh': '仅靠推送到达', 'en': 'Only ever pushed'},
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'lua',
+        'entry': 'main.lua',
+        'capabilities': ['storage'],
+      }),
+      'main.lua': 'return {}',
+    });
+    final aPeer = await a.peer(b);
+
+    // The responder cannot reach the initiator — the state a tunnel has when
+    // only the direction the initiator opened is up. The folder can only travel
+    // the other way, in the push that answers the acknowledgement.
+    await a.engine.stop();
+    final first = await a.engine.syncWithPeer(aPeer);
+    expect(first.success, isTrue, reason: first.summary);
+    expect(
+      await b.pluginFile('cpl-pushed', 'main.lua'),
+      'return {}',
+      reason: 'the folder was pushed over the connection A holds',
+    );
+    expect(
+      await b.hasPluginRow('cpl-pushed'),
+      isTrue,
+      reason: 'a folder without its record is a plugin the next scan invents',
+    );
+    // A plain (non-merged) pushed landing still records the pair: these bytes are
+    // the pusher's own version at the stamp it named, so `(landed, advertised)`
+    // describes a state it really holds. Only a merge may not claim.
+    expect(
+      (await b.store.loadCheckpoint(
+        a.identity.deviceId,
+      )).pluginFiles['cpl-pushed']?['main.lua'],
+      isNotNull,
+      reason: 'a replaced file keeps its ledger entry',
+    );
+
+    // Converged: nothing left to move, and A's own copy is intact — the peer's
+    // silence about a plugin is not a deletion either.
+    final second = await a.engine.syncWithPeer(aPeer);
+    expect(second.success, isTrue, reason: second.summary);
+    expect(await a.hasPluginRow('cpl-pushed'), isTrue);
+    expect(await b.pluginFile('cpl-pushed', 'main.lua'), 'return {}');
+  });
+
+  test('a push the landing keeps leaves nothing owed', () async {
+    // The `kept` push, at the engine level: a rule-matched path whose two
+    // documents cannot be merged as records, where the *receiver* holds the newer
+    // version. The responder cannot fetch the initiator's older copy (the tunnel
+    // is one-directional here), so it asks for it in the acknowledgement; the
+    // push arrives, the landing judges it and keeps its own bytes.
+    //
+    // What must not happen: a checkpoint entry for a write that did not happen,
+    // a byte count, a "repaired" push — or keeping the miss that push answered.
+    // The kept file is not owed any more, and a card that said "could not be
+    // applied" would be describing a file both sides call settled.
+    final (a, b) = await pair();
+    const manifest =
+        '{"schema":1,"id":"cpl-kept","name":{"zh":"保留","en":"Kept"},'
+        '"description":{"zh":"推送被保留","en":"Push kept"},"version":"0.1.0",'
+        '"api":1,"runtime":"js","entry":"main.js","capabilities":["storage"],'
+        '"sync":{"merge":[{"path":"data/ledger/**","mode":"union",'
+        '"recordKey":["at"],"recordClock":"at"}]}}';
+    await a.putPlugin('cpl-kept', {
+      'plugin.json': manifest,
+      'main.js': 'return {}',
+      'data/ledger/l.json': '{"written":"older"}',
+    });
+    await b.putPlugin('cpl-kept', {
+      'plugin.json': manifest,
+      'main.js': 'return {}',
+      'data/ledger/l.json': '{"written":"newer"}',
+    });
+    // The manifest and the code are one version on both devices (a conflict there
+    // would add movement this test is not about); the ledger differs, and B's is
+    // the newer one, so B's landing of A's older copy has to keep B's.
+    for (final side in [a, b]) {
+      for (final rel in ['plugin.json', 'main.js']) {
+        await File(
+          '${side.pluginsRoot.path}/cpl-kept/$rel',
+        ).setLastModified(DateTime.fromMillisecondsSinceEpoch(5000));
+      }
+    }
+    await File(
+      '${a.pluginsRoot.path}/cpl-kept/data/ledger/l.json',
+    ).setLastModified(DateTime.fromMillisecondsSinceEpoch(1000));
+    await File(
+      '${b.pluginsRoot.path}/cpl-kept/data/ledger/l.json',
+    ).setLastModified(DateTime.fromMillisecondsSinceEpoch(2000));
+
+    final aPeer = await a.peer(b);
+    // The responder cannot reach the initiator: B's fetch fails, so B asks A to
+    // push, which is the only way this landing is reached.
+    await a.engine.stop();
+    final first = await a.engine.syncWithPeer(aPeer);
+    expect(first.success, isTrue, reason: first.summary);
+
+    final responder = (await b.peer(a)).lastReport!;
+    expect(
+      await b.pluginFile('cpl-kept', 'data/ledger/l.json'),
+      '{"written":"newer"}',
+      reason: 'the kept landing did not write the older pushed copy',
+    );
+    expect(
+      responder.pluginFiles,
+      0,
+      reason: 'nothing was written here, so nothing was moved for the user',
+    );
+    expect(
+      responder.pluginFilesMissing,
+      0,
+      reason: 'the miss the push answered is not owed any more',
+    );
+  });
+
+  test(
+    'a pushed union merge that degrades to a replacement counts the loss',
+    () async {
+      // The other half of the pushed rule-matched landing: the incoming version
+      // wins the ordinary verdict, so the write *replaces* this device's edit. The
+      // receiver's report counted the arrival and not the loss — the fetch's
+      // `replacedUnlanded` set only ever named `peerWins` — so the card said one
+      // plugin file moved and nothing about the edit it overwrote.
+      final (a, b) = await pair();
+      const manifest =
+          '{"schema":1,"id":"cpl-replaced","name":{"zh":"替换","en":"Replaced"},'
+          '"description":{"zh":"推送覆盖","en":"Push replaced"},"version":"0.1.0",'
+          '"api":1,"runtime":"js","entry":"main.js","capabilities":["storage"],'
+          '"sync":{"merge":[{"path":"data/ledger/**","mode":"union",'
+          '"recordKey":["at"],"recordClock":"at"}]}}';
+      await a.putPlugin('cpl-replaced', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        'data/ledger/l.json': '{"written":"newer"}',
+      });
+      await b.putPlugin('cpl-replaced', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        'data/ledger/l.json': '{"written":"older"}',
+      });
+      for (final side in [a, b]) {
+        for (final rel in ['plugin.json', 'main.js']) {
+          await File(
+            '${side.pluginsRoot.path}/cpl-replaced/$rel',
+          ).setLastModified(DateTime.fromMillisecondsSinceEpoch(5000));
+        }
+      }
+      // A holds the newer copy; B is the one that must ask for a push.
+      await File(
+        '${a.pluginsRoot.path}/cpl-replaced/data/ledger/l.json',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(2000));
+      await File(
+        '${b.pluginsRoot.path}/cpl-replaced/data/ledger/l.json',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(1000));
+
+      final aPeer = await a.peer(b);
+      await a.engine.stop();
+      final first = await a.engine.syncWithPeer(aPeer);
+      expect(first.success, isTrue, reason: first.summary);
+
+      final responder = (await b.peer(a)).lastReport!;
+      expect(
+        await b.pluginFile('cpl-replaced', 'data/ledger/l.json'),
+        '{"written":"newer"}',
+        reason: 'the newer pushed copy wins the ordinary verdict',
+      );
+      expect(responder.pluginFiles, 1, reason: 'the write landed');
+      expect(
+        responder.pluginFilesReplaced,
+        1,
+        reason: 'a local edit was overwritten and the report has to say so',
+      );
+    },
+  );
+
+  test(
+    'a pushed merge advances no ledger entry, so the pusher cannot delete it',
+    () async {
+      // The push fallback's half of the ledger rule: a *merged* landing must not
+      // record `(union, advertised)`, because the pusher never computed the union.
+      // If it does, the pusher deleting its own (unmerged) copy makes this device
+      // read `mine == agreed.mine` and delete the only union there is.
+      final (a, b) = await pair();
+      const manifest =
+          '{"schema":1,"id":"cpl-merged","name":{"zh":"合并","en":"Merged"},'
+          '"description":{"zh":"推送合并","en":"Pushed merge"},"version":"0.1.0",'
+          '"api":1,"runtime":"js","entry":"main.js","capabilities":["storage"],'
+          '"sync":{"merge":[{"path":"data/ledger/**","mode":"union",'
+          '"recordKey":["at","conversation"],"recordClock":"at"}]}}';
+      const path = 'data/ledger/l.json';
+      await a.putPlugin('cpl-merged', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        path: jsonEncode([
+          {'at': 1, 'conversation': 'a'},
+        ]),
+      });
+      await b.putPlugin('cpl-merged', {
+        'plugin.json': manifest,
+        'main.js': 'return {}',
+        path: jsonEncode([
+          {'at': 2, 'conversation': 'b'},
+        ]),
+      });
+      for (final side in [a, b]) {
+        for (final rel in ['plugin.json', 'main.js']) {
+          await File(
+            '${side.pluginsRoot.path}/cpl-merged/$rel',
+          ).setLastModified(DateTime.fromMillisecondsSinceEpoch(5000));
+        }
+      }
+      await File(
+        '${a.pluginsRoot.path}/cpl-merged/$path',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(1000));
+      await File(
+        '${b.pluginsRoot.path}/cpl-merged/$path',
+      ).setLastModified(DateTime.fromMillisecondsSinceEpoch(2000));
+
+      final aPeer = await a.peer(b);
+      // B cannot fetch A, so it asks for a push — the only path that reaches a
+      // merged landing from the *pusher's* side.
+      await a.engine.stop();
+      final first = await a.engine.syncWithPeer(aPeer);
+      expect(first.success, isTrue, reason: first.summary);
+      final union = await b.pluginFile('cpl-merged', path);
+      expect(
+        (jsonDecode(union!) as List<Object?>).length,
+        2,
+        reason: 'B merged the pushed copy with its own',
+      );
+      expect(
+        (await b.store.loadCheckpoint(
+          a.identity.deviceId,
+        )).pluginFiles['cpl-merged']?[path],
+        isNull,
+        reason: 'a merged push is not an agreement, so it records no entry',
+      );
+
+      // A never fetched the union and now removes its own copy.
+      await File('${a.pluginsRoot.path}/cpl-merged/$path').delete();
+      expect(await a.pluginFile('cpl-merged', path), isNull);
+
+      // Next session: B must offer the union it alone holds, not delete it. A's
+      // own listener stays down (a tunnel can fail in one direction for a while),
+      // which is also what keeps the push fallback in play.
+      final second = await a.engine.syncWithPeer(aPeer);
+      expect(second.success, isTrue, reason: second.summary);
+      final responder = (await b.peer(a)).lastReport!;
+      expect(
+        responder.pluginFilesRemoved,
+        0,
+        reason: 'an edit beats a delete — A holds nothing B ever agreed to',
+      );
+      expect(
+        (jsonDecode((await b.pluginFile('cpl-merged', path))!) as List<Object?>)
+            .length,
+        2,
+        reason: 'the union survives on the device that held it',
+      );
+      expect(
+        (jsonDecode((await a.pluginFile('cpl-merged', path))!) as List<Object?>)
+            .length,
+        2,
+        reason: 'and comes back to the device that removed its own copy',
+      );
+    },
+  );
 
   test('a skill body the peer could not fetch is pushed, record and all', () async {
     // The compound unit, on the push path: a skill is a record plus its
@@ -5714,13 +6074,13 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
 
-      // The shipped predecessor, not a made-up number: a 13 build speaks the
-      // same rows but no session-output tables, so it would silently never move
-      // a conversation's outputs while both cards claimed success. (14 is the
-      // immediate predecessor: it has the outputs and no plugin folders.)
+      // The shipped predecessor, not a made-up number: a 15 build speaks the
+      // same rows but carries plugin folders as zip blobs instead of a file
+      // root kind, so each side would silently never move the other's plugin
+      // files while both cards claimed success.
       final predecessor = await a.engine.handleHello(
         b.identity.deviceId,
-        b.hello(protocolVersion: 13),
+        b.hello(protocolVersion: 15),
         admission: a.gate(),
       );
       expect(predecessor, isA<SyncHelloRefusal>());
@@ -7493,7 +7853,13 @@ void main() {
         1,
         reason: 'the dropped workspace is counted, not silently unsynced',
       );
-      expect(report.summary, contains('workspaces omitted 1'));
+      // The line names the kind *and* the reason: "omitted" alone could not say
+      // whether the user switched it off, the walk was truncated or the table
+      // cap dropped it.
+      expect(
+        report.summary,
+        contains('workspace roots not syncing 1 (over the table cap: 1)'),
+      );
     },
   );
 
@@ -7513,10 +7879,99 @@ void main() {
     expect((await _assistantsOf(a)).keys, {'assistant-1'});
     expect((await _assistantsOf(b)).keys, {'assistant-1'});
 
-    // And it stays gone: no checkpoint entry survives to re-adopt it.
+    // And it stays gone across a second session, where the checkpoint entries
+    // the deletion was held by are spent: both manifests now lack the row.
     await a.engine.syncWithPeer(await a.peer(b));
     expect((await _assistantsOf(b)).keys, {'assistant-1'});
   });
+
+  test(
+    'a deletion holds its checkpoint entry until both sides lack the row',
+    () async {
+      // The entry is the only thing that still says "this row was deleted
+      // here". Dropping it when the deletion ran made the next session read the
+      // peer's surviving copy as a row this device never had (`peerSends`) and
+      // adopt it back — the resurrection, whenever the peer's own delete had not
+      // landed.
+      final (a, b) = await pair();
+      await a.businessPreferences.setString('user_name', 'Alice');
+      expect((await a.engine.syncWithPeer(await a.peer(b))).success, isTrue);
+      expect(b.businessPreferences.getString('user_name'), 'Alice');
+
+      // What the peer holds byte for byte: the agreed row, which is what a
+      // delete that never landed on the peer leaves behind.
+      final agreedRow = (await a.businessRepository.syncReadPreferenceRows({
+        'user_name',
+      })).single;
+
+      await a.businessPreferences.remove('user_name');
+      final deleted = await a.engine.syncWithPeer(await a.peer(b));
+      expect(deleted.success, isTrue, reason: deleted.summary);
+      expect(b.businessPreferences.getString('user_name'), isNull);
+
+      expect(
+        (await a.store.loadCheckpoint(
+          b.identity.deviceId,
+        )).preferences['user_name'],
+        isNotNull,
+        reason: 'the deleting side keeps the agreement it deleted',
+      );
+      expect(
+        (await b.store.loadCheckpoint(
+          a.identity.deviceId,
+        )).preferences['user_name'],
+        isNotNull,
+        reason: 'the side that applied the delete keeps it for the same reason',
+      );
+
+      // The peer's delete did not land after all — a deferred apply, a write it
+      // refused, a session cut in half. Its copy of the agreed row comes back,
+      // unchanged, exactly as the peer would advertise it.
+      await b.businessRepository.syncApplyBusinessRows(
+        entities: const {},
+        preferences: [agreedRow],
+        myDeviceId: b.identity.deviceId,
+        peerDeviceId: a.identity.deviceId,
+      );
+      expect(
+        (await b.businessRepository.syncReadPreferenceRows({
+          'user_name',
+        })).single,
+        agreedRow,
+      );
+
+      final again = await a.engine.syncWithPeer(await a.peer(b));
+      expect(again.success, isTrue, reason: again.summary);
+      expect(
+        (await a.businessRepository.syncReadPreferenceRows({'user_name'})),
+        isEmpty,
+        reason: 'a deleted row is not resurrected by the peer still holding it',
+      );
+      expect(
+        (await b.businessRepository.syncReadPreferenceRows({'user_name'})),
+        isEmpty,
+        reason: 'the deletion is offered again, and the peer applies it',
+      );
+
+      // Both manifests lack the row now, but the session that removed the
+      // peer's copy planned from the manifest it held when that session began.
+      // The next one sees neither side with the row, and that is what spends
+      // the entries.
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(
+        (await a.store.loadCheckpoint(
+          b.identity.deviceId,
+        )).preferences['user_name'],
+        isNull,
+      );
+      expect(
+        (await b.store.loadCheckpoint(
+          a.identity.deviceId,
+        )).preferences['user_name'],
+        isNull,
+      );
+    },
+  );
 
   test('a preference cleared on one device disappears on the peer', () async {
     final (a, b) = await pair();
@@ -7536,11 +7991,10 @@ void main() {
     // second caller of the same rule on the digest-only path. A business row's
     // digest is its content, so a restore — the same content back with a new
     // clock — still matches the agreement, and the delete branch plans
-    // `iDelete` for the row the user just recovered. The window is narrow by
-    // construction: the business checkpoint *drops* its entry on
-    // `peerDeletes` (unlike the conversation face, which keeps it), so it takes
-    // this device deleting and restoring, and the peer deleting the same row,
-    // all before one session runs.
+    // `iDelete` for the row the user just recovered. What makes the recovery
+    // survive is the clock, not the absence of an entry: the checkpoint keeps
+    // its delete entry until both manifests lack the row, so the agreement is
+    // still here to compare against.
     final (a, b) = await pair(aWithRecycle: true);
     final bin = a.recycle!;
     await _setAssistants(a, [
@@ -7651,8 +8105,18 @@ void main() {
       final bAfterUnstar = await b.store.loadCheckpoint(a.identity.deviceId);
       expect(
         bAfterUnstar.entities[MessageFavoriteSyncStore.wireName]?[favId],
+        isNotNull,
+        reason:
+            'the agreement outlives the deletion that used it: with no '
+            'entry the peer still holding the star would resurrect it',
+      );
+      // A session in which neither side has the row is what ends it.
+      await a.engine.syncWithPeer(await a.peer(b));
+      expect(
+        (await b.store.loadCheckpoint(
+          a.identity.deviceId,
+        )).entities[MessageFavoriteSyncStore.wireName]?[favId],
         isNull,
-        reason: 'the missing row ended the business agreement',
       );
 
       // The other direction: B stars and A receives; B unstars and A deletes.

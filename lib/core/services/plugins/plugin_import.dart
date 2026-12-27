@@ -6,8 +6,17 @@ import 'package:path/path.dart' as p;
 
 import '../skills/skill_archive.dart' show safeZipEntryName;
 import 'plugin_catalog.dart';
-import 'plugin_directory_sync.dart';
 import 'plugin_manifest.dart';
+
+/// The two size caps a plugin archive is read under: the compressed bytes it may
+/// weigh, and the bytes it may expand to.
+///
+/// They live with the import that enforces them — an archive the *user* chose,
+/// not a transfer — and every reader of a plugin zip goes through
+/// [readPluginImportZipBytes], which is where both are checked before anything
+/// is decompressed.
+const int kPluginImportMaxZipBytes = 64 * 1024 * 1024;
+const int kPluginImportMaxExtractedBytes = 128 * 1024 * 1024;
 
 /// Why a folder or archive the user picked cannot be installed.
 enum PluginImportFailure {
@@ -102,12 +111,11 @@ Future<PluginManifest> readPluginImport(Directory folder) async {
 
 /// Unpacks [archive] into [staging] and reads the plugin it contains.
 ///
-/// This is the import side of the zip rules, not the sync plane's extractor:
-/// sync already knows the plugin id and its scratch folder, while an import has
-/// to discover both from the archive. What is shared is what matters — the same
-/// [safeZipEntryName] (zip-slip), the same [PluginDirectorySync.maxZipBytes]
-/// and [PluginDirectorySync.maxExtractedBytes] caps, and the same canonical
-/// path check before anything is written.
+/// An import has to discover both the plugin id and its folder from the archive:
+/// it unpacks into staging, reads the manifest, and the catalog moves it into
+/// place. What matters is [safeZipEntryName] (zip-slip), the
+/// [kPluginImportMaxZipBytes] / [kPluginImportMaxExtractedBytes] caps, and the
+/// canonical path check before anything is written.
 ///
 /// A zip built by "compress this folder" puts the plugin one directory down, so
 /// one enclosing folder is stripped. Deeper nesting is refused with its own
@@ -117,7 +125,7 @@ Future<PluginManifest> readPluginImportZip(
   File archive,
   Directory staging,
 ) async {
-  if (await archive.length() > PluginDirectorySync.maxZipBytes) {
+  if (await archive.length() > kPluginImportMaxZipBytes) {
     throw const PluginImportException(PluginImportFailure.archiveTooLarge);
   }
   return readPluginImportZipBytes(await archive.readAsBytes(), staging);
@@ -134,7 +142,7 @@ Future<PluginManifest> readPluginImportZipBytes(
   Directory staging, {
   String? subdir,
 }) async {
-  if (bytes.length > PluginDirectorySync.maxZipBytes) {
+  if (bytes.length > kPluginImportMaxZipBytes) {
     throw const PluginImportException(PluginImportFailure.archiveTooLarge);
   }
   // `ZipDecoder` accepts bytes that are not a zip and hands back an empty
@@ -171,7 +179,7 @@ Future<PluginManifest> readPluginImportZipBytes(
   // Checked before decompressing: `content` expands the entry into memory, so
   // the declared sizes are the bound that keeps a zip bomb from doing it first.
   final declared = entries.values.fold<int>(0, (sum, file) => sum + file.size);
-  if (declared > PluginDirectorySync.maxExtractedBytes) {
+  if (declared > kPluginImportMaxExtractedBytes) {
     throw const PluginImportException(PluginImportFailure.archiveTooLarge);
   }
 

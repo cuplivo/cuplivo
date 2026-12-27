@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'sync_limits.dart';
 
-/// Protocol 16. A socket carries one hello, zero or more pushes and one
+/// Protocol 17. A socket carries one hello, zero or more pushes and one
 /// terminal fetch. Every reply echoes the operation and sequence number.
 /// Status zero distinguishes requests from responses. WebSocket negotiates
 /// compression, so the byte budget describes the actual uncompressed JSON.
@@ -28,8 +28,9 @@ class SyncFrame {
 
   Uint8List encode() {
     final bytes = utf8.encode(jsonEncode(body));
-    if (bytes.length > kSyncMaxBodyBytes)
+    if (bytes.length > kSyncMaxBodyBytes) {
       throw const FormatException('sync frame too large');
+    }
     final packet = Uint8List(_header + bytes.length);
     ByteData.sublistView(packet)
       ..setUint8(0, operation.index)
@@ -51,8 +52,9 @@ class SyncFrame {
     final body = jsonDecode(
       utf8.decode(Uint8List.sublistView(packet, _header)),
     );
-    if (body is! Map<String, dynamic>)
+    if (body is! Map<String, dynamic>) {
       throw const FormatException('invalid sync body');
+    }
     return SyncFrame(
       SyncOperation.values[packet.first],
       header.getUint32(1),

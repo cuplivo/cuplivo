@@ -187,6 +187,44 @@ class SyncSessionReport {
   final int workspaceFilesMissing;
   final int workspacesOmitted;
 
+  /// Why those workspaces shared nothing: over the file cap, over the table cap,
+  /// unreadable, or switched off. The count alone is not something a card can
+  /// explain, and a folder that is not syncing with no reason named is the one
+  /// silence this face must never produce.
+  final SyncRootsOmittedReason? workspacesOmittedReason;
+
+  /// Plugin folders that shared no content for the same reasons — the plugin
+  /// face's own omission count, because `summary` is not a UI surface: a root
+  /// that plans nothing moves nothing, and a report that only mentions it in
+  /// machine text leaves the card saying "Up to date".
+  final int pluginRootsOmitted;
+  final SyncRootsOmittedReason? pluginRootsOmittedReason;
+
+  /// Conversation output roots that shared no content, and why — the third file
+  /// kind, and the one without a switch: a conversation whose `outputs/` exceeds
+  /// the file cap, whose root overflows the advertised-table cap, or whose
+  /// folder cannot be read syncs nothing, and `sessionFilesMissing` cannot say so
+  /// (an unadvertised root is not a miss). Reachable reasons are the caps and
+  /// unreadability; `SessionOutputFileRootSource` has no per-root switch.
+  final int sessionRootsOmitted;
+  final SyncRootsOmittedReason? sessionRootsOmittedReason;
+
+  /// Plugin *rows* this device removed because the peer uninstalled the plugin.
+  ///
+  /// A whole-plugin uninstall is a row deletion, and the folder goes with the
+  /// code — but the uninstalling side stops advertising the root, so the file
+  /// plane has nothing to count and `pluginFilesRemoved` stays 0. Without this
+  /// the card and the toast said "Up to date" for a session that removed a
+  /// plugin.
+  final int pluginsRemoved;
+
+  /// Files the peer asked for that this session could not deliver, per kind —
+  /// the workspace face's `workspacePushFailed` for the other two kinds. A push
+  /// that quietly did nothing is the difference between "sync succeeded" and
+  /// "somebody can see it did not send the file".
+  final int pluginPushFailed;
+  final int sessionPushFailed;
+
   /// Conversation outputs (#1160) in either direction: what this device landed
   /// or pushed, what it still owes, and what it delivered over the push the
   /// responder asked for. The workspace counters' three-number shape, on the
@@ -194,6 +232,23 @@ class SyncSessionReport {
   final int sessionFiles;
   final int sessionFilesMissing;
   final int sessionFilesPushed;
+
+  /// Plugin folders, the third root kind the file plane serves — and the one
+  /// an arrival gate used to miss entirely: protocol 15 carried these as blobs
+  /// ("blobs N"), protocol 16 moved them onto the file plane, and a session that
+  /// installed a plugin then moved nothing the report could see.
+  ///
+  /// [pluginFiles] is what this session moved for the user (landed here, or
+  /// pushed to the peer — the same rule [workspaceFiles] follows), [pluginBytes]
+  /// the bytes it carried, and the rest are the four things a card must never
+  /// leave silent: a deletion, a merge, a replacement and a file that could not
+  /// be applied.
+  final int pluginFiles;
+  final int pluginBytes;
+  final int pluginFilesRemoved;
+  final int pluginFilesMerged;
+  final int pluginFilesReplaced;
+  final int pluginFilesMissing;
 
   /// Managed workspace *folders* this device kept on disk after the peer deleted
   /// their row: the user had switched content sync off for them, or the folder
@@ -241,9 +296,23 @@ class SyncSessionReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.workspacesOmittedReason,
+    this.pluginsRemoved = 0,
+    this.pluginPushFailed = 0,
+    this.sessionPushFailed = 0,
+    this.pluginRootsOmitted = 0,
+    this.pluginRootsOmittedReason,
+    this.sessionRootsOmitted = 0,
+    this.sessionRootsOmittedReason,
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
+    this.pluginFiles = 0,
+    this.pluginBytes = 0,
+    this.pluginFilesRemoved = 0,
+    this.pluginFilesMerged = 0,
+    this.pluginFilesReplaced = 0,
+    this.pluginFilesMissing = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.clockSkewMs,
@@ -277,9 +346,23 @@ class SyncSessionReport {
     workspaceFilesMissing: workspaceFilesMissing,
     workspaceFoldersKept: workspaceFoldersKept,
     workspacesOmitted: workspacesOmitted,
+    workspacesOmittedReason: workspacesOmittedReason,
+    pluginRootsOmitted: pluginRootsOmitted,
+    pluginRootsOmittedReason: pluginRootsOmittedReason,
+    sessionRootsOmitted: sessionRootsOmitted,
+    sessionRootsOmittedReason: sessionRootsOmittedReason,
     sessionFiles: sessionFiles,
     sessionFilesMissing: sessionFilesMissing,
     sessionFilesPushed: sessionFilesPushed,
+    pluginsRemoved: pluginsRemoved,
+    pluginPushFailed: pluginPushFailed,
+    sessionPushFailed: sessionPushFailed,
+    pluginFiles: pluginFiles,
+    pluginBytes: pluginBytes,
+    pluginFilesRemoved: pluginFilesRemoved,
+    pluginFilesMerged: pluginFilesMerged,
+    pluginFilesReplaced: pluginFilesReplaced,
+    pluginFilesMissing: pluginFilesMissing,
     workspacePushFailed: workspacePushFailed,
     blobsPushFailed: blobsPushFailed,
     clockSkewMs: clockSkewMs,
@@ -593,10 +676,6 @@ class SyncEngine implements SyncServerHandler {
   /// pending from an earlier session in this launch is still servable.
   final Map<String, File> _publishedBlobs = {};
   final Map<String, String> _publishedSkillIds = {};
-
-  /// Plugin folder hash → plugin id, for the same reason: a manifest names
-  /// a hash, and this device has to find the folder behind it.
-  final Map<String, String> _publishedPluginIds = {};
 
   String? _pairingPin;
   DateTime? _pairingExpiresAt;
@@ -1450,9 +1529,6 @@ class SyncEngine implements SyncServerHandler {
       // Skill directory hashes as they stand *before* anything is applied:
       // both the outgoing manifest and the content verdict are read from here.
       final mySkillHashes = await dataPlane.skillDirHashes();
-      // Plugin folders, read at the same instant for the same reason: the
-      // manifest digest and the advertised hash describe one state.
-      final myPluginHashes = await dataPlane.pluginDirHashes();
 
       // The plan is fixed; what follows is this device's own work — reading its
       // rows and packing pages — so the label says so. It used to stay on
@@ -1518,6 +1594,9 @@ class SyncEngine implements SyncServerHandler {
       final advertisedSessionTables =
           fileTables[SyncFileRootKind.sessionOutputs] ??
           const <String, SyncWorkspaceFileTable>{};
+      final advertisedPluginTables =
+          fileTables[SyncFileRootKind.pluginFolder] ??
+          const <String, SyncWorkspaceFileTable>{};
 
       // Only the skill bodies this push actually carries advertise a hash.
       final sentSkillIds =
@@ -1530,7 +1609,6 @@ class SyncEngine implements SyncServerHandler {
         for (final id in sentSkillIds)
           if (mySkillHashes[id] != null) id: mySkillHashes[id]!,
       };
-
       // The fixed part of the first page: business rows, skill hashes and every
       // root kind's tables. Measured, never capped (ADR-0003) — and it rides
       // page 0 only, so the session pays for it once rather than once per page.
@@ -1538,9 +1616,9 @@ class SyncEngine implements SyncServerHandler {
         business: outgoingBusiness,
         assets: const [],
         skillHashes: pushedSkillHashes,
-        pluginHashes: myPluginHashes,
         workspaceFiles: advertisedTables,
         sessionFiles: advertisedSessionTables,
+        pluginFiles: advertisedPluginTables,
       );
       // A quarter of a page is held back for the asset manifest, which can only
       // be built from the page's own rows: the old code measured one manifest
@@ -1647,9 +1725,9 @@ class SyncEngine implements SyncServerHandler {
                   : const SyncBusinessPayload(),
               assets: assets,
               skillHashes: firstPush ? pushedSkillHashes : const {},
-              pluginHashes: firstPush ? myPluginHashes : const {},
               workspaceFiles: firstPush ? advertisedTables : const {},
               sessionFiles: firstPush ? advertisedSessionTables : const {},
+              pluginFiles: firstPush ? advertisedPluginTables : const {},
             );
             // The guard the arithmetic in `sync_budget_test.dart` cannot give:
             // this measures the very batch `pushDelta` sends, so an edit that
@@ -1768,9 +1846,9 @@ class SyncEngine implements SyncServerHandler {
             business: outgoingBusiness,
             assets: assets,
             skillHashes: pushedSkillHashes,
-            pluginHashes: myPluginHashes,
             workspaceFiles: advertisedTables,
             sessionFiles: advertisedSessionTables,
+            pluginFiles: advertisedPluginTables,
           );
           assert(() {
             assertPushFits(batch, pageBytes, envelopeBytes: firstPageEnvelope);
@@ -1911,22 +1989,8 @@ class SyncEngine implements SyncServerHandler {
           peerDeviceId: peer.deviceId,
         );
         final neededAssets = await dataPlane.neededFileBlobs(incoming.assets);
-        final neededPlugins = await dataPlane.neededPluginBlobs(
-          incoming.assets,
-        );
-        // The plugin table is the other half: a folder the peer advertises and
-        // this device lacks arrives here, not in `assets`.
-        final neededPluginDirs = await dataPlane.missingPluginDirs(
-          incoming.pluginHashes,
-          peerPluginIds:
-              peerHello.manifest.entities[SyncDataPlane.pluginWire]?.keys
-                  .toSet() ??
-              const <String>{},
-        );
         final wanted = _foldBlobWanted([
           ...neededAssets,
-          ...neededPlugins,
-          ...neededPluginDirs,
           ...adoptions.wanted,
         ], previous.pendingBlobs.values);
         final pulled = await _pullBlobs(
@@ -1995,11 +2059,13 @@ class SyncEngine implements SyncServerHandler {
           },
         );
 
-        // A skill record whose body did not converge is deferred: a record
-        // without its directory would only install a broken skill here.
-        final applicableBusiness = dataPlane.withoutSkillRows(
+        // A body that did not converge is deferred rather than installed: a
+        // skill record without its directory would leave a row naming code this
+        // device does not hold — and, worse, would record for the peer a digest
+        // built from a body the peer never advertised.
+        final applicableBusiness = dataPlane.withoutDeferredBodies(
           incoming.business,
-          deferredSkills,
+          {SyncDataPlane.skillWire: deferredSkills},
         );
         final receivedBusiness = dataPlane.businessKeysOf(applicableBusiness);
         final businessOutcome = await dataPlane.applyBusiness(
@@ -2014,9 +2080,10 @@ class SyncEngine implements SyncServerHandler {
         );
         round.progress.receivedBusiness = applicableBusiness;
         round.progress.appliedBusiness = businessOutcome;
-        // A swapped-in or deleted skill body changes what the skills service
-        // exposes even when the record row itself did not move.
-        if (pulled.landedSkillIds.isNotEmpty) await dataPlane.reloadBusiness();
+        // A swapped-in or deleted body changes what the skills service and the
+        // plugin list expose even when the record rows did not move, and a
+        // replaced plugin folder is code a page may be running already.
+        await _reloadAfterLandedBlobs(pulled);
 
         // Workspace files (slice 18). The peer's table arrived with the fetch
         // response, and the responder published its own files before answering
@@ -2072,6 +2139,19 @@ class SyncEngine implements SyncServerHandler {
         }
         round.progress.files = fileOutcomes;
 
+        // A plugin folder some of whose files landed here is a folder a running
+        // page never loaded, and a list that now describes an older folder: the
+        // ids are what lets the reloader drop exactly those pages. A landed root
+        // *is* the bookkeeping now — there is no folder blob to have landed.
+        final landedPluginRoots =
+            fileOutcomes[SyncFileRootKind.pluginFolder]?.landedRoots ??
+            const <String>{};
+        if (landedPluginRoots.isNotEmpty) {
+          await dataPlane.reloadBusiness(
+            landedPluginFolders: landedPluginRoots,
+          );
+        }
+
         final deleted = <String>{};
         final failedDeletes = <String>{};
         final blockedDeletes = <String>{};
@@ -2094,11 +2174,18 @@ class SyncEngine implements SyncServerHandler {
         }
         if (deleted.isNotEmpty) await dataPlane.reload();
 
+        // The folder hashes this device holds for the plan's rows, read once:
+        // the deletion guard and the checkpoint advance both ask "is the copy I
+        // would record or delete still the agreed one?", and each of these reads
+        // sweeps the folder store.
+        final localDirectoryHashes = await dataPlane.readDirectoryHashesByKey(
+          _directoryRowsOf(businessPlan),
+        );
         final deletedBusiness = <String>{};
-        final failedBusinessDeletes = <String>{};
         final blockedBusinessDeletes = <String>{};
         final deletedSkillIds = <String>{};
         var keptWorkspaceFolders = 0;
+        var removedPluginRows = 0;
         for (final item in businessPlan) {
           if (item.action != SyncConvAction.iDelete) continue;
           final key = syncBusinessKey(item.kindWire, item.id);
@@ -2106,9 +2193,9 @@ class SyncEngine implements SyncServerHandler {
             item.kindWire,
             item.id,
             previous,
+            localDirectoryHashes,
           )) {
             blockedBusinessDeletes.add(key);
-            failedBusinessDeletes.add(key);
             continue;
           }
           final outcome = await dataPlane.deleteBusinessRow(
@@ -2118,10 +2205,17 @@ class SyncEngine implements SyncServerHandler {
                 previous.workspaceFiles[item.id] ??
                 const <String, SyncAgreedFile>{},
           );
-          (outcome.removed ? deletedBusiness : failedBusinessDeletes).add(key);
+          if (outcome.removed) deletedBusiness.add(key);
           if (outcome.folderKept) keptWorkspaceFolders++;
           if (outcome.removed && item.kindWire == SyncDataPlane.skillWire) {
             deletedSkillIds.add(item.id);
+          }
+          // A plugin is a row plus a folder, and the row is what makes it exist.
+          // The file plane cannot count a whole-plugin uninstall — the
+          // uninstalling side stops advertising the root, so there is no table
+          // left to see the absence in — so the deletion is counted here.
+          if (outcome.removed && item.kindWire == SyncDataPlane.pluginWire) {
+            removedPluginRows++;
           }
         }
         // A deletion writes through the repository, not through
@@ -2158,11 +2252,15 @@ class SyncEngine implements SyncServerHandler {
           plan: businessPlan,
           sentKeys: sentBusiness,
           sentBusiness: outgoingBusiness,
-          sentSkillHashes: pushedSkillHashes,
+          // One table for every kind whose digest covers a folder: the predicate
+          // decides which advertised table applies, so a kind added to it cannot
+          // reach the sent arms without its folder hash.
+          sentDirectoryHashes: SyncDataPlane.directoryHashesByKey({
+            SyncDataPlane.skillWire: pushedSkillHashes,
+          }),
+          localDirectoryHashes: localDirectoryHashes,
           receivedKeys: receivedBusiness,
-          deletedKeys: deletedBusiness,
-          failedDeleteKeys: failedBusinessDeletes,
-          peerAdvertisedKeys: _manifestKeys(peerHello.manifest),
+          peerAdvertised: _manifestEntries(peerHello.manifest),
           peerAcceptedKeys: peerAcceptedBusiness,
           applyDeferred: businessOutcome.deferred,
           peerApplyDeferred: peerBusinessDeferred,
@@ -2197,6 +2295,8 @@ class SyncEngine implements SyncServerHandler {
             sessionFiles:
                 fileOutcomes[SyncFileRootKind.sessionOutputs]?.ledger ??
                 const {},
+            pluginFiles:
+                fileOutcomes[SyncFileRootKind.pluginFolder]?.ledger ?? const {},
             // What this device could not apply is owed to the peer as a report
             // on the next hello: it is the only way the peer can tell "never
             // delivered" from "deleted on the other device".
@@ -2235,6 +2335,7 @@ class SyncEngine implements SyncServerHandler {
             files: fileOutcomes,
             pushes: round.progress.filePushes,
             workspaceFoldersKept: keptWorkspaceFolders,
+            removedPluginRows: removedPluginRows,
             // The tables this device advertised are the ones it could have dropped
             // a shared root from: the peer then reads that root as "not shared"
             // and plans nothing, so this is where the silence has to be counted.
@@ -2598,24 +2699,8 @@ class SyncEngine implements SyncServerHandler {
           )
         : _SkillAdoptionPlan();
     final neededAssets = await dataPlane.neededFileBlobs(batch.assets);
-    // The same plugin-table read the initiator makes, for the direction where
-    // the responder answers with rows this side does not have yet.
-    final neededPluginDirs = firstBeat
-        ? await dataPlane.missingPluginDirs(
-            batch.pluginHashes,
-            peerPluginIds:
-                session
-                    .initiatorHello
-                    .manifest
-                    .entities[SyncDataPlane.pluginWire]
-                    ?.keys
-                    .toSet() ??
-                const <String>{},
-          )
-        : const <SyncBlobEntry>[];
     final wanted = _foldBlobWanted([
       ...neededAssets,
-      ...neededPluginDirs,
       ...adoptions.wanted,
     ], session.checkpoint.pendingBlobs.values);
     // The write lane serializes pages. Share one reverse dial across them,
@@ -2749,10 +2834,9 @@ class SyncEngine implements SyncServerHandler {
       // decided what it needs from the initiator, so this is purely an apply.
       // One push per session, so the payload is kept as-is for the checkpoint
       // and the report.
-      final applicable = dataPlane.withoutSkillRows(
-        batch.business,
-        session.deferredSkills,
-      );
+      final applicable = dataPlane.withoutDeferredBodies(batch.business, {
+        SyncDataPlane.skillWire: session.deferredSkills,
+      });
       // Kept un-stripped beside it: a skill body the initiator pushes after the
       // acknowledgement arrives with its record already filtered out here, and
       // the push has to be able to put it back (slice 24).
@@ -2775,9 +2859,7 @@ class SyncEngine implements SyncServerHandler {
           skipKeys: session.businessSkipKeys,
         );
       }
-      if (session.blobPull.landedSkillIds.isNotEmpty) {
-        await dataPlane.reloadBusiness();
-      }
+      await _reloadAfterLandedBlobs(session.blobPull);
 
       // Workspace files (slice 18), this side of the push beat. The walk runs
       // after the business apply because a workspace record that just arrived
@@ -2825,6 +2907,16 @@ class SyncEngine implements SyncServerHandler {
               total: total,
               bytes: bytes,
             ),
+          );
+        }
+        // A plugin folder whose files landed on this beat is code no page here
+        // has loaded: same reload as the initiator's side, one kind over.
+        final landedPluginRoots =
+            session.fileOutcomes[SyncFileRootKind.pluginFolder]?.landedRoots ??
+            const <String>{};
+        if (landedPluginRoots.isNotEmpty) {
+          await dataPlane.reloadBusiness(
+            landedPluginFolders: landedPluginRoots,
           );
         }
       }
@@ -3064,11 +3156,16 @@ class SyncEngine implements SyncServerHandler {
     }
     if (deleted.isNotEmpty) await dataPlane.reload();
 
+    // The same one-read batch as the initiator's side: the deletion guard and
+    // the checkpoint advance ask the same question about the same rows.
+    final localDirectoryHashes = await dataPlane.readDirectoryHashesByKey(
+      _directoryRowsOf(session.businessPlan),
+    );
     final deletedBusiness = <String>{};
-    final failedBusinessDeletes = <String>{};
     final blockedBusinessDeletes = <String>{};
     final deletedSkillIds = <String>{};
     var keptWorkspaceFolders = 0;
+    var removedPluginRows = 0;
     for (final item in session.businessPlan) {
       if (!deletionsAllowed) break;
       if (item.action != SyncConvAction.iDelete) continue;
@@ -3077,9 +3174,9 @@ class SyncEngine implements SyncServerHandler {
         item.kindWire,
         item.id,
         session.checkpoint,
+        localDirectoryHashes,
       )) {
         blockedBusinessDeletes.add(key);
-        failedBusinessDeletes.add(key);
         continue;
       }
       final outcome = await dataPlane.deleteBusinessRow(
@@ -3089,10 +3186,14 @@ class SyncEngine implements SyncServerHandler {
             session.checkpoint.workspaceFiles[item.id] ??
             const <String, SyncAgreedFile>{},
       );
-      (outcome.removed ? deletedBusiness : failedBusinessDeletes).add(key);
+      if (outcome.removed) deletedBusiness.add(key);
       if (outcome.folderKept) keptWorkspaceFolders++;
       if (outcome.removed && item.kindWire == SyncDataPlane.skillWire) {
         deletedSkillIds.add(item.id);
+      }
+      // The row is what makes a plugin exist; see the initiator's loop.
+      if (outcome.removed && item.kindWire == SyncDataPlane.pluginWire) {
+        removedPluginRows++;
       }
     }
     // Deletions bypass BusinessPreferences, so refresh the in-memory view the
@@ -3129,9 +3230,6 @@ class SyncEngine implements SyncServerHandler {
         if (row['id'] is String) row['id'] as String,
     };
     final mySkillHashes = await dataPlane.skillDirHashes();
-    // The responder's own plugin table, read at the same instant: the
-    // initiator pulls folders from it exactly as this side pulls theirs.
-    final responsePluginHashes = await dataPlane.pluginDirHashes();
     final responseSkillHashes = {
       for (final id in sentSkillIds)
         if (mySkillHashes[id] != null) id: mySkillHashes[id]!,
@@ -3143,11 +3241,12 @@ class SyncEngine implements SyncServerHandler {
       // promised but the read did not deliver stays at its previous entry.
       sentKeys: businessRead.keys,
       sentBusiness: businessRead.payload,
-      sentSkillHashes: responseSkillHashes,
+      sentDirectoryHashes: SyncDataPlane.directoryHashesByKey({
+        SyncDataPlane.skillWire: responseSkillHashes,
+      }),
+      localDirectoryHashes: localDirectoryHashes,
       receivedKeys: dataPlane.businessKeysOf(session.receivedBusiness),
-      deletedKeys: deletedBusiness,
-      failedDeleteKeys: failedBusinessDeletes,
-      peerAdvertisedKeys: _manifestKeys(session.initiatorHello.manifest),
+      peerAdvertised: _manifestEntries(session.initiatorHello.manifest),
       // The initiator never acknowledges the fetch response, so this beat's
       // sends have no receipt at all — `sendsConfirmed: false` already keeps
       // their entries where they are.
@@ -3194,12 +3293,14 @@ class SyncEngine implements SyncServerHandler {
       business: businessRead.payload,
       assets: responseAssets,
       skillHashes: responseSkillHashes,
-      pluginHashes: responsePluginHashes,
       workspaceFiles:
           fileTables[SyncFileRootKind.workspace] ??
           const <String, SyncWorkspaceFileTable>{},
       sessionFiles:
           fileTables[SyncFileRootKind.sessionOutputs] ??
+          const <String, SyncWorkspaceFileTable>{},
+      pluginFiles:
+          fileTables[SyncFileRootKind.pluginFolder] ??
           const <String, SyncWorkspaceFileTable>{},
     );
     // The user stopped this session while the beat was in flight. Nothing below
@@ -3216,6 +3317,16 @@ class SyncEngine implements SyncServerHandler {
     // peer was told (504) never arrived. Everything after this point is one
     // unwind — the peer record, the report and the session removal describe the
     // outcome the file now holds.
+    // A plugin folder files were *pushed* into this session: those landings
+    // happen after the push beat's own apply, so the reload is owed here, one
+    // kind over from the fetch-side one.
+    final pushedPluginRoots = <String>{
+      ...?session.pushedFiles[SyncFileRootKind.pluginFolder]?.keys,
+      ...?session.pushedWriteRoots[SyncFileRootKind.pluginFolder],
+    };
+    if (pushedPluginRoots.isNotEmpty) {
+      await dataPlane.reloadBusiness(landedPluginFolders: pushedPluginRoots);
+    }
     admission.check();
     await store.saveCheckpointUnlessReplaced(
       peerDeviceId,
@@ -3245,6 +3356,7 @@ class SyncEngine implements SyncServerHandler {
           session,
           SyncFileRootKind.sessionOutputs,
         ),
+        pluginFiles: _finalFileLedger(session, SyncFileRootKind.pluginFolder),
         // The responder answers the initiator with the same report on its next
         // hello: an apply it deferred here must not read as a deletion there.
         unappliedConversations: [
@@ -3284,6 +3396,7 @@ class SyncEngine implements SyncServerHandler {
       // here because the fetch's own counter never saw them arrive.
       pushes: session.filePushes,
       workspaceFoldersKept: keptWorkspaceFolders,
+      removedPluginRows: removedPluginRows,
       workspacesDroppedByCap: droppedRoots,
       clockSkewMs: session.clockSkewMs,
     );
@@ -3930,8 +4043,13 @@ class SyncEngine implements SyncServerHandler {
     String kindWire,
     String id,
     SyncCheckpoint checkpoint,
+    Map<String, String> localDirectoryHashes,
   ) async {
-    final mine = await dataPlane.checkpointBusinessFromLocal(kindWire, id);
+    final mine = await dataPlane.checkpointBusinessFromLocal(
+      kindWire,
+      id,
+      directoryHash: localDirectoryHashes[syncBusinessKey(kindWire, id)],
+    );
     if (mine == null) return true;
     final agreed = kindWire == kSyncPreferenceWire
         ? checkpoint.preferences[id]
@@ -4073,14 +4191,46 @@ class SyncEngine implements SyncServerHandler {
     ];
   }
 
-  /// Every row a manifest advertises, as [syncBusinessKey] strings: the
-  /// evidence that a row the peer *lacks* is one it could have taken.
-  static Set<String> _manifestKeys(SyncManifest manifest) => {
-    for (final entry in manifest.entities.entries)
-      for (final id in entry.value.keys) syncBusinessKey(entry.key, id),
-    for (final key in manifest.preferences.keys)
-      syncBusinessKey(kSyncPreferenceWire, key),
-  };
+  /// Every row a manifest advertises, keyed by [syncBusinessKey]: the evidence
+  /// that a row the peer *lacks* is one it could have taken, and — for a kind
+  /// whose digest covers a folder — the only honest source of the digest this
+  /// device may record for it (the peer's own folder is not here to re-read).
+  static Map<String, SyncCheckpointEntry> _manifestEntries(
+    SyncManifest manifest,
+  ) {
+    final entries = <String, SyncCheckpointEntry>{
+      for (final entry in manifest.entities.entries)
+        for (final row in entry.value.entries)
+          syncBusinessKey(entry.key, row.key): SyncCheckpointEntry(
+            updatedAtUs: row.value.updatedAtUs,
+            digest: row.value.digest,
+          ),
+    };
+    for (final row in manifest.preferences.entries) {
+      entries[syncBusinessKey(
+        kSyncPreferenceWire,
+        row.key,
+      )] = SyncCheckpointEntry(
+        updatedAtUs: row.value.updatedAtUs,
+        digest: row.value.digest,
+      );
+    }
+    return entries;
+  }
+
+  /// The rows in [plan] whose digest covers a folder, grouped by kind: the batch
+  /// a session reads once ([SyncDataPlane.readDirectoryHashesByKey]) and hands
+  /// to both the deletion guard and the checkpoint advance.
+  static Map<String, Set<String>> _directoryRowsOf(
+    Iterable<SyncBusinessPlanItem> plan,
+  ) {
+    final ids = <String, Set<String>>{};
+    for (final item in plan) {
+      if (!SyncDataPlane.digestCoversDirectory(item.kindWire)) continue;
+      (ids[item.kindWire] ??= <String>{}).add(item.id);
+    }
+    return ids;
+  }
 
   /// Advances the business half of the checkpoint. The rule mirrors
   /// conversations: an entry moves to the current shared state (read back from
@@ -4088,7 +4238,10 @@ class SyncEngine implements SyncServerHandler {
   /// both sides demonstrably reached it; anything skipped, undelivered or
   /// deferred — here or, per the push acknowledgement, on the peer — keeps its
   /// previous entry so the next session retries it. A row gone on both sides
-  /// drops its entry.
+  /// drops its entry — and that is the *only* thing that drops one: an entry
+  /// for a row one side deleted outlives the session that applied the deletion,
+  /// because the entry is what still says which side deleted it (see the two
+  /// delete arms).
   ///
   /// **A row this device sent counts as agreed only on a receipt.** The
   /// acknowledgement's counts are blind to per-key rejection: a peer on an older
@@ -4099,7 +4252,7 @@ class SyncEngine implements SyncServerHandler {
   /// was absent there because it never arrived, not because anyone deleted it.
   /// There are two honest receipts and either will do: the acknowledgement names
   /// the rows the peer now holds ([peerAcceptedKeys], same session), and the
-  /// peer's manifest advertises them ([peerAdvertisedKeys], from the session
+  /// peer's manifest advertises them ([peerAdvertised], from the session
   /// after it stores them). Until one of them names the row this device keeps
   /// offering it — idempotent, and the plan turns into `none` on its own once
   /// the peer can take it.
@@ -4108,17 +4261,26 @@ class SyncEngine implements SyncServerHandler {
     required List<SyncBusinessPlanItem> plan,
     required Set<String> sentKeys,
     required Set<String> receivedKeys,
-    required Set<String> deletedKeys,
-    required Set<String> failedDeleteKeys,
-    required Set<String> peerAdvertisedKeys,
+
+    /// What the peer's manifest says it holds, per [syncBusinessKey] — digest
+    /// and clock. The digest is what an agreement is made of, and for a kind
+    /// whose digest covers a folder it is the only value this device can
+    /// honestly record: the peer's folder is not here to re-read.
+    required Map<String, SyncCheckpointEntry> peerAdvertised,
     required Set<String> peerAcceptedKeys,
 
-    /// The payload this device packed for the peer, and the skill body hashes
-    /// that travelled with it. An entry for a row this device *sent* describes
-    /// that payload, not a re-read of what is here now — see
-    /// [SyncDataPlane.checkpointBusinessFromSent].
+    /// The payload this device packed for the peer, and the folder hashes that
+    /// travelled with it ([SyncDataPlane.directoryHashesByKey]). An entry for a
+    /// row this device *sent* describes that payload, not a re-read of what is
+    /// here now — see [SyncDataPlane.checkpointBusinessFromSent].
     required SyncBusinessPayload sentBusiness,
-    Map<String, String> sentSkillHashes = const {},
+    Map<String, String> sentDirectoryHashes = const {},
+
+    /// This device's own folder hashes for the plan's rows, read once for the
+    /// session ([SyncDataPlane.readDirectoryHashesByKey]): the deletion guard
+    /// and the entry a `none`/`peerSends` arm records ask the same question,
+    /// and a per-row read would sweep the folder store twice per key.
+    Map<String, String> localDirectoryHashes = const {},
     required bool applyDeferred,
     bool peerApplyDeferred = false,
     bool sendsConfirmed = true,
@@ -4146,7 +4308,7 @@ class SyncEngine implements SyncServerHandler {
       // already had (and every session an older build answers with no list at
       // all). Neither names a row the peer dropped.
       final peerHoldsRow =
-          peerAcceptedKeys.contains(key) || peerAdvertisedKeys.contains(key);
+          peerAcceptedKeys.contains(key) || peerAdvertised.containsKey(key);
 
       /// Records [entry] as the agreement for this row, or drops it when the row
       /// is gone from here.
@@ -4189,25 +4351,59 @@ class SyncEngine implements SyncServerHandler {
 
       /// The row is here and nobody sent it: `none`, or a peer row this device
       /// just applied. Re-reading is correct because the local row *is* the
-      /// agreed state.
+      /// agreed state — except for a kind whose digest covers a folder.
+      ///
+      /// There the row can be here while the peer's *folder* is not: a blob
+      /// that never converged (over its size cap, or a per-file merge that kept
+      /// this device's newer copy) leaves a digest built from *this* device's
+      /// folder, and the peer never advertised it. The deletion branch reads that
+      /// recorded digest as the agreement, so the peer's surviving copy looked
+      /// newer than an agreement the two sides never had — which is how "deleted
+      /// here" turned into "adopt it back" while the holder deleted its only
+      /// copy. An entry is a claim about what the *peer* holds, so when the two
+      /// differ the peer's own advertised entry is the honest one.
       Future<void> setFromLocal() async {
-        store(
-          await dataPlane.checkpointBusinessFromLocal(item.kindWire, item.id),
+        final entry = await dataPlane.checkpointBusinessFromLocal(
+          item.kindWire,
+          item.id,
+          directoryHash: localDirectoryHashes[key],
         );
+        final advertised = peerAdvertised[key];
+        if (entry != null &&
+            advertised != null &&
+            SyncDataPlane.digestCoversDirectory(item.kindWire) &&
+            entry.digest != advertised.digest) {
+          store(advertised);
+          return;
+        }
+        store(entry);
       }
 
       /// The row travelled from here: the entry describes what crossed the wire.
       ///
       /// A payload that does not carry the row proves nothing arrived, so the
-      /// previous entry stays and the next session offers the row again.
+      /// previous entry stays and the next session offers the row again. The
+      /// same holds for the *folder* of a kind whose digest covers one: the
+      /// acknowledgement names the row, never the blob, so a peer that advertised
+      /// another digest has not reported holding this one. Recording it anyway
+      /// claims an agreement nobody made — and it is the entry the deletion
+      /// branch reads, which is how a folder that never converges turned a
+      /// deletion into an adoption.
       void setFromSent() {
         final entry = dataPlane.checkpointBusinessFromSent(
           sent: sentBusiness,
           kindWire: item.kindWire,
           id: item.id,
-          directoryHash: sentSkillHashes[item.id],
+          directoryHash: sentDirectoryHashes[key],
         );
         if (entry == null) {
+          keepPrior();
+          return;
+        }
+        final advertised = peerAdvertised[key];
+        if (advertised != null &&
+            SyncDataPlane.digestCoversDirectory(item.kindWire) &&
+            entry.digest != advertised.digest) {
           keepPrior();
           return;
         }
@@ -4277,12 +4473,23 @@ class SyncEngine implements SyncServerHandler {
             setFromSent();
           }
         case SyncConvAction.iDelete:
-          if (failedDeleteKeys.contains(key)) {
-            keepPrior();
-          } else {
-            drop();
-          }
+          // The delete ran; the agreement it rested on is not spent by running
+          // it. That entry is the only thing that still says "this row was
+          // deleted here", and dropping it is what made a later session read
+          // the peer's surviving copy as a row this device never had
+          // (`peerSends`) and adopt it back — the resurrection, whenever the
+          // peer's own delete had not landed (offline, deferred, a refused
+          // write). The conversation face keeps its `peerDeletes` entry for the
+          // same reason, but there a hello announcement can also carry the
+          // deletion; a business row has no announcement, so both arms hold it.
+          // Both manifests lacking the key is what spends it.
+          keepPrior();
         case SyncConvAction.peerDeletes:
+          // The same entry from the other side: this device deleted and the
+          // peer still holds the agreed copy. With no entry the peer's copy
+          // reads as `peerSends`, which resurrects the row here instead of
+          // leaving the peer the session it needs to apply the deletion.
+          keepPrior();
         case SyncConvAction.bothDeleted:
           drop();
       }
@@ -4484,19 +4691,11 @@ class SyncEngine implements SyncServerHandler {
   /// Puts one staged blob where its entry says it belongs, returning the bytes
   /// that landed or null when nothing was installed.
   ///
-  /// The one place the two blob kinds' *placement* lives, shared by the fetch
+  /// The one place the blob kinds' *placement* lives, shared by the fetch
   /// beat and the push route (slice 24): a file is a managed-root check plus an
   /// atomic rename, a skill directory is extracted and re-hashed before it is
   /// swapped in. A pushed blob and a pulled one must pass the same gates.
   Future<int?> _landStagedBlob(SyncBlobEntry entry, File staged) async {
-    if (entry.kind == SyncBlobEntry.kindPluginDir) {
-      final applied = await dataPlane.applyPluginBlob(
-        pluginId: entry.key,
-        dirHash: entry.contentHash,
-        zip: staged,
-      );
-      return applied ? await staged.length() : null;
-    }
     if (entry.kind == SyncBlobEntry.kindSkillDir) {
       final applied = await dataPlane.applySkillBlob(
         skillId: entry.key,
@@ -4515,15 +4714,25 @@ class SyncEngine implements SyncServerHandler {
     int landed,
     _BlobPullOutcome outcome,
   ) {
-    if (entry.kind == SyncBlobEntry.kindPluginDir) {
-      outcome.landedPluginIds.add(entry.key);
-    } else if (entry.kind == SyncBlobEntry.kindSkillDir) {
+    if (entry.kind == SyncBlobEntry.kindSkillDir) {
       outcome.landedSkillIds.add(entry.key);
     } else {
       outcome.landedByUri[entry.key] = entry.withSize(landed);
     }
     outcome.bytes += landed;
     outcome.failed.remove(entry.target);
+  }
+
+  /// One state reload after a blob beat, on either side of the session.
+  ///
+  /// A skill body that landed is invisible to the business apply: its record may
+  /// already be here (a retried fetch, a body the peer only just grew) and it
+  /// carries no content clock of its own. A plugin folder is the same situation
+  /// one plane over, and its reload happens where its files land
+  /// ([SyncFileOutcome.landedRoots]).
+  Future<void> _reloadAfterLandedBlobs(_BlobPullOutcome pulled) async {
+    if (pulled.landedSkillIds.isEmpty) return;
+    await dataPlane.reloadBusiness();
   }
 
   /// Pushes the workspace files the responder could not take for itself, over
@@ -4748,8 +4957,6 @@ class SyncEngine implements SyncServerHandler {
         }
       } else if (entry.kind == SyncBlobEntry.kindSkillDir) {
         _publishedSkillIds[entry.contentHash] = entry.key;
-      } else if (entry.kind == SyncBlobEntry.kindPluginDir) {
-        _publishedPluginIds[entry.contentHash] = entry.key;
       }
     }
   }
@@ -4829,27 +5036,13 @@ class SyncEngine implements SyncServerHandler {
       return dataPlane.skillBlobForHash(skillId: skillId, dirHash: contentHash);
     }
     // A pending retry from a previous launch. The content-addressed asset
-    // registry is the durable *claim* about what this device holds — a row the
-    // peer's own advertisement can write — not an authority on the content: it
-    // is keyed by hash, but the path it names can have been replaced since, so
-    // it is verified like every other branch.
-    final pluginId = _publishedPluginIds[contentHash];
-    if (pluginId != null) {
-      final served = await dataPlane.pluginBlobForHash(
-        pluginId: pluginId,
-        dirHash: contentHash,
-      );
-      if (served != null) return served;
-    }
-    // A pending retry from a previous launch. The content-addressed asset
     // registry is the durable authority for what this device holds.
     final registered = await dataPlane.assetFileForContentHash(contentHash);
     if (registered != null && await _isContent(registered, contentHash)) {
       return registered;
     }
     // A skill body that still hashes to the requested value.
-    final skill = await dataPlane.skillBlobForContentHash(contentHash);
-    return skill ?? dataPlane.pluginBlobForContentHash(contentHash);
+    return dataPlane.skillBlobForContentHash(contentHash);
   }
 
   /// Whether [file] really is the content [contentHash] names — the one check a
@@ -5029,22 +5222,58 @@ class SyncEngine implements SyncServerHandler {
         peerDeviceId: session.initiatorHello.deviceId,
       );
       if (landed == null) return false;
+      if (landed.kept) {
+        // Judged and refused: this device's version won the verdict of a
+        // rule-matched pair that cannot be merged as records. Nothing was
+        // written, so nothing is recorded — no checkpoint entry, no byte count,
+        // no "repaired" push. The request is still answered (the peer's version
+        // reached its judge), and the next session plans from the files as they
+        // are.
+        session.fileRequests.remove(key);
+        // Except the miss: the file *was* owed (this session asked for it) and
+        // the answer is "you already hold the newer version", so it is no longer
+        // owed. Without this, `filesMissing - repaired` kept a miss for a file
+        // the same path says is settled, and the keeper's card showed "could not
+        // be applied" while it held the winning copy.
+        session.filePushes[kind] =
+            (session.filePushes[kind] ?? const _FilePush()).plus(repaired: 1);
+        return true;
+      }
+      final written = landed.stamp;
       // The ledger half of this event is canonical for the same reason: this map
       // is merged into the checkpoint by `ledgerWithPushed`, and one file has one
       // entry there whatever either side called it.
-      session.pushedFiles
-          .putIfAbsent(kind, () => {})
-          .putIfAbsent(
-            rootId,
-            () => <String, SyncAgreedFile>{},
-          )[workspacePathKey(relPath)] = SyncAgreedFile(
-        landed,
-        requested.stamp,
-      );
+      //
+      // The pair written is `(what landed here, what the pusher advertised)` —
+      // and it is a true *snapshot* of the two disks, not an agreement: the
+      // pusher has not computed the union (it pushed because it could not fetch,
+      // slice 23, and it merges only when its own fetch beat runs). A plain
+      // replace is safe to record that way — the bytes are the pusher's own
+      // version at the stamp it named, so the pair describes a state the pusher
+      // really holds.
+      //
+      // A *merged* landing is not: the bytes here are the union, which the pusher
+      // does not have. Recording `(union, advertised)` there made the next plan
+      // read `mine == agreed.mine` and delete the union when the pusher — who
+      // never saw it — removed its own copy. So a merged push advances no entry,
+      // exactly as the direct merge arms no longer do; the next session's
+      // `mine == peers -> none` arm writes the agreement from evidence.
+      (session.pushedWriteRoots[kind] ??= <String>{}).add(rootId);
+      if (!landed.merged) {
+        session.pushedFiles
+            .putIfAbsent(kind, () => {})
+            .putIfAbsent(
+              rootId,
+              () => <String, SyncAgreedFile>{},
+            )[workspacePathKey(relPath)] = SyncAgreedFile(
+          written,
+          requested.stamp,
+        );
+      }
       session.filePushes[kind] = (session.filePushes[kind] ?? const _FilePush())
           .plus(
             files: 1,
-            bytes: landed.size,
+            bytes: written.size,
             // Every file this side pushes is one its own fetch counted missing:
             // the push is the repair, and reporting both would name the same
             // file absent and arrived.
@@ -5053,7 +5282,19 @@ class SyncEngine implements SyncServerHandler {
       // A push that lands a `peerWins` is the replacement the fetch could not
       // perform, and the card has to say so: `peerWins` promises "counted, never
       // silent", and this is the one arrival the fetch's own counter never sees.
-      if (session.fileReplacements.remove(key)) {
+      //
+      // The landing's own verdict counts the same fact from the *write*: a
+      // rule-matched path whose documents could not be merged takes the ordinary
+      // verdict, and when the incoming version wins that write replaced this
+      // device's edit. The fetch's `replacedUnlanded` set only ever named
+      // `peerWins`, so a degraded `mergeBoth` push was counted as an arrival and
+      // not as the loss it was. One event, one count: the `||` keeps a landing
+      // that is both from being counted twice.
+      final replacedByLanding =
+          !landed.merged &&
+          (landed.decided == WorkspaceFileAction.peerWins ||
+              landed.decided == WorkspaceFileAction.mergeBoth);
+      if (session.fileReplacements.remove(key) || replacedByLanding) {
         session.filePushes[kind] =
             (session.filePushes[kind] ?? const _FilePush()).plus(
               replacements: 1,
@@ -5235,8 +5476,15 @@ class SyncEngine implements SyncServerHandler {
       session.pushedBlobs++;
       session.pushedBlobBytes += landed;
       session.blobRequests.remove(requested.target);
-      if (kind == SyncBlobEntry.kindSkillDir) {
-        await _pairPushedSkill(peerDeviceId, session, key);
+      // A body that landed here arrives *after* the push beat applied — and
+      // stripped — its record, so the row has to be deployed now. Both kinds are
+      // one rule: a directory without its record is adopted by the next scan as
+      // a fresh install.
+      final pairedWire = kind == SyncBlobEntry.kindSkillDir
+          ? SyncDataPlane.skillWire
+          : null;
+      if (pairedWire != null) {
+        await _pairPushedBody(peerDeviceId, session, pairedWire, key);
       }
       return true;
     } on SyncAdmissionLost {
@@ -5254,30 +5502,34 @@ class SyncEngine implements SyncServerHandler {
     }
   }
 
-  /// Deploys the record of a skill whose body just arrived by push.
+  /// Deploys the record of a skill body that just arrived by push.
   ///
-  /// The push beat strips the record of every skill whose body it could not
-  /// verify, and a pushed body lands *after* that apply — so without this the
-  /// session would end with a directory and no row. That is not a harmless
-  /// intermediate state: `SkillsService`'s rescan adopts a row-less directory as
-  /// a fresh record stamped *now*, which then beats the peer's record in the
-  /// next merge and silently replaces the user's skill settings with defaults.
+  /// The push beat strips the record of every body it could not verify, and a
+  /// pushed body lands *after* that apply — so without this the session ends
+  /// with a directory and no row. That is not a harmless intermediate state: the
+  /// next `catalog.scan()` / `SkillsService` rescan adopts a row-less directory
+  /// as a fresh record stamped *now*, with `enabled` from the scan's default,
+  /// which then beats the peer's record in the next merge and silently replaces
+  /// the user's settings. (A plugin folder no longer arrives as a body: its
+  /// files ride the file plane and its row is applied with the push.)
   ///
-  /// Only this skill's rows travel through [SyncDataPlane.applyBusiness] — the
+  /// Only this body's rows travel through [SyncDataPlane.applyBusiness] — the
   /// rest of the push was applied beats ago — and the row joins
   /// [receivedBusiness], which is what the fetch beat's checkpoint advance reads.
-  /// So this is also what makes the skill usable in *this* session rather than
-  /// the next one.
-  Future<void> _pairPushedSkill(
+  /// So this is also what makes the skill or plugin usable in *this* session
+  /// rather than the next one, and the apply is what reloads the providers, so a
+  /// page that is open sees the folder it just received.
+  Future<void> _pairPushedBody(
     String peerDeviceId,
     _ResponderSession session,
-    String skillId,
+    String kindWire,
+    String id,
   ) async {
     final rows = [
       for (final row
-          in session.pushedBusiness.entities[SyncDataPlane.skillWire] ??
+          in session.pushedBusiness.entities[kindWire] ??
               const <Map<String, dynamic>>[])
-        if (row['id'] == skillId) row,
+        if (row['id'] == id) row,
     ];
     if (rows.isEmpty) {
       // The body arrived without its record in the push: the next session's
@@ -5285,7 +5537,7 @@ class SyncEngine implements SyncServerHandler {
       return;
     }
     final outcome = await dataPlane.applyBusiness(
-      SyncBusinessPayload(entities: {SyncDataPlane.skillWire: rows}),
+      SyncBusinessPayload(entities: {kindWire: rows}),
       myDeviceId: identity.deviceId,
       peerDeviceId: peerDeviceId,
       skipKeys: session.businessSkipKeys,
@@ -5294,7 +5546,7 @@ class SyncEngine implements SyncServerHandler {
       // A restore holds the write fence: the record is not ours to write yet,
       // and claiming it in the checkpoint would read as "the peer has it".
       debugPrint(
-        'sync blob: the record of the pushed skill $skillId was deferred',
+        'sync blob: the record of the pushed $kindWire $id was deferred',
       );
       return;
     }
@@ -5302,18 +5554,17 @@ class SyncEngine implements SyncServerHandler {
       for (final entry in session.receivedBusiness.entities.entries)
         entry.key: List<Map<String, dynamic>>.of(entry.value),
     };
-    entities[SyncDataPlane.skillWire] = [
-      ...?entities[SyncDataPlane.skillWire],
-      ...rows,
-    ];
+    entities[kindWire] = [...?entities[kindWire], ...rows];
     session.receivedBusiness = SyncBusinessPayload(
       entities: entities,
       preferences: session.receivedBusiness.preferences,
     );
-    // The body is here and its record is applied, so the content plan's verdict
-    // for this skill is settled: keeping it deferred would keep the skill
-    // baseline (and the record) one session behind for no reason.
-    session.deferredSkills.remove(skillId);
+    if (kindWire == SyncDataPlane.skillWire) {
+      // The body is here and its record is applied, so the content plan's
+      // verdict for this skill is settled: keeping it deferred would keep the
+      // skill baseline (and the record) one session behind for no reason.
+      session.deferredSkills.remove(id);
+    }
   }
 
   /// One batch's file table for [kind]. The switch is here so a second kind is
@@ -5324,6 +5575,7 @@ class SyncEngine implements SyncServerHandler {
   ) => switch (kind) {
     SyncFileRootKind.workspace => batch.workspaceFiles,
     SyncFileRootKind.sessionOutputs => batch.sessionFiles,
+    SyncFileRootKind.pluginFolder => batch.pluginFiles,
   };
 
   /// One kind's ledger out of a checkpoint, for the session that is planning
@@ -5334,6 +5586,7 @@ class SyncEngine implements SyncServerHandler {
   ) => switch (kind) {
     SyncFileRootKind.workspace => checkpoint.workspaceFiles,
     SyncFileRootKind.sessionOutputs => checkpoint.sessionFiles,
+    SyncFileRootKind.pluginFolder => checkpoint.pluginFiles,
   };
 
   /// The acknowledgement's asks as this session's request set, keyed by the
@@ -5404,6 +5657,7 @@ class SyncEngine implements SyncServerHandler {
     Map<SyncFileRootKind, SyncFileOutcome> files = const {},
     Map<SyncFileRootKind, _FilePush> pushes = const {},
     int workspaceFoldersKept = 0,
+    int removedPluginRows = 0,
     Map<SyncFileRootKind, int> workspacesDroppedByCap = const {},
     int blobsPushed = 0,
     int blobBytesPushed = 0,
@@ -5459,6 +5713,37 @@ class SyncEngine implements SyncServerHandler {
     // could not land and this device asked for instead.
     final workspaceReplaced =
         (workspace?.filesReplaced ?? 0) + workspacePush.replacements;
+    // Plugin folders, counted like the other two kinds: protocol 15 reported
+    // these as blobs, and protocol 16 moved them onto the file plane, so
+    // without a line here a session that installed a plugin read as "nothing
+    // moved". A merge is *not* folded into a replacement count — it keeps both
+    // sides' content — and a plugin *replacement* is the degraded case (a
+    // `union` rule whose documents cannot be merged), which is a real loss and
+    // is named as one.
+    final pluginFolders = files[SyncFileRootKind.pluginFolder];
+    final pluginPush =
+        pushes[SyncFileRootKind.pluginFolder] ?? const _FilePush();
+    final pluginFiles = (pluginFolders?.filesLanded ?? 0) + pluginPush.files;
+    final pluginBytes = (pluginFolders?.bytesLanded ?? 0) + pluginPush.bytes;
+    final pluginFilesRemoved = pluginFolders?.filesRemoved ?? 0;
+    final pluginFilesMerged = pluginFolders?.filesMerged ?? 0;
+    final pluginFilesReplaced =
+        (pluginFolders?.filesReplaced ?? 0) + pluginPush.replacements;
+    final pluginFilesMissing = max(
+      0,
+      (pluginFolders?.filesMissing ?? 0) - pluginPush.repaired,
+    );
+    // A whole-plugin uninstall removes the row and the code, and the folder's
+    // files are not the file plane's business any more (the uninstalling side
+    // stops advertising the root), so the row count is the only movement there
+    // is. `data/` is deliberately kept on this side: the deletion contract
+    // preserves it, and the bin has an entry for the code.
+    final pluginsRemoved = removedPluginRows;
+    // Push failures per kind: a file this device could not deliver is owed to
+    // the peer, and a session that "succeeded" while it was still owed must be
+    // able to say so.
+    final pluginPushFailed = pluginPush.failed;
+    final sessionPushFailed = sessionPush.failed;
     // "Shared no content for this session", both reasons in one number: the
     // switch/caps the plan recorded, plus the shared roots the advertised tables
     // had to drop to stay inside their own cap. The second is the reason nobody
@@ -5467,6 +5752,47 @@ class SyncEngine implements SyncServerHandler {
     final workspacesOmitted =
         (workspace?.rootsOmitted ?? 0) +
         (workspacesDroppedByCap[SyncFileRootKind.workspace] ?? 0);
+    final workspacesOmittedReason = workspace == null
+        ? null
+        : _rootsOmittedReason(
+            switchedOff: workspace.rootsSwitchedOff,
+            overCap: workspace.rootsOverCap,
+            unreadable: workspace.rootsUnreadable,
+            droppedByCap:
+                workspacesDroppedByCap[SyncFileRootKind.workspace] ?? 0,
+          );
+    // The plugin face's own omission count, on the same terms: a root that is
+    // not shared plans nothing, so it moves nothing and would read as "up to
+    // date" — the summary line alone is not a place the user can see.
+    final pluginRootsOmitted =
+        (pluginFolders?.rootsOmitted ?? 0) +
+        (workspacesDroppedByCap[SyncFileRootKind.pluginFolder] ?? 0);
+    final pluginRootsOmittedReason = pluginFolders == null
+        ? null
+        : _rootsOmittedReason(
+            switchedOff: pluginFolders.rootsSwitchedOff,
+            overCap: pluginFolders.rootsOverCap,
+            unreadable: pluginFolders.rootsUnreadable,
+            droppedByCap:
+                workspacesDroppedByCap[SyncFileRootKind.pluginFolder] ?? 0,
+          );
+    // The third kind, on the same terms. It has no per-root switch
+    // (`SessionOutputFileRootSource.disabledIds` is empty), so only the caps and
+    // an unreadable folder can leave its roots out — which is exactly why the
+    // omission has to be counted here: a conversation whose outputs exceed the
+    // file cap is a user-visible fact with no switch to explain it.
+    final sessionRootsOmitted =
+        (sessionOutputs?.rootsOmitted ?? 0) +
+        (workspacesDroppedByCap[SyncFileRootKind.sessionOutputs] ?? 0);
+    final sessionRootsOmittedReason = sessionOutputs == null
+        ? null
+        : _rootsOmittedReason(
+            switchedOff: sessionOutputs.rootsSwitchedOff,
+            overCap: sessionOutputs.rootsOverCap,
+            unreadable: sessionOutputs.rootsUnreadable,
+            droppedByCap:
+                workspacesDroppedByCap[SyncFileRootKind.sessionOutputs] ?? 0,
+          );
     // The same three numbers for the conversation-outputs face, counted the same
     // way: what this device moved, what it still owes, and what it pushed.
     final sessionFiles = (sessionOutputs?.filesLanded ?? 0) + sessionPush.files;
@@ -5497,11 +5823,29 @@ class SyncEngine implements SyncServerHandler {
       if ((workspace?.filesRemoved ?? 0) > 0)
         'workspace files removed ${workspace!.filesRemoved}',
       if (workspaceReplaced > 0) 'workspace files replaced $workspaceReplaced',
+      if (pluginFiles > 0) 'plugin files $pluginFiles ($pluginBytes B)',
+      if (pluginFilesRemoved > 0) 'plugin files removed $pluginFilesRemoved',
+      if (pluginFilesMerged > 0) 'plugin files merged $pluginFilesMerged',
+      if (pluginFilesReplaced > 0) 'plugin files replaced $pluginFilesReplaced',
+      if (pluginFilesMissing > 0) 'plugin files missing $pluginFilesMissing',
+      if (pluginsRemoved > 0) 'plugins removed $pluginsRemoved',
       // Gated on what is left after the repair, not on the raw miss count: a miss
       // a push repaired is not a miss, and "workspace files missing 0" is what
       // the raw gate printed for the one case the fallback exists for.
       if (workspaceMissing > 0) 'workspace files missing $workspaceMissing',
-      if (workspacesOmitted > 0) 'workspaces omitted $workspacesOmitted',
+      // One line per kind that left roots behind, with the reason — every kind,
+      // not only workspaces: a plugin folder whose walk was truncated (a `.git`
+      // directory alone can do it) used to sync nothing and say nothing.
+      for (final entry in files.entries)
+        if (omittedRootsSummary(
+              kind: entry.key.wire,
+              switchedOff: entry.value.rootsSwitchedOff,
+              overCap: entry.value.rootsOverCap,
+              unreadable: entry.value.rootsUnreadable,
+              droppedByTableCap: workspacesDroppedByCap[entry.key] ?? 0,
+            )
+            case final line?)
+          line,
       if (sessionFiles > 0)
         'session files $sessionFiles'
             ' (${(sessionOutputs?.bytesLanded ?? 0) + sessionPush.bytes} B)',
@@ -5513,6 +5857,8 @@ class SyncEngine implements SyncServerHandler {
       if ((workspacePush.failed) > 0)
         'workspace pushes failed ${workspacePush.failed}',
       if (blobsPushFailed > 0) 'blob pushes failed $blobsPushFailed',
+      if (pluginPushFailed > 0) 'plugin pushes failed $pluginPushFailed',
+      if (sessionPushFailed > 0) 'session pushes failed $sessionPushFailed',
       if (deferred > 0) 'deferred $deferred',
       if (appliedBusiness?.deferred == true) 'business deferred',
       if (entityRowsLost > 0) 'lost $entityRowsLost entity rows',
@@ -5551,13 +5897,53 @@ class SyncEngine implements SyncServerHandler {
       workspaceFilesMissing: workspaceMissing,
       workspaceFoldersKept: workspaceFoldersKept,
       workspacesOmitted: workspacesOmitted,
+      workspacesOmittedReason: workspacesOmittedReason,
+      pluginsRemoved: pluginsRemoved,
+      pluginPushFailed: pluginPushFailed,
+      sessionPushFailed: sessionPushFailed,
+      pluginRootsOmitted: pluginRootsOmitted,
+      pluginRootsOmittedReason: pluginRootsOmittedReason,
+      sessionRootsOmitted: sessionRootsOmitted,
+      sessionRootsOmittedReason: sessionRootsOmittedReason,
       sessionFiles: sessionFiles,
       sessionFilesMissing: sessionFilesMissing,
       sessionFilesPushed: sessionFilesPushed,
+      pluginFiles: pluginFiles,
+      pluginBytes: pluginBytes,
+      pluginFilesRemoved: pluginFilesRemoved,
+      pluginFilesMerged: pluginFilesMerged,
+      pluginFilesReplaced: pluginFilesReplaced,
+      pluginFilesMissing: pluginFilesMissing,
       workspacePushFailed: workspacePush.failed,
       blobsPushFailed: blobsPushFailed,
       clockSkewMs: clockSkewMs,
     );
+  }
+
+  /// Why one kind's roots shared nothing, as the one reason a row can name —
+  /// null when every root took part.
+  ///
+  /// The counters are per-reason, and more than one can be non-zero at once; the
+  /// row then says "several reasons" rather than inventing a dominant one. A
+  /// root over the file cap and a root over the table cap are the same sentence
+  /// to a user only when the cap is named, so they stay distinct.
+  static SyncRootsOmittedReason? _rootsOmittedReason({
+    required int switchedOff,
+    required int overCap,
+    required int unreadable,
+    required int droppedByCap,
+  }) {
+    final reasons = <SyncRootsOmittedReason>[
+      if (overCap > 0) SyncRootsOmittedReason.overCap,
+      if (droppedByCap > 0) SyncRootsOmittedReason.tableCap,
+      if (unreadable > 0) SyncRootsOmittedReason.unreadable,
+      if (switchedOff > 0) SyncRootsOmittedReason.switchedOff,
+    ];
+    return switch (reasons.length) {
+      0 => null,
+      1 => reasons.single,
+      _ => SyncRootsOmittedReason.several,
+    };
   }
 
   /// Signed clock divergence against a peer, in milliseconds, or null when
@@ -6275,8 +6661,20 @@ class _ResponderSession extends _ProgressOwner {
   /// Files the initiator pushed and this device landed, by kind then root then
   /// path, with both sides' stamps. Merged into the ledger at the fetch beat,
   /// which is the one place this side writes it.
+  ///
+  /// A *merged* push advances nothing here: the bytes are the union, which the
+  /// pusher does not hold, so the pair would describe a state it never reached
+  /// (see `_receivePutFile`). [pushedWriteRoots] is what remembers that a write
+  /// happened.
   final Map<SyncFileRootKind, Map<String, Map<String, SyncAgreedFile>>>
   pushedFiles = {};
+
+  /// Roots a pushed file was actually written into, merged landings included.
+  ///
+  /// Separate from [pushedFiles] because the ledger half is skipped for a merge
+  /// while the *reload* is still owed: an open plugin page must see the bytes
+  /// that arrived whether or not the landing was allowed to claim them.
+  final Map<SyncFileRootKind, Set<String>> pushedWriteRoots = {};
 
   /// What those pushes moved, for the report — counted separately from the fetch
   /// half so the log can tell the two directions apart.
@@ -6294,12 +6692,10 @@ class _ResponderSession extends _ProgressOwner {
 class _BlobPullOutcome {
   final Map<String, SyncBlobEntry> landedByUri = {};
   final Set<String> landedSkillIds = {};
-  final Set<String> landedPluginIds = {};
   final Map<String, SyncBlobEntry> failed = {};
   int bytes = 0;
 
-  int get landedCount =>
-      landedByUri.length + landedSkillIds.length + landedPluginIds.length;
+  int get landedCount => landedByUri.length + landedSkillIds.length;
 
   /// Folds one push beat's pull into the session's.
   ///
@@ -6310,7 +6706,6 @@ class _BlobPullOutcome {
   void absorb(_BlobPullOutcome other) {
     landedByUri.addAll(other.landedByUri);
     landedSkillIds.addAll(other.landedSkillIds);
-    landedPluginIds.addAll(other.landedPluginIds);
     // What landed on any page stops being owed, however it failed earlier:
     // the union alone would leave it pending for ever.
     final landed = <String>{

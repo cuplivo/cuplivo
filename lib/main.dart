@@ -248,6 +248,15 @@ void _wireSyncReloaders(BuildContext ctx) {
     reloader.register(
       () => ctx.read<WorkspaceProvider>().reloadAfterExternalChange(),
     );
+    // A plugin is a record *and* a folder: a row a peer deleted has to leave
+    // the list, and a folder it replaced is code a page may already be running.
+    // The folders a session actually installed are named, so exactly those
+    // pages are dropped and a folder this device's own tools wrote keeps its
+    // "edited — reload" choice.
+    reloader.registerLandedFolders(
+      (folders) =>
+          ctx.read<PluginProvider>().reloadAfterExternalChange(folders),
+    );
     // Group chats are entity rows too, and their list is cached and parsed the
     // same way: a peer's new group would otherwise be invisible until relaunch.
     reloader.register(
@@ -1332,6 +1341,17 @@ class MyApp extends StatelessWidget {
                 } else {
                   await store.upsert(kind, id, row);
                 }
+              },
+              // The row as it is stored, so a refresh that finds the same
+              // plugin does not rewrite it: the row's digest is the agreement a
+              // peer's checkpoint holds, and a re-stamp on every launch made
+              // that agreement look like an edit forever.
+              readSyncRow: (id) async {
+                final entity = await databaseLease.extensionEntityStore.get(
+                  BusinessEntityKind.plugin.extensionKind!,
+                  id,
+                );
+                return entity?.payload;
               },
               // A replaced or removed folder is staged here, so an update or an
               // uninstall is one bin entry away from being undone.

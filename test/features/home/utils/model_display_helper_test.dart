@@ -406,4 +406,34 @@ void main() {
       expect(resolved.providerKey, 'DirectorProvider');
     });
   });
+
+  test('the model display helper carries the logical key group', () async {
+    await settings.setProviderConfig(
+      'Relay',
+      ProviderConfig(
+        id: 'Relay',
+        enabled: true,
+        name: 'Relay',
+        apiKey: '',
+        baseUrl: 'https://example.test',
+        multiKeyEnabled: true,
+        keyGroups: const [ApiKeyGroup(id: 'sale', name: 'Economy')],
+        modelOverrides: const {
+          'writer#2': {
+            'name': 'Writer',
+            'apiModelId': 'writer',
+            'keyGroupId': 'sale',
+          },
+        },
+      ),
+    );
+    final cfg = settings.getProviderConfig('Relay');
+    expect(modelDisplayName(settings, 'Relay', 'writer#2'), 'Writer | Economy');
+    expect(
+      modelDisplayNameWithGroup(cfg, 'writer#2', 'Spec name'),
+      'Spec name | Economy',
+      reason: 'a caller with its own base label still gets the group suffix',
+    );
+    expect(modelDisplayNameWithGroup(cfg, 'writer', 'Writer'), 'Writer');
+  });
 }

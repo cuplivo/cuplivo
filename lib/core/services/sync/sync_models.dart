@@ -154,7 +154,15 @@ import 'workspace_path_key.dart';
 /// still while both reports claimed success, and its own `pluginHashes` would be
 /// ignored here. Both ends move together, so this is refused at hello like every
 /// other shape change.
-const int kSyncProtocolVersion = 16;
+///
+/// v17: routed models and key groups (Cuplivo on Kelivo v1.3.11). A provider
+/// row now carries `balanceMode` and `keyGroups`; a model spec override carries
+/// `apiProtocol` and `keyGroupId`, and `ModelPricing` gained a time `schedule`.
+/// These live in the synced `providers` row family, so a v16 peer would decode
+/// the row without them and write its own copy back on a later edit, silently
+/// dropping the other device's routing. Both ends move together: the hello
+/// handler refuses a v16 peer instead of half-speaking to it.
+const int kSyncProtocolVersion = 17;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons

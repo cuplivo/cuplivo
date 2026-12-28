@@ -4839,6 +4839,39 @@ void main() {
       'enabled': true,
       'apiKey': 'sk-acme',
       'models': <String>['acme-1'],
+      // The v1.3.11 routing fields that made protocol 17 necessary. They live
+      // in the synced provider row, so a protocol-16 peer would drop them.
+      'balanceMode': 'custom',
+      'keyGroups': <Object?>[
+        <String, Object?>{
+          'id': 'g1',
+          'name': 'Group one',
+          'enabled': true,
+          'priceRate': 1.25,
+        },
+      ],
+      'modelOverrides': <String, Object?>{
+        'acme-1': <String, Object?>{
+          'apiProtocol': 'anthropic',
+          'keyGroupId': 'g1',
+          'pricing': <String, Object?>{
+            'input': 1.0,
+            'output': 2.0,
+            'schedule': <String, Object?>{
+              'enabled': true,
+              'zone': 'Asia/Shanghai',
+              'periods': <Object?>[
+                <String, Object?>{
+                  'start': 0,
+                  'end': 480,
+                  'weekdays': <int>[1, 2, 3, 4, 5],
+                  'factor': 0.5,
+                },
+              ],
+            },
+          },
+        },
+      },
     };
 
     Future<Map<String, String>> providerRows(_Side side) async => {
@@ -4949,6 +4982,21 @@ void main() {
       var report = await a.engine.syncWithPeer(await a.peer(b));
       expect(report.success, isTrue, reason: report.summary);
       expect(payloadOf(await providerRows(b), 'Acme')['apiKey'], 'sk-acme');
+      final routed = payloadOf(await providerRows(b), 'Acme');
+      expect(routed['balanceMode'], 'custom');
+      expect(
+        (routed['keyGroups'] as List).single,
+        containsPair('id', 'g1'),
+        reason: 'provider key groups travel with their provider row',
+      );
+      final override =
+          (routed['modelOverrides'] as Map)['acme-1'] as Map<String, dynamic>;
+      expect(override['apiProtocol'], 'anthropic');
+      expect(override['keyGroupId'], 'g1');
+      final schedule =
+          (override['pricing'] as Map)['schedule'] as Map<String, dynamic>;
+      expect(schedule['zone'], 'Asia/Shanghai');
+      expect((schedule['periods'] as List).single, containsPair('factor', 0.5));
 
       // The receiver learned it is user content because the sender offered it,
       // which is what keeps it offered from this device from now on.
@@ -6071,13 +6119,14 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
 
-      // The shipped predecessor, not a made-up number: a 15 build speaks the
-      // same rows but carries plugin folders as zip blobs instead of a file
-      // root kind, so each side would silently never move the other's plugin
-      // files while both cards claimed success.
+      // The shipped predecessor, not a made-up number: a 16 build speaks the
+      // file plane but its provider rows carry none of the v1.3.11 routing
+      // fields (`balanceMode`, `keyGroups`, `apiProtocol`, `keyGroupId`, pricing
+      // `schedule`), so each side would silently drop the other's routing while
+      // both cards claimed success.
       final predecessor = await a.engine.handleHello(
         b.identity.deviceId,
-        b.hello(protocolVersion: 15),
+        b.hello(protocolVersion: 16),
         admission: a.gate(),
       );
       expect(predecessor, isA<SyncHelloRefusal>());

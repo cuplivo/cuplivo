@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/shared/markdown/markdown_with_code_highlight.dart';
-import 'package:Kelivo/shared/markdown/markdown_image_sources.dart';
-import 'package:Kelivo/shared/markdown/citation_syntax.dart';
-import 'package:Kelivo/shared/widgets/app_selection_area.dart';
+import 'package:Cuplivo/shared/markdown/markdown_with_code_highlight.dart';
+import 'package:Cuplivo/shared/markdown/markdown_image_sources.dart';
+import 'package:Cuplivo/shared/markdown/citation_syntax.dart';
+import 'package:Cuplivo/shared/widgets/app_selection_area.dart';
 import 'package:markstream/markstream.dart';
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/link.dart';
@@ -343,7 +343,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(launcher.launched, [url]);
   });
-  testWidgets('workspace links stay inside Kelivo in text and table cells', (
+  testWidgets('workspace links stay inside Cuplivo in text and table cells', (
     tester,
   ) async {
     final previous = UrlLauncherPlatform.instance, launcher = _Launcher();

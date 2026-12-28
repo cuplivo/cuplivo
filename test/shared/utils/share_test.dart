@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:Kelivo/shared/utils/share.dart';
+import 'package:Cuplivo/shared/utils/share.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,7 +87,7 @@ void main() {
       expect(requests[1]['title'], '报告 1.pdf');
       expect(requests[1]['paths'], [r'\\server\Shared Work\文件\报告 1.pdf']);
       expect(requests[1]['mimeTypes'], ['application/pdf']);
-      expect(requests[2]['title'], 'Kelivo');
+      expect(requests[2]['title'], 'Cuplivo');
       expect(requests[2]['text'], 'https://example.com/image');
       expect(requests[2]['paths'], isEmpty);
       expect(requests[2]['mimeTypes'], isEmpty);

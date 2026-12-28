@@ -82,9 +82,7 @@ class _CardContentState extends State<_CardContent> {
         LucideIcons.circleArrowUp,
         l.appUpdateNew(version),
         external
-            ? u.platform.target == UpdateTarget.appStore
-                  ? l.appUpdateStoreHint
-                  : l.appUpdateReleaseHint
+            ? l.appUpdateReleaseHint
             : '${l.appUpdateCurrent(u.currentVersion)} · ${updateSize(u.total)}',
         external ? l.appUpdateView : l.appUpdateUpdate,
         external ? details : u.download,

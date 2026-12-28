@@ -9,8 +9,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/ios_tile_button.dart';
-import 'package:Kelivo/theme/app_font_weights.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_font_weights.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 String encodeProviderConfig(ProviderConfig cfg) {
   if (cfg.isOAuth) {

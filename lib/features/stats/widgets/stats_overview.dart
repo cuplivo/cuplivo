@@ -19,7 +19,7 @@ import 'stats_rank_card.dart';
 import 'stats_section_card.dart';
 import 'stats_segmented.dart';
 import 'stats_trend_card.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// The statistics overview. One column on a phone, paired cards when wide.
 class StatsOverview extends StatelessWidget {

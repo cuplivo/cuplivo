@@ -11,7 +11,7 @@ import '../../core/models/model_spec.dart';
 import '../../core/utils/token_format.dart';
 import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
-import 'package:Kelivo/theme/app_font_weights.dart';
+import 'package:Cuplivo/theme/app_font_weights.dart';
 
 /// Show the reference inputs the configured media adapter actually supports.
 ModelSpec mediaCapsuleModel(ProviderConfig provider, ModelSpec model) {

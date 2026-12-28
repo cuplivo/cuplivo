@@ -62,7 +62,7 @@ class SubagentBudget {
         : visible;
     return [
       if (text.isNotEmpty) text,
-      '[Kelivo: incomplete subtask. $requests model requests, $_results tool results. '
+      '[Cuplivo: incomplete subtask. $requests model requests, $_results tool results. '
           'Activity is not proof of success.]',
       if (_recent.isNotEmpty) 'Recent tools: ${_recent.join(', ')}',
     ].join('\n');
@@ -96,10 +96,10 @@ class SubagentBudget {
 
     final toolsLeft = remaining - 1;
     final note = closing
-        ? '[Kelivo: last request for this subtask. Tools are disabled. '
+        ? '[Cuplivo: last request for this subtask. Tools are disabled. '
               'Return your best answer now, including concrete findings, sources or artifact paths, '
               'what is unverified, and what remains to do. Do not claim unfinished work is complete.]'
-        : '[Kelivo: $toolsLeft more tool-enabled ${toolsLeft == 1 ? 'request' : 'requests'}, including this one, '
+        : '[Cuplivo: $toolsLeft more tool-enabled ${toolsLeft == 1 ? 'request' : 'requests'}, including this one, '
               'then a final text-only request. Finish the deliverable now, including any file writes. '
               'Avoid starting new investigations.]';
     final key = body.containsKey('contents')

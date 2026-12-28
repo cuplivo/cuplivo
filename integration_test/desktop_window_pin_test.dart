@@ -1,7 +1,7 @@
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/desktop/desktop_window_controller.dart';
-import 'package:Kelivo/desktop/widgets/window_pin_button.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/desktop/desktop_window_controller.dart';
+import 'package:Cuplivo/desktop/widgets/window_pin_button.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

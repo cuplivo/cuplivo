@@ -11,7 +11,7 @@ import 'stats_cost_card.dart';
 import 'stats_labels.dart';
 import 'stats_section_card.dart';
 import 'stats_segmented.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:Cuplivo/theme/app_semantic_colors.dart';
 
 /// Usage over the range, one stacked bar per day (or month).
 class StatsTrendCard extends StatelessWidget {

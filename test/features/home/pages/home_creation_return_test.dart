@@ -1,9 +1,9 @@
-import 'package:Kelivo/desktop/hotkeys/chat_action_bus.dart';
-import 'package:Kelivo/features/home/pages/home_mobile_layout.dart';
-import 'package:Kelivo/features/home/pages/home_page.dart';
-import 'package:Kelivo/features/home/widgets/message_list_view.dart';
-import 'package:Kelivo/features/home/widgets/side_drawer.dart';
-import 'package:Kelivo/features/media/pages/media_creation_page.dart';
+import 'package:Cuplivo/desktop/hotkeys/chat_action_bus.dart';
+import 'package:Cuplivo/features/home/pages/home_mobile_layout.dart';
+import 'package:Cuplivo/features/home/pages/home_page.dart';
+import 'package:Cuplivo/features/home/widgets/message_list_view.dart';
+import 'package:Cuplivo/features/home/widgets/side_drawer.dart';
+import 'package:Cuplivo/features/media/pages/media_creation_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/core/database/schema_migrations.dart';
-import 'package:Kelivo/core/services/backup/backup_task_progress.dart';
-import 'package:Kelivo/core/services/backup/restore_startup_gate.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/animated_progress_bar.dart';
-import 'package:Kelivo/shared/widgets/restore_progress_screen.dart';
-import 'package:Kelivo/shared/widgets/startup_progress_screen.dart';
+import 'package:Cuplivo/core/database/schema_migrations.dart';
+import 'package:Cuplivo/core/services/backup/backup_task_progress.dart';
+import 'package:Cuplivo/core/services/backup/restore_startup_gate.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/animated_progress_bar.dart';
+import 'package:Cuplivo/shared/widgets/restore_progress_screen.dart';
+import 'package:Cuplivo/shared/widgets/startup_progress_screen.dart';
 
 void main() {
   testWidgets('database upgrade shows its stages and total elapsed time', (

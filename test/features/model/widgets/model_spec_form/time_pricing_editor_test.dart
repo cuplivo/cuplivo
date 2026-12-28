@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/models/time_pricing.dart';
-import 'package:Kelivo/desktop/model_spec_edit_dialog.dart';
-import 'package:Kelivo/features/model/widgets/model_spec_form/limits_pricing_section.dart';
-import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
-import 'package:Kelivo/features/model/widgets/model_spec_form/time_pricing_forms.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/models/time_pricing.dart';
+import 'package:Cuplivo/desktop/model_spec_edit_dialog.dart';
+import 'package:Cuplivo/features/model/widgets/model_spec_form/limits_pricing_section.dart';
+import 'package:Cuplivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
+import 'package:Cuplivo/features/model/widgets/model_spec_form/time_pricing_forms.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 
 import '../../../../support/business_test_harness.dart';
 

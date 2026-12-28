@@ -2,12 +2,13 @@ import "support/business_test_harness.dart";
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:Kelivo/core/database/business_preferences.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/utils/sandbox_path_resolver.dart';
+import 'package:Cuplivo/core/database/business_preferences.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 
 const _fixtureFontPath = 'test/fixtures/fonts/JetBrainsMono-Regular.ttf';
 
@@ -78,7 +79,11 @@ void main() {
           isTrue,
         );
         final saved = harness.preferences.getString(key)!;
-        expect(saved, startsWith('${tempDir.path}/fonts/'));
+        final savedFile = File(saved);
+        expect(
+          p.equals(p.dirname(savedFile.path), p.join(tempDir.path, 'fonts')),
+          isTrue,
+        );
         expect(
           await File('$saved.license.txt').readAsString(),
           'Terminal license',
@@ -145,8 +150,12 @@ void main() {
       final prefs = harness.preferences;
       final storedPath = prefs.getString('display_app_font_local_path_v1');
       expect(storedPath, isNotNull);
-      expect(storedPath, startsWith('${tempDir.path}/fonts/'));
-      expect(await File(storedPath!).exists(), isTrue);
+      final storedFile = File(storedPath!);
+      expect(
+        p.equals(p.dirname(storedFile.path), p.join(tempDir.path, 'fonts')),
+        isTrue,
+      );
+      expect(await storedFile.exists(), isTrue);
       expect(storedPath, isNot(sourceFile.path));
       expect(prefs.getString('display_app_font_local_alias_v1'), isNotEmpty);
     });

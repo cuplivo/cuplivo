@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:Kelivo/icons/lucide_adapter.dart';
+import 'package:Cuplivo/icons/lucide_adapter.dart';
 
 enum FilePreviewKind { image, markdown, html, csv, code, binary }
 

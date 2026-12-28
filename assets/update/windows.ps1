@@ -9,7 +9,7 @@ if ($Mode -eq 'extract') {
   } catch [IO.InvalidDataException] {
     exit 2 # Invalid package; the app can discard it before attempting a restart.
   }
-  if (!(Test-Path -LiteralPath (Join-Path $Stage 'new\kelivo.exe') -PathType Leaf)) { exit 2 }
+  if (!(Test-Path -LiteralPath (Join-Path $Stage 'new\cuplivo.exe') -PathType Leaf)) { exit 2 }
   exit 0
 }
 $committed = $false

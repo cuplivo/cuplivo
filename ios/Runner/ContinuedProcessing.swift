@@ -77,7 +77,7 @@ final class ContinuedProcessing {
   }
 
   func sync(_ tasks: [BackgroundGenerationTask], batches: [String] = [],
-            tasksLabel: String, working: String = "Kelivo", success: Bool) {
+            tasksLabel: String, working: String = "Cuplivo", success: Bool) {
     // A stopped turn may still be saving its last checkpoint when a new one
     // starts. Never attach it to the new card, even on overlapping snapshots.
     if !stopping.isEmpty {
@@ -100,7 +100,7 @@ final class ContinuedProcessing {
     }
     let changed = members != next
     members = next
-    let newTitle = count > 1 ? "\(count) \(tasksLabel)" : first?.title ?? "Kelivo"
+    let newTitle = count > 1 ? "\(count) \(tasksLabel)" : first?.title ?? "Cuplivo"
     let newSubtitle = first?.detail ?? working
     if title != newTitle || subtitle != newSubtitle {
       title = newTitle

@@ -1,8 +1,8 @@
-import 'package:Kelivo/core/services/media/media_request.dart';
-import 'package:Kelivo/features/media/widgets/creation_advanced_options.dart';
-import 'package:Kelivo/features/media/widgets/creation_ratio_grid.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/sliding_segmented_tabs.dart';
+import 'package:Cuplivo/core/services/media/media_request.dart';
+import 'package:Cuplivo/features/media/widgets/creation_advanced_options.dart';
+import 'package:Cuplivo/features/media/widgets/creation_ratio_grid.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/widgets/sliding_segmented_tabs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';

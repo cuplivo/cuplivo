@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/core/models/context_price_tier.dart';
-import 'package:Kelivo/core/models/model_spec.dart';
-import 'package:Kelivo/core/models/token_usage.dart';
-import 'package:Kelivo/core/models/time_pricing.dart';
-import 'package:Kelivo/core/utils/model_cost.dart';
-import 'package:Kelivo/features/chat/models/message_token_usage.dart';
+import 'package:Cuplivo/core/models/context_price_tier.dart';
+import 'package:Cuplivo/core/models/model_spec.dart';
+import 'package:Cuplivo/core/models/token_usage.dart';
+import 'package:Cuplivo/core/models/time_pricing.dart';
+import 'package:Cuplivo/core/utils/model_cost.dart';
+import 'package:Cuplivo/features/chat/models/message_token_usage.dart';
 
 void main() {
   final work = {1, 2, 3, 4, 5};

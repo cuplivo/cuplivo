@@ -3,19 +3,19 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:Kelivo/core/models/api_keys.dart';
-import 'package:Kelivo/core/providers/model_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/api/chat_api_helpers.dart';
-import 'package:Kelivo/core/services/api/chat_api_service.dart';
-import 'package:Kelivo/core/services/api/builtin_tools.dart';
-import 'package:Kelivo/core/services/api_key_manager.dart';
-import 'package:Kelivo/core/services/provider_key_testing.dart';
+import 'package:Cuplivo/core/models/api_keys.dart';
+import 'package:Cuplivo/core/providers/model_provider.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/api/chat_api_helpers.dart';
+import 'package:Cuplivo/core/services/api/chat_api_service.dart';
+import 'package:Cuplivo/core/services/api/builtin_tools.dart';
+import 'package:Cuplivo/core/services/api_key_manager.dart';
+import 'package:Cuplivo/core/services/provider_key_testing.dart';
 import '../../support/business_test_harness.dart';
-import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
-import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
-import 'package:Kelivo/core/services/model_spec/provider_model_catalog.dart';
-import 'package:Kelivo/features/provider/widgets/model_protocol.dart';
+import 'package:Cuplivo/core/services/model_spec/model_list_metadata_cache.dart';
+import 'package:Cuplivo/core/services/model_spec/model_spec_resolver.dart';
+import 'package:Cuplivo/core/services/model_spec/provider_model_catalog.dart';
+import 'package:Cuplivo/features/provider/widgets/model_protocol.dart';
 
 ProviderConfig _relay({String id = 'relay', String? url}) => ProviderConfig(
   id: id,

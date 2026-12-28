@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'package:Kelivo/features/chat/utils/export_image_processor.dart';
-import 'package:Kelivo/features/chat/widgets/image_preview_sheet.dart';
-import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/features/chat/utils/export_image_processor.dart';
+import 'package:Cuplivo/features/chat/widgets/image_preview_sheet.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

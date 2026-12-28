@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:chinese_codec/chinese_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Kelivo/core/services/backup/backup_zip_directory.dart';
+import 'package:Cuplivo/core/services/backup/backup_zip_directory.dart';
 
 // Use a byte-preserving filename codec to put several encodings in one ZIP.
 ArchiveFile _member(List<int> name) =>

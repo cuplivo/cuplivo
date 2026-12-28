@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:Kelivo/core/services/update/update_installer.dart';
+import 'package:Cuplivo/core/services/update/update_installer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -108,7 +108,7 @@ function Start-Process {
           wrapper.path,
           script.path,
           '${parent.pid}',
-          r'E:\Applications\Kelivo Test\kelivo.exe',
+          r'E:\Applications\Cuplivo Test\cuplivo.exe',
           package.path,
           stage.path,
           failure.path,

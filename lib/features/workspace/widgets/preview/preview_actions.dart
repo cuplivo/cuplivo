@@ -8,12 +8,12 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/utils/save_file_picker.dart';
-import 'package:Kelivo/shared/utils/share.dart';
-import 'package:Kelivo/shared/widgets/snackbar.dart';
-import 'package:Kelivo/utils/platform_utils.dart';
-import 'package:Kelivo/utils/windows_explorer.dart';
+import 'package:Cuplivo/l10n/app_localizations.dart';
+import 'package:Cuplivo/shared/utils/save_file_picker.dart';
+import 'package:Cuplivo/shared/utils/share.dart';
+import 'package:Cuplivo/shared/widgets/snackbar.dart';
+import 'package:Cuplivo/utils/platform_utils.dart';
+import 'package:Cuplivo/utils/windows_explorer.dart';
 
 bool get canRevealPreviewFileInFileManager =>
     !kIsWeb && PlatformUtils.isDesktopTarget;

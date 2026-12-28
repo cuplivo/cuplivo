@@ -7,7 +7,7 @@ import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_semantic_colors.dart';
 
-const updateDetailsRouteName = 'kelivo-update-details';
+const updateDetailsRouteName = 'cuplivo-update-details';
 const updateDetailsIconSize = 52.0;
 
 Future<void> openInstalledReleaseLink(

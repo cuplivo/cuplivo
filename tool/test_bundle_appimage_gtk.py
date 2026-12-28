@@ -81,7 +81,7 @@ class BundleGtkTest(unittest.TestCase):
 
         relocated = self.root / "relocated mounted AppDir"
         shutil.move(self.app_dir, relocated)
-        hook = relocated / "apprun-hooks/kelivo-gtk-immodules.sh"
+        hook = relocated / "apprun-hooks/cuplivo-gtk-immodules.sh"
         for backend in (None, "wayland", "x11"):
             with self.subTest(backend=backend):
                 env = {**self.env, "APPDIR": str(relocated), "GTK_IM_MODULE": "ibus"}
@@ -133,7 +133,7 @@ class BundleGtkTest(unittest.TestCase):
         )
         result = self.bundle()
         self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.app_dir / "apprun-hooks/kelivo-gtk-immodules.sh").exists())
+        self.assertFalse((self.app_dir / "apprun-hooks/cuplivo-gtk-immodules.sh").exists())
 
     def test_finds_ubuntu_query_tool_outside_path(self):
         tool = self.bin_dir / "gtk-query-immodules-3.0"

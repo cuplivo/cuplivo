@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:Kelivo/core/services/model_catalog/media_price_catalog.dart';
+import 'package:Cuplivo/core/services/model_catalog/media_price_catalog.dart';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,10 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
-import 'package:Kelivo/core/services/model_catalog/model_catalog_service.dart';
-import 'package:Kelivo/core/services/model_catalog/model_catalog_trim.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/model_catalog/catalog_entry.dart';
+import 'package:Cuplivo/core/services/model_catalog/model_catalog_service.dart';
+import 'package:Cuplivo/core/services/model_catalog/model_catalog_trim.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:Kelivo/core/services/media/adapters/openai_videos.dart';
-import 'package:Kelivo/core/services/media/media_request.dart';
+import 'package:Cuplivo/core/services/media/adapters/openai_videos.dart';
+import 'package:Cuplivo/core/services/media/media_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

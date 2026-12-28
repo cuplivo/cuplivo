@@ -3,22 +3,22 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-import 'package:Kelivo/core/database/app_database.dart';
-import 'package:Kelivo/core/database/chat_database_repository.dart';
-import 'package:Kelivo/core/database/usage_ledger_repository.dart';
-import 'package:Kelivo/core/models/chat_message.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/features/chat/models/message_token_usage.dart';
-import 'package:Kelivo/features/home/controllers/stream_controller.dart';
-import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/database/usage_ledger_repository.dart';
+import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/features/chat/models/message_token_usage.dart';
+import 'package:Cuplivo/features/home/controllers/stream_controller.dart';
+import 'package:Cuplivo/core/services/api/stream/stream_chunk.dart';
 import '../../support/business_test_harness.dart';
-import 'package:Kelivo/core/models/conversation.dart';
-import 'package:Kelivo/core/models/token_usage.dart';
-import 'package:Kelivo/core/models/time_pricing.dart';
-import 'package:Kelivo/core/models/media_creation.dart';
-import 'package:Kelivo/core/models/media_pricing.dart';
-import 'package:Kelivo/core/models/usage_event.dart';
-import 'package:Kelivo/core/utils/model_cost.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/models/token_usage.dart';
+import 'package:Cuplivo/core/models/time_pricing.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
+import 'package:Cuplivo/core/models/media_pricing.dart';
+import 'package:Cuplivo/core/models/usage_event.dart';
+import 'package:Cuplivo/core/utils/model_cost.dart';
 
 void main() {
   late Directory root;

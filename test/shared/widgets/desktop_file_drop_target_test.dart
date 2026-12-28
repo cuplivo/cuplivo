@@ -1,4 +1,4 @@
-import 'package:Kelivo/shared/widgets/desktop_file_drop_target.dart';
+import 'package:Cuplivo/shared/widgets/desktop_file_drop_target.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

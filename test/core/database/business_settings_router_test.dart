@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:Kelivo/core/database/business_data.dart';
-import 'package:Kelivo/core/database/business_settings_router.dart';
-import 'package:Kelivo/core/models/assistant_memory.dart';
+import 'package:Cuplivo/core/database/business_data.dart';
+import 'package:Cuplivo/core/database/business_settings_router.dart';
+import 'package:Cuplivo/core/models/assistant_memory.dart';
 
 Map<String, Object?> _completeEntityRowIds({
   String? sourceKey,
@@ -127,7 +127,7 @@ void main() {
           'pinned_models_v1': jsonEncode(['first/model-a']),
           'plugin_future_key_v1': <String>['one', 'two'],
           'flutter_log_enabled_v1': true,
-          'kelivo_update_skipped': '1.3.6',
+          'cuplivo_update_skipped': '1.3.6',
           BusinessKeyRegistry.archiveRetentionKey: 30,
           BusinessKeyRegistry.desktopShowWindowPinButtonKey: true,
           'ollama_model_metadata_v1': '{"local-model":{}}',
@@ -153,7 +153,7 @@ void main() {
         expect(exported['pinned_models_v1'], <String>['first/model-a']);
         expect(exported['plugin_future_key_v1'], <String>['one', 'two']);
         expect(exported['flutter_log_enabled_v1'], isNull);
-        expect(exported, isNot(contains('kelivo_update_skipped')));
+        expect(exported, isNot(contains('cuplivo_update_skipped')));
         expect(
           exported,
           isNot(contains(BusinessKeyRegistry.archiveRetentionKey)),

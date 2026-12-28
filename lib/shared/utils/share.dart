@@ -53,7 +53,7 @@ Future<ShareResult> sharePlainText(
     ShareParams(
       text: text,
       files: _isWindows ? const [] : null,
-      title: _isWindows ? subject ?? 'Kelivo' : null,
+      title: _isWindows ? subject ?? 'Cuplivo' : null,
       subject: subject,
       sharePositionOrigin: sharePositionOrigin,
     ),

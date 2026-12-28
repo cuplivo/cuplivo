@@ -6,14 +6,14 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
-import 'package:Kelivo/core/database/app_database.dart';
-import 'package:Kelivo/core/database/chat_database_repository.dart';
-import 'package:Kelivo/core/models/chat_message.dart';
-import 'package:Kelivo/core/models/conversation.dart';
-import 'package:Kelivo/core/services/backup/backup_file_digest.dart';
-import 'package:Kelivo/core/services/backup/backup_settings_validator.dart';
-import 'package:Kelivo/core/services/backup/legacy_chat_json.dart';
-import 'package:Kelivo/core/services/backup/legacy_chat_records.dart';
+import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/services/backup/backup_file_digest.dart';
+import 'package:Cuplivo/core/services/backup/backup_settings_validator.dart';
+import 'package:Cuplivo/core/services/backup/legacy_chat_json.dart';
+import 'package:Cuplivo/core/services/backup/legacy_chat_records.dart';
 
 void main() {
   late Directory dir;

@@ -1,5 +1,5 @@
-import 'package:Kelivo/shared/text_input/desktop_ime_connection.dart';
-import 'package:Kelivo/shared/widgets/long_message_editor.dart';
+import 'package:Cuplivo/shared/text_input/desktop_ime_connection.dart';
+import 'package:Cuplivo/shared/widgets/long_message_editor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

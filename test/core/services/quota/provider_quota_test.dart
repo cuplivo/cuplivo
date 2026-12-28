@@ -1,17 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Kelivo/core/models/api_keys.dart';
-import 'package:Kelivo/core/models/chat_message.dart';
-import 'package:Kelivo/core/models/message_part.dart';
-import 'package:Kelivo/core/models/provider_usage.dart';
-import 'package:Kelivo/core/services/network/provider_http_exception.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/api/chat_api_helpers.dart';
-import 'package:Kelivo/core/services/provider_balance_service.dart';
-import 'package:Kelivo/core/services/quota/exhaustion.dart';
-import 'package:Kelivo/core/services/quota/query.dart';
-import 'package:Kelivo/core/services/quota/relay.dart';
+import 'package:Cuplivo/core/models/api_keys.dart';
+import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/message_part.dart';
+import 'package:Cuplivo/core/models/provider_usage.dart';
+import 'package:Cuplivo/core/services/network/provider_http_exception.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/api/chat_api_helpers.dart';
+import 'package:Cuplivo/core/services/provider_balance_service.dart';
+import 'package:Cuplivo/core/services/quota/exhaustion.dart';
+import 'package:Cuplivo/core/services/quota/query.dart';
+import 'package:Cuplivo/core/services/quota/relay.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

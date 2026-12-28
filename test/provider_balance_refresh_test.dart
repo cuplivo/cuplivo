@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:Kelivo/core/models/provider_usage.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/services/provider_balance_refresh.dart';
-import 'package:Kelivo/core/services/provider_balance_service.dart';
+import 'package:Cuplivo/core/models/provider_usage.dart';
+import 'package:Cuplivo/core/providers/settings_provider.dart';
+import 'package:Cuplivo/core/services/provider_balance_refresh.dart';
+import 'package:Cuplivo/core/services/provider_balance_service.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

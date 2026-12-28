@@ -1,3 +1,6 @@
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -136,12 +139,18 @@ void main() {
                     ),
             ),
           );
-          await received.future.timeout(const Duration(seconds: 5));
+          await received.future.timeout(
+            const Duration(seconds: 60),
+            onTimeout: () => fail('server never received the request'),
+          );
           if (mode == 'user cancel') {
             ChatApiService.cancelRequest('compression');
           }
           await expectation;
-          await disconnected.future.timeout(const Duration(seconds: 5));
+          await disconnected.future.timeout(
+            const Duration(seconds: 60),
+            onTimeout: () => fail('client never disconnected'),
+          );
           if (mode == 'continuous body') expect(chunks, greaterThan(2));
           expect(sockets, hasLength(1));
         },

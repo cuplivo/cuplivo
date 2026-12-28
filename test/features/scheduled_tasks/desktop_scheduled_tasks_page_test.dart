@@ -493,7 +493,11 @@ void main() {
             inset: const EdgeInsets.only(left: 60, top: 80),
           );
           final entry = find.text('Scheduled tasks');
-          await tester.ensureVisible(entry);
+          await tester.scrollUntilVisible(
+            entry,
+            120,
+            scrollable: find.byType(Scrollable).first,
+          );
           await tap(tester, entry);
           final more = find.byWidgetPredicate(
             (widget) =>
@@ -534,7 +538,11 @@ void main() {
     (tester) async {
       await pumpApp(tester, menu: true);
       final tasks = find.text('Scheduled tasks');
-      await tester.ensureVisible(tasks);
+      await tester.scrollUntilVisible(
+        tasks,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tap(tester, tasks);
       await tap(tester, find.byKey(const ValueKey('scheduled-tasks-action')));
       final editor = tester.state(find.byType(ScheduledTaskEditorPage));
@@ -573,7 +581,11 @@ void main() {
     try {
       await pumpApp(tester, menu: true);
       final entry = find.text('Scheduled tasks');
-      await tester.ensureVisible(entry);
+      await tester.scrollUntilVisible(
+        entry,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tap(tester, entry);
       await tester.pumpAndSettle();
       expect(find.byType(DesktopScheduledTasksPane), findsOneWidget);

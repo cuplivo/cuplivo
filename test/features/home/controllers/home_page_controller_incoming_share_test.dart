@@ -354,7 +354,10 @@ void main() {
     expect(state.text.text, 'inspect this');
     expect(state.media.files, input.documents);
     expect(state.controller.messages, isEmpty);
-    await tester.pump(const Duration(seconds: 5));
+    // The toast was shown inside runAsync, so its auto-dismiss timer is real.
+    // Cancel it in the body while its animation host still exists; a fake-time
+    // pump alone leaves the real timer for a later test's scheduler.
+    AppSnackBarManager().dismissAll();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
     service.dispose();

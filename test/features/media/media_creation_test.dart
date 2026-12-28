@@ -54,6 +54,7 @@ import 'package:provider/provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../support/business_test_harness.dart';
+import '../../support/temp_directory_cleanup.dart';
 
 const _model = 'gpt-image-2';
 final _provider = ProviderConfig(
@@ -2768,7 +2769,18 @@ void main() {
       }
       await tester.pumpAndSettle();
       await tester.tap(item);
-      await tester.pumpAndSettle();
+      // The preview's route never reaches `pumpAndSettle`'s quiet state, and the
+      // file it renders is real IO the fake clock cannot advance.
+      for (
+        var i = 0;
+        i < 60 && find.byType(InteractiveViewer).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.byType(InteractiveViewer), findsOneWidget);
       final more = find.byWidgetPredicate(
         (w) =>
@@ -2776,6 +2788,12 @@ void main() {
             w.tooltip ==
                 AppLocalizations.of(host)!.chatMessageWidgetMoreTooltip,
       );
+      for (var i = 0; i < 60 && more.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(more));
       await tester.pumpAndSettle();
@@ -3322,7 +3340,12 @@ void main() {
             final folder = await Directory.systemTemp.createTemp(
               'creation-layout',
             );
-            addTearDown(() => folder.delete(recursive: true));
+            addTearDown(
+              () => deleteDirectoryWhenReleased(
+                folder,
+                keepLockedLeftovers: true,
+              ),
+            );
             final file = await File(
               '${folder.path}/result.png',
             ).writeAsBytes(image.encodePng(image.Image(width: 16, height: 9)));
@@ -3528,7 +3551,7 @@ void main() {
           await runner.shutdown();
           runner.dispose();
           await harness.close();
-          await folder.delete(recursive: true);
+          await deleteDirectoryWhenReleased(folder, keepLockedLeftovers: true);
         });
         await tester.pumpWidget(
           MultiProvider(
@@ -4003,7 +4026,7 @@ Future<MediaCreationController> _pumpCreationGallery(
     await runner.shutdown();
     runner.dispose();
     await harness.close();
-    await folder.delete(recursive: true);
+    await deleteDirectoryWhenReleased(folder, keepLockedLeftovers: true);
   });
   await tester.pumpWidget(
     MultiProvider(

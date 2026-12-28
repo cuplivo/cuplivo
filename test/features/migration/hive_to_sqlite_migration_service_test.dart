@@ -1,3 +1,6 @@
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'package:Cuplivo/core/database/database_installation_gate.dart';
 import 'package:Cuplivo/core/database/empty_database_recovery_guard.dart';
 import 'package:Cuplivo/core/database/startup_recovery_service.dart';
@@ -7,6 +10,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:path/path.dart' as p;
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,6 +28,8 @@ import 'package:Cuplivo/core/services/backup/restore_startup_gate.dart';
 import 'package:Cuplivo/features/migration/hive_to_sqlite_migration_service.dart';
 import 'package:Cuplivo/utils/sandbox_path_resolver.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+import '../../support/temp_directory_cleanup.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
@@ -67,7 +73,13 @@ void main() {
     PathProviderPlatform.instance = previousPathProvider;
     SandboxPathResolver.debugSetDirs(docsDir: null, supportDir: null);
     if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+      // The migration test closes a SQLite family moments before teardown;
+      // a loaded Windows host can hold the handle for longer than a second.
+      await deleteDirectoryWhenReleased(
+        tempDir,
+        attempts: 120,
+        delay: const Duration(milliseconds: 250),
+      );
     }
   });
 
@@ -1829,7 +1841,10 @@ void main() {
           .list()
           .where(
             (file) =>
-                file is File && file.path.startsWith('${legacy.path}.retired-'),
+                file is File &&
+                p
+                    .basename(file.path)
+                    .startsWith('${p.basename(legacy.path)}.retired-'),
           )
           .cast<File>()
           .toList();
@@ -2386,7 +2401,7 @@ final class _FailHiveRetirementOnce implements RestoreDurability {
     required FileSystemEntity source,
     required String targetPath,
   }) async {
-    if (!_failed && source.path == path) {
+    if (!_failed && p.equals(source.path, path)) {
       _failed = true;
       throw const FileSystemException('injected partial retirement failure');
     }

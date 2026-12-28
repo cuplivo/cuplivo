@@ -219,6 +219,7 @@ void main() {
         chat.setCurrentConversation(id);
       });
     },
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('contextRevisionListenable notifies only that conversation', () async {

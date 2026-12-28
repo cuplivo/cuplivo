@@ -1,6 +1,7 @@
 package com.cuplivo.cuplivo.workspace
 
 import android.os.Looper
+import com.cuplivo.cuplivo.PosixHost
 import io.flutter.plugin.common.EventChannel
 import org.junit.Assert.*
 import org.junit.Rule
@@ -23,6 +24,7 @@ class ExecShutdownTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test fun hostLauncherPreservesArgumentsWithoutEvaluatingThem() {
+        PosixHost.assumeShell()
         val argument = "spaces ' \" \$HOME \$(exit 9);\nnext"
         val process = ProcessBuilder(workspaceExecArgv(listOf("/usr/bin/printf", "%s", argument), "/bin/sh")).start()
         assertEquals(argument, process.inputStream.bufferedReader().readText())
@@ -31,6 +33,7 @@ class ExecShutdownTest {
     }
 
     @Test fun hostLauncherExecKeepsTheTrackedPid() {
+        PosixHost.assumeShell()
         val process = ProcessBuilder(workspaceExecArgv(listOf("/bin/sh", "-c", "printf '%s' \"\$\$\""), "/bin/sh")).start()
         assertEquals(processPid(process), process.inputStream.bufferedReader().readText().toLong())
         assertTrue(process.waitFor(5, TimeUnit.SECONDS))
@@ -38,6 +41,7 @@ class ExecShutdownTest {
     }
 
     @Test fun failedStopStillReportsTimeoutAndRemainsTrackedForCleanup() {
+        PosixHost.assumeShell()
         val events = WorkspaceEvents()
         val exit = AtomicReference<Map<*, *>>()
         events.onListen(null, object : EventChannel.EventSink {

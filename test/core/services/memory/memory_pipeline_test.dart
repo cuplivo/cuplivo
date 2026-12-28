@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../support/temp_directory_cleanup.dart';
+
 class _LoopbackHttpOverrides extends HttpOverrides {}
 
 class _CountingTextRepository extends ChatDatabaseRepository {
@@ -150,7 +152,8 @@ void main() {
     await chatService.close();
     await database.close();
     if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+      // A pending memory retry can still hold the chat database reader.
+      await deleteDirectoryWhenReleased(tempDir, keepLockedLeftovers: true);
     }
   });
 

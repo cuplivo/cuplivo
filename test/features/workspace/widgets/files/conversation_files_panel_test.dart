@@ -367,7 +367,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(FileBrowser.itemKey('note.md')));
     await tester.pump();
-    expect(previews, [(p.join(root, 'note.md'), 'workspace')]);
+    expect(previews.map((e) => (p.canonicalize(e.$1), e.$2)), [
+      (p.canonicalize(p.join(root, 'note.md')), 'workspace'),
+    ]);
     expect(resolver.calls, isEmpty);
     previews.clear();
     await tester.tap(find.byKey(FileBrowser.itemKey('page.HTML')));

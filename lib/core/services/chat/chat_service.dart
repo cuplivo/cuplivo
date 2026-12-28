@@ -1420,10 +1420,14 @@ class ChatService extends ChangeNotifier {
   Future<void> Function(String? id, {Set<String>? messages, String? group})?
   beforeRemovingSubtask;
 
-  /// Called once a conversation has actually been deleted, with its id.
+  /// Called once for a conversation that has actually been deleted, and again
+  /// for each of its deleted subtasks, with their ids.
   ///
-  /// The plugin layer owns WebViews that were showing that conversation's pages;
+  /// The plugin layer owns WebViews that were showing a conversation's pages;
   /// nothing of it can be shown again, so it releases them here (round A11k).
+  /// Every persisted deletion path — the recycle bin, archive purge and the
+  /// batch deletes — funnels through [_deletePersistedConversation], so the
+  /// announcement is made there exactly once per removed conversation.
   void Function(String conversationId)? onConversationRemoved;
 
   Map<String, List<String>>? _subagentsByParent;
@@ -2645,9 +2649,6 @@ class ChatService extends ChangeNotifier {
         await _deletePersistedConversation(id);
     if (!deleted) return;
 
-    // The conversation cannot be opened again, so nothing of it can be shown:
-    // the plugin layer releases the pages it owned here (round A11k).
-    onConversationRemoved?.call(id);
     _queueAssetMaintenance();
     notifyListeners();
   }
@@ -2703,7 +2704,7 @@ class ChatService extends ChangeNotifier {
 
     await beforeRemovingSubtask?.call(id);
     final children =
-        archive?.childIds ?? subtasksFor(id).map((child) => child.id);
+        archive?.childIds ?? [for (final child in subtasksFor(id)) child.id];
     await _repo.deleteConversation(
       id,
       archive: archive,
@@ -2714,6 +2715,14 @@ class ChatService extends ChangeNotifier {
       _forgetDeletedConversation(child);
     }
     _forgetDeletedConversation(id);
+    // The conversation and its subtasks cannot be opened again, so nothing of
+    // them can be shown: the plugin layer releases the pages they owned
+    // (round A11k). This is the one choke point every persisted deletion —
+    // normal delete, recycle bin, archive purge, batch delete — passes through.
+    for (final child in children) {
+      onConversationRemoved?.call(child);
+    }
+    onConversationRemoved?.call(id);
     if (bump) _bumpConversationListRevision();
     return true;
   }

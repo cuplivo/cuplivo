@@ -12,6 +12,7 @@ extension SidebarEntryLabels on SidebarEntry {
     SidebarEntry.favorites => l10n.messageFavoritesTitle,
     SidebarEntry.translate => l10n.desktopNavTranslateTooltip,
     SidebarEntry.storage => l10n.desktopNavStorageTooltip,
+    SidebarEntry.markdownImage => l10n.markdownExportTitle,
   };
 
   IconData get icon => switch (this) {
@@ -21,6 +22,7 @@ extension SidebarEntryLabels on SidebarEntry {
     SidebarEntry.favorites => LucideIcons.star,
     SidebarEntry.translate => Lucide.Languages,
     SidebarEntry.storage => Lucide.Folder,
+    SidebarEntry.markdownImage => Lucide.Image,
   };
 }
 

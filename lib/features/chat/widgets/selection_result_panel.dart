@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/translation_language.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/haptics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../desktop/desktop_glass_popover.dart';
@@ -19,17 +20,36 @@ import 'translation_language_button.dart';
 import '../controllers/selection_translation_controller.dart';
 import 'quote_chip.dart' show selectionUsesDesktop;
 
+/// A message's translation target: the configured translation override, or the
+/// model the conversation is already using.
+SelectionTranslationTarget selectionTranslationForMessage(
+  BuildContext context,
+  ChatMessage message,
+) => selectionTranslationTarget(
+  context,
+  conversationId: message.conversationId,
+  messageId: message.id,
+);
+
+/// A document's translation target: the same chain, but the conversation is
+/// whatever is open behind the tool, and may be absent.
+SelectionTranslationTarget selectionTranslationForDocument(
+  BuildContext context,
+) => selectionTranslationTarget(
+  context,
+  conversationId: context.read<ChatService>().currentConversationId,
+);
+
 Future<void> showSelectionTranslationPanel(
   BuildContext context, {
-  required ChatMessage message,
   required String text,
   required Rect anchor,
+  required SelectionTranslationTarget target,
 }) async {
   final settings = context.read<SettingsProvider>();
-  final controller = SelectionTranslationController.forMessage(
+  final controller = SelectionTranslationController.forTarget(
     context,
-    conversationId: message.conversationId,
-    messageId: message.id,
+    target: target,
     text: text,
   );
   final initial = initialTranslationLanguage(context);

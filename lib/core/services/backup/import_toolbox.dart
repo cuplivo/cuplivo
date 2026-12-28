@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import 'backup_archive_naming.dart';
+
 const importToolboxUrl = 'https://kelivo.psycheas.top/tools/import';
 const importToolboxSources = {
   'chatgpt',
@@ -24,8 +26,15 @@ const importToolboxSources = {
 /// File pickers may stage a local copy under a different name.
 Future<bool> isToolboxChatImport(File file, {String? fileName}) async {
   final name = p.basename(fileName ?? file.path).toLowerCase();
-  if (name.startsWith('kelivo-import-')) return true;
-  if (name.startsWith('kelivo_backup_') ||
+  // A toolbox import is the merge-only path, whatever brand the download tool
+  // stamps on it. A backup — in either brand's underscore or hyphen spelling —
+  // is a full backup, which retains overwrite even when every assistant in it
+  // was imported by the toolbox.
+  if (name.startsWith('kelivo-import-') || name.startsWith('cuplivo-import-')) {
+    return true;
+  }
+  if (BackupArchiveNaming.isReadable(name) ||
+      name.startsWith('cuplivo-backup-') ||
       name.startsWith('kelivo-backup-') ||
       name.endsWith('.kbackup')) {
     return false;

@@ -22,7 +22,7 @@ Four version numbers describe four different promises, and each one is enforced 
 | Database schema | `currentSchemaVersion` 9, `publishedSchemaVersions` `{1,2,3,5,6,7,8,9}` | `lib/core/database/app_database.dart` | nothing on this line: the number is **upstream's** and the fork owns no DDL — see "Upstream policy". The fork rides the next Kelivo bump |
 | Backup archive | `current` 4, `minimumReadable` 4; a Kelivo-targeted export is written as 3 | `lib/core/services/backup/backup_archive_format.dart` | a reader and a writer that disagree reject this build's own archive |
 | Sync protocol | `kSyncProtocolVersion` 16 | `lib/core/services/sync/sync_models.dart` | the hello handler refuses any other value (`sync_engine.dart:2359`), so both ends move or nothing syncs — and a pair from the LAN era has to pair again, because its record has no tailcat address |
-| Kelivo vocabulary | schema 9, archive format 3 (`v1_3_10`) | `lib/core/models/backup_target.dart` | a release that cannot read a Kelivo archive is a shipped regression |
+| Kelivo vocabulary | schema 9, archive format 3 (`v1_3_11`) | `lib/core/models/backup_target.dart` | a release that cannot read a Kelivo archive is a shipped regression |
 
 **A backup written for a Kelivo reader is format 3, not `current` (4).** Keeping 3 restorable is what
 lets an archive this build writes for a Kelivo user be read back by the build that produced it;

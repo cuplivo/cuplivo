@@ -140,7 +140,7 @@ final class KelivoVocabulary {
 
   /// Kelivo v1.3.8 (`885be3b2e`): the release this build was based on at that
   /// pin, now frozen as history. It was the current floor until the baseline
-  /// moved to [v1_3_10].
+  /// moved to [v1_3_10] and then [v1_3_11].
   ///
   /// Read from that tag's own tree, as the class doc describes, rather than
   /// derived from [v1_3_2]. Three axes moved and two did not:
@@ -211,8 +211,8 @@ final class KelivoVocabulary {
     },
   );
 
-  /// Kelivo v1.3.10 (`04979dbdf`), the release this build is based on: the
-  /// current floor of the Kelivo target.
+  /// Kelivo v1.3.10 (`04979dbdf`), frozen as history: the floor of the Kelivo
+  /// target until the baseline moved to [v1_3_11].
   ///
   /// Read from that tag's own tree, as the class doc describes, rather than
   /// derived from [v1_3_8]. The vocabulary stayed the same: fifteen entity keys,
@@ -221,6 +221,71 @@ final class KelivoVocabulary {
   /// with it.
   static const v1_3_10 = KelivoVocabulary._(
     release: '1.3.10',
+    archiveFormatVersion: 3,
+    schemaVersion: 9,
+    entitySourceKeys: {
+      'assistants_v1',
+      'provider_configs_v1',
+      'provider_groups_v1',
+      'mcp_servers_v1',
+      'world_books_v1',
+      'assistant_memories_v1',
+      'quick_phrases_v1',
+      'search_services_v1',
+      'tts_services_v1',
+      'instruction_injections_v1',
+      'assistant_tags_v1',
+      'memory_entries_v1',
+      'workspaces_v1',
+      'skills_v1',
+      'user_profile_fields_v1',
+    },
+    categories: {
+      'chats',
+      'files',
+      'creations',
+      'assistants',
+      'providers',
+      'mcp',
+      'environmentVariables',
+      'skills',
+      'worldBooks',
+      'memories',
+      'quickPhrases',
+      'instructions',
+      'workspaces',
+      'searchServices',
+      'speechServices',
+      'settings',
+    },
+    manifestRootKeys: {
+      'format',
+      'formatVersion',
+      'payloadKind',
+      'createdAtUtc',
+      'appVersion',
+      'includeChats',
+      'includeFiles',
+      'assetRoots',
+      'database',
+      'entries',
+      'scope',
+      'secretsIncluded',
+      'businessEntityRowIds',
+      'minimumReadableFormatVersion',
+    },
+  );
+
+  /// Kelivo v1.3.11 (`3ef8fec56`), the release this build is based on: the
+  /// current floor of the Kelivo target.
+  ///
+  /// Read from that tag's own tree, as the class doc describes. The vocabulary
+  /// did not move from [v1_3_10]: fifteen entity keys, sixteen categories
+  /// (including `creations`), fourteen manifest root keys, archive format 3
+  /// and schema 9. It is a separate constant because a pin names a release
+  /// once and is never edited in place.
+  static const v1_3_11 = KelivoVocabulary._(
+    release: '1.3.11',
     archiveFormatVersion: 3,
     schemaVersion: 9,
     entitySourceKeys: {
@@ -288,14 +353,14 @@ enum BackupTarget {
   cuplivo(null),
 
   /// The Kelivo line: written for the release this build is based on,
-  /// [KelivoVocabulary.v1_3_10].
+  /// [KelivoVocabulary.v1_3_11].
   ///
   /// The pin moves with the baseline, because the target stamps every archive
   /// with the schema this build writes and a floor release has to be able to
-  /// open that schema. v1.3.10 is the release that shares it; the frozen
-  /// [v1_3_8] and [v1_3_2] entries stay beside it as history, since a constant
-  /// that named a release once must keep meaning it.
-  kelivo(KelivoVocabulary.v1_3_10);
+  /// open that schema. v1.3.11 is the release that shares it; the frozen
+  /// [v1_3_10], [v1_3_8] and [v1_3_2] entries stay beside it as history, since
+  /// a constant that named a release once must keep meaning it.
+  kelivo(KelivoVocabulary.v1_3_11);
 
   const BackupTarget(this.vocabulary);
 

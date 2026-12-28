@@ -1,11 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/backup_portability.dart';
 import 'package:Cuplivo/core/database/business_data.dart';
 import 'package:Cuplivo/core/database/generation_sync.dart';
 import 'package:Cuplivo/core/database/kelivo_vocabulary.dart';
-import 'package:Cuplivo/core/models/backup_target.dart';
-import 'package:Cuplivo/core/models/backup_scope.dart';
+import 'package:Cuplivo/core/models/backup.dart';
+import 'package:Cuplivo/core/services/backup/backup_archive_format.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 
 /// Holds the reverse-import contract still true.
 ///
@@ -19,7 +24,8 @@ import 'package:Cuplivo/core/models/backup_scope.dart';
 /// which readers the archive is for. These tests make that decision unavoidable:
 /// a new kind fails here until someone writes down what happens to it.
 void main() {
-  final pinned = KelivoVocabulary.v1_3_10;
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  final pinned = KelivoVocabulary.v1_3_11;
 
   test('every business kind is readable by the pinned release or dispositioned', () {
     final unreadable = unreadableEntitySourceKeys(BackupTarget.kelivo);
@@ -87,14 +93,14 @@ void main() {
         },
         reason:
             'Update KelivoVocabulary with a new frozen constant for a newer '
-            'Kelivo release rather than editing v1_3_10 in place, and move the '
+            'Kelivo release rather than editing a pin in place, and move the '
             'label floor with it.',
       );
     },
   );
 
-  test('the v1.3.10 pin carries the expected vocabulary shape', () {
-    expect(pinned.release, '1.3.10');
+  test('the v1.3.11 pin carries the expected vocabulary shape', () {
+    expect(pinned.release, '1.3.11');
     expect(pinned.schemaVersion, 9);
     expect(pinned.archiveFormatVersion, 3);
     expect(pinned.entitySourceKeys, hasLength(15));
@@ -104,7 +110,13 @@ void main() {
     expect(AppDatabase.publishedSchemaVersions, {1, 2, 3, 5, 6, 7, 8, 9});
   });
 
-  test('v1.3.8 stays frozen beside the current pin', () {
+  test('v1.3.10 and v1.3.8 stay frozen beside the current pin', () {
+    expect(KelivoVocabulary.v1_3_10.release, '1.3.10');
+    expect(KelivoVocabulary.v1_3_10.schemaVersion, 9);
+    expect(KelivoVocabulary.v1_3_10.archiveFormatVersion, 3);
+    expect(KelivoVocabulary.v1_3_10.entitySourceKeys, hasLength(15));
+    expect(KelivoVocabulary.v1_3_10.categories, hasLength(16));
+    expect(KelivoVocabulary.v1_3_10.manifestRootKeys, hasLength(14));
     expect(KelivoVocabulary.v1_3_8.release, '1.3.8');
     expect(KelivoVocabulary.v1_3_8.schemaVersion, 8);
     expect(KelivoVocabulary.v1_3_8.archiveFormatVersion, 3);
@@ -114,26 +126,32 @@ void main() {
   });
 
   test('a pinned release reads no format this build cannot write', () {
-    // The pinned vocabularies are the Kelivo floor, which writes archive format
-    // 3. A release *ahead* of us would have the export stamp an archive with a
+    // Rule 17 has the next person pin a vocabulary per Kelivo release. A
+    // release *ahead* of us would have the export stamp an archive with a
     // format this build cannot produce and declare a readability floor for a
     // format it has never parsed — and the forward-compatibility path would
     // then accept that archive as one of its own.
     for (final target in BackupTarget.values) {
       final vocabulary = target.vocabulary;
       if (vocabulary == null) continue;
-      expect(vocabulary.archiveFormatVersion, 3);
+      expect(
+        vocabulary.archiveFormatVersion,
+        lessThanOrEqualTo(BackupArchiveFormat.current),
+        reason:
+            '${target.name} declares archive format '
+            '${vocabulary.archiveFormatVersion}, which this build cannot write.',
+      );
     }
   });
 
   test('this build writes no schema the floor release cannot open', () {
-    // The one axis the pin did not carry in the first design. The Kelivo target
-    // stamps every archive with the schema this build writes, so the day that
-    // number moves past what the floor release opens, the label
-    // "${pinned.release}+" becomes false for every archive the target writes,
-    // not just the ones with new content. The failure is the decision point:
-    // keep writing the pinned schema, move the floor (and the label, which is
-    // derived from it), or retire the target.
+    // The one axis the pin did not carry. The Kelivo target stamps every
+    // archive with the schema this build writes, so the day that number moves
+    // past what the floor release opens, the label "${pinned.release}+" becomes
+    // false — for every archive the target writes, not just the ones with new
+    // content. The failure is the decision point: keep writing the pinned
+    // schema, move the floor (and the label, which is derived from it), or
+    // retire the target.
     expect(
       AppDatabase.currentSchemaVersion,
       lessThanOrEqualTo(pinned.schemaVersion),
@@ -146,9 +164,10 @@ void main() {
   });
 
   test('the label floor is derived from the pin, not restated in the UI', () {
-    // The tile builds its row from this string; asserting the pin's release
-    // here keeps the label honest without pinning the ARB text.
-    expect(pinned.release, '1.3.10');
+    // The tile builds its row from this string; 4.7.0 shipped a literal that
+    // stopped at 1.3.4 while the archive worked through 1.3.6. Asserting the
+    // pin's release here keeps the label honest without pinning the ARB text.
+    expect(pinned.release, '1.3.11');
     expect(BackupTarget.kelivo.vocabulary, same(pinned));
   });
 
@@ -160,6 +179,7 @@ void main() {
     for (final (older, newer) in [
       (KelivoVocabulary.v1_3_2, KelivoVocabulary.v1_3_8),
       (KelivoVocabulary.v1_3_8, KelivoVocabulary.v1_3_10),
+      (KelivoVocabulary.v1_3_10, KelivoVocabulary.v1_3_11),
     ]) {
       expect(newer.entitySourceKeys, containsAll(older.entitySourceKeys));
       expect(newer.categories, containsAll(older.categories));
@@ -180,6 +200,18 @@ void main() {
     expect(BackupTarget.fromName('kelivoV1_3_4'), BackupTarget.kelivo);
     for (final target in BackupTarget.values) {
       expect(BackupTarget.fromName(target.name), target);
+      expect(
+        WebDavConfig.fromJson(
+          jsonDecode(WebDavConfig(target: target).toJsonString()),
+        ).target,
+        target,
+      );
+      expect(
+        S3Config.fromJson(
+          jsonDecode(S3Config(target: target).toJsonString()),
+        ).target,
+        target,
+      );
     }
   });
 
@@ -199,13 +231,18 @@ void main() {
   });
 
   test('a Kelivo-target export names no entity key that release lacks', () {
-    const entityKeys = {'assistants_v1', 'compression_templates_v1'};
+    const entityKeys = {
+      'assistants_v1',
+      'group_chats_v1',
+      'compression_templates_v1',
+    };
     const otherKeys = {'selected_model_v1', 'display_theme_v1', 'scope'};
 
     final kept = withoutUnreadableEntityKeys(<String, Object>{
       for (final key in {...entityKeys, ...otherKeys}) key: key,
     }, BackupTarget.kelivo);
 
+    expect(kept.keys, isNot(contains('group_chats_v1')));
     expect(kept.keys, isNot(contains('compression_templates_v1')));
     // Preference keys are not entity keys: they must survive untouched, or the
     // filter would silently empty a backup of everything that is not a row set.
@@ -214,7 +251,11 @@ void main() {
   });
 
   test('this build keeps every key it writes', () {
-    const keys = {'assistants_v1', 'compression_templates_v1'};
+    const keys = {
+      'assistants_v1',
+      'group_chats_v1',
+      'compression_templates_v1',
+    };
     expect(
       withoutUnreadableEntityKeys(<String, Object>{
         for (final key in keys) key: key,
@@ -225,9 +266,9 @@ void main() {
 
   test(
     'the Create tables travel in the snapshot, not in the entity vocabulary',
-    () {
-      // The Create rows are upstream tables, not `BusinessEntityKind`s. That
-      // enum is also the settings vocabulary, and its rows are read through
+    () async {
+      // The Create rows are upstream tables, not `BusinessEntityKind`s. That enum
+      // is also the settings vocabulary, and its rows are read through
       // id/payload/sort_order/updated_at — a table-backed member fails that read
       // and, on a Kelivo-target export, reaches `droppableExtensionKind`, which
       // throws for exactly this shape (the #1052 class of failure, one layer
@@ -250,6 +291,65 @@ void main() {
         AppDatabase.currentSchemaVersion,
         reason: 'the pinned reader opens the schema the Create tables live in',
       );
+
+      Future<void> seed(AppDatabase db, {required String batchStatus}) async {
+        await db.customStatement(
+          'INSERT INTO generation_topic_rows '
+          '(id, title, title_source, created_at, updated_at) '
+          "VALUES ('t1', 'Topic', 'manual', 1, 1);",
+        );
+        await db.customStatement(
+          'INSERT INTO generation_batch_rows '
+          '(id, topic_id, provider_id, model_id, mode, prompt, negative_prompt, '
+          'params_json, references_json, status, error_json, source, '
+          'parent_item_id, conversation_id, message_id, created_at, started_at, '
+          'finished_at) '
+          "VALUES ('b1', 't1', 'p', 'm', 'image', 'prompt', NULL, '{}', '[]', ?, "
+          "NULL, 'workbench', NULL, NULL, NULL, 2, 2, 3);",
+          [batchStatus],
+        );
+        await db.customStatement(
+          'INSERT INTO generation_item_rows '
+          '(id, batch_id, ordinal, mode, path, thumbnail_path, width, height, '
+          'duration_ms, mime, byte_size, revised_prompt, favorite, status, '
+          'created_at) '
+          "VALUES ('i1', 'b1', 0, 'image', "
+          "'kelivo-file:///generations/b1/i1.png', NULL, 1, 1, NULL, "
+          "'image/png', 4, NULL, 0, 'ready', 4);",
+        );
+      }
+
+      Future<int> count(AppDatabase db, String table) async =>
+          (await db
+                  .customSelect('SELECT COUNT(*) AS c FROM $table;')
+                  .getSingle())
+              .read<int>('c');
+
+      for (final target in BackupTarget.values) {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        // A job still running when the archive is written is not work for the
+        // reader: sanitization stamps it interrupted, which is terminal.
+        await seed(db, batchStatus: 'running');
+
+        await BackupPortability.sanitizeDatabase(
+          db,
+          scope: const BackupScope(),
+          target: target,
+        );
+
+        expect(await count(db, 'generation_topic_rows'), 1);
+        expect(await count(db, 'generation_batch_rows'), 1);
+        expect(await count(db, 'generation_item_rows'), 1);
+        expect(
+          (await db
+                  .customSelect('SELECT status FROM generation_batch_rows;')
+                  .getSingle())
+              .read<String>('status'),
+          'interrupted',
+          reason: 'no archive may carry a job in flight',
+        );
+      }
     },
   );
 }

@@ -23714,6 +23714,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPageChatOwnersCreate => 'Create';
 
   @override
+  String get backupPageTargetTitle => 'Backup target';
+
+  @override
+  String get backupPageTargetCuplivo => 'Cuplivo';
+
+  @override
+  String get backupPageTargetCuplivoNote =>
+      'Everything this version can restore, group chats included';
+
+  @override
+  String backupPageTargetKelivo(String version) {
+    return 'Kelivo $version+';
+  }
+
+  @override
+  String get backupPageTargetKelivoNote =>
+      'Imports into Kelivo, but group chats are lost';
+
+  @override
   String remoteSyncPathDirect(int ms) {
     return 'Direct · $ms ms';
   }

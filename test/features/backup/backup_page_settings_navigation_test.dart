@@ -472,6 +472,54 @@ void main() {
       expect(settings.s3Config.userAgent, 'KelivoS3/1.0');
     });
 
+    testWidgets('saving WebDAV settings keeps the Kelivo target', (
+      tester,
+    ) async {
+      final business = await createBusinessTestHarness();
+      final settings = SettingsProvider(business.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await settings.setBackupTarget(BackupTarget.kelivo);
+
+      await pumpBackupSettingsPage(
+        tester,
+        settings: settings,
+        business: business,
+      );
+      await _openSettingsPage(tester, 'WebDAV Server Settings');
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'https://dav.example.com/kelivo');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(settings.webDavConfig.target, BackupTarget.kelivo);
+      expect(settings.s3Config.target, BackupTarget.kelivo);
+    });
+
+    testWidgets('saving S3 settings keeps the Kelivo target', (tester) async {
+      final business = await createBusinessTestHarness();
+      final settings = SettingsProvider(business.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await settings.setBackupTarget(BackupTarget.kelivo);
+
+      await pumpBackupSettingsPage(
+        tester,
+        settings: settings,
+        business: business,
+      );
+      await _openSettingsPage(tester, 'S3 Settings');
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'https://s3.example.com/kelivo');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(settings.s3Config.target, BackupTarget.kelivo);
+      expect(settings.webDavConfig.target, BackupTarget.kelivo);
+    });
+
     testWidgets('desktop shows local backup before WebDAV and S3 sections', (
       tester,
     ) async {

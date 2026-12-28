@@ -852,3 +852,43 @@ mtime 判定并按「替换」计数。**合并落地不写账本**（直接合�
 plugin page 真实来源（F 轮：每插件回环地址 vs 虚拟主机/asset loader；Apple 平台限制），
 以及 Windows 插件 WebView profile 隔离是否要做。
 
+## Plugin page origin — 关闭，不合（2026-12-28，PR #1188 closed）
+
+**结论**：G-A（每插件一个回环来源）做完、评审清、真机 gate 过，但**真正的缺陷在插件里**；
+修掉插件后旧构建也正常 —— 这个改动没有用户可见收益，PR 关闭、不合。分支 `plugin-page-origin`
+留档（8 个提交，6950a074c）。
+
+**误诊经过**。现象是 `cpl-personal-track` 里的原生 date/time 输入在插件页点了没反应。
+`picker-probe` 把同一份页面从 `http://127.0.0.1:<port>` 加载后能弹选择器，于是推断
+`loadData` + `file://` 的不透明 `data:` 来源是原因（`isSecureContext` false）。按这个推断做了
+G-A（`i1168-g-a-loopback-hosts.md`，`i1168-g-b-virtual-host.md` 是被否的备选）。真机 gate 第一次
+仍失败：Time 字段还是不弹。查 `ui/index.html` 才看到真凶：
+
+- 弹窗的根是 `<div class="back"><div class="modal" data-act="noop">`（三处：`formHtml` 等）；
+- document click delegate 从 target 往上找第一个带 `data-act` 的祖先，找到后先 `ev.preventDefault()`
+  再调 `ACT[...]`；`ACT.noop` 是空函数；
+- 点击输入框时找到的祖先正是这个 modal —— `preventDefault()` 把原生 picker 的默认动作也取消了。
+
+修在插件数据里（不在 repo）：删掉三处 `data-act="noop"`，并让 click delegate 在事件源是
+`INPUT` / `SELECT` / `TEXTAREA` 时提前 `return`。修完后手机与 PC 都能弹选择器，**而且旧构建
+（`data:` 不透明来源）也能** —— 来源不是原因。探针那个对比缺对照组：它没有这个 click delegate。
+
+**G-A 留下了什么**（若将来有具体需求可回看）：每插件独立来源 —— Windows/Android 每插件一个
+`127.0.0.0/8` 地址（进程内单调、高水位持久化在 `<appData>/plugin-page-origin.json`，host 永不复用）；
+macOS/iOS 每插件端口 + `incognito` 的 `WKWebsiteDataStore.nonPersistent()`；Host 头校验 403；
+页面 dispose 撤销发布；CSP 放 `'self'` 到 img/font/style、`worker-src 'none'`、`script-src` 仍只有 hash；
+页面文档在 `/ui/index.html` 提供；manifest 的路径校验与 origin 用同一个 `isSafePathSegment`。
+
+**为什么不合**：
+- 它不再修任何现存症状；修掉插件后旧构建完全正常。
+- 收益被抽掉：localStorage 仍按 E-A 用 shim 关着（产品决定），相对资源旧 CSP 本来就挡着，
+  安全上下文 API（`crypto.subtle`、clipboard）目前没有插件用。
+- 成本大：19 文件 +2554/−154（origin 模块 630 行 + 测试 912 行）；每插件一个常驻回环 listener，
+  跨重启的 host 分配标记，Host 校验、dispose 竞态、Apple 的 nonPersistent 差异。
+  评审八轮逼出来的全是「换成真实来源之后」才有失败模式（cookie 跨重启复用、地址池、竞态）。
+- 旧的不透明来源在隔离上反而更窄：没有 cookie、没有 localStorage、没有同源可共享 —— 浏览器保证的；
+  新方案要靠分配逻辑 + Host 校验 + 持久标记去守。
+
+**将来**：真有插件需要安全上下文 API 再重开；首选 G-B（asset loader / `WebViewAssetLoader`，
+不开 socket）或更小的方案；Windows 插件 WebView2 profile 隔离也仍是记录在案的后续项。
+

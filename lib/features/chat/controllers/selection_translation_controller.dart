@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/models/reasoning_request.dart';
 import '../../../core/models/translation_language.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../l10n/app_localizations.dart';
@@ -20,6 +21,62 @@ enum SelectionTranslationStatus { loading, streaming, complete, failed }
 typedef SelectionTranslateRequest =
     Stream<String> Function(String text, String language, String requestId);
 
+/// Where a selection's translation runs: the model to ask, the conversation
+/// whose provider session it belongs to, and the reasoning preference.
+///
+/// A rendered document has no message, so its conversation may be null; the
+/// request still runs against the selected model.
+@immutable
+class SelectionTranslationTarget {
+  const SelectionTranslationTarget({
+    this.providerKey,
+    this.modelId,
+    this.conversationId,
+    this.messageId,
+    this.reasoning = ReasoningRequest.off,
+  });
+
+  final String? providerKey;
+  final String? modelId;
+  final String? conversationId;
+
+  /// The message the selection came from, when there is one: the usage ledger
+  /// attributes the translation to it.
+  final String? messageId;
+
+  final ReasoningRequest reasoning;
+}
+
+/// Resolves the target for a selection. [conversationId] is whatever is open
+/// behind a document (and may be absent); [messageId] is present when the
+/// selection came from a message, so the usage ledger keeps its attribution.
+SelectionTranslationTarget selectionTranslationTarget(
+  BuildContext context, {
+  String? conversationId,
+  String? messageId,
+}) {
+  final settings = context.read<SettingsProvider>();
+  final chat = context.read<ChatService>();
+  final conversation = conversationId == null
+      ? null
+      : chat.getConversation(conversationId);
+  final assistant = context
+      .read<AssistantProvider>()
+      .resolveConversationAssistant(conversation?.assistantId);
+  final current = resolveChatModel(
+    settings,
+    conversation: conversation,
+    assistant: assistant,
+  );
+  return SelectionTranslationTarget(
+    providerKey: settings.translateModelProvider ?? current.providerKey,
+    modelId: settings.translateModelId ?? current.modelId,
+    conversationId: conversationId,
+    messageId: messageId,
+    reasoning: settings.translateGenerationReasoningFor(assistant),
+  );
+}
+
 class SelectionTranslationController extends ChangeNotifier {
   SelectionTranslationController({
     required this.text,
@@ -32,22 +89,26 @@ class SelectionTranslationController extends ChangeNotifier {
     required String conversationId,
     required String messageId,
     required String text,
+  }) => SelectionTranslationController.forTarget(
+    context,
+    target: selectionTranslationTarget(
+      context,
+      conversationId: conversationId,
+      messageId: messageId,
+    ),
+    text: text,
+  );
+
+  factory SelectionTranslationController.forTarget(
+    BuildContext context, {
+    required SelectionTranslationTarget target,
+    required String text,
   }) {
     final settings = context.read<SettingsProvider>();
-    final chat = context.read<ChatService>();
-    final conversation = chat.getConversation(conversationId);
-    final assistant = context
-        .read<AssistantProvider>()
-        .resolveConversationAssistant(conversation?.assistantId);
-    final current = resolveChatModel(
-      settings,
-      conversation: conversation,
-      assistant: assistant,
-    );
-    final providerKey = settings.translateModelProvider ?? current.providerKey;
-    final model = settings.translateModelId ?? current.modelId;
+    final providerKey = target.providerKey;
+    final model = target.modelId;
     final prompt = settings.translatePrompt;
-    final reasoning = settings.translateGenerationReasoningFor(assistant);
+    final reasoning = target.reasoning;
     final labels = AppLocalizations.of(context)!;
     return SelectionTranslationController(
       text: text,
@@ -59,10 +120,10 @@ class SelectionTranslationController extends ChangeNotifier {
         final stream = ChatApiService.sendMessageStream(
           attribution: UsageAttribution(
             UsagePurpose.translate,
-            conversationId: conversationId,
-            messageId: messageId,
+            conversationId: target.conversationId,
+            messageId: target.messageId,
           ),
-          conversationId: conversationId,
+          conversationId: target.conversationId,
           config: settings.getProviderConfig(providerKey),
           modelId: model,
           messages: [

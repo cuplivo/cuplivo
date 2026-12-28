@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
 import '../../plugins/providers/plugin_provider.dart';
+import '../../../core/services/plugins/plugin_tool_replies.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
 import '../../../core/services/app_control/app_control_service.dart';
@@ -401,7 +402,15 @@ class ChatActions {
       try {
         await cancelActive();
       } finally {
-        await Future.wait(_terminalOperations.values.toList());
+        try {
+          await Future.wait(_terminalOperations.values.toList());
+        } finally {
+          // A wait whose conversation is no longer active still holds a tool
+          // call open; stopping every owned generation has to end it too.
+          PluginToolReplies.instance.cancelAll(
+            reason: 'all generations were stopped',
+          );
+        }
       }
     }
   }
@@ -3522,8 +3531,9 @@ class ChatActions {
   }
 
   /// Withdraws what a reply that has ended early was still asking the user:
-  /// tool approvals and questions. Nothing would carry the tool's result
-  /// back, so an approval granted afterwards must not let it run.
+  /// tool approvals, questions, and a plugin wait blocked on its page. Nothing
+  /// would carry the tool's result back, so an approval granted afterwards must
+  /// not let it run.
   ///
   /// Scoped by conversation id: the static deletion entry points
   /// (cancelActiveGenerationFor / cancelActiveGenerationsForAssistant) may
@@ -3532,6 +3542,10 @@ class ChatActions {
   void _withdrawPendingInteractions(String cid) {
     _approvals?.cancelForConversation(cid);
     _questions?.cancelForConversation(cid);
+    PluginToolReplies.instance.cancelConversation(
+      cid,
+      reason: 'the generation was stopped',
+    );
   }
 
   Future<void> _cancelStreamingByIdOnce(

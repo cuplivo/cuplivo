@@ -3992,6 +3992,63 @@ void main() {
     );
   });
 
+  testWidgets('Repeat is hidden only when a reference cannot travel', (
+    tester,
+  ) async {
+    final media = await _pumpCreationGallery(
+      tester,
+      desktop: true,
+      count: 1,
+      withReferences: true,
+      timelineOnly: true,
+    );
+    await tester.pumpAndSettle();
+    expect(media.isReceivedBatch('batch'), isFalse);
+    expect(
+      find.byTooltip('Generate again'),
+      findsNothing,
+      reason: 'a missing or remote reference could not be reconstructed',
+    );
+  });
+
+  testWidgets(
+    'a received batch with remote video references shows a placeholder',
+    (tester) async {
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: true,
+        batchMode: MediaMode.video,
+        count: 0,
+        status: GenerationStatus.partial,
+        referencesJson: jsonEncode([
+          {'remote': true, 'role': 'video'},
+        ]),
+        markReceived: true,
+        timelineOnly: true,
+      );
+      await waitForReceivedMark(tester, media);
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Video link not saved'), findsOneWidget);
+      expect(find.byTooltip('Generate again'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a received batch with local references can still be generated again',
+    (tester) async {
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: true,
+        count: 1,
+        markReceived: true,
+        timelineOnly: true,
+      );
+      await waitForReceivedMark(tester, media);
+      expect(find.byTooltip('Generate again'), findsOneWidget);
+    },
+  );
+
   testWidgets('a refused retry reports the failure notice', (tester) async {
     var accepted = false;
     await tester.pumpWidget(
@@ -4056,6 +4113,7 @@ Future<MediaCreationController> _pumpCreationGallery(
   bool withNotifications = false,
   GenerationStatus status = GenerationStatus.succeeded,
   String? paramsJson,
+  String? referencesJson,
   bool markReceived = false,
   bool timelineOnly = false,
 }) async {
@@ -4124,7 +4182,8 @@ Future<MediaCreationController> _pumpCreationGallery(
           mode: batchMode,
           prompt: prompt,
           paramsJson: paramsJson ?? jsonEncode(batchParameters),
-          referencesJson: jsonEncode([for (final r in refs) r.toJson()]),
+          referencesJson:
+              referencesJson ?? jsonEncode([for (final r in refs) r.toJson()]),
           status: status,
           finishedAt: status.isActive ? const Value.absent() : Value(created),
           source: chatMessageId == null

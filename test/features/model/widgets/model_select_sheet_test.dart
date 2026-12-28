@@ -322,6 +322,11 @@ void main() {
         await settings.setMobileModelSelectorTwoLine(twoLine);
         await settings.setCurrentModel(provider, 'writer#2');
         expect(getModelDisplayInfo(settings).modelDisplay, 'writer | Economy');
+        expect(
+          modelDisplayName(settings, provider, 'writer#2'),
+          'writer | Economy',
+          reason: 'every caller of the single display helper sees the group',
+        );
         ModelSelection? picked;
         await _pumpModelSelector(
           tester,

@@ -29,7 +29,8 @@ import 'context_dialog.dart';
 import 'compression_controls.dart';
 import 'compression_template_library.dart';
 import '../../../shared/widgets/ios_text_button.dart';
-import '../../home/utils/model_display_helper.dart' show resolveChatModel;
+import '../../home/utils/model_display_helper.dart'
+    show resolveChatModel, modelDisplayNameWithGroup;
 
 Future<CompressContextOptions?> showCompressContextOptions({
   required BuildContext context,
@@ -886,10 +887,13 @@ class _CompressContextOptionsDialogState
     late final modelSpec = provider != null && modelId != null
         ? ModelSpecResolver.instance.resolve(provider, modelId)
         : null;
-    late final modelLabel =
+    final baseModelLabel =
         modelSpec?.spec.displayName ??
         modelId ??
         l10n.compressContextModelUnset;
+    late final modelLabel = provider != null && modelId != null
+        ? modelDisplayNameWithGroup(provider, modelId, baseModelLabel)
+        : baseModelLabel;
     final codex = provider?.oauthProvider == OAuthProvider.chatgpt;
     if (_sourcesOpen) {
       _ensureCarryPreview(codex, chatModel.providerKey, chatModel.modelId);

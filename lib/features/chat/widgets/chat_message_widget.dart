@@ -4349,9 +4349,13 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 in widget.message.parts.whereType<ProviderQuotaErrorPart>())
               QuotaErrorCard(
                 failure: failure,
+                // A group reply is written by its sender's model, and the
+                // composer's model picker is a deliberate no-op for a group
+                // topic: offering "switch model" here would be a dead action.
                 onSwitch:
                     widget.onSwitchModelAndRetry == null ||
-                        widget.message.isStreaming
+                        widget.message.isStreaming ||
+                        widget.message.senderId != null
                     ? null
                     : () => _confirmRegeneration(widget.onSwitchModelAndRetry!),
                 onRetry:

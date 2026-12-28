@@ -152,15 +152,34 @@ String modelDisplayName(
   String modelId,
 ) {
   final cfg = settings.getProviderConfig(providerKey);
+  var name = modelId;
   final ov = cfg.modelOverrides[modelId] as Map?;
   if (ov != null) {
     // Priority: override name > apiModelId > api_model_id > raw modelId
     final overrideName = (ov['name'] as String?)?.trim();
-    if (overrideName != null && overrideName.isNotEmpty) return overrideName;
-    final apiId = (ov['apiModelId'] ?? ov['api_model_id'])?.toString().trim();
-    if (apiId != null && apiId.isNotEmpty) return apiId;
+    if (overrideName != null && overrideName.isNotEmpty) {
+      name = overrideName;
+    } else {
+      final apiId = (ov['apiModelId'] ?? ov['api_model_id'])?.toString().trim();
+      if (apiId != null && apiId.isNotEmpty) name = apiId;
+    }
   }
-  return modelId;
+  return modelDisplayNameWithGroup(cfg, modelId, name);
+}
+
+/// Appends the logical route's key group to a model name.
+///
+/// The group is part of what the user chose, so it travels with the name
+/// wherever a model is shown: the picker, a settings card, the chat header and
+/// the context-compression setting. [name] is the caller's base label (an
+/// override, a spec display name or the raw model id).
+String modelDisplayNameWithGroup(
+  ProviderConfig cfg,
+  String modelId,
+  String name,
+) {
+  final group = cfg.modelGroupName(modelId);
+  return group == null ? name : '$name | $group';
 }
 
 /// Extracts model display information from settings, conversation and assistant.
@@ -187,10 +206,7 @@ ModelDisplayInfo getModelDisplayInfo(
   final cfg = settings.getProviderConfig(providerKey);
   final providerName = cfg.name.isNotEmpty ? cfg.name : providerKey;
 
-  var modelDisplay = modelDisplayName(settings, providerKey, modelId);
-  if (cfg.modelGroupName(modelId) case final group?) {
-    modelDisplay = '$modelDisplay | $group';
-  }
+  final modelDisplay = modelDisplayName(settings, providerKey, modelId);
 
   return ModelDisplayInfo(
     providerName: providerName,

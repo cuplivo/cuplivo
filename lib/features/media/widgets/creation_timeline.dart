@@ -632,6 +632,14 @@ class _BatchGroupState extends State<_BatchGroup> {
   bool _expanded = false, _hover = false, _focus = false;
   late List<MediaReference> _refs = creationBatchReferences(widget.batch);
 
+  /// A remote video link is never persisted, so a batch that needs one shows
+  /// an unavailable placeholder; repeating it could not reconstruct the
+  /// request. The same holds for a reference whose file is gone. Every other
+  /// batch — including one received from a peer with local references — can
+  /// still be generated again locally.
+  bool get _canRepeat =>
+      !_refs.any((ref) => ref.unavailable || ref.isVideoLink);
+
   @override
   void didUpdateWidget(_BatchGroup old) {
     super.didUpdateWidget(old);
@@ -759,13 +767,14 @@ class _BatchGroupState extends State<_BatchGroup> {
                       spacing: 2,
                       children: [
                         if (widget.desktop) ...[
-                          IosIconButton(
-                            icon: Lucide.RotateCcw,
-                            size: 16,
-                            minSize: 28,
-                            tooltip: l10n.creationRepeat,
-                            onTap: _repeat,
-                          ),
+                          if (_canRepeat)
+                            IosIconButton(
+                              icon: Lucide.RotateCcw,
+                              size: 16,
+                              minSize: 28,
+                              tooltip: l10n.creationRepeat,
+                              onTap: _repeat,
+                            ),
                           IosIconButton(
                             icon: Lucide.Copy,
                             size: 16,
@@ -869,11 +878,12 @@ class _BatchGroupState extends State<_BatchGroup> {
             }
           },
         ),
-      ActionSheetItem(
-        icon: Lucide.RotateCcw,
-        label: l10n.creationRepeat,
-        onTap: _repeat,
-      ),
+      if (_canRepeat)
+        ActionSheetItem(
+          icon: Lucide.RotateCcw,
+          label: l10n.creationRepeat,
+          onTap: _repeat,
+        ),
       if (batch.mode == MediaMode.image)
         creationReuseSettingsAction(context, media, batch, batch.topicId),
       ActionSheetItem(

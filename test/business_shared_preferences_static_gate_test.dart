@@ -6,6 +6,9 @@ void main() {
   test(
     'business SharedPreferences access stays inside the frozen allowlist',
     () async {
+      // Two of these are the baseline's own: `885be3b2e` reaches
+      // `SharedPreferences` from the update provider and the desktop window
+      // controller, and this list (unchanged since v1.3.7) never grew for them.
       const allowed = <String>{
         'lib/core/database/business_migration_engine.dart',
         'lib/core/providers/hotkey_provider.dart',

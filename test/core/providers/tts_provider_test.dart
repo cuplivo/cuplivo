@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../support/business_preferences_test_harness.dart';
+import '../../support/temp_directory_cleanup.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -409,7 +410,7 @@ void main() {
       PathProviderPlatform.instance = _FakePathProviderPlatform(directory.path);
       addTearDown(() async {
         PathProviderPlatform.instance = previousPaths;
-        await directory.delete(recursive: true);
+        await deleteDirectoryWhenReleased(directory);
       });
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
@@ -481,7 +482,7 @@ void main() {
       PathProviderPlatform.instance = _FakePathProviderPlatform(directory.path);
       addTearDown(() async {
         PathProviderPlatform.instance = previousPaths;
-        await directory.delete(recursive: true);
+        await deleteDirectoryWhenReleased(directory);
       });
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
@@ -718,7 +719,7 @@ void main() {
     PathProviderPlatform.instance = _FakePathProviderPlatform(directory.path);
     addTearDown(() async {
       PathProviderPlatform.instance = previousPaths;
-      await directory.delete(recursive: true);
+      await deleteDirectoryWhenReleased(directory);
     });
     final provider = TtsProvider(preferences: session.preferences);
     addTearDown(provider.dispose);
@@ -808,7 +809,7 @@ void main() {
       PathProviderPlatform.instance = _FakePathProviderPlatform(directory.path);
       addTearDown(() async {
         PathProviderPlatform.instance = previousPaths;
-        await directory.delete(recursive: true);
+        await deleteDirectoryWhenReleased(directory);
       });
       final inputs = <String>[];
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -870,7 +871,7 @@ void main() {
       );
       addTearDown(() async {
         PathProviderPlatform.instance = originalPathProvider;
-        await tempDirectory.delete(recursive: true);
+        await deleteDirectoryWhenReleased(tempDirectory);
       });
 
       final requests = <(String, String)>[];

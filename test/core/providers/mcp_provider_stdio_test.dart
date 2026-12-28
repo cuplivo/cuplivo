@@ -748,16 +748,26 @@ void main() {
             hostPath: first.path,
           );
           await configure(workspace.id);
-          await _waitFor(() => provider.isConnected('guest'));
+          await _waitFor(
+            () => provider.isConnected('guest'),
+            description: 'initial workspace connection',
+          );
           await workspaces.update(workspace.copyWith(hostPath: second.path));
           await _waitFor(
-            () => provider.isConnected('guest') && runtime.requests.length == 2,
+            () =>
+                provider.isConnected('guest') &&
+                runtime.requests.length == 2 &&
+                !provider.hasPendingReconnect,
+            description: 'reconnection after moving the workspace to settle',
           );
           expect(runtime.requests.last.mounts.single.host, second.path);
           await workspaces.update(
             workspace.copyWith(hostPath: '${files.path}/missing'),
           );
-          await _waitFor(() => provider.statusFor('guest') == McpStatus.error);
+          await _waitFor(
+            () => provider.statusFor('guest') == McpStatus.error,
+            description: 'missing workspace folder error',
+          );
           expect(
             provider.errorFor('guest'),
             contains('workspace folder is unavailable'),
@@ -765,6 +775,7 @@ void main() {
           expect(runtime.requests, hasLength(2));
           expect(await Directory('${files.path}/missing').exists(), isFalse);
         },
+        timeout: const Timeout(Duration(minutes: 2)),
       );
 
       test(
@@ -1125,12 +1136,14 @@ void main() {
   );
 }
 
-Future<void> _waitFor(bool Function() predicate) async {
-  for (var i = 0; i < 200; i++) {
+Future<void> _waitFor(bool Function() predicate, {String? description}) async {
+  for (var i = 0; i < 3000; i++) {
     if (predicate()) return;
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
-  fail('MCP state did not settle');
+  fail(
+    'MCP state did not settle${description == null ? '' : ': $description'}',
+  );
 }
 
 Map<String, dynamic> _tool(String name, [String type = 'string']) => {

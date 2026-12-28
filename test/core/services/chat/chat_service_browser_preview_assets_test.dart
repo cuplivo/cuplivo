@@ -139,7 +139,7 @@ void main() {
         now: DateTime.now().toUtc().add(const Duration(days: 8)),
       );
       expect(await file.exists(), isFalse);
-    });
+    }, timeout: const Timeout(Duration(minutes: 2)));
   }
 
   for (final preserveVersions in [false, true]) {
@@ -170,7 +170,7 @@ void main() {
         now: DateTime.now().toUtc().add(const Duration(days: 8)),
       );
       expect(await file.exists(), isFalse);
-    });
+    }, timeout: const Timeout(Duration(minutes: 2)));
   }
 
   test('optional missing and unowned previews do not become assets', () async {

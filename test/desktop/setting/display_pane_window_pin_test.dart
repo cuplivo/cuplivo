@@ -19,11 +19,14 @@ void main() {
   testWidgets('visibility is saved locally and independent of window pinning', (
     tester,
   ) async {
-    final harness = await createBusinessTestHarness();
-    final settings = SettingsProvider(harness.preferences);
+    // A dependency-only database intentionally lives for the test isolate: a
+    // provider may still be writing defaults when the body returns, so closing
+    // it in tearDown would race that work.
+    final preferences = createBusinessTestPreferences();
+    final settings = SettingsProvider(preferences);
     addTearDown(settings.dispose);
     expect(settings.desktopShowWindowPinButton, isFalse);
-    await settings.loaded;
+    await tester.runAsync(() => settings.loaded);
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -103,16 +106,16 @@ void main() {
     expect(unpin, findsNothing);
     expect(pin, findsNothing);
     expect(writes, [true]);
-    final local = await SharedPreferences.getInstance();
+    final local = await tester.runAsync(SharedPreferences.getInstance);
     expect(
-      local.getBool(BusinessKeyRegistry.desktopShowWindowPinButtonKey),
+      local!.getBool(BusinessKeyRegistry.desktopShowWindowPinButtonKey),
       isFalse,
     );
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    final reopened = SettingsProvider(harness.preferences);
+    final reopened = SettingsProvider(preferences);
     addTearDown(reopened.dispose);
-    await reopened.loaded;
+    await tester.runAsync(() => reopened.loaded);
     expect(reopened.desktopShowWindowPinButton, isTrue);
     expect(writes, [true]);
     await tester.tap(unpin);

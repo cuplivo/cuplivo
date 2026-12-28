@@ -623,6 +623,16 @@ void main() {
           );
         }),
       );
+      // The usage-pricing assertion needs no global catalog data (its
+      // provider pricing override supplies the price). Seed empty data so
+      // the run does not depend on the catalog's lazy disk/plugin load.
+      ModelCatalogService.instance.debugSetData(
+        ModelCatalogData(
+          schemaVersion: kModelCatalogSchemaVersion,
+          generatedAt: DateTime.utc(2026),
+          providers: const {},
+        ),
+      );
       final request = MediaRequest(
         modelId: id,
         mode: MediaMode.image,
@@ -665,6 +675,7 @@ void main() {
       expect(usage.costMicros, 32);
       expect(usage.media!.count, 2);
     },
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 
   test(

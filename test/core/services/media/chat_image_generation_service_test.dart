@@ -42,6 +42,7 @@ import 'package:image/image.dart' as image;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../../support/business_test_harness.dart';
+import '../../../support/temp_directory_cleanup.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.root);
@@ -100,7 +101,11 @@ void main() {
     addTearDown(() async {
       SandboxPathResolver.debugSetDirs();
       PathProviderPlatform.instance = previous;
-      await root.delete(recursive: true);
+      PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      // The database handle outlives this teardown on Windows.
+      await deleteDirectoryWhenReleased(root, keepLockedLeftovers: true);
     });
     SandboxPathResolver.debugSetDirs(docsDir: root.path);
     final dbFile = File('${root.path}/chat.sqlite');

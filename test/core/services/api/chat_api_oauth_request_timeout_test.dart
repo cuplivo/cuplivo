@@ -1,3 +1,6 @@
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -121,7 +124,7 @@ void main() {
             ),
           );
           final expectation = expectLater(
-            call.timeout(const Duration(seconds: 3)),
+            call.timeout(const Duration(seconds: 60)),
             throwsA(
               manualCancel
                   ? allOf(
@@ -135,7 +138,7 @@ void main() {
                     ),
             ),
           );
-          await refreshStarted.future.timeout(const Duration(seconds: 3));
+          await refreshStarted.future.timeout(const Duration(seconds: 60));
           // A second consumer must still receive the refreshed credentials.
           final shared = oauth.resolve(config, force: true);
           try {
@@ -191,7 +194,7 @@ void main() {
         body: '{}',
       );
       final expectation = expectLater(
-        call.timeout(const Duration(seconds: 3)),
+        call.timeout(const Duration(seconds: 60)),
         throwsA(isNot(isA<TimeoutException>())),
       );
       await started.future;

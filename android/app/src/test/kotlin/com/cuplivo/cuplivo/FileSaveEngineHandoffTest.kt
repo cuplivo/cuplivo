@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
+import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.crazecoder.openfile.OpenFilePlugin
 import io.flutter.FlutterInjector
@@ -53,8 +54,12 @@ import java.util.concurrent.atomic.AtomicReference
 @Config(
     sdk = [35],
     manifest = Config.NONE,
-    application = CuplivoApplication::class,
-    shadows = [FileSaveEngineHandoffTest.NativeBoundary::class, FileSaveEngineHandoffTest.Loader::class],
+    application = KelivoApplication::class,
+    shadows = [
+        FileSaveEngineHandoffTest.NativeBoundary::class,
+        FileSaveEngineHandoffTest.Loader::class,
+        FileProviderAuthority::class,
+    ],
 )
 class FileSaveEngineHandoffTest {
     // Keep the real FlutterEngine, Activity handoff, DartMessenger, and channel
@@ -151,7 +156,7 @@ class FileSaveEngineHandoffTest {
     }
 
     @After fun tearDown() {
-        val application = activities.firstOrNull()?.get()?.application as? CuplivoApplication
+        val application = activities.firstOrNull()?.get()?.application as? KelivoApplication
         activities.reversed().forEach { it.destroy() }
         if (application?.hasEngine == true) application.engine.destroy()
         FlutterInjector.reset()
@@ -190,9 +195,9 @@ class FileSaveEngineHandoffTest {
     @Test fun replacementActivityCanSaveAfterPreviousActivityIsDestroyed() {
         val previous = createActivity()
         assertSavePickerWorks(previous.get())
-        val engine = (previous.get().application as CuplivoApplication).engine
+        val engine = (previous.get().application as KelivoApplication).engine
         val replacement = createActivity()
-        assertSame(engine, (replacement.get().application as CuplivoApplication).engine)
+        assertSame(engine, (replacement.get().application as KelivoApplication).engine)
         assertSavePickerWorks(replacement.get())
 
         previous.destroy()
@@ -334,12 +339,12 @@ class FileSaveEngineHandoffTest {
 
     @Test fun activityCanSaveWhenReopenedOnTheRetainedEngine() {
         val previous = createActivity()
-        val engine = (previous.get().application as CuplivoApplication).engine
+        val engine = (previous.get().application as KelivoApplication).engine
         previous.destroy()
         activities.remove(previous)
 
         val replacement = createActivity()
-        assertSame(engine, (replacement.get().application as CuplivoApplication).engine)
+        assertSame(engine, (replacement.get().application as KelivoApplication).engine)
         assertSavePickerWorks(replacement.get())
     }
 
@@ -449,5 +454,20 @@ class FileSaveEngineHandoffTest {
         val (id, picker) = openSavePicker(activity)
         shadowOf(activity).receiveResult(picker, Activity.RESULT_CANCELED, Intent())
         assertEquals(false, native.replies[id])
+    }
+}
+
+/**
+ * `manifest = Config.NONE` drops the provider open_filex declares in its AAR
+ * manifest, so the harness answers the URI FileProvider would build from it.
+ * The case is about which Activity launches the viewer, not about FileProvider.
+ */
+@Implements(value = FileProvider::class)
+class FileProviderAuthority {
+    companion object {
+        @JvmStatic
+        @Implementation
+        fun getUriForFile(context: Context, authority: String, file: File): Uri =
+            Uri.parse("content://$authority/root/${file.name}")
     }
 }

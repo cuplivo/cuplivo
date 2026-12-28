@@ -76,6 +76,15 @@ const unreadableKindDispositions = <String, UnreadableKindDisposition>{
         'saved combination.',
     conversationLink: null,
   ),
+  'group_chats_v1': (
+    loss:
+        'Group chats have no Kelivo equivalent. A Kelivo-target archive drops '
+        'the group row — its name, avatar, roster and speaker-turn limit — and '
+        'the group link on its topics. The topics themselves still travel as '
+        'ordinary conversations, but Kelivo shows them ungrouped and cannot '
+        'address the group as a sender.',
+    conversationLink: 'groupChat.id',
+  ),
 };
 
 /// The extension storage [kind]'s rows live in, for a kind that must be dropped.

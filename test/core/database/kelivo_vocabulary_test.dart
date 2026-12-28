@@ -58,9 +58,10 @@ void main() {
       for (final kind in BusinessEntityKind.values)
         if (unreadable.contains(kind.sourceKey)) kind,
     ];
-    // The compression library has no conversation link; the record says so,
-    // and the function must not invent one.
-    expect(conversationLinksToStrip(dropped), isEmpty);
+    // The compression library has no conversation link; a group topic points
+    // at its group through `extras['groupChat.id']`, so that link leaves with
+    // the row.
+    expect(conversationLinksToStrip(dropped), ['groupChat.id']);
 
     // A kind the table says nothing about is refused rather than answered with
     // an empty list: its rows and its settings key would leave while every chat
@@ -79,7 +80,11 @@ void main() {
       };
       expect(
         written.difference(pinned.entitySourceKeys),
-        {'compression_templates_v1', 'compression_recipes_v1'},
+        {
+          'compression_templates_v1',
+          'compression_recipes_v1',
+          'group_chats_v1',
+        },
         reason:
             'Update KelivoVocabulary with a new frozen constant for a newer '
             'Kelivo release rather than editing v1_3_10 in place, and move the '

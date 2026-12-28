@@ -36,6 +36,7 @@ const List<String> defaultAssistantEditTabIdsWithRoleplay = [
   assistantEditTabLocalTools,
   assistantEditTabSkills,
   assistantEditTabMcp,
+  assistantEditTabDelegation,
   assistantEditTabQuickPhrase,
   assistantEditTabCustom,
   assistantEditTabRegex,

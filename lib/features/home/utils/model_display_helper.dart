@@ -72,7 +72,7 @@ class ModelDisplayInfo {
     // A model whose key group is disabled, or holds no usable key, cannot send:
     // let the chain fall through to the next model rather than choosing one that
     // would fail at the request.
-    if (provider.unavailableKeyGroupFor(modelId) != null) continue;
+    if (!provider.isModelGroupEnabled(modelId)) continue;
     if (ModelSpecResolver.instance.spec(provider, modelId).type.isMedia) {
       continue;
     }
@@ -104,9 +104,8 @@ class ModelDisplayInfo {
   if (titleProvider != null &&
       titleModel != null &&
       settings
-              .getProviderConfig(titleProvider)
-              .unavailableKeyGroupFor(titleModel) ==
-          null) {
+          .getProviderConfig(titleProvider)
+          .isModelGroupEnabled(titleModel)) {
     return (providerKey: titleProvider, modelId: titleModel);
   }
   if (conversation?.isGroupConversation == true) {
@@ -115,10 +114,9 @@ class ModelDisplayInfo {
       (settings.currentModelProvider, settings.currentModelId),
     ]) {
       if (providerKey == null || modelId == null) continue;
-      if (settings
-              .getProviderConfig(providerKey)
-              .unavailableKeyGroupFor(modelId) !=
-          null) {
+      if (!settings
+          .getProviderConfig(providerKey)
+          .isModelGroupEnabled(modelId)) {
         continue;
       }
       if (!_isDecisionModel(settings, providerKey, modelId)) {

@@ -12,6 +12,7 @@ import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/business_restore_service.dart';
 import 'package:Cuplivo/core/database/business_settings_router.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
+import 'package:Cuplivo/core/models/backup_target.dart';
 import 'package:Cuplivo/core/services/backup/data_sync.dart';
 
 Map<String, Object> _workspace(String id, {bool linked = false}) => {
@@ -74,6 +75,49 @@ void main() {
       );
       expect((await repository.readSnapshot()).preferences, before.preferences);
       expect(await store.get('workspace', 'linked'), isNotNull);
+    },
+  );
+
+  test(
+    'a Kelivo-target sanitize drops group chats and unlinks their topics',
+    () async {
+      await store.upsert('groupChat', 'group-1', {
+        'v': 1,
+        'id': 'group-1',
+        'name': 'Writers',
+        'memberIds': ['assistant-a'],
+        'createdAt': '2026-09-11T00:00:00Z',
+        'updatedAt': '2026-09-11T00:00:00Z',
+      });
+      await database.customStatement(
+        'INSERT INTO conversation_rows '
+        '(id, title, created_at, updated_at, extras_json) '
+        'VALUES (?, ?, 0, 0, ?)',
+        [
+          'topic',
+          'Topic',
+          jsonEncode({'groupChat.id': 'group-1', 'other.feature': 'keep'}),
+        ],
+      );
+
+      // The fork's own target keeps both halves: the row and the link.
+      await BackupPortability.sanitizeDatabase(database);
+      expect(await store.get('groupChat', 'group-1'), isNotNull);
+
+      await BackupPortability.sanitizeDatabase(
+        database,
+        target: BackupTarget.kelivo,
+      );
+      expect(await store.get('groupChat', 'group-1'), isNull);
+      final rows = await database
+          .customSelect('SELECT id, title, extras_json FROM conversation_rows')
+          .get();
+      final topic = rows.singleWhere(
+        (row) => row.read<String>('id') == 'topic',
+      );
+      final extras = jsonDecode(topic.read<String>('extras_json')) as Map;
+      expect(extras, {'other.feature': 'keep'});
+      expect(topic.read<String>('title'), 'Topic');
     },
   );
 

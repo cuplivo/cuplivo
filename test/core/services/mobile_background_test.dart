@@ -825,55 +825,54 @@ void main() {
     expect(NotificationService.takePendingConversationId(), isNull);
   });
 
-  testWidgets(
-    'a blocked plugin wait stays eligible for continued processing',
-    (tester) async {
-      coordinator.dispose();
-      coordinator = MobileBackgroundCoordinator(
-        platform: TargetPlatform.iOS,
-        channel: channel,
-      );
-      await coordinator.configure(
-        const MobileBackgroundSettings(continuedProcessingEnabled: true),
-        l10n,
-      );
-      coordinator.didChangeAppLifecycleState(AppLifecycleState.resumed);
-      final replies = PluginToolReplies.instance;
-      addTearDown(() => replies.cancelAll(reason: 'test reset'));
-      final waiting = replies.wait(
-        conversationId: 'chat',
-        callId: 'wait-bg',
-        pluginId: 'cpl-othello',
-      );
-      await coordinator.start(
-        id: 'task',
-        conversationId: 'chat',
-        title: 'Chat',
-        cancel: () async {},
-      );
-      coordinator.update(
-        'task',
-        phase: BackgroundTaskPhase.tool,
-        toolName: 'plg__cpl_othello__board',
-      );
-      await coordinator.flush();
-      coordinator.didChangeAppLifecycleState(AppLifecycleState.paused);
-      await coordinator.flush();
-      final task = (snapshots().last['tasks'] as List).single as Map;
-      expect(
-        task['continuedProgress'],
-        isNotNull,
-        reason: 'a blocked wait does not make the running chat ineligible',
-      );
-      expect(replies.isWaiting('chat', 'wait-bg'), isTrue);
+  testWidgets('a blocked plugin wait stays eligible for continued processing', (
+    tester,
+  ) async {
+    coordinator.dispose();
+    coordinator = MobileBackgroundCoordinator(
+      platform: TargetPlatform.iOS,
+      channel: channel,
+    );
+    await coordinator.configure(
+      const MobileBackgroundSettings(continuedProcessingEnabled: true),
+      l10n,
+    );
+    coordinator.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    final replies = PluginToolReplies.instance;
+    addTearDown(() => replies.cancelAll(reason: 'test reset'));
+    final waiting = replies.wait(
+      conversationId: 'chat',
+      callId: 'wait-bg',
+      pluginId: 'cpl-othello',
+    );
+    await coordinator.start(
+      id: 'task',
+      conversationId: 'chat',
+      title: 'Chat',
+      cancel: () async {},
+    );
+    coordinator.update(
+      'task',
+      phase: BackgroundTaskPhase.tool,
+      toolName: 'plg__cpl_othello__board',
+    );
+    await coordinator.flush();
+    coordinator.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await coordinator.flush();
+    final task = (snapshots().last['tasks'] as List).single as Map;
+    expect(
+      task['continuedProgress'],
+      isNotNull,
+      reason: 'a blocked wait does not make the running chat ineligible',
+    );
+    expect(replies.isWaiting('chat', 'wait-bg'), isTrue);
 
-      replies.reply(
-        conversationId: 'chat',
-        callId: 'wait-bg',
-        pluginId: 'cpl-othello',
-        payload: const <String, Object?>{'move': 'c4'},
-      );
-      expect(await waiting, {'move': 'c4'});
-    },
-  );
+    replies.reply(
+      conversationId: 'chat',
+      callId: 'wait-bg',
+      pluginId: 'cpl-othello',
+      payload: const <String, Object?>{'move': 'c4'},
+    );
+    expect(await waiting, {'move': 'c4'});
+  });
 }

@@ -1161,10 +1161,7 @@ void main() {
         pluginId: 'cpl-othello',
       );
       expect(
-        PluginToolReplies.instance.isWaiting(
-          'inactive-conversation',
-          'wait-2',
-        ),
+        PluginToolReplies.instance.isWaiting('inactive-conversation', 'wait-2'),
         isTrue,
       );
 

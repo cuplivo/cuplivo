@@ -112,33 +112,36 @@ void main() {
       expect(approvals.hasPending, isFalse);
     });
 
-    test('a blanket full-access grant leaves the install card waiting', () async {
-      final future = requestPluginInstallApproval(
-        approvals: approvals,
-        toolCallId: 'call-1',
-        conversationId: 'c1',
-        assistantId: 'a1',
-        arguments: <String, dynamic>{'id': 'daily-tokens'},
-      );
+    test(
+      'a blanket full-access grant leaves the install card waiting',
+      () async {
+        final future = requestPluginInstallApproval(
+          approvals: approvals,
+          toolCallId: 'call-1',
+          conversationId: 'c1',
+          assistantId: 'a1',
+          arguments: <String, dynamic>{'id': 'daily-tokens'},
+        );
 
-      // What the service does when the user switches the conversation to full
-      // access: the install request is not one of the calls it may release.
-      approvals.approveConversationTools(
-        conversationId: 'c1',
-        assistantId: 'a1',
-      );
-      await Future<void>.delayed(Duration.zero);
+        // What the service does when the user switches the conversation to full
+        // access: the install request is not one of the calls it may release.
+        approvals.approveConversationTools(
+          conversationId: 'c1',
+          assistantId: 'a1',
+        );
+        await Future<void>.delayed(Duration.zero);
 
-      expect(
-        approvals.isPending('call-1', conversationId: 'c1'),
-        isTrue,
-        reason: 'the card is still the only way to answer',
-      );
-      approvals.approve('call-1', conversationId: 'c1');
-      final result = await future;
-      expect(result.approved, isTrue);
-      expect(result.byFullAccess, isFalse);
-    });
+        expect(
+          approvals.isPending('call-1', conversationId: 'c1'),
+          isTrue,
+          reason: 'the card is still the only way to answer',
+        );
+        approvals.approve('call-1', conversationId: 'c1');
+        final result = await future;
+        expect(result.approved, isTrue);
+        expect(result.byFullAccess, isFalse);
+      },
+    );
 
     test('a denial is returned as a denial', () async {
       final future = requestPluginInstallApproval(

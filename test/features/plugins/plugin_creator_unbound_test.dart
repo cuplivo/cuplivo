@@ -275,54 +275,51 @@ void main() {
     expect(await file.readAsString(), '// original\n');
   });
 
-  test(
-    'a blanket grant is not consent for an installed write',
-    () async {
-      final file = File(p.join(plugins.path, 'daily-tokens', 'main.js'));
-      await file.parent.create(recursive: true);
-      await file.writeAsString('// original\n');
-      final approvals = ToolApprovalService();
-      addTearDown(approvals.dispose);
-      final full = WorkspaceToolContext.pluginsOnly(
-        pluginsHostDir: plugins.path,
-        sessionDir: session,
-        conversationId: 'conv-1',
-        permissionMode: ToolPermissionMode.fullAccess,
-      );
-      final future = service.handle(
-        full,
-        'write_file',
-        {'path': '/plugins/daily-tokens/main.js', 'content': '// changed\n'},
-        toolCallId: 'blanket-installed',
-        approvalService: approvals,
-      );
-      await waitForPending(approvals);
-      expect(
-        approvals
-            .pendingFor(
-              toolCallId: 'blanket-installed',
-              conversationId: 'conv-1',
-            )!
-            .allowFullAccess,
-        isFalse,
-      );
+  test('a blanket grant is not consent for an installed write', () async {
+    final file = File(p.join(plugins.path, 'daily-tokens', 'main.js'));
+    await file.parent.create(recursive: true);
+    await file.writeAsString('// original\n');
+    final approvals = ToolApprovalService();
+    addTearDown(approvals.dispose);
+    final full = WorkspaceToolContext.pluginsOnly(
+      pluginsHostDir: plugins.path,
+      sessionDir: session,
+      conversationId: 'conv-1',
+      permissionMode: ToolPermissionMode.fullAccess,
+    );
+    final future = service.handle(
+      full,
+      'write_file',
+      {'path': '/plugins/daily-tokens/main.js', 'content': '// changed\n'},
+      toolCallId: 'blanket-installed',
+      approvalService: approvals,
+    );
+    await waitForPending(approvals);
+    expect(
+      approvals
+          .pendingFor(
+            toolCallId: 'blanket-installed',
+            conversationId: 'conv-1',
+          )!
+          .allowFullAccess,
+      isFalse,
+    );
 
-      approvals.approveConversationTools(conversationId: 'conv-1');
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        approvals.isPending('blanket-installed', conversationId: 'conv-1'),
-        isTrue,
-        reason: 'the installed write still waits for its own card',
-      );
+    approvals.approveConversationTools(conversationId: 'conv-1');
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      approvals.isPending('blanket-installed', conversationId: 'conv-1'),
+      isTrue,
+      reason: 'the installed write still waits for its own card',
+    );
 
-      approvals.deny(
-        'blanket-installed',
-        conversationId: 'conv-1',
-        reason: 'not now',
-      );
-      final payload = jsonOf(await future);
-      expect(payload['error'], 'approval_denied');
-      expect(await file.readAsString(), '// original\n');
-    },
-  );
+    approvals.deny(
+      'blanket-installed',
+      conversationId: 'conv-1',
+      reason: 'not now',
+    );
+    final payload = jsonOf(await future);
+    expect(payload['error'], 'approval_denied');
+    expect(await file.readAsString(), '// original\n');
+  });
 }

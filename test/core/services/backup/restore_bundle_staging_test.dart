@@ -7,6 +7,7 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart'
     as sqlite
@@ -17,7 +18,9 @@ import 'package:Cuplivo/core/database/business_preferences.dart';
 import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/extension_entity_store.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/database/media_repository.dart';
 import 'package:Cuplivo/core/database/startup_failure_report.dart';
+import 'package:Cuplivo/core/models/media_creation.dart';
 import 'package:Cuplivo/core/services/backup/backup_cancel_token.dart';
 import 'package:Cuplivo/core/services/backup/backup_task_progress.dart';
 import 'package:Cuplivo/core/services/backup/backup_isolate_runner.dart';
@@ -1577,6 +1580,121 @@ void main() {
         RestoreBundleStaging.debugSha256(file, cancelToken: token),
         throwsA(isA<BackupCancelledException>()),
       );
+    });
+
+    test(
+      'a restore that keeps the live Creation library keeps its marks',
+      () async {
+        // The live device database the restore preserves when Creations is not
+        // in scope. It holds a batch received from a peer.
+        final live = AppDatabase.open(
+          file: File(p.join(root.path, AppDatabase.databaseFileName)),
+        );
+        try {
+          await live.customSelect('SELECT 1;').get();
+          final media = MediaRepository(live);
+          await media.enqueue(
+            GenerationBatchRowsCompanion.insert(
+              id: 'live-received',
+              providerId: 'p',
+              modelId: 'm',
+              mode: MediaMode.image,
+              prompt: 'kept',
+              paramsJson: '{}',
+              referencesJson: '[]',
+              status: GenerationStatus.partial,
+              source: GenerationSource.workbench,
+              createdAt: DateTime.now(),
+              finishedAt: Value(DateTime.now()),
+            ),
+          );
+          await media.markBatchReceived(
+            'live-received',
+            originDeviceId: 'peer',
+          );
+        } finally {
+          await live.close();
+        }
+
+        final extracted = await _createExtractedBundle(root);
+        final staged = await RestoreBundleStaging.create(
+          appDataDirectory: root,
+          extractedDirectory: extracted,
+          includeChats: true,
+          includeFiles: false,
+          scope: const BackupScope(excluded: {BackupCategory.creations}),
+          sourceManifestSha256: await _manifestSha256(extracted),
+        );
+
+        final candidate = AppDatabase.open(
+          file: File(
+            p.join(staged.payloadDirectory.path, 'database', 'kelivo.db'),
+          ),
+        );
+        try {
+          final media = MediaRepository(candidate);
+          expect(await media.batch('live-received'), isNotNull);
+          expect(
+            await media.isBatchReceived('live-received'),
+            isTrue,
+            reason:
+                'the mark belongs to the row: preserving the live rows must '
+                'preserve their provenance, or Retry reappears on a batch '
+                'this device never ran',
+          );
+        } finally {
+          await candidate.close();
+        }
+      },
+    );
+
+    test('archived creations are owned here, not marked received', () async {
+      // The archive carries a batch and a (stale) mark; the candidate is
+      // sanitized, which drops the marks, and the archive's rows are the
+      // restored device's own.
+      final extracted = await _createExtractedBundle(
+        root,
+        seedDatabase: (db) async {
+          await db.customStatement(
+            'INSERT INTO generation_batch_rows '
+            '(id, topic_id, provider_id, model_id, mode, prompt, '
+            'negative_prompt, params_json, references_json, status, error_json, '
+            'source, parent_item_id, conversation_id, message_id, created_at, '
+            'started_at, finished_at) '
+            "VALUES ('archived-batch', NULL, 'p', 'm', 'image', 'from the "
+            "archive', NULL, '{}', '[]', 'partial', NULL, 'workbench', NULL, "
+            'NULL, NULL, 1000, 1000, 2000);',
+          );
+          await db.customStatement(
+            'INSERT INTO chat_storage_meta_rows (key, value) '
+            "VALUES ('creation_received_batch_v1:archived-batch', 'peer');",
+          );
+        },
+      );
+      final staged = await RestoreBundleStaging.create(
+        appDataDirectory: root,
+        extractedDirectory: extracted,
+        includeChats: true,
+        includeFiles: false,
+        sourceManifestSha256: await _manifestSha256(extracted),
+      );
+
+      final candidate = AppDatabase.open(
+        file: File(
+          p.join(staged.payloadDirectory.path, 'database', 'kelivo.db'),
+        ),
+      );
+      try {
+        final media = MediaRepository(candidate);
+        expect(await media.batch('archived-batch'), isNotNull);
+        expect(
+          await media.isBatchReceived('archived-batch'),
+          isFalse,
+          reason: 'a restored device owns the archive\'s creations',
+        );
+      } finally {
+        await candidate.close();
+      }
     });
   });
 }

@@ -22,17 +22,35 @@ import '../../../core/services/logging/context_log_models.dart';
 import '../../../core/services/logging/context_log_tail_reader.dart';
 import '../../../core/services/logging/log_payload_elider.dart';
 import '../logs/request_log_parser.dart';
+import '../logs/sync_log_view.dart';
 import '../logs/request_log_tail_reader.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Cuplivo/theme/app_semantic_colors.dart';
+
+/// Which tab a file in `logs/` belongs to.
+///
+/// Pure and named rather than an if-chain inside [_LogViewerPageState]: the
+/// order is the bug the sync tab fixed — `sync_logs_*.txt` must not fall
+/// through to the app bucket.
+enum LogViewerBucket { context, sync, request, app }
+
+LogViewerBucket logViewerBucketFor(String fileName) {
+  final name = fileName.toLowerCase();
+  if (name.startsWith('context_logs')) return LogViewerBucket.context;
+  if (name.startsWith('sync_logs')) return LogViewerBucket.sync;
+  if (name.startsWith('flutter_logs')) return LogViewerBucket.app;
+  if (name.startsWith('logs')) return LogViewerBucket.request;
+  return LogViewerBucket.app;
+}
 
 /// Mobile log viewer - shows list of log files and allows viewing/exporting
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key, this.initialTab = contextTab});
 
   static const int contextTab = 0;
-  static const int requestTab = 1;
-  static const int appTab = 2;
+  static const int syncTab = 1;
+  static const int requestTab = 2;
+  static const int appTab = 3;
 
   final int initialTab;
 
@@ -45,21 +63,23 @@ class _LogViewerPageState extends State<LogViewerPage>
   static const String _activeRequestLog = 'logs.txt';
   static const String _activeAppLog = 'flutter_logs.txt';
   static const String _activeContextLog = 'context_logs.txt';
+  static const String _activeSyncLog = 'sync_logs.txt';
 
   late final TabController _tab;
 
   List<File> _requestLogFiles = <File>[];
   List<File> _appLogFiles = <File>[];
   List<File> _contextLogFiles = <File>[];
+  List<File> _syncLogFiles = <File>[];
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _tab = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 2),
+      initialIndex: widget.initialTab.clamp(0, 3),
     );
     _loadLogFiles();
   }
@@ -85,17 +105,18 @@ class _LogViewerPageState extends State<LogViewerPage>
         final request = <File>[];
         final app = <File>[];
         final contextFiles = <File>[];
+        final syncFiles = <File>[];
         for (final f in all) {
-          final name = p.basename(f.path).toLowerCase();
-          if (name.startsWith('context_logs')) {
-            contextFiles.add(f);
-          } else if (name.startsWith('flutter_logs')) {
-            app.add(f);
-          } else if (name.startsWith('logs')) {
-            request.add(f);
-          } else {
-            // Keep "other" logs in the simpler viewer.
-            app.add(f);
+          switch (logViewerBucketFor(p.basename(f.path))) {
+            case LogViewerBucket.context:
+              contextFiles.add(f);
+            case LogViewerBucket.sync:
+              syncFiles.add(f);
+            case LogViewerBucket.request:
+              request.add(f);
+            case LogViewerBucket.app:
+              // Keep "other" logs in the simpler viewer.
+              app.add(f);
           }
         }
 
@@ -110,11 +131,13 @@ class _LogViewerPageState extends State<LogViewerPage>
         sortByMtimeDesc(request);
         sortByMtimeDesc(app);
         sortByMtimeDesc(contextFiles);
+        sortByMtimeDesc(syncFiles);
 
         setState(() {
           _requestLogFiles = request;
           _appLogFiles = app;
           _contextLogFiles = contextFiles;
+          _syncLogFiles = syncFiles;
           _loading = false;
         });
       } else {
@@ -122,6 +145,7 @@ class _LogViewerPageState extends State<LogViewerPage>
           _requestLogFiles = <File>[];
           _appLogFiles = <File>[];
           _contextLogFiles = <File>[];
+          _syncLogFiles = <File>[];
           _loading = false;
         });
       }
@@ -130,6 +154,7 @@ class _LogViewerPageState extends State<LogViewerPage>
         _requestLogFiles = <File>[];
         _appLogFiles = <File>[];
         _contextLogFiles = <File>[];
+        _syncLogFiles = <File>[];
         _loading = false;
       });
     }
@@ -204,6 +229,7 @@ class _LogViewerPageState extends State<LogViewerPage>
                     controller: _tab,
                     tabs: [
                       l10n.contextLogViewerTitle,
+                      l10n.syncLogTabTitle,
                       l10n.logViewerTitle,
                       appTabLabel(),
                     ],
@@ -226,6 +252,22 @@ class _LogViewerPageState extends State<LogViewerPage>
                             MaterialPageRoute(
                               builder: (_) =>
                                   _ContextLogFilePage(file: file, title: title),
+                            ),
+                          );
+                        },
+                      ),
+                      _LogFilesList(
+                        files: _syncLogFiles,
+                        activeFileName: _activeSyncLog,
+                        emptyIcon: Lucide.RefreshCw,
+                        emptyText: l10n.logViewerEmpty,
+                        formatFileSize: _formatFileSize,
+                        formatDate: _formatDate,
+                        onOpenFile: (file, title) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  SyncLogFilePage(file: file, title: title),
                             ),
                           );
                         },

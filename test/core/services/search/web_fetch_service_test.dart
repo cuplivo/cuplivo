@@ -433,6 +433,9 @@ void main() {
 
     test('reports when reading pages is off', () async {
       final settings = SettingsProvider(createBusinessTestPreferences());
+      // The store is what `_load` reads when it assigns the field; a setter
+      // that runs first can be overwritten by that read.
+      await settings.loaded;
       await settings.setWebFetchMode(WebFetchMode.off);
       final result = jsonDecode(
         await WebFetchToolService.executeFetch({

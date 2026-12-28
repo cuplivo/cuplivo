@@ -76,18 +76,16 @@ class InstructionInjectionStore extends JsonBlobStore<InstructionInjection> {
     final prompt = rawPrompt == null || rawPrompt.trim().isEmpty
         ? LearningModeStore.defaultPrompt
         : rawPrompt;
-    final enabled = preferences.getBool(_learningModeEnabledKey) ?? false;
     final item = InstructionInjection(
       id: const Uuid().v4(),
       title: '',
       prompt: prompt,
     );
     await _writeItems(<InstructionInjection>[item]);
-    if (enabled) {
-      await _persistActiveIdsMap(<String, List<String>>{
-        _defaultAssistantKey: <String>[item.id],
-      });
-    }
+    // The active-id map is deliberately not persisted here: it is a `synced`
+    // preference, and stamping it `now` from a read is the #1152 class (a fresh
+    // device wins last-write-wins over the peer's real map). The seed being
+    // active is a read-time default — see [_defaultActiveIds].
     return <InstructionInjection>[item];
   }
 
@@ -227,8 +225,19 @@ class InstructionInjectionStore extends JsonBlobStore<InstructionInjection> {
 
   Future<Map<String, List<String>>> _loadActiveIdsMap() async {
     await preferences.load();
+    return computedActiveIds();
+  }
+
+  /// The effective active-id map, including the read-time default.
+  ///
+  /// Synchronous and side-effect free: [preferences] must already be loaded
+  /// (every caller here is under the store's serialized queue). Exposed because
+  /// a synchronous reader — the assistant copy (`AssistantCopyService`) — has to
+  /// snapshot the same map the store serves; reading the raw row would see `{}`
+  /// where the source device's default is `__global__` + the seeded item (#1152).
+  Map<String, List<String>> computedActiveIds() {
     final raw = preferences.getString(_activeIdsByAssistantKey);
-    if (raw == null || raw.isEmpty) return <String, List<String>>{};
+    if (raw == null || raw.isEmpty) return _defaultActiveIds();
     try {
       final decoded = jsonDecode(raw) as Map;
       return {
@@ -238,6 +247,31 @@ class InstructionInjectionStore extends JsonBlobStore<InstructionInjection> {
           ),
       };
     } catch (_) {
+      return <String, List<String>>{};
+    }
+  }
+
+  /// The active-id default, computed instead of persisted.
+  ///
+  /// A first launch with learning mode on seeds one item from the prompt, and
+  /// that item is active. Persisting the map from this read would stamp a
+  /// `synced` preference with `now` — the #1152 class — so an absent map is
+  /// answered in memory, and the user's own toggle (or any later write) is what
+  /// persists it. Once a map exists it is the only answer.
+  Map<String, List<String>> _defaultActiveIds() {
+    if (preferences.getBool(_learningModeEnabledKey) != true) {
+      return <String, List<String>>{};
+    }
+    final raw = preferences.getString(_itemsKey);
+    if (raw == null || raw.isEmpty) return <String, List<String>>{};
+    try {
+      final items = decodeAll(raw);
+      if (items.isEmpty) return <String, List<String>>{};
+      return <String, List<String>>{
+        _defaultAssistantKey: <String>[items.first.id],
+      };
+    } catch (_) {
+      // A damaged list is reported by getAll(); it is not a default to activate.
       return <String, List<String>>{};
     }
   }

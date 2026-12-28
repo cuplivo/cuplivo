@@ -9,6 +9,7 @@ class Lucide {
   static const IconData ListTree = lucide.LucideIcons.listTree;
   static const IconData ListChecks = lucide.LucideIcons.listChecks;
   static const IconData Menu = lucide.LucideIcons.menu;
+  static const IconData PanelLeftClose = lucide.LucideIcons.panelLeftClose;
   static const IconData MessageCirclePlus =
       lucide.LucideIcons.messageCirclePlus;
   static const IconData MessageCircleDashed =
@@ -137,6 +138,7 @@ class Lucide {
   static const IconData Map = lucide.LucideIcons.map;
   static const IconData MapPin = lucide.LucideIcons.mapPin;
   static const IconData CloudSun = lucide.LucideIcons.cloudSun;
+  static const IconData CloudOff = lucide.LucideIcons.cloudOff;
   static const IconData ListTodo = lucide.LucideIcons.listTodo;
   static const IconData ListPlus = lucide.LucideIcons.listPlus;
   static const IconData SquarePen = lucide.LucideIcons.squarePen;

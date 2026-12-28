@@ -1,6 +1,23 @@
 part of 'chat_database_repository.dart';
 
 extension ChatCompressionRepository on ChatDatabaseRepository {
+  /// A conversation's compression settings as stored in [schema], with the
+  /// global defaults folded underneath and the conversation's overrides on top.
+  ///
+  /// The `compression_defaults_v1` row is a read-time default since #1152 — a
+  /// fresh install no longer writes it — so an absent row is derived from the
+  /// legacy keys here, the same value `SettingsProvider` serves
+  /// ([CompressionConfig.legacyDefault]). Without that derivation this reader
+  /// (the snapshot merge) would see `const CompressionConfig()` instead of the
+  /// prompt/turns/model the source device actually ran with.
+  /// Test seam for the snapshot-merge reader. Production callers reach the
+  /// same derivation through the merge path; the repository still names it once.
+  @visibleForTesting
+  Future<Map<String, dynamic>> compressionSettingsFrom(
+    String schema,
+    String id,
+  ) => _compressionSettingsFrom(schema, id);
+
   Future<Map<String, dynamic>> _compressionSettingsFrom(
     String schema,
     String id,
@@ -27,9 +44,9 @@ extension ChatCompressionRepository on ChatDatabaseRepository {
         ? null
         : jsonDecode(defaultsRow.read<String>('value'));
     if (defaults is String) defaults = jsonDecode(defaults);
-    final global = CompressionConfig.fromJson(
-      defaults is Map ? defaults.cast<String, dynamic>() : {},
-    );
+    final global = defaults is Map
+        ? CompressionConfig.fromJson(defaults.cast<String, dynamic>())
+        : await _legacyCompressionDefaults(schema);
     final local = row == null
         ? <String, dynamic>{}
         : Map<String, dynamic>.from(
@@ -37,6 +54,45 @@ extension ChatCompressionRepository on ChatDatabaseRepository {
           );
     return CompressionConfig.conversationValues(
       global.forConversation(local).toJson(),
+    );
+  }
+
+  /// The defaults a device that never saved a `compression_defaults_v1` row
+  /// serves, read from the legacy keys in [schema].
+  Future<CompressionConfig> _legacyCompressionDefaults(String schema) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT key, value FROM $schema.preference_rows '
+          "WHERE key IN ('compress_prompt_v1', "
+          "'compress_keep_user_messages_v1', 'compress_model_v1');",
+        )
+        .get();
+    String? prompt;
+    int? keepRecentUserTurns;
+    String? providerId;
+    String? modelId;
+    for (final row in rows) {
+      final value = jsonDecode(row.read<String>('value'));
+      switch (row.read<String>('key')) {
+        case 'compress_prompt_v1':
+          if (value is String) prompt = value;
+        case 'compress_keep_user_messages_v1':
+          if (value is int) keepRecentUserTurns = value;
+        case 'compress_model_v1':
+          if (value is String && value.contains('::')) {
+            final parts = value.split('::');
+            if (parts.length >= 2) {
+              providerId = parts[0];
+              modelId = parts.sublist(1).join('::');
+            }
+          }
+      }
+    }
+    return CompressionConfig.legacyDefault(
+      prompt: prompt,
+      keepRecentUserTurns: keepRecentUserTurns,
+      providerId: providerId,
+      modelId: modelId,
     );
   }
 

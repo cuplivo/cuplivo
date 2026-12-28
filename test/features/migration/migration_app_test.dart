@@ -405,7 +405,14 @@ void main() {
             !service.temporaryBackup.existsSync(),
       );
     });
-    await _waitForIcon(tester, Lucide.RotateCcw);
+    await tester.pump();
+    // The failure step is painted before `_busy` clears: the page publishes
+    // the failure, then re-reads the attempt state (real file IO) and only
+    // then re-enables its buttons, so `_bodyForStatus`'s
+    // `onRetry: _busy ? null : _retry` hands back null for exactly that
+    // window. Wait for a tappable button, not for its icon
+    // (docs/flaky-tests.md §17).
+    await _waitForEnabledButton(tester, Lucide.RotateCcw);
 
     expect(service.backupCalls, 1);
     expect(saveCalls, 1);
@@ -413,9 +420,8 @@ void main() {
     expect(service.temporaryBackup.existsSync(), isFalse);
     expect(find.byIcon(Lucide.RotateCcw), findsOneWidget);
 
-    final retryButton = _buttonForIcon(tester, Lucide.RotateCcw);
     await tester.runAsync(() async {
-      retryButton.onTap!();
+      _buttonForIcon(tester, Lucide.RotateCcw).onTap!();
       await _waitUntil(() => service.migrationBackupPaths.length == 2);
     });
     await tester.pump();
@@ -493,28 +499,30 @@ GestureDetector _buttonForIcon(WidgetTester tester, IconData icon) {
 }
 
 Future<void> _waitForEnabledButton(WidgetTester tester, IconData icon) async {
-  for (var i = 0; i < 100; i++) {
+  // Real time, not fake: the button becomes tappable only after the page's own
+  // file IO finishes, which pumping a fake clock cannot advance. Same budget
+  // as `_waitUntil`, and a missing icon is not a failure — the step may not be
+  // built yet — so the finder is inlined instead of going through
+  // `_buttonForIcon`.
+  final elapsed = Stopwatch()..start();
+  while (elapsed.elapsed < const Duration(seconds: 10)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump(const Duration(milliseconds: 50));
-    if (_buttonForIcon(tester, icon).onTap != null) return;
-  }
-  expect(_buttonForIcon(tester, icon).onTap, isNotNull);
-}
-
-Future<void> _waitForIcon(WidgetTester tester, IconData icon) async {
-  for (var i = 0; i < 1000; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    final button = find.ancestor(
+      of: find.byIcon(icon),
+      matching: find.byType(GestureDetector),
     );
-    await tester.pump(const Duration(milliseconds: 50));
-    if (find.byIcon(icon).evaluate().isNotEmpty) return;
+    if (button.evaluate().length == 1 &&
+        tester.widget<GestureDetector>(button).onTap != null) {
+      return;
+    }
   }
   expect(
-    find.byIcon(icon),
-    findsOneWidget,
-    reason: 'Icon U+${icon.codePoint.toRadixString(16)} never appeared',
+    _buttonForIcon(tester, icon).onTap,
+    isNotNull,
+    reason: 'the button never became tappable within 10 seconds',
   );
 }
 

@@ -157,6 +157,10 @@ void main() {
         db.preferences,
         backupPasswordStore: vault,
       );
+      // `_load` starts in the constructor and assigns every field from the
+      // store; a setter that runs first can be overwritten by that read (#1152
+      // shortened the load, which made this pre-existing race deterministic).
+      await settings.loaded;
       await settings.setBackupEncryptionPassword('first');
       vault.available = false;
       await expectLater(

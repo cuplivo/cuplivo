@@ -27,6 +27,12 @@ class TagProvider extends ChangeNotifier {
 
   late final Future<void> loaded;
 
+  /// Re-reads tags after sync wrote them outside this provider.
+  Future<void> reloadAfterExternalChange() async {
+    await _load();
+    notifyListeners();
+  }
+
   Future<void> _load() async {
     await preferences.load();
     final rawTags = preferences.getString(_tagsKey);

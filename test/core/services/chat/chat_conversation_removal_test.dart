@@ -7,6 +7,7 @@ import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_tool_replies.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
+import 'package:Cuplivo/features/side_panel/desktop_side_panel_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +23,7 @@ void main() {
   late PluginProvider pluginProvider;
   final pages = PluginPages.instance;
   final replies = PluginToolReplies.instance;
+  final panel = DesktopSidePanelController.instance;
   final removed = <String>[];
   final stopped = <String>[];
   final watchedConversations = <String>[];
@@ -56,6 +58,10 @@ void main() {
     for (final id in watchedConversations) {
       await pages.releaseConversation(id);
     }
+    panel.close();
+    for (final id in watchedConversations) {
+      panel.forgetConversation(id);
+    }
     pluginProvider.dispose();
     await chat.close();
   });
@@ -72,6 +78,19 @@ void main() {
       pluginId: 'cpl-othello',
     );
     return (answer: answer, key: key);
+  }
+
+  void openTabFor(String conversationId, String instanceId) {
+    panel.setContext(conversationId: conversationId, topicsOnRight: false);
+    panel.openPluginTab(
+      PluginTab(
+        pluginId: 'cpl-othello',
+        instanceId: instanceId,
+        pluginName: 'Othello',
+        anchorLabel: 'message',
+        page: 'ui/index.html',
+      ),
+    );
   }
 
   for (final temporary in [true, false]) {
@@ -281,6 +300,200 @@ void main() {
 
       expect(removed.where((id) => id == parent.id), hasLength(1));
       expect(removed.where((id) => id == child.id), hasLength(1));
+    },
+  );
+
+  test(
+    'switching away discards a temporary conversation and its child, announcing each once',
+    () async {
+      final other = await chat.createConversation(title: 'Other');
+      final parent = await chat.createDraftConversation(
+        assistantId: 'owner',
+        temporary: true,
+      );
+      final message = await chat.addMessage(
+        conversationId: parent.id,
+        role: 'assistant',
+        content: 'delegate',
+      );
+      final child = Conversation(
+        id: 'child-${parent.id}',
+        title: 'Task',
+        extras: {
+          'subagent': {
+            'parent': parent.id,
+            'message': message.id,
+            'group': message.id,
+          },
+        },
+      );
+      await chat.createSubtasks(parent.id, message.id, [child]);
+      final parentWatch = await watchConversation(
+        parent.id,
+        callId: 'wait-switch-parent',
+      );
+      final childWatch = await watchConversation(
+        child.id,
+        callId: 'wait-switch-child',
+      );
+
+      chat.setCurrentConversation(other.id);
+
+      for (final id in [parent.id, child.id]) {
+        expect(removed.where((removedId) => removedId == id), hasLength(1));
+      }
+      final parentResult = await parentWatch.answer;
+      expect(parentResult['error'], 'cancelled');
+      expect(parentResult['reason'], 'the conversation was deleted');
+      expect(pages.ownersOf(parentWatch.key), isEmpty);
+      final childResult = await childWatch.answer;
+      expect(childResult['error'], 'cancelled');
+      expect(childResult['reason'], 'the conversation was deleted');
+      expect(pages.ownersOf(childWatch.key), isEmpty);
+    },
+  );
+
+  test(
+    'starting a new chat discards a temporary conversation and releases its wait',
+    () async {
+      final temporary = await chat.createDraftConversation(
+        assistantId: 'owner',
+        temporary: true,
+      );
+      final watch = await watchConversation(
+        temporary.id,
+        callId: 'wait-new-chat',
+      );
+
+      final created = await chat.createConversation(title: 'New');
+
+      expect(created.id, isNot(temporary.id));
+      expect(removed.where((id) => id == temporary.id), hasLength(1));
+      final result = await watch.answer;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the conversation was deleted');
+      expect(pages.ownersOf(watch.key), isEmpty);
+    },
+  );
+
+  test(
+    'clearing the selection discards the temporary conversation and releases its wait',
+    () async {
+      final temporary = await chat.createDraftConversation(
+        assistantId: 'owner',
+        temporary: true,
+      );
+      final watch = await watchConversation(
+        temporary.id,
+        callId: 'wait-discard',
+      );
+
+      chat.setCurrentConversation(null);
+
+      expect(removed.where((id) => id == temporary.id), hasLength(1));
+      final result = await watch.answer;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the conversation was deleted');
+      expect(pages.ownersOf(watch.key), isEmpty);
+    },
+  );
+
+  test(
+    'forking away from a temporary conversation discards it and releases its wait',
+    () async {
+      final temporary = await chat.createDraftConversation(
+        assistantId: 'owner',
+        temporary: true,
+      );
+      final message = await chat.addMessage(
+        conversationId: temporary.id,
+        role: 'user',
+        content: 'hello',
+      );
+      final watch = await watchConversation(temporary.id, callId: 'wait-fork');
+
+      final forked = await chat.forkConversationFromMessages(
+        title: 'Fork',
+        assistantId: 'owner',
+        sourceMessages: [message],
+        activate: true,
+      );
+
+      expect(forked.id, isNot(temporary.id));
+      expect(removed.where((id) => id == temporary.id), hasLength(1));
+      final result = await watch.answer;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the conversation was deleted');
+      expect(pages.ownersOf(watch.key), isEmpty);
+    },
+  );
+
+  test(
+    'clearing all data releases every cached, draft and temporary page and wait once',
+    () async {
+      final saved = await chat.createConversation(title: 'Saved');
+      final draft = await chat.createDraftConversation(assistantId: 'owner');
+      final temporary = await chat.createDraftConversation(
+        assistantId: 'owner',
+        temporary: true,
+      );
+      final savedWatch = await watchConversation(
+        saved.id,
+        callId: 'wait-clear-saved',
+      );
+      final draftWatch = await watchConversation(
+        draft.id,
+        callId: 'wait-clear-draft',
+      );
+      final temporaryWatch = await watchConversation(
+        temporary.id,
+        callId: 'wait-clear-temporary',
+      );
+      openTabFor(saved.id, 'clear-saved');
+      openTabFor(draft.id, 'clear-draft');
+      openTabFor(temporary.id, 'clear-temporary');
+
+      await chat.clearAllData(deleteUploads: false);
+      await pumpEventQueue();
+
+      for (final id in [saved.id, draft.id, temporary.id]) {
+        expect(removed.where((removedId) => removedId == id), hasLength(1));
+        expect(panel.tabsFor(id).whereType<PluginTab>(), isEmpty);
+      }
+      for (final watch in [savedWatch, draftWatch, temporaryWatch]) {
+        final result = await watch.answer;
+        expect(result['error'], 'cancelled');
+        expect(result['reason'], 'the conversation was deleted');
+        expect(pages.ownersOf(watch.key), isEmpty);
+      }
+    },
+  );
+
+  test(
+    'overwrite restore releases the replaced conversation even when its id is reused',
+    () async {
+      final old = await chat.createConversation(title: 'Old');
+      final watch = await watchConversation(
+        old.id,
+        callId: 'wait-overwrite-restore',
+      );
+      openTabFor(old.id, 'overwrite-old');
+
+      await chat.replaceAllDataFromBackup(
+        conversations: [Conversation(id: old.id, title: 'Restored')],
+        messages: const [],
+        toolEventsByMessageId: const {},
+        geminiSignaturesByMessageId: const {},
+      );
+      await pumpEventQueue();
+
+      expect(removed.where((id) => id == old.id), hasLength(1));
+      final result = await watch.answer;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the conversation was deleted');
+      expect(pages.ownersOf(watch.key), isEmpty);
+      expect(panel.tabsFor(old.id).whereType<PluginTab>(), isEmpty);
+      expect(chat.getConversation(old.id)?.title, 'Restored');
     },
   );
 }

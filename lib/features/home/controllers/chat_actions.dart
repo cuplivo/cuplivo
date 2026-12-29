@@ -254,13 +254,24 @@ class ChatActions {
     chatService.beforeRemovingSubtask = (id, {messages, group}) => id == null
         ? _stopGenerations()
         : subagents.removing(id, messages: messages, group: group);
-    // A deleted conversation takes its plugin pages with it (round A11k): the
+    // A removed conversation takes its plugin pages with it (round A11k): the
     // pages name a conversation that cannot be opened again, so their WebViews
-    // must not wait for a surface to release them.
+    // must not wait for a surface to release them, and a blocked plugin wait
+    // has no conversation left to answer into.
     chatService.onConversationRemoved = (id) {
+      PluginToolReplies.instance.cancelConversation(
+        id,
+        reason: 'the conversation was deleted',
+      );
       unawaited(
         contextProvider.read<PluginProvider?>()?.releaseConversationPages(id),
       );
+      // A temporary conversation can be discarded by switching, starting a new
+      // chat or forking while its own generation is still running; a removed
+      // conversation cannot receive that result, so stop it as well.
+      if (_hasActiveGeneration(id)) {
+        unawaited(cancelStreamingById(id));
+      }
     };
   }
 

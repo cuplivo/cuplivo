@@ -1327,4 +1327,68 @@ void main() {
       expect(PluginToolReplies.instance.pendingCount, 0);
     },
   );
+
+  testWidgets(
+    'the removal hook cancels a blocked wait and stops the removed generation',
+    (tester) async {
+      final draft = Conversation(
+        id: 'draft-1',
+        title: 'Draft',
+        assistantId: 'owner',
+      );
+      final service = _DraftOwnerChatService([draft]);
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      final background = MobileBackgroundCoordinator(
+        platform: TargetPlatform.linux,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(background.dispose);
+      addTearDown(
+        () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+      );
+      late ChatActions actions;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) {
+                actions = _actionsFor(
+                  context,
+                  service,
+                  settings,
+                  background,
+                ).actions;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(actions.streamController.dispose);
+      actions.debugTrackActiveMessage(
+        ChatMessage(
+          id: 'draft-reply',
+          role: 'assistant',
+          content: '',
+          conversationId: draft.id,
+          isStreaming: true,
+        ),
+      );
+      final waiting = PluginToolReplies.instance.wait(
+        conversationId: draft.id,
+        callId: 'wait-removed-hook',
+        pluginId: 'cpl-othello',
+      );
+
+      service.onConversationRemoved!(draft.id);
+
+      final result = await waiting;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the conversation was deleted');
+      expect(PluginToolReplies.instance.pendingCount, 0);
+      await tester.runAsync(() => pumpEventQueue(times: 50));
+      expect(actions.activeStreamingMessageIds, isNot(contains('draft-reply')));
+    },
+  );
 }

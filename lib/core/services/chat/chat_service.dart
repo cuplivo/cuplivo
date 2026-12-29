@@ -2610,12 +2610,11 @@ class ChatService extends ChangeNotifier {
   void _discardTemporaryConversation(
     String? id, {
     bool alreadyStopping = false,
-    bool announce = false,
   }) {
     if (id == null || !_temporaryConversationIds.remove(id)) return;
     if (!alreadyStopping) unawaited(beforeRemovingSubtask?.call(id));
     for (final child in subtasksFor(id)) {
-      _discardTemporaryConversation(child.id, announce: announce);
+      _discardTemporaryConversation(child.id);
     }
     _invalidateSubtaskIndex();
     _temporaryImageSettings.remove(id);
@@ -2636,7 +2635,7 @@ class ChatService extends ChangeNotifier {
     if (_currentConversationId == id) {
       _currentConversationId = null;
     }
-    if (announce) _announceRemoved(id);
+    _announceRemoved(id);
     _scheduleDueAssetMaintenance();
   }
 
@@ -2693,7 +2692,7 @@ class ChatService extends ChangeNotifier {
     if (!_draftConversations.containsKey(id)) return false;
     if (isTemporaryConversation(id)) {
       final stopped = beforeRemovingSubtask?.call(id);
-      _discardTemporaryConversation(id, alreadyStopping: true, announce: true);
+      _discardTemporaryConversation(id, alreadyStopping: true);
       await stopped;
       await _repo.composerDrafts.delete(id);
       _announceRemoved(id);
@@ -3864,6 +3863,11 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<void> _resetAfterOverwriteRestore() async {
+    final replacedConversationIds = {
+      ..._conversationsCache.keys,
+      ..._draftConversations.keys,
+      ..._temporaryConversationIds,
+    };
     for (final id in _temporaryConversationIds) {
       _rememberDiscardedTemporaryConversation(id);
     }
@@ -3879,6 +3883,11 @@ class ChatService extends ChangeNotifier {
     _messageCounts.clear();
     _messageOrderIds.clear();
     _currentConversationId = null;
+    // The old data is gone even if the restored cache later reuses one of
+    // these ids: its pages/tabs belong to the replaced data and must release.
+    for (final id in replacedConversationIds) {
+      _announceRemoved(id);
+    }
     await _backfillAssetReferencesForCurrentRoot();
     await _loadConversationsCache();
     await _contextCompression?.restore();
@@ -6464,7 +6473,7 @@ class ChatService extends ChangeNotifier {
       conversation.updatedAt = DateTime.now();
       for (final child in subtasksFor(conversationId)) {
         if (deletedIds.contains(child.subagent!['message'])) {
-          _discardTemporaryConversation(child.id, announce: true);
+          _discardTemporaryConversation(child.id);
         }
       }
       for (final id in deletedIds) {
@@ -6553,6 +6562,11 @@ class ChatService extends ChangeNotifier {
           _rememberDiscardedTemporaryConversation(id);
         }
         final clearedConversationIds = _conversationsCache.keys.toSet();
+        final removedConversationIds = {
+          ...clearedConversationIds,
+          ..._draftConversations.keys,
+          ..._temporaryConversationIds,
+        };
         _messagesCache.clear();
         _invalidateSubtaskIndex();
         _conversationsCache.clear();
@@ -6568,6 +6582,9 @@ class ChatService extends ChangeNotifier {
         _messageOrderIds.clear();
         _firstGroupIndicesCache.clear();
         _currentConversationId = null;
+        for (final id in removedConversationIds) {
+          _announceRemoved(id);
+        }
         for (final id in {
           ..._contextRevisionNotifiers.keys,
           ..._compressionHistoryRevisionNotifiers.keys,

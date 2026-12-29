@@ -1,6 +1,9 @@
 # ADR-0015: Close to tray hides the window; the listener stops on exit, not on hide
 
-**Status:** Accepted (2026-10)
+**Status:** Accepted (2026-10). **Transport note (2026-12):** the rule stands unchanged — hiding the
+window must not stop the listener, only a real exit does — but the listener is now the tailcat tunnel
+listener, not TCP 9527 on the LAN ([ADR-0022](0022-tailcat-sole-sync-transport.md)); the firewall
+rule this ADR mentions no longer exists.
 **Deciders:** cuplivo
 
 ## Context

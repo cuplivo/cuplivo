@@ -170,20 +170,43 @@ void main() {
       expect(await store.bodyFile(entry), isNull);
     });
 
-    test('listing collapses entries that staged the same identity', () async {
-      final first = await stageEntity('a1', title: 'First');
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-      final second = await stageEntity('a1', title: 'Second');
+    test(
+      'listing collapses one record and keeps a same-id record of another kind',
+      () async {
+        final first = await stageEntity('a1', title: 'First');
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        final second = await stageEntity('a1', title: 'Second');
 
-      expect(first!.id, isNot(second!.id));
-      final listed = await store.list();
-      expect(listed, hasLength(1));
-      expect(listed.single.id, second.id);
-      expect(listed.single.title, 'Second');
+        expect(first!.id, isNot(second!.id));
+        final listed = await store.list();
+        expect(listed, hasLength(1));
+        expect(listed.single.id, second.id);
+        expect(listed.single.title, 'Second');
 
-      expect(await store.purgeKey(RecycleEntryType.businessEntity, 'a1'), 2);
-      expect(await store.list(), isEmpty);
-    });
+        // The purge matches the record, so it names the kind as well: a kind-less
+        // purge would take the same-id entries of every other kind with it.
+        expect(
+          await store.purgeKey(
+            RecycleEntryType.businessEntity,
+            'a1',
+            kindWire: 'assistant_rows',
+          ),
+          2,
+        );
+        expect(await store.list(), isEmpty);
+        // A different kind on the same id is a different record and survives.
+        await stageEntity('a1', title: 'Other kind');
+        expect(
+          await store.purgeKey(
+            RecycleEntryType.businessEntity,
+            'a1',
+            kindWire: 'workspace_rows',
+          ),
+          0,
+        );
+        expect(await store.list(), hasLength(1));
+      },
+    );
 
     test('the entry just staged is never the one evicted', () async {
       final entry = await stageEntity('a1');
@@ -327,6 +350,49 @@ void main() {
         origin: RecycleOrigin.local,
         reason: RecycleReason.deleted,
         key: 'w1\u0000a.txt',
+        title: 'a.txt',
+        tables: const {},
+      );
+
+      expect(entry, isNull);
+      expect(await store.list(), isEmpty);
+    });
+
+    test(
+      'staging a conversation output records its session, not a workspace',
+      () async {
+        final source = File(p.join(work.path, 'report.md'));
+        await source.writeAsString('made');
+        final mtime = await source.lastModified();
+
+        final entry = await store.stageSessionOutput(
+          sessionId: 'conv-1',
+          relPath: 'deep/report.md',
+          source: source,
+          origin: RecycleOrigin.remote,
+          reason: RecycleReason.deleted,
+        );
+
+        expect(entry, isNotNull);
+        expect(await source.exists(), isFalse, reason: 'moved, not copied');
+        expect(entry!.type, RecycleEntryType.sessionOutput);
+        expect(entry.bodyKind, RecycleBodyKind.byteFile);
+        expect(entry.key, 'conv-1\u0000deep/report.md');
+        expect(entry.sessionId, 'conv-1');
+        expect(entry.workspaceId, isNull);
+        expect(entry.relPath, 'deep/report.md');
+        expect(entry.mtimeMs, mtime.millisecondsSinceEpoch);
+        final body = await store.bodyFile(entry);
+        expect(await body!.readAsString(), 'made');
+      },
+    );
+
+    test('a row set cannot be staged as a conversation output', () async {
+      final entry = await store.stageRows(
+        type: RecycleEntryType.sessionOutput,
+        origin: RecycleOrigin.local,
+        reason: RecycleReason.deleted,
+        key: 'conv-1\u0000a.txt',
         title: 'a.txt',
         tables: const {},
       );

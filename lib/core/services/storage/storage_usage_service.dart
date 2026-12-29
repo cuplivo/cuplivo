@@ -18,8 +18,10 @@ import '../../../utils/avatar_cache.dart';
 import '../logging/flutter_logger.dart';
 import '../media/media_generation_runner.dart';
 import '../network/request_logger.dart';
+import '../sync/sync_session_log.dart';
 import '../sandbox/rootfs_disk_usage.dart';
 import '../workspace/workspace_session_sync.dart';
+import '../recycle/recycle_service.dart';
 import 'storage_attachment_usage.dart';
 import 'storage_file_change_stamp.dart';
 import 'attachment_file_lock.dart';
@@ -373,6 +375,7 @@ abstract final class StorageUsageService {
 
     final logsSubs = <String, _MutableStats>{
       'context_logs': _MutableStats(),
+      'sync_logs': _MutableStats(),
       'request_logs': _MutableStats(),
       'flutter_logs': _MutableStats(),
       'other_logs': _MutableStats(),
@@ -533,6 +536,8 @@ abstract final class StorageUsageService {
               final name = parts.last.toLowerCase();
               if (name.startsWith('context_logs')) {
                 logsSubs['context_logs']!.add(bytes);
+              } else if (name.startsWith('sync_logs')) {
+                logsSubs['sync_logs']!.add(bytes);
               } else if (name.startsWith('flutter_logs')) {
                 logsSubs['flutter_logs']!.add(bytes);
               } else if (name.startsWith('logs')) {
@@ -784,6 +789,11 @@ abstract final class StorageUsageService {
             path: logsDir.path,
           ),
           StorageUsageSubcategory(
+            id: 'sync_logs',
+            stats: logsSubs['sync_logs']!.toStats(),
+            path: logsDir.path,
+          ),
+          StorageUsageSubcategory(
             id: 'request_logs',
             stats: logsSubs['request_logs']!.toStats(),
             path: logsDir.path,
@@ -961,6 +971,12 @@ abstract final class StorageUsageService {
     } catch (_) {}
     try {
       if (requestOn) await RequestLogger.setEnabled(false);
+    } catch (_) {}
+    // The sync log has no toggle: close its writer so the delete does not
+    // succeed against an unlinked inode the sink still holds. The next session
+    // write reopens the file.
+    try {
+      await SyncSessionFileLogger.closeAll();
     } catch (_) {}
 
     try {
@@ -1267,6 +1283,7 @@ abstract final class StorageUsageService {
   static Future<SessionCleanupResult> clearOrphanSessionFiles({
     Set<String> protectedPaths = const {},
     Future<Directory> Function()? sessionsDirectory,
+    RecycleService? recycle,
   }) => AttachmentFileLock.synchronized(
     () async => StorageAttachmentUsage.cleanSessions(
       includeOrphans: true,
@@ -1274,6 +1291,7 @@ abstract final class StorageUsageService {
           ? null
           : await sessionsDirectory(),
       protectedPaths: protectedPaths,
+      recycle: recycle,
     ),
   );
 

@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:Cuplivo/core/database/app_database.dart';
+import 'package:Cuplivo/core/database/business_repository.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
+import 'package:Cuplivo/core/database/message_favorite_sync.dart';
 import 'package:Cuplivo/core/database/message_favorites_repository.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
@@ -500,4 +502,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('favorited'), findsNothing);
   }, variant: mobile);
+
+  testWidgets('a business-face apply refreshes the provider', (tester) async {
+    final fixture = await _Fixture.open(tester, starred: const ['a1']);
+    await tester.pumpWidget(fixture.app(const SizedBox()));
+    await fixture.settle(tester);
+    expect(fixture.favorites.count, 1);
+
+    final row = {
+      'kind': MessageFavoriteSyncStore.wireName,
+      'id': 'c1',
+      'owner_id': 'c',
+      'payload': '{}',
+      'sort_order': _day.microsecondsSinceEpoch,
+      'updated_at': _day.microsecondsSinceEpoch,
+    };
+    final business = BusinessRepository(fixture.database);
+    final outcome = await tester.runAsync(
+      () => business.syncApplyBusinessRows(
+        entities: {
+          MessageFavoriteSyncStore.wireName: [row],
+        },
+        preferences: const [],
+        myDeviceId: 'me',
+        peerDeviceId: 'peer',
+      ),
+    );
+    expect(outcome!.entityRowsWritten, 1);
+    await fixture.settle(tester);
+
+    expect(fixture.favorites.isFavorite('c1'), isTrue);
+    expect(fixture.favorites.count, 2);
+
+    final removed = await tester.runAsync(
+      () => business.syncDeleteEntity(MessageFavoriteSyncStore.wireName, 'c1'),
+    );
+    expect(removed, isTrue);
+    await fixture.settle(tester);
+    expect(fixture.favorites.isFavorite('c1'), isFalse);
+    expect(fixture.favorites.count, 1);
+  });
 }

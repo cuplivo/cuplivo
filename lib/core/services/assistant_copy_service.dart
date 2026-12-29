@@ -8,6 +8,7 @@ import '../models/assistant_copy_options.dart';
 import '../models/assistant_memory.dart';
 import '../models/memory_entry.dart';
 import '../models/quick_phrase.dart';
+import 'instruction_injection_store.dart';
 
 class AssistantCopyMemories {
   const AssistantCopyMemories({required this.entries, required this.legacy});
@@ -148,10 +149,24 @@ class AssistantCopyService {
       if (options.instructionInjections)
         'instruction_injections_active_ids_by_assistant_v1',
     ]) {
-      final raw = preferences.getString(key);
-      final map = raw == null || raw.isEmpty
-          ? <String, dynamic>{}
-          : (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final Map<String, dynamic> map;
+      if (key == 'instruction_injections_active_ids_by_assistant_v1') {
+        // The row can be absent while the source's effective map is the
+        // read-time default (#1152: a synced default is not materialised).
+        // Snapshot the computed map, not the raw row, or the copy would record
+        // an empty binding where learning mode's seeded item was active.
+        map = <String, dynamic>{
+          for (final entry in InstructionInjectionStore(
+            preferences,
+          ).computedActiveIds().entries)
+            entry.key: entry.value,
+        };
+      } else {
+        final raw = preferences.getString(key);
+        map = raw == null || raw.isEmpty
+            ? <String, dynamic>{}
+            : (jsonDecode(raw) as Map).cast<String, dynamic>();
+      }
       // Preserve explicit emptiness; snapshot the effective global binding
       // when the source has no override of its own.
       map[targetId] = List<String>.from(

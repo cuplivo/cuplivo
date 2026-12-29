@@ -2,6 +2,35 @@ import 'carried_original.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
+/// The compression prompt a device that has never saved one uses.
+///
+/// It lives beside [CompressionConfig] because two readers need it: the
+/// settings provider (which serves the prompt) and the snapshot merge (which
+/// derives the same default from the legacy keys when no
+/// `compression_defaults_v1` row exists — the row is a read-time default since
+/// #1152, not a first-launch write).
+const String defaultCompressionPrompt =
+    '''Summarize the following conversation history so the conversation can continue using the summary.
+
+The summary will replace the selected older history in future requests. Preserve the context needed to continue, including decisions, corrections, tool outcomes and unresolved work.
+
+Focus on:
+- Key topics discussed and why they matter
+- Important decisions made and their reasoning
+- Current work in progress and its state
+- Next steps or open questions to address
+- Any relevant technical details, code snippets, or configurations mentioned
+
+Requirements:
+1. Write in {locale} language, matching the original conversation language
+2. Be concise but complete — do not omit important context
+3. Output the summary directly without prefaces or meta-commentary
+4. Start with a clear indicator (e.g., "[Summary of previous conversation]" or equivalent)
+
+<conversation>
+{content}
+</conversation>''';
+
 String contextTextReference(String messageId, int ordinal, String callId) =>
     'ctx_${sha256.convert(utf8.encode('$messageId:$ordinal:$callId')).toString().substring(0, 24)}';
 
@@ -29,6 +58,34 @@ class CompressionConfig {
   });
 
   static const conversationKind = 'conversationCompression';
+
+  /// The default a device that has never saved one serves (#1152).
+  ///
+  /// The `compression_defaults_v1` row is a read-time default now, so every
+  /// reader that used to see the value the load materialised derives it here
+  /// instead: the settings provider on load, and the snapshot merge, which reads
+  /// the legacy keys out of a database rather than a [BusinessPreferences].
+  static CompressionConfig legacyDefault({
+    AutoCompressionMode mode = AutoCompressionMode.notify,
+    String? prompt,
+    int? keepRecentUserTurns,
+    String? providerId,
+    String? modelId,
+  }) {
+    final effectivePrompt = (prompt == null || prompt.trim().isEmpty)
+        ? defaultCompressionPrompt
+        : prompt;
+    return CompressionConfig(
+      mode: mode,
+      templateId: effectivePrompt == defaultCompressionPrompt
+          ? 'general'
+          : 'original',
+      keepRecentUserTurns: keepRecentUserTurns ?? 6,
+      providerId: providerId,
+      modelId: modelId,
+    );
+  }
+
   final AutoCompressionMode mode;
   final bool nativeEnabled;
   final bool confirmMultipleRequests;

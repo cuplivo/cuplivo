@@ -148,6 +148,7 @@ void main() {
     () async {
       final business = await createBusinessTestHarness();
       final firstSession = SettingsProvider(business.preferences);
+      await firstSession.loaded;
       await firstSession.setBackupEncryptionPassword(_password);
       firstSession.dispose();
 
@@ -207,6 +208,7 @@ void main() {
         backupPasswordStore: vault,
       );
       addTearDown(first.dispose);
+      await first.loaded;
       await first.setBackupEncryptionPassword(_password);
       await expectLater(
         first.rememberBackupPassword('wrong'),
@@ -273,6 +275,7 @@ void main() {
         backupPasswordStore: vault,
       );
       addTearDown(settings.dispose);
+      await settings.loaded;
       await settings.setBackupEncryptionPassword(_password);
       await settings.rememberBackupPassword(_password);
       vault.available = false;

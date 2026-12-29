@@ -175,6 +175,16 @@ class ChatboxImporter {
           writeReceipt: true,
         );
       }
+      // The provider configs this import wrote are the user's own state: record
+      // them so sync offers them (see `BusinessWrittenKeys`). An import that
+      // excludes providers leaves the local rows alone, and those are not this
+      // import's to claim.
+      if (scope.includes(BackupCategory.providers)) {
+        await businessRepository.markUserWritten(
+          BusinessEntityKind.provider,
+          importedProviders.keys,
+        );
+      }
       if (archive != null && includeFiles) {
         // Publish resources only after the selected database changes commit.
         await ChatboxBackupArchive.publishStagedResources(archive);

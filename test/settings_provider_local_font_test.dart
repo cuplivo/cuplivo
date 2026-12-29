@@ -405,12 +405,18 @@ void main() {
       expect(settings.terminalFontFamily, isNot(settings.appFontFamily));
       final prefs = harness.preferences;
       expect(
-        prefs.getString('display_terminal_font_local_path_v1'),
-        currentFont.path,
+        p.equals(
+          prefs.getString('display_terminal_font_local_path_v1')!,
+          currentFont.path,
+        ),
+        isTrue,
       );
       expect(
-        prefs.getString('display_app_font_local_path_v1'),
-        currentFont.path,
+        p.equals(
+          prefs.getString('display_app_font_local_path_v1')!,
+          currentFont.path,
+        ),
+        isTrue,
       );
     });
   });

@@ -189,8 +189,8 @@ void main() {
       };
 
       expect(
-        BusinessKeyRegistry.classify(lastBackupKey),
-        BusinessKeyDisposition.preference,
+        BusinessKeyRegistry.policyOf(lastBackupKey),
+        KeyPolicy.deviceLocal,
       );
       expect(BackupPortability.devicePreferenceKeys, contains(lastBackupKey));
       for (final key in portableKeys.keys) {

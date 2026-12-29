@@ -372,6 +372,7 @@ void main() {
     'legacy MiMo default is shortened without changing custom names',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
       await settings.setAsrServices([
         MimoAsrOptions(id: 'legacy-mimo', name: 'MiMo Speech Recognition'),
         MimoAsrOptions(id: 'custom-mimo', name: 'MiMo Speech Recognition Pro'),
@@ -449,6 +450,7 @@ void main() {
     'editing OpenAI and DashScope keeps advanced values not shown in UI',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
       await settings.setAsrServices([
         OpenAiRealtimeAsrOptions(
           id: 'openai-test',

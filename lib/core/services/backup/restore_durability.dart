@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
+import '../storage/private_file_modes.dart';
 import 'restore_diagnostic_exception.dart';
 import '../../../utils/windows_file_path.dart';
 
@@ -75,8 +76,6 @@ typedef _FdCallNative = Int32 Function(Int32);
 typedef _FdCallDart = int Function(int);
 typedef _FcntlNative = Int32 Function(Int32, Int32);
 typedef _FcntlDart = int Function(int, int);
-typedef _ChmodNative = Int32 Function(Pointer<Utf8>, Uint32);
-typedef _ChmodDart = int Function(Pointer<Utf8>, int);
 typedef _ErrnoNative = Pointer<Int32> Function();
 typedef _ErrnoDart = Pointer<Int32> Function();
 
@@ -88,7 +87,6 @@ final class _PosixRestoreDurability implements RestoreDurability {
     _fsync = _library.lookupFunction<_FdCallNative, _FdCallDart>('fsync');
     _close = _library.lookupFunction<_FdCallNative, _FdCallDart>('close');
     _fcntl = _library.lookupFunction<_FcntlNative, _FcntlDart>('fcntl');
-    _chmod = _library.lookupFunction<_ChmodNative, _ChmodDart>('chmod');
     final errnoSymbol = Platform.isAndroid
         ? '__errno'
         : _isApple
@@ -107,7 +105,6 @@ final class _PosixRestoreDurability implements RestoreDurability {
   late final _FdCallDart _fsync;
   late final _FdCallDart _close;
   late final _FcntlDart _fcntl;
-  late final _ChmodDart _chmod;
   late final _ErrnoDart _errno;
 
   // arm and arm64 define their own O_DIRECTORY/O_NOFOLLOW instead of the
@@ -133,44 +130,15 @@ final class _PosixRestoreDurability implements RestoreDurability {
   int get _oCloseOnExec => _isApple ? 0x01000000 : 0x00080000;
   int get _lastError => _errno().value;
 
+  // The mode itself is not a restore concern any more: it is the same 0700 /
+  // 0600 primitive the sync secrets use, in one place. See
+  // [PrivateFileModes] for the rule and the Windows no-op.
   @override
-  Future<void> restrictFile(File file) =>
-      _restrictPath(file, expectedType: FileSystemEntityType.file, mode: 0x180);
+  Future<void> restrictFile(File file) => PrivateFileModes.restrictFile(file);
 
   @override
-  Future<void> restrictDirectory(Directory directory) => _restrictPath(
-    directory,
-    expectedType: FileSystemEntityType.directory,
-    mode: 0x1c0,
-  );
-
-  Future<void> _restrictPath(
-    FileSystemEntity entity, {
-    required FileSystemEntityType expectedType,
-    required int mode,
-  }) async {
-    if (await FileSystemEntity.type(entity.path, followLinks: false) !=
-        expectedType) {
-      throw FileSystemException('restore_durability_path_type', entity.path);
-    }
-    final nativePath = entity.absolute.path.toNativeUtf8();
-    try {
-      _callWithEintrRetry(
-        () => _chmod(nativePath, mode),
-        operation: 'chmod',
-        path: entity.path,
-      );
-    } finally {
-      malloc.free(nativePath);
-    }
-    final actualMode = (await entity.stat()).mode & 0x1ff;
-    if (actualMode != mode) {
-      throw FileSystemException(
-        'restore_durability_mode:$actualMode',
-        entity.path,
-      );
-    }
-  }
+  Future<void> restrictDirectory(Directory directory) =>
+      PrivateFileModes.restrictDirectory(directory);
 
   @override
   Future<void> syncFile(File file, {bool fullBarrier = false}) async {
@@ -379,25 +347,11 @@ final class _WindowsRestoreDurability implements RestoreDurability {
   late final _GetLastErrorDart _getLastError;
 
   @override
-  Future<void> restrictFile(File file) =>
-      _requirePathType(file, FileSystemEntityType.file);
+  Future<void> restrictFile(File file) => PrivateFileModes.restrictFile(file);
 
   @override
   Future<void> restrictDirectory(Directory directory) =>
-      _requirePathType(directory, FileSystemEntityType.directory);
-
-  static Future<void> _requirePathType(
-    FileSystemEntity entity,
-    FileSystemEntityType expected,
-  ) async {
-    if (await FileSystemEntity.type(entity.path, followLinks: false) !=
-        expected) {
-      throw FileSystemException('restore_durability_path_type', entity.path);
-    }
-    // Files under Windows Application Support inherit its user ACL. Explicit
-    // chmod-style mode changes do not exist; the write-through operations
-    // below preserve that inherited security boundary.
-  }
+      PrivateFileModes.restrictDirectory(directory);
 
   @override
   Future<void> syncFile(File file, {bool fullBarrier = false}) async {

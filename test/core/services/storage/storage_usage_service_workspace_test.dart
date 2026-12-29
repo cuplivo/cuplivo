@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/database/chat_database_repository.dart';
 import 'package:Cuplivo/core/models/conversation.dart';
+import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:Cuplivo/core/services/storage/storage_usage_service.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
@@ -257,6 +258,71 @@ void main() {
       );
       expect(after.bytes, 0);
       expect(after.fileCount, 0);
+    },
+  );
+
+  test(
+    'orphan session cleanup stages outputs before deleting the session',
+    () async {
+      final database = AppDatabase.open();
+      addTearDown(database.close);
+      final bin = Directory(p.join(tempDir.path, 'bin'));
+      final recycle = RecycleService(
+        database,
+        store: RecycleStore(
+          directory: () async {
+            if (!await bin.exists()) await bin.create(recursive: true);
+            return bin;
+          },
+        ),
+      );
+      final repository = ChatDatabaseRepository(database);
+      // Materialise the install's database before the cleaner opens it.
+      await repository.putConversation(
+        Conversation(id: 'other', title: 'Other'),
+      );
+      await _writeSizedFile(
+        tempDir,
+        p.join('sessions', 'gone', 'outputs', 'nested', 'out.txt'),
+        12,
+      );
+      await _writeSizedFile(
+        tempDir,
+        p.join('sessions', 'gone', 'attachments', 'attached.bin'),
+        8,
+      );
+
+      final cleared = await StorageUsageService.clearOrphanSessionFiles(
+        recycle: recycle,
+      );
+
+      expect(cleared.directories, 1);
+      expect(
+        Directory(p.join(tempDir.path, 'sessions', 'gone')).existsSync(),
+        isFalse,
+        reason: 'the attachments still go with the orphaned session',
+      );
+      final entry = (await recycle.list()).single;
+      expect(entry.type, RecycleEntryType.sessionOutput);
+      expect(entry.sessionId, 'gone');
+      expect(entry.relPath, 'nested/out.txt');
+
+      // The conversation owns the outputs root, so the row has to exist for the
+      // staged file to go back where it came from.
+      await repository.putConversation(Conversation(id: 'gone', title: 'Gone'));
+      expect(await recycle.restore(entry), RecycleRestoreOutcome.restored);
+      final restored = File(
+        p.join(
+          tempDir.path,
+          'sessions',
+          'gone',
+          'outputs',
+          'nested',
+          'out.txt',
+        ),
+      );
+      expect(restored.existsSync(), isTrue);
+      expect(restored.lengthSync(), 12);
     },
   );
 }

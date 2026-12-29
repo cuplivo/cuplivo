@@ -98,6 +98,7 @@ import 'setting/quick_phrases_pane.dart';
 import 'setting/instruction_injection_pane.dart';
 import 'setting/world_book_pane.dart';
 import 'setting/backup_pane.dart';
+import 'setting/sync_pane.dart';
 import 'setting/scheduled_tasks_pane.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 import 'setting/hotkeys_pane.dart';
@@ -156,6 +157,7 @@ enum _SettingsMenuItem {
   networkProxy,
   backup,
   archive,
+  lanSync,
   scheduledTasks,
   hotkeys,
   stats,
@@ -216,6 +218,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.networkProxy => _SettingsMenuItem.networkProxy,
       SettingsSearchDestination.backup => _SettingsMenuItem.backup,
       SettingsSearchDestination.archive => _SettingsMenuItem.archive,
+      SettingsSearchDestination.lanSync => _SettingsMenuItem.lanSync,
       SettingsSearchDestination.scheduledTasks =>
         _SettingsMenuItem.scheduledTasks,
       SettingsSearchDestination.hotkeys => _SettingsMenuItem.hotkeys,
@@ -262,6 +265,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
           DesktopSettingsPane.providers => _SettingsMenuItem.providers,
           DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
           DesktopSettingsPane.voice => _SettingsMenuItem.tts,
+          DesktopSettingsPane.sync => _SettingsMenuItem.lanSync,
         };
         _selectMenuItem(menu, providerKey: providerKey);
         if (menu == _SettingsMenuItem.providers) _providerNavigation++;
@@ -390,6 +394,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                         key: ValueKey('archive'),
                         embedded: true,
                       );
+                    case _SettingsMenuItem.lanSync:
+                      return const DesktopSyncPane(key: ValueKey('lanSync'));
                     case _SettingsMenuItem.scheduledTasks:
                       return DesktopScheduledTasksPane(
                         key: const ValueKey('scheduledTasks'),
@@ -506,6 +512,11 @@ class _SettingsMenu extends StatelessWidget {
         l10n.settingsPageBackup,
       ),
       (_SettingsMenuItem.archive, LucideIcons.archive, l10n.chatArchiveTitle),
+      (
+        _SettingsMenuItem.lanSync,
+        lucide.Lucide.RefreshCw,
+        l10n.settingsPageSync,
+      ),
       (
         _SettingsMenuItem.scheduledTasks,
         LucideIcons.clock,

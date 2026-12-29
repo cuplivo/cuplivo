@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=360">
+<title>#1142 · 同步日志 b：列表只留一行</title>
+<style>
+  body{margin:0;background:#f2f2f7;color:#1c1c1e;font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+  .wrap{max-width:360px;margin:0 auto;padding:0 0 40px}
+  .appbar{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-size:16px;font-weight:600}
+  .appbar .back{font-size:20px;color:#0a84ff;font-weight:400}
+  .appbar .gear{margin-left:auto;color:#6b6b70;font-size:15px}
+  .tabs{display:flex;margin:2px 14px 12px;background:#e9e9ed;border-radius:10px;padding:2px}
+  .tab{flex:1;text-align:center;font-size:12px;padding:6px 0;border-radius:8px;color:#3a3a3c}
+  .tab.on{background:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .newtab{position:relative}
+  .newtab:after{content:'';position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:#0a84ff}
+  .crumb{font-size:11px;color:#8e8e93;margin:0 16px 8px}
+  .list{margin:0 14px;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:14px;overflow:hidden}
+  .row{display:flex;align-items:baseline;gap:10px;padding:12px 14px;font-size:13px}
+  .row + .row{border-top:.5px solid #f2f2f4}
+  .row .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .s{font-size:12px;color:rgba(28,28,30,.5);flex:none}
+  .row .t{font-size:11.5px;color:#a1a1a6;flex:none;font-variant-numeric:tabular-nums;width:34px;text-align:right}
+  .warn{color:#b26a00}.bad{color:#c0392b}.mut{color:#8e8e93}
+  .cap{font-size:12px;color:#6b6b70;margin:18px 16px 6px;font-weight:600}
+  .note{font-size:11.5px;color:#6b6b70;margin:10px 16px 0;line-height:1.55}
+  .note b{color:#1c1c1e}
+  .hero{margin:0 14px 10px;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:14px;padding:14px}
+  .hero .big{font-size:15px;font-weight:600;letter-spacing:-.2px}
+  .hero .line{font-size:12px;color:rgba(28,28,30,.55);margin-top:6px}
+  .bar{display:flex;height:5px;margin-top:12px;border-radius:2px;overflow:hidden;background:#f0f0f2}
+  .bar i{display:block;height:100%}
+  .c-conn{background:#c7c7cc}.c-exch{background:#aeaeb2}.c-send{background:#0a84ff}.c-wait{background:#ff9f0a}.c-cancel{background:#8e8e93}
+  .legend{display:flex;gap:10px;padding:10px 0 0;font-size:10.5px;color:#8e8e93;flex-wrap:wrap}
+  .legend span{display:flex;align-items:center;gap:4px}
+  .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+  .scope{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04);margin:0 14px}
+  .scope ul{margin:0;padding-left:18px}
+  .scope li{font-size:12.5px;line-height:1.6;color:#3a3a3c}
+  code{background:#ededf0;border-radius:4px;padding:0 3px;font-size:10.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="appbar"><span class="back">‹</span> 日志 <span class="gear">⚙</span></div>
+  <div class="tabs">
+    <div class="tab">上下文</div><div class="tab on newtab">同步</div><div class="tab">请求</div><div class="tab">应用</div>
+  </div>
+  <div class="crumb">日志 › 同步 › 今天</div>
+
+  <div class="list">
+    <div class="row"><span class="n">客厅的 Mac</span><span class="s">成功 · 41 s</span><span class="t">14:32</span></div>
+    <div class="row"><span class="n">小明的 iPhone</span><span class="s warn">已取消 · 2 m 03 s</span><span class="t">14:20</span></div>
+    <div class="row"><span class="n">客厅的 Mac</span><span class="s mut">连不上 × 27</span><span class="t">18:32</span></div>
+    <div class="row"><span class="n">客厅的 Mac</span><span class="s bad">需重新配对 × 28</span><span class="t">18:32</span></div>
+  </div>
+  <div class="note">一行一条：谁、结果与时长、时间。没有相位条，没有第二行。</div>
+
+  <div class="cap">点一行 → 内容页才给相位</div>
+  <div class="hero">
+    <div class="big">小明的 iPhone</div>
+    <div class="line">已取消 · 2 m 03 s · 今天 14:20 · 中继 nyc 48 ms</div>
+    <div class="bar"><i class="c-conn" style="width:2%"></i><i class="c-exch" style="width:2%"></i><i class="c-send" style="width:8%"></i><i class="c-wait" style="width:86%"></i><i class="c-cancel" style="width:2%"></i></div>
+    <div class="legend"><span><i class="dot c-conn"></i>连接 2.0 s</span><span><i class="dot c-exch"></i>交换 1.2 s</span><span><i class="dot c-send"></i>发送 4/12</span><span><i class="dot c-wait"></i>等确认 1 m 48 s</span><span><i class="dot c-cancel"></i>取消 1.1 s</span></div>
+  </div>
+
+  <div class="cap">代价</div>
+  <div class="scope">
+    <ul>
+      <li>「卡在哪一段」要进内容页才知道；列表只能看出「这次很慢/失败」。</li>
+      <li>一天十几次会话时，一行一条最干净；但也就没有「一眼看出哪次是等对端确认」这回事。</li>
+      <li>比 a 少写一个组件（列表不画条），实现更省。</li>
+    </ul>
+  </div>
+  <div class="note">其余（折叠规则、存储、不存地址与异常原文）与 a 完全一致。</div>
+</div>
+</body>
+</html>

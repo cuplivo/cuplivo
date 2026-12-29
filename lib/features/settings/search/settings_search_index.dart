@@ -40,6 +40,7 @@ enum SettingsSearchDestination {
   networkProxy,
   backup,
   archive,
+  lanSync,
   storage,
   scheduledTasks,
   hotkeys,
@@ -89,6 +90,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.networkProxy => l.settingsPageNetworkProxy,
     SettingsSearchDestination.backup => l.settingsPageBackup,
     SettingsSearchDestination.archive => l.chatArchiveTitle,
+    SettingsSearchDestination.lanSync => l.settingsPageSync,
     SettingsSearchDestination.storage => l.settingsPageChatStorage,
     SettingsSearchDestination.scheduledTasks => l.scheduledTasksTitle,
     SettingsSearchDestination.hotkeys => l.settingsPageHotkeys,
@@ -131,6 +133,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.networkProxy => LucideIcons.ethernetPort,
     SettingsSearchDestination.backup => LucideIcons.database,
     SettingsSearchDestination.archive => LucideIcons.archive,
+    SettingsSearchDestination.lanSync => LucideIcons.refreshCw,
     SettingsSearchDestination.storage => LucideIcons.hardDrive,
     SettingsSearchDestination.scheduledTasks => LucideIcons.clock,
     SettingsSearchDestination.hotkeys => LucideIcons.keyboard,
@@ -508,6 +511,14 @@ class SettingsSearchIndex {
       (l) => l.chatArchiveTitle,
       page: true,
       keywords: 'archive restore retention chats 归档 歸檔 恢复 還原 对话 對話 自动删除',
+    );
+    add(
+      'lanSync',
+      SettingsSearchDestination.lanSync,
+      (l) => l.settingsPageSync,
+      page: true,
+      keywords:
+          'sync tailcat device pair pairing direct relay tunnel remote 同步 配对 配對 设备 裝置 直连 直連 中继 中繼 隧道 远程 遠端',
     );
     if (!desktop) {
       add(

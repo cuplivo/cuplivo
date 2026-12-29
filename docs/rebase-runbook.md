@@ -14,10 +14,14 @@ rework and a markdown contrast pass) and 4.4 → `199647a5d` (upstream master, s
 on: iOS native selection menus, the world-book copy/batch transfer, macOS Developer-ID
 notarization, and the commit that commits both lockfiles and makes CI enforce them). Since that list
 the line has also re-based onto `885be3b2e` (Kelivo v1.3.8; its landing record is
-`docs/rebase-v1.3.8-landing.md`) and now onto `04979dbdf` (Kelivo v1.3.10; this pass).
+`docs/rebase-v1.3.8-landing.md`), `04979dbdf` (Kelivo v1.3.10; `docs/rebase-v1.3.10-landing.md`)
+and `3ef8fec56` (Kelivo v1.3.11; `docs/rebase-v1.3.11-landing.md`, with its 33-commit series, 32
+commits before the landing record).
 The conflict counts quoted below are the 4.1 one's; the *rules* are what to carry forward.
 The unit list below is the v1.3.10 series: the old 6.1.0 line above v1.3.8, 47 commits,
-normalized to 16 candidate commits and replayed as the 15 units below plus the landing record.
+normalized to 16 candidate commits and replayed as the 15 units plus the landing record. The
+v1.3.11 series reuses that normalization and adds the plugin chain; its decisions and rules are
+recorded in the landing record and § *Verification of the v1.3.11 replay* below.
 The `199647a5d` landing was normalized from 35 commits to 18 by materializing the landing commits'
 paths from the tip (§ *The landing is 18 commits*), which is lossless by construction.
 
@@ -1314,3 +1318,74 @@ Windows gate can see. They are rules now.
   else in this repo is exercised on Windows; iOS exists only on CI. A one-platform
   dispatch (`build_ios=true`, the rest false, `publish_release=false`) is what
   proved the repair, and it costs 12m18s.
+
+## Verification of the v1.3.11 replay
+
+The v1.3.11 landing (`docs/rebase-v1.3.11-landing.md`) replays the fork onto `3ef8fec56`. Thirty-two
+commits above the baseline before the landing record: the 18 units already on the line, the eight
+replayed plugin units (`b0c340cad` … `a2aae72cf`) and six plugin integration/follow-up commits. Its unit
+table is in the landing record. These rules join the set:
+
+- **An upstream parameter absorbs the fork's parallel rule.** v1.3.11 gave
+  `ToolCallPermission.authorize`, `ToolApprovalRequest` and `ToolApprovalService.requestApproval`
+  an `allowFullAccess` flag. The fork's plugin unit had added a parallel `requireOwnApproval`
+  parameter and a three-attempt retry. Replaying it would have left two answers to "does a
+  full-access conversation consent to this call?". Keep upstream's parameter: installed `<id>/`
+  writes and `plugin_install` pass `allowFullAccess: false`, the retry loop and custom final
+  denial go, the pending-key/`call_id_conflict` semantics and the exact-owner check stay. The
+  unit's tests then assert the pending flag is `false`, a blanket grant leaves the card waiting,
+  and an explicit approve succeeds.
+- **Announce at the cache-forget point, but make the reload confirm before it does.** The plugin
+  unit announced a deleted conversation from `deleteConversation`; archive deletion and retention
+  purge call `_deletePersistedConversation` directly, so archived parents kept their plugin pages.
+  The first attempt hooked `_deletePersistedConversation` alone; the reviewer then found three
+  more exits: draft/temporary deletion returned from `_deleteDraftConversation` without an
+  announcement, parent-message/regeneration removals only forgot delegated-child caches, and a
+  sync peer deletion only reloaded the cache. Put the announcement on
+  `_forgetDeletedConversation` (the cache-forget/removal choke point) and deduplicate through a
+  removal-epoch set that clears when the conversation is seen present again; announce draft and
+  temporary removals from `_deleteDraftConversation` and every `_discardTemporaryConversation`
+  (switching/new chat/selection clear/fork included — there is no opt-out); and have
+  `reloadAfterExternalChange` snapshot the persisted cache before the reload and announce only ids
+  the refreshed cache confirms gone. Never announce from the bare row write or on a
+  failed/stale/raced deletion. `clearAllData` and `_resetAfterOverwriteRestore` must snapshot and
+  announce every removed id (cache, drafts, temporary); overwrite restore announces the replaced
+  ids before its reload so an id reused by the restored cache still releases its old page/tab.
+  The removal hook must also cancel the conversation's blocked waits and stop its own active
+  generation. `cancelActiveGenerationsForAssistant`/`...ForGroup` must include
+  `getAllDraftConversations`, or a draft's generation outlives its rows. Tests must cover the
+  persisted parent+child once, message/regeneration child removal, temp/draft deletion (direct,
+  through the owning assistant, and on switch/new chat/selection clear/fork with temporary
+  children), clear-all and overwrite restore, and a peer deletion that releases only after reload
+  while a kept conversation stays pinned.
+- **Keep the wait pin; end the wait at the generation's end.** Round A11k pinned a blocked wait's
+  page so a surface leaving does not withdraw it. That is not a reason to leave the call open
+  when the generation ends: `_withdrawPendingInteractions` (the shared Stop/background/delete
+  path) cancels that conversation's waits, and the end of `_stopOwnedGenerations` (exit,
+  Stop-all, the null-id `beforeRemovingSubtask`) cancels any that remain. The native
+  `interrupted`/`cancelTasks` method reaches the same hook through the coordinator's task cancel
+  and `cancelStreamingById`. `ask_user_input_v0` background behaviour stays untouched and a wait
+  stays eligible for iOS continued processing.
+- **A protocol number moves when a synced row widens.** v1.3.11 added `balanceMode`/`keyGroups`
+  to `ProviderConfig`, `apiProtocol`/`keyGroupId` to `ModelSpecOverride` and
+  `ModelPricing.schedule`. They live in the synced `providers` row family, so protocol 16 cannot
+  carry them; protocol 17 is the deliberate commit after the plugin chain and the hello handler
+  refuses a 16 peer. Update the live protocol statements (AGENTS/CONTEXT/README/plugin HANDOFF)
+  but leave the historical "protocol 16 moved plugin folders onto the file plane" comments, the
+  older design rounds and the changelog entries with 16 — they record when that wire changed.
+  The plugin folder file plane, local-only holds, merge rules, bin staging and deletion by
+  absence stay exactly as a2a landed them.
+- **A silent SDK call is not a pass.** `tool/l10n/translate.py check` printed
+  `ru: 0 pending / 6942 messages` and then hung in the bounded attempt even with the Dart profile
+  redirected to the workspace. The mechanical checks (seven ARBs with the same 6,942-message set,
+  every en description, `zh_Hans` mirroring `zh`, four state files with no stale fingerprints)
+  passed independently; the Dart ICU/native validation for the other locales is unobserved, not
+  green. `flutter gen-l10n` is idempotent at the tip.
+
+Measured on the plugin-series tip `6667d414f`: `dart analyze --fatal-infos lib test
+integration_test tool` clean; `dart format --output=none --set-exit-if-changed lib test
+integration_test tool` 3,469 files, 0 changed; `flutter pub get --enforce-lockfile` pass; root
+`flutter test` **17,570 passed, 126 skipped, 0 failed**; `dependencies/markstream` analyze clean
+and **419 passed**; `tool/identity/verify.py --forward` / `--inverse` clean and 11 identity tests;
+Android `:app:testDebugUnitTest` **368 tests, 0 failures, 22 skipped**; both othello JavaScript
+tests pass. No `.toolbridge/known-failures.json` entry was added.

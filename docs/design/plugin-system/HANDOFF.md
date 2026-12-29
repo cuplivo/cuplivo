@@ -62,7 +62,9 @@ master 重跑闸口，要么至少在合并后确认 CI 与 changelog 的落点�
 
 - 侧栏：master 的 sync 常驻条目 **与** 我们的 plugin tab 并存，不是二选一。
 - 本地工具：用 master 的新列表承载 `pluginCreator`，不要恢复旧的本地工具面板。
-- 审批：`requireOwnApproval` 按 master 新的异步 `ToolApprovalWait` 重做；旧的同步审批模型没了。
+- 审批：不再有 fork 的 `requireOwnApproval` 或三次重试；改用 v1.3.11 的
+  `ToolCallPermission.authorize(allowFullAccess: …)`，已安装插件目录写入与 `plugin_install`
+  传 `allowFullAccess: false`（full access 会话也必须逐次同意）；旧的同步审批模型没了。
 - `conversation_files.dart` 已丢弃（master 删了这条路径）。
 - ARB 与指纹按 key 做三向并集；生成文件一律由 `flutter gen-l10n` 产出，原样提交。
 

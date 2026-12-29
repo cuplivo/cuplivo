@@ -139,6 +139,32 @@ void main() {
     service.dispose();
   });
 
+  test('forgetting a conversation drops its plugin tabs', () {
+    final service = BrowserService(
+      store: SidePanelMemoryStore(),
+      supported: false,
+    );
+    final panel = DesktopSidePanelController(browser: service)
+      ..setContext(conversationId: 'c1', topicsOnRight: false);
+    final tab = PluginTab(
+      pluginId: 'cpl-checkers',
+      instanceId: 'call-42',
+      pluginName: '黑白棋',
+      anchorLabel: '第 12 条消息',
+      page: 'ui/index.html',
+    );
+    PluginTab? closed;
+    panel.onPluginTabClosed = (value) => closed = value;
+    panel.openPluginTab(tab);
+
+    panel.forgetConversation('c1');
+
+    expect(panel.tabs.whereType<PluginTab>(), isEmpty);
+    expect(closed, tab);
+    panel.dispose();
+    service.dispose();
+  });
+
   test(
     'closing during a pending new web request does not reopen the panel',
     () async {

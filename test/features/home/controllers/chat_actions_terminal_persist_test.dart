@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Cuplivo/core/database/generation_run.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/token_usage.dart';
 import 'package:Cuplivo/core/services/api/stream/stream_chunk.dart';
@@ -69,6 +70,17 @@ class _ThrowingFinalizeChatService extends ChatService {
     }
     return null;
   }
+}
+
+class _DraftOwnerChatService extends _ThrowingFinalizeChatService {
+  _DraftOwnerChatService(this.drafts) : super(failCompletion: false);
+  final List<Conversation> drafts;
+
+  @override
+  List<Conversation> getAllCompleteConversations() => const [];
+
+  @override
+  List<Conversation> getAllDraftConversations() => drafts;
 }
 
 ({ChatActions actions, HomeViewModel viewModel}) _actionsFor(
@@ -1246,6 +1258,68 @@ void main() {
         (_) => response.complete(),
       );
       await response.future;
+
+      final result = await waiting;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the generation was stopped');
+      expect(PluginToolReplies.instance.pendingCount, 0);
+    },
+  );
+
+  testWidgets(
+    'deleting an assistant stops an active draft outside the complete cache',
+    (tester) async {
+      final draft = Conversation(
+        id: 'draft-1',
+        title: 'Draft',
+        assistantId: 'owner',
+      );
+      final service = _DraftOwnerChatService([draft]);
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      final background = MobileBackgroundCoordinator(
+        platform: TargetPlatform.linux,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(background.dispose);
+      addTearDown(
+        () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+      );
+      late ChatActions actions;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) {
+                actions = _actionsFor(
+                  context,
+                  service,
+                  settings,
+                  background,
+                ).actions;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(actions.streamController.dispose);
+      actions.debugTrackActiveMessage(
+        ChatMessage(
+          id: 'draft-reply',
+          role: 'assistant',
+          content: '',
+          conversationId: draft.id,
+          isStreaming: true,
+        ),
+      );
+      final waiting = PluginToolReplies.instance.wait(
+        conversationId: draft.id,
+        callId: 'wait-draft-assistant',
+        pluginId: 'cpl-othello',
+      );
+
+      await ChatActions.cancelActiveGenerationsForAssistant('owner');
 
       final result = await waiting;
       expect(result['error'], 'cancelled');

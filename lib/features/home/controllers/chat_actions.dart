@@ -630,11 +630,18 @@ class ChatActions {
   ) async {
     final actions = _current;
     if (actions == null) return;
-    final conversationIds = actions.chatService
-        .getAllCompleteConversations()
-        .where((c) => c.assistantId == assistantId)
-        .map((c) => c.id)
-        .toList();
+    final conversationIds = {
+      ...actions.chatService
+          .getAllCompleteConversations()
+          .where((c) => c.assistantId == assistantId)
+          .map((c) => c.id),
+      // A draft or temporary conversation is in memory only, but deleting the
+      // assistant deletes it too; its stream still has to stop first.
+      ...actions.chatService
+          .getAllDraftConversations()
+          .where((c) => c.assistantId == assistantId)
+          .map((c) => c.id),
+    };
     for (final id in conversationIds) {
       if (actions._hasActiveGeneration(id)) {
         await actions.cancelStreamingById(id);
@@ -652,11 +659,16 @@ class ChatActions {
   ) async {
     final actions = _current;
     if (actions == null) return;
-    final conversationIds = actions.chatService
-        .getAllCompleteConversations()
-        .where((c) => c.groupChatId == groupChatId)
-        .map((c) => c.id)
-        .toList();
+    final conversationIds = {
+      ...actions.chatService
+          .getAllCompleteConversations()
+          .where((c) => c.groupChatId == groupChatId)
+          .map((c) => c.id),
+      ...actions.chatService
+          .getAllDraftConversations()
+          .where((c) => c.groupChatId == groupChatId)
+          .map((c) => c.id),
+    };
     for (final id in conversationIds) {
       // Marked whether or not a generation is running right now: between two
       // speakers a round holds no stream and no active message, so a guard

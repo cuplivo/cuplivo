@@ -769,6 +769,7 @@ class ChatService extends ChangeNotifier {
           (conversation) => MapEntry(conversation.id, conversation),
         ),
       );
+    _announcedRemovedConversationIds.removeAll(_conversationsCache.keys);
     _invalidateSubtaskIndex();
     _resetContextPreviewCaches(notify: true);
     _bumpConversationListRevision();
@@ -1420,15 +1421,30 @@ class ChatService extends ChangeNotifier {
   Future<void> Function(String? id, {Set<String>? messages, String? group})?
   beforeRemovingSubtask;
 
-  /// Called once for a conversation that has actually been deleted, and again
-  /// for each of its deleted subtasks, with their ids.
+  /// Called once for a conversation that has actually been removed, and again
+  /// for each of its removed subtasks, with their ids.
   ///
   /// The plugin layer owns WebViews that were showing a conversation's pages;
   /// nothing of it can be shown again, so it releases them here (round A11k).
-  /// Every persisted deletion path — the recycle bin, archive purge and the
-  /// batch deletes — funnels through [_deletePersistedConversation], so the
-  /// announcement is made there exactly once per removed conversation.
+  /// Persisted deletes (normal, recycle bin, archive purge, batch deletes) and
+  /// the child rows removed with a parent message all pass
+  /// [_forgetDeletedConversation]'s cache-forget choke point; draft/temporary
+  /// deletes announce from [_deleteDraftConversation] and a reload announces
+  /// conversations the refreshed cache confirms are gone. [_announceRemoved]
+  /// deduplicates those paths, so a listener sees each removal once.
   void Function(String conversationId)? onConversationRemoved;
+
+  /// Ids already announced in the current removal epoch. A conversation that
+  /// reappears in the cache leaves the set, so a later removal is announced
+  /// again.
+  final Set<String> _announcedRemovedConversationIds = <String>{};
+
+  /// Tells [onConversationRemoved] about [conversationId] at most once until
+  /// the conversation is seen present again.
+  void _announceRemoved(String conversationId) {
+    if (!_announcedRemovedConversationIds.add(conversationId)) return;
+    onConversationRemoved?.call(conversationId);
+  }
 
   Map<String, List<String>>? _subagentsByParent;
   int _subtaskRevision = 0;
@@ -1522,6 +1538,10 @@ class ChatService extends ChangeNotifier {
         .toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
+
+  /// Conversations that exist only in memory: drafts and temporary chats.
+  List<Conversation> getAllDraftConversations() =>
+      List<Conversation>.unmodifiable(_draftConversations.values);
 
   List<Conversation> getPinnedConversations() {
     return getAllConversations().where((c) => c.isPinned).toList();
@@ -2590,11 +2610,12 @@ class ChatService extends ChangeNotifier {
   void _discardTemporaryConversation(
     String? id, {
     bool alreadyStopping = false,
+    bool announce = false,
   }) {
     if (id == null || !_temporaryConversationIds.remove(id)) return;
     if (!alreadyStopping) unawaited(beforeRemovingSubtask?.call(id));
     for (final child in subtasksFor(id)) {
-      _discardTemporaryConversation(child.id);
+      _discardTemporaryConversation(child.id, announce: announce);
     }
     _invalidateSubtaskIndex();
     _temporaryImageSettings.remove(id);
@@ -2615,6 +2636,7 @@ class ChatService extends ChangeNotifier {
     if (_currentConversationId == id) {
       _currentConversationId = null;
     }
+    if (announce) _announceRemoved(id);
     _scheduleDueAssetMaintenance();
   }
 
@@ -2671,9 +2693,10 @@ class ChatService extends ChangeNotifier {
     if (!_draftConversations.containsKey(id)) return false;
     if (isTemporaryConversation(id)) {
       final stopped = beforeRemovingSubtask?.call(id);
-      _discardTemporaryConversation(id, alreadyStopping: true);
+      _discardTemporaryConversation(id, alreadyStopping: true, announce: true);
       await stopped;
       await _repo.composerDrafts.delete(id);
+      _announceRemoved(id);
       return true;
     }
 
@@ -2689,6 +2712,7 @@ class ChatService extends ChangeNotifier {
     if (_currentConversationId == id) {
       _currentConversationId = null;
     }
+    _announceRemoved(id);
     return true;
   }
 
@@ -2715,18 +2739,14 @@ class ChatService extends ChangeNotifier {
       _forgetDeletedConversation(child);
     }
     _forgetDeletedConversation(id);
-    // The conversation and its subtasks cannot be opened again, so nothing of
-    // them can be shown: the plugin layer releases the pages they owned
-    // (round A11k). This is the one choke point every persisted deletion —
-    // normal delete, recycle bin, archive purge, batch delete — passes through.
-    for (final child in children) {
-      onConversationRemoved?.call(child);
-    }
-    onConversationRemoved?.call(id);
     if (bump) _bumpConversationListRevision();
     return true;
   }
 
+  /// The cache-forget/removal choke point: every deleted conversation id —
+  /// persisted parent and its subtasks, a delegated child removed with its
+  /// message, a regenerated-away subtask — is forgotten here and announced to
+  /// the plugin layer (round A11k) once.
   void _forgetDeletedConversation(String id) {
     _invalidateSubtaskIndex();
     _conversationsCache.remove(id);
@@ -2757,6 +2777,7 @@ class ChatService extends ChangeNotifier {
         }),
       );
     }
+    _announceRemoved(id);
   }
 
   Future<void> deleteConversationsForAssistant(
@@ -3643,7 +3664,10 @@ class ChatService extends ChangeNotifier {
   /// [touchedConversations] names what the external writer changed, so the open
   /// window knows to rebuild itself instead of leaving the user on the content
   /// that was there before the write: each one moves its
-  /// [externalWriteRevision] as well as its context revision.
+  /// [externalWriteRevision] as well as its context revision. A conversation
+  /// the refreshed cache confirms is gone (for example a sync peer's deletion)
+  /// is announced to the plugin layer only after that reload, never from the
+  /// bare row write.
   Future<void> reloadAfterExternalChange({
     Set<String>? touchedConversations,
   }) async {
@@ -3654,9 +3678,13 @@ class ChatService extends ChangeNotifier {
         _bumpContextRevision(conversationId);
       }
     }
+    final before = _conversationsCache.keys.toSet();
     _clearPersistedMessageCache();
     await _backfillAssetReferencesForCurrentRoot();
     await _loadConversationsCache();
+    for (final id in before.difference(_conversationsCache.keys.toSet())) {
+      _announceRemoved(id);
+    }
     _bumpConversationListRevision();
     notifyListeners();
   }
@@ -6436,7 +6464,7 @@ class ChatService extends ChangeNotifier {
       conversation.updatedAt = DateTime.now();
       for (final child in subtasksFor(conversationId)) {
         if (deletedIds.contains(child.subagent!['message'])) {
-          _discardTemporaryConversation(child.id);
+          _discardTemporaryConversation(child.id, announce: true);
         }
       }
       for (final id in deletedIds) {

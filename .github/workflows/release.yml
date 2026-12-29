@@ -738,7 +738,7 @@ jobs:
             cuplivo &
             pid=$!
             trap "kill $pid 2>/dev/null || true" EXIT
-            timeout 45 xdotool search --sync --onlyvisible --class "[Kk]elivo"
+            timeout 45 xdotool search --sync --onlyvisible --class "[Cc]uplivo"
             kill -0 "$pid"
           '
           TEST
